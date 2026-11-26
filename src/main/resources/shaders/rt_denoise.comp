@@ -1,0 +1,81 @@
+#version 450 core
+// STRATA Phase 1A: lightweight edge-stopping spatial denoiser for the RT output.
+//
+// Two iterations of an À-Trous wavelet filter (5x5 B3-spline kernel [1 4 6 4 1]/16
+// per axis, step size 1 then 2). Edge stopping uses the depth + normal g-buffer so
+// the filter smooths 1-ray-per-pixel GI noise WITHOUT smearing light across block
+// edges or geometry discontinuities. Runs at half resolution right after rt.comp.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) writeonly uniform image2D uOut;
+
+uniform sampler2D uIn;       // previous iteration (iteration 0 = raw rt.comp output)
+uniform sampler2D uNormal;   // full-res world normals ((n*0.5+0.5) rgb)
+uniform sampler2D uDepth;    // full-res scene depth
+uniform ivec2 uDim;          // rt (half-res) dimensions
+uniform int uStep;           // à-trous step: 1 then 2
+uniform float uSigmaZ;       // depth sigma (feedback-boosted in iteration 0)
+uniform float uSigmaN;       // normal power
+
+// B3-spline à-trous kernel weights
+float kernelWeights[3] = float[](3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0);
+
+void main() {
+    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+    if (pix.x >= uDim.x || pix.y >= uDim.y) return;
+    vec2 uv = (vec2(pix) + 0.5) / vec2(uDim);
+
+    ivec2 full = textureSize(uDepth, 0);
+    ivec2 fpix = clamp(pix * 2, ivec2(0), full - 1);
+    float depthC = texelFetch(uDepth, fpix, 0).r;
+    vec3 normalC = normalize(texelFetch(uNormal, fpix, 0).rgb * 2.0 - 1.0);
+    vec4 center = texture(uIn, uv);
+
+    // sky pixels pass through untouched
+    if (depthC >= 1.0) {
+        imageStore(uOut, pix, center);
+        return;
+    }
+
+    // local color variance of the 3x3 neighborhood -> color sigma for edge stopping
+    vec3 m0 = vec3(0.0), m1 = vec3(0.0);
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+            vec3 s = texture(uIn, uv + vec2(dx, dy) / vec2(uDim)).rgb;
+            m0 += s;
+            m1 += s * s;
+        }
+    m0 /= 9.0;
+    m1 /= 9.0;
+    vec3 var = max(m1 - m0 * m0, vec3(0.0));
+    float sigmaL = max(max(var.r, var.g), var.b);
+    sigmaL = sqrt(sigmaL) * 2.6 + 0.012;   // generous: GI rays are 1-sample estimates
+
+    float wz = 1.0 / (uSigmaZ + abs(depthC) * 0.02);
+    vec4 sum = center * (6.0 / 16.0);
+    float wsum = 6.0 / 16.0;
+
+    for (int dy = -2; dy <= 2; dy++)
+        for (int dx = -2; dx <= 2; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            ivec2 q = pix + ivec2(dx, dy) * uStep;
+            if (q.x < 0 || q.y < 0 || q.x >= uDim.x || q.y >= uDim.y) continue;
+            vec2 qUV = (vec2(q) + 0.5) / vec2(uDim);
+            ivec2 qFull = clamp(q * 2, ivec2(0), full - 1);
+            float depthP = texelFetch(uDepth, qFull, 0).r;
+            // geometry discontinuity: step across an edge is rejected outright
+            if (depthP >= 1.0) continue;
+            float dz = abs(depthC - depthP) / (uSigmaZ * float(uStep) + 1e-5);
+            float wDepth = exp(-dz * dz);
+            vec3 normalP = normalize(texelFetch(uNormal, qFull, 0).rgb * 2.0 - 1.0);
+            float wNormal = pow(max(dot(normalC, normalP), 0.0), uSigmaN);
+            vec4 c = texture(uIn, qUV);
+            float lumaDiff = length(c.rgb - center.rgb);
+            float wColor = exp(-lumaDiff * lumaDiff / (sigmaL * sigmaL + 1e-6));
+            float wk = kernelWeights[abs(dx)] * kernelWeights[abs(dy)];
+            float w = wk * wDepth * wNormal * wColor;
+            sum += c * w;
+            wsum += w;
+        }
+
+    imageStore(uOut, pix, sum / max(wsum, 1e-5));
+}

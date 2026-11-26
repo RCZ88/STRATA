@@ -1,0 +1,20 @@
+{
+  "id": "collapsed_smelter_hall",
+  "name": "Collapsed Smelter Hall",
+  "tier": "meso",
+  "chance": 0.04,
+  "biomes": ["MOUNTAINS", "STONY_SHORE", "BADLANDS", "TAIGA", "PLAINS", "DEEP_OCEAN", "OCEAN"],
+  "size": [15, 9, 11],
+  "palette": {
+    "wall": "stone_bricks", "arch": "granite", "pillar": "iron_block",
+    "scorched": "blackstone", "floor": "cracked_stone_bricks", "heat": "coal_block",
+    "rubble": "rubble", "lantern": "lantern"
+  },
+  "lore": "SMELTER HALL 9 - THE FORGES WERE TAPPED AND DRAINED IN ORDER. NO PANIC. THE SCORCHED PILLARS BURNED FOR DAYS AFTER THE QUIET.",
+  "loot": [
+    { "item": "coal", "count": 5 },
+    { "item": "archive_tablet", "count": 1 },
+    { "item": "lantern", "count": 1 }
+  ],
+  "damage": 0.45
+}

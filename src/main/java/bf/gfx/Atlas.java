@@ -1,0 +1,842 @@
+package bf.gfx;
+
+import bf.game.BlockRegistry;
+import bf.game.Blocks;
+import org.lwjgl.opengl.GL45C;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+import static org.lwjgl.opengl.GL45C.*;
+
+/**
+ * 100% procedural texture atlas: albedo + material layers (RG = tangent normal,
+ * B = metallic, A = roughness) are painted in code from blocks.json recipes.
+ * No external image files anywhere in the project.
+ */
+public final class Atlas {
+    public static final int TILE = 16;
+
+    private int layers;
+    private int[] albedo;      // packed 0xAARRGGBB per pixel, layer-major
+    private int[] mat;         // 0xAARRGGBB: A=roughness, B=metallic, RG=normal
+    private int[] avg;         // per-layer average color
+    private int albedoTex = 0, matTex = 0;
+
+    public int layers() { return layers; }
+    public int albedoTexture() { return albedoTex; }
+    public int matTexture() { return matTex; }
+
+    public int avgColor(int layer) { return avg[layer]; }
+
+    /** Compat alias: atlas tile (side layer) for a block id. Static so both
+     *  {@code Atlas.tiles(id)} and {@code atlas.tiles(id)} call styles compile. */
+    public static int tiles(int id) { return sideLayer(id); }
+
+    /** Side-layer tile id of a block (for icons/particles). */
+    public static int sideLayer(int id) {
+        BlockRegistry.Def d = BlockRegistry.get().def(id);
+        return d.layerSide >= 0 ? d.layerSide : d.layerTop;
+    }
+
+    // ------------------------------------------------------------------ painting
+
+    // ------------------------------------------------------------------ tool sprites
+
+    private static final int HANDLE = 0xFF6b4423; // wood brown (opaque)
+
+    private static int toolHeadColor(bf.game.Tools.Tier tier, boolean bright) {
+        int base = switch (tier) {
+            case WOOD -> 0x9a6b32;
+            case STONE -> 0x9a9a9a;
+            case COPPER -> 0xe08a4a;
+            case IRON -> 0xd8d8e0;
+            case DIAMOND -> 0x4fd8d2;
+        };
+        float f = bright ? 1.35f : 0.62f;
+        int r = (int) Math.clamp(((base >> 16) & 255) * f, 0, 255);
+        int g = (int) Math.clamp(((base >> 8) & 255) * f, 0, 255);
+        int b = (int) Math.clamp((base & 255) * f, 0, 255);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static void putToolPx(int[] dst, float[] height, int off, int x, int y, int c) {
+        if (x < 0 || x >= TILE || y < 0 || y >= TILE) return;
+        dst[off + y * TILE + x] = c;
+        height[off + y * TILE + x] = 0.6f;
+    }
+
+    private static void handle(int[] dst, float[] height, int off, int x0, int y0, int x1, int y1) {
+        int dx = Integer.signum(x1 - x0), dy = Integer.signum(y1 - y0);
+        int x = x0, y = y0;
+        putToolPx(dst, height, off, x, y, shade(HANDLE, 0.8f));
+        while (x != x1 || y != y1) {
+            if (x != x1) x += dx;
+            if (y != y1) y += dy;
+            putToolPx(dst, height, off, x, y, HANDLE);
+            putToolPx(dst, height, off, x + 1, y, shade(HANDLE, 0.75f)); // 2px thick handle
+        }
+    }
+
+    /** Paints one 16x16 tool sprite (transparent background, diagonal handle, top-right head). */
+    private void paintToolIcon(bf.game.Tools.Def td, int[] albedo, float[] height, int off) {
+        int head = toolHeadColor(td.tier, false);
+        int headHi = toolHeadColor(td.tier, true);
+        switch (td.kind) {
+            case PICKAXE -> {
+                // curved head arc across the top-right, tips bending down
+                int[][] arc = {{3, 5}, {3, 6}, {4, 4}, {4, 5}, {5, 4}, {6, 3}, {7, 3}, {8, 3}, {8, 2},
+                        {9, 2}, {9, 3}, {10, 3}, {11, 4}, {12, 4}, {12, 5}, {13, 5}, {13, 6}, {14, 6}};
+                for (int[] p : arc) {
+                    putToolPx(albedo, height, off, p[0], p[1], head);
+                    putToolPx(albedo, height, off, p[0], p[1] - 1, p[1] <= 3 ? head : headHi);
+                }
+                handle(albedo, height, off, 3, 13, 10, 4);
+            }
+            case AXE -> {
+                int[][] blade = {{7, 2}, {8, 2}, {9, 2}, {10, 2}, {11, 2},
+                        {6, 3}, {7, 3}, {8, 3}, {9, 3}, {10, 3}, {11, 3}, {12, 3},
+                        {6, 4}, {7, 4}, {8, 4}, {9, 4}, {10, 4}, {11, 4}, {12, 4}, {13, 4},
+                        {7, 5}, {8, 5}, {9, 5}, {10, 5}, {11, 5}, {12, 5},
+                        {8, 6}, {9, 6}, {10, 6}};
+                for (int[] p : blade) putToolPx(albedo, height, off, p[0], p[1], head);
+                for (int[] p : blade) if (p[0] >= 11) putToolPx(albedo, height, off, p[0], p[1], headHi);
+                handle(albedo, height, off, 2, 14, 7, 6);
+            }
+            case SHOVEL -> {
+                int[][] scoop = {{9, 2}, {10, 2}, {11, 2},
+                        {8, 3}, {9, 3}, {10, 3}, {11, 3}, {12, 3},
+                        {8, 4}, {9, 4}, {10, 4}, {11, 4}, {12, 4},
+                        {9, 5}, {10, 5}, {11, 5}, {10, 6}};
+                for (int[] p : scoop) putToolPx(albedo, height, off, p[0], p[1], head);
+                putToolPx(albedo, height, off, 10, 4, headHi);
+                putToolPx(albedo, height, off, 9, 4, headHi);
+                handle(albedo, height, off, 3, 14, 9, 6);
+            }
+            case SWORD -> {
+                // blade: bright diagonal, tip at top-right
+                for (int t = 0; t <= 7; t++) {
+                    int x = 5 + t, y = 10 - t;
+                    putToolPx(albedo, height, off, x, y, headHi);
+                    putToolPx(albedo, height, off, x + 1, y, head);
+                    putToolPx(albedo, height, off, x, y + 1, toolHeadColor(td.tier, false));
+                }
+                putToolPx(albedo, height, off, 13, 2, headHi);   // tip
+                // crossguard perpendicular to the blade
+                putToolPx(albedo, height, off, 4, 9, shade(HANDLE, 1.2f));
+                putToolPx(albedo, height, off, 5, 11, shade(HANDLE, 1.2f));
+                putToolPx(albedo, height, off, 6, 12, shade(HANDLE, 1.2f));
+                putToolPx(albedo, height, off, 4, 10, HANDLE);
+                putToolPx(albedo, height, off, 3, 11, HANDLE);
+                putToolPx(albedo, height, off, 2, 12, HANDLE);
+                putToolPx(albedo, height, off, 2, 13, shade(HANDLE, 0.75f));
+                putToolPx(albedo, height, off, 3, 12, HANDLE);
+            }
+            default -> { }
+        }
+    }
+
+    private static float hash(int a, int b, int c) {
+        long h = (long) a * 0x9E3779B97F4A7C15L ^ (long) b * 0xC2B2AE3D27D4EB4FL ^ (long) c * 0x165667B19E3779F9L;
+        h ^= h >>> 33; h *= 0xff51afd7ed558ccdL; h ^= h >>> 33;
+        return ((h >>> 40) & 0xFFFFFF) / 16777215f;
+    }
+
+    private static int rgb(int r, int g, int b) {
+        r = Math.clamp(r, 0, 255); g = Math.clamp(g, 0, 255); b = Math.clamp(b, 0, 255);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static int mix(int a, int b, float t) {
+        int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+        int br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        return rgb((int) (ar + (br - ar) * t), (int) (ag + (bg - ag) * t), (int) (ab + (bb - ab) * t));
+    }
+
+    private static int shade(int c, float f) {
+        int r = (int) (((c >> 16) & 255) * f), g = (int) (((c >> 8) & 255) * f), b = (int) ((c & 255) * f);
+        return rgb(r, g, b);
+    }
+
+    /** Paints one 16x16 tile into dst at pixel offset. Returns rough height field via heightOut. */
+    private void paint(String style, BlockRegistry.Tex t, int[] dst, int off, float[] height) {
+        int base = t.base, accent = t.accent;
+        float spread = Math.max(1, t.spread);
+        int seed = t.seed;
+        for (int y = 0; y < TILE; y++)
+            for (int x = 0; x < TILE; x++) {
+                float n = hash(seed, x, y);
+                int c = base;
+                float h = 0.5f;
+                switch (style) {
+                    case "flat" -> { c = base; h = 0.5f; }
+                    case "speckle" -> {
+                        c = mix(base, accent, Math.min(1, n * 32f / spread));
+                        c = shade(c, 0.92f + hash(seed + 7, x, y) * 0.16f);
+                        h = 0.45f + n * 0.2f;
+                    }
+                    case "grass_side" -> {
+                        int edge = 3 + (int) (hash(seed + 3, x, 0) * 3);
+                        if (y < edge) { c = mix(base, accent, n * 24f / spread); h = 0.75f; }
+                        else { c = mix(base, accent, Math.min(1, hash(seed, x, y) * 26f / spread)); h = 0.4f; }
+                        if (y == edge) c = shade(c, 0.8f);
+                    }
+                    case "snow_side" -> {
+                        int edge = 3 + (int) (hash(seed + 3, x, 0) * 3);
+                        if (y < edge) { c = mix(base, accent, n * 10f / spread); h = 0.8f; }
+                        else { c = mix(base, accent, hash(seed, x, y) * 22f / spread); h = 0.4f; }
+                    }
+                    case "log_top" -> {
+                        float dx = x - 7.5f, dy = y - 7.5f;
+                        float r = (float) Math.sqrt(dx * dx + dy * dy);
+                        c = ((int) (r * 0.9f) % 2 == 0) ? base : accent;
+                        c = mix(c, shade(accent, 1.25f), r > 6.5f ? 1f : 0f);
+                        c = shade(c, 0.94f + hash(seed, x, y) * 0.12f);
+                        h = 0.6f - r * 0.02f;
+                    }
+                    case "log_side" -> {
+                        float streak = hash(seed + x * 13, 0, 0);
+                        c = streak < 0.22f ? accent : base;
+                        if (hash(seed + 5, x, y) < 0.05f) c = shade(accent, 0.8f);
+                        c = shade(c, 0.9f + hash(seed + 11, x, y / 3) * 0.2f);
+                        h = streak < 0.22f ? 0.35f : 0.55f;
+                    }
+                    case "planks" -> {
+                        int row = y / 4;
+                        c = mix(base, accent, hash(seed + row * 17, x, 0) * 30f / spread);
+                        if (y % 4 == 0) c = shade(accent, 0.7f);
+                        int joint = (row % 2 == 0 ? 4 : 12);
+                        if (x == joint) c = shade(accent, 0.72f);
+                        c = shade(c, 0.95f + hash(seed, x, y) * 0.1f);
+                        h = (y % 4 == 0) ? 0.2f : 0.55f + hash(seed, x, y) * 0.1f;
+                    }
+                    case "cobble" -> {
+                        int cx = (x / 5) * 5, cy = (y / 5) * 5;
+                        float cell = hash(seed, cx, cy);
+                        boolean edgeX = (x % 5 == 0 || y % 5 == 0);
+                        c = edgeX ? shade(accent, 0.9f) : mix(base, accent, cell * 20f / spread);
+                        float dx = x - cx - 2, dy = y - cy - 2;
+                        h = edgeX ? 0.25f : 0.7f - (dx * dx + dy * dy) * 0.012f;
+                        c = shade(c, 0.94f + hash(seed, x, y) * 0.12f);
+                    }
+                    case "gravel" -> {
+                        c = hash(seed + x / 2, y / 2, 0) < 0.5f ? base : accent;
+                        c = shade(c, 0.85f + hash(seed, x, y) * 0.3f);
+                        h = 0.5f + hash(seed, x, y) * 0.25f;
+                    }
+                    case "leaves" -> {
+                        float hole = hash(seed, x, y);
+                        if (hole < 0.08f) { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                        c = mix(base, accent, Math.min(1, hole * 40f / spread));
+                        if (hash(seed + 9, x, y) < 0.18f) c = shade(c, 1.18f);
+                        h = 0.55f + hash(seed + 2, x, y) * 0.25f;
+                    }
+                    case "water" -> {
+                        float wave = (float) Math.sin((x + y * 0.6) * 0.8 + hash(seed, 0, 0) * 6.28f) * 0.5f + 0.5f;
+                        c = mix(base, accent, wave * 0.6f);
+                        h = 0.5f + wave * 0.2f;
+                    }
+                    case "glass" -> {
+                        boolean border = x == 0 || y == 0 || x == TILE - 1 || y == TILE - 1;
+                        boolean shine = (x + y) == 6 || (x + y) == 7;
+                        if (border) { c = shade(base, 1.1f); h = 0.9f; }
+                        else if (shine) { c = mix(base, accent, 0.8f); h = 0.7f; }
+                        else { c = base; h = 0.4f; }
+                    }
+                    case "chaos" -> {
+                        float v = 0;
+                        for (int o = 1; o <= 3; o++) v += hash(seed + o, x / o, y / o) / o;
+                        c = mix(base, accent, Math.min(1, v * 40f / spread));
+                        h = 0.5f + v * 0.25f;
+                    }
+                    case "ore" -> {
+                        c = mix(base, shade(accent, 0.4f), hash(seed, x, y) * 26f / spread);
+                        // ore blobs
+                        float blob = 0;
+                        for (int k = 0; k < 5; k++) {
+                            float bx = hash(seed + k * 3, 1, 0) * 14, by = hash(seed + k * 3, 0, 1) * 14;
+                            float d = (x - bx) * (x - bx) + (y - by) * (y - by);
+                            blob = Math.max(blob, 4.5f - d);
+                        }
+                        if (blob > 0) { c = accent; h = 0.85f; } else h = 0.4f + hash(seed, x, y) * 0.15f;
+                    }
+                    case "gem" -> {
+                        c = mix(base, shade(accent, 0.4f), hash(seed, x, y) * 26f / spread);
+                        float blob = 0;
+                        for (int k = 0; k < 4; k++) {
+                            float bx = 2 + hash(seed + k * 5, 1, 0) * 11, by = 2 + hash(seed + k * 5, 0, 1) * 11;
+                            float d = Math.abs(x - bx) + Math.abs(y - by);
+                            blob = Math.max(blob, 2.2f - d);
+                        }
+                        if (blob > 0) { c = shade(accent, 0.9f + hash(seed, x, y) * 0.4f); h = 0.9f; }
+                        else h = 0.4f;
+                    }
+                    case "glow" -> {
+                        float v = 0;
+                        for (int k = 0; k < 4; k++) {
+                            float bx = hash(seed + k, 1, 0) * 15, by = hash(seed + k, 0, 1) * 15;
+                            float d = (float) Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by));
+                            v = Math.max(v, Math.max(0, 5 - d) / 5f);
+                        }
+                        c = mix(base, accent, 0.35f + v * 0.65f);
+                        h = 0.5f + v * 0.3f;
+                    }
+                    case "bricks" -> {
+                        int row = y / 4;
+                        boolean mortar = (y % 4 == 3) || ((x + (row % 2) * 4) % 8 == 7);
+                        c = mortar ? accent : mix(base, shade(accent, 1.1f), hash(seed + row, x, 0) * 22f / spread);
+                        h = mortar ? 0.25f : 0.65f;
+                        c = shade(c, 0.95f + hash(seed, x, y) * 0.1f);
+                    }
+                    case "striated" -> {
+                        float band = (float) Math.sin(y * 0.9 + hash(seed + x / 4, 0, 0) * 2.2f) * 0.5f + 0.5f;
+                        c = mix(base, accent, band * 0.7f + hash(seed, x, y) * 18f / spread * 0.3f);
+                        h = 0.45f + band * 0.15f;
+                    }
+                    case "mossy" -> {
+                        int cx = (x / 5) * 5, cy = (y / 5) * 5;
+                        float cell = hash(seed, cx, cy);
+                        boolean edgeX = (x % 5 == 0 || y % 5 == 0);
+                        c = edgeX ? shade(accent, 0.85f) : mix(base, accent, cell * 16f / spread);
+                        float m = hash(seed + 21, x / 2, y / 2);
+                        if (m > 0.6f) c = mix(c, accent, 0.75f);
+                        h = edgeX ? 0.25f : 0.68f;
+                    }
+                    case "stonebrick" -> {
+                        boolean mortar = (y % 8 == 7) || (x % 8 == 7) || ((x / 8 + y / 8) % 2 == 1 && (y % 8 == 3));
+                        c = mortar ? accent : mix(base, shade(accent, 1.2f), hash(seed + x / 8, y / 8, 0) * 14f / spread);
+                        if (!mortar && hash(seed, x, y) < 0.1f) c = shade(c, 0.85f);
+                        h = mortar ? 0.22f : 0.62f;
+                    }
+                    case "lantern" -> {
+                        boolean frame = x < 2 || y < 2 || x > 13 || y > 13 || (x % 4 == 0 && y % 4 == 0);
+                        c = frame ? base : mix(accent, shade(accent, 1.3f), hash(seed, x, y) * 0.5f);
+                        h = frame ? 0.8f : 0.5f;
+                    }
+                    case "crystal" -> {
+                        float d = (x * 3 + y * 2) % 9;
+                        c = mix(base, accent, d / 9f * 0.8f + hash(seed, x, y) * 0.2f);
+                        if ((x + y) % 7 == 0) c = shade(accent, 1.35f);
+                        h = 0.5f + d / 18f;
+                    }
+                    case "metal" -> {
+                        c = mix(base, accent, hash(seed + x, 0, 0) * 40f / spread);
+                        if (x % 5 == 2 && y % 5 == 2) c = shade(accent, 1.2f);
+                        if (x == 0 || x == 15) c = shade(base, 0.85f);
+                        h = 0.55f + hash(seed + x, y, 0) * 0.06f;
+                    }
+                    case "wool" -> {
+                        c = mix(base, accent, hash(seed + x / 2, y / 2, 0) * 50f / spread);
+                        c = shade(c, 0.96f + hash(seed, x, y) * 0.08f);
+                        h = 0.5f + hash(seed + x / 2, y / 2, 1) * 0.1f;
+                    }
+                    case "concrete" -> {
+                        c = mix(base, accent, hash(seed, x, y) * 12f / spread);
+                        h = 0.5f;
+                    }
+                    case "prismarine" -> {
+                        int cx = (x / 8) * 8, cy = (y / 8) * 8;
+                        c = mix(base, accent, hash(seed + cx, cy, 0) * 26f / spread);
+                        if (x % 8 == 0 || y % 8 == 0) c = shade(c, 0.85f);
+                        if (hash(seed + 3, x, y) < 0.08f) c = shade(c, 0.8f);
+                        h = (x % 8 == 0 || y % 8 == 0) ? 0.3f : 0.55f;
+                    }
+                    case "sea_lantern" -> {
+                        int cx = (x / 4) * 4, cy = (y / 4) * 4;
+                        float d = Math.max(Math.abs(x - cx - 1.5f), Math.abs(y - cy - 1.5f));
+                        c = d > 1.2f ? base : mix(accent, shade(accent, 1.35f), 1 - d / 1.5f);
+                        h = 0.6f - d * 0.1f;
+                    }
+                    case "coral" -> {
+                        boolean branch = ((x * 7 + y * 5) % 11 < 2) || ((x * 5 + y * 13) % 9 < 2);
+                        c = branch ? shade(accent, 1.1f) : mix(base, accent, hash(seed, x, y) * 30f / spread);
+                        h = branch ? 0.8f : 0.45f;
+                    }
+                    case "lava" -> {
+                        float v = 0;
+                        for (int o = 1; o <= 3; o++)
+                            v += hash(seed + o, x / (4 - o), y / (4 - o)) / o;
+                        c = mix(base, accent, Math.min(1, v * 60f / spread));
+                        if (hash(seed + 9, x / 2, y / 2) > 0.82f) c = shade(accent, 1.4f);
+                        h = 0.4f + v * 0.2f;
+                    }
+                    case "grass_blades", "seagrass" -> {
+                        float blade = hash(seed + x, 0, 0);
+                        int bh = (int) (4 + blade * 9);
+                        if (blade > 0.28f && (TILE - 1 - y) < bh && (x % 3 == (int) (blade * 3) % 3)) {
+                            c = mix(base, accent, hash(seed, x, y) * 0.8f);
+                            h = 0.6f;
+                        } else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "flower" -> {
+                        boolean stem = x == 7 && y > 9;
+                        boolean stem2 = (x == 6 || x == 8) && y > 11;
+                        float dx = x - 7.5f, dy = y - 4.5f;
+                        boolean blossom = dx * dx + dy * dy < 9;
+                        if (stem || stem2) { c = base; h = 0.6f; }
+                        else if (blossom) { c = (Math.abs(dx) < 1 && Math.abs(dy) < 1) ? shade(accent, 0.5f) : accent; h = 0.9f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "vine" -> {
+                        int wig = 7 + (int) (Math.sin(y * 0.55 + hash(seed, 0, 0) * 5) * 4);
+                        boolean on = Math.abs(x - wig) < 1 || (hash(seed + y, x, 0) > 0.93f && y % 3 == 0);
+                        if (on) { c = mix(base, accent, hash(seed, x, y) * 0.7f); h = 0.6f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "lily_pad" -> {
+                        float dx = x - 7.5f, dy = y - 7.5f;
+                        float r = (float) Math.sqrt(dx * dx + dy * dy);
+                        boolean notch = dy > 0 && Math.abs(dx) < 1.6f && r < 6.5f;
+                        if (r < 6.8f && !notch) { c = mix(base, accent, r / 7f * 0.8f); h = 0.7f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "cactus_top" -> {
+                        float dx = x - 7.5f, dy = y - 7.5f;
+                        float r = (float) Math.sqrt(dx * dx + dy * dy);
+                        c = r < 6.6f ? base : shade(base, 0.8f);
+                        if (r < 2.2f) c = accent;
+                        if (hash(seed, x, y) > 0.9f) c = shade(accent, 1.3f);
+                        h = 0.6f;
+                    }
+                    case "cactus_side" -> {
+                        int rib = x % 4;
+                        c = rib == 0 ? shade(base, 0.85f) : mix(base, accent, hash(seed, x, y) * 0.5f);
+                        if (rib == 2 && y % 5 == 2) c = shade(accent, 1.4f);
+                        h = rib == 0 ? 0.35f : 0.65f;
+                    }
+                    case "sugar_cane" -> {
+                        boolean stalk = x == 3 || x == 8 || x == 12;
+                        if (stalk) { c = mix(base, accent, (y % 5) / 5f * 0.6f); h = 0.65f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "wheat" -> {
+                        boolean stalk = (x % 4 == 1);
+                        boolean head = stalk && y < 5;
+                        if (stalk) { c = head ? accent : base; h = 0.6f; }
+                        else if ((x % 4 == 0 || x % 4 == 2) && y < 6 && y > 1) { c = shade(accent, 1.15f); h = 0.7f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "pumpkin_top" -> {
+                        float dx = x - 7.5f, dy = y - 7.5f;
+                        float r = (float) Math.sqrt(dx * dx + dy * dy);
+                        boolean rib = ((int) (Math.atan2(dy, dx) * 2.5f + 8)) % 2 == 0;
+                        c = mix(base, accent, rib ? 0.55f : 0.1f);
+                        if (r < 2) c = rgb(90, 70, 40);
+                        h = 0.6f + (2 - r) * 0.05f;
+                    }
+                    case "pumpkin_side" -> {
+                        boolean rib = x % 5 == 0;
+                        c = rib ? shade(accent, 0.9f) : mix(base, accent, hash(seed, x, y) * 0.3f);
+                        c = shade(c, 0.95f + hash(seed + 1, x, y) * 0.1f);
+                        h = rib ? 0.3f : 0.6f;
+                    }
+                    case "melon_top" -> {
+                        c = mix(base, accent, hash(seed + x / 3, y / 3, 0) * 0.7f);
+                        h = 0.5f + hash(seed, x, y) * 0.15f;
+                    }
+                    case "melon_side" -> {
+                        boolean stripe = (x / 3) % 2 == 0;
+                        c = stripe ? base : accent;
+                        c = shade(c, 0.96f + hash(seed, x, y) * 0.08f);
+                        h = stripe ? 0.55f : 0.45f;
+                    }
+                    case "hay_top" -> {
+                        boolean cross = x % 8 == 0 || y % 8 == 0;
+                        c = cross ? shade(accent, 0.8f) : mix(base, accent, hash(seed, x, y) * 0.5f);
+                        h = cross ? 0.35f : 0.6f;
+                    }
+                    case "hay_side" -> {
+                        c = mix(base, accent, hash(seed + x, y / 4, 0) * 0.6f);
+                        if (y % 4 == 0) c = shade(c, 0.85f);
+                        h = 0.5f + hash(seed, x, y) * 0.15f;
+                    }
+                    case "kelp" -> {
+                        int wig = 7 + (int) (Math.sin(y * 0.4 + hash(seed, 0, 0) * 4) * 3);
+                        boolean stem = Math.abs(x - wig) <= 1;
+                        boolean leaf = (y % 3 == 1) && Math.abs(x - wig) <= 3 && !stem;
+                        if (stem || leaf) { c = mix(base, accent, (leaf ? 0.7f : 0.3f) + hash(seed, x, y) * 0.2f); h = 0.6f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "dead_bush" -> {
+                        boolean trunk = x == 7 && y > 6;
+                        boolean branch = (Math.abs(x - 7) + Math.abs(y - 12)) % 5 == 0 && y < 12 && Math.abs(x - 7) < 5 && y > 6;
+                        if (trunk || branch) { c = mix(base, accent, hash(seed, x, y) * 0.6f); h = 0.5f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "fern" -> {
+                        int mid = 7 + (int) (Math.sin(y * 0.7) * 2);
+                        boolean frond = (y > 3) && Math.abs(x - mid) < (y / 3) && (y % 2 == 0 || Math.abs(x - mid) < 1);
+                        if (frond) { c = mix(base, accent, hash(seed, x, y) * 0.6f); h = 0.6f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "mushroom" -> {
+                        float dx = x - 7.5f;
+                        boolean stem = Math.abs(dx) < 1.6f && y > 7;
+                        boolean cap = y >= 3 && y <= 8 && Math.abs(dx) < (9 - y);
+                        if (cap) { c = (hash(seed + x, y / 2, 0) > 0.75f) ? shade(accent, 1.25f) : accent; h = 0.85f; }
+                        else if (stem) { c = shade(base, 0.95f + hash(seed, x, y) * 0.1f); h = 0.5f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    case "torch" -> {
+                        boolean stick = x >= 7 && x <= 8 && y >= 4;
+                        boolean tip = y >= 2 && y <= 4 && x >= 6 && x <= 9;
+                        if (tip) { c = mix(accent, shade(accent, 1.5f), hash(seed, x, y) * 0.6f); h = 0.95f; }
+                        else if (stick) { c = mix(base, shade(accent, 0.9f), hash(seed, x, y) * 0.3f); h = 0.5f; }
+                        else { dst[off + y * TILE + x] = 0; height[off + y * TILE + x] = 0; continue; }
+                    }
+                    // Phase 3A: resonance-locked monolith plating - dark engineered
+                    // slate with faint cyan resonance ridges (boss arena shell)
+                    case "monolith" -> {
+                        boolean ridge = (x + (y % 8 < 4 ? 0 : 1)) % 8 == 0;
+                        boolean edge = x == 0 || y == 0 || x == TILE - 1 || y == TILE - 1;
+                        if (edge || ridge) c = mix(base, accent, 0.45f + hash(seed, x, y) * 0.15f);
+                        else c = mix(base, shade(base, 0.85f), hash(seed, x, y) * 0.5f);
+                        h = ridge ? 0.8f : edge ? 0.9f : 0.55f;
+                    }
+                    // Phase 3A: structural collapse debris - broken grey chunks
+                    case "rubble" -> {
+                        float rn = hash(seed + (x / 3), y / 3, 0);
+                        boolean chunkEdge = hash(seed, x * 3 + 1, y * 3 + 1) > 0.55f
+                                && (x % 3 == 0 || y % 3 == 0);
+                        c = chunkEdge ? shade(accent, 0.85f) : mix(base, accent, n * 0.7f);
+                        c = shade(c, 0.9f + hash(seed, x, y) * 0.25f);
+                        h = 0.45f + n * 0.3f;
+                    }
+                    // Phase 4: oxidized metal - rust blooms over dark iron
+                    case "weathered" -> {
+                        float rust = hash(seed + x / 3, y / 3, 2);
+                        c = rust > 0.55f ? mix(base, accent, (rust - 0.55f) * 2.2f) : base;
+                        if (hash(seed + 5, x, y) < 0.06f) c = accent;   // pitting
+                        c = shade(c, 0.9f + hash(seed, x, y) * 0.2f);
+                        h = rust > 0.55f ? 0.62f : 0.5f;
+                    }
+                    // Phase 4: industrial warning stripes (amber / near-black diagonal)
+                    case "hazard" -> {
+                        boolean stripe = ((x + y) / 3) % 2 == 0;
+                        c = stripe ? base : accent;
+                        if ((x + y) % 3 == 0) c = shade(c, 0.85f);   // worn groove
+                        c = shade(c, 0.94f + hash(seed, x, y) * 0.12f);
+                        h = stripe ? 0.6f : 0.3f;
+                    }
+                    // Phase 4: emissive machine panel (faction language: the
+                    // albedo tile itself is the glow color; vEmis=1 in the mesh
+                    // multiplies it to HDR through the chunk shader)
+                    case "machine_glow" -> {
+                        boolean frame = x < 1 || y < 1 || x > 14 || y > 14 || (x % 5 == 0 && y % 5 == 0);
+                        float core = Math.max(0, 6 - Math.abs(x - 7.5f) - Math.abs(y - 7.5f)) / 6f;
+                        if (frame) { c = accent; h = 0.7f; }
+                        else { c = mix(base, shade(base, 1.35f), core * 0.8f); h = 0.55f; }
+                    }
+                    default -> {
+                        c = base;
+                        h = 0.5f;
+                    }
+                }
+                // Round 4 Issue B hardening: when the tile is fully opaque,
+                // FORCE the 0xFF alpha nibble no matter what the paint style
+                // produced (raw base/accent assignments must never leak
+                // alpha-0 pixels into an opaque block - see-through holes).
+                dst[off + y * TILE + x] = (t.alpha < 255) ? (t.alpha << 24 | (c & 0xFFFFFF))
+                        : (0xFF000000 | (c & 0xFFFFFF));
+                height[off + y * TILE + x] = h;
+            }
+    }
+
+    /** Bakes all block tiles (+ crack overlays + tool icons + data-item sprites + hand); assigns layer indices. */
+    public void bake(BlockRegistry reg) {
+        bf.game.ItemRegistry ir = bf.game.ItemRegistry.get();   // ensure items.json is loaded
+        int n = BlockRegistry.CRACK_STAGES + bf.game.Tools.all().size() + 1; // cracks + tool icons + hand layer
+        for (BlockRegistry.Def d : reg.all()) n += (d.top != d.side || d.bottom != d.side) ? 3 : 1;
+        n += ir.explicitItems().size();                        // data items (stick, coal, strata_core...)
+        layers = Math.max(1, n);
+        albedo = new int[layers * TILE * TILE];
+        mat = new int[layers * TILE * TILE];
+        avg = new int[layers];
+        float[] height = new float[layers * TILE * TILE];
+
+        int li = 0;
+        for (BlockRegistry.Def d : reg.all()) {
+            boolean multi = (d.top != d.side) || (d.bottom != d.side);
+            if (!multi) {
+                paint(d.top.paint, d.top, albedo, li * TILE * TILE, height);
+                d.layerTop = d.layerBottom = d.layerSide = li;
+                finishLayer(li, d, false);
+                li++;
+            } else {
+                paint(d.top.paint, d.top, albedo, li * TILE * TILE, height);
+                d.layerTop = li; finishLayer(li, d, false); li++;
+                paint(d.bottom.paint, d.bottom, albedo, li * TILE * TILE, height);
+                d.layerBottom = li; finishLayer(li, d, false); li++;
+                paint(d.side.paint, d.side, albedo, li * TILE * TILE, height);
+                d.layerSide = li; finishLayer(li, d, true); li++;
+            }
+        }
+
+        // break-stage crack overlays (used by HandRenderer): transparent bg, growing cracks
+        BlockRegistry.setCrackBase(li);
+        for (int stage = 0; stage < BlockRegistry.CRACK_STAGES; stage++) {
+            int off = li * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) { albedo[off + i] = 0; height[off + i] = 0; }
+            java.util.Random cr = new java.util.Random(9000 + stage * 131);
+            int branches = 2 + stage;
+            for (int b = 0; b < branches; b++) {
+                int cx = 3 + cr.nextInt(10), cy = 3 + cr.nextInt(10);
+                int len = 3 + stage + cr.nextInt(3);
+                int dx = cr.nextInt(3) - 1, dy = cr.nextInt(3) - 1;
+                for (int k = 0; k < len; k++) {
+                    int px = Math.clamp(cx + dx * k, 0, TILE - 1);
+                    int py = Math.clamp(cy + dy * k, 0, TILE - 1);
+                    albedo[off + py * TILE + px] = 0xB4141414; // dark translucent crack
+                    height[off + py * TILE + px] = 0.15f;
+                    if (cr.nextInt(3) == 0) dx = cr.nextInt(3) - 1;
+                    if (cr.nextInt(3) == 0) dy = cr.nextInt(3) - 1;
+                }
+            }
+            long r = 0, g = 0, bl = 0; int cnt = 0;
+            for (int i = 0; i < TILE * TILE; i++) {
+                int c2 = albedo[off + i];
+                if ((c2 >>> 24) == 0) continue;
+                r += (c2 >> 16) & 255; g += (c2 >> 8) & 255; bl += c2 & 255; cnt++;
+            }
+            if (cnt == 0) { avg[li] = 0xFF141414; }
+            else avg[li] = 0xFF000000 | (((int) (r / cnt)) << 16) | (((int) (g / cnt)) << 8) | (int) (bl / cnt);
+            layerOwner = Blocks.STONE;
+            li++;
+        }
+
+        // tool icons (item id space >= 1000): hand-drawn procedural sprites
+        for (bf.game.Tools.Def td : bf.game.Tools.all()) {
+            int off = li * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) { albedo[off + i] = 0; height[off + i] = 0; }
+            paintToolIcon(td, albedo, height, off);
+            td.layer = li;
+            long r = 0, g = 0, bl = 0; int cnt = 0;
+            for (int i = 0; i < TILE * TILE; i++) {
+                int c2 = albedo[off + i];
+                if ((c2 >>> 24) == 0) continue;
+                r += (c2 >> 16) & 255; g += (c2 >> 8) & 255; bl += c2 & 255; cnt++;
+            }
+            avg[li] = cnt == 0 ? 0xFF888888
+                    : 0xFF000000 | (((int) (r / cnt)) << 16) | (((int) (g / cnt)) << 8) | (int) (bl / cnt);
+            layerOwner = Blocks.STONE;
+            li++;
+        }
+
+        // Phase 2B data-item sprites (stick, coal, strata_core, ...)
+        for (bf.game.ItemRegistry.ItemDef id2 : ir.explicitItems()) {
+            int off = li * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) { albedo[off + i] = 0; height[off + i] = 0; }
+            paintItemIcon(id2, albedo, height, off);
+            id2.layer = li;
+            avg[li] = avgOf(off);
+            layerOwner = Blocks.STONE;
+            li++;
+        }
+
+        // first-person empty-hand sprite (forearm silhouette, warm skin tone)
+        handLayerIdx = li;
+        paintHandSprite(albedo, height, li * TILE * TILE);
+        avg[li] = avgOf(li * TILE * TILE);
+        layerOwner = Blocks.STONE;
+        li++;
+
+        // material map from heights: sobel normals + roughness/metallic
+        for (int l = 0; l < layers; l++) {
+            int off = l * TILE * TILE;
+            float rough = reg.def(blockIdOfLayer(l)).roughness();
+            float metal = reg.def(blockIdOfLayer(l)).metallic();
+            for (int y = 0; y < TILE; y++)
+                for (int x = 0; x < TILE; x++) {
+                    float hl = height[off + y * TILE + ((x + TILE - 1) % TILE)];
+                    float hr = height[off + y * TILE + ((x + 1) % TILE)];
+                    float hu = height[off + ((y + TILE - 1) % TILE) * TILE + x];
+                    float hd = height[off + ((y + 1) % TILE) * TILE + x];
+                    float nx = (hl - hr) * 2.2f, ny = (hu - hd) * 2.2f;
+                    int mx = (int) Math.clamp(128 + nx * 60, 0, 255);
+                    int my = (int) Math.clamp(128 + ny * 60, 0, 255);
+                    int mb = (int) (metal * 255);
+                    int ma = (int) Math.clamp((rough + (hash(l, x, y) - 0.5f) * 0.16f) * 255, 8, 255);
+                    mat[off + y * TILE + x] = (ma << 24) | (mb << 16) | (my << 8) | mx;
+                }
+        }
+    }
+
+    private int layerOwner; // filled during bake scan
+
+    /** Average color of a baked tile (for GI albedo + diagnostics). */
+    private int avgOf(int off) {
+        long r = 0, g = 0, b = 0; int cnt = 0;
+        for (int i = 0; i < TILE * TILE; i++) {
+            int c2 = albedo[off + i];
+            if ((c2 >>> 24) == 0) continue;
+            r += (c2 >> 16) & 255; g += (c2 >> 8) & 255; b += c2 & 255; cnt++;
+        }
+        return cnt == 0 ? 0xFF888888
+                : 0xFF000000 | (((int) (r / cnt)) << 16) | (((int) (g / cnt)) << 8) | (int) (b / cnt);
+    }
+
+    private static int hex(String s, int def) {
+        try { return 0xFF000000 | (int) Long.parseLong(s.startsWith("#") ? s.substring(1) : s, 16); }
+        catch (Exception e) { return def; }
+    }
+
+    /** Paints one 16x16 data-item sprite (stick / coal / core...). */
+    private void paintItemIcon(bf.game.ItemRegistry.ItemDef d, int[] albedo, float[] height, int off) {
+        int base = hex(d.paintBase, 0xFF8a8a8a);
+        int accent = hex(d.paintAccent, 0xFF5a5a5a);
+        switch (d.category) {
+            case CORE -> {
+                // glowing octahedron: bright diamond with halo
+                for (int y = 2; y < 14; y++)
+                    for (int x = 2; x < 14; x++) {
+                        int ad = Math.abs(x - 8) + Math.abs(y - 8);
+                        if (ad <= 5) {
+                            int c = (ad <= 2) ? 0xFFFFFFFF : accent;
+                            if (ad == 5 || ad == 4) c = base;
+                            putToolPx(albedo, height, off, x, y, c);
+                        }
+                    }
+            }
+            case MATERIAL -> {
+                // diagonal rod / lump: 3px thick diagonal band
+                for (int i = 2; i < 12; i++) {
+                    putToolPx(albedo, height, off, i, 13 - i, base);
+                    putToolPx(albedo, height, off, i + 1, 13 - i, accent);
+                    putToolPx(albedo, height, off, i, 14 - i, base);
+                }
+                // tip highlight
+                putToolPx(albedo, height, off, 12, 3, accent);
+                putToolPx(albedo, height, off, 13, 2, 0xFFFFFFFF);
+            }
+            default -> {
+                for (int y = 4; y < 12; y++)
+                    for (int x = 4; x < 12; x++)
+                        putToolPx(albedo, height, off, x, y, (x + y) % 3 == 0 ? accent : base);
+            }
+        }
+    }
+
+    /** Paints the empty first-person forearm: rounded warm-skin rectangle. */
+    private void paintHandSprite(int[] albedo, float[] height, int off) {
+        int skin = 0xFFC99B76, skinDark = 0xFFA87B5C, sleeve = 0xFF3C4A5C;
+        for (int y = 5; y < 16; y++) {
+            int half = 3 + Math.min(2, (y - 5) / 4);
+            for (int x = 8 - half; x <= 8 + half; x++) {
+                int c = y >= 11 ? sleeve : ((x == 8 - half || x == 8 + half) ? skinDark : skin);
+                putToolPx(albedo, height, off, x, y, c);
+            }
+        }
+        // knuckle shading
+        putToolPx(albedo, height, off, 7, 6, skinDark);
+        putToolPx(albedo, height, off, 9, 7, skinDark);
+    }
+
+    /** Atlas layer of the empty-hand forearm sprite. */
+    public int handLayer() { return handLayerIdx; }
+
+    private int handLayerIdx = -1;
+    private int blockIdOfLayer(int layer) {
+        // approximate owner: search defs
+        for (BlockRegistry.Def d : BlockRegistry.get().all()) {
+            if (d.layerTop == layer || d.layerBottom == layer || d.layerSide == layer) return d.id;
+        }
+        return layerOwner >= 0 ? layerOwner : Blocks.STONE;
+    }
+
+    private void finishLayer(int layer, BlockRegistry.Def d, boolean side) {
+        long r = 0, g = 0, b = 0; int n = 0;
+        int off = layer * TILE * TILE;
+        for (int i = 0; i < TILE * TILE; i++) {
+            int c = albedo[off + i];
+            if ((c >>> 24) == 0) continue;
+            r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255; n++;
+        }
+        if (n == 0) { avg[layer] = 0xFF888888; return; }
+        avg[layer] = 0xFF000000 | (((int) (r / n)) << 16) | (((int) (g / n)) << 8) | (int) (b / n);
+        layerOwner = d.id;
+    }
+
+    /** Uploads to GPU (call with GL context current). The ALBEDO atlas is an
+     *  sRGB texture (GL_SRGB8_ALPHA8): GL decodes sampled texels to linear, so
+     *  the lighting math runs in the same space the post pass gamma-encodes
+     *  back from. The material atlas (normals/roughness) stays linear RGBA8.
+     *  Mipmapped: NEAREST mag keeps texels crisp up close, mipmap-linear min
+     *  filters away the distant shimmering; anisotropy keeps grazing floors
+     *  sharp. All data is painted in code - mip generation is a GL op, no
+     *  external images involved. */
+    public void upload() {
+        albedoTex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D_ARRAY, albedoTex);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_SRGB8_ALPHA8, TILE, TILE, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        for (int l = 0; l < layers; l++) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(TILE * TILE * 4).order(ByteOrder.nativeOrder());
+            int off = l * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) {
+                int c = albedo[off + i];
+                buf.put((byte) ((c >> 16) & 255)).put((byte) ((c >> 8) & 255)).put((byte) (c & 255)).put((byte) ((c >>> 24) & 255));
+            }
+            buf.flip();
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+        }
+        applyMipmapSampling();
+
+        matTex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D_ARRAY, matTex);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, TILE, TILE, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        for (int l = 0; l < layers; l++) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(TILE * TILE * 4).order(ByteOrder.nativeOrder());
+            int off = l * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) {
+                int c = mat[off + i];
+                buf.put((byte) (c & 255)).put((byte) ((c >> 8) & 255)).put((byte) ((c >> 16) & 255)).put((byte) ((c >>> 24) & 255));
+            }
+            buf.flip();
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+        }
+        applyMipmapSampling();
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    }
+
+    /** Mipmap + anisotropic filter setup shared by the albedo and material atlases.
+     *  Must be called with the target atlas bound to GL_TEXTURE_2D_ARRAY. */
+    private void applyMipmapSampling() {
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        // NEAREST mag = crisp pixel-art texels up close; mipmap-linear min = stable distance detail
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        // EXT_texture_filter_anisotropic: query the capability flag instead of
+        // probing the enum (probing an unsupported pname raises GL_INVALID_ENUM)
+        try {
+            if (org.lwjgl.opengl.GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+                float[] max = new float[1];
+                glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, max);
+                if (max[0] >= 2.0f) glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, Math.min(8.0f, max[0]));
+            }
+        } catch (Throwable ignored) {
+            // capability probe unavailable in this driver build: plain trilinear is fine
+        }
+    }
+
+    // ------------------------------------------------------------------ Phase 4 audits
+
+    /** True when every layer owned by an OPAQUE block has full alpha coverage
+     *  (no see-through texels). Used by HeadlessTest - Issue B regression lock. */
+    public boolean auditOpaqueAlpha() {
+        for (BlockRegistry.Def d : BlockRegistry.get().all()) {
+            if (!d.opaque() || d.id == 0) continue;
+            int[] layers = {d.layerTop, d.layerBottom, d.layerSide};
+            for (int l : layers) {
+                if (l < 0) continue;
+                int off = l * TILE * TILE;
+                for (int i = 0; i < TILE * TILE; i++)
+                    if ((albedo[off + i] >>> 24) < 255) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Raw albedo pixel accessor (headless diagnostics). */
+    public int albedoPixel(int layer, int i) { return albedo[layer * TILE * TILE + i]; }
+}

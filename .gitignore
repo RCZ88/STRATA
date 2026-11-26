@@ -1,0 +1,25 @@
+# build outputs
+build/
+out/
+*.class
+
+# gradle
+.gradle/
+gradle-app.properties
+
+# JVM crash dumps
+hs_err_pid*.log
+replay_pid*.log
+
+# runtime artifacts
+saves/
+screenshots/
+blocks.json
+*.db
+*.db-wal
+*.db-shm
+
+# IDE
+.idea/
+*.iml
+.vscode/

@@ -1,0 +1,18 @@
+{
+  "id": "cold_forge_monolith",
+  "name": "The Cold Forge Monolith",
+  "tier": "macro",
+  "chance": 0.006,
+  "biomes": ["MOUNTAINS", "STONY_SHORE", "PLAINS", "SNOWY_PLAINS", "BADLANDS"],
+  "size": [25, 12, 25],
+  "palette": {
+    "plate": "monolith_plating", "pillar": "stone_bricks", "deck": "smooth_stone",
+    "accent": "amethyst", "wall": "monolith_plating", "rubble": "rubble", "light": "sea_lantern"
+  },
+  "lore": "THE COLD FORGE - RESONANCE LOCK ENGAGED. THE PLATING WILL NOT YIELD TO PICK OR PILLAR. WHAT WAS FORGED HERE STILL HUMS BELOW THE AMBIENT NOISE.",
+  "loot": [
+    { "item": "archive_tablet", "count": 2 },
+    { "item": "lantern", "count": 2 }
+  ],
+  "damage": 0.12
+}

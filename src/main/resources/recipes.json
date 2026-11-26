@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "comment": "STRATA Field Crafting Drawer - starter recipes. Keys resolve through ItemRegistry (blocks, tools, items).",
+  "recipes": [
+    { "out": "planks", "count": 4, "in": { "log": 1 } },
+    { "out": "spruce_planks", "count": 4, "in": { "spruce_log": 1 } },
+    { "out": "birch_planks", "count": 4, "in": { "birch_log": 1 } },
+    { "out": "acacia_planks", "count": 4, "in": { "acacia_log": 1 } },
+    { "out": "stick", "count": 4, "in": { "planks": 2 } },
+    { "out": "workbench", "count": 1, "in": { "planks": 4 } },
+    { "out": "coal", "count": 2, "in": { "coal_ore": 1 } },
+    { "out": "torch", "count": 4, "in": { "stick": 1, "coal": 1 } },
+    { "out": "lantern", "count": 1, "in": { "glass": 4, "torch": 1 } },
+
+    { "out": "stone_pickaxe", "count": 1, "in": { "cobblestone": 3, "stick": 2 } },
+    { "out": "stone_axe", "count": 1, "in": { "cobblestone": 3, "stick": 2 } },
+    { "out": "stone_sword", "count": 1, "in": { "cobblestone": 2, "stick": 1 } },
+
+    { "out": "copper_pickaxe", "count": 1, "in": { "copper_ore": 3, "stick": 2 } },
+    { "out": "copper_axe", "count": 1, "in": { "copper_ore": 3, "stick": 2 } },
+    { "out": "copper_sword", "count": 1, "in": { "copper_ore": 2, "stick": 1 } },
+
+    { "out": "iron_pickaxe", "count": 1, "in": { "iron_ore": 3, "stick": 2 } },
+    { "out": "iron_axe", "count": 1, "in": { "iron_ore": 3, "stick": 2 } },
+    { "out": "iron_sword", "count": 1, "in": { "iron_ore": 2, "stick": 1 } },
+
+    { "out": "diamond_pickaxe", "count": 1, "in": { "diamond_ore": 3, "stick": 2 } },
+    { "out": "diamond_sword", "count": 1, "in": { "diamond_ore": 2, "stick": 1 } }
+  ]
+}

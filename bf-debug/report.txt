@@ -1,0 +1,75 @@
+================ BLOCKFORGE SELF-TEST ================
+GL_VENDOR   : Intel
+GL_RENDERER : Mesa Intel(R) Arc(tm) Graphics (MTL)
+GL_VERSION  : 4.6 (Core Profile) Mesa 26.2.6
+GLSL        : 4.60
+framebuffer : 1280x720
+registry    : 44 blocks, 58 layers, src=builtin
+
+--- SAMPLER TYPE AUDIT (this is the decisive test) ---
+  chunk                  uTex     = SAMPLER_2D_ARRAY   expected SAMPLER_2D_ARRAY   PASS
+  hud                    uFont    = SAMPLER_2D         expected SAMPLER_2D         PASS
+  hud                    uAtlas   = SAMPLER_2D_ARRAY   expected SAMPLER_2D_ARRAY   PASS
+  inventory              uFont    = SAMPLER_2D         expected SAMPLER_2D         PASS
+  inventory              uAtlas   = SAMPLER_2D_ARRAY   expected SAMPLER_2D_ARRAY   PASS
+  particles              uTex     = SAMPLER_2D_ARRAY   expected SAMPLER_2D_ARRAY   PASS
+
+--- ACTIVE UNIFORMS PER PROGRAM ---
+  [chunk program 3]
+      uVP : MAT4
+      uChunk : VEC3
+      uTex : SAMPLER_2D_ARRAY
+      uCam : VEC3
+      uFog : VEC3
+      uSunDir : VEC3
+      uSunCol : VEC3
+      uSkyCol : VEC3
+      uDay : FLOAT
+      uFogStart : FLOAT
+      uFogEnd : FLOAT
+      uTime : FLOAT
+      uExposure : FLOAT
+      uAlphaTest : INT
+      uDebug : INT
+      uWaterLayer : INT
+  [line program 6]
+      uVP : MAT4
+      uColor : VEC4
+  [hud program 15]
+      uScreen : VEC2
+      uFont : SAMPLER_2D
+      uAtlas : SAMPLER_2D_ARRAY
+      uMode : INT
+  [inventory program 18]
+      uScreen : VEC2
+      uFont : SAMPLER_2D
+      uAtlas : SAMPLER_2D_ARRAY
+      uMode : INT
+  [particles program 12]
+      uVP : MAT4
+      uTex : SAMPLER_2D_ARRAY
+
+--- TEXTURE UNIT BINDINGS ---
+renderer.atlas (texture array) = 1   hud.fontTex (2D) = 2
+  unit 0: TEXTURE_2D=2  TEXTURE_2D_ARRAY=1
+  unit 1: TEXTURE_2D=0  TEXTURE_2D_ARRAY=1
+  unit 2: TEXTURE_2D=0  TEXTURE_2D_ARRAY=0
+  unit 3: TEXTURE_2D=0  TEXTURE_2D_ARRAY=0
+
+--- TEXTURE ARRAY READBACK ---
+  pixels=14848  nonZero=12408  withAlpha=11281
+  wrote bf-debug/atlas_sheet.png (8 cols, row-major layer order)
+
+--- FONT TEXTURE READBACK ---
+  glyph pixels with alpha>8 : 4450
+  wrote bf-debug/font.png
+
+--- FRAMEBUFFER CAPTURE ---
+  wrote bf-debug/frame.png
+
+--- GL ERROR SWEEP ---
+  none
+
+--- VERDICT ---
+  samplers CORRECT — if visuals are still wrong, send atlas_sheet.png + frame.png
+=====================================================

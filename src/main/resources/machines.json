@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under 'grid'.",
+  "grid": {
+    "wattsPerHead": 45,
+    "lossPerHop": 0.03,
+    "maxHops": 24
+  },
+  "machines": [
+    {
+      "key": "ore_crusher",
+      "power": 240,
+      "recipes": [
+        { "in": "iron_ore",   "count": 1, "out": "crushed_ferric",  "outCount": 2, "ticks": 60 },
+        { "in": "copper_ore", "count": 1, "out": "crushed_cupric",  "outCount": 2, "ticks": 60 },
+        { "in": "coal_ore",   "count": 1, "out": "coal",            "outCount": 3, "ticks": 40 },
+        { "in": "gold_ore",   "count": 1, "out": "coal",            "outCount": 1, "ticks": 80 }
+      ]
+    },
+    {
+      "key": "thermal_smelter",
+      "power": 480,
+      "recipes": [
+        { "in": "crushed_ferric", "count": 2, "out": "iron_block",     "outCount": 1, "ticks": 120 },
+        { "in": "crushed_cupric", "count": 2, "out": "copper_block",   "outCount": 1, "ticks": 120 },
+        { "in": "coal",           "count": 4, "out": "coal_block",     "outCount": 1, "ticks": 100 }
+      ]
+    }
+  ]
+}

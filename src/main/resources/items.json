@@ -1,0 +1,45 @@
+{
+  "format": 3,
+  "comment": "STRATA items.json. Round 4: original Vanguard naming (display only, keys untouched), machine-chain materials for Phase 4 ore processing. Tools auto-bridge from Tools.java.",
+  "toolDurability": {
+    "wooden_pickaxe": 60, "wooden_axe": 60, "wooden_shovel": 60, "wooden_sword": 60,
+    "stone_pickaxe": 130, "stone_axe": 130, "stone_shovel": 130, "stone_sword": 130,
+    "copper_pickaxe": 180, "copper_axe": 180, "copper_shovel": 180, "copper_sword": 170,
+    "iron_pickaxe": 250, "iron_axe": 250, "iron_shovel": 250, "iron_sword": 250,
+    "diamond_pickaxe": 800, "diamond_axe": 800, "diamond_shovel": 800, "diamond_sword": 800
+  },
+  "items": [
+    { "key": "stick", "name": "Hewn Rod", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#7a5a36", "paintAccent": "#9a744a" },
+    { "key": "coal", "name": "Foundry Coke", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#2a2a2e", "paintAccent": "#4a4a52" },
+    { "key": "strata_core", "name": "STRATA Core", "category": "CORE", "stack": 1,
+      "paintBase": "#ffb545", "paintAccent": "#7ce0ff" },
+    { "key": "archive_tablet", "name": "Archive Tablet", "category": "ARCHIVE", "stack": 16,
+      "paintBase": "#2e3440", "paintAccent": "#7ce0ff" },
+
+    { "key": "crushed_ferric", "name": "Crushed Ferric Ore", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#8a6a56", "paintAccent": "#b08a76" },
+    { "key": "crushed_cupric", "name": "Crushed Cupric Ore", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#7a6248", "paintAccent": "#c8885a" },
+    { "key": "ferric_billet", "name": "Ferric Billet", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#c8c8d0", "paintAccent": "#9a9aa8" },
+    { "key": "cupric_billet", "name": "Cupric Billet", "category": "MATERIAL", "stack": 64,
+      "paintBase": "#d8a070", "paintAccent": "#a87048" },
+
+    { "key": "copper_pickaxe", "name": "Brass-Arc Seam Pick", "category": "TOOL", "maxDurability": 180 },
+    { "key": "copper_axe", "name": "Brass-Arc Trench Axe", "category": "TOOL", "maxDurability": 180 },
+    { "key": "copper_shovel", "name": "Brass-Arc Drift Spade", "category": "TOOL", "maxDurability": 180 },
+
+    { "key": "wooden_sword", "name": "Salvaged Cleaver", "category": "WEAPON",
+      "weapon": { "damage": 4.5, "poiseDamage": 9.0, "staminaCost": 9.0, "reach": 3.4 } },
+    { "key": "stone_sword", "name": "Forged Basalt Blade", "category": "WEAPON",
+      "weapon": { "damage": 5.5, "poiseDamage": 11.0, "staminaCost": 10.0, "reach": 3.4 } },
+    { "key": "copper_sword", "name": "Brass-Arc Cutter", "category": "WEAPON",
+      "weapon": { "damage": 6.5, "poiseDamage": 13.0, "staminaCost": 10.0, "reach": 3.5 } },
+    { "key": "iron_sword", "name": "Riveted Iron Falchion", "category": "WEAPON",
+      "weapon": { "damage": 7.5, "poiseDamage": 15.0, "staminaCost": 11.0, "reach": 3.5 } },
+    { "key": "diamond_sword", "name": "Vanguard Resonance Lance", "category": "WEAPON",
+      "weapon": { "damage": 9.0, "poiseDamage": 18.0, "staminaCost": 12.0, "reach": 3.6 } }
+  ]
+}

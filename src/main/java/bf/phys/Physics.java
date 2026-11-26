@@ -1,0 +1,147 @@
+package bf.phys;
+
+import bf.world.Chunk;
+import bf.world.World;
+import bf.world.World.DensityField;
+
+/**
+ * Sub-stepped, axis-separated collision for both block mode (cell boxes) and
+ * smooth mode (density field samples). Includes surefooted step-assist.
+ *
+ * Movement constants (20 TPS):
+ *   GRAVITY = 0.08 blocks/tick^2
+ *   JUMP_V  = 0.42 blocks/tick  ->  discrete apex = 1.32 blocks (MC clears 1.25)
+ * The old 0.52 velocity paired with unknown gravity peaked at ~0.96 blocks -
+ * the "can't jump onto a ledge" bug. 0.42 clears a full block with margin.
+ */
+public final class Physics {
+    public static final double GRAVITY = 0.08;
+    public static final double JUMP_V = 0.42;
+    public static final double TERMINAL = 3.6;
+    public static final double STEP_HEIGHT = 1.05;
+
+    public static final class MoveResult {
+        public double x, y, z;
+        public boolean hitX, hitY, hitZ;
+        public boolean onGround;
+        public int boxesChecked;
+        public boolean stepped;
+    }
+
+    private Physics() { }
+
+    /** Block-mode collision test against solid cells. */
+    public static boolean collidesBlocks(World w, Aabb box, int[] counter) {
+        int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
+        int y0 = (int) Math.floor(box.y1), y1 = (int) Math.floor(box.y2);
+        int z0 = (int) Math.floor(box.z1), z1 = (int) Math.floor(box.z2);
+        for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                for (int z = z0; z <= z1; z++) {
+                    if (counter != null) counter[0]++;
+                    if (y < 0) return true;
+                    if (w.isSolidAt(x, y, z)) return true;
+                }
+        return false;
+    }
+
+    /** Smooth-mode collision: density field sampled at the box corners (3 heights). */
+    public static boolean collidesSmooth(World w, Aabb box, int[] counter) {
+        double[] xs = {box.x1 + 0.001, box.x2 - 0.001};
+        double[] zs = {box.z1 + 0.001, box.z2 - 0.001};
+        double[] ys = {box.y1 + 0.02, (box.y1 + box.y2) * 0.5, box.y2 - 0.02};
+        for (double x : xs)
+            for (double y : ys)
+                for (double z : zs) {
+                    if (counter != null) counter[0]++;
+                    if (DensityField.density(w, x, y, z) > 0) return true;
+                }
+        return false;
+    }
+
+    public static boolean collides(World w, Aabb box, boolean smooth, int[] counter) {
+        return smooth ? collidesSmooth(w, box, counter) : collidesBlocks(w, box, counter);
+    }
+
+    /** Highest solid top within the box footprint up to yTop (for step assist). */
+    private static double obstacleTop(World w, Aabb box, double yTop) {
+        int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
+        int y0 = Math.max(0, (int) Math.floor(box.y1));
+        int y1 = Math.min(Chunk.SY - 1, (int) Math.floor(yTop));
+        int z0 = (int) Math.floor(box.z1), z1 = (int) Math.floor(box.z2);
+        double top = -1;
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                for (int y = y0; y <= y1; y++)
+                    if (w.isSolidAt(x, y, z)) top = Math.max(top, y + 1);
+        return top;
+    }
+
+    private static Aabb steppedBox;
+
+    /**
+     * Moves the box with collision. Substeps at <= 0.25 per axis to avoid
+     * tunneling at high fall speeds.
+     */
+    public static MoveResult move(World w, Aabb box, double dx, double dy, double dz,
+                                  boolean smooth, boolean allowStep) {
+        MoveResult r = new MoveResult();
+        int[] counter = new int[1];
+        int sub = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) / 0.25));
+        double sdx = dx / sub, sdy = dy / sub, sdz = dz / sub;
+        Aabb cur = box;
+        Aabb stepped = null;
+
+        for (int i = 0; i < sub; i++) {
+            if (sdx != 0) {
+                Aabb test = cur.offset(sdx, 0, 0);
+                if (!collides(w, test, smooth, counter)) cur = test;
+                else if (allowStep && tryStep(w, cur, test, r)) { cur = steppedBox; stepped = steppedBox; }
+                else { r.hitX = true; cur = refine(w, cur, sdx, 0, 0, smooth, counter); }
+            }
+            if (sdz != 0) {
+                Aabb test = cur.offset(0, 0, sdz);
+                if (!collides(w, test, smooth, counter)) cur = test;
+                else if (allowStep && tryStep(w, cur, test, r)) { cur = steppedBox; stepped = steppedBox; }
+                else { r.hitZ = true; cur = refine(w, cur, 0, 0, sdz, smooth, counter); }
+            }
+            if (sdy != 0) {
+                Aabb test = cur.offset(0, sdy, 0);
+                if (!collides(w, test, smooth, counter)) cur = test;
+                else { r.hitY = true; cur = refine(w, cur, 0, sdy, 0, smooth, counter); }
+            }
+        }
+
+        r.x = cur.centerX(); r.y = cur.y1; r.z = cur.centerZ();
+        r.boxesChecked = counter[0];
+        r.stepped = stepped != null;
+        Aabb probe = cur.offset(0, -0.02, 0);
+        r.onGround = collides(w, probe, smooth, counter);
+        return r;
+    }
+
+    /** Binary-refines a blocked axis move so the box rests ~0.001 from the surface. */
+    private static Aabb refine(World w, Aabb cur, double dx, double dy, double dz, boolean smooth, int[] counter) {
+        double lo = 0, hi = 1;
+        for (int k = 0; k < 6; k++) {
+            double mid = (lo + hi) * 0.5;
+            if (!collides(w, cur.offset(dx * mid, dy * mid, dz * mid), smooth, counter)) lo = mid;
+            else hi = mid;
+        }
+        if (lo < 1e-5) return cur;
+        return cur.offset(dx * lo, dy * lo, dz * lo);
+    }
+
+    private static boolean tryStep(World w, Aabb cur, Aabb blocked, MoveResult r) {
+        double feet = cur.y1;
+        double top = obstacleTop(w, blocked.grow(0.002, 0, 0.002), feet + STEP_HEIGHT + 0.6);
+        if (top < 0) return false;
+        double lift = top - feet;
+        if (lift <= 0.01 || lift > STEP_HEIGHT) return false;
+        Aabb lifted = blocked.offset(0, lift + 0.002, 0);
+        if (collides(w, lifted, false, null)) return false;
+        if (collides(w, cur.offset(0, lift + 0.002, 0), false, null)) return false;
+        steppedBox = lifted;
+        return true;
+    }
+}

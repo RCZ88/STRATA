@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "key": "thermal_smelter",
+  "comment": "STRATA Phase 4 - thermal smelter. Stone furnace body, iron frame + chimney; the heat bed is thermal orange emissive.",
+  "cuboids": [
+    { "from": [0.04, 0.0, 0.04], "to": [0.96, 0.16, 0.96], "material": "poured_concrete", "wear": 0.1 },
+    { "from": [0.08, 0.16, 0.08], "to": [0.92, 0.72, 0.92], "material": "stone_bricks", "wear": 0.15 },
+    { "from": [0.08, 0.72, 0.08], "to": [0.92, 0.80, 0.92], "material": "weathered_iron", "wear": 0.2 },
+    { "from": [0.66, 0.80, 0.66], "to": [0.80, 1.12, 0.80], "material": "weathered_iron", "wear": 0.25 },
+    { "from": [0.30, 0.18, 0.30], "to": [0.70, 0.60, 0.70], "material": "thermal_smelter", "wear": 0.0,
+      "emissive": true, "emissiveChannel": "thermal" }
+  ],
+  "sockets": {
+    "power_in": [0.5, 0.0, 0.5],
+    "feed":     [0.5, 0.9, 0.5],
+    "vfx_heat": [0.5, 0.4, 0.5]
+  }
+}

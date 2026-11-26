@@ -1,0 +1,603 @@
+package bf.game;
+
+import bf.entity.Mob;
+import bf.entity.EntityManager;
+import bf.entity.MobManager;
+import bf.entity.Player;
+import bf.game.BlockRegistry;
+import bf.game.Blocks;
+import bf.game.GameState;
+import bf.game.InputBuffer;
+import bf.gfx.Hud;
+import bf.gfx.Renderer;
+import bf.phys.Aabb;
+import bf.phys.Raycast;
+import bf.ui.Console;
+import bf.ui.Inventory;
+import bf.ui.Menu;
+import bf.world.ChunkManager;
+import bf.world.World;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.system.MemoryUtil.NULL;
+
+/**
+ * STRATA Phase 1B: every piece of player input extracted from the old Main
+ * god-class - GLFW callbacks (keyboard, char, cursor, buttons, scroll),
+ * per-frame movement polling, chronoshard rewind edge detection, debug
+ * teleport, screenshot/fullscreen, and the fixed-step block interaction
+ * (mining, combat, placing) that used to live inline in the main loop.
+ *
+ * Keybinds and command behavior are unchanged - this is a clean cut, the code
+ * just moved. The one behavioral fix layered on top: movement polling keeps
+ * working exactly as Player.tick expects (camera-consistent strafe basis,
+ * see Player.tick for the basis derivation).
+ */
+public final class InputController {
+
+    /** Orchestration callbacks only Main can fulfill (world regeneration, quit). */
+    public interface Host {
+        void regenerate(long seed);
+        void quit();
+    }
+
+    private final long window;
+    private final GameState state;
+    private final World world;
+    private final Renderer renderer;
+    private final ChunkManager manager;
+    private final Hud hud;
+    private final Inventory inv;
+    private final Console console;
+    private final MobManager mobs;
+    private final Journal journal;
+    private final Quests quests;
+    private final EntityManager entities;
+    /** Phase 2B: 150 ms action buffer (jump / attack / dodge). */
+    public final InputBuffer buffer = new InputBuffer();
+    private final Host host;
+    // created after the controller (they need each other's references)
+    private Player player;
+    private Menu menu;
+
+    public boolean grabbed = true;
+    public Raycast.Hit hit;          // camera ray this frame (selection + mining)
+    private boolean hasLast;
+    private double lastX, lastY;
+    private double mouseX, mouseY;
+    private static final float SENS = 0.0024f;
+    private static final int BREAK_REPEAT = 5;
+    private static final int PLACE_REPEAT = 6;
+    private boolean fullscreen = false;
+
+    private String tpArg = null;     // "x,y,z" debug teleport at frame 60
+    private int tpDone = 0;
+    private boolean jumpKeyPrev;
+    private int jumpLatch;
+
+    public InputController(long window, GameState state, World world, Renderer renderer,
+                           ChunkManager manager, Hud hud, Inventory inv, Console console,
+                           MobManager mobs, Journal journal, Quests quests,
+                           EntityManager entities, Host host) {
+        this.window = window;
+        this.state = state;
+        this.world = world;
+        this.renderer = renderer;
+        this.manager = manager;
+        this.hud = hud;
+        this.inv = inv;
+        this.console = console;
+        this.mobs = mobs;
+        this.journal = journal;
+        this.quests = quests;
+        this.entities = entities;
+        this.host = host;
+    }
+
+    /** Late-binding: Player is created after spawn gen, Menu after the controller. */
+    public void setPlayer(Player p) { this.player = p; }
+
+    /** Late-binding for the menu (callbacks read menu.open). */
+    public void attachMenu(Menu m) { this.menu = m; }
+
+    // ------------------------------------------------------------------ cursor
+
+    public void grab(boolean on) {
+        grabbed = on;
+        hasLast = false;
+        glfwSetInputMode(window, GLFW_CURSOR, on ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    }
+
+    public void toggleFullscreen() {
+        fullscreen = !fullscreen;
+        long monitor = glfwGetPrimaryMonitor();
+        if (fullscreen) {
+            org.lwjgl.glfw.GLFWVidMode vm = glfwGetVideoMode(monitor);
+            if (vm != null) glfwSetWindowMonitor(window, monitor, 0, 0, vm.width(), vm.height(), vm.refreshRate());
+        } else {
+            glfwSetWindowMonitor(window, NULL, 100, 100, 1280, 720, GLFW_DONT_CARE);
+        }
+    }
+
+    // ------------------------------------------------------------------ callbacks
+
+    /** Installs every GLFW callback. Call once after all game objects exist. */
+    public void install(java.util.function.IntSupplier framebufferW, java.util.function.IntSupplier framebufferH) {
+        glfwSetCharCallback(window, (win, cp) -> {
+            // swallow the character generated by the keypress that just opened a
+            // text UI (pressing E to open the inventory typed 'e' into the search)
+            if (glfwGetTime() - state.uiOpenedAt < 0.25) return;
+            if (console.open) console.type(cp);
+            else if (menu.open) menu.type(cp);
+            else if (inv.open) inv.type(cp);
+        });
+        glfwSetKeyCallback(window, (win, key, sc, action, mods) -> {
+            if (action == GLFW_REPEAT && key != GLFW_KEY_BACKSPACE) return;
+            if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
+            if (console.open) {
+                if (key == GLFW_KEY_ESCAPE) { console.open = false; grab(true); }
+                else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+                    console.submit();
+                    console.open = false;   // Enter runs the command AND closes the chat
+                    grab(true);
+                }
+                else if (key == GLFW_KEY_BACKSPACE) console.type(8);
+                else if (key == GLFW_KEY_UP) console.histUp();
+                else if (key == GLFW_KEY_DOWN) console.histDown();
+                return;
+            }
+            if (menu.open) {
+                if (key == GLFW_KEY_ESCAPE) { menu.close(); }
+                else menu.key(key);
+                return;
+            }
+            // inventory owns the keyboard while open: typing T or / in the search
+            // field must NOT pop the console open on top of it
+            if (inv.open) {
+                if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_E || key == GLFW_KEY_I) { inv.toggle(player); grab(true); }
+                else if (key == GLFW_KEY_BACKSPACE) inv.type(8);
+                return;
+            }
+            if (key == GLFW_KEY_T || key == GLFW_KEY_SLASH) {
+                state.uiOpenedAt = glfwGetTime();          // drop this keypress's character
+                console.open = true;
+                if (key == GLFW_KEY_SLASH) console.type('/');   // MC-style / prefill
+                grab(false);
+                return;
+            }
+            if (key == GLFW_KEY_ESCAPE) { menu.toggle(); grab(false); return; }
+            if (key == GLFW_KEY_E || key == GLFW_KEY_I) {
+                inv.toggle(player);
+                grab(!inv.open);
+                if (inv.open) state.uiOpenedAt = glfwGetTime();
+                return;
+            }
+            if (key == GLFW_KEY_Q) { buffer.press(InputBuffer.Action.DODGE); }   // consumed in frameUpdate
+            if (key == GLFW_KEY_F3) state.debug = !state.debug;
+            else if (key == GLFW_KEY_F4) {
+                renderer.debugChannel = (renderer.debugChannel + 1) % 8;
+                String[] n = {"full lighting", "albedo", "normals", "sky-light", "block-light", "AO", "UV", "atlas layer"};
+                state.toast("Debug view: " + n[renderer.debugChannel]);
+            }
+            else if (key == GLFW_KEY_F5) {
+                renderer.cullEnabled = !renderer.cullEnabled;
+                state.toast("Backface cull " + (renderer.cullEnabled ? "ON" : "OFF"));
+            }
+            else if (key == GLFW_KEY_C) { hud.showControls = !hud.showControls; }
+            else if (key == GLFW_KEY_F8) { player.traceOn = !player.traceOn; player.traceTicks = 0;
+                System.out.println("=== PHYSICS TRACE " + (player.traceOn ? "ON" : "OFF") + " ==="); }
+            else if (key == GLFW_KEY_F1) state.hudOn = !state.hudOn;
+            else if (key == GLFW_KEY_F2) screenshot();
+            else if (key == GLFW_KEY_F11) toggleFullscreen();
+            else if (key == GLFW_KEY_G) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }
+            else if (key == GLFW_KEY_F6) {
+                try { BlockRegistry.reload(); state.toast("Registry reloaded: " + BlockRegistry.get().count() + " blocks (restart to re-bake textures)"); }
+                catch (Exception ex) { state.toast("Reload failed: " + ex.getMessage()); }
+            }
+            else if (key == GLFW_KEY_F7) {
+                try { state.toast("blocks.json saved -> " + BlockRegistry.get().save()); }
+                catch (Exception ex) { state.toast("Save failed: " + ex.getMessage()); }
+            }
+            else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) state.slot = key - GLFW_KEY_1;
+            else if (key == GLFW_KEY_F) {
+                if (player.isCreative()) {
+                    player.flying = !player.flying; player.vy = 0;
+                    state.toast("Fly " + (player.flying ? "ON" : "OFF"));
+                } else {
+                    state.toast("Flight is CREATIVE-only (press M to switch mode)");
+                }
+            }
+            else if (key == GLFW_KEY_M) {
+                player.setMode(player.isSurvival() ? Player.Mode.CREATIVE : Player.Mode.SURVIVAL);
+                if (player.isCreative()) state.toast("CREATIVE MODE - no hearts, flight (F), instant break");
+                else state.toast("SURVIVAL MODE - hearts, timed mining, no flight");
+            }
+            else if (key == GLFW_KEY_F10) {
+                boolean sm = !renderer.smoothMode;
+                renderer.smoothMode = sm; world.smooth = sm;
+                for (bf.world.Chunk c : world.map.values()) c.markDirty();
+                state.toast("Terrain: " + (sm ? "SMOOTH" : "BLOCK"));
+            }
+            else if (key == GLFW_KEY_V) {
+                // Phase 4: visor lens cycles OFF -> CURRENT (electrical) ->
+                // STRUCTURAL STRESS -> OFF through the same UBO field
+                state.visorMode = (state.visorMode + 1) % 3;
+                renderer.visorLensMode = state.visorMode;
+                state.toast("VISOR: " + switch (state.visorMode) {
+                    case 1 -> "CURRENT";
+                    case 2 -> "STRUCTURAL STRESS";
+                    default -> "NORMAL";
+                });
+            }
+        });
+        glfwSetCursorPosCallback(window, (win, x, y) -> {
+            mouseX = x; mouseY = y;
+            if (!grabbed || player == null) {
+                if (menu.open) menu.mouseMove(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
+                if (inv.open) inv.mouseMove(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
+                return;
+            }
+            if (!hasLast) { lastX = x; lastY = y; hasLast = true; return; }
+            double dx = x - lastX, dy = y - lastY; lastX = x; lastY = y;
+            if (state.rewinding) { state.rewindFrac = Math.clamp(state.rewindFrac + dx / 700.0, 0, 1); return; }
+            float sens = SENS * renderer.rtx.sensMult;
+            player.yaw += (float) dx * sens;
+            player.pitch = Math.clamp(player.pitch + (float) dy * sens, -1.55f, 1.55f);
+        });
+        glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
+            if (action != GLFW_PRESS) return;
+            int w = framebufferW.getAsInt(), h = framebufferH.getAsInt();
+            if (menu.open) { menu.click(mouseX, mouseY, w, h); return; }
+            if (inv.open) { inv.click(mouseX, mouseY, w, h, (mods & GLFW_MOD_SHIFT) != 0,
+                    button == GLFW_MOUSE_BUTTON_RIGHT ? 2 : 0, state, player); return; }
+            if (!grabbed && button == GLFW_MOUSE_BUTTON_LEFT) { grab(true); return; }
+            if (grabbed && button == GLFW_MOUSE_BUTTON_LEFT) buffer.press(InputBuffer.Action.ATTACK);
+            if (grabbed && button == GLFW_MOUSE_BUTTON_MIDDLE && hit != null)
+                state.inventory.setHotbar(state.slot, hit.id(), 64);
+        });
+        glfwSetScrollCallback(window, (win, xo, yo) -> {
+            if (menu.open) { /* menu uses buttons */ }
+            else if (inv.open) inv.scroll(yo);
+            else if (grabbed) state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
+        });
+    }
+
+    // ------------------------------------------------------------------ per-frame
+
+    /** Runs once per frame before the fixed-step ticks: debug teleport, chronoshard
+     *  rewind edge detection and WASD movement polling. Returns the gameplay-active
+     *  flag (also consumed by the fixed-step interaction below). */
+    public boolean frameUpdate(int totalFrames) {
+        boolean zDown = glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS;
+        if (tpArg != null && tpDone == 0 && totalFrames >= 60) {
+            tpDone = 1;
+            String[] p = tpArg.split(",");
+            player.setPosition(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
+            System.out.println("[tp] debug teleport to " + tpArg + " pos=" + player.x + "," + player.y + "," + player.z);
+        }
+        if (zDown && !state.rewinding && grabbed && !inv.open && !menu.open) { state.rewinding = true; state.rewindFrac = 1.0; }
+        if (!zDown && state.rewinding) {
+            state.rewinding = false;
+            state.rewindTarget = journal.oldestTick() + (long) ((journal.tick - journal.oldestTick()) * state.rewindFrac);
+            int n = journal.rewindTo(state.rewindTarget);
+            if (n > 0) state.toast("Chronoshard restored " + n + " blocks");
+        }
+
+        boolean active = grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
+        if (active) {
+            boolean jumpKey = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+            if (jumpKey && !jumpKeyPrev) buffer.press(InputBuffer.Action.JUMP);
+            jumpKeyPrev = jumpKey;
+            if (jumpLatch > 0) jumpLatch--;
+            player.forward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
+            player.back = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
+            player.left = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
+            player.right = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
+            player.jump = jumpKey || jumpLatch > 0;
+            player.sneak = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
+            player.sprint = (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS)
+                    && !player.sprintBlocked();
+
+            // ---- Phase 2B: buffered dodge executes on the first legal tick ----
+            // direction: current WASD basis (camera-consistent, see Player.tick)
+            if (buffer.pending(InputBuffer.Action.DODGE) && player.staggerTicks <= 0) {
+                double sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+                double dx = 0, dz = 0;
+                if (player.forward) { dx += sy; dz += -cy; }
+                if (player.back) { dx += -sy; dz += cy; }
+                if (player.left) { dx += -cy; dz += -sy; }
+                if (player.right) { dx += cy; dz += sy; }
+                if (player.dodge(dx, dz)) buffer.consume(InputBuffer.Action.DODGE);
+                // not consumed when dodging is on cooldown / no stamina: the
+                // 150 ms window keeps the press alive for the next legal tick
+            }
+        } else {
+            player.forward = player.back = player.left = player.right = false;
+            player.jump = player.sneak = player.sprint = false;
+        }
+        return active;
+    }
+
+    /** True when gameplay input is currently live (not paused by UI / death / rewind). */
+    public boolean gameplayActive() {
+        return grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
+    }
+
+    // ------------------------------------------------------------------ fixed-step interaction
+
+    /** Mining / combat / placing / quest progress for one fixed tick.
+     *  Cooldown counters always advance; interaction only runs while active. */
+    public void interact(boolean active) {
+        if (state.breakCd > 0) state.breakCd--;
+        if (state.placeCd > 0) state.placeCd--;
+
+        if (!active) { player.cancelMining(); return; }
+
+        double ex0 = player.x, ey0 = player.y + player.eyeH(), ez0 = player.z;
+        double cp0 = Math.cos(player.pitch);
+        double fx0 = Math.sin(player.yaw) * cp0, fy0 = -Math.sin(player.pitch), fz0 = -Math.cos(player.yaw) * cp0;
+
+        boolean lmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        boolean rmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+        boolean rmbEdge = rmb && !state.rmbHeld;
+        state.rmbHeld = rmb;
+
+        // Phase 2B: unified held-item id from the 36-slot inventory (0 = empty hand)
+        int heldId = state.inventory.heldId(state.slot);
+        ItemStack heldStack = state.inventory.held(state.slot);
+        boolean survival = player.isSurvival();
+
+        // ---- combat: mobs have priority over block mining ----
+        Mob target = mobs.raycast(ex0, ey0, ez0, fx0, fy0, fz0, 3.4);
+        boolean attackIntent = lmb || buffer.pending(InputBuffer.Action.ATTACK);
+        if (attackIntent && target != null) {
+            buffer.consume(InputBuffer.Action.ATTACK);
+            player.startSwing();
+            player.cancelMining();
+            if (state.breakCd == 0) {
+                // crits: falling strike or sprint strike; RIPOSTE: bonus vs staggered mobs
+                boolean crit = player.vy < -0.25 || player.sprinting();
+                boolean riposte = target.staggered();
+                // Phase 3 ARCHITECTURE LOCK #1: melee stats are FULLY data-driven from
+                // items.json (attackDamage / poiseDamage / staminaCost / reach).
+                // Unarmed fallback: 2.0 flat + 0.25 per level; non-weapon tools add
+                // half their tool attack so tier still matters when swinging a pick.
+                ItemRegistry.Weapon w = ItemRegistry.weapon(heldId);
+                float base = w != null ? w.damage
+                        : 2.0f + 0.25f * player.level
+                          + (heldId >= Tools.BASE ? Tools.attackBonus(heldId) * 0.5f : 0f);
+                double dmg = base * (crit ? 1.75 : 1.0) * (riposte ? 1.5 : 1.0);
+                float poise = w != null ? w.poiseDamage : (float) dmg * 1.2f;
+                // ---- melee: register the diegetic damage readout BEFORE hurt ----
+                state.damageNumbers.add(target.x, target.y + 1.1, target.z,
+                        (float) dmg, crit);
+                target.hurt(dmg, player.x, player.z, poise);
+                if (survival) {
+                    player.onMeleeSwing(w != null ? w.staminaCost : 9f);
+                    if (heldStack.maxDurability > 0 && heldStack.damageItem(1)) {
+                        state.inventory.clearSlot(state.slot);
+                        state.toast(ItemRegistry.get().name(heldId) + " BROKE");
+                    }
+                }
+                renderer.particles.burst(world, (int) Math.floor(target.x),
+                        (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, crit ? 16 : 8);
+                state.breakCd = crit ? 5 : 8;
+                if (riposte) state.toast("RIPOSTE!");
+                else if (crit) state.toast("CRITICAL!");
+                if (target.dead) {
+                    player.grantXp(target.xpReward);
+                    quests.kills++;
+                    if (target.kind == Mob.Kind.HUSK_KING) {
+                        quests.bossSlain++;
+                        state.bossRisen = false;
+                        state.victoryUntil = glfwGetTime() + 6.0;
+                        // Phase 2B: the boss drops a physical strata_core item entity
+                        if (entities != null)
+                            entities.spawnItem(target.x, target.y + 1.4, target.z,
+                                    new ItemStack(ItemRegistry.get().resolve("strata_core"), 1));
+                        state.toast("THE HUSK KING FALLS  +" + target.xpReward + " XP");
+                    } else {
+                        renderer.particles.burst(world, (int) Math.floor(target.x),
+                                (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, 22);
+                        state.toast(target.kind + " slain  +" + target.xpReward + " XP");
+                    }
+                }
+            }
+        } else if (lmb) {
+            int tx = 0, ty = 0, tz = 0, tid = 0;
+            boolean have = false;
+            if (world.smooth) {
+                int[] r = world.raycastSmooth(ex0, ey0, ez0, fx0, fy0, fz0, 6.0);
+                if (r != null) {
+                    tx = r[0]; ty = r[1]; tz = r[2]; tid = world.getBlock(tx, ty, tz);
+                    if (tid <= 0) tid = Blocks.STONE;
+                    have = true;
+                }
+            } else if (hit != null) {
+                tx = hit.x(); ty = hit.y(); tz = hit.z(); tid = hit.id();
+                have = true;
+            }
+            if (have) {
+                player.startSwing();
+                if (state.breakCd == 0 && player.advanceMining(heldId, tx, ty, tz, tid, true)) {
+                    renderer.particles.burst(world, tx, ty, tz, tid, 26);
+                    journal.set(tx, ty, tz, Blocks.AIR);
+                    quests.mined++;
+                    state.breakCd = BREAK_REPEAT;
+                    // Phase 2B: survival drops a physical item + consumes tool durability
+                    if (survival) {
+                        if (entities != null)
+                            entities.spawnItem(tx + 0.5, ty + 0.4, tz + 0.5, new ItemStack(tid, 1));
+                        if (heldStack.maxDurability > 0 && Tools.def(heldId) != null) {
+                            if (heldStack.damageItem(1)) {
+                                state.inventory.clearSlot(state.slot);
+                                state.toast(ItemRegistry.get().name(heldId) + " BROKE");
+                            }
+                        }
+                    }
+                }
+            } else player.cancelMining();
+        } else if (buffer.consume(InputBuffer.Action.ATTACK)) {
+            // buffered attack with no mob and no block in reach: swing anyway (whiff)
+            player.startSwing();
+        } else player.cancelMining();
+
+        if (rmb) {
+            int px = 0, py = 0, pz = 0;
+            boolean have = false;
+            // Phase 4: machine interaction target = the machine block ITSELF
+            int mx = Integer.MIN_VALUE, my = 0, mz = 0;
+            boolean mHave = false;
+            if (world.smooth) {
+                int[] r = world.raycastSmooth(ex0, ey0, ez0, fx0, fy0, fz0, 6.0);
+                if (r != null) {
+                    px = r[3]; py = r[4]; pz = r[5]; have = true;
+                    mx = r[0]; my = r[1]; mz = r[2]; mHave = true;
+                }
+            } else if (hit != null) {
+                px = hit.x() + hit.nx(); py = hit.y() + hit.ny(); pz = hit.z() + hit.nz();
+                have = true;
+                mx = hit.x(); my = hit.y(); mz = hit.z(); mHave = true;
+            }
+            // ---- Phase 4: machines have priority over placement ----
+            if (mHave && world.electrical.isGridBlock(world.getBlock(mx, my, mz))) {
+                if (rmbEdge) {
+                    if (heldId > 0 && heldStack != null && !heldStack.isEmpty()
+                            && world.electrical.tryInsert(mx, my, mz, heldId, heldStack.count)) {
+                        player.startSwing();
+                        state.placeCd = PLACE_REPEAT;
+                        if (survival) {
+                            heldStack.count = 0;
+                            state.inventory.clearSlot(state.slot);
+                        }
+                        state.toast("LOADED " + ItemRegistry.get().name(heldId) + " -> "
+                                + world.electrical.status(mx, my, mz));
+                    } else {
+                        ItemStack out = world.electrical.tryExtract(mx, my, mz);
+                        if (out != null) {
+                            state.inventory.add(out.itemId, out.count);
+                            player.startSwing();
+                            state.placeCd = PLACE_REPEAT;
+                            state.toast("EXTRACTED " + ItemRegistry.get().name(out.itemId) + " x" + out.count);
+                        } else {
+                            state.toast(world.electrical.status(mx, my, mz) + "  |  "
+                                    + world.electrical.telemetry());
+                        }
+                    }
+                }
+            } else if (rmb && have) {
+                if (rmbEdge) state.placeCd = 0;
+                // ---- Phase 3A: reconstruction ghost snap-rebuild takes priority ----
+                // right-clicking a ghost while holding the matching block restores it
+                if (rmbEdge && world.ghosts != null && world.ghosts.trySnap(px, py, pz, heldId)) {
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                    if (survival) {
+                        heldStack.count--;
+                        if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
+                    }
+                } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.ARCHIVE) {
+                    // archive tablet: right-click scans it (lore vignette)
+                    if (rmbEdge) state.toast("ARCHIVE TABLET: '...THE LATTICE WENT QUIET. THE STRATA KEPT HUMMING. REBUILD UPWARD.'");
+                } else {
+                // anti-duplicate: only place when the target cell actually changed
+                boolean newTarget = px != state.lastPx || py != state.lastPy || pz != state.lastPz;
+                if (state.placeCd == 0 && (rmbEdge || newTarget)) {
+                    int cur = world.getBlock(px, py, pz);
+                    int id = heldId;
+                    if (id <= 0) {
+                        // empty hand in survival: nothing to place
+                    } else {
+                        boolean fits = !Blocks.solid(id) || !Aabb.block(px, py, pz).intersects(player.aabb());
+                        boolean support = placeSupportOk(px, py, pz, id);
+                        if (Blocks.replaceable(cur) && cur != id && fits && support) {
+                            journal.set(px, py, pz, id);
+                            if (world.ghosts != null) world.ghosts.notePlayerPlaced(px, py, pz);
+                            quests.placed++;
+                            player.startSwing();
+                            state.placeCd = PLACE_REPEAT;
+                            state.lastPx = px; state.lastPy = py; state.lastPz = pz;
+                            // Phase 2B: survival consumes one item from the stack
+                            if (survival) {
+                                heldStack.count--;
+                                if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
+                            }
+                        }
+                    }
+                }
+                }
+            } else state.lastPx = Integer.MIN_VALUE;
+        } else state.lastPx = Integer.MIN_VALUE;
+
+        // quest progress: biome discovery + depth, checked twice a second
+        if (journal.tick % 10 == 0) {
+            int bx = (int) Math.floor(player.x), bz = (int) Math.floor(player.z);
+            quests.explore(bf.world.WorldGen.name(world.gen.biomeAt(bx, bz)), player.y);
+            quests.tick();
+            // the boss quest activates -> summon the Husk King
+            if (quests.bossStageActive()) {
+                if (!state.bossRisen) {
+                    state.bossRisen = true;
+                    Mob king = mobs.spawnBoss(world, player);
+                    state.toast("THE HUSK KING RISES. FELL HIM.");
+                    System.out.printf("[boss] Husk King spawned at %.1f,%.1f,%.1f%n", king.x, king.y, king.z);
+                } else if (mobs.boss() == null) {
+                    state.bossRisen = false;   // he fell/despawned: he rises again
+                }
+            }
+        }
+    }
+
+    /** Flora/torch placement rules: needs ground, water, or free placement per support type. */
+    private boolean placeSupportOk(int x, int y, int z, int id) {
+        if (id <= 0 || Blocks.solid(id)) return true;
+        String support = BlockRegistry.get().def(id).support();
+        int below = world.getBlock(x, y - 1, z);
+        switch (support) {
+            case "ground" -> { return Blocks.solid(below) && below != Blocks.GLASS; }
+            case "water" -> { return below == Blocks.WATER || world.getBlock(x, y, z) == Blocks.WATER; }
+            case "waterSurface" -> { return below == Blocks.WATER && world.getBlock(x, y + 1, z) == 0; }
+            default -> { return true; }
+        }
+    }
+
+    // ------------------------------------------------------------------ screenshots
+
+    public void screenshot() {
+        int[] fw = new int[1], fh = new int[1];
+        glfwGetFramebufferSize(window, fw, fh);
+        int w = Math.max(1, fw[0]), h = Math.max(1, fh[0]);
+        ByteBuffer buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
+        GL11.glReadPixels(0, 0, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = ((h - 1 - y) * w + x) * 4;
+                int r = buf.get(i) & 255, g = buf.get(i + 1) & 255, b = buf.get(i + 2) & 255;
+                img.setRGB(x, y, (r << 16) | (g << 8) | b);
+            }
+        }
+        try {
+            File dir = new File("screenshots");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "strata_" + System.currentTimeMillis() + ".png");
+            ImageIO.write(img, "png", out);
+            if ("1".equals(System.getenv("BF_DUMP_SCENE")))
+                renderer.dumpScene(out.getAbsolutePath().replace(".png", "_scene.png"));
+            state.toast("Screenshot: " + out.getName());
+        } catch (Exception e) {
+            state.toast("Screenshot failed: " + e.getMessage());
+        }
+    }
+
+    /** --tp argument passed through from Main's arg parser (debug teleport). */
+    public void setTeleportArg(String arg) { this.tpArg = arg; }
+}

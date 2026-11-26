@@ -1,0 +1,183 @@
+#version 450 core
+in vec3 vPos;
+in float vSky;
+in float vBlk;
+in float vEmis;
+in float vLvl;   // flow level 0..1: 1 = source, lower = flowing
+
+uniform sampler2D uScene;   // opaque scene color
+uniform sampler2D uDepth;   // scene depth
+uniform sampler2D uRT;      // rgb GI, a sun visibility
+uniform vec2 uRes;          // scene pass resolution (screen UV + RT lookup)
+uniform mat4 uVP;
+uniform mat4 uInvVP;
+uniform vec3 uCamPos;
+// GLSL uniform blocks are PER-STAGE: the fragment shader reads u_sunDir/u_time
+// from the shared GameplayStateUBO itself - it is NOT inherited from water.vert.
+layout(std140, binding = 0) uniform GameplayStateUBO {
+    float u_time;
+    float u_gloomDensity;
+    vec3  u_sunDir;
+    float u_worldGravity;
+    vec4  u_shockwaveOriginTime;
+    vec4  u_combatFeedback;
+    int   u_visorLensMode;
+    int   u_activePointLights;
+};
+
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform int uSSR;
+uniform float uShadow;
+uniform int uCheap;         // 1 = software renderer: skip noise-heavy paths
+
+out vec4 fragColor;
+
+const float PI = 3.14159265;
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x),
+               mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm2(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { v += vnoise(p) * a; p *= 2.11; a *= 0.5; }
+    return v;
+}
+
+vec3 skyColor(vec3 dir) {
+    float up = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 c = mix(uFogColor, uSkyAmbient * 1.15, pow(up, 0.7));
+    float s = max(dot(dir, u_sunDir), 0.0);
+    c += uSunColor * pow(s, 48.0) * 0.9;
+    return c;
+}
+
+// screen-space reflection march
+vec3 ssr(vec3 pos, vec3 dir, out bool hit) {
+    hit = false;
+    vec3 p = pos + dir * 0.35;
+    for (int i = 0; i < 10; i++) {
+        vec4 clip = uVP * vec4(p, 1.0);
+        if (clip.w <= 0.0) return skyColor(dir);
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        float d = texture(uDepth, uv).r;
+        if (d < 1.0) {
+            if (d < clip.z / clip.w * 0.5 + 0.5) {
+                hit = true;
+                return texture(uScene, uv).rgb;
+            }
+        }
+        p += dir * (0.45 + 0.35 * i);
+    }
+    return skyColor(dir);
+}
+
+void main() {
+    vec2 screenUV = gl_FragCoord.xy / uRes;
+    float depth = texture(uDepth, screenUV).r;
+
+    // analytic wave normal (noise-heavy; flattened on software renderers)
+    vec3 N;
+    if (uCheap == 1 && vEmis <= 0.5) {
+        N = normalize(vec3(0.0, 0.22, 0.0));
+    } else {
+        float e = 0.09;
+        float h0 = fbm2(vPos.xz * 2.3 - u_time * vec2(0.85, 0.42));
+        float hx = fbm2((vPos.xz + vec2(e, 0)) * 2.3 - u_time * vec2(0.85, 0.42));
+        float hz = fbm2((vPos.xz + vec2(0, e)) * 2.3 - u_time * vec2(0.85, 0.42));
+        if (vEmis > 0.5) { // lava: slow thick churn
+            float l0 = fbm2(vPos.xz * 1.1 - u_time * vec2(0.05, 0.02));
+            float lx = fbm2((vPos.xz + vec2(e, 0)) * 1.1 - u_time * vec2(0.05, 0.02));
+            float lz = fbm2((vPos.xz + vec2(0, e)) * 1.1 - u_time * vec2(0.05, 0.02));
+            N = normalize(vec3(l0 - lx, 0.22, l0 - lz));
+        } else {
+            N = normalize(vec3(h0 - hx, 0.11, h0 - hz));
+        }
+    }
+    vec3 V = normalize(uCamPos - vPos);
+    float NdotV = max(dot(N, V), 1e-3);
+
+    vec4 rt = texture(uRT, gl_FragCoord.xy / uRes);
+    float sunVis = mix(1.0, clamp(rt.a, 0.0, 1.0), uShadow);
+
+    if (vEmis > 0.5) {
+        // ---------------- lava ----------------
+        float hot = fbm2(vPos.xz * 1.6 - u_time * vec2(0.06, 0.03));
+        vec3 lava = mix(vec3(0.55, 0.08, 0.01), vec3(1.0, 0.55, 0.08), hot);
+        lava += vec3(1.0, 0.8, 0.25) * pow(max(fbm2(vPos.xz * 5.0 + u_time * 0.1), 0.0), 6.0) * 3.0;
+        float dist = length(uCamPos - vPos);
+        float fogF = 1.0 - exp(-dist * dist * uFogDensity);
+        fragColor = vec4(mix(lava, uFogColor, clamp(fogF, 0.0, 0.95)), 1.0);
+        return;
+    }
+
+    // ---------------- water ----------------
+    float fres = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
+    float flow = 1.0 - vLvl;   // 0 = still source, 1 = thinnest flow
+
+    // reflection: SSR first, procedural sky fallback
+    vec3 reflDir = reflect(-V, N);
+    if (reflDir.y < 0.02) reflDir.y = 0.02 + abs(reflDir.y) * 0.25;
+    vec3 refl;
+    bool hit;
+    if (uSSR == 1) refl = ssr(vPos + N * 0.1, reflDir, hit); else refl = skyColor(reflDir);
+    if (!hit || uSSR == 0) refl = skyColor(reflDir);
+    // sharp sun glint
+    vec3 H = normalize(reflDir + V);
+    float glint = pow(max(dot(N, H), 0.0), 420.0);
+    refl += uSunColor * glint * sunVis * 2.2;
+
+    // absorption tint from how deep the water column below is
+    vec3 camN = uCamPos;
+    // depth of water below: sample scene depth slightly offset under the surface
+    vec3 below = vPos - vec3(0, 1.0, 0);
+    vec4 clipB = uVP * vec4(below, 1.0);
+    vec2 uvB = clipB.xy / max(clipB.w, 1e-3) * 0.5 + 0.5;
+    float dBelow = 0.5;
+    if (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0) {
+        float dScene = texture(uDepth, uvB).r;
+        if (dScene < 1.0) {
+            vec4 clipS = vec4(uvB * 2.0 - 1.0, dScene * 2.0 - 1.0, 1.0);
+            vec4 ws = uInvVP * clipS;
+            vec3 worldS = ws.xyz / ws.w;
+            dBelow = clamp(max(worldS.y, vPos.y - 0.5) - (vPos.y - 1.0), 0.0, 12.0);
+        }
+    }
+    vec3 shallowC = vec3(0.12, 0.42, 0.48);
+    vec3 deepC = vec3(0.015, 0.07, 0.18);
+    vec3 body = mix(shallowC, deepC, 1.0 - exp(-dBelow * 0.55)) * (0.35 + vSky * 0.65);
+    body += uSunColor * 0.22 * sunVis * max(dot(N, u_sunDir), 0.0);
+
+    // foam at shorelines + on flowing water (noise skipped in cheap mode)
+    float shoreFoam = (uCheap == 1) ? 0.0
+            : smoothstep(0.45, 0.05, dBelow) * (0.5 + 0.5 * fbm2(vPos.xz * 9.0 + u_time * 0.9));
+    // flowing streams streak with foam; a full source pool stays calm
+    float flowFoam = (uCheap == 1) ? 0.0
+            : flow * (0.35 + 0.65 * fbm2(vPos.xz * 7.0 - u_time * vec2(1.3, 0.6)));
+    float foam = clamp(shoreFoam + flowFoam * 0.8, 0.0, 1.0);
+    vec3 col = mix(body, refl, clamp(fres, 0.0, 0.92));
+    col += foam * vec3(0.9) * 0.55 * (0.4 + vSky);
+
+    // thinner flows read more transparent, deep pools stay dense
+    float alpha = clamp(0.55 + fres * 0.42 + foam * 0.4, 0.0, 0.97);
+    alpha -= flow * 0.28;
+    alpha = clamp(alpha, 0.22, 0.97);
+
+    float dist = length(uCamPos - vPos);
+    float fogF = 1.0 - exp(-dist * dist * uFogDensity);
+    col = mix(col, uFogColor, clamp(fogF, 0.0, 0.95));
+
+    fragColor = vec4(col, alpha);
+}

@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "key": "hydro_turbine",
+  "comment": "STRATA Phase 4 - hydroelectric turbine. Water column enters fluid_intake, spin drives the voltage amber ring.",
+  "cuboids": [
+    { "from": [0.06, 0.0, 0.06], "to": [0.94, 0.22, 0.94], "material": "poured_concrete", "wear": 0.1 },
+    { "from": [0.12, 0.22, 0.12], "to": [0.88, 0.34, 0.88], "material": "weathered_iron", "wear": 0.2 },
+    { "from": [0.16, 0.34, 0.16], "to": [0.84, 0.92, 0.84], "material": "iron_block", "wear": 0.12 },
+    { "from": [0.20, 0.30, 0.42], "to": [0.80, 0.86, 0.58], "material": "iron_block", "wear": 0.05 },
+    { "from": [0.30, 0.92, 0.30], "to": [0.70, 1.06, 0.70], "material": "hydro_turbine", "wear": 0.0,
+      "emissive": true, "emissiveChannel": "voltage" },
+    { "from": [0.26, 0.40, 0.46], "to": [0.34, 0.70, 0.54], "material": "iron_block", "wear": 0.3,
+      "rot": [0, 0, 15], "pivot": [0.30, 0.55, 0.50] },
+    { "from": [0.66, 0.40, 0.46], "to": [0.74, 0.70, 0.54], "material": "iron_block", "wear": 0.3,
+      "rot": [0, 0, -15], "pivot": [0.70, 0.55, 0.50] },
+    { "from": [0.46, 0.40, 0.26], "to": [0.54, 0.70, 0.34], "material": "iron_block", "wear": 0.3,
+      "rot": [15, 0, 0], "pivot": [0.50, 0.55, 0.30] },
+    { "from": [0.46, 0.40, 0.66], "to": [0.54, 0.70, 0.74], "material": "iron_block", "wear": 0.3,
+      "rot": [-15, 0, 0], "pivot": [0.50, 0.55, 0.70] }
+  ],
+  "sockets": {
+    "fluid_intake": [0.5, 1.0, 0.5],
+    "power_out":    [0.5, 0.0, 0.5],
+    "vfx_spin":     [0.5, 0.6, 0.5]
+  }
+}

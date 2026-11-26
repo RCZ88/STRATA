@@ -1,0 +1,8 @@
+=========== SMOOTH MESH CHECKS (U2 / M3.2) ===========
+chunk(0,0): 1090 verts, 1946 tris  (34.8 ms)
+chunk(1,0): 1028 verts, 1830 tris
+index range errors   : 0  PASS
+degenerate triangles : 0  PASS
+seam stitch          : 68/68 border verts match neighbour
+WATERTIGHT           : PASS
+=====================================================

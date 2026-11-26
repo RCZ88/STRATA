@@ -1,0 +1,14 @@
+=============== FIELD CHECKS (U1 / M3.1) ===============
+half-float roundtrip : 1.234500 -> 1.234375  (err 0.000125)
+lattice              : 17x257x17 = 74273 samples, 145 KiB/chunk
+field gen            : 5.5 ms then 1.6 ms
+hash A               : 0x60e0f722fc47727d
+hash B               : 0x60e0f722fc47727d
+DETERMINISM          : PASS
+coherence (warp 1.50) : n=256 mean 0.448 max 1.315  >1.0: 10
+coherence (warp 0.00): n=256 mean 0.038 max 0.750  >1.0: 0
+GEOMETRY GATE        : PASS (zero-warp field matches block terrain)
+COHERENCE            : INFO - 10 columns deviate >1 block from intentional warp
+gradient probe @70   : (0.002, 1.000, -0.002)
+edits                : 0 (U1 expects 0)
+========================================================

@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "key": "relay_pylon",
+  "comment": "STRATA Phase 4 - lattice relay pylon. Carries wattage across structures; the emissive beacon reads voltage amber at load.",
+  "cuboids": [
+    { "from": [0.10, 0.0, 0.10], "to": [0.90, 0.12, 0.90], "material": "hazard_enamel", "wear": 0.05 },
+    { "from": [0.20, 0.12, 0.20], "to": [0.32, 0.86, 0.32], "material": "iron_block", "wear": 0.15,
+      "rot": [0, 0, 8], "pivot": [0.26, 0.12, 0.26] },
+    { "from": [0.68, 0.12, 0.68], "to": [0.80, 0.86, 0.80], "material": "iron_block", "wear": 0.15,
+      "rot": [0, 0, -8], "pivot": [0.74, 0.12, 0.74] },
+    { "from": [0.68, 0.12, 0.20], "to": [0.80, 0.86, 0.32], "material": "iron_block", "wear": 0.15,
+      "rot": [8, 0, 0], "pivot": [0.74, 0.12, 0.26] },
+    { "from": [0.20, 0.12, 0.68], "to": [0.32, 0.86, 0.80], "material": "iron_block", "wear": 0.15,
+      "rot": [-8, 0, 0], "pivot": [0.26, 0.12, 0.74] },
+    { "from": [0.26, 0.80, 0.26], "to": [0.74, 0.96, 0.74], "material": "iron_block", "wear": 0.08 },
+    { "from": [0.38, 0.96, 0.38], "to": [0.62, 1.10, 0.62], "material": "relay_pylon", "wear": 0.0,
+      "emissive": true, "emissiveChannel": "voltage" }
+  ],
+  "sockets": {
+    "power_in":  [0.5, 0.0, 0.5],
+    "power_out": [0.5, 1.0, 0.5],
+    "vfx_arc":   [0.5, 0.9, 0.5]
+  }
+}

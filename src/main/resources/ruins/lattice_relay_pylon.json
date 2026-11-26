@@ -1,0 +1,18 @@
+{
+  "id": "lattice_relay_pylon",
+  "name": "Fallen Lattice Relay Pylon",
+  "tier": "micro",
+  "chance": 0.06,
+  "biomes": ["PLAINS", "SAVANNA", "FOREST", "BEACH", "STONY_SHORE", "BADLANDS", "DESERT"],
+  "size": [3, 12, 3],
+  "palette": {
+    "frame": "iron_block", "wall": "copper_block", "tip": "glowstone",
+    "floor": "smooth_stone", "rubble": "rubble"
+  },
+  "lore": "LATTICE RELAY 12-V: CARRIER LOST. REPEATER MESH DARK SINCE THE LONG QUIET. HAND-TUNED COILS MAY STILL RESONATE.",
+  "loot": [
+    { "item": "archive_tablet", "count": 1 },
+    { "item": "coal", "count": 2 }
+  ],
+  "damage": 0.55
+}

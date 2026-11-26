@@ -1,0 +1,264 @@
+#version 450 core
+// STRATA Phase 1A: voxel DDA ray tracer (soft sun shadows + 1-bounce GI).
+//
+// Upgrades over the previous version:
+//  1. SAME-FRAME depth + normals: reads the opaque depth/normal prepass written
+//     moments ago, not last frame's depth -> no more 1-frame shadow/GI smear.
+//  2. Motion-vector reprojection: history is fetched at prevViewProj * worldPos
+//     and validated against the previous frame's depth; disoccluded pixels
+//     reject history cleanly (no raised 0.55 blend hack).
+//  3. 3x3 neighborhood variance clamp on the history sample bounds fireflies
+//     and stale ghosts without killing temporal accumulation.
+//  4. u_sunDir from the shared GameplayStateUBO (binding 0).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) writeonly uniform image2D uOut;
+
+// shared game-state UBO
+layout(std140, binding = 0) uniform GameplayStateUBO {
+    float u_time;
+    float u_gloomDensity;
+    vec3  u_sunDir;
+    float u_worldGravity;
+    vec4  u_shockwaveOriginTime;
+    vec4  u_combatFeedback;
+    int   u_visorLensMode;
+    int   u_activePointLights;
+};
+
+uniform sampler2D uDepth;       // CURRENT-frame scene depth (full res)
+uniform sampler2D uNormal;      // CURRENT-frame world normals, (n*0.5+0.5) in rgb
+uniform sampler2D uPrevDepth;   // previous frame scene depth (history validation)
+uniform sampler2D uHistory;     // previous frame RT accumulation
+uniform usampler3D uVox;        // 0 air, 1 opaque, 2 leaves, 3 liquid
+uniform usampler3D uLit;        // r = skyLight, g = blockLight
+uniform sampler3D uCol;         // rgb = average albedo of the cell (colored GI), a = set
+uniform ivec3 uRegionMin;       // world voxel coords of region min corner
+uniform int uRegionXZ;          // region size in x/z (128)
+uniform int uRegionY;           // region size in y (256)
+uniform mat4 uInvVP;            // current frame inverse view-projection
+uniform mat4 uPrevVP;           // previous frame view-projection (reprojection)
+uniform vec3 uCam;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform vec3 uFogColor;
+uniform vec3 uWarmLight;
+uniform ivec2 uDim;             // rt resolution (half screen)
+uniform int uFrame;
+uniform float uShadowOn;
+uniform float uGIOn;        // 0 off, 1 on
+uniform float uBlend;       // temporal blend toward the new estimate
+uniform float uQuality;     // 1.0 low (1 gi ray), 2.0 high (2 gi rays)
+
+float hash(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+}
+vec3 seedOff(float s) { return vec3(s * 0.1731, s * 0.9217, s * 0.5413); }
+
+vec3 worldAt(vec2 uv, float depth) {
+    vec4 clip = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    vec4 w = uInvVP * clip;
+    return w.xyz / w.w;
+}
+
+int voxAt(ivec3 c) {
+    ivec3 r = c - uRegionMin;
+    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return 0;
+    return int(texelFetch(uVox, r, 0).r);
+}
+
+uvec2 lightAt(ivec3 c) {
+    ivec3 r = c - uRegionMin;
+    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return uvec2(15u, 0u);
+    return texelFetch(uLit, r, 0).rg;
+}
+
+vec3 colorAt(ivec3 c) {
+    ivec3 r = c - uRegionMin;
+    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return vec3(0.5);
+    vec4 s = texelFetch(uCol, r, 0);
+    return s.a > 0.5 ? s.rgb : vec3(0.5);
+}
+
+// DDA through the voxel grid toward the sun; returns transmittance.
+float sunVisibility(vec3 p, vec3 dir) {
+    // exit fast when heading up and leaving the region top
+    vec3 pos = p + dir * 0.12;
+    ivec3 cell = ivec3(floor(pos));
+    ivec3 stp = ivec3(sign(dir));
+    vec3 tDelta = max(abs(1.0 / max(abs(dir), vec3(1e-5))), vec3(1e-5));
+    vec3 fr = pos - vec3(cell);
+    vec3 tMax;
+    tMax.x = (dir.x > 0.0 ? (float(cell.x + 1) - pos.x) : (pos.x - float(cell.x))) * tDelta.x;
+    tMax.y = (dir.y > 0.0 ? (float(cell.y + 1) - pos.y) : (pos.y - float(cell.y))) * tDelta.y;
+    tMax.z = (dir.z > 0.0 ? (float(cell.z + 1) - pos.z) : (pos.z - float(cell.z))) * tDelta.z;
+
+    float trans = 1.0;
+    for (int i = 0; i < 72; i++) {
+        // outside the region: open sky
+        ivec3 rel = cell - uRegionMin;
+        if (rel.x < 0 || rel.z < 0 || rel.x >= uRegionXZ || rel.z >= uRegionXZ) return trans;
+        if (rel.y >= uRegionY) return trans;
+        if (rel.y < 0) return 0.0;
+        int v = int(texelFetch(uVox, rel, 0).r);
+        if (v == 1) return 0.0;
+        else if (v == 2) trans *= 0.45;
+        else if (v == 3) trans *= 0.85;
+        if (trans < 0.02) return 0.0;
+        if (tMax.x < tMax.y && tMax.x < tMax.z) { cell.x += stp.x; tMax.x += tDelta.x; }
+        else if (tMax.y < tMax.z)               { cell.y += stp.y; tMax.y += tDelta.y; }
+        else                                     { cell.z += stp.z; tMax.z += tDelta.z; }
+        if (tMax.y > 400.0) break;
+    }
+    return trans;
+}
+
+// cosine-weighted hemisphere ray from surface point p with normal n.
+vec3 bounce(vec3 p, vec3 n, float seed, out bool hit, out ivec3 hitCell) {
+    hit = false;
+    hitCell = ivec3(0);
+    vec3 r = vec3(hash(p * 0.37 + seedOff(seed)),
+                  hash(p * 0.11 + seedOff(seed + 17.0)),
+                  hash(p * 0.73 + seedOff(seed + 43.0)));
+    vec3 d = normalize(n + normalize(r * 2.0 - 1.0) * 0.95);
+    if (dot(d, n) < 0.0) d = -d;
+
+    vec3 pos = p + d * 0.25;
+    ivec3 cell = ivec3(floor(pos));
+    ivec3 stp = ivec3(sign(d));
+    vec3 tDelta = max(abs(1.0 / max(abs(d), vec3(1e-5))), vec3(1e-5));
+    vec3 tMax;
+    tMax.x = (d.x > 0.0 ? (float(cell.x + 1) - pos.x) : (pos.x - float(cell.x))) * tDelta.x;
+    tMax.y = (d.y > 0.0 ? (float(cell.y + 1) - pos.y) : (pos.y - float(cell.y))) * tDelta.y;
+    tMax.z = (d.z > 0.0 ? (float(cell.z + 1) - pos.z) : (pos.z - float(cell.z))) * tDelta.z;
+
+    ivec3 lastAir = cell;
+    for (int i = 0; i < 48; i++) {
+        ivec3 rel = cell - uRegionMin;
+        if (rel.x < 0 || rel.z < 0 || rel.y < 0 || rel.x >= uRegionXZ || rel.z >= uRegionXZ || rel.y >= uRegionY) {
+            hit = true;
+            hitCell = lastAir;
+            return vec3(-1.0); // marker: sky hit
+        }
+        int v = int(texelFetch(uVox, rel, 0).r);
+        if (v == 1) {
+            hit = true;
+            hitCell = lastAir;
+            return vec3(-2.0); // marker: block hit
+        }
+        if (v == 2 && i > 2) {
+            hit = true;
+            hitCell = cell;
+            return vec3(-3.0); // leaves
+        }
+        lastAir = cell;
+        if (tMax.x < tMax.y && tMax.x < tMax.z) { cell.x += stp.x; tMax.x += tDelta.x; }
+        else if (tMax.y < tMax.z)               { cell.y += stp.y; tMax.y += tDelta.y; }
+        else                                     { cell.z += stp.z; tMax.z += tDelta.z; }
+    }
+    hit = true;
+    hitCell = lastAir;
+    return vec3(-1.0);
+}
+
+void main() {
+    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+    if (pix.x >= uDim.x || pix.y >= uDim.y) return;
+    vec2 uv = (vec2(pix) + 0.5) / vec2(uDim);
+
+    ivec2 full = textureSize(uDepth, 0);
+    ivec2 fpix = clamp(pix * 2, ivec2(0), full - 1);
+    float depth = texelFetch(uDepth, fpix, 0).r;
+    vec3 outColor = uSkyAmbient;
+    float outShadow = 1.0;
+    bool geometry = depth < 1.0;
+
+    if (geometry) {
+        vec3 pos = worldAt(uv, depth);
+        // world normal straight from the prepass g-buffer (stable + exact)
+        vec3 n = texelFetch(uNormal, fpix, 0).rgb * 2.0 - 1.0;
+        n = normalize(n);
+        if (dot(n, pos - uCam) > 0.0) n = -n;
+
+        // sun shadow
+        float sv = 1.0;
+        if (uShadowOn > 0.5 && dot(u_sunDir, n) > 0.0) {
+            float jit = hash(pos * 0.91 + seedOff(float(uFrame)));
+            vec3 sdir = normalize(u_sunDir + (vec3(jit, hash(pos.zyx + seedOff(float(uFrame))), jit * 0.7) - 0.5) * 0.09);
+            sv = sunVisibility(pos + n * 0.06, sdir);
+        }
+        outShadow = sv;
+
+        // one-bounce GI
+        if (uGIOn > 0.5) {
+            vec3 acc = vec3(0.0);
+            int rays = uQuality > 1.5 ? 2 : 1;
+            for (int i = 0; i < rays; i++) {
+                bool hit;
+                ivec3 hc;
+                vec3 res = bounce(pos + n * 0.06, n, float(uFrame * 7 + i), hit, hc);
+                if (!hit) { acc += uSkyAmbient; continue; }
+                if (res.x > -1.5) { acc += uSkyAmbient; continue; } // left the region: sky
+                uvec2 L = lightAt(hc);
+                vec3 lc = uSkyAmbient * (float(L.r) / 15.0) + uWarmLight * (float(L.g) / 15.0) * 1.4;
+                if (res.x > -2.5) { // solid block hit: bounce tinted by its surface color
+                    acc += lc * 0.62 * clamp(colorAt(hc) + 0.25, vec3(0.25), vec3(1.0));
+                } else {            // leaves: green-tinted translucency
+                    acc += lc * 0.35 * clamp(colorAt(hc) + 0.3, vec3(0.3), vec3(1.0))
+                         + vec3(0.02, 0.06, 0.02);
+                }
+            }
+            outColor = acc / float(rays);
+        } else {
+            outColor = uSkyAmbient;
+        }
+    }
+
+    // ---------------- temporal history: reprojection + variance clamp ----------------
+    vec4 raw = vec4(outColor, outShadow);
+    vec4 now = raw;
+    if (geometry) {
+        vec3 pos = worldAt(uv, depth);
+        vec4 pc = uPrevVP * vec4(pos, 1.0);
+        if (pc.w > 1e-4) {
+            vec2 prevUV = pc.xy / pc.w * 0.5 + 0.5;
+            float expectedZ = pc.z / pc.w * 0.5 + 0.5;
+            if (all(greaterThanEqual(prevUV, vec2(0.0))) && all(lessThanEqual(prevUV, vec2(1.0)))) {
+                float prevD = texture(uPrevDepth, prevUV).r;
+                // disocclusion: previous frame's depth disagrees with where this
+                // surface was -> reject history, trust the fresh estimate
+                float dz = abs(prevD - expectedZ);
+                bool valid = dz < 0.0035 + expectedZ * 0.022;
+                if (valid) {
+                    vec4 hist = texture(uHistory, prevUV);
+                    // 3x3 neighborhood variance clamp around the reprojected UV:
+                    // bounds fireflies and stale ghosts while keeping accumulation
+                    vec4 m0 = vec4(0.0), m1 = vec4(0.0);
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++) {
+                            vec4 s = texture(uHistory, prevUV + vec2(dx, dy) / vec2(uDim));
+                            m0 += s;
+                            m1 += s * s;
+                        }
+                    vec4 mean = m0 / 9.0;
+                    vec4 var = max(m1 / 9.0 - mean * mean, vec4(0.0));
+                    vec4 stdDev = sqrt(var);
+                    // tight clamp in stable areas, permissive where variance is high
+                    vec4 lo = mean - stdDev * 1.6 - vec4(0.012);
+                    vec4 hi = mean + stdDev * 1.6 + vec4(0.012);
+                    hist = clamp(hist, lo, hi);
+                    now = mix(hist, raw, uBlend);
+                }
+            }
+        }
+    } else {
+        // sky pixels: constant ambient + full sun visibility, still blend to stay calm
+        vec4 hist = texture(uHistory, uv);
+        now = (hist.a <= 0.0 && dot(hist.rgb, vec3(1.0)) <= 0.0) ? raw : mix(hist, raw, uBlend);
+    }
+
+    // clamp against fireflies
+    now = vec4(clamp(now.rgb, vec3(0.0), vec3(24.0)), now.a);
+    imageStore(uOut, pix, now);
+}
