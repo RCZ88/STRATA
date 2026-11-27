@@ -38,6 +38,15 @@ public final class SurfaceNets {
     }
 
     private static boolean solid(BlockView w, int x, int y, int z) {
+        // Phase 6: renderType 3 cells (machines + the ruin transition kit)
+        // render ONLY as DesignBridge boxmodels - keep them out of the smooth
+        // density mesh (the old behavior double-rendered a full-cell blobby
+        // mound under/around every model). Physics, light and the RT voxel
+        // tracer still see them solid+opaque; only the smooth MESH excludes
+        // them, and smooth-mode picking raycastSmooth keeps its own density
+        // source (World.isSolidAt), so machines stay clickable in smooth mode.
+        int id = w.getBlock(x, y, z);
+        if (id > 0 && BlockRegistry.get().def(id).renderType == 3) return false;
         return Mesher.densitySolid(w, x, y, z);
     }
 

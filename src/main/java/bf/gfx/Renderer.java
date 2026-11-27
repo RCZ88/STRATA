@@ -54,6 +54,30 @@ public final class Renderer {
     /** Phase 4: DesignBridge boxmodels (machines) + live machine cell list. */
     public final DesignBridge designBridge = new DesignBridge();
     public List<int[]> machines;
+    /** Phase 6: ruin transition kit renderType-3 cells (rubble skirt family),
+     *  collected per chunk at mesh upload time - refreshed on every remesh. */
+    private final Map<Long, List<int[]>> kitByChunk = new HashMap<>();
+    /** Phase 6: per-machine keyframe playback state (packed cell key). */
+    private final Map<Long, MachineAnim> machineAnims = new HashMap<>();
+    /** Phase 6: per-machine clip playback (clip time + reusable pose map). */
+    private static final class MachineAnim {
+        float clipTime;
+        final Map<String, float[]> pose = new HashMap<>();
+    }
+    /** Phase 6: pooled 13-float dynamic mesh buffers (zero per-frame allocation). */
+    private FloatBuffer machineMeshBuf, entityMeshBuf;
+
+    /** Packs a world cell key for the machine anim cache. */
+    private static long animKey(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0xFF) << 34) | (long) (z & 0x3FFFFF) & 0xFFFFFFFFL;
+    }
+
+    /** Phase 6 boot-gate telemetry: transition kit cells currently collected. */
+    public int kitCellCount() {
+        int n = 0;
+        for (List<int[]> l : kitByChunk.values()) n += l.size();
+        return n;
+    }
     /** Phase 3A: reconstruction ghosts to draw this frame (world {x,y,z,blockId}). */
     public List<int[]> ghostList = List.of();
     /** Phase 3A: falling structural blocks to render this frame. */
@@ -288,6 +312,26 @@ public final class Renderer {
                 ? bf.world.SurfaceNets.build(w, c)
                 : bf.world.Mesher.buildBlock(w, c);
         uploadBuffers(Chunk.key(c.cx, c.cz), c, b);
+        collectKitCells(c);
+    }
+
+    /** Phase 6: scans the chunk for ruin transition kit cells (renderType 3,
+     *  ids 126..129). Runs only on remesh (piggybacks on the existing dirty
+     *  upload path - zero extra per-frame cost) and replaces the previous
+     *  cached list, so edits refresh it automatically. */
+    private void collectKitCells(Chunk c) {
+        List<int[]> cells = null;
+        byte[] blocks = c.blocks;
+        int bx = c.cx * 16, bz = c.cz * 16;
+        for (int i = 0, n = blocks.length; i < n; i++) {
+            int id = blocks[i] & 0xFF;
+            if (id < Blocks.RUBBLE_SKIRT || id > Blocks.EMBEDDED_FRAGMENT) continue;
+            int lx = i & 15, lz = (i >> 4) & 15, y = i >> 8;
+            if (cells == null) cells = new ArrayList<>();
+            cells.add(new int[]{bx + lx, y, bz + lz, id});
+        }
+        if (cells == null) kitByChunk.remove(Chunk.key(c.cx, c.cz));
+        else kitByChunk.put(Chunk.key(c.cx, c.cz), cells);
     }
 
     /** GPU half of meshing: takes finished CPU buffers (produced on this thread
@@ -509,8 +553,11 @@ public final class Renderer {
                 lerp(0.010f, 0.38f, day) + dusk * 0.12f,
                 lerp(0.016f, 0.52f, day) + dusk * 0.03f,
                 lerp(0.035f, 0.76f, day) - dusk * 0.06f);
-        // eye-adaptation day curve: night ~2.4x (pupils open), noon 1.0x
-        exposureCurve = lerp(2.4f, 1.0f, day);
+        // eye-adaptation day curve: night ~1.75x (pupils open), noon 1.0x.
+        // Round 5: was 2.4x - combined with a floor on the manual exposure
+        // clamp, nights read as blasted-bright no matter what the user set.
+        // 1.75x keeps nights readable without fighting the player's own EV.
+        exposureCurve = lerp(1.75f, 1.0f, day);
         if (under && underType == 1) {
             fogColor.set(0.035f, 0.13f, 0.18f);
         } else if (under && underType == 2) {
@@ -554,8 +601,37 @@ public final class Renderer {
 
     // ------------------------------------------------------------------ render
 
-    /** Phase 4 eye-adaptation multiplier (night 2.4x -> noon 1.0x). */
+    /** Phase 4 eye-adaptation multiplier (night 1.75x -> noon 1.0x). */
     private float exposureCurve = 1.0f;
+
+    /** Phase 5: live shockwave origin + start time (seconds), fed by Main from
+     *  the boss state machine; copies into the reserved UBO vec4 each frame. */
+    public final float[] shockwaveOriginTime = new float[4];
+
+    /** Phase 5: arm the radial ground shockwave at a world position. Uses the
+     *  same clock the shaders see (ubo.time = frame * 0.016) so chunk.vert's
+     *  ring age math is exact. The ring self-expires after 1.1 s in-shader. */
+    public void triggerShockwave(float x, float y, float z) {
+        shockwaveOriginTime[0] = x;
+        shockwaveOriginTime[1] = y;
+        shockwaveOriginTime[2] = z;
+        shockwaveOriginTime[3] = frame * 0.016f + 0.066f;
+    }
+
+    /** Phase 6: Valkor's slam now originates from his transformed vfx_slam_origin
+     *  SOCKET (bone hierarchy + entity yaw + render scale) instead of the mob
+     *  center - the shockwave ring breaks exactly where the plow hits the ground.
+     *  Called by Main on the slamSeq edge. */
+    public void triggerValkorShockwave(bf.entity.Valkor v) {
+        if (v == null) return;
+        double[] o = designBridge.socketWorld("valkor", "vfx_slam_origin",
+                v.x, v.y, v.z, (float) Math.toDegrees(-v.yaw), v.livePose, bf.entity.Valkor.RENDER_SCALE);
+        if (o == null) {                       // model unbound: mob-center fallback
+            triggerShockwave((float) v.x, (float) v.y, (float) v.z);
+            return;
+        }
+        triggerShockwave((float) o[0], (float) o[1], (float) o[2]);
+    }
 
     // lightweight frame profiler (prints a few lines then stops - safe to keep)
     private long profT0, profSky, profTerrain, profWater, profPost, profFrameMark;
@@ -638,6 +714,12 @@ public final class Renderer {
             java.util.Arrays.fill(ubo.combatFeedback, 0f);
         }
         java.util.Arrays.fill(ubo.shockwaveOriginTime, 0f);
+        // Phase 5: Valkor's heavy slams drive the radial floor shockwave
+        // through the reserved u_shockwaveOriginTime UBO slot (x,y,z,time);
+        // Main copies the live boss value in here every frame.
+        if (shockwaveOriginTime[3] > 0f) {
+            System.arraycopy(shockwaveOriginTime, 0, ubo.shockwaveOriginTime, 0, 4);
+        }
         ubo.visorLensMode = visorLensMode;   // Phase 3A: V-key stress visor
         ubo.activePointLights = 0;
         ubo.update();
@@ -724,7 +806,11 @@ public final class Renderer {
         }
 
         // ============ (2) RT COMPUTE (half res, same-frame depth) ============
-        float blend = 0.22f;
+        // Round 5: static-scene blend 0.22 -> 0.14 - deeper temporal
+        // accumulation when converged (reprojection + variance clamp keeps
+        // motion valid at 0.35); the 1-ray/pixel estimate converges ~2x
+        // faster and the grain complaint goes with it.
+        float blend = 0.14f;
         double camMove = Math.abs(cx - lastRtCamX) + Math.abs(cy - lastRtCamY) + Math.abs(cz - lastRtCamZ);
         lastRtCamX = (float) cx; lastRtCamY = (float) cy; lastRtCamZ = (float) cz;
         if (camMove > 0.01) blend = 0.35f;   // reprojection keeps history valid while moving
@@ -778,14 +864,18 @@ public final class Renderer {
             accumNew = dst;
         }
 
-        // ============ (3) A-TROUS SPATIAL DENOISER (half res, 2 iterations) ============
+        // ============ (3) A-TROUS SPATIAL DENOISER (half res, 3 iterations) ============
+        // Round 5: 2 -> 3 iterations (steps 1/2/4 -> effective 16-tap reach):
+        // the old 5-pixel reach left 1-ray GI noise visible as sparkle on
+        // large flat walls. Ping-pong A/B/A across the two scratch textures.
         int rtFinal = accumNew;        if (rtOn && rtx.denoise && !rtStatic) {
             glDisable(GL_DEPTH_TEST);
             denoiseShader.bind();
-            int[] step = {1, 2};
+            int[] step = {1, 2, 4};
+            float[] sigmaZ = {0.006f, 0.012f, 0.02f};
             int srcTex = accumNew;
-            for (int it = 0; it < 2; it++) {
-                int dstTex = it == 0 ? denoiseTexA : denoiseTexB;
+            for (int it = 0; it < 3; it++) {
+                int dstTex = (it % 2 == 0) ? denoiseTexA : denoiseTexB;
                 glBindImageTexture(0, dstTex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
                 glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, srcTex);
                 glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sceneNormal);
@@ -795,15 +885,15 @@ public final class Renderer {
                 denoiseShader.set("uDepth", 2);
                 denoiseShader.set("uDim", rtW, rtH);
                 denoiseShader.set("uStep", step[it]);
-                denoiseShader.set("uSigmaZ", it == 0 ? 0.006f : 0.012f);
+                denoiseShader.set("uSigmaZ", sigmaZ[it]);
                 denoiseShader.set("uSigmaN", 32.0f);
                 glDispatchCompute((rtW + 7) / 8, (rtH + 7) / 8, 1);
                 glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
                 srcTex = dstTex;
             }
-            rtFinal = denoiseTexB;
+            rtFinal = denoiseTexA;   // iteration 2 (even) wrote into A
         } else if (rtOn && rtx.denoise && rtStatic) {
-            rtFinal = denoiseTexB;   // reuse the last denoised frame while static
+            rtFinal = denoiseTexA;   // reuse the last denoised frame while static
         }
 
         // ============ (4) SCENE SHADING PASS (render res) ============
@@ -1059,7 +1149,7 @@ public final class Renderer {
             postShader.set("uExposure", rtx.exposure * exposureCurve);
             postShader.set("uToneMode", toneMode);
             postShader.set("uUnder", underType);
-            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+            postShader.set("uBloomAmt", rtx.bloom ? 0.16f : 0.0f);
             postShader.set("uVignette", rtx.vignette ? 1.0f : 0.0f);
             setPostFxUniforms(fx, player);
             glBindVertexArray(fsVao);
@@ -1083,7 +1173,7 @@ public final class Renderer {
             postShader.set("uExposure", rtx.exposure * exposureCurve);
             postShader.set("uToneMode", toneMode);
             postShader.set("uUnder", underType);
-            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+            postShader.set("uBloomAmt", rtx.bloom ? 0.16f : 0.0f);
             postShader.set("uVignette", rtx.vignette ? 1.0f : 0.0f);
             setPostFxUniforms(fx, player);
             glBindVertexArray(fsVao);
@@ -1234,15 +1324,35 @@ public final class Renderer {
         if (cullEnabled) glEnable(GL_CULL_FACE);
     }
 
-    // ------------------------------------------------------------------ Phase 4 machines
+    // ------------------------------------------------------------------ Phase 4/6 machines + transition kit
 
-    /** Builds every visible machine's boxmodel into ONE 13-float dynamic mesh
-     *  and draws it through the chunk shader (full PBR + sun/RT/fog + visor
-     *  bands for the electrical heatmap). Power band rides the ao slot (8..23)
-     *  exactly like the structural stress visor - zero new vertex floats. */
+    /**
+     * Builds every visible machine's boxmodel AND the ruin transition kit
+     * pieces into ONE 13-float dynamic mesh (single draw call, pooled buffer,
+     * zero per-frame allocation) and draws it through the chunk shader (full
+     * PBR + sun/RT/fog + visor bands). Power band rides the ao slot (8..23)
+     * exactly like the structural stress visor - zero new vertex floats.
+     *
+     * Phase 6 live simulation drive:
+     *  - hydro_turbine: rotor_wheel spins with the live water head (0 when
+     *    dry); voltage emissive scales with wattage and STUTTERS on brownout;
+     *  - relay_pylon: voltage beacon emissive scales with the live grid load
+     *    and flickers on brownout;
+     *  - thermal_smelter: plays smelt_cycle (bellows + flue damper) while
+     *    actively smelting, pulses the thermal hearth emissive, throttles the
+     *    playback speed under brownout;
+     *  - ore_crusher: plays crush_cycle (opposing jaws) scaled by the live
+     *    power ratio while powered;
+     *  - transition kit pieces: deterministic 90-degree yaw variants; the
+     *    broken_edge_block aligns to the neighboring ruin wall normal.
+     */
     private void renderMachines(World world, List<int[]> cells) {
-        FloatBuffer fb = ByteBuffer.allocateDirect(1 << 18).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        machineMeshBuf = ensureBuffer(machineMeshBuf, 1 << 18);
+        FloatBuffer fb = machineMeshBuf;
+        fb.clear();
+        boolean brownout = world.electrical != null && world.electrical.brownout;
         int verts = 0;
+        Map<String, float[]> poses = null;
         for (int[] m : cells) {
             int x = m[0], y = m[1], z = m[2];
             int id = world.getBlock(x, y, z);
@@ -1252,11 +1362,154 @@ public final class Renderer {
             float aoSlot = band > 0f ? 8f + Math.round(band * 15f) : 1.0f;
             float sky = Math.min(1f, world.getSky(x, y + 1, z) / 15f + 0.06f);
             float blk = Math.min(1f, world.getBlk(x, y + 1, z) / 15f);
-            int v = designBridge.appendModel(fb, key, x, y, z, aoSlot, sky, blk);
+            float emisMult = 1f;
+            MachineAnim anim = machineAnims.computeIfAbsent(animKey(x, y, z), k -> new MachineAnim());
+            anim.pose.clear();
+            switch (id) {
+                case Blocks.HYDRO_TURBINE -> {
+                    // procedural override: rotor spin proportional to live head
+                    int head = world.fluid.getHeadPressure(x, y + 1, z);
+                    float spin = (frame * (0.9f + Math.min(7f, head * 0.5f))) % 360f;
+                    float[] rotor = anim.pose.computeIfAbsent("rotor_wheel", b -> new float[6]);
+                    rotor[0] = rotor[1] = rotor[2] = rotor[3] = rotor[4] = rotor[5] = 0f;
+                    rotor[0] = -spin;                       // spin_generate axis: X
+                    poses = anim.pose;
+                    // voltage emissive: wattage-scaled, brownout stutter
+                    emisMult = head > 0 ? 1.5f + Math.min(1.5f, head / 20f) : 0.5f;
+                    if (brownout) emisMult *= 0.55f + 0.45f * (0.5f + 0.5f * (float) Math.sin(frame * 1.9));
+                }
+                case Blocks.RELAY_PYLON -> {
+                    // voltage beacon: scales with the live grid load, flickers on brownout
+                    emisMult = 0.4f + band * 2.2f;
+                    if (brownout) emisMult *= 0.45f + 0.55f * Math.abs((float) Math.sin(frame * 1.3));
+                }
+                case Blocks.ORE_CRUSHER -> {
+                    if (band > 0.02f) {
+                        // crush_cycle: opposing jaws, playback scaled by power ratio
+                        anim.clipTime = (anim.clipTime + (0.3f + band * 1.4f) * FRAME_DT) % 1.0f;
+                        poses = designBridge.evaluatePose(key, "crush_cycle", anim.clipTime, anim.pose);
+                    } else {
+                        anim.clipTime = 0f;                 // idle_off (static)
+                        poses = null;
+                    }
+                    emisMult = 0.6f + band * 1.6f;
+                    if (brownout) emisMult *= 0.7f;
+                }
+                case Blocks.THERMAL_SMELTER -> {
+                    // actively smelting? (live buffer with an armed recipe)
+                    boolean smelting = false;
+                    if (world.electrical != null) {
+                        bf.world.ElectricalSystem.MachineState st =
+                                world.electrical.machineState.get(bf.world.ElectricalSystem.key(x, y, z));
+                        smelting = st != null && (st.active != null || !st.inKey.isEmpty());
+                    }
+                    if (smelting) {
+                        // smelt_cycle playback; brownout throttles the speed
+                        anim.clipTime = (anim.clipTime + (0.35f + band * 1.15f) * FRAME_DT) % 2.0f;
+                        poses = designBridge.evaluatePose(key, "smelt_cycle", anim.clipTime, anim.pose);
+                        // thermal hearth pulses with the cycle
+                        emisMult = 0.9f + band * 1.7f + 0.35f * (0.5f + 0.5f * (float) Math.sin(anim.clipTime * (float) Math.PI));
+                    } else {
+                        anim.clipTime = 0f;                 // idle_cold (static)
+                        poses = null;
+                        emisMult = 0.45f;
+                    }
+                }
+                default -> { }                              // kit pieces below handle their own yaw
+            }
+            if (verts * 13 + modelFloatNeed(key) > fb.capacity()) break;   // hard buffer bound
+            int v = designBridge.appendModel(fb, key, x, y, z, aoSlot, sky, blk, 0f, poses, emisMult);
             verts += v;
-            if (fb.remaining() < 4096) break;              // hard buffer bound
+        }
+        // ---- Phase 6: ruin transition kit (rubble skirt family) ----
+        if (!kitByChunk.isEmpty()) {
+            kitByChunk.keySet().retainAll(world.map.keySet());  // drop unloaded chunks
+            for (List<int[]> list : kitByChunk.values()) {
+                for (int[] k : list) {
+                    if (verts * 13 + modelFloatNeed(Blocks.key(k[3])) > fb.capacity()) break;
+                    int x = k[0], y = k[1], z = k[2], id = k[3];
+                    if (world.getBlock(x, y, z) != id) continue; // stale until remesh
+                    float sky = Math.min(1f, world.getSky(x, y + 1, z) / 15f + 0.06f);
+                    float blk = Math.min(1f, world.getBlk(x, y + 1, z) / 15f);
+                    float yaw = kitYaw(world, x, y, z, id);
+                    verts += designBridge.appendModel(fb, Blocks.key(id), x, y, z, 1.0f, sky, blk, yaw, null, 1f);
+                }
+            }
         }
         if (verts == 0) return;
+        fb.flip();
+        glDisable(GL_CULL_FACE);
+        drawDynamicChunkMesh(fb, verts);
+        if (cullEnabled) glEnable(GL_CULL_FACE);
+    }
+
+    /** Render-frame time step the machine clips advance by (matches the render
+     *  loop cadence; animation-only, gameplay keeps its own tick clocks). */
+    private static final float FRAME_DT = 1f / 60f;
+
+    /** Worst-case float need for one model instance (all faces emitted). */
+    private int modelFloatNeed(String key) {
+        DesignBridge.Model mdl = designBridge.model(key);
+        return mdl == null ? 0 : mdl.cuboids.size() * 36 * 13;
+    }
+
+    /** Deterministic 90-degree yaw for the transition kit. The broken_edge
+     *  block aligns its intact face toward the neighboring ruin wall when one
+     *  is present (wall normal); the rest get a stable position-hash rotation. */
+    private float kitYaw(World w, int x, int y, int z, int id) {
+        if (id == Blocks.BROKEN_EDGE_BLOCK) {
+            if (isMasonry(w.getBlock(x - 1, y, z))) return 0f;      // wall -X: intact side faces it
+            if (isMasonry(w.getBlock(x + 1, y, z))) return 180f;
+            if (isMasonry(w.getBlock(x, y, z - 1))) return 270f;
+            if (isMasonry(w.getBlock(x, y, z + 1))) return 90f;
+        }
+        long h = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
+        h ^= h >>> 33;
+        return (Math.floorMod(h, 4)) * 90f;
+    }
+
+    private static boolean isMasonry(int id) {
+        return id == Blocks.STONE_BRICKS || id == Blocks.MOSSY_STONE_BRICKS
+                || id == Blocks.CRACKED_STONE_BRICKS || id == Blocks.MONOLITH_PLATING;
+    }
+
+    /** Grows a pooled direct FloatBuffer (rare - only when the scene overflows). */
+    private FloatBuffer ensureBuffer(FloatBuffer buf, int minFloats) {
+        if (buf != null && buf.capacity() >= minFloats) return buf;
+        int cap = Math.max(minFloats, buf == null ? 0 : buf.capacity() * 2);
+        return ByteBuffer.allocateDirect(cap * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    }
+
+    /** Phase 5/6: renders one posed boxmodel ENTITY (Valkor) through the same
+     *  dynamic 13-float mesh path as machines - full PBR, sun + fog + visor
+     *  heatmaps, live bone pose + dynamic emissive multiplier each frame.
+     *  Called by MobRenderer inside the scene pass (depth-tested, LEQUAL).
+     *  Phase 6: pooled buffer (no per-frame allocation). */
+    public void renderBoxmodelEntity(World world, String modelKey, double x, double y, double z,
+                                     float yawDeg, Map<String, float[]> poses,
+                                     float emisMult, float scale) {
+        DesignBridge.Model model = designBridge.model(modelKey);
+        if (model == null) return;
+        // worst case: every face emitted (posed models never cull interior faces)
+        entityMeshBuf = ensureBuffer(entityMeshBuf, model.cuboids.size() * 36 * 13);
+        FloatBuffer fb = entityMeshBuf;
+        fb.clear();
+        int ex = (int) Math.floor(x), ey = (int) Math.floor(y + 1.5), ez = (int) Math.floor(z);
+        float sky = Math.min(1f, world.getSky(ex, ey, ez) / 15f + 0.06f);
+        float blk = Math.min(1f, world.getBlk(ex, ey, ez) / 15f);
+        // scale: bosses author their model in block units; scale < 1 shrinks
+        // the pose around the entity's anchor (feet at x,y,z)
+        float fx = (float) x, fy = (float) y, fz = (float) z;
+        int verts = designBridge.appendModel(fb, modelKey, fx, fy, fz, 0f, sky, blk, yawDeg, poses, emisMult);
+        if (verts == 0) return;
+        if (Math.abs(scale - 1f) > 1e-3) {
+            // uniform scale around the anchor: rewrite positions (stride 13 floats)
+            for (int i = 0; i < fb.position(); i += 13) {
+                fb.put(i, fx + (fb.get(i) - fx) * scale);
+                fb.put(i + 1, fy + (fb.get(i + 1) - fy) * scale);
+                fb.put(i + 2, fz + (fb.get(i + 2) - fz) * scale);
+            }
+        }
         fb.flip();
         glDisable(GL_CULL_FACE);
         drawDynamicChunkMesh(fb, verts);
@@ -1271,7 +1524,10 @@ public final class Renderer {
         brightShader.bind();
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneColor);
         brightShader.set("uScene", 0);
-        brightShader.set("uThreshold", 1.35f);
+        // Round 5: bloom threshold 1.35 -> 1.6 and amount 0.22 -> 0.16 -
+        // only true HDR emitters ride the halo now; the threshold at 1.35
+        // wrapped every hot specular into a screen-wide "SO BRIGHT" wash
+        brightShader.set("uThreshold", 1.6f);
         glBindVertexArray(fsVao);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         // blur H+V twice

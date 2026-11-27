@@ -110,7 +110,7 @@ public final class Menu {
         if (clickRange(px, row++, -1, 1, v -> host.setRadius(host.radius() + v))) return;
         if (clickRange(px, row++, -1, 1, v -> r.fov = Math.clamp(r.fov + v * 5, 55, 110))) return;
         if (clickRange(px, row++, -1, 1, v -> r.sensMult = Math.round(Math.clamp(r.sensMult + v * 0.25f, 0.25f, 3.0f) * 100f) / 100f)) return;
-        if (clickRange(px, row++, -1, 1, v -> r.exposure = Math.round(Math.clamp(r.exposure + v * 0.15f, 0.5f, 2.5f) * 100f) / 100f)) return;
+        if (clickRange(px, row++, -1, 1, v -> r.exposure = Math.round(Math.clamp(r.exposure + v * 0.10f, 0.30f, 3.00f) * 100f) / 100f)) return;
         if (clickToggle(px, row++, () -> host.setSmooth(!host.smooth()))) return;
         if (clickCycle(px, row++, () -> {
             double[] times = {0.0, 0.25, 0.5, 0.75};
@@ -149,8 +149,13 @@ public final class Menu {
     }
 
     private boolean clickRange(float x, int row, int a, int b, Consumer<Integer> action) {
+        // Round 5 FIX: the "+" hitbox was 30px to the LEFT of the drawn button
+        // (x+370 vs drawn at x+400) - the glyph had NO clickable area at all,
+        // so EXPOSURE/FOV/SENSITIVITY/DISTANCE could never be raised by mouse.
+        // Hitboxes now match the drawn rects exactly (rowBase x+330..360 "-",
+        // x+400..430 "+"), value text x+360..400 is inert.
         if (in(x + 330, rowY(row), 30, 24)) { action.accept(a); return true; }
-        if (in(x + 370, rowY(row), 30, 24)) { action.accept(b); return true; }
+        if (in(x + 400, rowY(row), 30, 24)) { action.accept(b); return true; }
         return false;
     }
 
@@ -221,7 +226,7 @@ public final class Menu {
             rangeRow(px, row++, "RENDER DISTANCE", String.valueOf(host.radius()), "Chunks generated around you", sc);
             rangeRow(px, row++, "FOV", String.valueOf(r.fov), "Field of view in degrees", sc);
             rangeRow(px, row++, "SENSITIVITY", String.format("%.2fX", r.sensMult), "Mouse look speed", sc);
-            rangeRow(px, row++, "EXPOSURE", String.format("%.2f", r.exposure), "HDR exposure before tone mapping", sc);
+            rangeRow(px, row++, "EXPOSURE", String.format("%.2f EV", r.exposure), "HDR exposure before tone mapping", sc);
             toggleRow(px, row++, "SMOOTH TERRAIN", host.smooth(), "Surface-Nets smooth terrain (vs blocky)", sc);
             cycleRow(px, row++, "TIME OF DAY", new String[]{"DAWN", "NOON", "DUSK", "NIGHT"}, timeIdx, "Sets the sun position", sc);
             // seed field
@@ -267,9 +272,12 @@ public final class Menu {
     private void rangeRow(float x, int row, String label, String val, String desc, float sc) {
         rowBase(x, row, label, desc, sc);
         float bx = x + 330, by = rowY(row);
-        hud.ui.rect(bx, by, 30, 24, 0.2f, 0.2f, 0.25f, 0.95f);
+        // hover feedback so the steppers read as buttons (mx/my updated by mouseMove)
+        boolean hoverMinus = in(bx, by, 30, 24);
+        boolean hoverPlus = in(bx + 70, by, 30, 24);
+        hud.ui.rect(bx, by, 30, 24, hoverMinus ? 0.32f : 0.2f, hoverMinus ? 0.32f : 0.2f, hoverMinus ? 0.38f : 0.25f, 0.95f);
         hud.ui.textC(bx + 15, by + 7, "-", 1, 1, 1, 1, sc);
-        hud.ui.rect(bx + 70, by, 30, 24, 0.2f, 0.2f, 0.25f, 0.95f);
+        hud.ui.rect(bx + 70, by, 30, 24, hoverPlus ? 0.32f : 0.2f, hoverPlus ? 0.32f : 0.2f, hoverPlus ? 0.38f : 0.25f, 0.95f);
         hud.ui.textC(bx + 85, by + 7, "+", 1, 1, 1, 1, sc);
         hud.ui.textC(bx + 50, by + 7, val, 1, 1, 0.8f, 1, sc);
     }

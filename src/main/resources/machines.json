@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under 'grid'.",
+  "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under 'grid'. Phase 5: billet recipes (crushed ore -> forged billet) feed the Vanguard tool path.",
   "grid": {
     "wattsPerHead": 45,
     "lossPerHop": 0.03,
@@ -23,7 +23,9 @@
       "recipes": [
         { "in": "crushed_ferric", "count": 2, "out": "iron_block",     "outCount": 1, "ticks": 120 },
         { "in": "crushed_cupric", "count": 2, "out": "copper_block",   "outCount": 1, "ticks": 120 },
-        { "in": "coal",           "count": 4, "out": "coal_block",     "outCount": 1, "ticks": 100 }
+        { "in": "coal",           "count": 4, "out": "coal_block",     "outCount": 1, "ticks": 100 },
+        { "in": "crushed_ferric", "count": 1, "out": "ferric_billet",  "outCount": 1, "ticks": 60 },
+        { "in": "crushed_cupric", "count": 1, "out": "cupric_billet",  "outCount": 1, "ticks": 60 }
       ]
     }
   ]

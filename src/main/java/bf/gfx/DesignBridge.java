@@ -11,40 +11,71 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * STRATA Phase 4: DesignBridge boxmodel pipeline ("strata_boxmodel_v2").
+ * STRATA Phase 6: DesignBridge boxmodel pipeline.
  *
- * Loads JSON prop models (boxmodels/*.json) and compiles them into the
- * standard 13-float terrain vertex layout so machines render through the
- * SAME chunk shader as terrain: full PBR (material atlas layer carries
- * roughness/metallic), sun + RT shadow/GI + fog + the visor heatmaps all
- * just work with zero new shader programs.
+ * Two formats live side by side (full backward compatibility):
  *
- * Format (strata_boxmodel_v2):
- * {
- *   "format": 2, "key": "hydro_turbine",
- *   "cuboids": [
- *     { "from": [x,y,z], "to": [x,y,z],            // block-local 0..1
- *       "material": "smooth_stone",                  // block key -> atlas layers + PBR
- *       "rot": [rxDeg, ryDeg, rzDeg], "pivot": [x,y,z],
- *       "wear": 0.15,                                 // 0..1 grime (drives ao slot)
- *       "emissive": true,                             // vEmis=1 -> 2.2x albedo glow
- *       "emissiveChannel": "voltage" }               // documentation; color = material tile
- *   ],
- *   "sockets": { "power_out": [0.5,0,0.5], "fluid_intake": [0.5,1,0.5] }
- * }
+ *  [legacy] "strata_boxmodel_v2" (static cuboids) and "strata_boxmodel_v3"
+ *  (v2 + named bones + runtime poses + dynamic emissive multiplier). The
+ *  Phase 4/5 semantics are preserved EXACTLY - see the v3 block below.
  *
- * Solid-face-culling rule (never an air gap or see-through seam):
- *  - cuboids with rot == 0 that tile against each other cull their shared
- *    internal faces (coplanar + overlapping projections), so a body made of
- *    several slabs reads as ONE sealed volume;
- *  - rotated cuboids never cull (safe overdraw instead of risk of holes);
- *  - the machine BLOCK itself is opaque+solid in blocks.json, so chunk-face
- *    culling against neighbors is exact by construction.
+ *  [new]    "designbridge.boxmodel.v1" - the DesignBridge Studio export:
+ *  {
+ *    "format": "designbridge.boxmodel.v1",
+ *    "name": "hydro_turbine",                  // telemetry only; registry key
+ *                                               // is the FILE stem (valkor.json -> "valkor")
+ *    "bones": [                                // ORDERED array
+ *      { "name": "base_frame", "parent": null,
+ *        "pivot": [0,0,0],                     // VOXEL units (16 = 1 block)
+ *        "cubes": [ { "origin": [-16,0,-16],   // voxel units, model-local
+ *                     "size": [32,6,32],
+ *                     "color": "#8C8982" } ] } // hex -> PBR palette
+ *    ],
+ *    "animations": {                          // keyframe clips
+ *      "spin_generate": { "loop": true,
+ *        "keys": [ { "t": 0.0, "bone": "rotor_wheel",
+ *                     "rot": [0,0,0], "pos": [0,0,0] } ] }   // deg / voxel units
+ *    }
+ *  }
+ *
+ *  v1 coordinate frame: 16 voxels = 1 block. CELL-anchored models (machines,
+ *  ruin transition kit) get the +0.5 block-center alignment on X/Z with
+ *  Y=0 at the placement cell floor, so 1x1 / 2x2 / 2x3 footprints sit flush.
+ *  The Valkor boss model is ENTITY-anchored (local origin = his feet anchor,
+ *  no centering shift) and yaws around local (0,0) instead of the cell center.
+ *
+ *  Bones with "cubes": [] are empty-bone SOCKETS (vfx_exhaust_L, vfx_slam_origin,
+ *  power_in, ...): registered with parent + pivot and queryable in world space
+ *  after the full bone-chain transform + entity/block yaw (socketWorld).
+ *
+ *  Hex -> PBR material atlas mapping (case-insensitive, nearest-RGB fallback
+ *  so minor variations never render black/magenta):
+ *    #8C8982 poured_concrete  #3A3F45 weathered_iron  #6B5436 cut_timber
+ *    #4E7D70 oxidized_copper  #C79A4B brushed_brass    #22252A soot_basalt_steel
+ *    #1A1A1C wet_soot         #E8A020 hazard_enamel    #EAE6DF spire_ceramic
+ *    #FF6A1A thermal emissive (channel "thermal")     #FFB830 voltage emissive
+ *    (channel "voltage") - both ride the dynamic vEmis multiplier, capped 6.0.
+ *
+ *  Keyframe animator: keys grouped per bone, sorted by t, clip duration =
+ *  max t; loop clips wrap t % duration, non-loop clips clamp to [0,duration]
+ *  and hold the last key. rot interpolates in DEGREES around the bone pivot,
+ *  pos in voxel units / 16. The evaluated pose carries float[6]
+ *  {rx,ry,rz,tx,ty,tz} per bone (legacy float[3] {rx,ry,rz} stays accepted
+ *  everywhere), applied hierarchically leaf -> root, then whole-model yaw.
+ *
+ * Solid-face-culling rule (never an air gap or see-through seam) - unchanged:
+ *  - STATIC axis-aligned cuboids that tile against each other cull their
+ *    shared internal faces (sealed volumes);
+ *  - rotated OR boned-under-pose cuboids never cull (correctness over overdraw);
+ *  - machine/kit BLOCK cells are opaque+solid in blocks.json but renderType 3,
+ *    so Blocks.occluder() == false: neighbor terrain faces never cull.
  */
 public final class DesignBridge {
 
@@ -52,22 +83,112 @@ public final class DesignBridge {
         public double[] from = {0, 0, 0}, to = {1, 1, 1};
         public double[] rot = null, pivot = null;
         public String material;
+        public String bone;                            // v3/v1: rides this named bone
         public float wear;
         public boolean emissive;
+        public String emissiveChannel;                 // "thermal" | "voltage" (documentation)
         public int layerTop = -1, layerSide = -1, layerBottom = -1;
         public double[] rFrom, rTo;   // world-oriented AABB after rotation (for culling/telemetry)
     }
 
+    /** v3/v1 named bone: pivot in block-local space + optional parent -> hierarchy. */
+    public static final class Bone {
+        public final String name;
+        public double[] pivot = {0.5, 0.5, 0.5};
+        public String parent;          // null = root
+        Bone(String name) { this.name = name; }
+    }
+
+    /** v1 keyframe clip: per-bone sorted tracks + loop mode + duration (max t). */
+    public static final class Clip {
+        public final String name;
+        public final boolean loop;
+        public final float duration;
+        public final Map<String, Track> tracks = new LinkedHashMap<>();
+        Clip(String name, boolean loop, float duration) { this.name = name; this.loop = loop; this.duration = duration; }
+        public int keyCount() {
+            int n = 0;
+            for (Track t : tracks.values()) n += t.ts.length;
+            return n;
+        }
+    }
+
+    /** One bone's sorted keyframe track inside a clip. */
+    public static final class Track {
+        public final String bone;
+        public final float[] ts;        // ascending seconds
+        public final float[][] rot;    // [n][3] degrees
+        public final float[][] pos;    // [n][3] voxel units (may be all zeros)
+        Track(String bone, float[] ts, float[][] rot, float[][] pos) {
+            this.bone = bone; this.ts = ts; this.rot = rot; this.pos = pos;
+        }
+    }
+
     public static final class Model {
         public String key;
+        public String name;                                   // v1 telemetry (JSON "name")
         public final List<Cuboid> cuboids = new ArrayList<>();
+        public final Map<String, Bone> bones = new HashMap<>();      // v3/v1
+        public final List<Bone> boneOrder = new ArrayList<>();       // v1: authoring order
         public final Map<String, double[]> sockets = new HashMap<>();
+        public final Map<String, String> socketBones = new HashMap<>();  // socket -> riding bone (v1)
+        public final Map<String, Clip> clips = new LinkedHashMap<>();   // v1 keyframe clips
+        public boolean entityAnchored;                        // v1: feet-anchored (Valkor), yaw around local 0
         public int faces;             // emitted face count (test gate: multiple of 4 verts)
     }
 
     private final Map<String, Model> models = new HashMap<>();
 
-    /** Loads every boxmodels/*.json resource found on disk or the classpath. */
+    // ------------------------------------------------------------------ v1 hex -> PBR material palette
+
+    /** {hex, r, g, b, material, emissiveChannel(null = plain)} - the palette
+     *  order doubles as the nearest-RGB fallback candidate list. */
+    private static final Object[][] HEX_PALETTE = {
+            {"8c8982", 0x8C, 0x89, 0x82, "poured_concrete", null},
+            {"3a3f45", 0x3A, 0x3F, 0x45, "weathered_iron", null},
+            {"6b5436", 0x6B, 0x54, 0x36, "cut_timber", null},
+            {"4e7d70", 0x4E, 0x7D, 0x70, "oxidized_copper", null},
+            {"c79a4b", 0xC7, 0x9A, 0x4B, "brushed_brass", null},
+            {"22252a", 0x22, 0x25, 0x2A, "soot_basalt_steel", null},
+            {"1a1a1c", 0x1A, 0x1A, 0x1C, "wet_soot", null},
+            {"e8a020", 0xE8, 0xA0, 0x20, "hazard_enamel", null},
+            {"eae6df", 0xEA, 0xE6, 0xDF, "spire_ceramic", null},
+            {"ff6a1a", 0xFF, 0x6A, 0x1A, "thermal_smelter", "thermal"},
+            {"ffb830", 0xFF, 0xB8, 0x30, "relay_pylon", "voltage"},
+    };
+
+    /** Case-insensitive hex -> {material, emissiveChannel|null}. Exact match
+     *  first; otherwise the NEAREST palette RGB by squared distance, so minor
+     *  hex variations never fail to load or render black/magenta. Returns
+     *  {smooth_stone, null} for garbage input (never null). */
+    public static String[] hexMaterial(String hex) {
+        String h = hex == null ? "" : hex.trim().toLowerCase();
+        if (h.startsWith("#")) h = h.substring(1);
+        int r = -1, g = -1, b = -1;
+        if (h.length() == 6) {
+            try {
+                r = Integer.parseInt(h.substring(0, 2), 16);
+                g = Integer.parseInt(h.substring(2, 4), 16);
+                b = Integer.parseInt(h.substring(4, 6), 16);
+            } catch (NumberFormatException ignored) { }
+        }
+        if (r < 0) return new String[]{"smooth_stone", null};
+        Object[] best = null;
+        long bestD = Long.MAX_VALUE;
+        for (Object[] e : HEX_PALETTE) {
+            if (e[0].equals(h)) return new String[]{(String) e[4], (String) e[5]};
+            long dr = r - (Integer) e[1], dg = g - (Integer) e[2], db = b - (Integer) e[3];
+            long d = dr * dr + dg * dg + db * db;
+            if (d < bestD) { bestD = d; best = e; }
+        }
+        return new String[]{(String) best[4], (String) best[5]};
+    }
+
+    // ------------------------------------------------------------------ loading
+
+    /** Loads every boxmodels/*.json resource found on disk or the classpath.
+     *  v1 registry key = FILE stem (valkor.json -> "valkor"); legacy v2/v3
+     *  keep their inline "key" field when present. */
     public void loadAll() throws Exception {
         models.clear();
         Gson gson = new Gson();
@@ -76,7 +197,20 @@ public final class DesignBridge {
         if (Files.isDirectory(dir)) {
             try (var s = Files.list(dir)) { s.filter(p -> p.toString().endsWith(".json")).forEach(files::add); }
         }
-        for (String name : new String[]{"hydro_turbine", "relay_pylon", "ore_crusher", "thermal_smelter"}) {
+        // every model sitting next to the game (dev drops) loads first
+        for (Path p : files) {
+            try {
+                String stem = p.getFileName().toString().replaceFirst("\\.json$", "");
+                Model m = parse(gson.fromJson(Files.readString(p), JsonObject.class), stem);
+                models.put(m.key, m);
+            } catch (Exception bad) {
+                System.err.println("[designbridge] skipping bad model " + p + ": " + bad);
+            }
+        }
+        // then the packaged set: 4 machines + Valkor + the 4-piece ruin
+        // transition kit (all designbridge.boxmodel.v1 in Phase 6)
+        for (String name : new String[]{"hydro_turbine", "relay_pylon", "ore_crusher", "thermal_smelter",
+                "valkor", "rubble_skirt", "sediment_fill", "broken_edge_block", "embedded_fragment"}) {
             if (models.containsKey(name)) continue;
             String json = null;
             for (Path p : files) {
@@ -88,15 +222,24 @@ public final class DesignBridge {
                 }
             }
             if (json == null) continue;
-            Model m = parse(gson.fromJson(json, JsonObject.class));
+            Model m = parse(gson.fromJson(json, JsonObject.class), name);
             models.put(m.key, m);
         }
         resolveMaterials();
     }
 
-    private Model parse(JsonObject root) {
+    /** Public test hook: parse a raw JSON document (v1 or legacy v2/v3). */
+    public Model parseJson(String json, String keyHint) {
+        return parse(new Gson().fromJson(json, JsonObject.class), keyHint);
+    }
+
+    private Model parse(JsonObject root, String keyHint) {
+        if (root.has("format") && !root.get("format").isJsonNull()
+                && root.get("format").isJsonPrimitive() && !root.get("format").getAsJsonPrimitive().isNumber()
+                && "designbridge.boxmodel.v1".equals(root.get("format").getAsString()))
+            return parseV1(root, keyHint);
         Model m = new Model();
-        m.key = root.has("key") ? root.get("key").getAsString() : "model";
+        m.key = root.has("key") ? root.get("key").getAsString() : keyHint;
         if (root.has("cuboids")) {
             for (JsonElement e : root.getAsJsonArray("cuboids")) {
                 JsonObject o = e.getAsJsonObject();
@@ -106,8 +249,10 @@ public final class DesignBridge {
                 c.rot = o.has("rot") ? vec(o, "rot", null) : null;
                 c.pivot = o.has("pivot") ? vec(o, "pivot", null) : null;
                 c.material = o.has("material") ? o.get("material").getAsString() : "smooth_stone";
+                c.bone = o.has("bone") ? o.get("bone").getAsString() : null;
                 c.wear = o.has("wear") ? o.get("wear").getAsFloat() : 0f;
                 c.emissive = o.has("emissive") && o.get("emissive").getAsBoolean();
+                if (o.has("emissiveChannel")) c.emissiveChannel = o.get("emissiveChannel").getAsString();
                 m.cuboids.add(c);
             }
         }
@@ -116,8 +261,180 @@ public final class DesignBridge {
             for (Map.Entry<String, JsonElement> en : so.entrySet())
                 m.sockets.put(en.getKey(), vecEl(en.getValue()));
         }
+        if (root.has("bones")) {                    // v3 articulation
+            JsonObject bo = root.getAsJsonObject("bones");
+            for (Map.Entry<String, JsonElement> en : bo.entrySet()) {
+                Bone b = new Bone(en.getKey());
+                JsonObject o = en.getValue().getAsJsonObject();
+                if (o.has("pivot")) b.pivot = vecEl(o.get("pivot"));
+                if (o.has("parent")) b.parent = o.get("parent").getAsString();
+                m.bones.put(b.name, b);
+            }
+        }
         return m;
     }
+
+    // ------------------------------------------------------------------ designbridge.boxmodel.v1
+
+    /** Voxel scale: 16 voxels = 1 block. */
+    private static final double V1_S = 1.0 / 16.0;
+
+    private Model parseV1(JsonObject root, String fileKey) {
+        Model m = new Model();
+        m.key = fileKey;
+        m.name = root.has("name") && root.get("name").isJsonPrimitive() ? root.get("name").getAsString() : fileKey;
+        // Valkor is the entity-anchored boss body (feet anchor at local 0,0,0,
+        // yaw around local origin); machines + transition kit anchor to their
+        // placement cell (block-center alignment + Y=0 at the cell floor).
+        m.entityAnchored = "valkor".equals(fileKey);
+        double shift = m.entityAnchored ? 0.0 : 0.5;
+        JsonArray bones = root.has("bones") ? root.getAsJsonArray("bones") : new JsonArray();
+        for (JsonElement be : bones) {
+            JsonObject bo = be.getAsJsonObject();
+            String name = bo.has("name") ? bo.get("name").getAsString() : "bone";
+            Bone b = new Bone(name);
+            if (bo.has("parent") && !bo.get("parent").isJsonNull())
+                b.parent = bo.get("parent").getAsString();
+            double[] pv = vec(bo, "pivot", new double[]{0, 0, 0});
+            b.pivot = new double[]{pv[0] * V1_S + shift, pv[1] * V1_S, pv[2] * V1_S + shift};
+            m.bones.put(name, b);
+            m.boneOrder.add(b);
+            JsonArray cubes = bo.has("cubes") ? bo.getAsJsonArray("cubes") : new JsonArray();
+            for (JsonElement ce : cubes) {
+                JsonObject co = ce.getAsJsonObject();
+                Cuboid c = new Cuboid();
+                double[] o = vec(co, "origin", new double[]{0, 0, 0});
+                double[] s = vec(co, "size", new double[]{1, 1, 1});
+                // origin/size (voxels) -> min/max bounds (blocks) with the
+                // cell-center XZ alignment + Y=0 floor grounding
+                c.from = new double[]{o[0] * V1_S + shift, o[1] * V1_S, o[2] * V1_S + shift};
+                c.to = new double[]{(o[0] + s[0]) * V1_S + shift, (o[1] + s[1]) * V1_S, (o[2] + s[2]) * V1_S + shift};
+                String[] mat = hexMaterial(co.has("color") ? co.get("color").getAsString() : null);
+                c.material = mat[0];
+                c.emissiveChannel = mat[1];
+                c.emissive = mat[1] != null;
+                c.wear = c.emissive ? 0f : 0.15f;
+                c.bone = name;
+                m.cuboids.add(c);
+            }
+            if (cubes.isEmpty()) {
+                // empty bone = SOCKET: registered with parent + pivot,
+                // queryable live through socketWorld() after hierarchy + yaw
+                m.sockets.put(name, b.pivot.clone());
+                m.socketBones.put(name, name);
+            }
+        }
+        if (root.has("animations")) {
+            JsonObject an = root.getAsJsonObject("animations");
+            for (Map.Entry<String, JsonElement> en : an.entrySet()) {
+                String clipName = en.getKey();
+                JsonObject co = en.getValue().getAsJsonObject();
+                boolean loop = co.has("loop") && co.get("loop").getAsBoolean();
+                JsonArray keys = co.has("keys") ? co.getAsJsonArray("keys") : new JsonArray();
+                // group keys by bone, then sort each group by t
+                Map<String, List<double[]>> byBone = new LinkedHashMap<>();
+                float dur = 0f;
+                for (JsonElement ke : keys) {
+                    JsonObject k = ke.getAsJsonObject();
+                    String bone = k.has("bone") ? k.get("bone").getAsString() : "bone";
+                    double[] rot = vec(k, "rot", new double[]{0, 0, 0});
+                    double[] pos = k.has("pos") ? vec(k, "pos", new double[]{0, 0, 0}) : new double[]{0, 0, 0};
+                    double t = k.has("t") ? k.get("t").getAsDouble() : 0;
+                    dur = Math.max(dur, (float) t);
+                    byBone.computeIfAbsent(bone, bb -> new ArrayList<>()).add(new double[]{t, rot[0], rot[1], rot[2], pos[0], pos[1], pos[2]});
+                }
+                Clip clip = new Clip(clipName, loop, dur);
+                for (Map.Entry<String, List<double[]>> te : byBone.entrySet()) {
+                    List<double[]> k = te.getValue();
+                    k.sort((a, b2) -> Double.compare(a[0], b2[0]));
+                    int n = k.size();
+                    float[] ts = new float[n];
+                    float[][] rot = new float[n][3], pos = new float[n][3];
+                    for (int i = 0; i < n; i++) {
+                        double[] row = k.get(i);
+                        ts[i] = (float) row[0];
+                        rot[i][0] = (float) row[1]; rot[i][1] = (float) row[2]; rot[i][2] = (float) row[3];
+                        pos[i][0] = (float) row[4]; pos[i][1] = (float) row[5]; pos[i][2] = (float) row[6];
+                    }
+                    clip.tracks.put(te.getKey(), new Track(te.getKey(), ts, rot, pos));
+                }
+                m.clips.put(clipName, clip);
+            }
+        }
+        return m;
+    }
+
+    // ------------------------------------------------------------------ keyframe animator
+
+    /** Evaluates a clip at time t (seconds) into dest (reused map, minimal GC).
+     *  Loop clips wrap t % duration; non-loop clips clamp and hold the last
+     *  key. Each pose value is float[6] {rx,ry,rz,tx,ty,tz} - rot in DEGREES,
+     *  translation in BLOCK units (voxels / 16). Returns dest, or null when
+     *  the model/clip does not exist (caller falls back). */
+    public Map<String, float[]> evaluatePose(String modelKey, String clipName, float t, Map<String, float[]> dest) {
+        Model m = models.get(modelKey);
+        if (m == null) return null;
+        Clip c = m.clips.get(clipName);
+        if (c == null) return null;
+        return evalClip(c, t, dest);
+    }
+
+    /** Static core (Valkor binds the parsed clips without holding a
+     *  DesignBridge instance): samples one clip into dest. */
+    public static Map<String, float[]> evalClip(Clip c, float t, Map<String, float[]> dest) {
+        float ct = c.duration > 1e-6f ? (c.loop ? positiveMod(t, c.duration) : Math.min(Math.max(t, 0f), c.duration)) : 0f;
+        for (Track tr : c.tracks.values()) {
+            float[] pose = dest.get(tr.bone);
+            if (pose == null || pose.length < 6) { pose = new float[6]; dest.put(tr.bone, pose); }
+            int n = tr.ts.length;
+            if (n == 0) continue;
+            // bracketing keys (ts sorted ascending; hold boundaries)
+            int i = 0;
+            while (i < n - 1 && tr.ts[i + 1] < ct) i++;
+            if (i >= n - 1) {                       // at/after the last key: hold
+                pose[0] = tr.rot[n - 1][0]; pose[1] = tr.rot[n - 1][1]; pose[2] = tr.rot[n - 1][2];
+                pose[3] = (float) (tr.pos[n - 1][0] * V1_S); pose[4] = (float) (tr.pos[n - 1][1] * V1_S); pose[5] = (float) (tr.pos[n - 1][2] * V1_S);
+                continue;
+            }
+            float t0 = tr.ts[i], t1 = tr.ts[i + 1];
+            float f = t1 > t0 + 1e-6f ? (ct - t0) / (t1 - t0) : 0f;
+            f = Math.max(0f, Math.min(1f, f));
+            for (int a = 0; a < 3; a++) {
+                pose[a] = tr.rot[i][a] + (tr.rot[i + 1][a] - tr.rot[i][a]) * f;
+                pose[3 + a] = (float) ((tr.pos[i][a] + (tr.pos[i + 1][a] - tr.pos[i][a]) * f) * V1_S);
+            }
+        }
+        return dest;
+    }
+
+    private static float positiveMod(float t, float dur) {
+        float m = t % dur;
+        return m < 0 ? m + dur : m;
+    }
+
+    // ------------------------------------------------------------------ sockets
+
+    /** Live world-space position of a socket after the full bone-chain pose
+     *  transform + whole-model yaw + world translation (+ optional uniform
+     *  render scale around the anchor). Returns null for unknown sockets. */
+    public double[] socketWorld(String modelKey, String socketName, double wx, double wy, double wz,
+                                float yawDeg, Map<String, float[]> poses, float scale) {
+        Model m = models.get(modelKey);
+        if (m == null) return null;
+        double[] p = m.sockets.get(socketName);
+        if (p == null) return null;
+        String bone = m.socketBones.get(socketName);
+        if (bone != null && poses != null && !poses.isEmpty())
+            p = boneTransformPoint(m, bone, p, poses);
+        p = rotYAroundPivot(p[0], p[1], p[2], yawDeg,
+                m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5});
+        return new double[]{wx + p[0] * scale, wy + p[1] * scale, wz + p[2] * scale};
+    }
+
+    // ------------------------------------------------------------------ accessors
+
+    public Model model(String key) { return models.get(key); }
+    public Map<String, Model> models() { return models; }
 
     private static double[] vec(JsonObject o, String k, double[] def) {
         if (!o.has(k)) return def;
@@ -196,24 +513,41 @@ public final class DesignBridge {
         return new double[]{px + pivot[0], py + pivot[1], pz + pivot[2]};
     }
 
-    public Model model(String key) { return models.get(key); }
-    public Map<String, Model> models() { return models; }
-
     // ------------------------------------------------------------------ mesh compile
 
-    /** Appends the model's triangles (13-float terrain layout) into fb at world
-     * cell (x,y,z). aoSlot carries the power band; returns appended vertex count. */
+    /** Legacy v2 entry point (static models). */
     public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
                            float aoSlot, float sky, float blk) {
+        return appendModel(fb, key, x, y, z, aoSlot, sky, blk, 0f, null, 1f);
+    }
+
+    /** v3/v1: appends the model's triangles (13-float terrain layout) into fb at
+     *  world cell (x,y,z) with a live pose:
+     *   - yawDeg rotates the whole model around its yaw center (cell center
+     *     0.5,0.5 for block-anchored models; local origin for entity-anchored),
+     *   - bonePoses maps bone name -> {rx, ry, rz} DEGREES (+ optional tx,ty,tz
+     *     translation in block units when length >= 6) applied around each
+     *     bone pivot, LEAF first then up the parent chain (parents carry
+     *     children), after the cuboid's static rot,
+     *   - emisMult scales the vEmis glow (capped at 6, floor 0.15).
+     *  aoSlot carries the power band. Returns the appended vertex count. */
+    public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
+                           float aoSlot, float sky, float blk,
+                           float yawDeg, Map<String, float[]> bonePoses, float emisMult) {
         Model m = models.get(key);
         if (m == null) return 0;
+        boolean posed = bonePoses != null && !bonePoses.isEmpty() && !m.bones.isEmpty();
         int verts = 0;
         for (int ci = 0; ci < m.cuboids.size(); ci++) {
             Cuboid c = m.cuboids.get(ci);
             ensureBounds(c);
+            // sealed-volume interior culling only for STATIC axis-aligned cuboids:
+            // rotated or boned parts move, so their shared faces may surface
+            boolean movable = c.rot != null || (c.bone != null && posed);
             for (int f = 0; f < 6; f++) {
-                if (faceCulled(m, ci, f)) continue;
-                verts += appendFace(fb, c, f, x, y, z, aoSlot, sky, blk);
+                if (!movable && faceCulled(m, ci, f)) continue;
+                verts += appendFace(fb, m, c, f, x, y, z, aoSlot, sky, blk,
+                        yawDeg, posed ? bonePoses : null, emisMult);
             }
         }
         return verts;
@@ -261,22 +595,35 @@ public final class DesignBridge {
     /** FACE_N: {normal axis offsets} - indices 0..5 = +X,-X,+Y,-Y,+Z,-Z. */
     private static final int[][] FACE_N = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    private int appendFace(java.nio.FloatBuffer fb, Cuboid c, int f,
-                           float x, float y, float z, float aoSlot, float sky, float blk) {
+    private int appendFace(java.nio.FloatBuffer fb, Model m, Cuboid c, int f,
+                           float x, float y, float z, float aoSlot, float sky, float blk,
+                           float yawDeg, Map<String, float[]> bonePoses, float emisMult) {
         int[] n = FACE_N[f];
         int layer = (f == 2) ? c.layerTop : (f == 3) ? c.layerBottom : c.layerSide;
         if (layer < 0) layer = c.layerSide;
         // 4 corners of the face in cuboid-local space
         double[][] corners = faceCorners(c, f);
-        // rotate + translate into world space; rotate the normal too
+        // normal: static rot, then bone chain, then model yaw (directions only)
         double[] nv = c.rot != null ? rotateNormal(n, c) : new double[]{n[0], n[1], n[2]};
-        float emis = c.emissive ? 1f : 0f;
-        float ao = c.rot == null ? Math.max(0.25f, 1f - c.wear * 0.55f) : Math.max(0.30f, 1f - c.wear * 0.45f);
+        if (bonePoses != null && c.bone != null)
+            nv = boneNormal(m, c, nv, bonePoses);
+        if (yawDeg != 0f)
+            nv = rotY(nv[0], nv[1], nv[2], yawDeg);
+        // v3/v1 dynamic emissive: multiplier rides the free vEmis vertex float
+        // (chunk.frag: diffuse * vEmis * 2.2) - no shader/UBO changes needed
+        float emis = c.emissive ? Math.min(6f, Math.max(0.15f, emisMult)) : 0f;
+        float ao = c.rot == null && c.bone == null ? Math.max(0.25f, 1f - c.wear * 0.55f) : Math.max(0.30f, 1f - c.wear * 0.45f);
         float slot = aoSlot > 0 ? aoSlot : ao;
+        double[] yawCtr = m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5};
         double[][] w = new double[4][];
         for (int i = 0; i < 4; i++) {
             double[] p = corners[i];
-            w[i] = c.rot != null ? rotate(p[0], p[1], p[2], c) : p;
+            double[] pt = c.rot != null ? rotate(p[0], p[1], p[2], c) : p;
+            if (bonePoses != null && c.bone != null)
+                pt = boneTransform(m, c, pt, bonePoses);
+            if (yawDeg != 0f)
+                pt = rotYAroundPivot(pt[0], pt[1], pt[2], yawDeg, yawCtr);
+            w[i] = pt;
         }
         float[] us = {0, 1, 1, 0}, vs = {0, 0, 1, 1};
         int[] order = {0, 1, 2, 0, 2, 3};
@@ -287,6 +634,87 @@ public final class DesignBridge {
             fb.put(sky).put(blk).put(slot).put(emis);
         }
         return 6;
+    }
+
+    // ---- v3/v1 transform helpers (pipeline: static rot -> bone chain leaf->root -> model yaw) ----
+
+    /** Rotates a block-local point around each bone pivot in the cuboid's chain,
+     *  LEAF first then up the parent links (so parent rotations + translations
+     *  carry children). Pose rows are {rx,ry,rz} or {rx,ry,rz,tx,ty,tz}. */
+    private double[] boneTransform(Model m, Cuboid c, double[] pt, Map<String, float[]> poses) {
+        return boneTransformPoint(m, c.bone, pt, poses);
+    }
+
+    /** Chain transform of an arbitrary point riding `boneName`. */
+    private double[] boneTransformPoint(Model m, String boneName, double[] pt, Map<String, float[]> poses) {
+        ArrayList<String> chain = new ArrayList<>();
+        String bn = boneName;
+        while (bn != null && m.bones.containsKey(bn)) {
+            chain.add(bn);                       // leaf-first
+            bn = m.bones.get(bn).parent;
+            if (chain.size() > 8) break;        // cycle guard
+        }
+        for (String name : chain) {
+            float[] a = poses.get(name);
+            if (a == null) continue;
+            double[] pivot = m.bones.get(name).pivot;
+            pt = rotXyz(pt[0], pt[1], pt[2], pivot, a[0], a[1], a[2]);
+            if (a.length >= 6)                  // v1 keyframe translation (block units)
+                pt = new double[]{pt[0] + a[3], pt[1] + a[4], pt[2] + a[5]};
+        }
+        return pt;
+    }
+
+    /** Direction-only version for normals (translations do not bend normals). */
+    private double[] boneNormal(Model m, Cuboid c, double[] n, Map<String, float[]> poses) {
+        String bn = c.bone;
+        ArrayList<String> chain = new ArrayList<>();
+        while (bn != null && m.bones.containsKey(bn)) {
+            chain.add(bn);
+            bn = m.bones.get(bn).parent;
+            if (chain.size() > 8) break;
+        }
+        for (String name : chain) {
+            float[] a = poses.get(name);
+            if (a == null) continue;
+            n = rotXyz(n[0], n[1], n[2], new double[]{0, 0, 0}, a[0], a[1], a[2]);
+        }
+        return n;
+    }
+
+    /** Whole-model yaw around an explicit XZ center (cell 0.5/0.5, or local
+     *  origin for entity-anchored bodies like Valkor). */
+    private static double[] rotYAroundPivot(double x, double y, double z, double yawDeg, double[] ctr) {
+        double cx = x - ctr[0], cz = z - ctr[1];
+        double a = yawDeg * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
+        return new double[]{ctr[0] + cx * co + cz * s, y, ctr[1] - cx * s + cz * co};
+    }
+
+    /** Yaw rotation for a direction vector. */
+    private static double[] rotY(double x, double y, double z, double yawDeg) {
+        double a = yawDeg * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
+        return new double[]{x * co + z * s, y, -x * s + z * co};
+    }
+
+    /** Generic X/Y/Z Euler rotation of a point around an arbitrary pivot (degrees). */
+    private static double[] rotXyz(double x, double y, double z, double[] pivot, double rx, double ry, double rz) {
+        double px = x - pivot[0], py = y - pivot[1], pz = z - pivot[2];
+        if (rx != 0) {
+            double a = rx * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
+            double ny = py * co - pz * s, nz = py * s + pz * co;
+            py = ny; pz = nz;
+        }
+        if (ry != 0) {
+            double a = ry * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
+            double nx = px * co + pz * s, nz = -px * s + pz * co;
+            px = nx; pz = nz;
+        }
+        if (rz != 0) {
+            double a = rz * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
+            double nx = px * co - py * s, ny = px * s + py * co;
+            px = nx; py = ny;
+        }
+        return new double[]{px + pivot[0], py + pivot[1], pz + pivot[2]};
     }
 
     private double[] rotateNormal(int[] n, Cuboid c) {

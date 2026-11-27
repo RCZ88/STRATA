@@ -10,13 +10,15 @@ import bf.world.World;
  * Blocky creature: HUSK (hostile night stalker, burns in daylight),
  * GRAZER (passive herd animal), CINDER (fast lava imp), STALKER (tall
  * cave horror) and HUSK_KING (boss). 20 TPS physics via the shared solver.
+ * Phase 5: VALKOR, the Cold Forge (heavy thermal quadruped boss) lives in
+ * his own subclass with a full state machine - see bf/entity/Valkor.java.
  *
  * Phase 2B: extends the Entity base, carries Poise (breaks -> stagger +
  * riposte window) and ALL randomness flows through the shared seeded Rng
  * (deterministic mob behavior - Audit Risk #7 resolved).
  */
 public class Mob extends Entity {
-    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING }
+    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR }
 
     public final Kind kind;
     public float yaw;
@@ -57,6 +59,7 @@ public class Mob extends Entity {
             case CINDER ->    { maxHealth = 12;  moveSpeed = 0.21f;  damage = 3; xpReward = 18;  hostile = true;  burnsInDay = false; knockbackResist = 0.2f; boss = false; maxPoise = 16f; }
             case STALKER ->   { maxHealth = 16;  moveSpeed = 0.19f;  damage = 3; xpReward = 25;  hostile = true;  burnsInDay = false; knockbackResist = 0.1f; boss = false; maxPoise = 26f; }
             case HUSK_KING -> { maxHealth = 120; moveSpeed = 0.11f;  damage = 5; xpReward = 250; hostile = true;  burnsInDay = false; knockbackResist = 0.75f; boss = true; maxPoise = 80f; }
+            case VALKOR ->    { maxHealth = 240; moveSpeed = 0.10f;  damage = 7; xpReward = 400; hostile = true;  burnsInDay = false; knockbackResist = 0.85f; boss = true; maxPoise = 120f; }
             default ->        { maxHealth = 20;  moveSpeed = 0.15f;  damage = 2; xpReward = 10;  hostile = true;  burnsInDay = true;  knockbackResist = 0f;   boss = false; maxPoise = 20f; }
         }
         this.health = maxHealth;
@@ -74,6 +77,7 @@ public class Mob extends Entity {
             case CINDER ->    new Aabb(x - 0.28, y, z - 0.28, x + 0.28, y + 1.05, z + 0.28);
             case STALKER ->   new Aabb(x - 0.3,  y, z - 0.3,  x + 0.3,  y + 2.25, z + 0.3);
             case HUSK_KING -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 3.4,  z + 0.55);
+            case VALKOR ->    new Aabb(x - 0.8,  y, z - 0.8,  x + 0.8,  y + 2.6,  z + 0.8);
         };
     }
 

@@ -108,7 +108,10 @@ void main() {
     }
 
     // ---- (e) exposure (hard-bounded) + tone map ----
-    float exposure = clamp(uExposure, 0.25, 4.0);
+    // clamp widened in Round 5: the old [0.25, 4.0] floor fought the user's
+    // manual exposure (a setting of 0.25 was the floor no matter what the
+    // menu said) - the manual slider now reaches a real darkening range
+    float exposure = clamp(uExposure, 0.12, 4.0);
     scene *= exposure;
     vec3 c = (uToneMode == 1) ? aces(scene) : pbrNeutral(scene);
 
@@ -130,16 +133,20 @@ void main() {
     }
 
     // ---- (h) gloom encroachment (v3.1 optical contrast rule) ----
-    // NEVER crush to flat #000000: a deep indigo-violet edge vignette +
-    // subtle animated film grain keep silhouettes and emissives readable.
+    // NEVER crush to flat #000000: a deep indigo-violet edge vignette keeps
+    // silhouettes and emissives readable. Round 5: the animated film grain
+    // was 5.5% amplitude re-randomized EVERY frame - a full-screen shimmer
+    // that read as broken denoising ("why is everything so grainy"). It is
+    // now a subtle static-per-scene dither at 1.6%, refreshed at only 12 Hz,
+    // so silhouettes stay dithered against banding without shimmering.
     float gloom = u_gloomDensity;
     if (gloom > 0.01) {
         float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
         vec3 indigo = vec3(0.055, 0.045, 0.16);   // deep indigo-violet, not black
         vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
         darkened += indigo * gloom * edge * 0.9;
-        float grain = (hash12(uv * vec2(1547.7, 1237.9) + fract(u_time) * 91.7) - 0.5) * 0.055;
-        darkened += grain * (0.35 + gloom * 0.65);
+        float grain = (hash12(uv * vec2(1547.7, 1237.9) + floor(u_time * 12.0) * 0.37) - 0.5) * 0.016;
+        darkened += grain * (0.25 + gloom * 0.55);
         c = clamp(darkened, 0.0, 1.0);
     }
 

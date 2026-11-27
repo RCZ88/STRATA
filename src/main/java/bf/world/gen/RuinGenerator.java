@@ -46,6 +46,7 @@ public final class RuinGenerator {
         public String lore = "";
         public List<Loot> loot = new ArrayList<>();
         public float damage = 0.3f;
+        public boolean skirt;          // Phase 5C: rubble transition ring at the wall/terrain seam
 
         public static final class Loot { public String item; public int count; }
     }
@@ -64,7 +65,7 @@ public final class RuinGenerator {
     private void loadTemplates() {
         String[] files = {
                 "vanguard_stasis_pod", "lattice_relay_pylon", "stone_aqueduct",
-                "collapsed_smelter_hall", "cold_forge_monolith"};
+                "collapsed_smelter_hall", "cold_forge_monolith", "cold_forge_foundry"};
         Gson gson = new Gson();
         for (String f : files) {
             try (InputStream in = RuinGenerator.class.getResourceAsStream("/ruins/" + f + ".json")) {
@@ -151,8 +152,13 @@ public final class RuinGenerator {
             case "stone_aqueduct" -> stampAqueduct(t, c, ax, ay, az, r);
             case "collapsed_smelter_hall" -> stampSmelter(t, c, ax, ay, az, r);
             case "cold_forge_monolith" -> stampMonolith(t, c, ax, ay, az, r);
+            case "cold_forge_foundry" -> stampFoundry(t, c, ax, ay, az, r);
             default -> stampGenericShell(t, c, ax, ay, az, r);
         }
+
+        // Phase 5C: smooth-to-voxel transition kit - a rubble skirt ring where
+        // the ruin walls meet terrain + scattered embedded fragments nearby
+        rubbleSkirt(t, c, x0, x1, z0, z1, r);
 
         // noFeature: keep flora from punching through ruin floors
         for (int lx = Math.max(0, x0 - bx); lx <= Math.min(15, x1 - bx); lx++)
@@ -339,6 +345,130 @@ public final class RuinGenerator {
                 }
             }
         lootCache(t, c, Math.floorMod(ax + 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + 2 - c.cz * 16, 16));
+    }
+
+    /**
+     * Phase 5 macro-arena: The Cold Forge Foundry - Valkor's home (Boss 2).
+     *
+     *  - indestructible monolith_plating floor (two deep, anti-dig) + a CLEAR
+     *    boss spawn pad in the exact center (World registers the arena center
+     *    + pad Y so Main can raise Valkor when the player closes in),
+     *  - destructible stone_bricks cover pillars inside (Valkor's slams knock
+     *    them loose through the StructuralSystem),
+     *  - four elevated COOLANT TANKS on the perimeter mid-edges: a hazard
+     *    enamel shell around sealed water sources. The water is dormant
+     *    until a player breaks the shell - then the existing FluidSystem
+     *    floods the arena floor (the THERMAL SHOCK counterplay: phase 2
+     *    Valkor standing in that water is quenched + stunned),
+     *  - no artificial fill lights: recessed optic notches only (the same
+     *    sea-lantern/amethyst accents as the monolith) + Valkor's own
+     *    thermal core once he rises.
+     */
+    private void stampFoundry(Template t, Chunk c, int ax, int ay, int az, Rng r) {
+        int plate = pal(t, "plate", Blocks.MONOLITH_PLATING), pillar = pal(t, "pillar", Blocks.STONE_BRICKS);
+        int accent = pal(t, "accent", Blocks.AMETHYST), light = pal(t, "light", Blocks.SEA_LANTERN);
+        int shell = pal(t, "tank", Blocks.HAZARD_ENAMEL);
+        int w = t.size[0], d = t.size[2], h = t.size[1];
+        for (int z = 0; z < d; z++)
+            for (int x = 0; x < w; x++) {
+                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
+                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
+                boolean perimeter = x < 2 || x >= w - 2 || z < 2 || z >= d - 2;
+                boolean centerPad = Math.abs(x - w / 2) < 3 && Math.abs(z - d / 2) < 3;
+                // resonance-locked floor, two deep (anti-dig cheese)
+                c.setBlockRaw(lx, ay, lz, plate);
+                c.setBlockRaw(lx, ay - 1, lz, plate);
+                if (perimeter) {
+                    // perimeter wall 3 high with recessed optic notches
+                    for (int y = 1; y <= 3; y++)
+                        c.setBlockRaw(lx, ay + y, lz, y == 2 && (x + z) % 6 == 0 ? light : plate);
+                } else if (centerPad) {
+                    // the boss pad stays CLEAR (Valkor spawns here) - one
+                    // amethyst floor inlay marks the resonance pad center
+                    if (x == w / 2 && z == d / 2) c.setBlockRaw(lx, ay, lz, accent);
+                } else if (x % 6 == 3 && z % 6 == 3) {
+                    // interior DESTRUCTIBLE stone-brick cover pillars
+                    for (int y = 1; y <= h - 2; y++)
+                        c.setBlockRaw(lx, ay + y, lz, pillar);
+                    c.setBlockRaw(lx, ay + h - 1, lz, accent);
+                }
+            }
+        // 4 elevated coolant tanks at the perimeter mid-edges: a 5x4x3 hazard
+        // enamel shell sitting on the wall top, holding a 3x2x1 water core
+        // that rests ON the tank base. Every shell cell adjacent to the water
+        // row ruptures the tank through the existing FluidSystem (side breaks
+        // pour sideways into the arena, base breaks dump the core downward)
+        for (int i = 0; i < 4; i++) {
+            int tx, tz;   // 5 wide along the wall, 4 deep into the arena
+            if (i < 2) { tx = ax + w / 2 - 2; tz = az + (i == 0 ? 0 : d - 4); }
+            else      { tx = ax + (i == 2 ? 0 : w - 4); tz = az + d / 2 - 2; }
+            for (int x = 0; x < 5; x++)
+                for (int z = 0; z < 4; z++)
+                    for (int y = 0; y < 3; y++) {
+                        int lx = tx - c.cx * 16 + x, lz = tz - c.cz * 16 + z, ly = ay + 4 + y;
+                        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || ly >= Chunk.SY) continue;
+                        boolean border = x == 0 || x == 4 || z == 0 || z == 3 || y == 0 || y == 2;
+                        if (border) {
+                            c.setBlockRaw(lx, ly, lz, shell);
+                        } else {
+                            // sealed water source cells (dormant until the shell
+                            // is broken - the same path aqueduct channels use)
+                            c.setBlockRaw(lx, ly, lz, Blocks.WATER);
+                            c.setFlow(lx, ly, lz, 8);
+                        }
+                    }
+        }
+        // register the arena center + pad Y (dedup: only one chunk stamps a
+        // foundry this small, but QA /ruin + worldgen may overlap)
+        int cxCenter = ax + w / 2, czCenter = az + d / 2;
+        boolean known = false;
+        for (int[] f : world.foundryCenters)
+            if (f[0] == cxCenter && f[2] == czCenter) { known = true; break; }
+        if (!known) world.foundryCenters.add(new int[]{cxCenter, ay, czCenter});
+        lootCache(t, c, Math.floorMod(ax + 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + 2 - c.cz * 16, 16));
+    }
+
+    /**
+     * Phase 5C/6: the smooth-to-voxel transition kit ("the grid is the mark of
+     * hands"). Templates flagged "skirt": true get a 1-2 cell ring where the
+     * ruin walls meet the natural terrain, plus sparse pieces 3-5 cells out:
+     *  - dist 1: broken_edge_block (masonry stubs that read as wall remains,
+     *    render-time yaw aligns to the neighboring wall normal) or rubble_skirt;
+     *  - dist 2: rubble_skirt / sediment_fill mounds;
+     *  - dist 3..5: sparse embedded_fragment pieces.
+     * All four are renderType 3 DesignBridge boxmodels (non-occluders - never a
+     * void seam behind them) that replace the surface cell (never stacked).
+     * Deterministic via the stamping Rng; ring cells outside the owning chunk
+     * are skipped (each chunk only writes its own cells).
+     */
+    private void rubbleSkirt(Template t, Chunk c, int x0, int x1, int z0, int z1, Rng r) {
+        if (!t.skirt) return;
+        int bx = c.cx * 16, bz = c.cz * 16;
+        for (int x = x0 - 5; x <= x1 + 5; x++)
+            for (int z = z0 - 5; z <= z1 + 5; z++) {
+                int lx = x - bx, lz = z - bz;
+                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
+                if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;   // inside the footprint
+                int dist = Math.max(Math.max(x0 - x, x - x1), Math.max(z0 - z, z - z1));
+                if (dist < 1 || dist > 5) continue;
+                // embedded: replace the natural surface cell (bounded, no stacking)
+                int surface = c.heightAt(lx, lz) - 1;
+                if (surface < 1 || surface + 1 >= Chunk.SY) continue;
+                int cur = c.getBlock(lx, surface, lz);
+                boolean kit = cur >= Blocks.RUBBLE_SKIRT && cur <= Blocks.EMBEDDED_FRAGMENT;
+                if (cur <= 0 || kit || !Blocks.solid(cur) || Blocks.liquid(cur) || cur == Blocks.RUBBLE) continue;
+                if (c.getBlock(lx, surface + 1, lz) != 0) continue;       // buried under flora/cover
+                if (dist <= 2) {
+                    if (r.nextFloat() >= 0.55f) continue;
+                    // dist 1 against the wall: broken masonry stubs; further out:
+                    // rubble mounds and sediment drifts
+                    int id = (dist == 1 && r.nextFloat() < 0.4f) ? Blocks.BROKEN_EDGE_BLOCK
+                            : (r.nextFloat() < 0.6f ? Blocks.RUBBLE_SKIRT : Blocks.SEDIMENT_FILL);
+                    c.setBlockRaw(lx, surface, lz, id);
+                } else if (r.nextFloat() < 0.08f) {
+                    c.setBlockRaw(lx, surface, lz, Blocks.EMBEDDED_FRAGMENT);
+                }
+            }
     }
 
     /** Fallback: data-driven generic shell for future templates. */

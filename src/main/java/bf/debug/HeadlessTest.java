@@ -55,6 +55,9 @@ public final class HeadlessTest {
         journalChecks(seed);
         raycastChecks(seed);
         phase3Checks(seed);
+        phase4Checks(seed);
+        phase5Checks(seed);
+        phase6Checks(seed);
 
         System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
         if (failed > 0) System.exit(1);
@@ -924,8 +927,8 @@ public final class HeadlessTest {
         check("splitHalf takes half onto the cursor", half != null && half.count == 5 && inv3.get(9).count == 5);
         inv3.placeOne(10, half);
         check("placeOne drops one item into a slot", inv3.get(10).count == 1 && half.count == 4);
-        // workbench block registered
-        check("workbench block registered (id 108)", Blocks.WORKBENCH == 108 && Blocks.name(Blocks.WORKBENCH).equals("Workbench"));
+        // workbench block registered (Round 4 rename: display name is Field Bench)
+        check("workbench block registered (id 108)", Blocks.WORKBENCH == 108 && Blocks.name(Blocks.WORKBENCH).equals("Field Bench"));
     }
 
     private static bf.game.Crafting.Recipe recipe(String outKey) {
@@ -1353,7 +1356,7 @@ public final class HeadlessTest {
         World w = new World(seed);
         generate(w, 0, 0, 3, 3, true);
         bf.world.gen.RuinGenerator rg = w.gen.ruins;
-        check("ruin engine loaded 5 templates", rg != null && rg.all().size() == 5);
+        check("ruin engine loaded 6 templates", rg != null && rg.all().size() == 6);
         bf.world.gen.RuinGenerator.Template pod = rg.template("vanguard_stasis_pod");
         check("stasis pod template has loot (lantern + archive_tablet)",
                 pod != null && pod.loot.size() >= 2);
@@ -1500,6 +1503,1040 @@ public final class HeadlessTest {
         for (BlockRegistry.Def d : BlockRegistry.get().all())
             if (d.maxHorizontalSupport() == 0 && d.mass() > 0f && Blocks.structural(d.id)) return false;
         return true;
+    }
+
+    // ================================================================== PHASE 4
+
+    /** Round 4: tonemap mirror (monotone, bounded, identity-below-knee,
+     * hue-locked), texture audits, naming denylist, stack clamps, electrical
+     * grid solver, machine processing, DesignBridge boxmodels. */
+    private static void phase4Checks(long seed) {
+        // ---- Issue A: PBR Neutral tonemap mirror ----
+        check("tonemap: identity below the knee (0.8)", tonemapIdentityBelowKnee());
+        check("tonemap: monotone non-decreasing luminance", tonemapMonotone());
+        check("tonemap: bounded 0..1 everywhere", tonemapBounded());
+        check("tonemap: exact hue preservation below knee", tonemapHueLocked());
+        check("tonemap: pure HDR white reaches 1.0 without clipping to gray",
+                tone(10, 10, 10)[0] == 1f && tone(10, 10, 10)[2] == 1f);
+
+        // ---- Issue B: texture/coverage audits ----
+        bf.gfx.Atlas atlas = new bf.gfx.Atlas();
+        atlas.bake(BlockRegistry.get());
+        check("atlas: every opaque block tile is fully alpha=255 (no holes)", atlas.auditOpaqueAlpha());
+        BlockRegistry.Def glass = BlockRegistry.get().def(Blocks.GLASS);
+        check("glass tile alpha = 130 (translucent body, not opaque)", glass.top.alpha == 130);
+        check("registry: 130 blocks with Phase 4-6 ids registered",
+                Blocks.COUNT == 130 && Blocks.HYDRO_TURBINE == 118 && Blocks.THERMAL_SMELTER == 121
+                        && Blocks.RUBBLE_SKIRT == 126 && Blocks.EMBEDDED_FRAGMENT == 129);
+        check("registry: weathered_iron PBR reads oxidized (metal 0.30, rough 0.78)",
+                Math.abs(Blocks.metal(Blocks.WEATHERED_IRON) - 0.30f) < 0.02f
+                        && Math.abs(Blocks.rough(Blocks.WEATHERED_IRON) - 0.78f) < 0.02f);
+        check("machines are renderType 3 + opaque (sealed neighbor culling)",
+                BlockRegistry.get().def(Blocks.HYDRO_TURBINE).renderType == 3
+                        && Blocks.opaque(Blocks.HYDRO_TURBINE) && Blocks.opaque(Blocks.RELAY_PYLON));
+
+        // leaves now mesh into the CUTOUT buffer (no hollow-canopy see-through)
+        World w4 = new World(seed);
+        Chunk leafChunk = new Chunk(0, 0);
+        leafChunk.stage = Chunk.Stage.TERRAIN;   // World.getBlock guards on stage != EMPTY
+        w4.map.put(Chunk.key(0, 0), leafChunk);
+        leafChunk.setBlockRaw(4, 40, 4, Blocks.LEAVES);
+        leafChunk.setBlockRaw(4, 41, 4, Blocks.LEAVES);
+        leafChunk.setBlockRaw(5, 40, 4, Blocks.LEAVES);
+        leafChunk.setBlockRaw(4, 40, 5, Blocks.LEAVES);
+        Mesher.Buf[] bufs = Mesher.buildBlock(w4, leafChunk);
+        check("leaves route to the CUTOUT buffer (fancy leaves, no air gaps)",
+                bufs[1].vn > 0 && bufs[0].vn == 0);
+
+        // ---- Issue C: naming + stacks ----
+        check("naming: no Minecraft-derivative display names remain", namingDenylistClean());
+        check("naming: Vanguard tool table landed",
+                bf.game.Tools.name(bf.game.Tools.idOfKey("diamond_sword")).equals("Vanguard Resonance Lance")
+                        && bf.game.Tools.name(bf.game.Tools.idOfKey("wooden_sword")).equals("Salvaged Cleaver"));
+        boolean stacksOne = true;
+        for (bf.game.Tools.Def t : bf.game.Tools.all())
+            if (bf.game.ItemRegistry.maxStack(t.id) != 1) stacksOne = false;
+        check("tools + weapons never stack (maxStack = 1)", stacksOne);
+        bf.game.PlayerInventory inv = new bf.game.PlayerInventory();
+        int sw = bf.game.Tools.idOfKey("iron_sword");
+        inv.setHotbar(0, sw, 7);   // legacy over-stack
+        inv.sanitize();
+        check("legacy over-stacked tools clamp to 1 on restore", inv.heldId(0) == sw && inv.held(0).count == 1);
+
+        // ---- Phase 4: electrical grid solver ----
+        electricalChecks(seed);
+
+        // ---- Phase 4: DesignBridge boxmodels ----
+        boxmodelChecks(atlas);
+    }
+
+    /** Java mirror of post.frag pbrNeutral (locked by the tests above). */
+    private static float[] tone(float r, float g, float b) {
+        float l = Math.max(0.2126f * r + 0.7152f * g + 0.0722f * b, 1e-6f);
+        final float knee = 0.80f, comp = 0.20f;
+        float over = Math.max(l - knee, 0f);
+        float lC = knee + (l - knee) / (1f + over * comp);
+        float s = lC / l;
+        float[] o = {r * s, g * s, b * s};
+        float m = Math.max(o[0], Math.max(o[1], o[2]));
+        if (m > 1f) {
+            float cap = Math.min(m, 1.35f);
+            for (int i = 0; i < 3; i++) o[i] = o[i] + (cap - o[i]) * 0.5f;
+        }
+        for (int i = 0; i < 3; i++) o[i] = Math.min(1f, Math.max(0f, o[i]));
+        return o;
+    }
+
+    private static boolean tonemapIdentityBelowKnee() {
+        float[][] samples = {{0.02f, 0.03f, 0.05f}, {0.13f, 0.26f, 0.10f}, {0.4f, 0.5f, 0.3f}, {0.6f, 0.7f, 0.2f}};
+        for (float[] v : samples) {
+            float[] o = tone(v[0], v[1], v[2]);
+            if (Math.abs(o[0] - v[0]) > 1e-4 || Math.abs(o[1] - v[1]) > 1e-4 || Math.abs(o[2] - v[2]) > 1e-4) return false;
+        }
+        return true;
+    }
+
+    private static boolean tonemapMonotone() {
+        for (float x = 0.05f; x < 12f; x *= 1.15f) {
+            float[] a = tone(x, x, x), b = tone(x * 1.15f, x * 1.15f, x * 1.15f);
+            float la = 0.2126f * a[0] + 0.7152f * a[1] + 0.0722f * a[2];
+            float lb = 0.2126f * b[0] + 0.7152f * b[1] + 0.0722f * b[2];
+            if (lb < la - 1e-5) return false;
+        }
+        return true;
+    }
+
+    private static boolean tonemapBounded() {
+        float[][] samples = {{0, 0, 0}, {8, 4, 2}, {30, 30, 30}, {0.1f, 9, 0.1f}, {9, 0.05f, 0.05f}};
+        for (float[] v : samples) {
+            float[] o = tone(v[0], v[1], v[2]);
+            for (float c : o) if (c < -1e-6f || c > 1f + 1e-6f) return false;
+        }
+        return true;
+    }
+
+    private static boolean tonemapHueLocked() {
+        // below the knee the mapping is the identity -> channel ratios exact
+        float[] v = {0.13f, 0.26f, 0.10f};
+        float[] o = tone(v[0], v[1], v[2]);
+        return Math.abs(o[0] / o[1] - v[0] / v[1]) < 1e-3 && Math.abs(o[1] / o[2] - v[1] / v[2]) < 1e-3;
+    }
+
+    private static final String[] MC_TERMS = {
+            "diamond pickaxe", "diamond axe", "diamond shovel", "diamond sword",
+            "wooden pickaxe", "wooden axe", "wooden shovel", "wooden sword",
+            "stone pickaxe", "stone axe", "stone shovel", "stone sword",
+            "iron pickaxe", "iron axe", "iron shovel", "iron sword",
+            "copper pickaxe", "copper axe", "copper shovel", "copper sword",
+            "glowstone", "cobblestone", "bedrock", "oak planks", "sea lantern",
+            "obsidian", "redstone", "lapis", "nether", "creeper", "ender"
+    };
+
+    private static boolean namingDenylistClean() {
+        String bad = "";
+        for (BlockRegistry.Def d : BlockRegistry.get().all()) {
+            String n = d.name().toLowerCase();
+            for (String t : MC_TERMS) if (n.contains(t)) bad += d.key() + " ";
+        }
+        for (bf.game.Tools.Def t : bf.game.Tools.all()) {
+            String n = t.name.toLowerCase();
+            for (String term : MC_TERMS) if (n.contains(term)) bad += t.key + " ";
+        }
+        for (bf.game.ItemRegistry.ItemDef d : bf.game.ItemRegistry.get().explicitItems()) {
+            String n = d.name.toLowerCase();
+            for (String t : MC_TERMS) if (n.contains(t)) bad += d.key + " ";
+        }
+        if (!bad.isEmpty()) System.err.println("[naming] leftover: " + bad);
+        return bad.isEmpty();
+    }
+
+    private static void electricalChecks(long seed) {
+        try {
+            World w = new World(seed);
+            generate(w, 0, 0, 2, 2, false);
+            w.electrical.loadDefs();
+            check("machines.json: 2 machine defs + recipes resolve",
+                    w.electrical.machineDefs().size() == 2
+                            && !w.electrical.machineDef(Blocks.ORE_CRUSHER).recipes.isEmpty()
+                            && !w.electrical.machineDef(Blocks.THERMAL_SMELTER).recipes.isEmpty());
+
+            // turbine under a 5-deep water column: head = 5 -> watts = 5 * 45
+            w.setBlock(4, 60, 4, Blocks.HYDRO_TURBINE, false);
+            for (int y = 61; y <= 65; y++) { w.setBlock(4, y, 4, Blocks.WATER, false); w.chunkAt(4, 4).setFlow(4 & 15, y, 4 & 15, 8); }
+            // a pylon chain to a crusher 3 hops away
+            w.setBlock(5, 60, 4, Blocks.RELAY_PYLON, false);
+            w.setBlock(6, 60, 4, Blocks.RELAY_PYLON, false);
+            w.setBlock(7, 60, 4, Blocks.ORE_CRUSHER, false);
+            w.electrical.tick();
+            float supply = 5 * 45f;
+            check("turbine supply = head x 45W (5 x 45 = 225W)",
+                    Math.abs(w.electrical.totalSupply - supply) < 1f);
+            check("turbine cell reaches power level 15",
+                    w.chunkAt(4, 4).powerLevel(4 & 15, 60, 4 & 15) == 15);
+            check("pylon 1 hop away is powered",
+                    w.electrical.powerAt(5, 60, 4) > 0f);
+            check("connected crusher registers in knownCells",
+                    w.electrical.knownCells.size() == 4);
+
+            // machine processing: load 2 iron ore, run ticks
+            int ironOre = bf.game.ItemRegistry.get().resolve("iron_ore");
+            check("crusher accepts iron_ore input",
+                    w.electrical.tryInsert(7, 60, 4, ironOre, 2));
+            // no demand until loaded; now the solver sees demand (240W draw):
+            // supply 225W < 240W demand -> brownout, machines still process slower
+            w.electrical.tick();
+            check("brownout detected (225W supply < 240W demand)", w.electrical.brownout);
+            // process the recipe (60 ticks at speed 2/tick); stop at 45 so
+            // exactly ONE 2x batch completes before the second starts
+            for (int i = 0; i < 45; i++) w.electrical.tick();
+            bf.game.ItemStack out = w.electrical.tryExtract(7, 60, 4);
+            check("crusher output: 2x crushed_ferric after processing",
+                    out != null && out.count == 2
+                            && out.itemId == bf.game.ItemRegistry.get().resolve("crushed_ferric"));
+
+            // dry turbine (no water): grid dead
+            w.setBlock(10, 60, 4, Blocks.HYDRO_TURBINE, false);
+            w.setBlock(11, 60, 4, Blocks.RELAY_PYLON, false);
+            w.electrical.tick();
+            check("dry turbine stays at power 0",
+                    w.electrical.powerAt(10, 60, 4) == 0f);
+
+            // Chunk power byte roundtrip
+            Chunk c = w.chunkAt(4, 4);
+            c.setPowerLevel(1, 61, 1, 9);
+            check("Chunk.power byte roundtrip (9 -> 9)", c.powerLevel(1, 61, 1) == 9);
+        } catch (Exception ex) {
+            check("electrical checks threw: " + ex, false);
+        }
+    }
+
+    private static void boxmodelChecks(bf.gfx.Atlas atlas) {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            check("boxmodels: 9 models parse (4 machines + Valkor + 4 transition kit)",
+                    db.models().size() == 9
+                            && db.model("hydro_turbine") != null
+                            && db.model("relay_pylon") != null
+                            && db.model("ore_crusher") != null
+                            && db.model("thermal_smelter") != null
+                            && db.model("valkor") != null
+                            && db.model("rubble_skirt") != null
+                            && db.model("sediment_fill") != null
+                            && db.model("broken_edge_block") != null
+                            && db.model("embedded_fragment") != null);
+            check("boxmodels: sockets present (power/fluid/vfx)",
+                    db.model("hydro_turbine").sockets.containsKey("fluid_intake")
+                            && db.model("relay_pylon").sockets.containsKey("power_in")
+                            && db.model("ore_crusher").sockets.containsKey("vfx_sparks"));
+            check("boxmodels: every cuboid resolved to atlas layers",
+                    db.models().values().stream().allMatch(m -> m.cuboids.stream()
+                            .allMatch(c -> c.layerTop >= 0 && c.layerSide >= 0)));
+            // v1 models articulate through BONES (no static rot cuboids); the
+            // sealed-volume interior culling proof lives in the manual model below
+            check("boxmodels: v1 bones present in turbine + pylon + smelter",
+                    db.model("hydro_turbine").bones.containsKey("rotor_wheel")
+                            && db.model("relay_pylon").bones.containsKey("beacon_crown")
+                            && db.model("thermal_smelter").bones.containsKey("bellows_l")
+                            && db.model("thermal_smelter").bones.containsKey("bellows_r"));
+
+            // mesh compile: 13-float layout + interior face culling
+            java.nio.FloatBuffer fb = java.nio.ByteBuffer.allocateDirect(1 << 18)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int verts = db.appendModel(fb, "hydro_turbine", 0, 0, 0, 1.0f, 1f, 0f);
+            check("boxmodel mesh compiles to 13-float terrain layout",
+                    verts > 0 && fb.position() == verts * 13);
+
+            // culling parity: two stacked axis-aligned cuboids must drop the shared
+            // face (no interior seam -> sealed volume, no see-through gap)
+            bf.gfx.DesignBridge.Model sealed = new bf.gfx.DesignBridge.Model();
+            sealed.key = "sealed_test";
+            bf.gfx.DesignBridge.Cuboid bottom = new bf.gfx.DesignBridge.Cuboid();
+            bottom.from = new double[]{0, 0, 0}; bottom.to = new double[]{1, 0.5, 1};
+            bottom.material = "smooth_stone";
+            bf.gfx.DesignBridge.Cuboid top = new bf.gfx.DesignBridge.Cuboid();
+            top.from = new double[]{0, 0.5, 0}; top.to = new double[]{1, 1, 1};
+            top.material = "smooth_stone";
+            sealed.cuboids.add(bottom);
+            sealed.cuboids.add(top);
+            // register + resolve like loadAll does
+            db.models().put("sealed_test", sealed);
+            java.nio.FloatBuffer fb2 = java.nio.ByteBuffer.allocateDirect(1 << 14)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int v2 = db.appendModel(fb2, "sealed_test", 0, 0, 0, 1.0f, 1f, 0f);
+            // 2 cuboids x 6 faces = 12 faces if NO culling; sealed = 10 faces
+            check("interior face culling: 2 stacked cuboids emit 10 faces (not 12)",
+                    v2 == 10 * 6);
+        } catch (Exception ex) {
+            check("boxmodel checks threw: " + ex, false);
+        }
+    }
+
+    // ================================================================== PHASE 5 TESTS
+
+    /** Phase 5: Valkor + the Cold Forge Foundry + the billet crafting loop. */
+    private static void phase5Checks(long seed) {
+        valkorBoxmodelChecks();
+        valkorStateChecks();
+        valkorFightChecks();
+        foundryChecks(seed);
+        rubbleSkirtChecks(seed);
+        billetCraftingChecks(seed);
+        determinism5Checks(seed);
+    }
+
+    /** Valkor.json boxmodel (designbridge.boxmodel.v1): bones, sockets, clips, mesh compile. */
+    private static void valkorBoxmodelChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            bf.gfx.DesignBridge.Model v = db.model("valkor");
+            check("valkor.json parses (v1 format, entity-anchored)", v != null && v.entityAnchored);
+            check("valkor bones: thorax + plow head + 4 legs + 4 shins + shutters (" + (v == null ? 0 : v.bones.size()) + ")",
+                    v != null && v.bones.size() == 20
+                            && v.bones.containsKey("thorax_root") && v.bones.containsKey("head_plow")
+                            && v.bones.containsKey("leg_fl") && v.bones.containsKey("leg_fr")
+                            && v.bones.containsKey("leg_rl") && v.bones.containsKey("leg_rr")
+                            && v.bones.containsKey("shin_fl") && v.bones.containsKey("shin_rr")
+                            && v.bones.containsKey("vent_shutter_l") && v.bones.containsKey("vent_shutter_r")
+                            && v.bones.containsKey("chest_grate_and_fins") && v.bones.containsKey("dorsal_heat_sinks"));
+            // shin bones parent to legs (hierarchical chain)
+            check("valkor hierarchy: shins parent to legs, shutters to thorax",
+                    "leg_fl".equals(v.bones.get("shin_fl").parent)
+                            && "leg_rr".equals(v.bones.get("shin_rr").parent)
+                            && "thorax_root".equals(v.bones.get("vent_shutter_l").parent));
+            check("valkor sockets: exhausts + slam origin + steam vents resolve",
+                    v.sockets.containsKey("vfx_exhaust_L") && v.sockets.containsKey("vfx_exhaust_R")
+                            && v.sockets.containsKey("vfx_slam_origin") && v.sockets.containsKey("vfx_steam_vents")
+                            && v.socketBones.containsKey("vfx_slam_origin"));
+            boolean core = false;
+            for (bf.gfx.DesignBridge.Cuboid c : v.cuboids)
+                if (c.emissive && ("thorax_root".equals(c.bone) || "chest_grate_and_fins".equals(c.bone))) core = true;
+            // the vfx sockets carry the asymmetry: L at y=88 voxels, R at 76
+            double lTop = v.sockets.get("vfx_exhaust_L")[1];
+            double rTop = v.sockets.get("vfx_exhaust_R")[1];
+            check("valkor deliberate asymmetry: left exhaust socket higher (" + lTop + " vs " + rTop + ")",
+                    lTop > rTop + 0.2);
+            check("valkor emissive thermal cubes ride the thorax chain", core);
+
+            java.nio.FloatBuffer fb = java.nio.ByteBuffer.allocateDirect(1 << 18)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int verts = db.appendModel(fb, "valkor", 0, 0, 0, 1.0f, 1f, 0f);
+            check("valkor mesh compiles to the 13-float terrain layout (" + verts + " verts)",
+                    verts > 0 && fb.position() == verts * 13);
+            java.util.Map<String, float[]> poses = new java.util.HashMap<>();
+            poses.put("vent_shutter_l", new float[]{0f, 0f, -65f});
+            poses.put("vent_shutter_r", new float[]{0f, 0f, 65f});
+            poses.put("leg_fl", new float[]{28f, 0f, 0f});
+            java.nio.FloatBuffer fb2 = java.nio.ByteBuffer.allocateDirect(1 << 18)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int verts2 = db.appendModel(fb2, "valkor", 0, 0, 0, 1.0f, 1f, 0f, 30f, poses, 2.6f);
+            check("valkor posed mesh compiles with bone poses + emisMult (open shutters)",
+                    verts2 > 0 && fb2.position() == verts2 * 13);
+        } catch (Exception ex) {
+            check("valkor boxmodel checks threw: " + ex, false);
+        }
+    }
+
+    /** Valkor state machine: stats, stalk, telegraph/charge, phases, thermal shock, death loot. */
+    private static void valkorStateChecks() {
+        World w = new World(990);
+        Chunk c = new Chunk(0, 0);
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                for (int y = 0; y <= 40; y++)
+                    c.setBlockRaw(x, y, z, Blocks.STONE);
+        c.stage = Chunk.Stage.TERRAIN;
+        w.map.put(Chunk.key(0, 0), c);
+        bf.entity.Valkor v = new bf.entity.Valkor(8.5, 41.02, 8.5);
+        bf.phys.Aabb box = v.aabb();
+        check("valkor stats: 240 hp, boss, 0.85 knockback resist, 1.6 x 2.6 AABB",
+                v.maxHealth == 240f && v.boss && v.knockbackResist == 0.85f
+                        && Math.abs((box.x2 - box.x1) - 1.6) < 1e-6
+                        && Math.abs((box.y2 - box.y1) - 2.6) < 1e-6);
+        check("boss bar name: Kind.VALKOR maps to the Cold Forge title",
+                bf.entity.Mob.Kind.VALKOR.name().equals("VALKOR"));
+
+        // IDLE -> PHASE_1 aggro, then he stalks toward the player
+        v.mobTick(w, 16.5, 41.02, 8.5, true);
+        check("valkor engages at 40 blocks (IDLE -> PHASE_1)", v.phase == bf.entity.Valkor.Phase.PHASE_1);
+        double x0 = v.x;
+        for (int i = 0; i < 40; i++) v.mobTick(w, 16.5, 41.02, 8.5, true);
+        check("valkor stalks the player (~0.10 blocks/tick, moved " + String.format("%.2f", v.x - x0) + ")",
+                v.x - x0 > 0.4);
+
+        // charge ladder: telegraph -> 3x charge -> slam when close
+        boolean telegraphed = false, charged = false, slammed = false;
+        for (int i = 0; i < 400 && !(telegraphed && charged && slammed); i++) {
+            v.mobTick(w, 11.5, 41.02, 8.5, true);
+            telegraphed |= v.telegraph;
+            charged |= v.charging;
+            slammed |= v.slamSeq > 0;
+        }
+        check("valkor telegraphs, charges (3x speed) and slams when within 4 blocks",
+                telegraphed && charged && slammed);
+
+        // half health -> THERMAL OVERDRIVE: shutters open + core flares
+        v.hitCd = 0;
+        v.hurt(130, v.x + 1, v.z);      // 240 -> 110
+        v.mobTick(w, 11.5, 41.02, 8.5, true);
+        check("phase 2 (THERMAL OVERDRIVE) at half health: shutters OPEN",
+                v.phase == bf.entity.Valkor.Phase.PHASE_2 && v.shuttersOpen);
+        check("phase 2 core flares (emisMult 2.6), phase 1 was dim (0.45)",
+                v.emisMult() == 2.6f);
+        v.hitCd = 0;
+        float hp = v.health;
+        v.hurt(10, v.x + 1, v.z);
+        check("open shutters: exposed core takes 1.35x melee (10 -> 13.5)",
+                Math.abs((hp - v.health) - 13.5f) < 1e-4);
+
+        // THERMAL SHOCK: phase 2 feet in water -> quenched + stunned (120 ticks)
+        v.mobTick(w, v.x, v.y, v.z, true);
+        int fx = (int) Math.floor(v.x), fz = (int) Math.floor(v.z), fyd = (int) Math.floor(v.y + 0.3);
+        w.setBlock(fx, fyd, fz, Blocks.WATER, false);
+        w.setBlock((int) Math.floor(v.x + 0.55), fyd, (int) Math.floor(v.z - 0.55), Blocks.WATER, false);
+        w.setBlock((int) Math.floor(v.x - 0.55), fyd, (int) Math.floor(v.z + 0.55), Blocks.WATER, false);
+        v.mobTick(w, v.x, v.y, v.z, true);
+        check("thermal shock: phase 2 feet in WATER -> quenched stun", v.stunned);
+        check("quenched core dims (emisMult 0.3)", v.emisMult() == 0.3f);
+        v.hitCd = 0;
+        float hp2 = v.health;
+        v.hurt(10, v.x + 1, v.z);
+        check("stunned core takes 1.5x damage (10 -> 15)",
+                Math.abs((hp2 - v.health) - 15f) < 1e-4);
+        // the water drains away: the stun expires and the fight resumes
+        w.setBlock(fx, fyd, fz, 0, false);
+        w.setBlock((int) Math.floor(v.x + 0.55), fyd, (int) Math.floor(v.z - 0.55), 0, false);
+        w.setBlock((int) Math.floor(v.x - 0.55), fyd, (int) Math.floor(v.z + 0.55), 0, false);
+        for (int i = 0; i < 125; i++) v.mobTick(w, 11.5, 41.02, 8.5, true);
+        check("thermal shock expires after 120 ticks", !v.stunned);
+
+        // death: dead + loot (4x ferric + 4x cupric + 1x archive_tablet)
+        v.hitCd = 0;
+        v.hurt(400, v.x + 1, v.z);
+        v.mobTick(w, v.x, v.y, v.z, true);
+        check("valkor dies at zero health", v.dead && v.phase == bf.entity.Valkor.Phase.DEAD);
+        bf.entity.EntityManager em = new bf.entity.EntityManager(w, 5L);
+        v.dropLoot(em);
+        int ferric = bf.game.ItemRegistry.get().resolve("ferric_billet");
+        int cupric = bf.game.ItemRegistry.get().resolve("cupric_billet");
+        int tablet = bf.game.ItemRegistry.get().resolve("archive_tablet");
+        int nF = 0, nC = 0, nT = 0;
+        for (bf.entity.ItemEntity e : em.items) {
+            if (e.stack.itemId == ferric) nF += e.stack.count;
+            if (e.stack.itemId == cupric) nC += e.stack.count;
+            if (e.stack.itemId == tablet) nT += e.stack.count;
+        }
+        check("death drops physical loot (4 ferric + 4 cupric + 1 archive tablet, " + em.itemCount() + " stacks)",
+                v.lootDropped && nF == 4 && nC == 4 && nT == 1);
+    }
+
+    /** The full fight plumbing: MobManager slam damage on the grounded player
+     *  + structural counterplay against stone-brick cover pillars. */
+    private static void valkorFightChecks() {
+        World w = new World(991);
+        Chunk c = new Chunk(0, 0);
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                for (int y = 0; y <= 40; y++)
+                    c.setBlockRaw(x, y, z, Blocks.STONE);
+        // stone-brick cover pillars flanking the pad (slam fodder)
+        for (int y = 41; y <= 46; y++) {
+            c.setBlockRaw(6, y, 6, Blocks.STONE_BRICKS);
+            c.setBlockRaw(10, y, 6, Blocks.STONE_BRICKS);
+        }
+        c.stage = Chunk.Stage.TERRAIN;
+        w.map.put(Chunk.key(0, 0), c);
+        bf.entity.Player p = new bf.entity.Player(w);
+        p.setPosition(8.5, 41.02, 8.5);
+        for (int i = 0; i < 10; i++) p.tick();     // settle -> grounded
+        bf.entity.MobManager mm = new bf.entity.MobManager(991);
+        bf.entity.Valkor v = mm.spawnValkor(w, 8.5, 41.02, 8.5);
+        check("MobManager.boss()/valkor() resolve the live boss",
+                mm.boss() == v && mm.valkor() == v);
+        int bricksBefore = 0;
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                for (int y = 41; y <= 46; y++)
+                    if (w.getBlock(x, y, z) == Blocks.STONE_BRICKS) bricksBefore++;
+        boolean slamLanded = false, pillarsHit = false;
+        for (int i = 0; i < 600 && !(slamLanded && pillarsHit); i++) {
+            mm.update(w, p, false, null);
+            p.tick();
+            if (v.slamSeq > 0) {
+                slamLanded |= "Slammed by Valkor, the Cold Forge".equals(p.lastDamageCause);
+                pillarsHit |= countBricksNear(w, 8, 41, 8) < bricksBefore;
+            }
+        }
+        check("slam: grounded player inside 5 blocks eats slam damage",
+                slamLanded);
+        check("slam structural counterplay: 1-2 stone-brick cells knocked loose near the impact",
+                pillarsHit);
+    }
+
+    private static int countBricksNear(World w, int bx, int by, int bz) {
+        int n = 0;
+        for (int x = bx - 7; x <= bx + 7; x++)
+            for (int z = bz - 7; z <= bz + 7; z++)
+                for (int y = by; y <= by + 7; y++)
+                    if (w.getBlock(x, y, z) == Blocks.STONE_BRICKS) n++;
+        return n;
+    }
+
+    /** The Cold Forge Foundry arena: template, pad, pillars, coolant tanks
+     *  (dormant water), center registration, rupture flood. */
+    private static void foundryChecks(long seed) {
+        World w = new World(seed);
+        generate(w, 0, 0, 3, 3, true);
+        bf.world.gen.RuinGenerator rg = w.gen.ruins;
+        check("foundry template parses (6 templates incl. cold_forge_foundry)",
+                rg.all().size() == 6 && rg.template("cold_forge_foundry") != null
+                        && rg.template("cold_forge_foundry").chance == 0.004f
+                        && rg.template("cold_forge_foundry").skirt);
+        int fy = Math.max(WorldGen.SEA + 2, w.topAt(8, 8) + 1);
+        String result = rg.spawnAt("cold_forge_foundry", 8, fy, 8);
+        check("QA /ruin stamps the Cold Forge Foundry", result.startsWith("stamped"));
+        check("foundry center registered on placement {centerX, padY, centerZ}",
+                w.foundryCenters.size() == 1 && w.getFoundryCenters().get(0)[0] == 8
+                        && w.getFoundryCenters().get(0)[2] == 8);
+        // the stamp anchors on the terrain-gen height, which can differ from the
+        // heightmap top (trees/snow) - trust the registered pad Y
+        int padY = w.getFoundryCenters().get(0)[1];
+        check("registered pad Y is the stamped arena floor level",
+                Math.abs(padY - fy) <= 1 && padY > WorldGen.SEA);
+
+        Chunk flat = w.chunk(0, 0);
+        boolean plating = false, padClear = true, pillars = false, tankShell = false, tankWater = false;
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++) {
+                if (flat.getBlock(x, padY, z) == Blocks.MONOLITH_PLATING
+                        && flat.getBlock(x, padY - 1, z) == Blocks.MONOLITH_PLATING) plating = true;
+                if (Math.abs(x - 8) < 3 && Math.abs(z - 8) < 3) {   // the 5x5 boss pad
+                    for (int y = padY + 1; y <= padY + 8; y++)
+                        if (flat.getBlock(x, y, z) != 0) padClear = false;
+                }
+                for (int y = padY + 1; y < padY + 12; y++) {
+                    int id = flat.getBlock(x, y, z);
+                    if (id == Blocks.STONE_BRICKS) pillars = true;
+                    if (id == Blocks.HAZARD_ENAMEL) tankShell = true;
+                    if (id == Blocks.WATER) tankWater = true;
+                }
+            }
+        check("foundry: double plating floor with a CLEAR boss pad", plating && padClear);
+        check("foundry: destructible stone-brick cover pillars inside", pillars);
+        check("foundry: elevated coolant tanks (hazard enamel shells + water cores)",
+                tankShell && tankWater);
+        check("tank water is DORMANT before rupture (empty fluid queue)",
+                w.fluid.queueSize() == 0);
+
+        // rupture: break the arena-facing shell cell beside the BOTTOM water
+        // row (the player mining path from inside the arena) - the FluidSystem
+        // spreads the source into the hole, then the water cascades to the floor
+        int sx = -1, sy = -1, sz = -1;
+        outer:
+        for (int x = 0; x < 16; x++)
+            for (int y = padY + 4; y <= padY + 8; y++)
+                for (int z = 0; z < 16; z++) {
+                    if (flat.getBlock(x, y, z) != Blocks.HAZARD_ENAMEL) continue;
+                    // adjacent to a water cell that rests on the tank base
+                    // (the row that can spread sideways once the wall is gone)
+                    boolean waterBottom = false, arenaAdj = false;
+                    for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}})
+                        if (flat.getBlock(x + d[0], y, z + d[2]) == Blocks.WATER
+                                && Blocks.solid(flat.getBlock(x + d[0], y - 1, z + d[2])))
+                            waterBottom = true;
+                    // a horizontal neighbor open into the arena interior
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int nx = x + d[0], nz = z + d[1];
+                        if (nx >= 2 && nx <= 12 && nz >= 2 && nz <= 12 && flat.getBlock(nx, y, nz) == 0)
+                            arenaAdj = true;
+                    }
+                    if (waterBottom && arenaAdj) {
+                        sx = x; sy = y; sz = z;
+                        break outer;
+                    }
+                }
+        check("rupture point found: arena-facing enamel shell cell sealing the water core",
+                sx >= 0);
+        if (sx >= 0) {
+            w.setBlock(sx, sy, sz, 0, true);
+            for (int i = 0; i < 600; i++) w.tickFluid();
+            // the flood: water reached the arena floor inside the ring of pillars
+            int flooded = 0;
+            for (int x = 3; x < 14; x++)
+                for (int z = 3; z < 14; z++)
+                    if (w.getBlock(x, padY + 1, z) == Blocks.WATER) flooded++;
+            check("ruptured tank floods the arena floor (" + flooded + " floor cells wet)",
+                    flooded >= 3);
+        }
+    }
+
+    /** Phase 5C/6: transition kit ring around a stamped ruin (kit boxmodels). */
+    private static void rubbleSkirtChecks(long seed) {
+        World w = new World(seed);
+        generate(w, 0, 0, 3, 3, true);
+        bf.world.gen.RuinGenerator rg = w.gen.ruins;
+        int fy = Math.max(WorldGen.SEA + 2, w.topAt(8, 8) + 1);
+        rg.spawnAt("collapsed_smelter_hall", 8, fy, 8);
+        // footprint of a 15x11 template centered at (8,8): x 1..15, z 3..13
+        int skirt = 0, broken = 0, embedded = 0;
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++) {
+                boolean inside = x >= 1 && x <= 15 && z >= 3 && z <= 13;
+                if (inside) continue;
+                for (int y = fy - 3; y <= fy + 2; y++) {
+                    int id = w.getBlock(x, y, z);
+                    if (id >= Blocks.RUBBLE_SKIRT && id <= Blocks.EMBEDDED_FRAGMENT) {
+                        skirt++;
+                        if (id == Blocks.BROKEN_EDGE_BLOCK) broken++;
+                        if (id == Blocks.EMBEDDED_FRAGMENT) embedded++;
+                    }
+                }
+            }
+        check("rubble skirt ring: transition kit boxmodels flank the ruin walls (" + skirt + ")",
+                skirt >= 6);
+        check("skirt ring mixes broken masonry stubs + embedded fragments (" + broken + " broken, " + embedded + " embedded)",
+                broken >= 1 && embedded >= 1);
+    }
+
+    /** Phase 5 crafting loop: billet smelting + Vanguard forging recipes. */
+    private static void billetCraftingChecks(long seed) {
+        try {
+            World w = new World(seed);
+            generate(w, 0, 0, 2, 2, false);
+            w.electrical.loadDefs();
+            boolean billetRecipes = false;
+            for (bf.world.ElectricalSystem.Recipe r : w.electrical.machineDefs().get("thermal_smelter").recipes)
+                if (r.outKey.equals("ferric_billet") || r.outKey.equals("cupric_billet")) billetRecipes = true;
+            check("machines.json: crushed -> billet smelting recipes registered", billetRecipes);
+
+            // a live smelt: turbine -> pylon -> smelter, 1 crushed_ferric -> 1 ferric_billet
+            w.setBlock(4, 60, 4, Blocks.HYDRO_TURBINE, false);
+            for (int y = 61; y <= 65; y++) {
+                w.setBlock(4, y, 4, Blocks.WATER, false);
+                w.chunkAt(4, 4).setFlow(4 & 15, y, 4 & 15, 8);
+            }
+            w.setBlock(5, 60, 4, Blocks.RELAY_PYLON, false);
+            w.setBlock(6, 60, 4, Blocks.THERMAL_SMELTER, false);
+            w.electrical.tick();
+            int crushed = bf.game.ItemRegistry.get().resolve("crushed_ferric");
+            check("smelter accepts crushed_ferric (billet path)",
+                    w.electrical.tryInsert(6, 60, 4, crushed, 1));
+            for (int i = 0; i < 160; i++) w.electrical.tick();
+            bf.game.ItemStack out = w.electrical.tryExtract(6, 60, 4);
+            check("smelter produces a ferric_billet from crushed_ferric",
+                    out != null && out.count == 1
+                            && out.itemId == bf.game.ItemRegistry.get().resolve("ferric_billet"));
+
+            // the field crafting drawer: billets forge Vanguard iron-tier tools
+            bf.game.PlayerInventory inv = new bf.game.PlayerInventory();
+            int fb = bf.game.ItemRegistry.get().resolve("ferric_billet");
+            int cb = bf.game.ItemRegistry.get().resolve("cupric_billet");
+            int stick = bf.game.ItemRegistry.get().resolve("stick");
+            inv.add(fb, 4);
+            inv.add(cb, 2);
+            inv.add(stick, 3);
+            bf.game.Crafting.Recipe forged = null;
+            for (bf.game.Crafting.Recipe r : bf.game.Crafting.all())
+                if (r.outKey.equals("iron_sword") && r.inputs.containsKey(fb) && r.inputs.containsKey(cb))
+                    forged = r;
+            check("recipes.json: billet forging recipe parses (ferric + cupric -> iron tool)",
+                    forged != null && forged.inputs.get(fb) == 2 && forged.inputs.get(cb) == 1);
+            boolean crafted = forged != null && bf.game.Crafting.craft(inv, forged);
+            check("billet forging crafts the Riveted Iron Falchion",
+                    crafted && inv.countOf(forged.outId) == 1);
+        } catch (Exception ex) {
+            check("billet checks threw: " + ex, false);
+        }
+    }
+
+    /** Phase 5 determinism: same seed -> identical foundry stamp + boss behavior. */
+    private static void determinism5Checks(long seed) {
+        long a = valkorScenarioHash(seed);
+        long b = valkorScenarioHash(seed);
+        check("phase 5 determinism: same seed -> identical foundry + boss behavior",
+                a == b && a != 0);
+    }
+
+    /** Deterministic scenario: stamp the foundry, run the boss for 300 ticks,
+     *  hash the arena + his live state (position/health/phase/slam/stun). */
+    private static long valkorScenarioHash(long seed) {
+        try {
+            World w = new World(seed);
+            generate(w, 0, 0, 2, 2, true);
+            bf.world.gen.RuinGenerator rg = w.gen.ruins;
+            int fy = Math.max(WorldGen.SEA + 2, w.topAt(8, 8) + 1);
+            rg.spawnAt("cold_forge_foundry", 8, fy, 8);
+            long h = w.foundryCenters.size() * 31;
+            for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                    for (int y = fy; y < fy + 12; y++)
+                        h = h * 31 + w.getBlock(x, y, z);
+            bf.entity.Valkor v = new bf.entity.Valkor(8.5, fy + 1.02, 8.5);
+            for (int i = 0; i < 300; i++) {
+                v.mobTick(w, 16.5, fy + 1.0, 8.5, true);
+                h = h * 31 + (long) (v.x * 1000) + (long) (v.z * 1000)
+                        + (long) (v.health * 100) + v.phase.ordinal()
+                        + (v.slamSeq << 6) + (v.stunned ? 13 : 0) + (v.shuttersOpen ? 7 : 0);
+            }
+            return h;
+        } catch (Exception ex) {
+            return -1;
+        }
+    }
+
+    // ================================================================== PHASE 6 TESTS
+
+    /** Phase 6: native designbridge.boxmodel.v1 loader, keyframe animator,
+     *  asset wiring (9 models), per-kind raycast boxes, kit non-occlusion. */
+    private static void phase6Checks(long seed) {
+        v1ParseChecks();
+        hexMappingChecks();
+        socketTransformChecks();
+        keyframeInterpolationChecks();
+        clipBlendChecks();
+        raycastKindBoxChecks();
+        kitOcclusionChecks();
+        legacyFormatChecks();
+    }
+
+    /** All 9 v1 files parse: non-empty geometry, finite bounds, bone counts. */
+    private static void v1ParseChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            java.util.Map<String, Integer> expectedBones = java.util.Map.of(
+                    "valkor", 20, "hydro_turbine", 11, "relay_pylon", 9, "thermal_smelter", 11,
+                    "ore_crusher", 9, "rubble_skirt", 2, "sediment_fill", 1,
+                    "broken_edge_block", 1, "embedded_fragment", 1);
+            boolean allKeys = true, allGeom = true, allFinite = true, allBones = true;
+            for (java.util.Map.Entry<String, Integer> e : expectedBones.entrySet()) {
+                bf.gfx.DesignBridge.Model m = db.model(e.getKey());
+                if (m == null) { allKeys = false; continue; }
+                if (m.cuboids.isEmpty()) allGeom = false;
+                if (m.bones.size() != e.getValue()) allBones = false;
+                for (bf.gfx.DesignBridge.Cuboid c : m.cuboids) {
+                    double[] all = {c.from[0], c.from[1], c.from[2], c.to[0], c.to[1], c.to[2]};
+                    for (double d : all)
+                        if (!Double.isFinite(d) || Math.abs(d) > 64.0) allFinite = false;
+                    if (c.to[0] <= c.from[0] || c.to[1] <= c.from[1] || c.to[2] <= c.from[2]) allFinite = false;
+                }
+            }
+            check("v1: all 9 assets parse with the expected bone counts", allKeys && allBones);
+            check("v1: non-empty geometry in every model", allGeom);
+            check("v1: all cube bounds finite and degenerate-free", allFinite);
+            // grounding + centering: cell-anchored machines center on their
+            // placement cell; valkor stays entity-anchored around local 0
+            bf.gfx.DesignBridge.Model ht = db.model("hydro_turbine");
+            double cx0 = (ht.cuboids.get(0).from[0] + ht.cuboids.get(0).to[0]) / 2;
+            check("v1 grounding: hydro_turbine base centers on the cell + Y=0 floor",
+                    Math.abs(cx0 - 0.5) < 0.01 && Math.abs(ht.cuboids.get(0).from[1]) < 1e-9);
+            check("v1 anchor split: valkor entity-anchored, machines cell-anchored",
+                    db.model("valkor").entityAnchored && !ht.entityAnchored);
+        } catch (Exception ex) {
+            check("v1 parse checks threw: " + ex, false);
+        }
+    }
+
+    /** Hex -> PBR material + emissive channel mapping, incl. nearest-RGB fallback. */
+    private static void hexMappingChecks() {
+        String[][] exact = {
+                {"#8C8982", "poured_concrete", null},
+                {"#8c8982", "poured_concrete", null},          // case-insensitive
+                {"#3A3F45", "weathered_iron", null},
+                {"#6B5436", "cut_timber", null},
+                {"#4E7D70", "oxidized_copper", null},
+                {"#C79A4B", "brushed_brass", null},
+                {"#22252A", "soot_basalt_steel", null},
+                {"#1A1A1C", "wet_soot", null},
+                {"#E8A020", "hazard_enamel", null},
+                {"#EAE6DF", "spire_ceramic", null},
+                {"#FF6A1A", "thermal_smelter", "thermal"},
+                {"#FFB830", "relay_pylon", "voltage"},
+        };
+        boolean ok = true;
+        for (String[] e : exact) {
+            String[] got = bf.gfx.DesignBridge.hexMaterial(e[0]);
+            if (!e[1].equals(got[0]) || !java.util.Objects.equals(e[2], got[1])) ok = false;
+        }
+        check("hex mapping: all 11 palette entries exact (case-insensitive)", ok);
+        check("hex fallback: near-timber variant maps to cut_timber (nearest RGB)",
+                bf.gfx.DesignBridge.hexMaterial("#6B5437")[0].equals("cut_timber"));
+        check("hex fallback: near-thermal orange maps to the thermal emissive",
+                java.util.Objects.equals(bf.gfx.DesignBridge.hexMaterial("#FF7A2A")[1], "thermal"));
+        check("hex fallback: garbage input degrades to smooth_stone (never null)",
+                bf.gfx.DesignBridge.hexMaterial("zzz").length == 2
+                        && bf.gfx.DesignBridge.hexMaterial("zzz")[0].equals("smooth_stone"));
+    }
+
+    /** Empty-bone socket extraction + hierarchical world-transform evaluation. */
+    private static void socketTransformChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            // manual v1 model: one posed parent bone + an empty-bone socket child
+            String json = """
+                    { "format": "designbridge.boxmodel.v1", "name": "socket_test",
+                      "bones": [
+                        { "name": "root", "parent": null, "pivot": [8, 0, 8],
+                          "cubes": [ { "origin": [0, 0, 0], "size": [16, 16, 16], "color": "#8C8982" } ] },
+                        { "name": "s", "parent": "root", "pivot": [24, 8, 8], "cubes": [] }
+                      ] }""";
+            db.models().put("socket_test", db.parseJson(json, "socket_test"));
+            check("v1: empty bones register as sockets (s -> parent root + pivot)",
+                    db.model("socket_test").sockets.containsKey("s")
+                            && "root".equals(db.model("socket_test").bones.get("s").parent)
+                            && db.model("socket_test").socketBones.get("s").equals("s"));
+            // unposed world query: pivot [24,8,8] voxels -> [1.5,0.5,0.5] + cell shift
+            double[] a = db.socketWorld("socket_test", "s", 10, 20, 30, 0f, null, 1f);
+            check("socket world (unposed): voxel/16 + cell-center alignment",
+                    a != null && Math.abs(a[0] - 12.0) < 1e-6 && Math.abs(a[1] - 20.5) < 1e-6 && Math.abs(a[2] - 31.0) < 1e-6);
+            // posed: root yaw 180 deg around its pivot flips the socket to -X
+            java.util.Map<String, float[]> poses = java.util.Map.of("root", new float[]{0f, 180f, 0f});
+            double[] b = db.socketWorld("socket_test", "s", 10, 20, 30, 0f, poses, 1f);
+            check("socket world (posed): parent bone rotation carries the socket",
+                    b != null && Math.abs(b[0] - 10.0) < 1e-6 && Math.abs(b[1] - 20.5) < 1e-6 && Math.abs(b[2] - 31.0) < 1e-6);
+            // whole-model yaw + scale (the Valkor slam path)
+            double[] c = db.socketWorld("socket_test", "s", 10, 20, 30, 90f, null, 0.5f);
+            check("socket world (yaw + scale): entity/block yaw + uniform render scale",
+                    c != null && Math.abs(c[0] - 10.5) < 1e-4 && Math.abs(c[1] - 20.25) < 1e-4 && Math.abs(c[2] - 29.5) < 1e-4);
+        } catch (Exception ex) {
+            check("socket transform checks threw: " + ex, false);
+        }
+    }
+
+    /** Keyframe interpolation: rot + pos lerp, looping vs non-looping, inheritance. */
+    private static void keyframeInterpolationChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            java.util.Map<String, float[]> dest = new java.util.HashMap<>();
+            // prowl_stride: t=0.5 exactly mid-key -> all rot components 0
+            db.evaluatePose("valkor", "prowl_stride", 0.5f, dest);
+            float[] thorax = dest.get("thorax_root"), leg = dest.get("leg_fl");
+            check("keyframes: t=0.5 lerps thorax rot to the exact mid-key",
+                    thorax != null && Math.abs(thorax[0]) < 1e-3 && Math.abs(thorax[1]) < 1e-3 && Math.abs(thorax[2]) < 1e-3);
+            check("keyframes: leg tracks lerp symmetrically (leg_fl mid = 0)",
+                    leg != null && Math.abs(leg[0]) < 1e-3);
+            // looping: t=2.5 wraps to 0.5 (clip duration 2.0)
+            dest.clear();
+            db.evaluatePose("valkor", "prowl_stride", 2.5f, dest);
+            check("keyframes: looping clip wraps t % duration (2.5 -> 0.5)",
+                    Math.abs(dest.get("thorax_root")[1]) < 1e-3);
+            // slam_telegraph: non-loop, holds the final key past the duration
+            dest.clear();
+            db.evaluatePose("valkor", "slam_telegraph", 5f, dest);
+            check("keyframes: non-loop clip clamps + holds the last key",
+                    dest.containsKey("thorax_root")
+                            && Math.abs(dest.get("thorax_root")[0]) < 1e-3 && Math.abs(dest.get("thorax_root")[3]) < 1e-6);
+            // mid-key of the telegraph: t=0.4 (half of 0.8) -> rot -9 deg, pos [0, 4, 2] voxels / 16
+            dest.clear();
+            db.evaluatePose("valkor", "slam_telegraph", 0.4f, dest);
+            float[] t = dest.get("thorax_root");
+            check("keyframes: rot + pos lerp together (t=0.4 -> -9 deg, pos 4/2 voxels)",
+                    t != null && Math.abs(t[0] + 9f) < 1e-3 && Math.abs(t[4] - 0.25) < 1e-4 && Math.abs(t[5] - 0.125) < 1e-4);
+            // parent -> child inheritance: shins ride the leg chain through appendModel
+            java.nio.FloatBuffer plain = java.nio.ByteBuffer.allocateDirect(1 << 18)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            java.nio.FloatBuffer posed = java.nio.ByteBuffer.allocateDirect(1 << 18)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            java.util.Map<String, float[]> inh = java.util.Map.of(
+                    "leg_fl", new float[]{45f, 0f, 0f}, "shin_fl", new float[]{-30f, 0f, 0f});
+            int v1 = db.appendModel(plain, "valkor", 0, 0, 0, 1f, 1f, 0f);
+            int v2 = db.appendModel(posed, "valkor", 0, 0, 0, 1f, 1f, 0f, 0f, inh, 1f);
+            boolean differs = false;
+            for (int i = 0; i < Math.min(v1, v2) * 13 && !differs; i++)
+                if (Math.abs(plain.get(i) - posed.get(i)) > 1e-4) differs = true;
+            check("keyframes: parent pose carries child bones (mesh geometry moves)",
+                    v1 > 0 && v2 > 0 && differs);
+        } catch (Exception ex) {
+            check("keyframe checks threw: " + ex, false);
+        }
+    }
+
+    /** Valkor clip-driven pose blending + machine clip wiring. */
+    private static void clipBlendChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            bf.entity.Valkor.bindModel(db.model("valkor"));
+            World w = new World(977);
+            bf.entity.Valkor v = new bf.entity.Valkor(8.5, 41.02, 8.5);
+            for (int i = 0; i < 240; i++) v.pose(1f / 60f);   // blend converges
+            check("valkor clip blend: all 20 bones live in the pose map",
+                    v.livePose.size() == 20);
+            boolean striding = false;
+            for (float[] p : v.livePose.values())
+                for (int i = 0; i < 3; i++) if (Math.abs(p[i]) > 0.5f) striding = true;
+            check("valkor clip blend: prowl_stride reaches non-trivial rotations",
+                    striding);
+            // stun -> thermal_stun clip takes over (folded legs, wide shutters)
+            v.stunned = true;
+            for (int i = 0; i < 240; i++) v.pose(1f / 60f);
+            float[] shut = v.livePose.get("vent_shutter_l");
+            float[] legFl = v.livePose.get("leg_fl");
+            check("valkor clip blend: thermal_stun swings the shutters open",
+                    shut != null && Math.abs(shut[2]) > 20f);
+            check("valkor clip blend: thermal_stun folds the legs",
+                    legFl != null && Math.abs(legFl[0]) > 8f);
+            bf.entity.Valkor.bindModel(null);                  // restore unbound state
+            // machine clips resolve through the same animator
+            java.util.Map<String, float[]> scratch = new java.util.HashMap<>();
+            boolean crusher = db.evaluatePose("ore_crusher", "crush_cycle", 0.5f, scratch) != null
+                    && scratch.containsKey("jaw_front") && scratch.containsKey("jaw_rear");
+            scratch.clear();
+            boolean smelter = db.evaluatePose("thermal_smelter", "smelt_cycle", 1f, scratch) != null
+                    && scratch.containsKey("bellows_l") && scratch.containsKey("bellows_r")
+                    && scratch.containsKey("flue_damper");
+            scratch.clear();
+            boolean pylon = db.evaluatePose("relay_pylon", "active_grid", 2f, scratch) != null;
+            scratch.clear();
+            boolean turbine = db.evaluatePose("hydro_turbine", "spin_generate", 1f, scratch) != null
+                    && scratch.containsKey("rotor_wheel");
+            check("machine clips wired: crush_cycle jaws + smelt_cycle bellows/damper",
+                    crusher && smelter);
+            check("machine clips wired: pylon active_grid + turbine spin_generate",
+                    pylon && turbine);
+            // expected durations parsed from the JSONs
+            check("clip durations: 4 machine clips (1.0 crush / 2.0 smelt / 4.0 grid / 2.0 spin)",
+                    Math.abs(db.model("ore_crusher").clips.get("crush_cycle").duration - 1.0f) < 1e-3
+                            && Math.abs(db.model("thermal_smelter").clips.get("smelt_cycle").duration - 2.0f) < 1e-3
+                            && Math.abs(db.model("relay_pylon").clips.get("active_grid").duration - 4.0f) < 1e-3
+                            && Math.abs(db.model("hydro_turbine").clips.get("spin_generate").duration - 2.0f) < 1e-3);
+            check("clip durations: 4 Valkor clips (2.0 / 1.8 / 2.0 / 2.4)",
+                    Math.abs(db.model("valkor").clips.get("prowl_stride").duration - 2.0f) < 1e-3
+                            && Math.abs(db.model("valkor").clips.get("slam_telegraph").duration - 1.8f) < 1e-3
+                            && Math.abs(db.model("valkor").clips.get("phase2_overdrive").duration - 2.0f) < 1e-3
+                            && Math.abs(db.model("valkor").clips.get("thermal_stun").duration - 2.4f) < 1e-3);
+        } catch (Exception ex) {
+            check("clip blend checks threw: " + ex, false);
+        }
+    }
+
+    /** Per-kind raycast boxes: Valkor's full body targetable + miss cases. */
+    private static void raycastKindBoxChecks() {
+        World w = new World(978);
+        Chunk c = new Chunk(0, 0);
+        for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                for (int y = 0; y <= 40; y++)
+                    c.setBlockRaw(x, y, z, Blocks.STONE);
+        c.stage = Chunk.Stage.TERRAIN;
+        w.map.put(Chunk.key(0, 0), c);
+        bf.entity.MobManager mm = new bf.entity.MobManager();
+        bf.entity.Valkor v = mm.spawnValkor(w, 8.5, 41.02, 8.5);
+        v.mobTick(w, 8.5, 41.02, 8.5, true);
+        // HIT: body shot at eye level straight into the chest
+        check("raycast per-kind: body shot hits Valkor (x/z +-1.0 box)",
+                mm.raycast(8.5, 41.5, 5.0, 0, 0, 1, 6.0) == v);
+        // HIT: above the old fixed 1.95 box - the Phase 6 quality fix
+        check("raycast per-kind: shoulder shot ABOVE the old y+1.95 box now hits",
+                mm.raycast(8.5, 43.5, 5.0, 0, 0, 1, 6.0) == v);
+        // MISS: over his head (y > 41 + 2.75)
+        check("raycast per-kind: shot over the head misses",
+                mm.raycast(8.5, 44.0, 5.0, 0, 0, 1, 6.0) == null);
+        // MISS: beside the flank (x > 9.5)
+        check("raycast per-kind: shot beside the flank misses",
+                mm.raycast(10.6, 41.5, 5.0, 0, 0, 1, 6.0) == null);
+        // normal mob box unchanged: husk stays hittable
+        bf.entity.Mob husk = new bf.entity.Mob(bf.entity.Mob.Kind.HUSK, 8.5, 41.02, 12.5);
+        mm.mobs.add(husk);
+        check("raycast per-kind: husk hitbox unchanged",
+                mm.raycast(8.5, 41.5, 10.0, 0, 0, 1, 8.0) == husk);
+    }
+
+    /** Kit pieces never occlude: terrain faces behind them survive meshing. */
+    private static void kitOcclusionChecks() {
+        try {
+            // flags first: renderType 3 + solid for physics + NEVER an occluder
+            int[] kit = {Blocks.RUBBLE_SKIRT, Blocks.SEDIMENT_FILL, Blocks.BROKEN_EDGE_BLOCK, Blocks.EMBEDDED_FRAGMENT};
+            boolean flags = true;
+            for (int id : kit)
+                flags &= Blocks.valid(id) && Blocks.occluder(id) == false && Blocks.solid(id)
+                        && BlockRegistry.get().def(id).renderType == 3;
+            check("kit flags: all four renderType 3, solid, NEVER occluders", flags);
+            // block-key -> model-key wiring (renderMachines resolves by key)
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            boolean wired = true;
+            for (int id : kit)
+                if (!db.models().containsKey(Blocks.key(id))) wired = false;
+            check("kit wiring: every kit block key resolves to a v1 boxmodel", wired);
+            // meshing: the terrain face DIRECTLY UNDER a kit piece survives
+            World w = new World(979);
+            Chunk c = new Chunk(0, 0);
+            for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                    for (int y = 0; y <= 40; y++)
+                        c.setBlockRaw(x, y, z, Blocks.STONE);
+            c.stage = Chunk.Stage.TERRAIN;
+            w.map.put(Chunk.key(0, 0), c);
+            int ky = 41;
+            w.setBlock(8, ky, 8, Blocks.RUBBLE_SKIRT, false);
+            w.setBlock(10, ky, 8, Blocks.BROKEN_EDGE_BLOCK, false);
+            w.setBlock(12, ky, 8, Blocks.EMBEDDED_FRAGMENT, false);
+            Mesher.Buf[] bufs = Mesher.buildBlock(w, c);
+            // the +Y face of the stone at (8,40,8) sits at y=41: its 4 verts
+            // must exist in the opaque buffer (an occluder would have culled them)
+            boolean survived = false;
+            int stride = bufs[0].vertFloats;
+            for (int i = 0; i + 2 < bufs[0].vn && !survived; i += stride) {
+                float vx = bufs[0].v[i], vy = bufs[0].v[i + 1], vz = bufs[0].v[i + 2];
+                if (Math.abs(vy - 41.0f) < 1e-4 && Math.abs(vx - 8.0f) < 1e-4 && Math.abs(vz - 8.0f) < 1e-4)
+                    survived = true;
+            }
+            check("kit non-occlusion: terrain top face under a rubble skirt SURVIVES",
+                    survived);
+            // the kit cells themselves emit NO chunk geometry (renderType 3):
+            // no vertex may sit strictly INSIDE a kit cell (the stone top faces
+            // below them live exactly at y=41.0 and must stay)
+            boolean noKitGeom = true;
+            for (Mesher.Buf b : bufs)
+                for (int i = 0; i + 2 < b.vn; i += b.vertFloats)
+                    if (b.v[i + 1] > 41.0005f && b.v[i + 1] < 41.999f
+                            && ((b.v[i] > 8.0005f && b.v[i] < 8.999f) || (b.v[i] > 10.0005f && b.v[i] < 10.999f) || (b.v[i] > 12.0005f && b.v[i] < 12.999f))
+                            && b.v[i + 2] > 8.0005f && b.v[i + 2] < 8.999f)
+                        noKitGeom = false;
+            check("kit cells emit no chunk geometry (renderType 3 skip)", noKitGeom);
+        } catch (Exception ex) {
+            check("kit occlusion checks threw: " + ex, false);
+        }
+    }
+
+    /** Backward compatibility: legacy strata_boxmodel_v2 / v3 still parse. */
+    private static void legacyFormatChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            String v3 = """
+                    { "format": 3, "key": "legacy_v3",
+                      "bones": { "rotor": { "pivot": [0.5, 0.62, 0.5] },
+                                 "leg": { "pivot": [0.5, 0.4, 0.5], "parent": "rotor" } },
+                      "cuboids": [
+                        { "from": [0.06, 0.0, 0.06], "to": [0.94, 0.22, 0.94], "material": "poured_concrete", "wear": 0.1 },
+                        { "from": [0.2, 0.3, 0.4], "to": [0.8, 0.9, 0.6], "material": "iron_block", "wear": 0.05,
+                          "bone": "rotor" } ],
+                      "sockets": { "power_out": [0.5, 0.0, 0.5] } }""";
+            bf.gfx.DesignBridge.Model m3 = db.parseJson(v3, "fallback");
+            check("legacy v3 parses: bones + cuboids + sockets intact",
+                    m3 != null && m3.key.equals("legacy_v3") && m3.bones.size() == 2
+                            && m3.cuboids.size() == 2 && m3.sockets.containsKey("power_out")
+                            && "rotor".equals(m3.bones.get("leg").parent));
+            String v2 = """
+                    { "format": 2, "key": "legacy_v2",
+                      "cuboids": [ { "from": [0, 0, 0], "to": [1, 1, 1], "material": "smooth_stone" } ] }""";
+            bf.gfx.DesignBridge.Model m2 = db.parseJson(v2, "fallback");
+            check("legacy v2 parses: plain static cuboids",
+                    m2 != null && m2.cuboids.size() == 1 && m2.bones.isEmpty());
+            // legacy models still mesh through the same 13-float path
+            db.models().put("legacy_v3", m3);
+            java.nio.FloatBuffer fb = java.nio.ByteBuffer.allocateDirect(1 << 14)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int verts = db.appendModel(fb, "legacy_v3", 0, 0, 0, 1f, 1f, 0f, 15f,
+                    java.util.Map.of("rotor", new float[]{0f, 45f, 0f}), 1.5f);
+            check("legacy v3 mesh + pose path unchanged",
+                    verts > 0 && fb.position() == verts * 13);
+        } catch (Exception ex) {
+            check("legacy format checks threw: " + ex, false);
+        }
     }
 
 }

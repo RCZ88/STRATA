@@ -41,10 +41,16 @@ public final class Hud {
     // palette
     private static final float[] PANEL_BG = {0.039f, 0.055f, 0.086f};   // #0A0E16
     private static final float PANEL_A = 0.72f;
-    private static final float[] AMBER = {1.00f, 0.72f, 0.29f};
-    private static final float[] CYAN = {0.36f, 0.86f, 0.96f};
-    private static final float[] RED = {0.92f, 0.16f, 0.18f};
+    private static final float[] AMBER = {1.00f, 0.72f, 0.29f};     // state only (voltage/current)
+    private static final float[] CYAN = {0.36f, 0.86f, 0.96f};      // compass only (optic signal)
+    private static final float[] RED = {0.92f, 0.16f, 0.18f};       // crimson: damage/overheat only
     private static final float[] WHITE = {1f, 1f, 1f};
+    /** Round 5 Pillar 4: ACHROMATIC UI chrome - frosted neutral grey/white
+     *  panels. Amber and cyan belong to the WORLD emissives (voltage / optic);
+     *  UI color only ever means a state. The compass keeps its single optic
+     *  hue (Loom-Keeper signal) per the Art Direction Playbook. */
+    private static final float[] NEUTRAL = {0.62f, 0.66f, 0.72f};   // #9FA8B8-ish steel grey
+    private static final float[] BAR_LIGHT = {0.90f, 0.92f, 0.95f}; // achromatic stat fill
 
     public Hud(Renderer renderer) {
         ui = new Ui2D(new Shader("hud"));
@@ -222,6 +228,10 @@ public final class Hud {
     /** Live electrical grid telemetry line for the CURRENT visor badge (Main sets it). */
     public String gridTelemetry = "";
 
+    /** Round 5 Pillar 4: aimed-machine bottleneck state for the shape-first
+     *  icons (Main sets it): "", "CLOG", "BROWNOUT", "MISSING_INPUT", "OVERHEAT". */
+    public String machineStatus = "";
+
     /** Phase 4: world-anchored damage numerals (called from Main AFTER hud.render
      *  at native res; text is never tonemapped or blurred). */
     public void renderDamageNumbers(GameState state, org.joml.Matrix4f vp, int width, int height) {
@@ -270,13 +280,13 @@ public final class Hud {
         float total = slotSize * 9 + 8 * 2;
         float hx = width / 2f - total / 2, hy = height - slotSize - 8;
         if (state.slot != lastSlot) { lastSlot = state.slot; slotChangedAt = now; }
-        panelTac(hx - 6, hy - 6, total + 12, slotSize + 12, AMBER, PANEL_A);
+        panelTac(hx - 6, hy - 6, total + 12, slotSize + 12, NEUTRAL, PANEL_A);
         BlockRegistry reg = BlockRegistry.get();
         for (int i = 0; i < 9; i++) {
             float x = hx + i * (slotSize + 2);
             boolean sel = i == state.slot;
             if (sel) {
-                ui.rect(x - 2, hy - 2, slotSize + 4, slotSize + 4, AMBER[0], AMBER[1], AMBER[2], 0.9f);
+                ui.rect(x - 2, hy - 2, slotSize + 4, slotSize + 4, WHITE[0], WHITE[1], WHITE[2], 0.9f);
             }
             ui.rect(x, hy, slotSize, slotSize, 0.10f, 0.11f, 0.14f, 0.85f);
             ItemStack s = state.inventory.get(i);
@@ -335,77 +345,99 @@ public final class Hud {
         if (full && fullSince > 0 && now - fullSince > 4.0) {
             fade = Math.max(0.30f, 1f - (float) ((now - fullSince - 4.0) / 1.2));
         }
-        float[] hpColor = hp < Player.MAX_HEALTH * 0.3 ? RED : new float[]{0.85f, 0.30f, 0.30f};
+        float[] hpColor = hp < Player.MAX_HEALTH * 0.3 ? RED : BAR_LIGHT;
 
-        panelTac(clx, cly, clw, clH, CYAN, PANEL_A);
+        panelTac(clx, cly, clw, clH, NEUTRAL, PANEL_A);
         float bw = clw - 20;
         float bx = clx + 10;
         float rowY = cly + 8;
         float barH = Math.max(6, 7 * Math.max(1.0f, height / 720f));
         // health: white trailing bar shows recent damage
-        statBar(bx, rowY, bw, barH, trailHealth / Player.MAX_HEALTH, new float[]{0.92f, 0.92f, 0.95f}, CYAN, 1f);
-        statBar(bx, rowY, bw, barH, dispHealth / Player.MAX_HEALTH, hpColor, CYAN, 1f);
+        statBar(bx, rowY, bw, barH, trailHealth / Player.MAX_HEALTH, new float[]{0.92f, 0.92f, 0.95f}, NEUTRAL, 1f);
+        statBar(bx, rowY, bw, barH, dispHealth / Player.MAX_HEALTH, hpColor, NEUTRAL, 1f);
         ui.text(bx + 2, rowY + barH + 2, "VITALS", 0.55f, 0.62f, 0.75f, 0.9f, sc * 0.62f);
         ui.text(bx + bw - 34, rowY + barH + 2, hp + "/" + Player.MAX_HEALTH, 1f, 0.9f, 0.9f, 0.95f, sc * 0.62f);
         rowY += barH + 11 * sc * 0.62f + 4;
-        // stamina (amber)
-        statBar(bx, rowY, bw, barH, player.stamina / Player.MAX_STAMINA, AMBER, AMBER, fade);
+        // stamina (achromatic fill - amber belongs to the world's voltage channel)
+        statBar(bx, rowY, bw, barH, player.stamina / Player.MAX_STAMINA, BAR_LIGHT, NEUTRAL, fade);
         ui.text(bx + 2, rowY + barH + 2, "STAMINA", 0.55f, 0.62f, 0.75f, 0.9f * fade, sc * 0.62f);
         rowY += barH + 11 * sc * 0.62f + 4;
-        // poise (cyan)
-        statBar(bx, rowY, bw, barH, player.poise / Player.MAX_POISE, CYAN, CYAN, fade);
+        // poise (achromatic)
+        statBar(bx, rowY, bw, barH, player.poise / Player.MAX_POISE, BAR_LIGHT, NEUTRAL, fade);
         ui.text(bx + 2, rowY + barH + 2, "POISE", 0.55f, 0.62f, 0.75f, 0.9f * fade, sc * 0.62f);
         if (player.staggered())
             ui.text(bx + bw - 60, rowY + barH + 2, "STAGGERED", 1f, 0.55f, 0.15f, 0.95f, sc * 0.62f);
         // Suit Lux / Gloom exposure indicator
         float lux = 1f - Math.clamp(state.fx.gloom, 0f, 1f);
         float luxY = cly + clH - barH - 6;
-        statBar(bx, luxY, bw, 4, lux, new float[]{0.95f, 0.85f, 0.45f}, AMBER, 0.9f);
+        statBar(bx, luxY, bw, 4, lux, BAR_LIGHT, NEUTRAL, 0.9f);
         ui.text(bx + 2, luxY - 9 * sc * 0.6f, "SUIT LUX / GLOOM", 0.5f, 0.58f, 0.72f, 0.85f, sc * 0.55f);
 
         // ---- top resonance compass strip ----
         drawCompass(width, height, sc, world, player, boss);
+
+        // ---- Round 5 Pillar 4: diegetic visor edge framing while a lens is
+        // active - thin achromatic hardware brackets at the screen corners so
+        // telemetry reads as coming through the Rig's optics. ----
+        if (state.visorMode != 0) {
+            float m = 10 * Math.max(1.0f, height / 720f), L = 22 * Math.max(1.0f, height / 720f);
+            float a = 0.30f + 0.10f * (float) Math.sin(now * 2.2);
+            float[][] cs = {{m, m}, {width - m - 4, m}, {m, height - m - 4}, {width - m - 4, height - m - 4}};
+            for (float[] c : cs) {
+                ui.rect(c[0], c[1], L, 1, 1, 1, 1, a);
+                ui.rect(c[0], c[1], 1, L, 1, 1, 1, a);
+            }
+        }
+
+        // ---- Round 5 Pillar 4: shape-first machine bottleneck icon (aimed
+        // machine or under the CURRENT visor). Silhouette carries the meaning;
+        // color is redundant reinforcement (crimson ONLY for overheat). ----
+        drawMachineStatusIcon(width, height, machineStatus, sc);
 
         // quest tracker (top right)
         if (quests != null) {
             String qt = "QUEST: " + quests.title();
             String qg = quests.goal() + "   " + quests.progress();
             float tw = Math.max(ui.textWidth(qt, sc), ui.textWidth(qg, sc)) + 20;
-            panelTac(width - tw - 10, 40, tw, 40, AMBER, PANEL_A);
-            ui.text(width - tw, 46, qt, 1, 0.85f, 0.45f, 1, sc);
+            panelTac(width - tw - 10, 40, tw, 40, NEUTRAL, PANEL_A);
+            ui.text(width - tw, 46, qt, 1, 1, 1, 1, sc);
             ui.text(width - tw, 46 + 11 * sc, qg, 0.85f, 0.92f, 1, 0.9f, sc);
         }
 
-        // ---- Phase 4: visor lens badge (top-right, under quest tracker) ----
+        // ---- Phase 4/5: visor lens badge (top-right, under quest tracker) ----
         // Achromatic chrome + live-state color only: emerald for structural,
         // amber for electrical. Only color communicates state (design rule 4).
         if (state.visorMode == 2) {
             String badge = "VISOR: STRUCTURAL STRESS";
             float bw3 = ui.textWidth(badge, sc * 0.8f) + 14;
             float pulse = 0.75f + 0.25f * (float) Math.sin(now * 4.0);
-            panelTac(width - bw3 - 10, 88, bw3, 16, new float[]{0.10f, 0.95f, 0.48f}, 0.62f);
+            panelTac(width - bw3 - 10, 88, bw3, 16, NEUTRAL, 0.62f);
             ui.textC(width - bw3 / 2f - 10, 92, badge, 0.35f, 1f, 0.55f, pulse, sc * 0.8f);
         } else if (state.visorMode == 1) {
             String badge = "VISOR: CURRENT";
             float bw3 = ui.textWidth(badge, sc * 0.8f) + 14;
             float pulse = 0.75f + 0.25f * (float) Math.sin(now * 4.6);
-            panelTac(width - bw3 - 10, 88, bw3, 16, new float[]{0.95f, 0.68f, 0.19f}, 0.62f);
+            panelTac(width - bw3 - 10, 88, bw3, 16, NEUTRAL, 0.62f);
             ui.textC(width - bw3 / 2f - 10, 92, badge, 1f, 0.78f, 0.28f, pulse, sc * 0.8f);
             if (gridTelemetry != null && !gridTelemetry.isEmpty()) {
                 ui.text(width - bw3 - 10, 106, gridTelemetry, 0.85f, 0.8f, 0.62f, 0.8f, sc * 0.72f);
             }
         }
 
+
         // ---- boss health + poise bar (bottom-center above hotbar) ----
+        // Achromatic chrome: crimson is scoped to player damage / machine
+        // overheat / lens-2 stress - a boss bar is telemetry, not damage.
         if (boss != null && !boss.dead) {
             float bw2 = width * 0.46f;
             float bx2 = width / 2f - bw2 / 2, by2 = hy - 30 * Math.max(1.0f, height / 620f);
-            panelTac(bx2 - 8, by2 - 14, bw2 + 16, 30, RED, PANEL_A);
-            ui.textC(width / 2f, by2 - 10, "THE HUSK KING", 0.95f, 0.25f, 0.1f, 1, sc);
+            String bossName = boss.kind.name().equals("VALKOR") ? "VALKOR, THE COLD FORGE" : "THE HUSK KING";
+            panelTac(bx2 - 8, by2 - 14, bw2 + 16, 30, NEUTRAL, PANEL_A);
+            ui.textC(width / 2f, by2 - 10, bossName, 1f, 1f, 1f, 1, sc);
             float hpFrac = Math.clamp(boss.health / boss.maxHealth, 0f, 1f);
-            statBar(bx2, by2 + 4, bw2, 7, hpFrac, RED, RED, 1f);
+            statBar(bx2, by2 + 4, bw2, 7, hpFrac, BAR_LIGHT, NEUTRAL, 1f);
             float poFrac = Math.clamp(boss.poise / boss.maxPoise, 0f, 1f);
-            statBar(bx2, by2 + 13, bw2, 4, poFrac, CYAN, CYAN, 0.9f);
+            statBar(bx2, by2 + 13, bw2, 4, poFrac, new float[]{0.55f, 0.60f, 0.66f}, NEUTRAL, 0.9f);
         }
 
         // ---- non-pausing victory banner ----
@@ -414,10 +446,10 @@ public final class Hud {
             float vw = 480 * Math.max(1.0f, height / 620f);
             float vx = width / 2f - vw / 2, vy = 78;
             ui.rect(vx, vy, vw, 46, 0.02f, 0.04f, 0.08f, 0.62f * a);
-            ui.rect(vx, vy, vw, 1, AMBER[0], AMBER[1], AMBER[2], 0.9f * a);
-            ui.rect(vx, vy + 45, vw, 1, AMBER[0], AMBER[1], AMBER[2], 0.9f * a);
-            ui.textC(width / 2f, vy + 8, "HUSK KING NEUTRALIZED", 1f, 0.85f, 0.4f, a, sc * 1.35f);
-            ui.textC(width / 2f, vy + 27, "STRATA CORE ACQUIRED", 0.55f, 0.9f, 1f, a * 0.95f, sc);
+            ui.rect(vx, vy, vw, 1, WHITE[0], WHITE[1], WHITE[2], 0.9f * a);
+            ui.rect(vx, vy + 45, vw, 1, WHITE[0], WHITE[1], WHITE[2], 0.9f * a);
+            ui.textC(width / 2f, vy + 8, "BOSS NEUTRALIZED", 1f, 1f, 1f, a, sc * 1.35f);
+            ui.textC(width / 2f, vy + 27, "STRATA CORE ACQUIRED", 0.75f, 0.85f, 0.95f, a * 0.95f, sc);
         }
 
         // toast
@@ -461,7 +493,7 @@ public final class Hud {
                             + "  DARKOUT " + (rtRef.rtx.darkOut ? "ON" : "OFF"),
                     "JOURNAL TICK " + journal.tick + " (" + journal.recordedTicks() + " recorded)",
             };
-            panelTac(4, 4, 348, lines.length * 9 * sc + 10, CYAN, 0.62f);
+            panelTac(4, 4, 348, lines.length * 9 * sc + 10, NEUTRAL, 0.62f);
             for (String s : lines) {
                 ui.text(10, y, s, 0.95f, 0.97f, 1.0f, 1.0f, sc);
                 y += 9 * sc;
@@ -471,11 +503,72 @@ public final class Hud {
         ui.end();
     }
 
-    /** Compass strip: heading ticks + directional marker toward the boss (or origin). */
+    /** Round 5 Pillar 4: SHAPE-FIRST bottleneck states, legible in greyscale:
+     *  CLOG = blocked square, BROWNOUT = sagging wave, MISSING_INPUT = hollow
+     *  outline, OVERHEAT = radiating burst (crimson). Drawn beside the
+     *  crosshair when a machine is aimed, with a small label for onboarding. */
+    private void drawMachineStatusIcon(int width, int height, String status, float sc) {
+        if (status == null || status.isEmpty()) return;
+        float isz = 13 * Math.max(1.0f, height / 720f);   // icon cell
+        float cx0 = width / 2f + 26 * Math.max(1.0f, height / 720f);
+        float cy0 = height / 2f - isz / 2f;
+        float w = 0.95f;
+        float[] c = {w, w, w};
+        String label = "";
+        switch (status) {
+            case "CLOG" -> {                      // blocked square: filled core
+                label = "OUTPUT FULL";
+                ui.rect(cx0, cy0, isz, isz, c[0], c[1], c[2], 0.28f);
+                float k = isz * 0.42f;
+                ui.rect(cx0 + (isz - k) / 2f, cy0 + (isz - k) / 2f, k, k, c[0], c[1], c[2], 0.95f);
+                ui.rect(cx0, cy0, isz, 1, c[0], c[1], c[2], 0.9f);
+                ui.rect(cx0, cy0 + isz - 1, isz, 1, c[0], c[1], c[2], 0.9f);
+                ui.rect(cx0, cy0, 1, isz, c[0], c[1], c[2], 0.9f);
+                ui.rect(cx0 + isz - 1, cy0, 1, isz, c[0], c[1], c[2], 0.9f);
+            }
+            case "BROWNOUT" -> {                  // sagging wave: stepped drop-and-recover
+                label = "LOW VOLTAGE";
+                float seg = isz / 5f;
+                for (int i = 0; i < 5; i++) {
+                    float sag = i < 3 ? i * seg * 0.55f : (4 - i) * seg * 0.55f;   // down then up
+                    ui.rect(cx0 + i * seg, cy0 + isz * 0.30f + sag, Math.max(1.5f, seg - 1f), 2.2f, c[0], c[1], c[2], 0.95f);
+                }
+            }
+            case "MISSING_INPUT" -> {              // hollow outline: corner brackets only
+                label = "FEED EMPTY";
+                float k2 = isz / 3f;
+                float[][] cs2 = {{0, 0}, {isz - k2, 0}, {0, isz - k2}, {isz - k2, isz - k2}};
+                for (float[] b : cs2) {
+                    ui.rect(cx0 + b[0], cy0 + b[1], k2, 1, c[0], c[1], c[2], 0.95f);
+                    ui.rect(cx0 + b[0], cy0 + b[1], 1, k2, c[0], c[1], c[2], 0.95f);
+                }
+            }
+            case "OVERHEAT" -> {                   // radiating burst, crimson
+                label = "OVERHEAT";
+                c = RED;
+                float mid = isz / 2f;
+                ui.rect(cx0 + mid - 2.5f, cy0 + mid - 2.5f, 5, 5, c[0], c[1], c[2], 0.95f);
+                for (int a = 0; a < 8; a++) {
+                    double ang = a * Math.PI / 4.0;
+                    float dx = (float) Math.cos(ang), dy = (float) Math.sin(ang);
+                    float r0 = 4.5f, r1 = isz / 2f + 1.5f;
+                    ui.rect(cx0 + mid + dx * r0 - 0.5f, cy0 + mid + dy * r0 - 0.5f,
+                            Math.max(1f, Math.abs(dx) * (r1 - r0)), Math.max(1f, Math.abs(dy) * (r1 - r0)),
+                            c[0], c[1], c[2], 0.9f);
+                }
+            }
+            default -> { return; }
+        }
+        ui.textC(cx0 + isz / 2f, cy0 + isz + 4, label, c[0], c[1], c[2], 0.85f, sc * 0.62f);
+    }
+
+    /** Compass strip: heading ticks + directional marker toward the boss (or
+     *  origin). The compass keeps its single optic hue (Loom-Keeper signal,
+     *  per the Art Direction Playbook - the one colored UI element allowed). */
     private void drawCompass(int width, int height, float sc, World world, Player player, Mob boss) {
         float stripW = 300 * Math.max(1.0f, height / 620f);
         float sx = width / 2f - stripW / 2, sy = 8;
-        panelTac(sx, sy, stripW, 18, AMBER, 0.62f);
+        panelTac(sx, sy, stripW, 18, CYAN, 0.62f);
         float heading = (float) Math.toDegrees(Math.floorMod((int) Math.round(Math.toDegrees(player.yaw) * 100), 36000) / 100.0);
         float pxPerDeg = stripW / 120f;   // 120 degrees visible
         // ticks every 15 deg, cardinal labels
@@ -487,7 +580,7 @@ public final class Hud {
             ui.rect(x, sy + (cardinal ? 3 : 6), 1, cardinal ? 8 : 5, 1, 1, 1, cardinal ? 0.95f : 0.5f);
             if (cardinal) {
                 String lbl = d == 0 ? "N" : d == 90 ? "E" : d == 180 ? "S" : "W";
-                ui.textC(x, sy + 11, lbl, AMBER[0], AMBER[1], AMBER[2], 1, sc * 0.62f);
+                ui.textC(x, sy + 11, lbl, CYAN[0], CYAN[1], CYAN[2], 1, sc * 0.62f);
             }
         }
         // center heading caret
@@ -499,7 +592,7 @@ public final class Hud {
         float targetDeg = (float) Math.toDegrees(Math.atan2(dx, -dz));
         float tdiff = wrapDeg(targetDeg - heading);
         float mx = width / 2f + Math.clamp(tdiff, -60, 60) * pxPerDeg;
-        float[] col = boss != null && !boss.dead ? RED : CYAN;
+        float[] col = boss != null && !boss.dead ? WHITE : CYAN;
         ui.rect(mx - 1.5f, sy + 13, 3, 3, col[0], col[1], col[2], 0.95f);
         if (Math.abs(tdiff) > 60)
             ui.rect(mx - 1, sy + 15.5f, 2, 2, col[0], col[1], col[2], 0.7f);
@@ -533,7 +626,7 @@ public final class Hud {
         float sc = Math.max(1.4f, height / 560f);
         float w = 340, h = 268;
         float x = width - w - 12, y = 12;
-        panelTac(x, y, w, h, CYAN, 0.78f);
+        panelTac(x, y, w, h, NEUTRAL, 0.78f);
         String[] lines = {
                 "CONTROLS",
                 "",

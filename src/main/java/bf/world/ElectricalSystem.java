@@ -456,6 +456,40 @@ public final class ElectricalSystem {
 
     // ------------------------------------------------------------------ interaction (right-click)
 
+    /** Phase 5 v4 persistence: snapshot every live machine buffer for SaveManager. */
+    public List<bf.world.save.SaveManager.MachineRow> machineRows() {
+        List<bf.world.save.SaveManager.MachineRow> out = new ArrayList<>(machineState.size());
+        for (Map.Entry<Long, MachineState> e : machineState.entrySet()) {
+            int[] c = unpack(e.getKey());
+            MachineState st = e.getValue();
+            out.add(new bf.world.save.SaveManager.MachineRow(c[0], c[1], c[2],
+                    st.inKey, st.inCount, st.outKey, st.outCount, st.progress));
+        }
+        return out;
+    }
+
+    /** Phase 5 v4 persistence: restore machine buffers after /load. The chunk
+     *  scan self-heals knownCells + power bands on the next ticks; restoring
+     *  the buffers here means in-flight recipes resume exactly where they
+     *  stopped (progress survives the reload). */
+    public void restoreMachines(List<bf.world.save.SaveManager.MachineRow> rows) {
+        if (rows == null) return;
+        for (bf.world.save.SaveManager.MachineRow r : rows) {
+            MachineState st = machineState.computeIfAbsent(key(r.x, r.y, r.z), k -> new MachineState());
+            st.inKey = r.inKey;
+            st.inCount = r.inCount;
+            st.outKey = r.outKey;
+            st.outCount = r.outCount;
+            // progress only applies while a recipe is running; advanceMachines
+            // re-arms st.active from (inKey, inCount) on the next tick and the
+            // stored progress carries over so a mid-smelt reload resumes.
+            if (r.progress > 0 && !st.inKey.isEmpty()) st.progress = r.progress;
+            enqueueSeed(r.x, r.y, r.z);   // wake the grid so demand re-solves
+        }
+        if (!rows.isEmpty())
+            System.out.println("[grid] restored " + rows.size() + " machine buffer(s) from save");
+    }
+
     /** Right-click a machine cell with the held item id: inserts `count` units
      *  when the id matches a recipe input (whole-stack load, one gesture).
      *  Loading wakes the grid: the machine's draw changes the network solve. */

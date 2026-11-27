@@ -36,6 +36,12 @@ public final class World implements BlockView {
     public BlueprintGhostManager ghosts = new BlueprintGhostManager(this);
     // ---- Phase 3C: ruin loot pending first player proximity: {x, y, z, itemId, count, claimed} ----
     public final ArrayList<long[]> pendingLoot = new ArrayList<>();
+    // ---- Phase 5: Cold Forge Foundry arenas stamped by RuinGenerator:
+    //      {centerX, padY, centerZ} - Main raises Valkor when the player closes in ----
+    public final ArrayList<int[]> foundryCenters = new ArrayList<>();
+
+    /** Phase 5: live foundry arena centers {centerX, padY, centerZ}. */
+    public List<int[]> getFoundryCenters() { return foundryCenters; }
 
     public World(long seed) {
         this.seed = seed;
@@ -198,6 +204,7 @@ public final class World implements BlockView {
         gravQ.clear();
         gravScheduled.clear();
         events.clear();
+        foundryCenters.clear();
         savedChunks = null;
         savedExtras = null;
     }

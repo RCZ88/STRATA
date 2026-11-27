@@ -32,9 +32,27 @@ out float vSky;
 out float vBlk;
 out float vAO;
 out float vEmis;
+out float vShock;   // Phase 5: radial ground shockwave ring band 0..1
 
 void main() {
     vec3 p = aPos + uOffset;
+    float shock = 0.0;
+    // Phase 5: Valkor's heavy slams arm u_shockwaveOriginTime = (x, y, z, t0).
+    // The expanding ring lifts vertices briefly across the monolith floor;
+    // the fragment pass tints the passing front thermal (the cost color).
+    if (u_shockwaveOriginTime.w > 0.0) {
+        float age = u_time - u_shockwaveOriginTime.w;
+        if (age >= 0.0 && age < 1.1) {
+            float r = length(p.xz - u_shockwaveOriginTime.xz);
+            float front = age * 14.0;            // wave speed (blocks/s)
+            float band = 1.0 - abs(r - front) / 1.6;
+            if (band > 0.0) {
+                float decay = 1.0 - age / 1.1;
+                p.y += band * band * 0.22 * decay;
+                shock = band * decay;
+            }
+        }
+    }
     // sway marker encoded in the AO slot: >1.5 means vegetation/leaves
     if (aAO > 1.5) {
         float amt = (aAO - 1.5) * 0.55;
@@ -51,5 +69,6 @@ void main() {
     vBlk = aBlk;
     vAO = min(aAO, 1.0);
     vEmis = aEmis;
+    vShock = shock;
     gl_Position = uVP * vec4(p, 1.0);
 }

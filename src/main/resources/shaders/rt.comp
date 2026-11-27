@@ -258,7 +258,9 @@ void main() {
         now = (hist.a <= 0.0 && dot(hist.rgb, vec3(1.0)) <= 0.0) ? raw : mix(hist, raw, uBlend);
     }
 
-    // clamp against fireflies
-    now = vec4(clamp(now.rgb, vec3(0.0), vec3(24.0)), now.a);
+    // clamp against fireflies (Round 5: 24 -> 12: the half-res 1-ray estimate
+    // allowed single-bounce spikes deep into HDR that the 2-iteration denoiser
+    // could not flatten, reading as persistent sparkle/grain on lit walls)
+    now = vec4(clamp(now.rgb, vec3(0.0), vec3(12.0)), now.a);
     imageStore(uOut, pix, now);
 }

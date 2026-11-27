@@ -5,6 +5,7 @@
   "chance": 0.04,
   "biomes": ["MOUNTAINS", "STONY_SHORE", "BADLANDS", "TAIGA", "PLAINS", "DEEP_OCEAN", "OCEAN"],
   "size": [15, 9, 11],
+  "skirt": true,
   "palette": {
     "wall": "stone_bricks", "arch": "granite", "pillar": "iron_block",
     "scorched": "blackstone", "floor": "cracked_stone_bricks", "heat": "coal_block",

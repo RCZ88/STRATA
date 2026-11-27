@@ -64,7 +64,7 @@ public class Valkor extends Mob {
     private final Rng bossRng;
 
     public Valkor(double x, double y, double z) {
-        super(Mob.Kind.VALKOR, x, y, z);
+        super(Kind.VALKOR, x, y, z);
         // dedicated deterministic behavior stream (same pattern as the Mob
         // default constructor salt) - never draws from the manager's shared
         // stream so generic mob spawning stays untouched
@@ -303,17 +303,17 @@ public class Valkor extends Mob {
     // ---- Phase 6 keyframe animation state (clips bound at boot) ----
     /** Parsed valkor.json clips (name -> Clip). Bound once by Main/GLBootTest
      *  via {@link #bindModel}; null until then (static pose fallback). */
-    private static java.util.Map<String, bf.gfx.DesignBridge.Clip> boundClips;
+    private static Map<String, bf.gfx.DesignBridge.Clip> boundClips;
     /** Full bone-name set of the bound model (blend union - bones absent from
      *  the active clip relax back to neutral instead of freezing). */
     private static java.util.Set<String> boundBones = java.util.Set.of();
 
     /** The live blended pose map the renderer + socket queries read (float[6]
      *  {rx,ry,rz,tx,ty,tz} per bone). Persistent - zero per-frame GC. */
-    public final java.util.Map<String, float[]> livePose = new java.util.HashMap<>();
+    public final Map<String, float[]> livePose = new HashMap<>();
     /** Scratch clip-evaluation maps (reused every frame). */
-    private final java.util.Map<String, float[]> primaryPose = new java.util.HashMap<>();
-    private final java.util.Map<String, float[]> overlayPose = new java.util.HashMap<>();
+    private final Map<String, float[]> primaryPose = new HashMap<>();
+    private final Map<String, float[]> overlayPose = new HashMap<>();
     private String activeClip = "";
     private float clipTime;
 
@@ -365,7 +365,7 @@ public class Valkor extends Mob {
             if (oc != null) {
                 bf.gfx.DesignBridge.evalClip(oc, clipTime, overlayPose);
                 // additive: shutter flutter + torso bob layered over the stride
-                for (java.util.Map.Entry<String, float[]> e : overlayPose.entrySet()) {
+                for (Map.Entry<String, float[]> e : overlayPose.entrySet()) {
                     float[] base = primaryPose.get(e.getKey());
                     if (base == null) {
                         base = new float[6];

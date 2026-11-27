@@ -7,6 +7,7 @@ in float vSky;
 in float vBlk;
 in float vAO;
 in float vEmis;
+in float vShock;   // Phase 5: radial ground shockwave ring band 0..1
 
 // GLSL uniform blocks are PER-STAGE: the fragment shader reads u_sunDir from
 // the shared GameplayStateUBO itself - it is NOT inherited from chunk.vert.
@@ -194,16 +195,27 @@ void main() {
     float NdotV = max(dot(Ng, V), 1e-3);
     vec3 H = normalize(u_sunDir + V);
     float NdotH = max(dot(Ns, H), 0.0);
-    float a2 = roughness * roughness * roughness * roughness;
 
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     vec3 F = F_Schlick(max(dot(H, V), 0.0), F0);
-    float spec = D_GGX(NdotH, a2) * G_Smith(NdotV, max(dot(Ns, V), 1e-3), roughness + 0.001)
+    // roughness floor: a2 (=r^4) below ~2e-3 turns the GGX lobe into a
+    // delta spike (D peak 1/(pi*a2) in the thousands) - the "light shine SO
+    // BRIGHT" complaint. AAA pipelines keep energy bounded with a firefly
+    // clamp + a minimum lobe width; both live here.
+    float rFloor = max(roughness, 0.15);
+    float a2 = rFloor * rFloor * rFloor * rFloor;
+    float spec = D_GGX(NdotH, a2) * G_Smith(NdotV, max(dot(Ns, V), 1e-3), rFloor + 0.001)
                / max(4.0 * NdotV * max(dot(Ns, u_sunDir), 1e-3), 1e-3);
     spec *= wrap;   // no sun glints in shadow
+    // firefly clamp on the specular lobe: a sun glint may be BRIGHT (it is
+    // HDR light, it should read as the brightest thing on a material) but
+    // never unbounded - the old "spec * F * 4.0" stacked a 4x energy
+    // multiplier on an unclamped lobe and blew hundreds of nits into the
+    // tonemapper + bloom halo on every mid-rough sunlit face
+    vec3 specC = min(spec * F, vec3(8.0));
 
     vec3 diffuse = albedo * (1.0 - metallic);
-    vec3 direct = uSunColor * sunVis * wrap * (diffuse + spec * F * 4.0);
+    vec3 direct = uSunColor * sunVis * wrap * (diffuse + specC * 1.25);
     // AMBIENT: sky gradient instead of a flat color - up-facing surfaces pick
     // up the clean zenith blue, side/down faces pick up horizon bounce.
     vec3 zenith = uSkyAmbient * 1.30;
@@ -258,6 +270,12 @@ void main() {
     color += fres * uSkyAmbient * (1.0 - roughness) * 0.16 * vSky * diffuse;
     // faint sun back-scatter on faces turned away from the sun (sky rim)
     color += uSunColor * clamp(dot(Ng, -u_sunDir), 0.0, 1.0) * 0.06 * sunVis * diffuse * vSky;
+
+    // Phase 5: the shockwave ring front reads thermal (the cost color) as it
+    // races across the monolith floor - Valkor's slam made visible
+    if (vShock > 0.01) {
+        color += vec3(0.55, 0.16, 0.02) * vShock * 0.9;
+    }
 
     // distance fog with sun-direction scattering
     float dist = length(uCamPos - vPos);

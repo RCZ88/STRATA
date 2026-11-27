@@ -25,6 +25,11 @@
     { "out": "iron_sword", "count": 1, "in": { "iron_ore": 2, "stick": 1 } },
 
     { "out": "diamond_pickaxe", "count": 1, "in": { "diamond_ore": 3, "stick": 2 } },
-    { "out": "diamond_sword", "count": 1, "in": { "diamond_ore": 2, "stick": 1 } }
+    { "out": "diamond_sword", "count": 1, "in": { "diamond_ore": 2, "stick": 1 } },
+
+    { "out": "iron_pickaxe", "count": 1, "in": { "ferric_billet": 3, "cupric_billet": 1, "stick": 2 } },
+    { "out": "iron_axe", "count": 1, "in": { "ferric_billet": 3, "cupric_billet": 1, "stick": 2 } },
+    { "out": "iron_sword", "count": 1, "in": { "ferric_billet": 2, "cupric_billet": 1, "stick": 1 } },
+    { "out": "iron_shovel", "count": 1, "in": { "ferric_billet": 1, "cupric_billet": 1, "stick": 2 } }
   ]
 }

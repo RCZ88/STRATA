@@ -1,6 +1,8 @@
 package bf.gfx;
 
 import bf.entity.Mob;
+import bf.entity.Valkor;
+import bf.world.World;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -16,6 +18,12 @@ import static org.lwjgl.opengl.GL45C.*;
  * lit by the scene sun/ambient + fogged so mobs sit IN the world, not on
  * top of it. Kinds: HUSK, GRAZER, CINDER (lava imp), STALKER (cave
  * horror), HUSK_KING (boss).
+ *
+ * Phase 5: VALKOR does NOT render here as cubes - his posed boxmodel
+ * ("valkor", PBR + sun + fog + live bones) is drawn through the owning
+ * Renderer's chunk-shader path instead. The owner + world are handed
+ * over by Main (setBossPath); only the SCENE pass draws him - the RT
+ * prepass would smear emissive chunk-shader output into the g-buffer.
  */
 public final class MobRenderer {
     private final Shader shader;
@@ -23,6 +31,11 @@ public final class MobRenderer {
     private final int vao, vbo;
     private final ByteBuffer buf = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder());
     private int quads;
+
+    // Phase 5: Valkor boxmodel pass hook (set once by Main)
+    private Renderer owner;
+    private World world;
+    private boolean scenePass;
 
     public MobRenderer() {
         shader = new Shader("box");
@@ -36,9 +49,16 @@ public final class MobRenderer {
         glBindVertexArray(0);
     }
 
+    /** Phase 5: wires the Valkor boxmodel pass (chunk shader + live world). */
+    public void setBossPath(Renderer owner, World world) {
+        this.owner = owner;
+        this.world = world;
+    }
+
     /** STRATA Phase 1A prepass: writes mob depth + world normals into the g-buffer so
      *  rt.comp shades mobs with the SAME current-frame depth/normal data as terrain. */
     public void renderPrepass(List<Mob> mobs, Matrix4f vp) {
+        scenePass = false;
         buf.clear();
         quads = 0;
         for (Mob m : mobs) drawMob(m);
@@ -63,6 +83,7 @@ public final class MobRenderer {
                        double camX, double camY, double camZ,
                        int rtTex, int sceneW, int sceneH, float shadow, float gi) {
         if (mobs.isEmpty()) return;
+        scenePass = true;
         buf.clear();
         quads = 0;
         for (Mob m : mobs) drawMob(m);
@@ -87,6 +108,7 @@ public final class MobRenderer {
         glDrawArrays(GL_TRIANGLES, 0, quads);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
+        scenePass = false;
     }
 
     // ------------------------------------------------------------------ geometry
@@ -99,6 +121,18 @@ public final class MobRenderer {
             case CINDER -> drawCinder(m, flash);
             case STALKER -> drawStalker(m, flash);
             case HUSK_KING -> drawHuskKing(m, flash);
+            // Phase 5/6: Valkor is a posed boxmodel entity, not cube limbs - the
+            // scene pass draws him through the owner Renderer's chunk shader.
+            // Phase 6: keyframe clips (prowl_stride / slam_telegraph /
+            // phase2_overdrive / thermal_stun) drive the pose with clean
+            // crossfading; RENDER_SCALE fits the 4x5.5x9-block v1 model into
+            // the 2.0 x 2.75 x 4.5 gameplay silhouette.
+            case VALKOR -> {
+                if (scenePass && owner != null && world != null && !m.dead)
+                    owner.renderBoxmodelEntity(world, "valkor", m.x, m.y, m.z,
+                            (float) Math.toDegrees(-m.yaw), ((Valkor) m).pose(1f / 60f),
+                            ((Valkor) m).emisMult(), Valkor.RENDER_SCALE);
+            }
         }
     }
 

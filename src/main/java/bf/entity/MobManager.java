@@ -27,11 +27,20 @@ public final class MobManager {
     public MobManager() { this(0x53EEDL); }        // headless tests: fixed stream
     public MobManager(long seed) { rng = new Rng(seed); }
 
-    /** The live boss, or null (for the HUD health bar). */
+    /** The live boss of any kind (Husk King, Valkor - for the HUD bar). */
     public Mob boss() {
-        for (Mob m : mobs) if (m.kind == Mob.Kind.HUSK_KING) return m;
+        for (Mob m : mobs) if (m.boss) return m;
         return null;
     }
+
+    /** Phase 5: the live Valkor, or null. */
+    public Valkor valkor() {
+        for (Mob m : mobs) if (m instanceof Valkor v) return v;
+        return null;
+    }
+
+    /** Phase 5: kills + loot drops are hooked by Main (victory banner, drops). */
+    public java.util.function.Consumer<Valkor> valkorDeathHook;
 
     public void update(World w, Player player, boolean night) {
         update(w, player, night, null);
@@ -41,8 +50,25 @@ public final class MobManager {
         for (Iterator<Mob> it = mobs.iterator(); it.hasNext(); ) {
             Mob m = it.next();
             m.mobTick(w, player.x, player.y, player.z, !night);
+            // Phase 5: Valkor's charge slam runs BEFORE his contact jab - the
+            // big AOE hit claims the damage window, the jab follows
+            if (m instanceof Valkor v && v.slammedThisTick) {
+                double sdx = player.x - v.x, sdz = player.z - v.z, sdy = player.y - v.y;
+                if (player.onGround && sdx * sdx + sdz * sdz < 25.0 && Math.abs(sdy) < 4.0
+                        && player.damage(v.slamDamage(), "Slammed by Valkor, the Cold Forge")) {
+                    double len = Math.max(0.01, Math.sqrt(sdx * sdx + sdz * sdz));
+                    player.vx += sdx / len * 0.75;
+                    player.vz += sdz / len * 0.75;
+                    player.vy = Math.max(player.vy, 0.42);
+                    if (state != null) {
+                        state.fx.onDamaged(v.x, v.z, player.x, player.z);
+                        state.fx.applyStun(0.5f);
+                    }
+                }
+            }
             int dmg = m.tryAttack(player.x, player.y, player.z);
             if (dmg > 0 && player.damage(dmg, m.kind == Mob.Kind.HUSK_KING ? "Crushed by the Husk King"
+                    : m.kind == Mob.Kind.VALKOR ? "Gored by Valkor, the Cold Forge"
                     : m.kind == Mob.Kind.CINDER ? "Burned by a Cinder"
                     : m.kind == Mob.Kind.STALKER ? "Cut down by a Stalker"
                     : "Slain by a Husk")) {
@@ -50,6 +76,7 @@ public final class MobManager {
                     state.fx.onDamaged(m.x, m.z, player.x, player.z);
                     if (m.kind == Mob.Kind.CINDER) state.fx.applyBlind(0.35f);
                     if (m.kind == Mob.Kind.HUSK_KING) state.fx.applyStun(0.35f);
+                    if (m.kind == Mob.Kind.VALKOR) state.fx.applyStun(0.35f);
                 }
                 double kx = player.x - m.x, kz = player.z - m.z;
                 double len = Math.max(0.01, Math.sqrt(kx * kx + kz * kz));
@@ -58,7 +85,12 @@ public final class MobManager {
                 player.vz += kz / len * kb;
                 player.vy = Math.max(player.vy, m.kind == Mob.Kind.HUSK_KING ? 0.34 : 0.18);
             }
-            if (m.dead) it.remove();
+            if (m.dead) {
+                // Phase 5: one-shot Valkor kill hook (loot + victory banner)
+                if (m instanceof Valkor vv && !vv.lootDropped && valkorDeathHook != null)
+                    valkorDeathHook.accept(vv);
+                it.remove();
+            }
         }
 
         if (--spawnCd > 0) return;
@@ -119,6 +151,14 @@ public final class MobManager {
         return king;
     }
 
+    /** Phase 5: Valkor rises at the EXACT foundry pad position (no spot
+     *  search - the arena is his home). */
+    public Valkor spawnValkor(World w, double x, double y, double z) {
+        Valkor v = new Valkor(x, y, z);
+        mobs.add(v);
+        return v;
+    }
+
     /** Random loaded surface spot minR..maxR from the player, or null. */
     private double[] findSpot(World w, Player p, int minR, int maxR) {
         for (int attempt = 0; attempt < 8; attempt++) {
@@ -166,17 +206,35 @@ public final class MobManager {
         return null;
     }
 
-    /** Nearest mob whose AABB intersects the eye ray within reach, or null. */
+    /** Nearest mob whose per-kind hitbox intersects the eye ray within reach,
+     *  or null. Phase 6 quality fix: the old single fixed box (x±0.45, y+1.95)
+     *  made Valkor's full body unclickable above the shoulder and beyond
+     *  x±0.45 - now every kind uses its own reach box (Valkor's covers the
+     *  whole 2.0 x 2.75 x 4.5 rendered body: x/z±1.0, height 2.75). */
     public Mob raycast(double ex, double ey, double ez, double dx, double dy, double dz, double reach) {
         Mob best = null;
         double bestT = reach;
         for (Mob m : mobs) {
             if (m.dead) continue;
+            double[] hb = hitboxOf(m);
             double t = rayAabb(ex, ey, ez, dx, dy, dz,
-                    m.x - 0.45, m.y, m.z - 0.45, m.x + 0.45, m.y + 1.95, m.z + 0.45);
+                    m.x - hb[0], m.y, m.z - hb[2], m.x + hb[0], m.y + hb[1], m.z + hb[2]);
             if (t >= 0 && t < bestT) { bestT = t; best = m; }
         }
         return best;
+    }
+
+    /** Per-kind targetable half-extents {xw, yh, zw} (Valkor matches the
+     *  RENDER_SCALE-d body exactly; bosses read slightly generous on purpose). */
+    private static double[] hitboxOf(Mob m) {
+        return switch (m.kind) {
+            case HUSK ->      new double[]{0.34, 1.9, 0.34};
+            case GRAZER ->    new double[]{0.52, 1.35, 0.52};
+            case CINDER ->    new double[]{0.32, 1.05, 0.32};
+            case STALKER ->   new double[]{0.34, 2.25, 0.34};
+            case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
+            case VALKOR ->    new double[]{Valkor.RENDER_SCALE * 2.0, Valkor.RENDER_SCALE * 5.5, Valkor.RENDER_SCALE * 2.0};
+        };
     }
 
     /** Entry distance of a ray into an AABB, or -1 if it misses. */

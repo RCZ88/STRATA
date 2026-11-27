@@ -131,7 +131,11 @@ public final class Mesher {
         // holes expose the culled hollow interior as see-through air gaps
         boolean cutoutCube = self.cutout && self.renderType == 0;
         if (nb == selfId && !cutoutCube) return false;
-        if (Blocks.opaque(nb)) return false;
+        // Round 5 P0: only full-cube opaque blocks occlude (Blocks.occluder).
+        // Machine cells are opaque in blocks.json but render as narrower
+        // boxmodels with NO chunk geometry - culling against them opened void
+        // seams behind relay pylon legs / turbine frames.
+        if (Blocks.occluder(nb)) return false;
         if (self.liquid && Blocks.translucent(nb) && !Blocks.cross(nb) && nb != 0) return false; // no coplanar pairs with glass
         if (Blocks.liquid(nb) && !self.liquid && !self.cutout && !self.translucent) return true; // solid vs water: draw
         return true;
@@ -180,9 +184,9 @@ public final class Mesher {
         float ox = verts[k * 3], oy = verts[k * 3 + 1], oz = verts[k * 3 + 2];
         int s1 = (dot(ox, oy, oz, tx, ty, tz) > 0.5f) ? 1 : -1;
         int s2 = (dot(ox, oy, oz, bx2, by2, bz2) > 0.5f) ? 1 : -1;
-        boolean side1 = Blocks.opaque(w.getBlock(ax + tx * s1, ay + ty * s1, az + tz * s1));
-        boolean side2 = Blocks.opaque(w.getBlock(ax + bx2 * s2, ay + by2 * s2, az + bz2 * s2));
-        boolean corner = Blocks.opaque(w.getBlock(ax + tx * s1 + bx2 * s2, ay + ty * s1 + by2 * s2, az + tz * s1 + bz2 * s2));
+        boolean side1 = Blocks.occluder(w.getBlock(ax + tx * s1, ay + ty * s1, az + tz * s1));
+        boolean side2 = Blocks.occluder(w.getBlock(ax + bx2 * s2, ay + by2 * s2, az + bz2 * s2));
+        boolean corner = Blocks.occluder(w.getBlock(ax + tx * s1 + bx2 * s2, ay + ty * s1 + by2 * s2, az + tz * s1 + bz2 * s2));
         occl[0] = side1 ? 1 : 0;
         if (side1 && side2) return 0.45f;
         int sum = (side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0);
@@ -254,7 +258,7 @@ public final class Mesher {
         if (skyA == 0 && w.getBlock(x, y + 1, z) != 0) { skyA = w.getSky(x, y, z); blkA = w.getBlk(x, y, z); }
 
         int above = w.getBlock(x, y + 1, z);
-        boolean topOpen = above != id && !Blocks.opaque(above);
+        boolean topOpen = above != id && !Blocks.occluder(above);
         if (topOpen) {
             float h00 = cornerH(w, x, y, z, 0, 0, id, ownH);
             float h10 = cornerH(w, x, y, z, 1, 0, id, ownH);
@@ -274,7 +278,7 @@ public final class Mesher {
             int nx = x + d[0], nz = z + d[1];
             int nb = w.getBlock(nx, y, nz);
             if (nb == id) continue;
-            if (Blocks.opaque(nb)) continue;
+            if (Blocks.occluder(nb)) continue;
             if (Blocks.translucent(nb) && !Blocks.cross(nb) && nb != 0 && !Blocks.liquid(nb)) continue;
             if (nb == -1) continue;
             // top edge = shared corner heights
@@ -284,7 +288,7 @@ public final class Mesher {
             else if (d[1] == 1) { ha = cornerH(w, x, y, z, 0, 1, id, ownH); hb = cornerH(w, x, y, z, 1, 1, id, ownH); }
             else { ha = cornerH(w, x, y, z, 1, 0, id, ownH); hb = cornerH(w, x, y, z, 0, 0, id, ownH); }
             int sky = w.getSky(nx, y, nz), blk = w.getBlk(nx, y, nz);
-            if (sky == 0 && Blocks.opaque(w.getBlock(nx, y, nz))) { sky = skyA; blk = blkA; }
+            if (sky == 0 && Blocks.occluder(w.getBlock(nx, y, nz))) { sky = skyA; blk = blkA; }
             float px = d[0] == 1 ? x + 1 : x;
             float pz = d[1] == 1 ? z + 1 : z;
             // build quad facing outward
@@ -311,7 +315,7 @@ public final class Mesher {
         }
         // bottom face (waterfall undersides)
         int below = w.getBlock(x, y - 1, z);
-        if (below != id && !Blocks.opaque(below) && below != -1) {
+        if (below != id && !Blocks.occluder(below) && below != -1) {
             int sky = w.getSky(x, y - 1, z), blk = w.getBlk(x, y - 1, z);
             int vi = b.vn / b.vertFloats;
             b.vert(x, y, z, sky / 15f, blk / 15f, emis, lvlF);
@@ -360,5 +364,12 @@ public final class Mesher {
         if (id <= 0) return false;
         BlockRegistry.Def def = BlockRegistry.get().def(id);
         return def.solid && !def.cutout && !def.translucent;
+    }
+
+    /** Round 5 P0 helper (mesher test): does cell (x,y,z) count as a full-cube
+     *  face occluder for its neighbors? Machine boxmodel cells (renderType 3)
+     *  never do - their visible body is narrower than the cell. */
+    public static boolean occluderAt(BlockView w, int x, int y, int z) {
+        return Blocks.occluder(w.getBlock(x, y, z));
     }
 }

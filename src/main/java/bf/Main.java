@@ -4,6 +4,7 @@ import bf.entity.EntityManager;
 import bf.entity.Mob;
 import bf.entity.MobManager;
 import bf.entity.Player;
+import bf.entity.Valkor;
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
 import bf.game.Crafting;
@@ -72,6 +73,11 @@ public final class Main {
     private static SaveManager save;
 
     private static String inputTeleportArg;
+
+    // Phase 5: foundries whose Valkor was defeated this session (packed center keys)
+    // + the last slam sequence seen, for the shockwave trigger edge
+    private static final java.util.HashSet<Long> defeatedFoundries = new java.util.HashSet<>();
+    private static long valkorSlamSeq = -1;
 
     public static void main(String[] args) {
         System.setProperty("java.awt.headless", "true");
@@ -175,6 +181,9 @@ public final class Main {
         }
         System.out.println("[grid] machines.json: " + world.electrical.machineDefs().size() + " defs, "
                 + renderer.designBridge.models().size() + " boxmodels loaded");
+        // Phase 6: bind the parsed valkor.json clips (keyframe animator);
+        // unbound models fall back to a static pose, never a crash
+        Valkor.bindModel(renderer.designBridge.model("valkor"));
         if (debugView >= 0) { renderer.debugChannel = debugView % 8; System.out.println("[debug] view channel " + renderer.debugChannel); }
         hud = new Hud(renderer);
         hud.init();
@@ -182,6 +191,9 @@ public final class Main {
         manager = new ChunkManager(world, renderer, rd, save, syncMeshArg);
         hand = new HandRenderer(renderer);
         MobRenderer mobRenderer = new MobRenderer();
+        // Phase 5: Valkor renders as a posed boxmodel through the chunk shader
+        // (Renderer.renderBoxmodelEntity) - the mob cube pass skips Kind.VALKOR
+        mobRenderer.setBossPath(renderer, world);
         mobs = new MobManager(seed);
         entities = new EntityManager(world, seed);
         quests = new Quests(new Quests.Hooks() {
@@ -193,6 +205,16 @@ public final class Main {
             }
             public double playerY() { return player.y; }
         });
+        // Phase 5: Valkor's death - loot drops + victory banner + foundry cleared
+        mobs.valkorDeathHook = v -> {
+            v.dropLoot(entities);
+            if (v.foundryKey != -1) defeatedFoundries.add(v.foundryKey);
+            state.bossRisen = false;
+            state.victoryUntil = glfwGetTime() + 6.0;
+            quests.bossSlain++;
+            state.toast("THE COLD FORGE GUTTERS OUT  +" + v.xpReward + " XP");
+        };
+
         input = new InputController(window, state, world, renderer, manager, hud, inv,
                 console, mobs, journal, quests, entities, new InputController.Host() {
                     public void regenerate(long s) { Main.regenerate(s); }
@@ -380,6 +402,23 @@ public final class Main {
                 mobs.update(world, player, night, state);
                 entities.update(player, state.inventory, state);   // Phase 2B: drops + projectiles
 
+                // Phase 5: Valkor rises at an undefeated Cold Forge Foundry
+                // when the player closes within 24 blocks of the arena center
+                if (mobs.valkor() == null && !world.foundryCenters.isEmpty()) {
+                    for (int[] fc : world.foundryCenters) {
+                        long fkey = ((long) fc[0] << 32) ^ (fc[2] & 0xFFFFFFFFL);
+                        if (defeatedFoundries.contains(fkey)) continue;
+                        double fdx = player.x - fc[0], fdz = player.z - fc[2];
+                        if (fdx * fdx + fdz * fdz < 24 * 24) {
+                            Valkor v = mobs.spawnValkor(world, fc[0] + 0.5, fc[1] + 1, fc[2] + 0.5);
+                            v.foundryKey = fkey;
+                            state.bossRisen = true;
+                            state.toast("VALKOR, THE COLD FORGE AWAKENS");
+                            break;
+                        }
+                    }
+                }
+
                 if (!wasGround && player.onGround && fallSpeed < -0.35) {
                     int under = world.getBlock((int) Math.floor(player.x), (int) Math.floor(player.y - 0.1), (int) Math.floor(player.z));
                     for (int i = 0; i < 6; i++) renderer.particles.dust(world, player.x, player.y, player.z, under);
@@ -434,6 +473,17 @@ public final class Main {
             renderer.ghostList = world.ghosts.ghostsNear(Math.floorDiv((int) Math.floor(player.x), 16),
                     Math.floorDiv((int) Math.floor(player.z), 16), 1);
 
+            // Phase 5: Valkor's heavy slams drive the radial floor shockwave ring
+            // (his posed boxmodel draws inside the scene pass via MobRenderer)
+            Valkor valkor = mobs.valkor();
+            if (valkor != null && valkor.slamSeq != valkorSlamSeq) {
+                valkorSlamSeq = valkor.slamSeq;
+                // Phase 6: the ring breaks at the transformed vfx_slam_origin
+                // SOCKET (bone hierarchy + entity yaw + render scale) - where
+                // the plow actually hits the ground
+                renderer.triggerValkorShockwave(valkor);
+            }
+
             renderer.render(world, player, alpha, world.dayTime, width, height, input.hit, rd, state.inventory.heldId(state.slot),
                     !inv.open, mobRenderer, mobs.mobs, state.fx, entities.items, hand);
             long tC = System.nanoTime();
@@ -442,6 +492,7 @@ public final class Main {
                 hud.setManagerAsync(!manager.syncMeshing);
                 hud.setDropsLive(entities.itemCount());
                 hud.gridTelemetry = state.visorMode == 1 ? world.electrical.telemetry() : "";
+                hud.machineStatus = aimedMachineStatus(input.hit, world);
                 hud.render(width, height, player, alpha, fps, state.debug, input.grabbed, world, state,
                         journal, state.rewinding, (float) state.rewindFrac, renderer.particles.live(), state.toast, quests, mobs.mobs.size(),
                         mobs.boss());
@@ -493,6 +544,29 @@ public final class Main {
 
     // ------------------------------------------------------------------ save/load
 
+    /** Round 5 Pillar 4: bottleneck state of the AIMED machine (shape-first
+     *  icons on the HUD). Reading the live machine state through the same
+     *  rules the machines themselves follow: full output = CLOG, network
+     *  brownout = BROWNOUT, no input buffer = MISSING_INPUT, deep into a hot
+     *  working cycle at full power = OVERHEAT. */
+    private static String aimedMachineStatus(Raycast.Hit hit, World w) {
+        if (hit == null) return "";
+        int x = hit.x(), y = hit.y(), z = hit.z();
+        int id = w.getBlock(x, y, z);
+        if (id <= 0 || !w.electrical.isGridBlock(id)) return "";
+        bf.world.ElectricalSystem.MachineState st =
+                w.electrical.machineState.get(bf.world.ElectricalSystem.key(x, y, z));
+        if (id == w.electrical.turbineId()) {
+            return w.fluid.getHeadPressure(x, y + 1, z) > 0 ? "" : "MISSING_INPUT";
+        }
+        if (st == null || (st.inKey.isEmpty() && st.active == null)) return "MISSING_INPUT";
+        if (!st.outKey.isEmpty() && st.outCount > 0) return "CLOG";
+        if (w.electrical.brownout) return "BROWNOUT";
+        if (st.active != null && st.progress > st.active.ticks * 0.75f
+                && w.powerAt(x, y, z) > 0.85f) return "OVERHEAT";
+        return "";
+    }
+
     /** Applies the saved player snapshot (position, look, vitals, mode). */
     private static void applyPlayerMeta(Map<String, String> m) {
         if (!m.containsKey("px")) return;
@@ -541,6 +615,13 @@ public final class Main {
             world.savedChunks = save.loadChunks(world.seed);
             journal.clear();
             mobs.clear();
+            defeatedFoundries.clear();   // Phase 5: session-scoped foundry victories
+            valkorSlamSeq = -1;
+            // Phase 5 v4: machine input/output buffers + recipe progress come
+            // back with the world; the chunk scan self-heals the grid + power
+            // bands on the following ticks (enqueueSeed wakes the solve).
+            world.electrical.machineState.clear();
+            world.electrical.restoreMachines(save.readMachines(world.seed));
             if (meta.containsKey("day_time"))
                 world.dayTime = Math.clamp(Double.parseDouble(meta.get("day_time")), 0, 0.999);
             applyPlayerMeta(meta);
@@ -561,6 +642,8 @@ public final class Main {
         world.regenerate(ns);
         journal.clear();
         mobs.clear();
+        defeatedFoundries.clear();   // Phase 5: new world, fresh foundries
+        valkorSlamSeq = -1;
         manager.ensureSpawn();
         double[] sp = findSpawn(world);
         state.spawnX = sp[0]; state.spawnY = sp[1]; state.spawnZ = sp[2];

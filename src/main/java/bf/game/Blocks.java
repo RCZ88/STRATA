@@ -12,7 +12,7 @@ package bf.game;
  * Every static query delegates to the registry loaded by BlockRegistry.load().
  */
 public final class Blocks {
-    public static final int COUNT = 122;
+    public static final int COUNT = 130;
 
     public static final int AIR = 0;
     public static final int GRASS = 1;
@@ -137,6 +137,15 @@ public final class Blocks {
     public static final int RELAY_PYLON = 119;
     public static final int ORE_CRUSHER = 120;
     public static final int THERMAL_SMELTER = 121;
+    // ---- Phase 6: v1 asset palette + ruin transition kit ----
+    public static final int OXIDIZED_COPPER = 122;
+    public static final int BRUSHED_BRASS = 123;
+    public static final int SOOT_BASALT_STEEL = 124;
+    public static final int SPIRE_CERAMIC = 125;
+    public static final int RUBBLE_SKIRT = 126;
+    public static final int SEDIMENT_FILL = 127;
+    public static final int BROKEN_EDGE_BLOCK = 128;
+    public static final int EMBEDDED_FRAGMENT = 129;
 
     /** Parallel array of keys, index = id. */
     public static final String[] KEYS = {
@@ -262,6 +271,15 @@ public final class Blocks {
         "relay_pylon",
         "ore_crusher",
         "thermal_smelter",
+        // Phase 6: v1 asset palette + ruin transition kit
+        "oxidized_copper",
+        "brushed_brass",
+        "soot_basalt_steel",
+        "spire_ceramic",
+        "rubble_skirt",
+        "sediment_fill",
+        "broken_edge_block",
+        "embedded_fragment",
     };
 
     private Blocks() { }
@@ -269,6 +287,17 @@ public final class Blocks {
     public static boolean valid(int id) { return id >= 0 && id < COUNT; }
     public static boolean solid(int id)   { return valid(id) && BlockRegistry.get().def(id).solid(); }
     public static boolean opaque(int id)  { return valid(id) && BlockRegistry.get().def(id).opaque(); }
+    /** Phase 5 Round-5 P0: a full-cube face OCCLUDER for the mesher. Machine
+     *  cells (renderType 3) are opaque+solid for physics, light and the RT
+     *  voxel tracer, but they emit NO chunk geometry - their visible body is
+     *  a narrower boxmodel. Treating them as occluders culled the solid
+     *  floor/wall faces directly behind narrow machine bodies, leaving void
+     *  seams (confirmed in Mesher.faceVisible). Only true full-cube opaque
+     *  blocks occlude neighbor faces now. */
+    public static boolean occluder(int id) {
+        if (!opaque(id)) return false;
+        return valid(id) && BlockRegistry.get().def(id).renderType != 3;
+    }
     public static boolean cross(int id)   { return valid(id) && BlockRegistry.get().def(id).cross(); }
     public static boolean cutout(int id)  { return valid(id) && BlockRegistry.get().def(id).cutout(); }
     public static boolean translucent(int id) { return valid(id) && BlockRegistry.get().def(id).translucent(); }

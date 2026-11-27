@@ -13,6 +13,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -24,6 +25,11 @@ import java.util.zip.InflaterInputStream;
  * placed BitSet) and `ghosts` (reconstruction ghost records) to the chunks table.
  * Migration is loss-free and on-the-fly: v1/v2 databases are detected via PRAGMA
  * table_info and ALTERed in place; missing columns read back as "none".
+ *
+ * Phase 5 upgrade: SCHEMA VERSION 4. Adds a separate additive `machines` table
+ * (v3-style loss-free migration: CREATE TABLE IF NOT EXISTS) persisting every
+ * machine cell's input/output buffers, active-recipe progress and counts keyed
+ * by (seed, x, y, z), so industrial progress survives save/load/reload.
  *
  * Design: terrain is generated from a pure seed function, so UNTOUCHED chunks are
  * never stored - only chunks the player (or physics: falling sand, water flow,
@@ -74,6 +80,7 @@ public final class SaveManager {
                         + " PRIMARY KEY(seed, cx, cz))");
             }
             s.migrateToV3();
+            s.migrateToV4();
             System.out.println("[save] database ready: " + s.dbPath.toAbsolutePath());
         } catch (Exception e) {
             s.disabled = true;
@@ -99,6 +106,83 @@ public final class SaveManager {
         } catch (Exception e) {
             System.err.println("[save] v3 migration warning (continuing): " + e);
         }
+    }
+
+    /** Phase 5 migration: -> v4. Additive `machines` table (buffers + progress
+     *  per machine cell). CREATE IF NOT EXISTS - no existing row is touched,
+     *  v3 databases upgrade in place, missing rows read back as empty. */
+    private void migrateToV4() {
+        try (Statement st = db.createStatement()) {
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS machines ("
+                    + "seed INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,"
+                    + " in_key TEXT NOT NULL DEFAULT '', in_count INTEGER NOT NULL DEFAULT 0,"
+                    + " out_key TEXT NOT NULL DEFAULT '', out_count INTEGER NOT NULL DEFAULT 0,"
+                    + " progress INTEGER NOT NULL DEFAULT 0,"
+                    + " PRIMARY KEY(seed, x, y, z))");
+        } catch (Exception e) {
+            System.err.println("[save] v4 migration warning (continuing): " + e);
+        }
+    }
+
+    /** One persisted machine-cell buffer (v4). */
+    public static final class MachineRow {
+        public final int x, y, z;
+        public final String inKey; public final int inCount;
+        public final String outKey; public final int outCount;
+        public final int progress;
+        public MachineRow(int x, int y, int z, String inKey, int inCount, String outKey, int outCount, int progress) {
+            this.x = x; this.y = y; this.z = z;
+            this.inKey = inKey == null ? "" : inKey; this.inCount = inCount;
+            this.outKey = outKey == null ? "" : outKey; this.outCount = outCount;
+            this.progress = progress;
+        }
+    }
+
+    /** Writes every live machine buffer for one seed (v4). Delete + insert
+     *  keeps the row set exact without per-row upsert logic. */
+    public void saveMachines(long seed, List<MachineRow> rows) {
+        if (!available() || rows == null) return;
+        try {
+            try (PreparedStatement del = db.prepareStatement("DELETE FROM machines WHERE seed = ?")) {
+                del.setLong(1, seed);
+                del.executeUpdate();
+            }
+            try (PreparedStatement ps = db.prepareStatement(
+                    "INSERT INTO machines(seed, x, y, z, in_key, in_count, out_key, out_count, progress) "
+                            + "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                for (MachineRow r : rows) {
+                    ps.setLong(1, seed);
+                    ps.setInt(2, r.x); ps.setInt(3, r.y); ps.setInt(4, r.z);
+                    ps.setString(5, r.inKey); ps.setInt(6, r.inCount);
+                    ps.setString(7, r.outKey); ps.setInt(8, r.outCount);
+                    ps.setInt(9, r.progress);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        } catch (Exception e) {
+            lastError = e.getMessage();
+            System.err.println("[save] machine rows write failed: " + e);
+        }
+    }
+
+    /** Reads every persisted machine buffer for one seed (v4; empty if none). */
+    public List<MachineRow> readMachines(long seed) {
+        List<MachineRow> out = new java.util.ArrayList<>();
+        if (!available()) return out;
+        try (PreparedStatement ps = db.prepareStatement(
+                "SELECT x, y, z, in_key, in_count, out_key, out_count, progress FROM machines WHERE seed = ?")) {
+            ps.setLong(1, seed);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next())
+                    out.add(new MachineRow(rs.getInt(1), rs.getInt(2), rs.getInt(3),
+                            rs.getString(4), rs.getInt(5), rs.getString(6), rs.getInt(7), rs.getInt(8)));
+            }
+        } catch (Exception e) {
+            lastError = e.getMessage();
+            System.err.println("[save] machine rows read failed: " + e);
+        }
+        return out;
     }
 
     public boolean available() { return !disabled && db != null; }
@@ -147,7 +231,7 @@ public final class SaveManager {
     public void savePlayer(World w, Player p, bf.game.PlayerInventory inv, int selectedSlot) {
         if (!available()) return;
         try {
-            putMeta("schema_version", "3");
+            putMeta("schema_version", "4");
             putMeta("seed", Long.toString(w.seed));
             putMeta("day_time", Double.toString(w.dayTime));
             putMeta("px", Double.toString(p.x));
@@ -180,10 +264,10 @@ public final class SaveManager {
     public void savePlayer(World w, Player p) { savePlayer(w, p, null, 0); }
 
     /** Reads the saved 36-slot inventory; null when absent (Phase 1 database). */
-    public java.util.List<bf.game.ItemStack> readInventory() {
+    public List<bf.game.ItemStack> readInventory() {
         Map<String, String> meta = readMeta();
         if (!meta.containsKey("inv_0")) return null;
-        java.util.List<bf.game.ItemStack> out = new java.util.ArrayList<>();
+        List<bf.game.ItemStack> out = new java.util.ArrayList<>();
         for (int i = 0; i < bf.game.PlayerInventory.SIZE; i++) {
             String v = meta.getOrDefault("inv_" + i, "-");
             if (v == null || v.equals("-")) { out.add(new bf.game.ItemStack()); continue; }
@@ -250,10 +334,10 @@ public final class SaveManager {
         return b.array();
     }
 
-    private static java.util.List<int[]> ghostsFromBytes(byte[] data) {
+    private static List<int[]> ghostsFromBytes(byte[] data) {
         if (data == null || data.length % 16 != 0) return null;
         java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.nativeOrder());
-        java.util.List<int[]> out = new java.util.ArrayList<>(data.length / 16);
+        List<int[]> out = new java.util.ArrayList<>(data.length / 16);
         for (int i = 0; i < data.length / 16; i++)
             out.add(new int[]{b.getInt(), b.getInt(), b.getInt(), b.getInt()});
         return out;
@@ -262,8 +346,8 @@ public final class SaveManager {
     /** Phase 3D: per-chunk placement + ghost records for one seed. */
     public static final class ChunkExtras {
         public final java.util.BitSet placed;
-        public final java.util.List<int[]> ghosts;
-        ChunkExtras(java.util.BitSet p, java.util.List<int[]> g) { placed = p; ghosts = g; }
+        public final List<int[]> ghosts;
+        ChunkExtras(java.util.BitSet p, List<int[]> g) { placed = p; ghosts = g; }
     }
 
     /** Loads playerPlaced + ghost records for every saved chunk of one seed. */
@@ -279,7 +363,7 @@ public final class SaveManager {
                     byte[] placed = rs.getBytes(3);
                     byte[] ghosts = rs.getBytes(4);
                     java.util.BitSet p = placed == null ? null : java.util.BitSet.valueOf(placed);
-                    java.util.List<int[]> g = ghostsFromBytes(ghosts);
+                    List<int[]> g = ghostsFromBytes(ghosts);
                     if (p != null || g != null) out.put(Chunk.key(cx, cz), new ChunkExtras(p, g));
                 }
             }
@@ -357,6 +441,9 @@ public final class SaveManager {
                 if (c.modified) { saveChunk(c); n++; }
             }
             savePlayer(w, p, inv, selectedSlot);
+            // Phase 5 v4: machine buffers survive reloads (input/output/progress)
+            if (w.electrical != null)
+                saveMachines(w.seed, w.electrical.machineRows());
             db.commit();
             db.setAutoCommit(true);
         } catch (Exception e) {
