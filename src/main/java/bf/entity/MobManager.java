@@ -68,10 +68,12 @@ public final class MobManager {
             }
             int dmg = m.tryAttack(player.x, player.y, player.z);
             if (dmg > 0 && player.damage(dmg, m.kind == Mob.Kind.HUSK_KING ? "Crushed by the Husk King"
-                    : m.kind == Mob.Kind.VALKOR ? "Gored by Valkor, the Cold Forge"
-                    : m.kind == Mob.Kind.CINDER ? "Burned by a Cinder"
-                    : m.kind == Mob.Kind.STALKER ? "Cut down by a Stalker"
-                    : "Slain by a Husk")) {
+                        : m.kind == Mob.Kind.VALKOR ? "Gored by Valkor, the Cold Forge"
+                        : m.kind == Mob.Kind.CINDER ? "Burned by a Cinder"
+                        : m.kind == Mob.Kind.STALKER ? "Cut down by a Stalker"
+                        : m.kind == Mob.Kind.GLOOM_STALKER ? "Slain by a Gloom Stalker"
+                        : m.kind == Mob.Kind.IRON_COLOSSUS ? "Flattened by the Iron Colossus"
+                        : "Slain by a Husk")) {
                 if (state != null) {
                     state.fx.onDamaged(m.x, m.z, player.x, player.z);
                     if (m.kind == Mob.Kind.CINDER) state.fx.applyBlind(0.35f);
@@ -96,13 +98,15 @@ public final class MobManager {
         if (--spawnCd > 0) return;
         spawnCd = 40 + rng.nextInt(50);
 
-        int husks = 0, grazers = 0, cinders = 0, stalkers = 0;
+        int husks = 0, grazers = 0, cinders = 0, stalkers = 0, gloomStalkers = 0, colossi = 0;
         for (Mob m : mobs) {
             switch (m.kind) {
                 case HUSK -> husks++;
                 case GRAZER -> grazers++;
                 case CINDER -> cinders++;
                 case STALKER -> stalkers++;
+                case GLOOM_STALKER -> gloomStalkers++;
+                case IRON_COLOSSUS -> colossi++;
                 default -> { }
             }
         }
@@ -137,6 +141,16 @@ public final class MobManager {
         if (stalkers < 3) {
             double[] spot = findDarkSpot(w, player, 14, 32, 60);
             if (spot != null) mobs.add(new Mob(Mob.Kind.STALKER, spot[0], spot[1], spot[2], rng));
+        }
+        // Phase 7: gloom stalkers prowl true darkness (same niche, hates light)
+        if (gloomStalkers < 3) {
+            double[] spot = findDarkSpot(w, player, 14, 32, 60);
+            if (spot != null) mobs.add(new GloomStalker(spot[0], spot[1], spot[2], rng));
+        }
+        // Phase 7: one iron colossus guards the deep dark (boss-class, rare)
+        if (colossi < 1 && rng.nextInt(6) == 0) {
+            double[] spot = findDarkSpot(w, player, 22, 40, 40);
+            if (spot != null) mobs.add(new IronColossus(spot[0], spot[1], spot[2], rng));
         }
     }
 
@@ -234,6 +248,10 @@ public final class MobManager {
             case STALKER ->   new double[]{0.34, 2.25, 0.34};
             case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
             case VALKOR ->    new double[]{Valkor.RENDER_SCALE * 2.0, Valkor.RENDER_SCALE * 5.5, Valkor.RENDER_SCALE * 2.0};
+            // Phase 7: Wave-2 boxmodel mobs (authored voxel bounds x render scale)
+            case GLOOM_STALKER -> new double[]{0.45, GloomStalker.RENDER_SCALE * 1.62, 0.55};
+            case IRON_COLOSSUS -> new double[]{IronColossus.RENDER_SCALE * 3.56,
+                    IronColossus.RENDER_SCALE * 14.0, IronColossus.RENDER_SCALE * 2.5};
         };
     }
 

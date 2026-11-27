@@ -24,13 +24,31 @@ import static org.lwjgl.opengl.GL45C.*;
  *   offset 48: vec4  u_combatFeedback      (Phase 2 hook, zero-init)
  *   offset 64: int   u_visorLensMode       (Phase 2 hook, zero-init)
  *   offset 68: int   u_activePointLights   (Phase 2 hook, zero-init)
+ *
+ * Phase 7 adds a SECOND, cleanly separated std140 block at binding 1:
+ *
+ * DynamicLightsUBO (block size 784 bytes) - the socket-anchored light list:
+ *   offset   0: vec4 u_lightPosRadius[16]   (xyz = world pos, w = radius)
+ *   offset 256: vec4 u_lightColorInt[16]    (rgb = linear color, a = intensity)
+ *   offset 512: vec4 u_lightDirCone[16]     (xyz = aim dir, w = coneCos; -2 = omni)
+ *   offset 768: int  u_lightCount
+ *
+ * Binding 0 is bit-for-bit IDENTICAL to the Phase 6 contract (80 bytes, same
+ * field order) - the lighting overhaul only ever grows NEW bindings.
  */
 public final class ShaderUniformManager {
     public static final int BINDING = 0;
     public static final int BLOCK_SIZE = 80;
+    /** Phase 7: binding-1 dynamic light list block size (std140). */
+    public static final int BINDING_LIGHTS = 1;
+    public static final int BLOCK_SIZE_LIGHTS = 784;
+    public static final int MAX_LIGHTS = DynamicLights.MAX_LIGHTS;
 
     private final int ubo;
+    private final int lightsUbo;
     private final FloatBuffer data = ByteBuffer.allocateDirect(BLOCK_SIZE)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final FloatBuffer lightData = ByteBuffer.allocateDirect(BLOCK_SIZE_LIGHTS)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     // live values (mirrored for Java-side consumers)
@@ -50,6 +68,12 @@ public final class ShaderUniformManager {
         // so no stale combat/gloom garbage leaks into Phase 1 frames
         glBufferData(GL_UNIFORM_BUFFER, data.clear().limit(20), GL_DYNAMIC_DRAW);
         glBindBufferBase(GL_UNIFORM_BUFFER, BINDING, ubo);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+        // Phase 7: binding 1 - dynamic socket-anchored lights
+        lightsUbo = glGenBuffers();
+        glBindBuffer(GL_UNIFORM_BUFFER, lightsUbo);
+        glBufferData(GL_UNIFORM_BUFFER, (long) BLOCK_SIZE_LIGHTS, GL_DYNAMIC_DRAW);
+        glBindBufferBase(GL_UNIFORM_BUFFER, BINDING_LIGHTS, lightsUbo);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
     }
 
@@ -78,7 +102,37 @@ public final class ShaderUniformManager {
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
     }
 
+    /**
+     * Phase 7: uploads the live dynamic light list to the binding-1 block.
+     * The cleared tail (count..15) writes coneCos = -2 (omni-off) so stale
+     * entries never leak into shaders.
+     */
+    public void updateLights(DynamicLights l) {
+        int f = 0;
+        for (int i = 0; i < MAX_LIGHTS; i++) {
+            boolean on = i < l.count;
+            lightData.put(f++, on ? l.x[i] : 0f);
+            lightData.put(f++, on ? l.y[i] : 0f);
+            lightData.put(f++, on ? l.z[i] : 0f);
+            lightData.put(f++, on ? l.radius[i] : 0f);            // w = radius
+            lightData.put(f++, on ? l.r[i] : 0f);
+            lightData.put(f++, on ? l.g[i] : 0f);
+            lightData.put(f++, on ? l.b[i] : 0f);
+            lightData.put(f++, on ? l.intensity[i] : 0f);        // a = intensity
+            lightData.put(f++, on ? l.dirX[i] : 0f);
+            lightData.put(f++, on ? l.dirY[i] : 0f);
+            lightData.put(f++, on ? l.dirZ[i] : 0f);
+            lightData.put(f++, on ? l.coneCos[i] : -2f);          // w = coneCos
+        }
+        lightData.put(f, Float.intBitsToFloat(l.count));
+        glBindBuffer(GL_UNIFORM_BUFFER, lightsUbo);
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, lightData.position(0).limit(f + 1));
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+        activePointLights = l.count;
+    }
+
     public void shutdown() {
         glDeleteBuffers(ubo);
+        glDeleteBuffers(lightsUbo);
     }
 }

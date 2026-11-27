@@ -13,8 +13,10 @@ layout(std140, binding = 0) uniform GameplayStateUBO {
 };
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
-uniform float uExposure;
-uniform int   uToneMode;     // 0 = PBR Neutral (default, hue-preserving), 1 = ACES
+uniform sampler2D uExposureTex;   // Phase 7: 1x1 R16F GPU eye-adaptation state
+uniform float uManualEV;          // user exposure setting (EV multiplier)
+uniform int   uAdaptOn;           // Phase 7: 1 = use the adaptive exposure, 0 = manual only
+uniform int   uToneMode;     // 0 = PBR Neutral, 1 = ACES, 2 = AgX filmic (default)
 uniform int   uUnder;
 uniform float uBloomAmt;
 uniform float uVignette;
@@ -48,6 +50,51 @@ vec3 pbrNeutral(vec3 v) {
 vec3 aces(vec3 x) {
     const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+// ---- Phase 7: AgX filmic tone mapper (Troy Sobotka / Benjamin Wrensch
+// approximation). AgX maps a WIDE dynamic range onto display with gentle
+// pastel highlights and rich saturated shadows - the filmic look the
+// grainy washed-out pipeline was missing. IMPORTANT: the contrast polynomial
+// already incorporates the ~2.2 display encoding curve - do NOT apply
+// pow(1/2.2) after agxToneMap or the midtones wash out.
+vec3 agxDefaultContrastApprox(vec3 x) {
+    vec3 x2 = x * x;
+    vec3 x4 = x2 * x2;
+    return + 15.5     * x4 * x2
+           - 40.14    * x4 * x
+           + 31.96    * x4
+           - 6.868    * x2 * x
+           + 0.4298   * x2
+           + 0.1191   * x
+           - 0.00232;
+}
+
+vec3 agxToneMap(vec3 val) {
+    const mat3 agx_mat = mat3(
+        0.842479062253094,  0.0423282422610123, 0.0423756549057051,
+        0.0784335999999992, 0.878468636469772,  0.0784336,
+        0.0792237451477643, 0.0791661274605434, 0.879142973793104
+    );
+    const mat3 agx_mat_inv = mat3(
+         1.19687900512017,   -0.0528968517574562, -0.0529716355144438,
+        -0.0980208811401368,  1.15190312990417,   -0.0980434501171241,
+        -0.0990297440797205, -0.0989611768448433,  1.15107367264116
+    );
+    const float min_ev = -12.47393;
+    const float max_ev =   4.026069;
+
+    val = agx_mat * max(val, vec3(1e-6));
+    val = clamp(log2(val), min_ev, max_ev);
+    val = (val - min_ev) / (max_ev - min_ev);
+    val = agxDefaultContrastApprox(val);
+    val = agx_mat_inv * val;
+
+    // punchy look: gentle contrast + slight saturation lift in midtones
+    vec3 luma = vec3(dot(val, vec3(0.2126, 0.7152, 0.0722)));
+    val = pow(max(val, vec3(0.0)), vec3(1.15));
+    val = mix(luma, val, 1.22);
+    return clamp(val, 0.0, 1.0);
 }
 
 float hash12(vec2 p) {
@@ -107,53 +154,85 @@ void main() {
         else scene *= 1.0 + uBlind * 3.2;                            // HDR white-out spike
     }
 
-    // ---- (e) exposure (hard-bounded) + tone map ----
-    // clamp widened in Round 5: the old [0.25, 4.0] floor fought the user's
-    // manual exposure (a setting of 0.25 was the floor no matter what the
-    // menu said) - the manual slider now reaches a real darkening range
-    float exposure = clamp(uExposure, 0.12, 4.0);
+    // ---- (e) Phase 7 adaptive exposure (GPU eye-adaptation state x manual EV) ----
+    // The adapt compute clamps to the authored TimeOfDay band already; the
+    // manual EV slider keeps full authority over the user's brightness.
+    float autoExp = (uAdaptOn == 1) ? texelFetch(uExposureTex, ivec2(0, 0), 0).r : 1.0;
+    float exposure = clamp(autoExp * uManualEV, 0.10, 8.0);
     scene *= exposure;
-    vec3 c = (uToneMode == 1) ? aces(scene) : pbrNeutral(scene);
+    vec3 c = (uToneMode == 1) ? aces(scene)
+           : (uToneMode == 2) ? agxToneMap(scene)
+           : pbrNeutral(scene);
 
-    // ---- (f) stun desaturation (60% at full stun) ----
-    float lum = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(lum), c, 1.16 - uStunBlur * 0.60 * 1.16);
+    // gamma encode ONLY for the linear tone mappers (0/1): AgX's contrast
+    // polynomial already carries the display encoding curve
+    if (uToneMode != 2) {
+        // ---- (f) stun desaturation (60% at full stun) ----
+        float lum = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(lum), c, 1.16 - uStunBlur * 0.60 * 1.16);
 
-    // ---- (g) directional crimson damage vignette ----
-    float dmg = u_combatFeedback.x;
-    if (dmg > 0.005) {
-        float th = u_combatFeedback.w - uPlayerYaw;
-        vec2 ddir = vec2(sin(th), -cos(th));
-        vec2 dir = normalize(fromCenter + 1e-6);
-        float bias = pow(max(dot(dir, ddir), 0.0), 3.0);
-        float edge = pow(length(fromCenter) * 1.45, 2.2);
-        float veil = dmg * edge * (0.35 + 1.55 * bias);
-        vec3 crimson = vec3(0.62, 0.02, 0.03);
-        c = mix(c, crimson, clamp(veil, 0.0, 0.85));
+        // ---- (g) directional crimson damage vignette ----
+        float dmg = u_combatFeedback.x;
+        if (dmg > 0.005) {
+            float th = u_combatFeedback.w - uPlayerYaw;
+            vec2 ddir = vec2(sin(th), -cos(th));
+            vec2 dir = normalize(fromCenter + 1e-6);
+            float bias = pow(max(dot(dir, ddir), 0.0), 3.0);
+            float edge = pow(length(fromCenter) * 1.45, 2.2);
+            float veil = dmg * edge * (0.35 + 1.55 * bias);
+            vec3 crimson = vec3(0.62, 0.02, 0.03);
+            c = mix(c, crimson, clamp(veil, 0.0, 0.85));
+        }
+
+        // ---- (h) gloom encroachment (v3.1 optical contrast rule) ----
+        float gloom = u_gloomDensity;
+        if (gloom > 0.01) {
+            float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
+            vec3 indigo = vec3(0.055, 0.045, 0.16);   // deep indigo-violet, not black
+            vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
+            darkened += indigo * gloom * edge * 0.9;
+            // static dither (no per-frame re-randomization -> no shimmer)
+            float grain = (hash12(uv * vec2(1547.7, 1237.9)) - 0.5) * 0.016;
+            darkened += grain * (0.25 + gloom * 0.55);
+            c = clamp(darkened, 0.0, 1.0);
+        }
+
+        // gentle S-contrast + gamma encode
+        c = clamp((c - 0.5) * 1.05 + 0.5 + 0.012, 0.0, 1.0);
+        c = pow(c, vec3(1.0 / 2.2));
+    } else {
+        // AgX path: combat overlays apply on the display-encoded result
+        // ---- (f) stun desaturation ----
+        float lum = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(lum), c, 1.16 - uStunBlur * 0.60 * 1.16);
+
+        // ---- (g) directional crimson damage vignette ----
+        float dmg = u_combatFeedback.x;
+        if (dmg > 0.005) {
+            float th = u_combatFeedback.w - uPlayerYaw;
+            vec2 ddir = vec2(sin(th), -cos(th));
+            vec2 dir = normalize(fromCenter + 1e-6);
+            float bias = pow(max(dot(dir, ddir), 0.0), 3.0);
+            float edge = pow(length(fromCenter) * 1.45, 2.2);
+            float veil = dmg * edge * (0.35 + 1.55 * bias);
+            vec3 crimson = vec3(0.62, 0.02, 0.03);
+            c = mix(c, crimson, clamp(veil, 0.0, 0.85));
+        }
+
+        // ---- (h) gloom encroachment: film grain ONLY while gloom is active
+        // (amplitude 3%, static per-pixel - no per-frame shimmer anywhere else)
+        float gloom = u_gloomDensity;
+        if (gloom > 0.05) {
+            float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
+            vec3 indigo = vec3(0.055, 0.045, 0.16);
+            vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
+            darkened += indigo * gloom * edge * 0.9;
+            float grain = (hash12(uv * vec2(1547.7, 1237.9)) - 0.5) * 0.03;
+            darkened += grain * gloom;
+            c = clamp(darkened, 0.0, 1.0);
+        }
     }
 
-    // ---- (h) gloom encroachment (v3.1 optical contrast rule) ----
-    // NEVER crush to flat #000000: a deep indigo-violet edge vignette keeps
-    // silhouettes and emissives readable. Round 5: the animated film grain
-    // was 5.5% amplitude re-randomized EVERY frame - a full-screen shimmer
-    // that read as broken denoising ("why is everything so grainy"). It is
-    // now a subtle static-per-scene dither at 1.6%, refreshed at only 12 Hz,
-    // so silhouettes stay dithered against banding without shimmering.
-    float gloom = u_gloomDensity;
-    if (gloom > 0.01) {
-        float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
-        vec3 indigo = vec3(0.055, 0.045, 0.16);   // deep indigo-violet, not black
-        vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
-        darkened += indigo * gloom * edge * 0.9;
-        float grain = (hash12(uv * vec2(1547.7, 1237.9) + floor(u_time * 12.0) * 0.37) - 0.5) * 0.016;
-        darkened += grain * (0.25 + gloom * 0.55);
-        c = clamp(darkened, 0.0, 1.0);
-    }
-
-    // gentle S-contrast: richer color without posterizing
-    c = clamp((c - 0.5) * 1.05 + 0.5 + 0.012, 0.0, 1.0);
-    // gamma encode (working linear; albedo atlas is decoded by GL_SRGB8_ALPHA8)
-    c = pow(c, vec3(1.0 / 2.2));
     float vig = 1.0 - uVignette * 0.32 * pow(length(vUV - 0.5) * 1.35, 3.0);
-    fragColor = vec4(c * vig, 1.0);
+    fragColor = vec4(clamp(c * vig, 0.0, 1.0), 1.0);
 }

@@ -62,6 +62,9 @@ import java.util.Map;
  *    #1A1A1C wet_soot         #E8A020 hazard_enamel    #EAE6DF spire_ceramic
  *    #FF6A1A thermal emissive (channel "thermal")     #FFB830 voltage emissive
  *    (channel "voltage") - both ride the dynamic vEmis multiplier, capped 6.0.
+ *  Phase 7 adds #32E6FF optic_cyan emissive (channel "optic", block 130) -
+ *  three distinct emissive channels now inject colored light into the dynamic
+ *  light system (thermal orange / voltage amber / optic cyan).
  *
  *  Keyframe animator: keys grouped per bone, sorted by t, clip duration =
  *  max t; loop clips wrap t % duration, non-loop clips clamp to [0,duration]
@@ -155,6 +158,7 @@ public final class DesignBridge {
             {"eae6df", 0xEA, 0xE6, 0xDF, "spire_ceramic", null},
             {"ff6a1a", 0xFF, 0x6A, 0x1A, "thermal_smelter", "thermal"},
             {"ffb830", 0xFF, 0xB8, 0x30, "relay_pylon", "voltage"},
+            {"32e6ff", 0x32, 0xE6, 0xFF, "optic_cyan", "optic"},
     };
 
     /** Case-insensitive hex -> {material, emissiveChannel|null}. Exact match
@@ -208,9 +212,13 @@ public final class DesignBridge {
             }
         }
         // then the packaged set: 4 machines + Valkor + the 4-piece ruin
-        // transition kit (all designbridge.boxmodel.v1 in Phase 6)
+        // transition kit (all designbridge.boxmodel.v1 in Phase 6) + the
+        // Phase 7 wave (fixtures, machines, mobs and prop models)
         for (String name : new String[]{"hydro_turbine", "relay_pylon", "ore_crusher", "thermal_smelter",
-                "valkor", "rubble_skirt", "sediment_fill", "broken_edge_block", "embedded_fragment"}) {
+                "valkor", "rubble_skirt", "sediment_fill", "broken_edge_block", "embedded_fragment",
+                "floodlight_tower", "arc_brazier", "conveyor_belt", "capacitor_bank", "blast_furnace",
+                "dynamo_core", "waterwheel_gen", "lantern", "gloom_stalker", "iron_colossus",
+                "blade_foundry_cleaver", "guard_ribbed_collar", "handle_copper_capacitor"}) {
             if (models.containsKey(name)) continue;
             String json = null;
             for (Path p : files) {
@@ -279,14 +287,19 @@ public final class DesignBridge {
     /** Voxel scale: 16 voxels = 1 block. */
     private static final double V1_S = 1.0 / 16.0;
 
+    /** Entity-anchored v1 models (feet anchor + local-origin yaw). */
+    private static final java.util.Set<String> ENTITY_ANCHORED =
+            java.util.Set.of("valkor", "gloom_stalker", "iron_colossus");
+
     private Model parseV1(JsonObject root, String fileKey) {
         Model m = new Model();
         m.key = fileKey;
         m.name = root.has("name") && root.get("name").isJsonPrimitive() ? root.get("name").getAsString() : fileKey;
-        // Valkor is the entity-anchored boss body (feet anchor at local 0,0,0,
-        // yaw around local origin); machines + transition kit anchor to their
+        // Valkor (Phase 5) and the Phase 7 entity mobs (gloom_stalker,
+        // iron_colossus) are entity-anchored: feet anchor at local 0,0,0,
+        // yaw around local origin; machines + transition kit anchor to their
         // placement cell (block-center alignment + Y=0 at the cell floor).
-        m.entityAnchored = "valkor".equals(fileKey);
+        m.entityAnchored = ENTITY_ANCHORED.contains(fileKey);
         double shift = m.entityAnchored ? 0.0 : 0.5;
         JsonArray bones = root.has("bones") ? root.getAsJsonArray("bones") : new JsonArray();
         for (JsonElement be : bones) {
@@ -534,6 +547,17 @@ public final class DesignBridge {
     public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
                            float aoSlot, float sky, float blk,
                            float yawDeg, Map<String, float[]> bonePoses, float emisMult) {
+        return appendModel(fb, key, x, y, z, aoSlot, sky, blk, yawDeg, bonePoses, emisMult, null);
+    }
+
+    /** Phase 7 overload: per-BONE emissive override (bone name -> multiplier).
+     *  Bones absent from the map fall back to the global emisMult - this is how
+     *  capacitor_bank lights its four charge bars individually against the live
+     *  grid charge ratio while the cabinet stays steady. */
+    public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
+                           float aoSlot, float sky, float blk,
+                           float yawDeg, Map<String, float[]> bonePoses, float emisMult,
+                           Map<String, Float> boneEmis) {
         Model m = models.get(key);
         if (m == null) return 0;
         boolean posed = bonePoses != null && !bonePoses.isEmpty() && !m.bones.isEmpty();
@@ -547,7 +571,7 @@ public final class DesignBridge {
             for (int f = 0; f < 6; f++) {
                 if (!movable && faceCulled(m, ci, f)) continue;
                 verts += appendFace(fb, m, c, f, x, y, z, aoSlot, sky, blk,
-                        yawDeg, posed ? bonePoses : null, emisMult);
+                        yawDeg, posed ? bonePoses : null, emisMult, boneEmis);
             }
         }
         return verts;
@@ -597,7 +621,8 @@ public final class DesignBridge {
 
     private int appendFace(java.nio.FloatBuffer fb, Model m, Cuboid c, int f,
                            float x, float y, float z, float aoSlot, float sky, float blk,
-                           float yawDeg, Map<String, float[]> bonePoses, float emisMult) {
+                           float yawDeg, Map<String, float[]> bonePoses, float emisMult,
+                           Map<String, Float> boneEmis) {
         int[] n = FACE_N[f];
         int layer = (f == 2) ? c.layerTop : (f == 3) ? c.layerBottom : c.layerSide;
         if (layer < 0) layer = c.layerSide;
@@ -610,8 +635,10 @@ public final class DesignBridge {
         if (yawDeg != 0f)
             nv = rotY(nv[0], nv[1], nv[2], yawDeg);
         // v3/v1 dynamic emissive: multiplier rides the free vEmis vertex float
-        // (chunk.frag: diffuse * vEmis * 2.2) - no shader/UBO changes needed
-        float emis = c.emissive ? Math.min(6f, Math.max(0.15f, emisMult)) : 0f;
+        // (chunk.frag: diffuse * vEmis * 2.2) - no shader/UBO changes needed.
+        // Phase 7: a per-bone override wins over the global multiplier.
+        float emis = c.emissive ? Math.min(6f, Math.max(0.15f,
+                boneEmis != null && c.bone != null && boneEmis.containsKey(c.bone) ? boneEmis.get(c.bone) : emisMult)) : 0f;
         float ao = c.rot == null && c.bone == null ? Math.max(0.25f, 1f - c.wear * 0.55f) : Math.max(0.30f, 1f - c.wear * 0.45f);
         float slot = aoSlot > 0 ? aoSlot : ao;
         double[] yawCtr = m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5};

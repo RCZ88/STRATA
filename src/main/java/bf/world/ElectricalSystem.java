@@ -57,6 +57,10 @@ public final class ElectricalSystem {
         public final String key;
         public int blockId;
         public int watts;          // consumers: draw while working; sources: unused
+        /** Phase 7: light fixtures (floodlight_tower, arc_brazier) draw
+         *  CONSTANTLY while connected - they count toward demand even with
+         *  no recipe buffer, so brownouts genuinely dim the lights. */
+        public boolean alwaysDraw;
         public final List<Recipe> recipes = new ArrayList<>();
         MachineDef(String key) { this.key = key; this.blockId = -1; this.watts = 0; }
     }
@@ -75,6 +79,8 @@ public final class ElectricalSystem {
     private final Map<Integer, MachineDef> machineById = new HashMap<>();
     private final Set<Integer> gridBlocks = new HashSet<>();   // turbines + pylons + machines
     private int turbineId = -1, pylonId = -1;
+    /** Phase 7: head-pressure SOURCES (hydro_turbine + waterwheel_gen). */
+    private final Set<Integer> sourceIds = new HashSet<>();
     public float wattsPerHead = 45f;
     public float lossPerHop = 0.03f;
     public int maxHops = 24;
@@ -84,6 +90,10 @@ public final class ElectricalSystem {
     public boolean isGridBlock(int id) { return id > 0 && gridBlocks.contains(id); }
     public int turbineId() { return turbineId; }
     public int pylonId() { return pylonId; }
+    /** Phase 7: is this block a head-pressure source cell? */
+    public boolean isSource(int id) { return id > 0 && sourceIds.contains(id); }
+
+    private final Set<String> o_alwaysDraw = Set.of("floodlight_tower", "arc_brazier");
 
     /** Loads machines.json (id assignments happen after BlockRegistry.load). */
     public void loadDefs() throws Exception {
@@ -126,6 +136,7 @@ public final class ElectricalSystem {
         for (String k : machineDefs.keySet()) {
             MachineDef d = machineDefs.get(k);
             d.blockId = BlockRegistry.get().id(k);
+            if (o_alwaysDraw.contains(k)) d.alwaysDraw = true;
             if (d.blockId > 0) {
                 machineById.put(d.blockId, d);
                 gridBlocks.add(d.blockId);
@@ -135,6 +146,11 @@ public final class ElectricalSystem {
         pylonId = BlockRegistry.get().id("relay_pylon");
         if (turbineId > 0) gridBlocks.add(turbineId);
         if (pylonId > 0) gridBlocks.add(pylonId);
+        // Phase 7: waterwheel_gen is a second head-pressure source
+        sourceIds.clear();
+        if (turbineId > 0) sourceIds.add(turbineId);
+        int waterwheel = BlockRegistry.get().id("waterwheel_gen");
+        if (waterwheel > 0) { sourceIds.add(waterwheel); gridBlocks.add(waterwheel); }
     }
 
     // ------------------------------------------------------------------ live machine state
@@ -239,7 +255,7 @@ public final class ElectricalSystem {
         totalDemand = 0f;
         for (int[] c : knownCells.values()) {
             int id = world.getBlock(c[0], c[1], c[2]);
-            if (id == turbineId) {
+            if (sourceIds.contains(id)) {
                 float head = world.fluid.getHeadPressure(c[0], c[1] + 1, c[2]);
                 if (head > 0) totalSupply += head * wattsPerHead;
             } else {
@@ -247,6 +263,7 @@ public final class ElectricalSystem {
                 if (md != null) {
                     MachineState st = machineState.get(key(c[0], c[1], c[2]));
                     if (st != null && (st.active != null || !st.inKey.isEmpty())) totalDemand += md.watts;
+                    else if (md.alwaysDraw) totalDemand += md.watts;
                 }
             }
         }
@@ -314,7 +331,8 @@ public final class ElectricalSystem {
         java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
         float supply = 0f;
         for (int[] c : cells) {
-            if (world.getBlock(c[0], c[1], c[2]) == turbineId) {
+            int cid = world.getBlock(c[0], c[1], c[2]);
+            if (sourceIds.contains(cid)) {
                 float head = world.fluid.getHeadPressure(c[0], c[1] + 1, c[2]);
                 if (head > 0) {
                     supply += head * wattsPerHead;
@@ -344,7 +362,7 @@ public final class ElectricalSystem {
             MachineDef md = machineById.get(id);
             if (md == null) continue;
             MachineState st = machineState.computeIfAbsent(key(c[0], c[1], c[2]), k -> new MachineState());
-            if (st.active != null || !st.inKey.isEmpty()) {
+            if (st.active != null || !st.inKey.isEmpty() || md.alwaysDraw) {
                 Integer h = hops.get(key(c[0], c[1], c[2]));
                 float w = (h != null) ? md.watts * (float) Math.pow(1f - lossPerHop, h) : 0f;
                 effWatts.put(key(c[0], c[1], c[2]), w);
@@ -362,7 +380,7 @@ public final class ElectricalSystem {
             knownCells.put(key(x, y, z), new int[]{x, y, z, world.getBlock(x, y, z)});
             int lvl;
             int id = world.getBlock(x, y, z);
-            if (id == turbineId) {
+            if (sourceIds.contains(id)) {
                 lvl = powered ? 15 : 0;
             } else if (id == pylonId) {
                 Integer h = hops.get(key(x, y, z));

@@ -9,10 +9,12 @@ package bf.game;
  * script anymore).
  * 111 blocks, ids match src/main/resources/blocks.json exactly.
  * Phase 3: +109 monolith_plating (resonance-locked boss arena stone), +110 rubble.
+ * Phase 7: +130 optic_cyan (palette), +131..137 machines/fixtures,
+ * +138 foundry_riveted_steel (recipe texture).
  * Every static query delegates to the registry loaded by BlockRegistry.load().
  */
 public final class Blocks {
-    public static final int COUNT = 130;
+    public static final int COUNT = 139;
 
     public static final int AIR = 0;
     public static final int GRASS = 1;
@@ -146,6 +148,21 @@ public final class Blocks {
     public static final int SEDIMENT_FILL = 127;
     public static final int BROKEN_EDGE_BLOCK = 128;
     public static final int EMBEDDED_FRAGMENT = 129;
+    // ---- Phase 7: optic emissive palette + Wave 2 machines/fixtures ----
+    public static final int OPTIC_CYAN = 130;
+    public static final int FLOODLIGHT_TOWER = 131;
+    public static final int ARC_BRAZIER = 132;
+    public static final int CONVEYOR_BELT = 133;
+    public static final int CAPACITOR_BANK = 134;
+    public static final int BLAST_FURNACE = 135;
+    public static final int DYNAMO_CORE = 136;
+    public static final int WATERWHEEL_GEN = 137;
+    public static final int FOUNDRY_RIVETED_STEEL = 138;
+
+    /** Phase 7: cell-anchored machine/fixture renderType-3 id range. */
+    public static boolean isPhase7Machine(int id) {
+        return id >= FLOODLIGHT_TOWER && id <= WATERWHEEL_GEN;
+    }
 
     /** Parallel array of keys, index = id. */
     public static final String[] KEYS = {
@@ -280,6 +297,16 @@ public final class Blocks {
         "sediment_fill",
         "broken_edge_block",
         "embedded_fragment",
+        // Phase 7: optic emissive palette + Wave 2 machines/fixtures
+        "optic_cyan",
+        "floodlight_tower",
+        "arc_brazier",
+        "conveyor_belt",
+        "capacitor_bank",
+        "blast_furnace",
+        "dynamo_core",
+        "waterwheel_gen",
+        "foundry_riveted_steel",
     };
 
     private Blocks() { }

@@ -83,10 +83,20 @@ public final class CommandDispatcher {
                     });
                 }
                 case "tone" -> {
-                    // Round 4 Issue A: tonemapper select - PBR Neutral (default,
-                    // hue-preserving) vs ACES (filmic reference)
-                    renderer.toneMode = a.length >= 2 && a[1].equalsIgnoreCase("aces") ? 1 : 0;
-                    console.say("tonemapper -> " + (renderer.toneMode == 1 ? "ACES (filmic)" : "PBR NEUTRAL (hue-preserving)"));
+                    // Phase 4 Issue A: tonemapper select - PBR Neutral (default,
+                    // hue-preserving), ACES (filmic reference), or Phase 7 AgX
+                    // (filmic default). A/B/C toggle preserved.
+                    renderer.toneMode = switch (a.length >= 2 ? a[1].toLowerCase() : "") {
+                        case "aces" -> 1;
+                        case "neutral", "pbr" -> 0;
+                        case "agx", "filmic", "" -> 2;
+                        default -> renderer.toneMode;
+                    };
+                    console.say("tonemapper -> " + switch (renderer.toneMode) {
+                        case 1 -> "ACES (filmic reference)";
+                        case 2 -> "AGX FILMIC (Phase 7 default)";
+                        default -> "PBR NEUTRAL (hue-preserving)";
+                    });
                 }
                 case "power" -> {
                     // Phase 4: electrical grid telemetry
@@ -238,7 +248,12 @@ public final class CommandDispatcher {
                             + (left > 0 ? " (" + left + " lost - inventory full)" : ""));
                 }
                 case "clear" -> console.clear();
-                case "rt" -> { renderer.rtx.shadows = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("RT shadows " + renderer.rtx.shadows); }
+                case "rt" -> { renderer.rtx.shadows = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("CSM shadows " + (renderer.rtx.shadows ? "ON" : "OFF")); }
+                // ---- Phase 7: lighting pipeline toggles ----
+                case "csm" -> { renderer.rtx.shadows = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("CSM shadows " + (renderer.rtx.shadows ? "ON (3 cascades)" : "OFF")); }
+                case "taa" -> { renderer.rtx.taa = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("TAA " + (renderer.rtx.taa ? "ON" : "OFF")); }
+                case "gtao" -> { renderer.rtx.gtao = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("GTAO " + (renderer.rtx.gtao ? "ON" : "OFF")); }
+                case "adapt" -> { renderer.rtx.eyeAdapt = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("eye adaptation " + (renderer.rtx.eyeAdapt ? "ON" : "OFF")); }
                 case "gi" -> {
                     if (a.length >= 2) {
                         renderer.rtx.gi = switch (a[1].toLowerCase()) {

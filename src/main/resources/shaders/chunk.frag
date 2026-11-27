@@ -22,23 +22,44 @@ layout(std140, binding = 0) uniform GameplayStateUBO {
     int   u_activePointLights;
 };
 
+// Phase 7: socket-anchored dynamic light list (floodlight cones, brazier glow,
+// machine charge bars) - thermal orange / voltage amber / optic cyan channels.
+layout(std140, binding = 1) uniform DynamicLightsUBO {
+    vec4 u_lightPosRadius[16];   // xyz = world pos, w = radius
+    vec4 u_lightColorInt[16];    // rgb = linear color, a = intensity
+    vec4 u_lightDirCone[16];     // xyz = aim dir, w = coneCos (-2 = omni)
+    int  u_lightCount;
+};
+
 uniform sampler2DArray uAlbedo;   // rgb + a (alpha / cutout)
 uniform sampler2DArray uMat;      // rg = tangent normal.xy, b = metallic, a = roughness
 uniform sampler2D uRT;            // rgb = bounced GI light (denoised), a = sun visibility
 uniform vec2 uSceneRes;           // resolution of the scene pass (for RT screen lookup)
 uniform vec3 uSunColor;
 uniform vec3 uSkyAmbient;
+uniform vec3 uGroundBounce;       // Phase 7: lower-hemisphere bounce fill
 uniform vec3 uFogColor;
 uniform vec3 uCamPos;
 uniform float uFogDensity;
 uniform int uSmoothMode;
 uniform int uDebug;      // 0 full, 1 albedo, 2 normal, 3 sky, 4 blk, 5 ao, 6 uv, 7 layer
 uniform float uGI;
-uniform float uShadow;   // 0/1 RT shadow lookup
+uniform float uShadow;   // legacy voxel-RT shadow lookup (used when CSM is off)
 uniform int uUnder;      // 0 none, 1 water, 2 lava
 uniform float uUnderDepth;
 uniform int uCheap;      // 1 = software renderer: skip per-pixel noise
 uniform int uGhost;      // 1 = reconstruction ghost overlay pass
+
+// ---- Phase 7: 3-cascade directional shadow map (CSM) ----
+uniform sampler2DArrayShadow uShadowMap;
+uniform mat4  uLightVP[3];
+uniform float uCascadeSplits[3];
+uniform float uCascadeTexel[3];
+uniform int   uShadowTaps;    // 16 hardware, 8 software
+uniform float uCSM;           // 1 = CSM path on (default), 0 = legacy/none
+
+// ---- Phase 7: GTAO (screen-space ambient occlusion) ----
+uniform sampler2D uGTAO;
 
 out vec4 fragColor;
 
@@ -64,6 +85,83 @@ float fbm3(vec3 p) {
     float v = 0.0, a = 0.5;
     for (int i = 0; i < 3; i++) { v += vnoise(p) * a; p *= 2.03; a *= 0.5; }
     return v;
+}
+
+// ---------------- CSM sampling: Vogel-disk PCF ----------------
+float interleavedGradientNoise(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+float sampleCascade(int c, vec3 worldPos, vec3 geomNormal) {
+    // normal-offset bias eliminates staircase acne on SurfaceNets slopes
+    float normalBias = uCascadeTexel[c] * 1.85;
+    vec3 biasedPos = worldPos + geomNormal * normalBias;
+
+    vec4 sc = uLightVP[c] * vec4(biasedPos, 1.0);
+    vec3 proj = sc.xyz / sc.w * 0.5 + 0.5;
+    if (proj.z >= 1.0 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0)
+        return 1.0;
+
+    float rot = interleavedGradientNoise(gl_FragCoord.xy) * 6.2831853;
+    float filterRadius = (c == 0 ? 1.8 : (c == 1 ? 1.5 : 1.2)) / float(textureSize(uShadowMap, 0).x);
+    float sum = 0.0;
+    int taps = uShadowTaps;
+    for (int i = 0; i < taps; i++) {
+        float r = sqrt((float(i) + 0.5) / float(taps)) * filterRadius;
+        float theta = float(i) * 2.39996323 + rot;
+        vec2 off = vec2(cos(theta), sin(theta)) * r;
+        sum += texture(uShadowMap, vec4(proj.xy + off, float(c), proj.z - 0.0004));
+    }
+    return sum / float(taps);
+}
+
+/** Sun visibility: CSM cascades with a 12% transition band + far fade-out.
+ *  Falls back to the legacy voxel-RT shadow estimate when CSM is off and GI
+ *  is tracing, else full sun. */
+float sampleCSM(vec3 worldPos, vec3 geomNormal, float viewDist) {
+    if (viewDist > uCascadeSplits[2]) return 1.0;
+    int c = (viewDist < uCascadeSplits[0]) ? 0 : ((viewDist < uCascadeSplits[1]) ? 1 : 2);
+    float vis = sampleCascade(c, worldPos, geomNormal);
+    if (c < 2) {
+        // smooth cascade transition band (kills visible seams)
+        float split = uCascadeSplits[c];
+        float band = split * 0.12;
+        if (viewDist > split - band) {
+            float t = (viewDist - (split - band)) / band;
+            float nextVis = sampleCascade(c + 1, worldPos, geomNormal);
+            vis = mix(vis, nextVis, t);
+        }
+    } else {
+        // gentle fade at the far cascade edge
+        float fadeStart = uCascadeSplits[2] * 0.85;
+        vis = mix(vis, 1.0, smoothstep(fadeStart, uCascadeSplits[2], viewDist));
+    }
+    return vis;
+}
+
+// ---------------- dynamic socket-anchored lights ----------------
+vec3 dynamicLightContribution(vec3 pos, vec3 Ng, vec3 albedo, float metallic) {
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < u_lightCount; i++) {
+        vec3 L = u_lightPosRadius[i].xyz - pos;
+        float dist = length(L);
+        float radius = u_lightPosRadius[i].w;
+        if (radius <= 0.0 || dist >= radius) continue;
+        float q = dist / radius;
+        float w = 1.0 - q * q;
+        float f = w * w;                     // (1-(d/r)^2)^2 window
+        if (f <= 0.0) continue;
+        vec3 Ln = L / max(dist, 1e-4);
+        if (u_lightDirCone[i].w > -1.0) {    // spot cone (floodlight)
+            float dotC = dot(Ln, u_lightDirCone[i].xyz);
+            if (dotC < u_lightDirCone[i].w) continue;
+            f *= (dotC - u_lightDirCone[i].w) / max(1e-3, 1.0 - u_lightDirCone[i].w) * 0.6 + 0.4;
+        }
+        float ndl = max(dot(Ng, Ln), 0.0);
+        acc += u_lightColorInt[i].rgb * (u_lightColorInt[i].a * f * ndl);
+    }
+    // bounded: colored diffuse with PI normalization (no specular: cheap + stable)
+    return acc * albedo * (1.0 - metallic) * (1.0 / PI);
 }
 
 // ---------------- world-space triplanar sampling ----------------
@@ -155,78 +253,82 @@ void main() {
         tsn = normalize(mix(tsn, N, 0.35));
     }
 
-    // procedural micro-normal detail (world-space fbm) - the "3D texture" feel.
-    // Skipped on software renderers: 5 fbm3 calls per fragment melt the FPS.
-    if (uCheap == 0) {
-        float micro = fbm3(vPos * 5.5);
-        float micro2 = fbm3(vPos * 17.0 + 7.31);
-        vec3 grad = normalize(vec3(
-            fbm3(vPos * 5.5 + vec3(0.12, 0, 0)) - micro,
-            fbm3(vPos * 5.5 + vec3(0, 0.12, 0)) - micro,
-            fbm3(vPos * 5.5 + vec3(0, 0, 0.12)) - micro) + 1e-5);
-        N = normalize(N * 0.84 + tsn * 0.10 + grad * (micro2 - 0.5) * 0.30);
-    } else {
-        N = normalize(N * 0.88 + tsn * 0.12);
-    }
-
     // alpha cutout
     if (base.a < 0.4) discard;
     albedo = base.rgb;
 
+    float camDist = length(uCamPos - vPos);
+
+    // ---- Phase 7: distance-faded micro-normal detail ----
+    // The 3D-texture feel stays for close-range inspection; it now fades out
+    // between 4 and 18 blocks so distant surfaces never sparkle (the old
+    // full-strength micro noise read as per-pixel grain at range).
+    float microFade = 1.0 - smoothstep(4.0, 18.0, camDist);
+    if (uCheap == 0 && microFade > 0.001) {
+        N = normalize(N * 0.84 + tsn * 0.10);
+        vec3 p = vPos * 11.0 + 7.31;
+        vec3 g = vec3(
+            fbm3(p + vec3(0.03, 0.0, 0.0)) - fbm3(p - vec3(0.03, 0.0, 0.0)),
+            fbm3(p + vec3(0.0, 0.03, 0.0)) - fbm3(p - vec3(0.0, 0.03, 0.0)),
+            fbm3(p + vec3(0.0, 0.0, 0.03)) - fbm3(p - vec3(0.0, 0.0, 0.03))
+        );
+        N = normalize(N - g * (0.14 * microFade));
+    } else {
+        N = normalize(N * 0.88 + tsn * 0.12);
+    }
+
     // geometric face normal (flat, stable) vs material normal (detailed).
-    // KEY LIGHTING FIX: the sun DIFFUSE must use the stable face normal - the
-    // old code fed the noise-perturbed normal into NdotL, which speckled every
-    // sunlit surface ("dirty grain" instead of clean faces). The perturbed
-    // normal now only drives specular + micro-shading.
+    // KEY LIGHTING FIX (kept from Phase 3): the sun DIFFUSE uses the stable
+    // face normal - noise-perturbed normals in NdotL speckled every sunlit
+    // surface. The perturbed normal drives specular + micro-shading only.
     vec3 Ng = normalize(vNormal);
     if (dot(Ng, V) < 0.0 && uSmoothMode == 0 && !gl_FrontFacing) Ng = -Ng;
-    vec3 Ns = N;   // already carries the material/terplanar perturbation
+    vec3 Ns = N;   // carries the material/triplanar perturbation
 
-    // RT shadow + GI (screen-space lookup, aligned to the scene pass resolution)
+    // ---- Phase 7: Toksvig-style roughness AA (screen-space normal variance
+    // raises the roughness floor near edges: kills specular fireflies) ----
+    vec3 dNdx = dFdx(Ns);
+    vec3 dNdy = dFdy(Ns);
+    float normalVariance = clamp(dot(dNdx, dNdx) + dot(dNdy, dNdy), 0.0, 1.0);
+    float rough = clamp(sqrt(roughness * roughness + normalVariance * 0.35), 0.09, 1.0);
+    float a = rough * rough;
+    float a2 = a * a;
+
+    // ---- sun visibility: CSM (default) / legacy voxel-RT / none ----
     vec2 rtUV = gl_FragCoord.xy / uSceneRes;
     vec4 rt = texture(uRT, rtUV);
-    float sunVis = mix(1.0, clamp(rt.a, 0.0, 1.0), uShadow);
+    float sunVis = 1.0;
+    if (uCSM > 0.5) {
+        sunVis = sampleCSM(vPos, Ng, camDist);
+    } else if (uGI > 0.5 && uShadow > 0.5) {
+        sunVis = clamp(rt.a, 0.0, 1.0);      // legacy voxel tracer path
+    }
     vec3 giLight = rt.rgb;
 
-    float NdotLg = dot(Ng, u_sunDir);
-    // soft wrap terminator: shadows fold into light instead of a hard cutoff
-    float wrap = clamp((NdotLg + 0.30) / 1.30, 0.0, 1.0);
-    wrap = wrap * wrap * (3.0 - 2.0 * wrap);   // smoothstep shaping
+    // ---- direct lighting: PI-normalized Cook-Torrance ----
+    float NdotL = max(dot(Ng, u_sunDir), 0.0);
     float NdotV = max(dot(Ng, V), 1e-3);
     vec3 H = normalize(u_sunDir + V);
     float NdotH = max(dot(Ns, H), 0.0);
 
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     vec3 F = F_Schlick(max(dot(H, V), 0.0), F0);
-    // roughness floor: a2 (=r^4) below ~2e-3 turns the GGX lobe into a
-    // delta spike (D peak 1/(pi*a2) in the thousands) - the "light shine SO
-    // BRIGHT" complaint. AAA pipelines keep energy bounded with a firefly
-    // clamp + a minimum lobe width; both live here.
-    float rFloor = max(roughness, 0.15);
-    float a2 = rFloor * rFloor * rFloor * rFloor;
-    float spec = D_GGX(NdotH, a2) * G_Smith(NdotV, max(dot(Ns, V), 1e-3), rFloor + 0.001)
-               / max(4.0 * NdotV * max(dot(Ns, u_sunDir), 1e-3), 1e-3);
-    spec *= wrap;   // no sun glints in shadow
-    // firefly clamp on the specular lobe: a sun glint may be BRIGHT (it is
-    // HDR light, it should read as the brightest thing on a material) but
-    // never unbounded - the old "spec * F * 4.0" stacked a 4x energy
-    // multiplier on an unclamped lobe and blew hundreds of nits into the
-    // tonemapper + bloom halo on every mid-rough sunlit face
-    vec3 specC = min(spec * F, vec3(8.0));
+    float D = D_GGX(NdotH, a2);
+    float G = G_Smith(NdotV, max(dot(Ns, V), 1e-3), rough + 0.001)
+            * G_Smith(max(NdotL, 1e-3), max(dot(Ns, u_sunDir), 1e-3), rough + 0.001);
+    vec3 specBRDF = (D * G * F) / max(4.0 * NdotV * NdotL, 1e-4);
+    // firefly clamp on the specular lobe: glints may be BRIGHT (HDR) but never
+    // unbounded (the old unclamped 4x stack blew hundreds of nits into bloom)
+    vec3 specC = min(specBRDF, vec3(8.0)) * step(0.001, NdotL);
+    // subtle terminator softening (faceted voxel terrain folds into light)
+    float wrap = clamp((NdotL + 0.08) / 1.08, 0.0, 1.0);
+    wrap = wrap * wrap * (3.0 - 2.0 * wrap);
 
     vec3 diffuse = albedo * (1.0 - metallic);
-    vec3 direct = uSunColor * sunVis * wrap * (diffuse + specC * 1.25);
-    // AMBIENT: sky gradient instead of a flat color - up-facing surfaces pick
-    // up the clean zenith blue, side/down faces pick up horizon bounce.
-    vec3 zenith = uSkyAmbient * 1.30;
-    vec3 horizon = mix(uFogColor * 0.85, uSkyAmbient, 0.45);
-    float upF = clamp(Ng.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 skyLight = mix(horizon, zenith, upF) * vSky;
+    vec3 direct = uSunColor * sunVis * NdotL * (diffuse / PI)
+                + uSunColor * sunVis * specC * wrap;
 
-    // Phase 3A: decode the packed ao/stress/power slot (Mesher.encodeAO): values
-    // >= 8 carry a quantized band - stress for the structural visor (mode 2) or
-    // electrical load for the current visor (mode 1). Plain AO and sway markers
-    // pass through untouched.
+    // ---- Phase 3A: decode the packed ao/stress/power slot (Mesher.encodeAO) ----
     float band = 0.0;         // 0..1 decoded band value (stress OR power)
     float vAOdecoded = vAO;
     if (vAO >= 8.0) {
@@ -236,19 +338,35 @@ void main() {
     float stress = band;   // semantic alias: which system wrote the band depends
     float power   = band;   // on the cell (structure vs machine); visor mode picks
 
-    float aoF = vAOdecoded * vAOdecoded * (3.0 - 2.0 * vAOdecoded) * 0.65 + vAOdecoded * 0.35;  // crease-weighted AO
-    // GI is a BOUNDED ADDITIVE contribution, not a 60% replacement of the
-    // analytic sky ambient: caves keep a readable analytic floor instead of
-    // collapsing toward the (dark) half-res GI estimate.
-    vec3 ambientLight = skyLight * aoF + min(giLight, skyLight * 0.9 + 0.10) * aoF * uGI * 0.55;
-    // hemispheric fill: unconditional (was gated on vSky - caves lost it and
-    // crushed to pure black; an interior should read moody, not void)
-    ambientLight += uSkyAmbient * (0.5 + 0.5 * Ng.y) * 0.045;
-    vec3 ambient = ambientLight * diffuse;
+    // ---- Phase 7: GTAO + vertex AO combined ----
+    float aoTex = texture(uGTAO, gl_FragCoord.xy / uSceneRes).r;
+    float totalAO = clamp(vAOdecoded * aoTex, 0.08, 1.0);
 
-    float blkAmt = pow(vBlk, 1.45);
-    vec3 warm = vec3(1.0, 0.62, 0.30);
-    ambient += warm * blkAmt * 1.55 * vAOdecoded * diffuse;
+    // ---- indirect: hemispheric sky/ground irradiance + sun bounce + GI ----
+    float hemi = Ng.y * 0.5 + 0.5;
+    vec3 skyIrradiance = mix(uGroundBounce, uSkyAmbient, hemi);
+    vec3 sunBounceFill = uSunColor * 0.065 * (0.35 + 0.65 * clamp(-dot(Ng, u_sunDir), 0.0, 1.0)) * vSky;
+    vec3 indirectDiffuse = (skyIrradiance * vSky + sunBounceFill) * (diffuse / PI) * totalAO;
+    // GI is a BOUNDED ADDITIVE contribution (rt.comp GI when enabled)
+    indirectDiffuse += min(giLight, skyIrradiance * 0.9 + 0.10) * totalAO * uGI * 0.55;
+    // hemispheric fill floor: unconditional (caves read moody, not void) -
+    // raised in Phase 7 calibration so moonlit nights keep silhouette detail
+    indirectDiffuse += uSkyAmbient * (0.5 + 0.5 * Ng.y) * 0.075 * diffuse;
+
+    // ---- environment specular (metals / wet stone pick up the sky dome) ----
+    vec3 R = reflect(-V, Ns);
+    vec3 envSpecColor = mix(uGroundBounce, uSkyAmbient * 1.35, clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
+    vec3 F_ibl = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NdotV, 5.0);
+    vec3 indirectSpec = envSpecColor * vSky * F_ibl * mix(0.25, 1.0, totalAO);
+
+    // ---- warm physically-scaled block light (torches, furnaces, lava) ----
+    float bl = pow(vBlk, 2.2) * 2.6;
+    vec3 blockContrib = vec3(1.0, 0.62, 0.28) * bl * (diffuse / PI) * mix(0.45, 1.0, totalAO);
+
+    // ---- Phase 7: dynamic socket-anchored lights (floodlights, braziers) ----
+    vec3 dynLight = dynamicLightContribution(vPos, Ng, albedo, metallic);
+
+    vec3 ambient = indirectDiffuse + indirectSpec + blockContrib + dynLight;
 
     vec3 color = direct + ambient + diffuse * vEmis * 2.2;
     // calibrated ambient floor: deep-indigo minimum so shadows stay moody but
@@ -263,13 +381,6 @@ void main() {
         color *= 1.0 - vein * s * 0.35;
         color += vec3(0.18, 0.045, 0.02) * vein * s * 0.8;
     }
-
-    // subtle fresnel sheen on low-roughness surfaces (reduced: the old 0.35
-    // washed flat faces toward pale blue)
-    float fres = pow(1.0 - NdotV, 5.0);
-    color += fres * uSkyAmbient * (1.0 - roughness) * 0.16 * vSky * diffuse;
-    // faint sun back-scatter on faces turned away from the sun (sky rim)
-    color += uSunColor * clamp(dot(Ng, -u_sunDir), 0.0, 1.0) * 0.06 * sunVis * diffuse * vSky;
 
     // Phase 5: the shockwave ring front reads thermal (the cost color) as it
     // races across the monolith floor - Valkor's slam made visible
@@ -292,8 +403,8 @@ void main() {
     if (uDebug == 1) color = albedo;
     else if (uDebug == 2) color = N * 0.5 + 0.5;
     else if (uDebug == 3) color = vec3(vSky);
-    else if (uDebug == 4) color = warm * blkAmt;
-    else if (uDebug == 5) color = vec3(vAO);
+    else if (uDebug == 4) color = vec3(1.0, 0.62, 0.30) * bl;
+    else if (uDebug == 5) color = vec3(totalAO);
     else if (uDebug == 6) color = vec3(vUV, 0.0);
     else if (uDebug == 7) color = vec3(float(vLayer) / 64.0);
 

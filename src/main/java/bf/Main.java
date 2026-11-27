@@ -156,10 +156,8 @@ public final class Main {
         renderer.softwareGL = glr != null && glr.toLowerCase().matches(".*(llvmpipe|softpipe|swiftshader|software).*");
         if (renderer.softwareGL) {
             renderer.rtx.gi = 0;
-            renderer.rtx.shadows = false;
-            renderer.rtx.bloom = false;
             renderer.rtx.ssr = false;
-            System.out.println("[Perf] Software renderer detected - RTX features disabled for playability");
+            System.out.println("[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)");
         }
         int[] fw = new int[1], fh = new int[1];
         glfwGetFramebufferSize(window, fw, fh);
@@ -184,6 +182,11 @@ public final class Main {
         // Phase 6: bind the parsed valkor.json clips (keyframe animator);
         // unbound models fall back to a static pose, never a crash
         Valkor.bindModel(renderer.designBridge.model("valkor"));
+        // Phase 7: bind the Wave-2 boxmodel mobs (same pattern)
+        bf.entity.GloomStalker.bindModel(renderer.designBridge.model("gloom_stalker"));
+        bf.entity.IronColossus.bindModel(renderer.designBridge.model("iron_colossus"));
+        // Phase 7: AgX filmic is the default tonemapper (0=Neutral, 1=ACES stay)
+        renderer.toneMode = 2;
         if (debugView >= 0) { renderer.debugChannel = debugView % 8; System.out.println("[debug] view channel " + renderer.debugChannel); }
         hud = new Hud(renderer);
         hud.init();

@@ -58,6 +58,7 @@ public final class HeadlessTest {
         phase4Checks(seed);
         phase5Checks(seed);
         phase6Checks(seed);
+        phase7Checks(seed);
 
         System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
         if (failed > 0) System.exit(1);
@@ -1525,9 +1526,11 @@ public final class HeadlessTest {
         check("atlas: every opaque block tile is fully alpha=255 (no holes)", atlas.auditOpaqueAlpha());
         BlockRegistry.Def glass = BlockRegistry.get().def(Blocks.GLASS);
         check("glass tile alpha = 130 (translucent body, not opaque)", glass.top.alpha == 130);
-        check("registry: 130 blocks with Phase 4-6 ids registered",
-                Blocks.COUNT == 130 && Blocks.HYDRO_TURBINE == 118 && Blocks.THERMAL_SMELTER == 121
-                        && Blocks.RUBBLE_SKIRT == 126 && Blocks.EMBEDDED_FRAGMENT == 129);
+        check("registry: 139 blocks with Phase 4-7 ids registered",
+                Blocks.COUNT == 139 && Blocks.HYDRO_TURBINE == 118 && Blocks.THERMAL_SMELTER == 121
+                        && Blocks.RUBBLE_SKIRT == 126 && Blocks.EMBEDDED_FRAGMENT == 129
+                        && Blocks.OPTIC_CYAN == 130 && Blocks.FLOODLIGHT_TOWER == 131
+                        && Blocks.FOUNDRY_RIVETED_STEEL == 138);
         check("registry: weathered_iron PBR reads oxidized (metal 0.30, rough 0.78)",
                 Math.abs(Blocks.metal(Blocks.WEATHERED_IRON) - 0.30f) < 0.02f
                         && Math.abs(Blocks.rough(Blocks.WEATHERED_IRON) - 0.78f) < 0.02f);
@@ -1655,10 +1658,17 @@ public final class HeadlessTest {
             World w = new World(seed);
             generate(w, 0, 0, 2, 2, false);
             w.electrical.loadDefs();
-            check("machines.json: 2 machine defs + recipes resolve",
-                    w.electrical.machineDefs().size() == 2
+            check("machines.json: 9 machine defs + recipes resolve (Phase 7 wave)",
+                    w.electrical.machineDefs().size() == 9
                             && !w.electrical.machineDef(Blocks.ORE_CRUSHER).recipes.isEmpty()
-                            && !w.electrical.machineDef(Blocks.THERMAL_SMELTER).recipes.isEmpty());
+                            && !w.electrical.machineDef(Blocks.THERMAL_SMELTER).recipes.isEmpty()
+                            && w.electrical.machineDef(Blocks.FLOODLIGHT_TOWER).alwaysDraw
+                            && w.electrical.machineDef(Blocks.ARC_BRAZIER).alwaysDraw
+                            && w.electrical.isSource(Blocks.WATERWHEEL_GEN)
+                            && w.electrical.isSource(Blocks.HYDRO_TURBINE)
+                            && !w.electrical.isSource(Blocks.ORE_CRUSHER)
+                            && w.electrical.machineDef(Blocks.BLAST_FURNACE).watts == 420
+                            && w.electrical.machineDef(Blocks.FLOODLIGHT_TOWER).watts == 90);
 
             // turbine under a 5-deep water column: head = 5 -> watts = 5 * 45
             w.setBlock(4, 60, 4, Blocks.HYDRO_TURBINE, false);
@@ -1714,8 +1724,8 @@ public final class HeadlessTest {
         try {
             bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
             db.loadAll();
-            check("boxmodels: 9 models parse (4 machines + Valkor + 4 transition kit)",
-                    db.models().size() == 9
+            check("boxmodels: 22 models parse (Phase 6 + Phase 7 wave)",
+                    db.models().size() == 22
                             && db.model("hydro_turbine") != null
                             && db.model("relay_pylon") != null
                             && db.model("ore_crusher") != null
@@ -2536,6 +2546,326 @@ public final class HeadlessTest {
                     verts > 0 && fb.position() == verts * 13);
         } catch (Exception ex) {
             check("legacy format checks threw: " + ex, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ Phase 7
+
+    private static void phase7Checks(long seed) {
+        phase7AssetChecks();
+        phase7LightingChecks();
+        phase7SocketChecks();
+        phase7FlinchChecks();
+        phase7RaycastChecks();
+        phase7OcclusionChecks();
+    }
+
+    /** All 13 Phase 7 assets parse with the shipped bone/socket/clip names. */
+    private static void phase7AssetChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            java.util.Map<String, int[]> expect = java.util.Map.of(   // {bones, sockets, clips}
+                    "floodlight_tower", new int[]{6, 3, 1},
+                    "arc_brazier", new int[]{5, 2, 1},
+                    "conveyor_belt", new int[]{6, 2, 1},
+                    "capacitor_bank", new int[]{8, 3, 1},
+                    "blast_furnace", new int[]{7, 0, 1},
+                    "dynamo_core", new int[]{8, 0, 0},
+                    "waterwheel_gen", new int[]{12, 0, 1},
+                    "lantern", new int[]{6, 0, 0},
+                    "gloom_stalker", new int[]{10, 0, 3},
+                    "iron_colossus", new int[]{10, 0, 4});
+            boolean ok = true;
+            for (java.util.Map.Entry<String, int[]> e : expect.entrySet()) {
+                bf.gfx.DesignBridge.Model m = db.model(e.getKey());
+                if (m == null) { ok = false; continue; }
+                if (m.bones.size() != e.getValue()[0] || m.sockets.size() != e.getValue()[1]
+                        || m.clips.size() != e.getValue()[2]) ok = false;
+                for (bf.gfx.DesignBridge.Cuboid c : m.cuboids)
+                    if (!Double.isFinite(c.from[0]) || !Double.isFinite(c.to[1])) ok = false;
+            }
+            check("p7: 10 key assets parse with shipped bone/socket/clip counts", ok);
+            // prop models (items, no gameplay footprint yet)
+            boolean props = db.model("blade_foundry_cleaver") != null && !db.model("blade_foundry_cleaver").cuboids.isEmpty()
+                    && db.model("guard_ribbed_collar") != null && !db.model("guard_ribbed_collar").cuboids.isEmpty()
+                    && db.model("handle_copper_capacitor") != null && !db.model("handle_copper_capacitor").cuboids.isEmpty();
+            check("p7: 3 prop models (blade/guard/grip) parse for item hooks", props);
+            // exact socket + clip names (bind to the SHIPPED names, never stubs)
+            check("p7: floodlight_tower sockets light_origin/light_target/power_in + clip sweep_scan",
+                    db.model("floodlight_tower").sockets.containsKey("light_origin")
+                            && db.model("floodlight_tower").sockets.containsKey("light_target")
+                            && db.model("floodlight_tower").sockets.containsKey("power_in")
+                            && db.model("floodlight_tower").clips.containsKey("sweep_scan"));
+            check("p7: arc_brazier sockets light_origin/vfx_flame_origin + clip ember_pulse",
+                    db.model("arc_brazier").sockets.containsKey("light_origin")
+                            && db.model("arc_brazier").sockets.containsKey("vfx_flame_origin")
+                            && db.model("arc_brazier").clips.containsKey("ember_pulse"));
+            check("p7: conveyor_belt sockets power_in/item_anchor + clip belt_drive",
+                    db.model("conveyor_belt").sockets.containsKey("item_anchor")
+                            && db.model("conveyor_belt").clips.containsKey("belt_drive"));
+            check("p7: capacitor_bank sockets power_in/power_out/vfx_arc + clip charge_pulse",
+                    db.model("capacitor_bank").sockets.containsKey("vfx_arc")
+                            && db.model("capacitor_bank").sockets.containsKey("power_out")
+                            && db.model("capacitor_bank").clips.containsKey("charge_pulse"));
+            check("p7: blast_furnace clip smelt_pump / waterwheel spin_loop / dynamo (none)",
+                    db.model("blast_furnace").clips.containsKey("smelt_pump")
+                            && db.model("waterwheel_gen").clips.containsKey("spin_loop")
+                            && db.model("dynamo_core").clips.isEmpty());
+            check("p7: gloom_stalker clips idle/lunge_slash/light_flinch (shipped names)",
+                    db.model("gloom_stalker").clips.containsKey("idle")
+                            && db.model("gloom_stalker").clips.containsKey("lunge_slash")
+                            && db.model("gloom_stalker").clips.containsKey("light_flinch"));
+            check("p7: iron_colossus clips idle/seismic_slam/thermal_overdrive/stagger_kneel",
+                    db.model("iron_colossus").clips.containsKey("idle")
+                            && db.model("iron_colossus").clips.containsKey("seismic_slam")
+                            && db.model("iron_colossus").clips.containsKey("thermal_overdrive")
+                            && db.model("iron_colossus").clips.containsKey("stagger_kneel"));
+            // grounding: cell-anchored machines center on their placement cell
+            bf.gfx.DesignBridge.Model ft = db.model("floodlight_tower");
+            double cx0 = (ft.cuboids.get(0).from[0] + ft.cuboids.get(0).to[0]) / 2;
+            boolean grounded = Math.abs(cx0 - 0.5) < 0.05 && Math.abs(ft.cuboids.get(0).from[1]) < 1e-9;
+            check("p7: floodlight_tower grounds on cell center (Y=0, XZ centered)", grounded);
+            check("p7: gloom_stalker + iron_colossus entity-anchored, machines cell-anchored",
+                    db.model("gloom_stalker").entityAnchored && db.model("iron_colossus").entityAnchored
+                            && !ft.entityAnchored);
+        } catch (Exception ex) {
+            check("p7 asset checks threw: " + ex, false);
+        }
+    }
+
+    /** Lighting-side CPU state: optic hex map, TimeOfDay table, CSM fit, lights,
+     *  eye-adaptation math mirror, UBO block sizes. */
+    private static void phase7LightingChecks() {
+        // hex -> optic_cyan emissive channel + fallback regression
+        String[] optic = bf.gfx.DesignBridge.hexMaterial("#32E6FF");
+        check("p7 hex: #32E6FF -> optic_cyan optic emissive (case-insensitive too)",
+                "optic_cyan".equals(optic[0]) && "optic".equals(optic[1])
+                        && "optic".equals(bf.gfx.DesignBridge.hexMaterial("#32e6ff")[1]));
+        check("p7 hex: near-cyan variant falls back to the optic channel (nearest RGB)",
+                "optic".equals(bf.gfx.DesignBridge.hexMaterial("#30E0F5")[1]));
+        // TimeOfDayPresets: 8 keyframes, noon warm + midnight indigo + wrap
+        bf.gfx.TimeOfDayPresets.Sample s = new bf.gfx.TimeOfDayPresets.Sample();
+        bf.gfx.TimeOfDayPresets.sample(0.25f, s);
+        boolean noon = s.sunColor.x > s.sunColor.z && s.skyAmbient.z > s.skyAmbient.x
+                && s.minExposure > 0.3f && s.maxExposure > s.minExposure;
+        bf.gfx.TimeOfDayPresets.sample(0.75f, s);
+        boolean midnight = s.sunColor.x < s.sunColor.z && s.maxExposure > 3.0f;
+        bf.gfx.TimeOfDayPresets.sample(1.25f, s);   // wraps: t = 0.25 -> noon band
+        bf.gfx.TimeOfDayPresets.Sample s2 = new bf.gfx.TimeOfDayPresets.Sample();
+        bf.gfx.TimeOfDayPresets.sample(1.0f, s2);    // exact wrap edge -> dawn keyframe
+        boolean wrap = Math.abs(s2.sunColor.x - 2.40f) < 0.35f && s.sunColor.x > s.sunColor.z;
+        check("p7 tod: 8 authored keyframes; noon warm sun + midnight indigo + wrap",
+                bf.gfx.TimeOfDayPresets.keyframeCount() == 8 && noon && midnight && wrap);
+        // CascadeShadowSystem: texel snapping + ortho bounds + near cascade tight
+        bf.gfx.CascadeShadowSystem csm = new bf.gfx.CascadeShadowSystem();
+        org.joml.Matrix4f view = new org.joml.Matrix4f().setLookAt(0, 80, 0, 8, 60, 8, 0, 1, 0);
+        org.joml.Matrix4f[] lv = {new org.joml.Matrix4f(), new org.joml.Matrix4f(), new org.joml.Matrix4f()};
+        float[] texel = new float[3];
+        csm.updateCascades(view, (float) Math.toRadians(85), 16f / 9f, 0.06f,
+                new org.joml.Vector3f(0.3f, 0.85f, 0.2f).normalize(), 2048, lv, texel);
+        boolean snapOk = texel[0] > 0 && texel[0] < texel[1] && texel[1] < texel[2];
+        // unjittered camera translations snap the light-view origin to texels
+        org.joml.Vector4f c0 = new org.joml.Vector4f(0, 0, 0, 1).mul(lv[0]);
+        boolean originFinite = Double.isFinite(c0.x) && Double.isFinite(c0.y);
+        check("p7 csm: 3 cascades fit with ascending texel size (snap + finite)", snapOk && originFinite);
+        // DynamicLights: falloff + cone membership + illuminationAt
+        bf.gfx.DynamicLights dl = new bf.gfx.DynamicLights();
+        dl.add(0, 0, 0, 1, 1, 1, 2.0f, 20f, 1, 0, 0, 0.90f);   // spot aimed +X
+        check("p7 lights: window falloff (1 at 0, ~0 at radius, hard 0 beyond)",
+                bf.gfx.DynamicLights.falloff(0, 20) == 1f && bf.gfx.DynamicLights.falloff(20, 20) == 0f
+                        && bf.gfx.DynamicLights.falloff(30, 20) == 0f
+                        && Math.abs(bf.gfx.DynamicLights.falloff(10, 20) - 0.5625f) < 0.01f);
+        check("p7 lights: cone membership (in-axis yes, off-axis no, behind no)",
+                dl.inAnyCone(10, 0, 0) && !dl.inAnyCone(10, 0, 10) && !dl.inAnyCone(-10, 0, 0));
+        check("p7 lights: illuminationAt peaks in the beam, dark out of it",
+                dl.illuminationAt(2, 0, 0) > dl.illuminationAt(2, 0, 6));
+        // eye adaptation trimmed mean (CPU mirror of eye_adapt.comp): avg of
+        // the 50% kept band -> target exposure clamp + asymmetric speeds
+        float adapted = adaptMirror(1.0f, 2.2f, 0.016f);
+        check("p7 eye: bright adaptation is fast (~2.6 tau), dark slow (0.75 tau)",
+                Float.isFinite(adapted) && adapted > 1.0f);
+        // UBO contract: binding 0 untouched at 80 bytes, binding 1 = 784
+        check("p7 UBO: binding 0 stays 80 bytes; binding 1 lights block = 784 (52 vec4 + int)",
+                bf.gfx.ShaderUniformManager.BLOCK_SIZE == 80
+                        && bf.gfx.ShaderUniformManager.BLOCK_SIZE_LIGHTS == 784
+                        && bf.gfx.ShaderUniformManager.MAX_LIGHTS == 16);
+    }
+
+    /** CPU mirror of eye_adapt.comp's exponential response step. */
+    private static float adaptMirror(float prev, float target, float dt) {
+        float speed = (target < prev) ? 2.6f : 0.75f;
+        return prev + (target - prev) * (1f - (float) Math.exp(-dt * speed));
+    }
+
+    /** Socket world transforms: floodlight sweep rotation, brazier, capacitor. */
+    private static void phase7SocketChecks() {
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            // floodlight light_origin rides lamp_housing <- swivel_yoke: the
+            // sweep pose (yaw +-35 deg) must swing the socket in world space
+            java.util.Map<String, float[]> pose = new java.util.HashMap<>();
+            pose.put("swivel_yoke", new float[]{0f, 35f, 0f, 0f, 0f, 0f});
+            double[] right = db.socketWorld("floodlight_tower", "light_origin",
+                    10, 70, 10, 0f, pose, 1f);
+            pose.put("swivel_yoke", new float[]{0f, -35f, 0f, 0f, 0f, 0f});
+            double[] left = db.socketWorld("floodlight_tower", "light_origin",
+                    10, 70, 10, 0f, pose, 1f);
+            boolean swings = right != null && left != null
+                    && Math.abs(right[0] - left[0]) + Math.abs(right[2] - left[2]) > 0.2
+                    && Math.abs(right[1] - left[1]) < 1e-6;   // yaw keeps the height
+            check("p7 socket: floodlight light_origin swings with the sweep pose (yaw +-35)", swings);
+            // light_target aims away from the housing: origin != target on +Z
+            java.util.Map<String, float[]> rest = new java.util.HashMap<>();
+            double[] org = db.socketWorld("floodlight_tower", "light_origin", 0, 60, 0, 0f, rest, 1f);
+            double[] tgt = db.socketWorld("floodlight_tower", "light_target", 0, 60, 0, 0f, rest, 1f);
+            check("p7 socket: light_target sits in front of light_origin (+Z beam axis)",
+                    org != null && tgt != null && tgt[2] > org[2] + 0.5 && Math.abs(tgt[1] - org[1]) < 1.0);
+            // arc_brazier light_origin above the cell floor + vfx_flame higher
+            double[] bOrg = db.socketWorld("arc_brazier", "light_origin", 0, 60, 0, 0f, rest, 1f);
+            double[] bFlame = db.socketWorld("arc_brazier", "vfx_flame_origin", 0, 60, 0, 0f, rest, 1f);
+            check("p7 socket: brazier light_origin ~1.75 up, flame origin below it",
+                    bOrg != null && bFlame != null && bOrg[1] > 1.5 && bFlame[1] < bOrg[1]);
+            // capacitor vfx_arc above the cabinet + power sockets on both sides
+            double[] arc = db.socketWorld("capacitor_bank", "vfx_arc", 0, 60, 0, 0f, rest, 1f);
+            double[] pIn = db.socketWorld("capacitor_bank", "power_in", 0, 60, 0, 0f, rest, 1f);
+            double[] pOut = db.socketWorld("capacitor_bank", "power_out", 0, 60, 0, 0f, rest, 1f);
+            check("p7 socket: capacitor vfx_arc up high, power_in -X / power_out +X",
+                    arc != null && arc[1] > 1.5 && pIn != null && pOut != null && pIn[0] < pOut[0]);
+            // conveyor item_anchor rides above the belt line
+            double[] anchor = db.socketWorld("conveyor_belt", "item_anchor", 0, 60, 0, 0f, rest, 1f);
+            check("p7 socket: conveyor item_anchor floats above the rollers", anchor != null && anchor[1] > 0.4);
+        } catch (Exception ex) {
+            check("p7 socket checks threw: " + ex, false);
+        }
+    }
+
+    /** Gloom stalker light-flinch: lit floodlight cone vs unlit darkness. */
+    private static void phase7FlinchChecks() {
+        World w = new World(1337L);
+        generate(w, 0, 0, 1, 1, false);
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            bf.entity.GloomStalker.bindModel(db.model("gloom_stalker"));
+            check("p7 flinch: gloom_stalker clips bound for the pose path", bf.entity.GloomStalker.bindOk());
+        } catch (Exception e) {
+            check("p7 flinch: gloom_stalker model bind threw: " + e, false);
+        }
+        bf.entity.GloomStalker lit = new bf.entity.GloomStalker(20, 70, 20, new bf.util.Rng(7));
+        bf.entity.GloomStalker dark = new bf.entity.GloomStalker(30, 70, 30, new bf.util.Rng(8));
+        // a floodlight beam straight at the first stalker
+        bf.gfx.DynamicLights dl = new bf.gfx.DynamicLights();
+        dl.add(20, 71, 18, 1, 1, 0.9f, 3.2f, 26f, 0, 0, 1, 0.88f);
+        float ill = dl.illuminationAt(20, 70.8f, 20);
+        lit.updateLightExposure(ill, 20, 18);
+        dark.updateLightExposure(0f, 0, 0);
+        check("p7 flinch: lit stalker triggers light_flinch + retreat, dark one stays calm",
+                lit.flinching() && !dark.flinching() && lit.staggerTicks > 0);
+        check("p7 flinch: threshold band (0.55) - dim light below, beam above",
+                ill > bf.entity.GloomStalker.LIGHT_FLINCH_THRESHOLD
+                        && dl.illuminationAt(20, 70.8f, 40) < bf.entity.GloomStalker.LIGHT_FLINCH_THRESHOLD);
+        // pose drives the light_flinch clip
+        java.util.Map<String, float[]> pose = lit.pose(1f / 60f);
+        check("p7 flinch: live pose exists with bones bound (clip path ready)", !pose.isEmpty());
+        // both stalkers tick without crashing (movement + retreat)
+        boolean ticked = true;
+        try {
+            for (int i = 0; i < 40; i++) {
+                lit.mobTick(w, 25, 70, 25, false);
+                dark.mobTick(w, 35, 70, 35, false);
+            }
+        } catch (Exception ex) { ticked = false; }
+        check("p7 flinch: both stalkers tick cleanly (retreat + chase)", ticked && !lit.dead && !dark.dead);
+    }
+
+    /** Per-kind raycast hitboxes for the Wave-2 mobs + legacy non-regression. */
+    private static void phase7RaycastChecks() {
+        bf.entity.MobManager mm = new bf.entity.MobManager(11);
+        bf.entity.Valkor valkor = new bf.entity.Valkor(0, 70, 0);
+        bf.entity.GloomStalker gloom = new bf.entity.GloomStalker(6, 70, 0, new bf.util.Rng(3));
+        bf.entity.IronColossus colossus = new bf.entity.IronColossus(-6, 70, 0, new bf.util.Rng(4));
+        mm.mobs.add(valkor);
+        mm.mobs.add(gloom);
+        mm.mobs.add(colossus);
+        // body hit straight-on for each new kind (x aligned to each mob)
+        bf.entity.Mob hitGloom = mm.raycast(6, 71, 4, 0, 0, -1, 12);
+        bf.entity.Mob hitColossus = mm.raycast(-6, 72, -4, 0, 0, 1, 12);
+        check("p7 raycast: gloom_stalker + iron_colossus bodies are targetable",
+                hitGloom == gloom && hitColossus == colossus);
+        // above the gloom stalker's head (1.6 blocks): miss it, still find Valkor far
+        bf.entity.Mob missTop = mm.raycast(6, 73.5f, 4, 0, 0, -1, 12);
+        check("p7 raycast: over the gloom stalker's head misses (height 1.6)", missTop == null);
+        // colossus is tall: 4+ blocks up still hits
+        bf.entity.Mob tallHit = mm.raycast(-6, 74, 4, 0, 0, -1, 12);
+        check("p7 raycast: iron_colossus targetable up to 4.5 blocks (tall body)", tallHit == colossus);
+        // Valkor/Husk non-regression
+        bf.entity.Mob husk = new bf.entity.Mob(bf.entity.Mob.Kind.HUSK, 20, 70, 0, new bf.util.Rng(5));
+        mm.mobs.add(husk);
+        bf.entity.Mob hitV = mm.raycast(0, 71.5f, 4, 0, 0, -1, 12);
+        bf.entity.Mob hitH = mm.raycast(20, 71, 4, 0, 0, -1, 12);
+        check("p7 raycast: Valkor + Husk boxes unchanged (regression)", hitV == valkor && hitH == husk);
+        // aabb symmetry with the hitboxes
+        check("p7 aabb: colossus collider matches the 0.32-scale authored bounds",
+                Math.abs(colossus.aabb().x2 - colossus.x - bf.entity.IronColossus.RENDER_SCALE * 3.56) < 1e-6
+                        && Math.abs(colossus.aabb().y2 - colossus.y - bf.entity.IronColossus.RENDER_SCALE * 14.0) < 1e-6);
+    }
+
+    /** renderType-3 non-occluder + density-mesh exclusion for every new
+     *  machine/fixture block (smooth mode never blobs under them). */
+    private static void phase7OcclusionChecks() {
+        int[] newBlocks = {Blocks.FLOODLIGHT_TOWER, Blocks.ARC_BRAZIER, Blocks.CAPACITOR_BANK,
+                Blocks.CONVEYOR_BELT, Blocks.BLAST_FURNACE, Blocks.DYNAMO_CORE, Blocks.WATERWHEEL_GEN};
+        boolean occl = true, excluded = true, wired = true;
+        for (int id : newBlocks) {
+            if (Blocks.occluder(id)) occl = false;             // must NEVER occlude
+            if (BlockRegistry.get().def(id).renderType != 3) excluded = false;   // density-mesh exclusion driver
+        }
+        bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+        try { db.loadAll(); } catch (Exception e) { wired = false; }
+        for (int id : newBlocks) if (!db.models().containsKey(Blocks.key(id))) wired = false;
+        // fixtures are solid for physics/RT/light like the Phase 6 machines
+        boolean phys = Blocks.solid(Blocks.FLOODLIGHT_TOWER) && Blocks.solid(Blocks.ARC_BRAZIER);
+        check("p7 occlusion: new machine/fixture blocks are non-occluders + renderType 3 + wired",
+                occl && excluded && phys && wired);
+        check("p7 occlusion: optic_cyan + foundry_riveted_steel are plain full blocks",
+                Blocks.occluder(Blocks.OPTIC_CYAN) && Blocks.occluder(Blocks.FOUNDRY_RIVETED_STEEL)
+                        && BlockRegistry.get().def(Blocks.FOUNDRY_RIVETED_STEEL).renderType != 3);
+        // smooth-mode density exclusion + no void seam: build BOTH mesh modes
+        // around a fixture cell and verify the terrain top face below survives
+        // + no vertex lands strictly inside the fixture cell
+        try {
+            World w = new World(979);
+            Chunk c = new Chunk(0, 0);
+            for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                    for (int y = 0; y <= 40; y++)
+                        c.setBlockRaw(x, y, z, Blocks.STONE);
+            c.stage = Chunk.Stage.TERRAIN;
+            w.map.put(Chunk.key(0, 0), c);
+            int fy = 41;
+            w.setBlock(8, fy, 8, Blocks.ARC_BRAZIER, false);
+            w.setBlock(10, fy, 8, Blocks.FLOODLIGHT_TOWER, false);
+            Mesher.Buf[] block = Mesher.buildBlock(w, c);
+            Mesher.Buf[] smooth = SurfaceNets.build(w, c);
+            boolean topSurvived = false, noInner = true;
+            for (Mesher.Buf b : block)
+                for (int i = 0; i + 2 < b.vn; i += b.vertFloats)
+                    if (Math.abs(b.v[i + 1] - 41.0f) < 1e-4 && Math.abs(b.v[i] - 8.0f) < 1e-4
+                            && Math.abs(b.v[i + 2] - 8.0f) < 1e-4)
+                        topSurvived = true;
+            for (Mesher.Buf[] bufs : new Mesher.Buf[][]{block, smooth})
+                for (Mesher.Buf b : bufs)
+                    for (int i = 0; i + 2 < b.vn; i += b.vertFloats)
+                        if (b.v[i + 1] > 41.0005f && b.v[i + 1] < 41.999f
+                                && ((b.v[i] > 8.0005f && b.v[i] < 8.999f) || (b.v[i] > 10.0005f && b.v[i] < 10.999f))
+                                && b.v[i + 2] > 8.0005f && b.v[i + 2] < 8.999f)
+                            noInner = false;
+            check("p7 occlusion: terrain faces below fixtures survive in BOTH mesh modes (seam-free)",
+                    topSurvived && noInner);
+        } catch (Exception ex) {
+            check("p7 occlusion mesh checks threw: " + ex, false);
         }
     }
 

@@ -142,6 +142,87 @@ public final class Atlas {
         return ((h >>> 40) & 0xFFFFFF) / 16777215f;
     }
 
+    /** Phase 7 layers-paint scratch: [0] = color ARGB, [1] = height float bits. */
+    private final int[] layersOut = new int[2];
+
+    /** Evaluates the authored layer stack for one pixel into layersOut.
+     *  Layer kinds: fill | brick | noise | veins | scatter | bevel | gradient
+    *  | outline - each blended over the running color with its authored alpha. */
+    private void paintLayers(BlockRegistry.Tex t, int x, int y) {
+        int c = 0xFF3A3F45;
+        float h = 0.5f;
+        for (BlockRegistry.Tex.Layer l : t.layers) {
+            switch (l.kind) {
+                case "fill" -> {
+                    c = mix(c, l.color, l.colorAlpha);
+                    h = 0.5f;
+                }
+                case "brick" -> {
+                    // jittered row offsets so walls read weathered, not tiled
+                    int row = y / l.h;
+                    int jx = (int) (hash(l.seed + row, row, 77) * l.jitter * l.w);
+                    int bx = (x + jx) % l.w;
+                    boolean mortar = bx < l.line || (y % l.h) < l.line;
+                    if (mortar) { c = mix(c, l.mortar, 0.95f); h = 0.30f; }
+                    else { c = mix(c, shade(l.color, 0.92f + hash(l.seed, x, y) * 0.16f), 0.9f); h = 0.62f; }
+                }
+                case "noise" -> {
+                    float n = vnoise2(l.seed, x / (float) Math.max(1, l.scale), y / (float) Math.max(1, l.scale));
+                    int nc = mix(l.dark, l.light, Math.clamp(n / Math.max(0.05f, l.amount) * l.amount, 0f, 1f));
+                    c = mix(c, nc, Math.min(1f, l.amount * (l.darkAlpha + l.lightAlpha) * 0.5f));
+                    h += (n - 0.5f) * 0.10f;
+                }
+                case "veins" -> {
+                    // thresholded value-noise ridge: thin mineral veins
+                    float n = vnoise2(l.seed + 31, x / (float) Math.max(1, l.scale), y / (float) Math.max(1, l.scale));
+                    float d = Math.abs(n - 0.5f);
+                    if (d < l.amount * 0.5f) {
+                        float w = 1f - d / Math.max(0.02f, l.amount * 0.5f);
+                        c = mix(c, l.color, l.colorAlpha * w * 0.9f);
+                        h += w * 0.05f;
+                    }
+                }
+                case "scatter" -> {
+                    if (hash(l.seed, x / Math.max(1, l.size), y / Math.max(1, l.size)) < l.amount) {
+                        c = mix(c, l.color, l.colorAlpha * 0.9f);
+                        h = 0.7f;
+                    }
+                }
+                case "bevel" -> {
+                    int b = Math.min(Math.min(x, y), Math.min(TILE - 1 - x, TILE - 1 - y));
+                    if (b < l.width) {
+                        boolean top = (x < y);   // top-left lit, bottom-right shaded
+                        c = mix(c, top ? l.light : l.dark, (top ? l.lightAlpha : l.darkAlpha) * (1f - b / (float) l.width));
+                        h = top ? 0.75f : 0.25f;
+                    }
+                }
+                case "gradient" -> {
+                    float g = "v".equals(l.dir) ? y / (float) (TILE - 1) : x / (float) (TILE - 1);
+                    int gc = mix(l.from, l.to, g);
+                    c = mix(c, gc, (l.fromAlpha + l.toAlpha) * 0.5f);
+                }
+                case "outline" -> {
+                    int b = Math.min(Math.min(x, y), Math.min(TILE - 1 - x, TILE - 1 - y));
+                    if (b == 0) { c = mix(c, l.color, l.colorAlpha); h = 0.4f; }
+                }
+                default -> { }
+            }
+        }
+        layersOut[0] = 0xFF000000 | (c & 0xFFFFFF);
+        layersOut[1] = Float.floatToIntBits(Math.clamp(h, 0.05f, 0.95f));
+    }
+
+    /** Smooth 2D value noise for the authored recipe layers (bilinear hash lattice). */
+    private static float vnoise2(int seed, float x, float y) {
+        int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
+        float fx = x - xi, fy = y - yi;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        float a = hash(seed, xi, yi), b = hash(seed, xi + 1, yi);
+        float c2 = hash(seed, xi, yi + 1), d = hash(seed, xi + 1, yi + 1);
+        return a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + d) * fx * fy;
+    }
+
     private static int rgb(int r, int g, int b) {
         r = Math.clamp(r, 0, 255); g = Math.clamp(g, 0, 255); b = Math.clamp(b, 0, 255);
         return 0xFF000000 | (r << 16) | (g << 8) | b;
@@ -526,6 +607,13 @@ public final class Atlas {
                         float core = Math.max(0, 6 - Math.abs(x - 7.5f) - Math.abs(y - 7.5f)) / 6f;
                         if (frame) { c = accent; h = 0.7f; }
                         else { c = mix(base, shade(base, 1.35f), core * 0.8f); h = 0.55f; }
+                    }
+                    // Phase 7: authored DesignBridge Studio texture recipe -
+                    // fill/brick/noise/veins/scatter/bevel/gradient/outline layers
+                    case "layers" -> {
+                        paintLayers(t, x, y);
+                        c = layersOut[0];
+                        h = Float.intBitsToFloat(layersOut[1]);
                     }
                     default -> {
                         c = base;

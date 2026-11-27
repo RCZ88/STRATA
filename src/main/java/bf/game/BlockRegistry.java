@@ -23,6 +23,10 @@ public final class BlockRegistry {
         public final String paint;
         public final int base, accent, alpha;
         public final int spread, seed;
+        /** Phase 7: authored DesignBridge Studio texture recipe (paint kind
+         *  "layers") - fill/brick/noise/veins/scatter/bevel/gradient/outline
+         *  layer list, painted by Atlas in order. */
+        public final List<Layer> layers = new ArrayList<>();
         Tex(JsonObject o) {
             paint = o.has("paint") ? o.get("paint").getAsString() : "speckle";
             base = color(o, "base", 0x7F7F7F);
@@ -30,6 +34,52 @@ public final class BlockRegistry {
             alpha = o.has("alpha") ? o.get("alpha").getAsInt() : 255;
             spread = o.has("spread") ? o.get("spread").getAsInt() : 10;
             seed = o.has("seed") ? o.get("seed").getAsInt() : 0;
+            if (paint.equals("layers") && o.has("layers")) {
+                for (var le : o.getAsJsonArray("layers")) {
+                    JsonObject lo = le.getAsJsonObject();
+                    Layer l = new Layer();
+                    l.kind = lo.has("kind") ? lo.get("kind").getAsString() : "fill";
+                    l.color = color(lo, "color", 0x7F7F7F);
+                    l.colorAlpha = colorAlpha(lo, "color");
+                    l.dark = color(lo, "dark", 0x1A1A1C);
+                    l.darkAlpha = colorAlpha(lo, "dark");
+                    l.light = color(lo, "light", 0xEAE6DF);
+                    l.lightAlpha = colorAlpha(lo, "light");
+                    l.from = color(lo, "from", 0x7F7F7F);
+                    l.fromAlpha = colorAlpha(lo, "from");
+                    l.to = color(lo, "to", 0x4A4A4A);
+                    l.toAlpha = colorAlpha(lo, "to");
+                    l.mortar = color(lo, "mortar", 0x22252A);
+                    l.w = lo.has("w") ? lo.get("w").getAsInt() : 8;
+                    l.h = lo.has("h") ? lo.get("h").getAsInt() : 8;
+                    l.line = lo.has("line") ? lo.get("line").getAsInt() : 1;
+                    l.jitter = lo.has("jitter") ? lo.get("jitter").getAsFloat() : 0f;
+                    l.scale = lo.has("scale") ? lo.get("scale").getAsInt() : 3;
+                    l.amount = lo.has("amount") ? lo.get("amount").getAsFloat() : 0.5f;
+                    l.size = lo.has("size") ? lo.get("size").getAsInt() : 1;
+                    l.width = lo.has("width") ? lo.get("width").getAsInt() : 1;
+                    l.seed = lo.has("seed") ? lo.get("seed").getAsInt() : 0;
+                    l.dir = lo.has("dir") ? lo.get("dir").getAsString() : "v";
+                    layers.add(l);
+                }
+            }
+        }
+        /** Alpha nibble of an 8-digit #RRGGBBAA color (blend weight), 0..1. */
+        private static float colorAlpha(JsonObject o, String k) {
+            if (!o.has(k)) return 1f;
+            String s = o.get(k).getAsString();
+            if (s.startsWith("#")) s = s.substring(1);
+            if (s.length() != 8) return 1f;
+            try { return (Integer.parseInt(s.substring(6, 8), 16)) / 255f; } catch (NumberFormatException e) { return 1f; }
+        }
+        /** One authored paint layer (DesignBridge recipe export). */
+        public static final class Layer {
+            public String kind;
+            public int color, dark, light, from, to, mortar;
+            public float colorAlpha = 1f, darkAlpha = 1f, lightAlpha = 1f, fromAlpha = 1f, toAlpha = 1f;
+            public int w, h, line, scale, size, width, seed;
+            public float jitter, amount;
+            public String dir = "v";
         }
         private static int color(JsonObject o, String k, int def) {
             if (!o.has(k)) return def;

@@ -1,3 +1,5 @@
+import bf.entity.GloomStalker;
+import bf.entity.IronColossus;
 import bf.entity.Player;
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
@@ -75,23 +77,38 @@ public class GLBootTest {
         bf.game.Crafting.load();
         Renderer r = new Renderer();
         r.softwareGL = false;
+        // quick experiment toggles (property-gated, default off)
+        if (Boolean.getBoolean("strata.notaa")) { r.rtx.taa = false; System.out.println("[exp] TAA off"); }
+        if (Boolean.getBoolean("strata.nocsm")) { r.rtx.shadows = false; System.out.println("[exp] CSM off"); }
+        if (Boolean.getBoolean("strata.nogtao")) { r.rtx.gtao = false; System.out.println("[exp] GTAO off"); }
+        if (Boolean.getBoolean("strata.noadapt")) { r.rtx.eyeAdapt = false; System.out.println("[exp] eye adapt off"); }
+        if (Boolean.getBoolean("strata.nomobs")) { System.out.println("[exp] mobs stripped"); }
+        if (Boolean.getBoolean("strata.nomach")) { System.out.println("[exp] machines stripped"); }
         r.init();                       // compiles ALL shader programs (throws on failure)
         System.out.println("[boot] all shader programs compiled");
-        // Phase 4/6: boxmodels + machine defs
+        // Phase 4/6/7: boxmodels + machine defs
         r.designBridge.loadAll();
         World w = new World(1337L);
         w.electrical.loadDefs();
         System.out.println("[boot] boxmodels=" + r.designBridge.models().size()
                 + " machineDefs=" + w.electrical.machineDefs().size());
-        // Round 6 gate: NINE v1 assets (4 machines + Valkor + 4 transition kit)
-        if (r.designBridge.models().size() != 9) {
-            System.err.println("[gate] FAIL: expected 9 boxmodels, got " + r.designBridge.models().size());
+        // Round 6/7 gate: 22 v1 assets (4 machines + Valkor + 4 kit + the 13
+        // Phase 7 wave: 7 machines/fixtures + 2 mobs + 3 prop models + lantern)
+        if (r.designBridge.models().size() != 22) {
+            System.err.println("[gate] FAIL: expected 22 boxmodels, got " + r.designBridge.models().size());
             lumGateFailures++;
         }
-        // Round 6: bind the parsed Valkor clips (keyframe animator)
+        // Round 6/7: bind the parsed clips (keyframe animator) for every
+        // boxmodel entity kind
         Valkor.bindModel(r.designBridge.model("valkor"));
+        GloomStalker.bindModel(r.designBridge.model("gloom_stalker"));
+        IronColossus.bindModel(r.designBridge.model("iron_colossus"));
         if (Valkor.bindOk()) System.out.println("[boot] valkor clips bound: " + r.designBridge.model("valkor").clips.size());
         else { System.err.println("[gate] FAIL: valkor model unbound"); lumGateFailures++; }
+        if (GloomStalker.bindOk() && IronColossus.bindOk())
+            System.out.println("[boot] wave-2 mob clips bound: gloom_stalker=" + r.designBridge.model("gloom_stalker").clips.size()
+                    + " iron_colossus=" + r.designBridge.model("iron_colossus").clips.size());
+        else { System.err.println("[gate] FAIL: wave-2 mob models unbound"); lumGateFailures++; }
         w.dayTime = 0.30;
         for (int dx = -2; dx <= 2; dx++)
             for (int dz = -2; dz <= 2; dz++) {
@@ -139,11 +156,25 @@ public class GLBootTest {
         w.setBlock(8, gy, 4, Blocks.THERMAL_SMELTER, true);
         int ironOre = bf.game.ItemRegistry.get().resolve("iron_ore");
         w.electrical.tryInsert(7, gy, 4, ironOre, 2);
-        for (int t = 0; t < 4; t++) w.electrical.tick();
+
+        // ---- Phase 7: Wave-2 machines + fixtures on the same grid row ----
+        // (floodlight + brazier are always-draw fixtures; capacitor/conveyor/
+        // dynamo/blast join as consumers; waterwheel is a second SOURCE)
+        w.setBlock(12, gy, 4, Blocks.FLOODLIGHT_TOWER, true);
+        w.setBlock(13, gy, 4, Blocks.ARC_BRAZIER, true);
+        w.setBlock(14, gy, 4, Blocks.CONVEYOR_BELT, true);
+        w.setBlock(15, gy, 4, Blocks.CAPACITOR_BANK, true);
+        w.setBlock(16, gy, 4, Blocks.DYNAMO_CORE, true);
+        w.setBlock(17, gy, 4, Blocks.BLAST_FURNACE, true);
+        w.setBlock(18, gy, 4, Blocks.WATERWHEEL_GEN, true);
+        for (int y = gy + 1; y <= gy + 4; y++) w.setBlock(18, y, 4, Blocks.WATER, true);
+        for (Chunk c : w.map.values()) if (c.meshDirty) r.uploadChunk(c, w);
+        for (int t = 0; t < 6; t++) w.electrical.tick();
         System.out.println("[boot] grid: " + w.electrical.telemetry()
                 + " cells=" + w.electrical.knownCells.size());
         java.util.List<int[]> machines = w.electrical.visibleMachines(p.x, p.z, 160);
         System.out.println("[boot] visible machines: " + machines.size());
+        if (machines.size() < 11) { System.err.println("[gate] FAIL: wave-2 machines missing from the grid"); lumGateFailures++; }
 
         // ---- Round 6: transition kit pieces next to the grid row (the skirt
         // around the stamped foundry lands them naturally; these put three in
@@ -181,10 +212,20 @@ public class GLBootTest {
         Valkor valkor = new Valkor(p.x + 10.5, sy + 0.05, p.z - 2.5);
         java.util.List<Mob> mobList = new java.util.ArrayList<>();
         mobList.add(valkor);
+        // ---- Phase 7: Wave-2 boxmodel mobs in the live render path. The
+        // gloom stalkers stand IN the floodlight beam (light_flinch coupling
+        // exercised), the colossus looms behind the tower. ----
+        GloomStalker stalker = new GloomStalker(12.5, gy + 1.05, 10.5, new bf.util.Rng(21));
+        GloomStalker stalker2 = new GloomStalker(13.5, gy + 1.05, 12.5, new bf.util.Rng(22));
+        IronColossus colossus = new IronColossus(16.5, gy + 1.05, 14.0, new bf.util.Rng(23));
+        mobList.add(stalker);
+        mobList.add(stalker2);
+        mobList.add(colossus);
         MobRenderer mr = new MobRenderer();
         mr.setBossPath(r, w);
         System.out.println("[boot] Valkor spawned: hp=" + valkor.health + " phase=" + valkor.phase
                 + " scale=" + Valkor.RENDER_SCALE);
+        System.out.println("[boot] wave-2 mobs: gloom_stalker x2 (hp=" + stalker.health + ") + iron_colossus (hp=" + colossus.health + ")");
         // warm the clip-driven pose (several render frames below advance it)
         for (int i = 0; i < 90; i++) valkor.pose(1f / 60f);
         java.util.Map<String, float[]> pose = valkor.pose(1f / 60f);
@@ -198,6 +239,13 @@ public class GLBootTest {
                 + java.util.Arrays.toString(slamOrigin));
         if (slamOrigin == null) { System.err.println("[gate] FAIL: slam socket missing"); lumGateFailures++; }
 
+        if (Boolean.getBoolean("strata.nomobs")) {
+            mobList.removeIf(m -> !(m instanceof Valkor));
+            mobList.add(0, valkor);   // keep ONLY Valkor
+        }
+        if (Boolean.getBoolean("strata.nomach")) {
+            machines.clear();
+        }
         // ---- run frames per mode: visor off / stress / current / tone A-B ----
         for (boolean smooth : new boolean[]{false, true}) {
             r.smoothMode = smooth;
@@ -256,6 +304,75 @@ public class GLBootTest {
             }
             System.out.println("[boot] " + (smooth ? "SMOOTH" : "BLOCK") + " mode rendered (tris=" + r.lastTriCount + ")");
         }
+
+        // ==================== Phase 7 proof shots + gates ====================
+        // (day/night exposure + shadows, ruin interior, floodlight-mob beam,
+        // factory line with animated clips + brownout emissive response)
+
+        // ---- (a) updated lighting: day (exposure + CSM shadows + sky/GI) ----
+        double px0 = p.x, py0 = p.y, pz0 = p.z;
+        float yaw0 = p.yaw, pitch0 = p.pitch;
+        w.dayTime = 0.30;
+        p.setPosition(px0, py0, pz0);
+        p.yaw = yaw0; p.pitch = pitch0;
+        for (int f = 0; f < 12; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p7_lighting_day.png");
+        lumGate("/tmp/boot_p7_lighting_day.png");
+
+        // ---- (b) updated lighting: night (eye adaptation opens, moonlit indigo) ----
+        w.dayTime = 0.75;
+        for (int f = 0; f < 130; f++)       // ~2.2 s sim: the dark adaptation converges
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p7_lighting_night.png");
+        nightGate("/tmp/boot_p7_lighting_night.png");
+        System.out.println("[boot] eye exposure after night shot: " + r.eyeExposure);
+
+        // ---- (c) ruin interior: gantry pillars + arc_brazier warm bounce ----
+        // (the stamped foundry carries an arc_brazier + floodlight_tower inside)
+        int fy2 = Math.max(WorldGen.SEA + 2, w.topAt(-20, -20) + 1);
+        p.setPosition(-16.5, fy2 + 2.5, -14.0);
+        p.yaw = (float) Math.toRadians(215);   // look into the hall, brazier in view
+        p.pitch = -0.08f;
+        w.dayTime = 0.45;                       // dusk: interior reads against dim sky
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p7_ruin_interior.png");
+        warmLightGate("/tmp/boot_p7_ruin_interior.png");
+
+        // ---- (d) floodlight beam + mobs (light_flinch in the cone) ----
+        w.dayTime = 0.75;                       // night: the beam reads hardest
+        p.setPosition(12.5, gy + 2.2, 1.5);     // behind the tower looking down-beam (+Z)
+        p.yaw = (float) Math.PI;
+        p.pitch = -0.10f;
+        for (int f = 0; f < 60; f++) {
+            for (Mob m : mobList) { if (m instanceof GloomStalker gs) gs.updateLightExposure(1.2f, 12.5f, 4.5f); }
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        }
+        boolean anyFlinch = false;
+        for (Mob m : mobList) if (m instanceof GloomStalker gs && gs.flinching()) anyFlinch = true;
+        System.out.println("[boot] gloom_stalker light-flinch active in the beam: " + anyFlinch);
+        if (!anyFlinch) { System.err.println("[gate] FAIL: no gloom_stalker flinch in the floodlight cone"); lumGateFailures++; }
+        dump("/tmp/boot_p7_floodlight_mobs.png");
+        // objective visibility: same camera WITHOUT the wave-2 mobs -> the
+        // changed pixels are exactly the new assets + their lit floor
+        java.util.List<Mob> onlyValkor = new java.util.ArrayList<>();
+        for (Mob m : mobList) if (m instanceof Valkor) onlyValkor.add(m);
+        r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, onlyValkor, null, java.util.List.of(), hand);
+        mobPixelGate("/tmp/boot_p7_floodlight_mobs.png");
+
+        // ---- (e) factory line: conveyor + capacitor + machines, animated clips ----
+        w.dayTime = 0.35;
+        p.setPosition(15.5, gy + 2.6, 10.5);    // over the wave-2 machine row
+        p.yaw = 0.03f;
+        p.pitch = -0.14f;
+        for (int f = 0; f < 40; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p7_factory_line.png");
+        opticGate("/tmp/boot_p7_factory_line.png");
+
+        p.setPosition(px0, py0, pz0);
+        p.yaw = yaw0; p.pitch = pitch0;
 
         System.out.println("[boot] structural: revalidations=" + w.structural.revalidationCount()
                 + " ghosts=" + w.ghosts.totalGhosts() + " loot=" + w.pendingLoot.size()
@@ -358,5 +475,103 @@ public class GLBootTest {
             }
         try { javax.imageio.ImageIO.write(img, "png", new java.io.File(path)); System.out.println("[shot] " + path); }
         catch (Exception e) { System.err.println("dump failed: " + e); }
+    }
+
+    /** Phase 7 night gate: readable moonlit indigo - darker than day but never
+     *  pitch black, never blown out by the opened eye adaptation. */
+    static void nightGate(String tag) {
+        int w2 = 640, h2 = 360;
+        ByteBuffer buf = ByteBuffer.allocateDirect(w2 * h2 * 4).order(ByteOrder.nativeOrder());
+        org.lwjgl.opengl.GL45C.glReadPixels(0, 0, w2, h2, org.lwjgl.opengl.GL45C.GL_RGBA, org.lwjgl.opengl.GL45C.GL_UNSIGNED_BYTE, buf);
+        double sum = 0;
+        int n = w2 * h2;
+        for (int i = 0; i < n; i++) {
+            double l = 0.299 * (buf.get(i * 4) & 255) + 0.587 * (buf.get(i * 4 + 1) & 255) + 0.114 * (buf.get(i * 4 + 2) & 255);
+            sum += l;
+        }
+        double mean = sum / n;
+        System.out.printf("[lum-night] %s mean=%.1f%n", tag, mean);
+        if (mean < 10.0 || mean > 115.0) {
+            System.out.printf("[lum-night] FAIL %s: mean=%.1f (band 10..115: dark-but-readable moonlit night)%n", tag, mean);
+            lumGateFailures++;
+        }
+    }
+
+    /** Phase 7 ruin-interior gate: the arc_brazier warm bounce must register -
+     *  warm pixels (r >> b, warm enough to read) present in the shot. */
+    static void warmLightGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int warm = 0;
+            for (int y = 0; y < img.getHeight(); y += 2)
+                for (int x = 0; x < img.getWidth(); x += 2) {
+                    int c = img.getRGB(x, y);
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    if (r > 95 && r - b > 45 && g > 40) warm++;
+                }
+            System.out.println("[ruin] warm thermal-bounce pixels: " + warm);
+            if (warm < 25) {
+                System.out.println("[ruin] FAIL: brazier warm light not visible in the interior");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.out.println("[ruin] FAIL: read failed: " + e);
+            lumGateFailures++;
+        }
+    }
+
+    /** Phase 7 objective gate: diff against the just-rendered WITHOUT-mob frame
+     *  - every changed pixel is a Wave-2 mob body or its beam-lit floor. */
+    static void mobPixelGate(String path) {
+        try {
+            int w2 = 640, h2 = 360;
+            ByteBuffer bg = ByteBuffer.allocateDirect(w2 * h2 * 4).order(ByteOrder.nativeOrder());
+            org.lwjgl.opengl.GL45C.glReadPixels(0, 0, w2, h2, org.lwjgl.opengl.GL45C.GL_RGBA, org.lwjgl.opengl.GL45C.GL_UNSIGNED_BYTE, bg);
+            java.awt.image.BufferedImage with = javax.imageio.ImageIO.read(new java.io.File(path));
+            int changed = 0, cyan = 0;
+            for (int y = 0; y < h2; y++)
+                for (int x = 0; x < w2; x++) {
+                    int i = ((h2 - 1 - y) * w2 + x) * 4;
+                    int br = bg.get(i) & 255, bgr = bg.get(i + 1) & 255, bb = bg.get(i + 2) & 255;
+                    int c = with.getRGB(x, y);
+                    int wr = (c >> 16) & 255, wg = (c >> 8) & 255, wb = c & 255;
+                    if (Math.abs(wr - br) > 12 || Math.abs(wg - bgr) > 12 || Math.abs(wb - bb) > 12) {
+                        changed++;
+                        if (wb > 130 && wb - wr > 40) cyan++;   // optic-cyan lit pixels
+                    }
+                }
+            System.out.println("[mobs] rendered wave-2 body pixels: " + changed + " (cyan-lit " + cyan + ")");
+            if (changed < 2000) {
+                System.out.println("[mobs] FAIL: wave-2 mobs not visible in the beam shot (" + changed + " px)");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.out.println("[mobs] FAIL: diff failed: " + e);
+            lumGateFailures++;
+        }
+    }
+
+    /** Phase 7 optic gate: the dynamo_core optic ring (#32E6FF emissive) must
+     *  register cyan pixels in the factory-line shot. */
+    static void opticGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int cyan = 0, warm = 0;
+            for (int y = 0; y < img.getHeight(); y += 2)
+                for (int x = 0; x < img.getWidth(); x += 2) {
+                    int c = img.getRGB(x, y);
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    if (b > 130 && b - r > 40 && g > 90) cyan++;
+                    if (r > 95 && r - b > 45 && g > 40) warm++;
+                }
+            System.out.println("[factory] optic-cyan pixels: " + cyan + "  warm-thermal pixels: " + warm);
+            if (cyan < 8 || warm < 8) {
+                System.out.println("[factory] FAIL: optic/thermal emissives not visible in the factory line");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.out.println("[factory] FAIL: read failed: " + e);
+            lumGateFailures++;
+        }
     }
 }

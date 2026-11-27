@@ -18,7 +18,7 @@ import bf.world.World;
  * (deterministic mob behavior - Audit Risk #7 resolved).
  */
 public class Mob extends Entity {
-    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR }
+    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR, GLOOM_STALKER, IRON_COLOSSUS }
 
     public final Kind kind;
     public float yaw;
@@ -60,6 +60,9 @@ public class Mob extends Entity {
             case STALKER ->   { maxHealth = 16;  moveSpeed = 0.19f;  damage = 3; xpReward = 25;  hostile = true;  burnsInDay = false; knockbackResist = 0.1f; boss = false; maxPoise = 26f; }
             case HUSK_KING -> { maxHealth = 120; moveSpeed = 0.11f;  damage = 5; xpReward = 250; hostile = true;  burnsInDay = false; knockbackResist = 0.75f; boss = true; maxPoise = 80f; }
             case VALKOR ->    { maxHealth = 240; moveSpeed = 0.10f;  damage = 7; xpReward = 400; hostile = true;  burnsInDay = false; knockbackResist = 0.85f; boss = true; maxPoise = 120f; }
+            // Phase 7: Wave-2 boxmodel mobs (rendered as posed DesignBridge models)
+            case GLOOM_STALKER -> { maxHealth = 34; moveSpeed = 0.165f; damage = 4; xpReward = 40; hostile = true; burnsInDay = true; knockbackResist = 0.05f; boss = false; maxPoise = 30f; }
+            case IRON_COLOSSUS -> { maxHealth = 200; moveSpeed = 0.085f; damage = 9; xpReward = 320; hostile = true; burnsInDay = false; knockbackResist = 0.9f; boss = true; maxPoise = 100f; }
             default ->        { maxHealth = 20;  moveSpeed = 0.15f;  damage = 2; xpReward = 10;  hostile = true;  burnsInDay = true;  knockbackResist = 0f;   boss = false; maxPoise = 20f; }
         }
         this.health = maxHealth;
@@ -78,6 +81,10 @@ public class Mob extends Entity {
             case STALKER ->   new Aabb(x - 0.3,  y, z - 0.3,  x + 0.3,  y + 2.25, z + 0.3);
             case HUSK_KING -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 3.4,  z + 0.55);
             case VALKOR ->    new Aabb(x - 0.8,  y, z - 0.8,  x + 0.8,  y + 2.6,  z + 0.8);
+            // Phase 7: Wave-2 boxmodel mobs (match the rendered silhouettes)
+            case GLOOM_STALKER -> new Aabb(x - 0.45, y, z - 0.55, x + 0.45, y + GloomStalker.RENDER_SCALE * 1.62, z + 0.55);
+            case IRON_COLOSSUS -> new Aabb(x - IronColossus.RENDER_SCALE * 3.56, y, z - IronColossus.RENDER_SCALE * 2.5,
+                    x + IronColossus.RENDER_SCALE * 3.56, y + IronColossus.RENDER_SCALE * 14.0, z + IronColossus.RENDER_SCALE * 2.5);
         };
     }
 

@@ -1,32 +1,144 @@
 {
-  "format": 1,
-  "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under 'grid'. Phase 5: billet recipes (crushed ore -> forged billet) feed the Vanguard tool path.",
-  "grid": {
-    "wattsPerHead": 45,
-    "lossPerHop": 0.03,
-    "maxHops": 24
-  },
-  "machines": [
+ "format": 1,
+ "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under grid. Phase 5: billet recipes (crushed ore -> forged billet) feed the Vanguard tool path. Phase 7: floodlight_tower/arc_brazier are always-draw light fixtures (90/60 W), waterwheel_gen is a second head-pressure SOURCE cell, blast_furnace runs hot-blast smelting, conveyor_belt/capacitor_bank/dynamo_core join the grid as consumers.",
+ "grid": {
+  "wattsPerHead": 45,
+  "lossPerHop": 0.03,
+  "maxHops": 24
+ },
+ "machines": [
+  {
+   "key": "ore_crusher",
+   "power": 240,
+   "recipes": [
     {
-      "key": "ore_crusher",
-      "power": 240,
-      "recipes": [
-        { "in": "iron_ore",   "count": 1, "out": "crushed_ferric",  "outCount": 2, "ticks": 60 },
-        { "in": "copper_ore", "count": 1, "out": "crushed_cupric",  "outCount": 2, "ticks": 60 },
-        { "in": "coal_ore",   "count": 1, "out": "coal",            "outCount": 3, "ticks": 40 },
-        { "in": "gold_ore",   "count": 1, "out": "coal",            "outCount": 1, "ticks": 80 }
-      ]
+     "in": "iron_ore",
+     "count": 1,
+     "out": "crushed_ferric",
+     "outCount": 2,
+     "ticks": 60
     },
     {
-      "key": "thermal_smelter",
-      "power": 480,
-      "recipes": [
-        { "in": "crushed_ferric", "count": 2, "out": "iron_block",     "outCount": 1, "ticks": 120 },
-        { "in": "crushed_cupric", "count": 2, "out": "copper_block",   "outCount": 1, "ticks": 120 },
-        { "in": "coal",           "count": 4, "out": "coal_block",     "outCount": 1, "ticks": 100 },
-        { "in": "crushed_ferric", "count": 1, "out": "ferric_billet",  "outCount": 1, "ticks": 60 },
-        { "in": "crushed_cupric", "count": 1, "out": "cupric_billet",  "outCount": 1, "ticks": 60 }
-      ]
+     "in": "copper_ore",
+     "count": 1,
+     "out": "crushed_cupric",
+     "outCount": 2,
+     "ticks": 60
+    },
+    {
+     "in": "coal_ore",
+     "count": 1,
+     "out": "coal",
+     "outCount": 3,
+     "ticks": 40
+    },
+    {
+     "in": "gold_ore",
+     "count": 1,
+     "out": "coal",
+     "outCount": 1,
+     "ticks": 80
     }
-  ]
+   ]
+  },
+  {
+   "key": "thermal_smelter",
+   "power": 480,
+   "recipes": [
+    {
+     "in": "crushed_ferric",
+     "count": 2,
+     "out": "iron_block",
+     "outCount": 1,
+     "ticks": 120
+    },
+    {
+     "in": "crushed_cupric",
+     "count": 2,
+     "out": "copper_block",
+     "outCount": 1,
+     "ticks": 120
+    },
+    {
+     "in": "coal",
+     "count": 4,
+     "out": "coal_block",
+     "outCount": 1,
+     "ticks": 100
+    },
+    {
+     "in": "crushed_ferric",
+     "count": 1,
+     "out": "ferric_billet",
+     "outCount": 1,
+     "ticks": 60
+    },
+    {
+     "in": "crushed_cupric",
+     "count": 1,
+     "out": "cupric_billet",
+     "outCount": 1,
+     "ticks": 60
+    }
+   ]
+  },
+  {
+   "key": "floodlight_tower",
+   "power": 90
+  },
+  {
+   "key": "arc_brazier",
+   "power": 60
+  },
+  {
+   "key": "conveyor_belt",
+   "power": 150
+  },
+  {
+   "key": "capacitor_bank",
+   "power": 40
+  },
+  {
+   "key": "dynamo_core",
+   "power": 180
+  },
+  {
+   "key": "blast_furnace",
+   "power": 420,
+   "recipes": [
+    {
+     "in": "crushed_ferric",
+     "count": 2,
+     "out": "iron_block",
+     "outCount": 1,
+     "ticks": 150
+    },
+    {
+     "in": "crushed_cupric",
+     "count": 2,
+     "out": "copper_block",
+     "outCount": 1,
+     "ticks": 150
+    },
+    {
+     "in": "gold_ore",
+     "count": 1,
+     "out": "gold_block",
+     "outCount": 1,
+     "ticks": 160
+    },
+    {
+     "in": "iron_ore",
+     "count": 2,
+     "out": "iron_block",
+     "outCount": 1,
+     "ticks": 220
+    }
+   ]
+  },
+  {
+   "key": "waterwheel_gen",
+   "power": 0
+  }
+ ]
 }

@@ -156,6 +156,18 @@ public final class RuinGenerator {
             default -> stampGenericShell(t, c, ax, ay, az, r);
         }
 
+        // Phase 7: foundry halls + smelter interiors light themselves - an
+        // ARC BRAZIER keeps the interior warm and readable, and big rooms also
+        // carry a FLOODLIGHT TOWER on the perimeter (its sweeping beam + socket
+        // light make the ruin interior a Phase 7 screenshot subject). Fixtures
+        // NEVER touch the 5x5 boss pad (it must stay clear for Valkor).
+        if (t.id.equals("cold_forge_foundry") || t.id.equals("collapsed_smelter_hall")) {
+            // brazier: mid-edge cell off the center pad
+            stampFixture(c, ax + w / 2 + 3, ay + 1, az + d / 2, Blocks.ARC_BRAZIER);
+            if (w >= 8 && d >= 8)
+                stampFixture(c, ax + 1, ay + 1, az + d - 2, Blocks.FLOODLIGHT_TOWER);
+        }
+
         // Phase 5C: smooth-to-voxel transition kit - a rubble skirt ring where
         // the ruin walls meet terrain + scattered embedded fragments nearby
         rubbleSkirt(t, c, x0, x1, z0, z1, r);
@@ -189,6 +201,16 @@ public final class RuinGenerator {
         }
         if (!t.lore.isEmpty())
             world.pendingLoot.add(new long[]{wx, ly, wz, -1, 0, 0});   // lore tablet payload marker
+    }
+
+    /** Phase 7: places one light fixture cell inside the owning chunk (bounds
+     *  checked, existing interior cell replaced - they are renderType-3
+     *  non-occluders, so no seam or light-baking concerns). */
+    private void stampFixture(Chunk c, int wx, int wy, int wz, int id) {
+        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
+        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY) return;
+        if (c.getBlock(lx, wy, lz) != 0) return;          // only into open interior cells
+        c.setBlockRaw(lx, wy, lz, id);
     }
 
     /** Micro-POI: crashed Vanguard stasis pod - a dented capsule with a loot core. */

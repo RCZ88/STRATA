@@ -30,7 +30,7 @@ out vec3 vNormal;
 
 void main() {
     vec3 p = aPos;
-    if (aAO > 1.5) {
+    if (aAO > 1.5 && aAO < 6.0) {   // sway markers only - power/stress bands (8..23) never wobble
         float amt = (aAO - 1.5) * 0.55;
         float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7);
         float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4);

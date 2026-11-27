@@ -1,5 +1,7 @@
 package bf.gfx;
 
+import bf.entity.GloomStalker;
+import bf.entity.IronColossus;
 import bf.entity.Mob;
 import bf.entity.Valkor;
 import bf.world.World;
@@ -55,6 +57,56 @@ public final class MobRenderer {
         this.world = world;
     }
 
+    /** Phase 7: builds every posed boxmodel ENTITY (Valkor, gloom_stalker,
+     *  iron_colossus) into the owning renderer's entity accumulation buffer
+     *  (poses advance exactly once per frame here). The buffer is drawn by the
+     *  CSM shadow pass, the prepass and the scene pass. */
+    public void buildEntityMeshes(List<Mob> mobs, World world, Renderer owner) {
+        owner.beginEntityMesh();
+        for (Mob m : mobs) {
+            if (m.dead) continue;
+            if (m instanceof Valkor v) {
+                owner.renderBoxmodelEntity(world, "valkor", m.x, m.y, m.z,
+                        (float) Math.toDegrees(-m.yaw), v.pose(1f / 60f), v.emisMult(), Valkor.RENDER_SCALE);
+            } else if (m instanceof GloomStalker gs) {
+                owner.renderBoxmodelEntity(world, "gloom_stalker", m.x, m.y, m.z,
+                        (float) Math.toDegrees(-m.yaw), gs.pose(1f / 60f), gs.emisMult(), GloomStalker.RENDER_SCALE);
+            } else if (m instanceof IronColossus ic) {
+                owner.renderBoxmodelEntity(world, "iron_colossus", m.x, m.y, m.z,
+                        (float) Math.toDegrees(-m.yaw), ic.pose(1f / 60f), ic.emisMult(), IronColossus.RENDER_SCALE);
+            }
+        }
+        owner.endEntityMesh();
+    }
+
+    /** Phase 7: mob cube limbs into the CSM shadow atlas (10-float layout,
+     *  aPos at location 0 of the shared mob VAO; the shadow shader does not
+     *  read the other attributes). */
+    public void renderShadow(List<Mob> mobs, Matrix4f lightVP, Shader shadowProg) {
+        buf.clear();
+        quads = 0;
+        scenePass = false;
+        for (Mob m : mobs) drawMobShadow(m);
+        if (quads == 0) return;
+        buf.flip();
+        shadowProg.set("uLightVP", lightVP);
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, buf, GL_STREAM_DRAW);
+        glDisable(GL_CULL_FACE);
+        glDrawArrays(GL_TRIANGLES, 0, quads);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+    }
+
+    /** Cube-limb shadow geometry only (boxmodel entities come from the accum). */
+    private void drawMobShadow(Mob m) {
+        switch (m.kind) {
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS -> { }   // entity accum path
+            default -> drawMob(m);
+        }
+    }
+
     /** STRATA Phase 1A prepass: writes mob depth + world normals into the g-buffer so
      *  rt.comp shades mobs with the SAME current-frame depth/normal data as terrain. */
     public void renderPrepass(List<Mob> mobs, Matrix4f vp) {
@@ -77,11 +129,13 @@ public final class MobRenderer {
 
     /** Called from inside the scene pass (Renderer.render): mobs get correct
      *  depth vs terrain, fog, sun lighting and now sample the ray-traced
-     *  lighting buffer (uRT) so they sit in RT shadows + bounce light. */
+     *  lighting buffer (uRT) so they sit in RT shadows + bounce light.
+     *  Phase 7: also carries the CSM + GTAO binding state for box.frag. */
     public void render(List<Mob> mobs, Matrix4f vp, Vector3f sunColor,
                        Vector3f skyAmbient, Vector3f fogColor, float fogDensity,
                        double camX, double camY, double camZ,
-                       int rtTex, int sceneW, int sceneH, float shadow, float gi) {
+                       int rtTex, int sceneW, int sceneH, float shadow, float gi,
+                       Matrix4f[] csmMatrices, float[] csmTexel, float csmOn, float gtaoOn) {
         if (mobs.isEmpty()) return;
         scenePass = true;
         buf.clear();
@@ -101,6 +155,18 @@ public final class MobRenderer {
         shader.set("uCamPos", (float) camX, (float) camY, (float) camZ);
         shader.set("uShadow", shadow);
         shader.set("uGI", gi);
+        // ---- Phase 7: CSM + GTAO on the mob (box) shader ----
+        shader.set("uShadowMap", 5);
+        shader.set("uGTAO", 4);
+        shader.set("uCSM", csmOn);
+        for (int c = 0; c < 3; c++) shader.set("uLightVP[" + c + "]", csmMatrices[c]);
+        shader.set("uCascadeSplits[" + 0 + "]", CascadeShadowSystem.SPLITS[0]);
+        shader.set("uCascadeSplits[" + 1 + "]", CascadeShadowSystem.SPLITS[1]);
+        shader.set("uCascadeSplits[" + 2 + "]", CascadeShadowSystem.SPLITS[2]);
+        shader.set("uCascadeTexel[" + 0 + "]", csmTexel[0]);
+        shader.set("uCascadeTexel[" + 1 + "]", csmTexel[1]);
+        shader.set("uCascadeTexel[" + 2 + "]", csmTexel[2]);
+        shader.set("uShadowTaps", softwareTaps ? 8 : 16);
         glBindVertexArray(vao);
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
         glBufferData(GL_ARRAY_BUFFER, buf, GL_STREAM_DRAW);
@@ -110,6 +176,9 @@ public final class MobRenderer {
         glBindVertexArray(0);
         scenePass = false;
     }
+    private boolean softwareTaps = false;
+    /** Phase 7: tap count for the mob CSM sampling (degrades on software GL). */
+    public void setSoftwareTaps(boolean software) { this.softwareTaps = software; }
 
     // ------------------------------------------------------------------ geometry
 
@@ -121,18 +190,11 @@ public final class MobRenderer {
             case CINDER -> drawCinder(m, flash);
             case STALKER -> drawStalker(m, flash);
             case HUSK_KING -> drawHuskKing(m, flash);
-            // Phase 5/6: Valkor is a posed boxmodel entity, not cube limbs - the
-            // scene pass draws him through the owner Renderer's chunk shader.
-            // Phase 6: keyframe clips (prowl_stride / slam_telegraph /
-            // phase2_overdrive / thermal_stun) drive the pose with clean
-            // crossfading; RENDER_SCALE fits the 4x5.5x9-block v1 model into
-            // the 2.0 x 2.75 x 4.5 gameplay silhouette.
-            case VALKOR -> {
-                if (scenePass && owner != null && world != null && !m.dead)
-                    owner.renderBoxmodelEntity(world, "valkor", m.x, m.y, m.z,
-                            (float) Math.toDegrees(-m.yaw), ((Valkor) m).pose(1f / 60f),
-                            ((Valkor) m).emisMult(), Valkor.RENDER_SCALE);
-            }
+            // Phase 5/6/7: Valkor + the Wave-2 mobs are posed boxmodel entities:
+            // they are BUILT into the renderer's entity accumulation buffer
+            // before the shadow pass and drawn by the scene pass through the
+            // chunk shader (full PBR + CSM + GTAO + dynamic lights).
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS -> { }
         }
     }
 
