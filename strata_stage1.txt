@@ -1,0 +1,811 @@
+]1341;command_started;command=6563686f20223d3d3d2047495420524543454e54203d3d3d22=== GIT RECENT ===
+0c9667d feat(strata): complete Phases 1-4 systems, PBR lighting, and Phase 5 prep
+
+=== BUILD CONFIG ===
+--- build.gradle ---
+plugins {
+    id 'java'
+    id 'application'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+repositories { mavenCentral() }
+
+def osName = System.getProperty('os.name').toLowerCase()
+def osArch = System.getProperty('os.arch').toLowerCase()
+def isMac  = osName.contains('mac')
+def isWin  = osName.contains('win')
+def lwjglNatives = isWin ? 'natives-windows'
+        : isMac ? (osArch.contains('aarch64') ? 'natives-macos-arm64' : 'natives-macos')
+        : (osArch.contains('aarch64') ? 'natives-linux-arm64' : 'natives-linux')
+
+dependencies {
+    implementation platform('org.lwjgl:lwjgl-bom:3.3.4')
+    implementation 'org.lwjgl:lwjgl'
+    implementation 'org.lwjgl:lwjgl-glfw'
+    implementation 'org.lwjgl:lwjgl-opengl'
+    implementation 'org.joml:joml:1.10.5'
+    implementation 'com.google.code.gson:gson:2.11.0'
+    // local world database (STRATA Phase 1 save system)
+    implementation 'org.xerial:sqlite-jdbc:3.46.1.3'
+    runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
+}
+
+application {
+    mainClass = 'bf.Main'
+    applicationDefaultJvmArgs = ['-Xmx3G', '-ea'] + (isMac ? ['-XstartOnFirstThread'] : [])
+}
+
+tasks.named('run') {
+    jvmArgs '-Xmx3G', '-ea'
+    if (isMac) jvmArgs '-XstartOnFirstThread'
+}
+--- settings.gradle ---
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+rootProject.name = 'terraflux'
+
+=== PROJECT FILES ===
+./backups/resources.backup.20261124-140811/blocks.json
+./backups/resources.bak.20261124-035610/blocks.json
+./backups/src.backup.20261124-140811/main/java/bf/debug/PhysicsProbe.java
+./backups/src.backup.20261124-140811/main/java/bf/debug/SelfTest.java
+./backups/src.backup.20261124-140811/main/java/bf/entity/Player.java
+./backups/src.backup.20261124-140811/main/java/bf/field/Brush.java
+./backups/src.backup.20261124-140811/main/java/bf/field/DensityField.java
+./backups/src.backup.20261124-140811/main/java/bf/game/BlockRegistry.java
+./backups/src.backup.20261124-140811/main/java/bf/game/Blocks.java
+./backups/src.backup.20261124-140811/main/java/bf/game/Journal.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Atlas.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Buf.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/HandRenderer.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Hud.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Hud.java.bak.135907
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Particles.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Renderer.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Renderer.java.bak.135525
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Shader.java
+./backups/src.backup.20261124-140811/main/java/bf/gfx/Shader.java.bak.135355
+./backups/src.backup.20261124-140811/main/java/bf/Main.java
+./backups/src.backup.20261124-140811/main/java/bf/phys/Aabb.java
+./backups/src.backup.20261124-140811/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.backup.20261124-140811/main/java/bf/phys/Physics.java
+./backups/src.backup.20261124-140811/main/java/bf/phys/Raycast.java
+./backups/src.backup.20261124-140811/main/java/bf/ui/Console.java
+./backups/src.backup.20261124-140811/main/java/bf/ui/Inventory.java
+./backups/src.backup.20261124-140811/main/java/bf/world/Chunk.java
+./backups/src.backup.20261124-140811/main/java/bf/world/ChunkManager.java
+./backups/src.backup.20261124-140811/main/java/bf/world/Mesher.java
+./backups/src.backup.20261124-140811/main/java/bf/world/Noise.java
+./backups/src.backup.20261124-140811/main/java/bf/world/SurfaceNets.java
+./backups/src.backup.20261124-140811/main/java/bf/world/WorldGen.java
+./backups/src.backup.20261124-140811/main/java/bf/world/World.java
+./backups/src.backup.20261124-140811/main/java/bf.zip
+./backups/src.backup.20261124-140811/main/resources/blocks.json
+./backups/src.backup.20261124-151204/main/java/bf/debug/PhysicsProbe.java
+./backups/src.backup.20261124-151204/main/java/bf/debug/SelfTest.java
+./backups/src.backup.20261124-151204/main/java/bf/entity/Player.java
+./backups/src.backup.20261124-151204/main/java/bf/field/Brush.java
+./backups/src.backup.20261124-151204/main/java/bf/field/DensityField.java
+./backups/src.backup.20261124-151204/main/java/bf/game/BlockRegistry.java
+./backups/src.backup.20261124-151204/main/java/bf/game/Blocks.java
+./backups/src.backup.20261124-151204/main/java/bf/game/Journal.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Buf.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/HandRenderer.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java.bak.135907
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Particles.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Renderer.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Renderer.java.bak.135525
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Shader.java
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Shader.java.bak.135355
+./backups/src.backup.20261124-151204/main/java/bf/Main.java
+./backups/src.backup.20261124-151204/main/java/bf/phys/Aabb.java
+./backups/src.backup.20261124-151204/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.backup.20261124-151204/main/java/bf/phys/Physics.java
+./backups/src.backup.20261124-151204/main/java/bf/phys/Raycast.java
+./backups/src.backup.20261124-151204/main/java/bf/ui/Console.java
+./backups/src.backup.20261124-151204/main/java/bf/ui/Inventory.java
+./backups/src.backup.20261124-151204/main/java/bf/world/Chunk.java
+./backups/src.backup.20261124-151204/main/java/bf/world/ChunkManager.java
+./backups/src.backup.20261124-151204/main/java/bf/world/Mesher.java
+./backups/src.backup.20261124-151204/main/java/bf/world/Noise.java
+./backups/src.backup.20261124-151204/main/java/bf/world/SurfaceNets.java
+./backups/src.backup.20261124-151204/main/java/bf/world/WorldGen.java
+./backups/src.backup.20261124-151204/main/java/bf/world/World.java
+./backups/src.backup.20261124-151204/main/java/bf.zip
+./backups/src.backup.20261124-151204/main/resources/blocks.json
+./backups/src.backup.20261124-195551/main/java/bf/debug/PhysicsProbe.java
+./backups/src.backup.20261124-195551/main/java/bf/debug/SelfTest.java
+./backups/src.backup.20261124-195551/main/java/bf/entity/Player.java
+./backups/src.backup.20261124-195551/main/java/bf/field/Brush.java
+./backups/src.backup.20261124-195551/main/java/bf/field/DensityField.java
+./backups/src.backup.20261124-195551/main/java/bf/game/BlockRegistry.java
+./backups/src.backup.20261124-195551/main/java/bf/game/Blocks.java
+./backups/src.backup.20261124-195551/main/java/bf/game/Journal.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Atlas.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Buf.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/HandRenderer.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Hud.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Hud.java.bak.135907
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Particles.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Renderer.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Renderer.java.bak.135525
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Shader.java
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Shader.java.bak.135355
+./backups/src.backup.20261124-195551/main/java/bf/Main.java
+./backups/src.backup.20261124-195551/main/java/bf/phys/Aabb.java
+./backups/src.backup.20261124-195551/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.backup.20261124-195551/main/java/bf/phys/Physics.java
+./backups/src.backup.20261124-195551/main/java/bf/phys/Raycast.java
+./backups/src.backup.20261124-195551/main/java/bf/ui/Console.java
+./backups/src.backup.20261124-195551/main/java/bf/ui/Inventory.java
+./backups/src.backup.20261124-195551/main/java/bf/world/Chunk.java
+./backups/src.backup.20261124-195551/main/java/bf/world/ChunkManager.java
+./backups/src.backup.20261124-195551/main/java/bf/world/Mesher.java
+./backups/src.backup.20261124-195551/main/java/bf/world/Noise.java
+./backups/src.backup.20261124-195551/main/java/bf/world/SurfaceNets.java
+./backups/src.backup.20261124-195551/main/java/bf/world/WorldGen.java
+./backups/src.backup.20261124-195551/main/java/bf/world/World.java
+./backups/src.backup.20261124-195551/main/java/bf.zip
+./backups/src.backup.20261124-195551/main/resources/blocks.json
+./backups/src.bak.20261124-021038/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.20261124-021038/main/java/bf/debug/SelfTest.java
+./backups/src.bak.20261124-021038/main/java/bf/entity/Player.java
+./backups/src.bak.20261124-021038/main/java/bf/field/Brush.java
+./backups/src.bak.20261124-021038/main/java/bf/field/DensityField.java
+./backups/src.bak.20261124-021038/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.20261124-021038/main/java/bf/game/Blocks.java
+./backups/src.bak.20261124-021038/main/java/bf/game/Journal.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Buf.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Hud.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Particles.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Renderer.java
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Shader.java
+./backups/src.bak.20261124-021038/main/java/bf/Main.java
+./backups/src.bak.20261124-021038/main/java/bf/phys/Aabb.java
+./backups/src.bak.20261124-021038/main/java/bf/phys/Physics.java
+./backups/src.bak.20261124-021038/main/java/bf/phys/Raycast.java
+./backups/src.bak.20261124-021038/main/java/bf/ui/Inventory.java
+./backups/src.bak.20261124-021038/main/java/bf/world/Chunk.java
+./backups/src.bak.20261124-021038/main/java/bf/world/ChunkManager.java
+./backups/src.bak.20261124-021038/main/java/bf/world/Mesher.java
+./backups/src.bak.20261124-021038/main/java/bf/world/Noise.java
+./backups/src.bak.20261124-021038/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.20261124-021038/main/java/bf/world/WorldGen.java
+./backups/src.bak.20261124-021038/main/java/bf/world/World.java
+./backups/src.bak.20261124-021038/main/java/bf.zip
+./backups/src.bak.20261124-021038/main/resources/blocks.json
+./backups/src.bak.20261124-021038/main/resources/resources.json
+./backups/src.bak.20261124-021904/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.20261124-021904/main/java/bf/debug/SelfTest.java
+./backups/src.bak.20261124-021904/main/java/bf/entity/Player.java
+./backups/src.bak.20261124-021904/main/java/bf/field/Brush.java
+./backups/src.bak.20261124-021904/main/java/bf/field/DensityField.java
+./backups/src.bak.20261124-021904/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.20261124-021904/main/java/bf/game/Blocks.java
+./backups/src.bak.20261124-021904/main/java/bf/game/Journal.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Atlas.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Buf.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Hud.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Particles.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Renderer.java
+./backups/src.bak.20261124-021904/main/java/bf/gfx/Shader.java
+./backups/src.bak.20261124-021904/main/java/bf/Main.java
+./backups/src.bak.20261124-021904/main/java/bf/phys/Aabb.java
+./backups/src.bak.20261124-021904/main/java/bf/phys/Physics.java
+./backups/src.bak.20261124-021904/main/java/bf/phys/Raycast.java
+./backups/src.bak.20261124-021904/main/java/bf/ui/Inventory.java
+./backups/src.bak.20261124-021904/main/java/bf/world/Chunk.java
+./backups/src.bak.20261124-021904/main/java/bf/world/ChunkManager.java
+./backups/src.bak.20261124-021904/main/java/bf/world/Mesher.java
+./backups/src.bak.20261124-021904/main/java/bf/world/Noise.java
+./backups/src.bak.20261124-021904/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.20261124-021904/main/java/bf/world/WorldGen.java
+./backups/src.bak.20261124-021904/main/java/bf/world/World.java
+./backups/src.bak.20261124-021904/main/java/bf.zip
+./backups/src.bak.20261124-021904/main/resources/blocks.json
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/debug/SelfTest.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/entity/Player.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/field/Brush.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/field/DensityField.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/game/Blocks.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/game/Journal.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Atlas.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Buf.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Hud.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Particles.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Renderer.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/gfx/Shader.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/Main.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/phys/Aabb.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/phys/Physics.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/phys/Raycast.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/ui/Console.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/ui/Inventory.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/Chunk.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/ChunkManager.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/Mesher.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/Noise.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/WorldGen.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf/world/World.java
+./backups/src.bak.bigfix.20261124-032830/main/java/bf.zip
+./backups/src.bak.bigfix.20261124-032830/main/resources/blocks.json
+./backups/src.bak.console.20261124-025430/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.console.20261124-025430/main/java/bf/debug/SelfTest.java
+./backups/src.bak.console.20261124-025430/main/java/bf/entity/Player.java
+./backups/src.bak.console.20261124-025430/main/java/bf/field/Brush.java
+./backups/src.bak.console.20261124-025430/main/java/bf/field/DensityField.java
+./backups/src.bak.console.20261124-025430/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.console.20261124-025430/main/java/bf/game/Blocks.java
+./backups/src.bak.console.20261124-025430/main/java/bf/game/Journal.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Buf.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Hud.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Particles.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Shader.java
+./backups/src.bak.console.20261124-025430/main/java/bf/Main.java
+./backups/src.bak.console.20261124-025430/main/java/bf/phys/Aabb.java
+./backups/src.bak.console.20261124-025430/main/java/bf/phys/Physics.java
+./backups/src.bak.console.20261124-025430/main/java/bf/phys/Raycast.java
+./backups/src.bak.console.20261124-025430/main/java/bf/ui/Inventory.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/Chunk.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/ChunkManager.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/Mesher.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/Noise.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/WorldGen.java
+./backups/src.bak.console.20261124-025430/main/java/bf/world/World.java
+./backups/src.bak.console.20261124-025430/main/java/bf.zip
+./backups/src.bak.console.20261124-025430/main/resources/blocks.json
+./backups/src.bak.dedup.20261124-022223/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/debug/SelfTest.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/entity/Player.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/field/Brush.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/field/DensityField.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/game/Blocks.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/game/Journal.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Buf.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Hud.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Particles.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Shader.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/Main.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/phys/Aabb.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/phys/Physics.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/phys/Raycast.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/ui/Inventory.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/Chunk.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/ChunkManager.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/Mesher.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/Noise.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/WorldGen.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf/world/World.java
+./backups/src.bak.dedup.20261124-022223/main/java/bf.zip
+./backups/src.bak.dedup.20261124-022223/main/resources/blocks.json
+./backups/src.bak.fix.20261124-024418/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/debug/SelfTest.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/entity/Player.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/field/Brush.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/field/DensityField.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/game/Blocks.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/game/Journal.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Atlas.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Buf.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Hud.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Particles.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Renderer.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/gfx/Shader.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/Main.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/phys/Aabb.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/phys/Physics.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/phys/Raycast.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/ui/Inventory.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/Chunk.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/ChunkManager.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/Mesher.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/Noise.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/WorldGen.java
+./backups/src.bak.fix.20261124-024418/main/java/bf/world/World.java
+./backups/src.bak.fix.20261124-024418/main/java/bf.zip
+./backups/src.bak.fix.20261124-024418/main/resources/blocks.json
+./backups/src.bak.fix2.20261124-025001/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/debug/SelfTest.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/entity/Player.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/field/Brush.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/field/DensityField.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/game/Blocks.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/game/Journal.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Buf.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Hud.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Particles.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Shader.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/Main.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/phys/Aabb.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/phys/Physics.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/phys/Raycast.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/ui/Inventory.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/Chunk.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/ChunkManager.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/Mesher.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/Noise.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/WorldGen.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf/world/World.java
+./backups/src.bak.fix2.20261124-025001/main/java/bf.zip
+./backups/src.bak.fix2.20261124-025001/main/resources/blocks.json
+./backups/src.bak.fix2.20261124-025041/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/debug/SelfTest.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/entity/Player.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/field/Brush.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/field/DensityField.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/game/Blocks.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/game/Journal.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Atlas.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Buf.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Hud.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Particles.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Renderer.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/gfx/Shader.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/Main.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/phys/Aabb.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/phys/Physics.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/phys/Raycast.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/ui/Inventory.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/Chunk.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/ChunkManager.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/Mesher.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/Noise.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/WorldGen.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf/world/World.java
+./backups/src.bak.fix2.20261124-025041/main/java/bf.zip
+./backups/src.bak.fix2.20261124-025041/main/resources/blocks.json
+./backups/src.bak.overnight.20261124-035610/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/debug/SelfTest.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/entity/Player.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/field/Brush.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/field/DensityField.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/game/Blocks.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/game/Journal.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Atlas.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Buf.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Hud.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Particles.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Renderer.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/gfx/Shader.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/Main.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/phys/Aabb.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.bak.overnight.20261124-035610/main/java/bf/phys/Physics.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/phys/Raycast.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/ui/Console.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/ui/Inventory.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/Chunk.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/ChunkManager.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/Mesher.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/Noise.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/WorldGen.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf/world/World.java
+./backups/src.bak.overnight.20261124-035610/main/java/bf.zip
+./backups/src.bak.overnight.20261124-035610/main/resources/blocks.json
+./backups/src.bak.s1.20261124-023030/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/debug/SelfTest.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/entity/Player.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/field/Brush.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/field/DensityField.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/game/Blocks.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/game/Journal.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Buf.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Hud.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Particles.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Shader.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/Main.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/phys/Aabb.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/phys/Physics.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/phys/Raycast.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/ui/Inventory.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/Chunk.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/ChunkManager.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/Mesher.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/Noise.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/WorldGen.java
+./backups/src.bak.s1.20261124-023030/main/java/bf/world/World.java
+./backups/src.bak.s1.20261124-023030/main/java/bf.zip
+./backups/src.bak.s1.20261124-023030/main/resources/blocks.json
+./backups/src.bak.verify.034318/main/java/bf/debug/PhysicsProbe.java
+./backups/src.bak.verify.034318/main/java/bf/debug/SelfTest.java
+./backups/src.bak.verify.034318/main/java/bf/entity/Player.java
+./backups/src.bak.verify.034318/main/java/bf/field/Brush.java
+./backups/src.bak.verify.034318/main/java/bf/field/DensityField.java
+./backups/src.bak.verify.034318/main/java/bf/game/BlockRegistry.java
+./backups/src.bak.verify.034318/main/java/bf/game/Blocks.java
+./backups/src.bak.verify.034318/main/java/bf/game/Journal.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Buf.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/HandRenderer.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Hud.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Particles.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java
+./backups/src.bak.verify.034318/main/java/bf/gfx/Shader.java
+./backups/src.bak.verify.034318/main/java/bf/Main.java
+./backups/src.bak.verify.034318/main/java/bf/phys/Aabb.java
+./backups/src.bak.verify.034318/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./backups/src.bak.verify.034318/main/java/bf/phys/Physics.java
+./backups/src.bak.verify.034318/main/java/bf/phys/Raycast.java
+./backups/src.bak.verify.034318/main/java/bf/ui/Console.java
+./backups/src.bak.verify.034318/main/java/bf/ui/Inventory.java
+./backups/src.bak.verify.034318/main/java/bf/world/Chunk.java
+./backups/src.bak.verify.034318/main/java/bf/world/ChunkManager.java
+./backups/src.bak.verify.034318/main/java/bf/world/Mesher.java
+./backups/src.bak.verify.034318/main/java/bf/world/Noise.java
+./backups/src.bak.verify.034318/main/java/bf/world/SurfaceNets.java
+./backups/src.bak.verify.034318/main/java/bf/world/WorldGen.java
+./backups/src.bak.verify.034318/main/java/bf/world/World.java
+./backups/src.bak.verify.034318/main/java/bf.zip
+./backups/src.bak.verify.034318/main/resources/blocks.json
+./bf-debug/atlas_sheet.png
+./bf-debug/field-report.txt
+./bf-debug/font.png
+./bf-debug/frame.png
+./bf-debug/report.txt
+./bf-debug/smooth-report.txt
+./build.gradle
+./DESIGN.md
+./.gitignore
+./gradlew
+./gradlew.bat
+./gradle/wrapper/gradle-wrapper.jar
+./gradle/wrapper/gradle-wrapper.properties
+./hs_err_pid2570.log
+./JUMP
+./PHASE2_HANDOFF.md
+./PHASE3_HANDOFF.md
+./PHASE4_HANDOFF.md
+./README-FIXES.md
+./ROADMAP.md
+./saves/strata.db
+./screenshots/terraflux_1795609352979.png
+./screenshots/terraflux_1795612906817.png
+./screenshots/terraflux_1795613030742.png
+./screenshots/terraflux_1795617686804.png
+./screenshots/terraflux_1795617894767.png
+./settings.gradle
+./src/main/java/bf/debug/HeadlessTest.java
+./src/main/java/bf/debug/PhysicsProbe.java
+./src/main/java/bf/debug/SelfTest.java
+./src/main/java/bf/entity/Entity.java
+./src/main/java/bf/entity/EntityManager.java
+./src/main/java/bf/entity/FallingBlockEntity.java
+./src/main/java/bf/entity/ItemEntity.java
+./src/main/java/bf/entity/Mob.java
+./src/main/java/bf/entity/MobManager.java
+./src/main/java/bf/entity/Player.java
+./src/main/java/bf/entity/Projectile.java
+./src/main/java/bf/field/Brush.java
+./src/main/java/bf/field/DensityField.java
+./src/main/java/bf/game/BlockRegistry.java
+./src/main/java/bf/game/Blocks.java
+./src/main/java/bf/game/CombatFx.java
+./src/main/java/bf/game/Crafting.java
+./src/main/java/bf/game/GameState.java
+./src/main/java/bf/game/InputBuffer.java
+./src/main/java/bf/game/InputController.java
+./src/main/java/bf/game/ItemRegistry.java
+./src/main/java/bf/game/ItemStack.java
+./src/main/java/bf/game/Journal.java
+./src/main/java/bf/game/PlayerInventory.java
+./src/main/java/bf/game/Quests.java
+./src/main/java/bf/game/Tools.java
+./src/main/java/bf/gfx/Atlas.java
+./src/main/java/bf/gfx/Buf.java
+./src/main/java/bf/gfx/DamageNumbers.java
+./src/main/java/bf/gfx/DesignBridge.java
+./src/main/java/bf/gfx/HandRenderer.java
+./src/main/java/bf/gfx/Hud.java
+./src/main/java/bf/gfx/Hud.java.bak.135907
+./src/main/java/bf/gfx/MobRenderer.java
+./src/main/java/bf/gfx/Particles.java
+./src/main/java/bf/gfx/Renderer.java
+./src/main/java/bf/gfx/Renderer.java.bak.135525
+./src/main/java/bf/gfx/Shader.java
+./src/main/java/bf/gfx/Shader.java.bak.135355
+./src/main/java/bf/gfx/ShaderUniformManager.java
+./src/main/java/bf/gfx/Ui2D.java
+./src/main/java/bf/gfx/VertexFormat.java
+./src/main/java/bf/Main.java
+./src/main/java/bf/phys/Aabb.java
+./src/main/java/bf/phys/Aabb.java.bak.20261124-031534
+./src/main/java/bf/phys/Physics.java
+./src/main/java/bf/phys/Raycast.java
+./src/main/java/bf/phys/StructuralSystem.java
+./src/main/java/bf/ui/CommandDispatcher.java
+./src/main/java/bf/ui/Console.java
+./src/main/java/bf/ui/Inventory.java
+./src/main/java/bf/ui/Menu.java
+./src/main/java/bf/util/Noise.java
+./src/main/java/bf/util/Rng.java
+./src/main/java/bf/world/BlockView.java
+./src/main/java/bf/world/BlueprintGhostManager.java
+./src/main/java/bf/world/Chunk.java
+./src/main/java/bf/world/ChunkManager.java
+./src/main/java/bf/world/ElectricalSystem.java
+./src/main/java/bf/world/FluidSystem.java
+./src/main/java/bf/world/gen/RuinGenerator.java
+./src/main/java/bf/world/Mesher.java
+./src/main/java/bf/world/MeshSnapshot.java
+./src/main/java/bf/world/Noise.java
+./src/main/java/bf/world/save/SaveManager.java
+./src/main/java/bf/world/SurfaceNets.java
+./src/main/java/bf/world/WorldGen.java
+./src/main/java/bf/world/World.java
+./src/main/java/bf.zip
+./src/main/resources/blocks.json
+./src/main/resources/boxmodels/hydro_turbine.json
+./src/main/resources/boxmodels/ore_crusher.json
+./src/main/resources/boxmodels/relay_pylon.json
+./src/main/resources/boxmodels/thermal_smelter.json
+./src/main/resources/items.json
+./src/main/resources/machines.json
+./src/main/resources/recipes.json
+./src/main/resources/ruins/cold_forge_monolith.json
+./src/main/resources/ruins/collapsed_smelter_hall.json
+./src/main/resources/ruins/lattice_relay_pylon.json
+./src/main/resources/ruins/stone_aqueduct.json
+./src/main/resources/ruins/vanguard_stasis_pod.json
+./src/main/resources/shaders/blur.frag
+./src/main/resources/shaders/blur.vert
+./src/main/resources/shaders/box.frag
+./src/main/resources/shaders/boxprepass.frag
+./src/main/resources/shaders/boxprepass.vert
+./src/main/resources/shaders/box.vert
+./src/main/resources/shaders/bright.frag
+./src/main/resources/shaders/bright.vert
+./src/main/resources/shaders/chunk.frag
+./src/main/resources/shaders/chunk.vert
+./src/main/resources/shaders/easu.frag
+./src/main/resources/shaders/easu.vert
+./src/main/resources/shaders/fullscreen.vert
+./src/main/resources/shaders/hud.frag
+./src/main/resources/shaders/hud.vert
+./src/main/resources/shaders/line.frag
+./src/main/resources/shaders/line.vert
+./src/main/resources/shaders/particle.frag
+./src/main/resources/shaders/particle.vert
+./src/main/resources/shaders/post.frag
+./src/main/resources/shaders/post.vert
+./src/main/resources/shaders/prepass.frag
+./src/main/resources/shaders/prepass.vert
+./src/main/resources/shaders/rcas.frag
+./src/main/resources/shaders/rcas.vert
+./src/main/resources/shaders/rt.comp
+./src/main/resources/shaders/rt_denoise.comp
+./src/main/resources/shaders/sky.frag
+./src/main/resources/shaders/sky.vert
+./src/main/resources/shaders/water.frag
+./src/main/resources/shaders/water.vert
+./strata_stage1.txt
+
+=== SHADERS (LINE COUNTS) ===
+   18 ./src/main/resources/shaders/hud.vert
+    4 ./src/main/resources/shaders/line.frag
+    7 ./src/main/resources/shaders/sky.vert
+  164 ./src/main/resources/shaders/easu.frag
+    8 ./src/main/resources/shaders/easu.vert
+    6 ./src/main/resources/shaders/line.vert
+   81 ./src/main/resources/shaders/rt_denoise.comp
+  183 ./src/main/resources/shaders/water.frag
+    7 ./src/main/resources/shaders/blur.vert
+    8 ./src/main/resources/shaders/rcas.vert
+    8 ./src/main/resources/shaders/boxprepass.frag
+  152 ./src/main/resources/shaders/post.frag
+   55 ./src/main/resources/shaders/chunk.vert
+   63 ./src/main/resources/shaders/rcas.frag
+   14 ./src/main/resources/shaders/boxprepass.vert
+    7 ./src/main/resources/shaders/fullscreen.vert
+   44 ./src/main/resources/shaders/prepass.vert
+   15 ./src/main/resources/shaders/particle.vert
+   18 ./src/main/resources/shaders/hud.frag
+    7 ./src/main/resources/shaders/bright.vert
+  264 ./src/main/resources/shaders/rt.comp
+   41 ./src/main/resources/shaders/water.vert
+   14 ./src/main/resources/shaders/box.vert
+   11 ./src/main/resources/shaders/bright.frag
+  314 ./src/main/resources/shaders/chunk.frag
+    7 ./src/main/resources/shaders/post.vert
+    9 ./src/main/resources/shaders/particle.frag
+   48 ./src/main/resources/shaders/box.frag
+   20 ./src/main/resources/shaders/prepass.frag
+   89 ./src/main/resources/shaders/sky.frag
+   11 ./src/main/resources/shaders/blur.frag
+ 1697 total
+
+=== RENDERING / LIGHTING SIGNALS ===
+./backups/src.bak.s1.20261124-023030/main/java/bf/Main.java:82:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.s1.20261124-023030/main/java/bf/Main.java:162:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:143:        float exposure = 1.25f + (1f - dl) * 0.55f;
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:155:        skyShader.set1f("uExposure", exposure);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:164:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:170:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:171:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Renderer.java:179:        chunkShader.set1f("uExposure", exposure);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.s1.20261124-023030/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.bak.fix2.20261124-025001/main/java/bf/Main.java:82:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.fix2.20261124-025001/main/java/bf/Main.java:162:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:143:        float exposure = 1.25f + (1f - dl) * 0.55f;
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:155:        skyShader.set1f("uExposure", exposure);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:164:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:170:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:171:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Renderer.java:179:        chunkShader.set1f("uExposure", exposure);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.fix2.20261124-025001/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.backup.20261124-151204/main/java/bf/Main.java:84:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.backup.20261124-151204/main/java/bf/Main.java:175:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Shader.java:151:            float fog = smoothstep(uFogStart, uFogEnd, distance(vWorld, uCam));
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Shader.java:152:            vec3 o = mix(lit, uFog, fog);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java:44:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java:45:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java:46:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Renderer.java:154:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Renderer.java:160:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Renderer.java:161:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:364:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:365:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:366:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:367:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:368:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:370:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.backup.20261124-151204/main/java/bf/gfx/Atlas.java:371:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.bak.20261124-021038/main/java/bf/Main.java:82:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.20261124-021038/main/java/bf/Main.java:162:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Renderer.java:128:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Renderer.java:134:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Renderer.java:135:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.20261124-021038/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.bak.dedup.20261124-022223/main/java/bf/Main.java:82:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.dedup.20261124-022223/main/java/bf/Main.java:162:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:151:        float exposure = 1.25f + (1f - dl) * 0.55f;
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:163:        skyShader.set1f("uExposure", exposure);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:172:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:178:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:179:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Renderer.java:187:        chunkShader.set1f("uExposure", exposure);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.dedup.20261124-022223/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.bak.verify.034318/main/java/bf/Main.java:83:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.verify.034318/main/java/bf/Main.java:172:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:143:        float exposure = 1.25f + (1f - dl) * 0.55f;
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:155:        skyShader.set1f("uExposure", exposure);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:164:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:170:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:171:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Renderer.java:179:        chunkShader.set1f("uExposure", exposure);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.verify.034318/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.bak.console.20261124-025430/main/java/bf/Main.java:82:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.bak.console.20261124-025430/main/java/bf/Main.java:162:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Hud.java:47:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Hud.java:48:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Hud.java:49:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Hud.java:50:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:143:        float exposure = 1.25f + (1f - dl) * 0.55f;
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:155:        skyShader.set1f("uExposure", exposure);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:164:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:170:        chunkShader.set1f("uFogStart", fogStart);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:171:        chunkShader.set1f("uFogEnd", fogEnd);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Renderer.java:179:        chunkShader.set1f("uExposure", exposure);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:8:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:9:import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT;
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:211:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:212:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:213:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:214:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:215:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 4);
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:217:            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+./backups/src.bak.console.20261124-025430/main/java/bf/gfx/Atlas.java:218:                    Math.min(4f, glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+./backups/src.backup.20261124-195551/main/java/bf/Main.java:84:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+./backups/src.backup.20261124-195551/main/java/bf/Main.java:175:        glfwGetFramebufferSize(window, fw, fh);
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Shader.java:151:            float fog = smoothstep(uFogStart, uFogEnd, distance(vWorld, uCam));
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Shader.java:152:            vec3 o = mix(lit, uFog, fog);
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Hud.java:44:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Hud.java:45:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+./backups/src.backup.20261124-195551/main/java/bf/gfx/Hud.java:46:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

@@ -1,0 +1,297 @@
+]1341;command_started;command=6563686f20223d3d3d205352432046494c4553202857495448204c494e4520434f554e545329203d3d3d22=== SRC FILES (WITH LINE COUNTS) ===
+   1505 src/main/java/bf/debug/HeadlessTest.java
+     41 src/main/java/bf/debug/PhysicsProbe.java
+     40 src/main/java/bf/debug/SelfTest.java
+     27 src/main/java/bf/entity/Entity.java
+    114 src/main/java/bf/entity/EntityManager.java
+    102 src/main/java/bf/entity/FallingBlockEntity.java
+    104 src/main/java/bf/entity/ItemEntity.java
+    222 src/main/java/bf/entity/Mob.java
+    214 src/main/java/bf/entity/MobManager.java
+    398 src/main/java/bf/entity/Player.java
+     54 src/main/java/bf/entity/Projectile.java
+     13 src/main/java/bf/field/Brush.java
+    117 src/main/java/bf/field/DensityField.java
+    214 src/main/java/bf/game/BlockRegistry.java
+    312 src/main/java/bf/game/Blocks.java
+     81 src/main/java/bf/game/CombatFx.java
+     99 src/main/java/bf/game/Crafting.java
+     92 src/main/java/bf/game/GameState.java
+     48 src/main/java/bf/game/InputBuffer.java
+    603 src/main/java/bf/game/InputController.java
+    250 src/main/java/bf/game/ItemRegistry.java
+     79 src/main/java/bf/game/ItemStack.java
+     61 src/main/java/bf/game/Journal.java
+    196 src/main/java/bf/game/PlayerInventory.java
+    120 src/main/java/bf/game/Quests.java
+    118 src/main/java/bf/game/Tools.java
+    842 src/main/java/bf/gfx/Atlas.java
+     15 src/main/java/bf/gfx/Buf.java
+     96 src/main/java/bf/gfx/DamageNumbers.java
+    322 src/main/java/bf/gfx/DesignBridge.java
+    269 src/main/java/bf/gfx/HandRenderer.java
+    592 src/main/java/bf/gfx/Hud.java
+    222 src/main/java/bf/gfx/Hud.java.bak.135907
+    255 src/main/java/bf/gfx/MobRenderer.java
+    161 src/main/java/bf/gfx/Particles.java
+   1496 src/main/java/bf/gfx/Renderer.java
+    253 src/main/java/bf/gfx/Renderer.java.bak.135525
+    106 src/main/java/bf/gfx/Shader.java
+    286 src/main/java/bf/gfx/Shader.java.bak.135355
+     84 src/main/java/bf/gfx/ShaderUniformManager.java
+    188 src/main/java/bf/gfx/Ui2D.java
+     95 src/main/java/bf/gfx/VertexFormat.java
+    594 src/main/java/bf/Main.java
+     30 src/main/java/bf/phys/Aabb.java
+     41 src/main/java/bf/phys/Aabb.java.bak.20261124-031534
+    147 src/main/java/bf/phys/Physics.java
+     70 src/main/java/bf/phys/Raycast.java
+    310 src/main/java/bf/phys/StructuralSystem.java
+    333 src/main/java/bf/ui/CommandDispatcher.java
+     60 src/main/java/bf/ui/Console.java
+    392 src/main/java/bf/ui/Inventory.java
+    281 src/main/java/bf/ui/Menu.java
+    144 src/main/java/bf/util/Noise.java
+     38 src/main/java/bf/util/Rng.java
+     38 src/main/java/bf/world/BlockView.java
+    112 src/main/java/bf/world/BlueprintGhostManager.java
+    173 src/main/java/bf/world/Chunk.java
+    357 src/main/java/bf/world/ChunkManager.java
+    515 src/main/java/bf/world/ElectricalSystem.java
+    286 src/main/java/bf/world/FluidSystem.java
+    391 src/main/java/bf/world/gen/RuinGenerator.java
+    364 src/main/java/bf/world/Mesher.java
+    147 src/main/java/bf/world/MeshSnapshot.java
+     73 src/main/java/bf/world/Noise.java
+    378 src/main/java/bf/world/save/SaveManager.java
+    256 src/main/java/bf/world/SurfaceNets.java
+    941 src/main/java/bf/world/WorldGen.java
+    780 src/main/java/bf/world/World.java
+    228 src/main/java/bf.zip
+   4036 src/main/resources/blocks.json
+     26 src/main/resources/boxmodels/hydro_turbine.json
+     21 src/main/resources/boxmodels/ore_crusher.json
+     24 src/main/resources/boxmodels/relay_pylon.json
+     18 src/main/resources/boxmodels/thermal_smelter.json
+     45 src/main/resources/items.json
+     30 src/main/resources/machines.json
+     30 src/main/resources/recipes.json
+     18 src/main/resources/ruins/cold_forge_monolith.json
+     20 src/main/resources/ruins/collapsed_smelter_hall.json
+     18 src/main/resources/ruins/lattice_relay_pylon.json
+     17 src/main/resources/ruins/stone_aqueduct.json
+     19 src/main/resources/ruins/vanguard_stasis_pod.json
+     11 src/main/resources/shaders/blur.frag
+      7 src/main/resources/shaders/blur.vert
+     48 src/main/resources/shaders/box.frag
+      8 src/main/resources/shaders/boxprepass.frag
+     14 src/main/resources/shaders/boxprepass.vert
+     14 src/main/resources/shaders/box.vert
+     11 src/main/resources/shaders/bright.frag
+      7 src/main/resources/shaders/bright.vert
+    314 src/main/resources/shaders/chunk.frag
+     55 src/main/resources/shaders/chunk.vert
+    164 src/main/resources/shaders/easu.frag
+      8 src/main/resources/shaders/easu.vert
+      7 src/main/resources/shaders/fullscreen.vert
+     18 src/main/resources/shaders/hud.frag
+     18 src/main/resources/shaders/hud.vert
+      4 src/main/resources/shaders/line.frag
+      6 src/main/resources/shaders/line.vert
+      9 src/main/resources/shaders/particle.frag
+     15 src/main/resources/shaders/particle.vert
+    152 src/main/resources/shaders/post.frag
+      7 src/main/resources/shaders/post.vert
+     20 src/main/resources/shaders/prepass.frag
+     44 src/main/resources/shaders/prepass.vert
+     63 src/main/resources/shaders/rcas.frag
+      8 src/main/resources/shaders/rcas.vert
+    264 src/main/resources/shaders/rt.comp
+     81 src/main/resources/shaders/rt_denoise.comp
+     89 src/main/resources/shaders/sky.frag
+      7 src/main/resources/shaders/sky.vert
+    183 src/main/resources/shaders/water.frag
+     41 src/main/resources/shaders/water.vert
+  24004 total
+
+=== RENDERING / LIGHTING SIGNALS (src only) ===
+src/main/java/bf/ui/CommandDispatcher.java:16: * Phase 1 additions: /scale, /denoise, /sharp, /save, /load, /autosave.
+src/main/java/bf/ui/CommandDispatcher.java:60:                    console.say("/rt on|off  /gi off|low|high  /ssr on|off  /bloom on|off");
+src/main/java/bf/ui/CommandDispatcher.java:61:                    console.say("/fog on|off /rd <2..16>   /fov <55..110>  /biome");
+src/main/java/bf/ui/CommandDispatcher.java:63:                    console.say("/scale <50|67|77|100>   /denoise on|off   /sharp on|off");
+src/main/java/bf/ui/CommandDispatcher.java:86:                    // Round 4 Issue A: tonemapper select - PBR Neutral (default,
+src/main/java/bf/ui/CommandDispatcher.java:87:                    // hue-preserving) vs ACES (filmic reference)
+src/main/java/bf/ui/CommandDispatcher.java:89:                    console.say("tonemapper -> " + (renderer.toneMode == 1 ? "ACES (filmic)" : "PBR NEUTRAL (hue-preserving)"));
+src/main/java/bf/ui/CommandDispatcher.java:241:                case "rt" -> { renderer.rtx.shadows = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("RT shadows " + renderer.rtx.shadows); }
+src/main/java/bf/ui/CommandDispatcher.java:254:                case "bloom" -> { renderer.rtx.bloom = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("Bloom " + renderer.rtx.bloom); }
+src/main/java/bf/ui/CommandDispatcher.java:255:                case "fog" -> { renderer.rtx.fog = a.length < 2 || a[1].equalsIgnoreCase("on"); console.say("Fog " + renderer.rtx.fog); }
+src/main/java/bf/ui/CommandDispatcher.java:256:                case "denoise" -> {
+src/main/java/bf/ui/CommandDispatcher.java:257:                    renderer.rtx.denoise = a.length < 2 || a[1].equalsIgnoreCase("on");
+src/main/java/bf/ui/CommandDispatcher.java:258:                    console.say("RT denoiser " + (renderer.rtx.denoise ? "ON" : "OFF"));
+src/main/java/bf/ui/Menu.java:94:        if (clickCycle(px, row++, () -> r.shadows = !r.shadows)) return;
+src/main/java/bf/ui/Menu.java:103:        if (clickToggle(px, row++, () -> r.denoise = !r.denoise)) return;
+src/main/java/bf/ui/Menu.java:106:        if (clickToggle(px, row++, () -> r.bloom = !r.bloom)) return;
+src/main/java/bf/ui/Menu.java:107:        if (clickToggle(px, row++, () -> r.fog = !r.fog)) return;
+src/main/java/bf/ui/Menu.java:113:        if (clickRange(px, row++, -1, 1, v -> r.exposure = Math.round(Math.clamp(r.exposure + v * 0.15f, 0.5f, 2.5f) * 100f) / 100f)) return;
+src/main/java/bf/ui/Menu.java:210:            toggleRow(px, row++, "RT SHADOWS", r.shadows, "Ray-traced soft sun shadows (voxel DDA rays)", sc);
+src/main/java/bf/ui/Menu.java:214:            toggleRow(px, row++, "RT DENOISER", r.denoise, "Edge-aware spatial filter smoothing the GI", sc);
+src/main/java/bf/ui/Menu.java:217:            toggleRow(px, row++, "BLOOM", r.bloom, "Glow around emissive/lit surfaces", sc);
+src/main/java/bf/ui/Menu.java:218:            toggleRow(px, row++, "FOG", r.fog, "Distance + underwater fog", sc);
+src/main/java/bf/ui/Menu.java:224:            rangeRow(px, row++, "EXPOSURE", String.format("%.2f", r.exposure), "HDR exposure before tone mapping", sc);
+src/main/java/bf/game/InputController.java:576:        glfwGetFramebufferSize(window, fw, fh);
+src/main/java/bf/game/Blocks.java:283:    public static boolean emissive(int id) { return valid(id) && BlockRegistry.get().def(id).emissive(); }
+src/main/java/bf/game/Blocks.java:287:    public static float rough(int id)     { return valid(id) ? BlockRegistry.get().def(id).roughness() : 0.9f; }
+src/main/java/bf/game/Blocks.java:288:    public static float metal(int id)     { return valid(id) ? BlockRegistry.get().def(id).metallic() : 0f; }
+src/main/java/bf/game/CombatFx.java:20:    public float blind;           // HDR exposure spike (or dark-out when toggled)
+src/main/java/bf/game/CombatFx.java:48:    /** HDR flash exposure (bright) - e.g. cinder bursts, /fx blind. */
+src/main/java/bf/game/BlockRegistry.java:51:        public final boolean solid, opaque, cutout, translucent, liquid, cross, replaceable, emissive;
+src/main/java/bf/game/BlockRegistry.java:55:        public final float hardness, roughness, metallic;
+src/main/java/bf/game/BlockRegistry.java:75:        public boolean emissive() { return emissive; }
+src/main/java/bf/game/BlockRegistry.java:79:        public float roughness() { return roughness; }
+src/main/java/bf/game/BlockRegistry.java:80:        public float metallic() { return metallic; }
+src/main/java/bf/game/BlockRegistry.java:103:            emissive = o.has("emissive") && o.get("emissive").getAsBoolean();
+src/main/java/bf/game/BlockRegistry.java:109:            roughness = o.has("roughness") ? o.get("roughness").getAsFloat() : 0.9f;
+src/main/java/bf/game/BlockRegistry.java:110:            metallic = o.has("metallic") ? o.get("metallic").getAsFloat() : 0f;
+src/main/java/bf/world/Mesher.java:147:            float emis = def.emissive ? 1f : 0f;
+src/main/java/bf/world/Mesher.java:200:        float emis = def.emissive ? 1f : 0f;
+src/main/java/bf/world/World.java:743:    /** Smooth-mode ambient occlusion/light sample used by SurfaceNets. */
+src/main/java/bf/world/SurfaceNets.java:181:        float emis = def.emissive ? 1f : 0f;
+src/main/java/bf/world/SurfaceNets.java:237:                float emis = def.emissive ? 1f : 0f;
+src/main/java/bf/world/ElectricalSystem.java:41: * mode 1 heatmap + machine emissive pulse + processing speed).
+src/main/java/bf/world/ElectricalSystem.java:349:                float w = (h != null) ? md.watts * (float) Math.pow(1f - lossPerHop, h) : 0f;
+src/main/java/bf/world/ElectricalSystem.java:371:                else lvl = Math.round(15f * (float) Math.pow(1f - lossPerHop, h)); // idle carrying voltage
+src/main/java/bf/Main.java:153:            renderer.rtx.shadows = false;
+src/main/java/bf/Main.java:154:            renderer.rtx.bloom = false;
+src/main/java/bf/Main.java:159:        glfwGetFramebufferSize(window, fw, fh);
+src/main/java/bf/Main.java:227:        glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+src/main/java/bf/gfx/Shader.java.bak.135355:165:                float spec = pow(max(dot(N,H),0.0), 64.0);
+src/main/java/bf/gfx/Shader.java.bak.135355:203:    float t = pow(clamp(rd.y*0.5+0.5,0.0,1.0), 0.62);
+src/main/java/bf/gfx/Shader.java.bak.135355:206:    col += uSunCol * pow(sd, 1400.0) * 14.0;
+src/main/java/bf/gfx/Shader.java.bak.135355:207:    col += uSunCol * pow(sd, 22.0) * 0.30;
+src/main/java/bf/gfx/Shader.java.bak.135355:213:    col = mix(col, uHorizon, pow(1.0-abs(rd.y), 9.0)*0.55);
+src/main/java/bf/gfx/Renderer.java.bak.135525:143:        float exposure = 1.25f + (1f - dl) * 0.55f;
+src/main/java/bf/gfx/Renderer.java.bak.135525:155:        skyShader.set1f("uExposure", exposure);
+src/main/java/bf/gfx/Renderer.java.bak.135525:164:        float fogEnd = under ? 22f : rd * 16 - 12, fogStart = under ? 2f : fogEnd * 0.6f;
+src/main/java/bf/gfx/Renderer.java.bak.135525:170:        chunkShader.set1f("uFogStart", fogStart);
+src/main/java/bf/gfx/Renderer.java.bak.135525:171:        chunkShader.set1f("uFogEnd", fogEnd);
+src/main/java/bf/gfx/Renderer.java.bak.135525:179:        chunkShader.set1f("uExposure", exposure);
+src/main/java/bf/gfx/HandRenderer.java:18: * chunk shader - world-space normals keep sun/RT lighting and fog math
+src/main/java/bf/gfx/HandRenderer.java:185:                    bf.game.Blocks.emissive(heldId) ? 0.85f : 0f);
+src/main/java/bf/gfx/HandRenderer.java:221:                        bf.game.Blocks.emissive(id) ? 0.85f : 0f, sky, blk, e.spin);
+src/main/java/bf/gfx/HandRenderer.java:256:                    bf.game.Blocks.emissive(e.blockId) ? 0.85f : 0f, sky, blk, 0);
+src/main/java/bf/gfx/DamageNumbers.java:64:     *  Hud at native res AFTER post - text is never tonemapped or blurred). */
+src/main/java/bf/gfx/DesignBridge.java:23: * SAME chunk shader as terrain: full PBR (material atlas layer carries
+src/main/java/bf/gfx/DesignBridge.java:24: * roughness/metallic), sun + RT shadow/GI + fog + the visor heatmaps all
+src/main/java/bf/gfx/DesignBridge.java:32: *       "material": "smooth_stone",                  // block key -> atlas layers + PBR
+src/main/java/bf/gfx/DesignBridge.java:35: *       "emissive": true,                             // vEmis=1 -> 2.2x albedo glow
+src/main/java/bf/gfx/DesignBridge.java:36: *       "emissiveChannel": "voltage" }               // documentation; color = material tile
+src/main/java/bf/gfx/DesignBridge.java:56:        public boolean emissive;
+src/main/java/bf/gfx/DesignBridge.java:110:                c.emissive = o.has("emissive") && o.get("emissive").getAsBoolean();
+src/main/java/bf/gfx/DesignBridge.java:273:        float emis = c.emissive ? 1f : 0f;
+src/main/java/bf/gfx/Hud.java:29: * sharp contrast over bright lava and dark RTX shadows.
+src/main/java/bf/gfx/Hud.java:182:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+src/main/java/bf/gfx/Hud.java:183:        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+src/main/java/bf/gfx/Hud.java:226:     *  at native res; text is never tonemapped or blurred). */
+src/main/java/bf/gfx/Hud.java:360:        // Suit Lux / Gloom exposure indicator
+src/main/java/bf/gfx/Hud.java:459:                    "RT SHADOWS " + (rtRef.rtx.shadows ? "ON" : "OFF") + "  GI " + (rtRef.rtx.gi == 0 ? "OFF" : rtRef.rtx.gi == 1 ? "LOW" : "HIGH")
+src/main/java/bf/gfx/Hud.java:460:                            + "  SSR " + (rtRef.rtx.ssr ? "ON" : "OFF") + "  BLOOM " + (rtRef.rtx.bloom ? "ON" : "OFF")
+src/main/java/bf/gfx/Renderer.java:28: *  (3) rt_denoise.comp (half res: 2-iteration edge-aware A-Trous filter)
+src/main/java/bf/gfx/Renderer.java:32: *  (5) Bloom -> FSR1 EASU upscale (when render scale < 100%) -> ACES post
+src/main/java/bf/gfx/Renderer.java:39: * current inverse view-projection, which smeared shadows/GI one frame behind
+src/main/java/bf/gfx/Renderer.java:52:    /** Phase 4: 0 = PBR Neutral (hue-preserving), 1 = ACES. */
+src/main/java/bf/gfx/Renderer.java:64:        public boolean shadows = true;   // ray-traced soft shadows
+src/main/java/bf/gfx/Renderer.java:67:        public boolean bloom = true;
+src/main/java/bf/gfx/Renderer.java:68:        public boolean fog = true;
+src/main/java/bf/gfx/Renderer.java:70:        public boolean denoise = true;   // A-Trous spatial denoiser on the RT output
+src/main/java/bf/gfx/Renderer.java:72:        public float exposure = 1.0f;
+src/main/java/bf/gfx/Renderer.java:82:            hudShader, particleShader, lineShader, rtShader, denoiseShader,
+src/main/java/bf/gfx/Renderer.java:108:    private int denoiseTexA, denoiseTexB;            // A-Trous denoiser ping-pong
+src/main/java/bf/gfx/Renderer.java:109:    private int bloomFboA, bloomTexA, bloomFboB, bloomTexB;
+src/main/java/bf/gfx/Renderer.java:111:    private int postFbo, postColor;                  // ACES post target (native res)
+src/main/java/bf/gfx/Renderer.java:117:    private int bloomW, bloomH;
+src/main/java/bf/gfx/Renderer.java:142:    private final Vector3f fogColor = new Vector3f(0.62f, 0.74f, 0.88f);
+src/main/java/bf/gfx/Renderer.java:174:        denoiseShader = new Shader("rt_denoise", 'c');
+src/main/java/bf/gfx/Renderer.java:197:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:198:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:202:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:203:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:207:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:208:        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:496:        // Round 4 calibrated LINEAR pipeline (albedo atlas is GL_SRGB8_ALPHA8:
+src/main/java/bf/gfx/Renderer.java:499:        // -> ~0.58 display through PBR Neutral: textured daylight, no whiteout.
+src/main/java/bf/gfx/Renderer.java:508:        fogColor.set(
+src/main/java/bf/gfx/Renderer.java:513:        exposureCurve = lerp(2.4f, 1.0f, day);
+src/main/java/bf/gfx/Renderer.java:515:            fogColor.set(0.035f, 0.13f, 0.18f);
+src/main/java/bf/gfx/Renderer.java:517:            fogColor.set(0.42f, 0.1f, 0.02f);
+src/main/java/bf/gfx/Renderer.java:558:    private float exposureCurve = 1.0f;
+src/main/java/bf/gfx/Renderer.java:645:        float fogDensity = rtx.fog ? (under ? 0.016f : 2.6e-5f) : 0.0f;
+src/main/java/bf/gfx/Renderer.java:646:        if (!rtx.fog) fogColor.set(skyAmbient);
+src/main/java/bf/gfx/Renderer.java:650:        boolean rtOn = rtx.shadows || rtx.gi > 0;
+src/main/java/bf/gfx/Renderer.java:679:            glBindFramebuffer(GL_FRAMEBUFFER, gbufferFbo);
+src/main/java/bf/gfx/Renderer.java:721:            glBindFramebuffer(GL_READ_FRAMEBUFFER, gbufferFbo);
+src/main/java/bf/gfx/Renderer.java:722:            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDepthFbo);
+src/main/java/bf/gfx/Renderer.java:723:            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:744:            glBindImageTexture(0, dst, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
+src/main/java/bf/gfx/Renderer.java:767:            rtShader.set("uFogColor", fogColor);
+src/main/java/bf/gfx/Renderer.java:771:            rtShader.set("uShadowOn", rtx.shadows ? 1f : 0f);
+src/main/java/bf/gfx/Renderer.java:782:        int rtFinal = accumNew;        if (rtOn && rtx.denoise && !rtStatic) {
+src/main/java/bf/gfx/Renderer.java:784:            denoiseShader.bind();
+src/main/java/bf/gfx/Renderer.java:788:                int dstTex = it == 0 ? denoiseTexA : denoiseTexB;
+src/main/java/bf/gfx/Renderer.java:789:                glBindImageTexture(0, dstTex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
+src/main/java/bf/gfx/Renderer.java:793:                denoiseShader.set("uIn", 0);
+src/main/java/bf/gfx/Renderer.java:794:                denoiseShader.set("uNormal", 1);
+src/main/java/bf/gfx/Renderer.java:795:                denoiseShader.set("uDepth", 2);
+src/main/java/bf/gfx/Renderer.java:796:                denoiseShader.set("uDim", rtW, rtH);
+src/main/java/bf/gfx/Renderer.java:797:                denoiseShader.set("uStep", step[it]);
+src/main/java/bf/gfx/Renderer.java:798:                denoiseShader.set("uSigmaZ", it == 0 ? 0.006f : 0.012f);
+src/main/java/bf/gfx/Renderer.java:799:                denoiseShader.set("uSigmaN", 32.0f);
+src/main/java/bf/gfx/Renderer.java:804:            rtFinal = denoiseTexB;
+src/main/java/bf/gfx/Renderer.java:805:        } else if (rtOn && rtx.denoise && rtStatic) {
+src/main/java/bf/gfx/Renderer.java:806:            rtFinal = denoiseTexB;   // reuse the last denoised frame while static
+src/main/java/bf/gfx/Renderer.java:811:        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+src/main/java/bf/gfx/Renderer.java:813:        glClearColor(fogColor.x, fogColor.y, fogColor.z, 1);
+src/main/java/bf/gfx/Renderer.java:836:        skyShader.set("uFogColor", fogColor);
+src/main/java/bf/gfx/Renderer.java:863:        chunkShader.set("uFogColor", fogColor);
+src/main/java/bf/gfx/Renderer.java:864:        chunkShader.set("uFogDensity", fogDensity);
+src/main/java/bf/gfx/Renderer.java:869:        chunkShader.set("uShadow", rtx.shadows ? 1.0f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:941:        // correct depth vs terrain, fog, sun lighting, RT shadows/GI and water
+src/main/java/bf/gfx/Renderer.java:946:            mobRenderer.render(mobs, vp, sunColor, skyAmbient, fogColor, fogDensity,
+src/main/java/bf/gfx/Renderer.java:947:                    cx, cy, cz, rtFinal, sceneW, sceneH, rtx.shadows ? 1.0f : 0.0f, rtx.gi > 0 ? 1.0f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:969:        glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
+src/main/java/bf/gfx/Renderer.java:970:        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
+src/main/java/bf/gfx/Renderer.java:971:        glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
+src/main/java/bf/gfx/Renderer.java:973:        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+src/main/java/bf/gfx/Renderer.java:993:        waterShader.set("uFogColor", fogColor);
+src/main/java/bf/gfx/Renderer.java:994:        waterShader.set("uFogDensity", fogDensity);
+src/main/java/bf/gfx/Renderer.java:996:        waterShader.set("uShadow", rtx.shadows ? 1.0f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:1030:        // ============ (5) BLOOM -> EASU UPSCALE -> ACES POST -> RCAS ============
+src/main/java/bf/gfx/Renderer.java:1032:        if (rtx.bloom) doBloom();
+src/main/java/bf/gfx/Renderer.java:1039:            glBindFramebuffer(GL_FRAMEBUFFER, upFbo);
+src/main/java/bf/gfx/Renderer.java:1051:            // ACES post at native res into an intermediate, then RCAS to the screen
+src/main/java/bf/gfx/Renderer.java:1052:            glBindFramebuffer(GL_FRAMEBUFFER, postFbo);
+src/main/java/bf/gfx/Renderer.java:1056:            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, rtx.bloom ? bloomTexA : blackTex());
+src/main/java/bf/gfx/Renderer.java:1059:            postShader.set("uExposure", rtx.exposure * exposureCurve);
+src/main/java/bf/gfx/Renderer.java:1062:            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:1067:            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+src/main/java/bf/gfx/Renderer.java:1076:            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+src/main/java/bf/gfx/Renderer.java:1080:            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, rtx.bloom ? bloomTexA : blackTex());
+src/main/java/bf/gfx/Renderer.java:1083:            postShader.set("uExposure", rtx.exposure * exposureCurve);
+src/main/java/bf/gfx/Renderer.java:1086:            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:1127:            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:1128:            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+src/main/java/bf/gfx/Renderer.java:1177:        chunkShader.set("uFogColor", fogColor);
+src/main/java/bf/gfx/Renderer.java:1183:        chunkShader.set("uShadow", rtx.shadows ? 1.0f : 0.0f);
+src/main/java/bf/gfx/Renderer.java:1240:     *  and draws it through the chunk shader (full PBR + sun/RT/fog + visor
+src/main/java/bf/gfx/Renderer.java:1268:        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
+src/main/java/bf/gfx/Renderer.java:1269:        glViewport(0, 0, bloomW, bloomH);
+src/main/java/bf/gfx/Renderer.java:1280:            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboB);
+src/main/java/bf/gfx/Renderer.java:1281:            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexA);
+src/main/java/bf/gfx/Renderer.java:1283:            blurShader.set("uDir", 1.0f / bloomW, 0.0f);
+src/main/java/bf/gfx/Renderer.java:1285:            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
+src/main/java/bf/gfx/Renderer.java:1286:            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexB);
+src/main/java/bf/gfx/Renderer.java:1288:            blurShader.set("uDir", 0.0f, 1.0f / bloomH);
+src/main/java/bf/gfx/Renderer.java:1373:        bloomW = Math.max(1, sceneW / 2);
+src/main/java/bf/gfx/Renderer.java:1374:        bloomH = Math.max(1, sceneH / 2);
+src/main/java/bf/gfx/Renderer.java:1376:            sceneFbo = glGenFramebuffers();
+src/main/java/bf/gfx/Renderer.java:1377:            gbufferFbo = glGenFramebuffers();
+src/main/java/bf/gfx/Renderer.java:1378:            prevDepthFbo = glGenFramebuffers();

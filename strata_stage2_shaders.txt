@@ -1,0 +1,1521 @@
+]1341;command_started;command=666f72206620696e20706f73742e66726167206272696768742e6672616720726361732e6672616720736b792e66726167206368756e6b2e667261672072742e636f6d702072745f64656e6f6973652e636f6d70================ post.frag ================
+     1	#version 450 core
+     2	in vec2 vUV;
+     3	// shared game-state UBO: u_time drives the underwater refraction wobble
+     4	layout(std140, binding = 0) uniform GameplayStateUBO {
+     5	    float u_time;
+     6	    float u_gloomDensity;
+     7	    vec3  u_sunDir;
+     8	    float u_worldGravity;
+     9	    vec4  u_shockwaveOriginTime;
+    10	    vec4  u_combatFeedback;   // x damage, y stun, z blind, w damageAngleRad (world)
+    11	    int   u_visorLensMode;
+    12	    int   u_activePointLights;
+    13	};
+    14	uniform sampler2D uScene;
+    15	uniform sampler2D uBloom;
+    16	uniform float uExposure;
+    17	uniform int   uToneMode;     // 0 = PBR Neutral (default, hue-preserving), 1 = ACES
+    18	uniform int   uUnder;
+    19	uniform float uBloomAmt;
+    20	uniform float uVignette;
+    21	// ---- STRATA Phase 2A sensory combat uniforms ----
+    22	uniform float uAberrPulse;   // 120 ms chromatic aberration burst after a hit
+    23	uniform int   uDarkOut;      // accessibility: blind = dark dimming (not white flash)
+    24	uniform float uPlayerYaw;     // converts the world damage angle into screen space
+    25	uniform float uStunBlur;     // radial blur + desaturation strength
+    26	uniform float uBlind;        // HDR exposure spike (eye-adaptation decayed on CPU)
+    27	out vec4 fragColor;
+    28	
+    29	// ---- Khronos-style PBR Neutral tone mapper (hue-preserving highlight rolloff).
+    30	// Design: compress ONLY the luminance above the knee and rescale every channel
+    31	// by the same ratio (exact hue preservation, no channel clip, no ACES-style
+    32	// desaturation wash); extreme whites fold toward neutral so pure HDR emitters
+    33	// roll to white smoothly while daylight surfaces keep their albedo texture.
+    34	// Below the knee the mapping is the IDENTITY. Mirrored + locked by
+    35	// HeadlessTest (monotone, bounded, identity-below-knee, hue-locked).
+    36	vec3 pbrNeutral(vec3 v) {
+    37	    float l = max(dot(v, vec3(0.2126, 0.7152, 0.0722)), 1e-6);
+    38	    const float knee = 0.80;           // where soft compression starts
+    39	    const float comp  = 0.20;           // shoulder curvature (lower = harder)
+    40	    float lC = knee + (l - knee) / (1.0 + max(l - knee, 0.0) * comp);
+    41	    vec3 outc = v * (lC / l);           // same scale on every channel: hue kept
+    42	    // extreme highlights may still exceed 1.0 channel-wise: fold to white
+    43	    float m = max(outc.r, max(outc.g, outc.b));
+    44	    if (m > 1.0) outc = mix(outc, vec3(min(m, 1.35)), 0.5);
+    45	    return clamp(outc, 0.0, 1.0);
+    46	}
+    47	
+    48	vec3 aces(vec3 x) {
+    49	    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    50	    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    51	}
+    52	
+    53	float hash12(vec2 p) {
+    54	    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    55	    p3 += dot(p3, p3.yzx + 33.33);
+    56	    return fract((p3.x + p3.y) * p3.z);
+    57	}
+    58	
+    59	void main() {
+    60	    vec2 uv = vUV;
+    61	    vec2 fromCenter = uv - 0.5;
+    62	
+    63	    // ---- (a) 120 ms chromatic aberration pulse on hit ----
+    64	    float aberr = uAberrPulse * 0.0045;
+    65	    vec2 off = normalize(fromCenter + 1e-6) * aberr * length(fromCenter);
+    66	    vec3 scene;
+    67	    if (aberr > 0.0001) {
+    68	        scene.r = texture(uScene, uv + off).r;
+    69	        scene.g = texture(uScene, uv).g;
+    70	        scene.b = texture(uScene, uv - off).b;
+    71	    } else {
+    72	        scene = texture(uScene, uv).rgb;
+    73	    }
+    74	
+    75	    // ---- (b) stun / poise break: radial motion blur (5 taps) ----
+    76	    if (uStunBlur > 0.01) {
+    77	        float strength = uStunBlur * 0.028;
+    78	        vec3 acc = vec3(0.0);
+    79	        float total = 0.0;
+    80	        for (int i = 1; i <= 5; i++) {
+    81	            float t = float(i) / 5.0;
+    82	            vec2 su = uv - fromCenter * strength * t;
+    83	            float w = 1.0 - t * 0.6;
+    84	            acc += texture(uScene, su).rgb * w;
+    85	            total += w;
+    86	        }
+    87	        vec3 blurred = acc / total;
+    88	        scene = mix(scene, blurred, 0.75);
+    89	    }
+    90	
+    91	    // bloom adds BEFORE tonemapping (HDR energy), amount kept low: only true
+    92	    // HDR emitters (sun disc, emissives, hot speculars) ride the halo
+    93	    scene += texture(uBloom, uv).rgb * uBloomAmt;
+    94	
+    95	    // ---- (c) water / lava tinting ----
+    96	    if (uUnder == 1) {
+    97	        uv += vec2(sin(uv.y * 42.0 + u_time * 2.4), cos(uv.x * 38.0 + u_time * 2.1)) * 0.0035;
+    98	        scene = texture(uScene, uv).rgb + texture(uBloom, uv).rgb * uBloomAmt;
+    99	        scene *= vec3(0.55, 0.78, 0.9);
+   100	    } else if (uUnder == 2) {
+   101	        scene *= vec3(1.25, 0.55, 0.28);
+   102	    }
+   103	
+   104	    // ---- (d) blinded: HDR exposure spike, eye-adaptation decay (CPU side) ----
+   105	    if (uBlind > 0.01) {
+   106	        if (uDarkOut == 1) scene *= 1.0 - uBlind * 0.82;            // dark-out blindness
+   107	        else scene *= 1.0 + uBlind * 3.2;                            // HDR white-out spike
+   108	    }
+   109	
+   110	    // ---- (e) exposure (hard-bounded) + tone map ----
+   111	    float exposure = clamp(uExposure, 0.25, 4.0);
+   112	    scene *= exposure;
+   113	    vec3 c = (uToneMode == 1) ? aces(scene) : pbrNeutral(scene);
+   114	
+   115	    // ---- (f) stun desaturation (60% at full stun) ----
+   116	    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+   117	    c = mix(vec3(lum), c, 1.16 - uStunBlur * 0.60 * 1.16);
+   118	
+   119	    // ---- (g) directional crimson damage vignette ----
+   120	    float dmg = u_combatFeedback.x;
+   121	    if (dmg > 0.005) {
+   122	        float th = u_combatFeedback.w - uPlayerYaw;
+   123	        vec2 ddir = vec2(sin(th), -cos(th));
+   124	        vec2 dir = normalize(fromCenter + 1e-6);
+   125	        float bias = pow(max(dot(dir, ddir), 0.0), 3.0);
+   126	        float edge = pow(length(fromCenter) * 1.45, 2.2);
+   127	        float veil = dmg * edge * (0.35 + 1.55 * bias);
+   128	        vec3 crimson = vec3(0.62, 0.02, 0.03);
+   129	        c = mix(c, crimson, clamp(veil, 0.0, 0.85));
+   130	    }
+   131	
+   132	    // ---- (h) gloom encroachment (v3.1 optical contrast rule) ----
+   133	    // NEVER crush to flat #000000: a deep indigo-violet edge vignette +
+   134	    // subtle animated film grain keep silhouettes and emissives readable.
+   135	    float gloom = u_gloomDensity;
+   136	    if (gloom > 0.01) {
+   137	        float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
+   138	        vec3 indigo = vec3(0.055, 0.045, 0.16);   // deep indigo-violet, not black
+   139	        vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
+   140	        darkened += indigo * gloom * edge * 0.9;
+   141	        float grain = (hash12(uv * vec2(1547.7, 1237.9) + fract(u_time) * 91.7) - 0.5) * 0.055;
+   142	        darkened += grain * (0.35 + gloom * 0.65);
+   143	        c = clamp(darkened, 0.0, 1.0);
+   144	    }
+   145	
+   146	    // gentle S-contrast: richer color without posterizing
+   147	    c = clamp((c - 0.5) * 1.05 + 0.5 + 0.012, 0.0, 1.0);
+   148	    // gamma encode (working linear; albedo atlas is decoded by GL_SRGB8_ALPHA8)
+   149	    c = pow(c, vec3(1.0 / 2.2));
+   150	    float vig = 1.0 - uVignette * 0.32 * pow(length(vUV - 0.5) * 1.35, 3.0);
+   151	    fragColor = vec4(c * vig, 1.0);
+   152	}
+================ bright.frag ================
+     1	#version 450 core
+     2	in vec2 vUV;
+     3	uniform sampler2D uScene;
+     4	uniform float uThreshold;
+     5	out vec4 fragColor;
+     6	void main() {
+     7	    vec3 c = texture(uScene, vUV).rgb;
+     8	    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+     9	    float k = max(l - uThreshold, 0.0) / max(l, 1e-4);
+    10	    fragColor = vec4(c * k, 1.0);
+    11	}
+================ rcas.frag ================
+     1	#version 450 core
+     2	// STRATA Phase 1A: AMD FidelityFX SUPER RESOLUTION 1 [RCAS] - Robust Contrast
+     3	// Adaptive Sharpening. Faithful GLSL port of ffx_fsr1.h v1.20210629 (MIT-0,
+     4	// Copyright (c) 2021 Advanced Micro Devices, Inc.), 32-bit path, FSR_RCAS_DENOISE
+     5	// enabled. Runs at native resolution AFTER the ACES post pass, per the locked
+     6	// Phase 1 pass order (Bloom -> EASU -> ACES -> RCAS -> UI).
+     7	in vec2 vUV;
+     8	
+     9	uniform sampler2D uTex;      // tonemapped native-resolution image
+    10	uniform float uSharpness;    // stops: 0 = maximum sharpness, N>0 = N stops softer
+    11	
+    12	layout(location = 0) out vec4 fragColor;
+    13	
+    14	// FSR_RCAS_LIMIT: set at the limit of providing unnatural results for sharpening
+    15	const float FSR_RCAS_LIMIT = (0.25 - (1.0 / 16.0));
+    16	
+    17	vec4 FsrRcasLoadF(ivec2 p) {
+    18	    return texelFetch(uTex, clamp(p, ivec2(0), textureSize(uTex, 0) - 1), 0);
+    19	}
+    20	
+    21	void main() {
+    22	    ivec2 ip = ivec2(vUV * vec2(textureSize(uTex, 0)));
+    23	    // Algorithm uses minimal 3x3 pixel neighborhood.
+    24	    //    b
+    25	    //  d e f
+    26	    //    h
+    27	    vec3 b = FsrRcasLoadF(ip + ivec2( 0, -1)).rgb;
+    28	    vec3 d = FsrRcasLoadF(ip + ivec2(-1,  0)).rgb;
+    29	    vec3 e = FsrRcasLoadF(ip).rgb;
+    30	    vec3 f = FsrRcasLoadF(ip + ivec2( 1,  0)).rgb;
+    31	    vec3 h = FsrRcasLoadF(ip + ivec2( 0,  1)).rgb;
+    32	
+    33	    // Luma times 2.
+    34	    float bL = b.b * 0.5 + (b.r * 0.5 + b.g);
+    35	    float dL = d.b * 0.5 + (d.r * 0.5 + d.g);
+    36	    float eL = e.b * 0.5 + (e.r * 0.5 + e.g);
+    37	    float fL = f.b * 0.5 + (f.r * 0.5 + f.g);
+    38	    float hL = h.b * 0.5 + (h.r * 0.5 + h.g);
+    39	    // Noise detection.
+    40	    float nz = 0.25 * bL + 0.25 * dL + 0.25 * fL + 0.25 * hL - eL;
+    41	    float rng = max(max(max(bL, dL), eL), max(fL, hL)) - min(min(min(bL, dL), eL), min(fL, hL));
+    42	    nz = clamp(abs(nz) / max(rng, 1e-8), 0.0, 1.0);   // APrxMedRcpF1 on the range
+    43	    nz = -0.5 * nz + 1.0;
+    44	    // Min and max of ring.
+    45	    vec3 mn4 = min(min(b, d), min(f, h));
+    46	    vec3 mx4 = max(max(b, d), max(f, h));
+    47	    // Immediate constants for peak range.
+    48	    vec2 peakC = vec2(1.0, -1.0 * 4.0);
+    49	    // Limiters (high precision rcp).
+    50	    vec3 hitMin = min(mn4, e) / max(4.0 * mx4, 1e-6);
+    51	    vec3 hitMax = (peakC.x - max(mx4, e)) / max(4.0 * mn4 + peakC.y, 1e-6);
+    52	    vec3 lobeRGB = max(-hitMin, hitMax);
+    53	    float lobe = max(-FSR_RCAS_LIMIT, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0));
+    54	    // Transform from stops to linear value (FsrRcasCon).
+    55	    float con = exp2(-uSharpness);
+    56	    lobe *= con;
+    57	    // Apply noise removal (FSR_RCAS_DENOISE).
+    58	    lobe *= nz;
+    59	    // Resolve.
+    60	    float rcpL = 1.0 / (4.0 * lobe + 1.0);
+    61	    vec3 pix = (lobe * b + lobe * d + lobe * h + lobe * f + e) * rcpL;
+    62	    fragColor = vec4(pix, 1.0);
+    63	}
+================ sky.frag ================
+     1	#version 450 core
+     2	in vec2 vUV;
+     3	uniform vec3 uCamPos;
+     4	uniform mat4 uInvVP;
+     5	uniform vec3 uSunDir;
+     6	uniform vec3 uSunColor;
+     7	uniform vec3 uSkyAmbient;
+     8	uniform vec3 uFogColor;
+     9	uniform float uTime;
+    10	uniform float uNight;
+    11	uniform int uUnder;
+    12	
+    13	out vec4 fragColor;
+    14	
+    15	float hash13(vec3 p) {
+    16	    p = fract(p * 0.1031);
+    17	    p += dot(p, p.zyx + 31.32);
+    18	    return fract((p.x + p.y) * p.z);
+    19	}
+    20	float vnoise2(vec2 p) {
+    21	    vec2 i = floor(p), f = fract(p);
+    22	    f = f * f * (3.0 - 2.0 * f);
+    23	    float a = hash13(vec3(i, 7.0)), b = hash13(vec3(i + vec2(1, 0), 7.0));
+    24	    float c = hash13(vec3(i + vec2(0, 1), 7.0)), d = hash13(vec3(i + vec2(1, 1), 7.0));
+    25	    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    26	}
+    27	float fbm2(vec2 p) {
+    28	    float v = 0.0, a = 0.5;
+    29	    for (int i = 0; i < 4; i++) { v += vnoise2(p) * a; p *= 2.17; a *= 0.5; }
+    30	    return v;
+    31	}
+    32	
+    33	void main() {
+    34	    vec2 uv = vUV * 2.0 - 1.0;
+    35	    vec4 far = uInvVP * vec4(uv, 1.0, 1.0);
+    36	    vec3 dir = normalize(far.xyz / far.w - uCamPos);
+    37	
+    38	    float up = clamp(dir.y, -1.0, 1.0);
+    39	    // Round 4 calibration: the sky VISUAL color is the ambient-range sky
+    40	    // tone DIMMED (the ambient value is LIGHT for surfaces, not paint for the
+    41	    // sky dome). Sky reads as a moody blue-grey gradient, never a white-out
+    42	    // sheet - "light is the only thing allowed to be bright".
+    43	    vec3 col = mix(uFogColor, uSkyAmbient * 0.40, pow(clamp(up * 0.5 + 0.5, 0.0, 1.0), 0.65));
+    44	    // deep horizon band
+    45	    col = mix(col, uFogColor * 0.82, smoothstep(0.05, -0.35, up));
+    46	
+    47	    // sun disc + glow (HDR emitters - the bright things in frame)
+    48	    float s = dot(dir, uSunDir);
+    49	    col += uSunColor * smoothstep(0.9993, 0.9998, s) * 18.0;
+    50	    col += uSunColor * pow(max(s, 0.0), 180.0) * 1.1;
+    51	    col += uSunColor * pow(max(s, 0.0), 8.0) * 0.12;
+    52	
+    53	    // moon
+    54	    float m = dot(dir, -uSunDir);
+    55	    col += vec3(0.75, 0.82, 1.0) * smoothstep(0.9994, 0.9999, m) * 6.0 * uNight;
+    56	    col += vec3(0.5, 0.6, 0.9) * pow(max(m, 0.0), 120.0) * 0.35 * uNight;
+    57	
+    58	    // stars
+    59	    if (uNight > 0.01 && up > 0.0) {
+    60	        vec3 sd = dir * 190.0;
+    61	        vec3 cell = floor(sd);
+    62	        float st = hash13(cell);
+    63	        if (st > 0.9975) {
+    64	            float tw = 0.55 + 0.45 * sin(uTime * 3.0 + st * 40.0);
+    65	            col += vec3(0.9, 0.93, 1.0) * uNight * tw * smoothstep(0.0, 0.25, up);
+    66	        }
+    67	    }
+    68	
+    69	    // procedural clouds on a plane (sun-lit tops may read brighter, capped -
+    70	    // clouds are secondary reflectors, not light sources)
+    71	    if (dir.y > 0.02 && uUnder == 0) {
+    72	        float t = (176.0 - uCamPos.y) / dir.y;
+    73	        if (t > 0.0 && t < 2400.0) {
+    74	            vec2 cp = (uCamPos.xz + dir.xz * t) * 0.004 + vec2(uTime * 0.008, uTime * 0.003);
+    75	            float cov = fbm2(cp * 2.0);
+    76	            float cloud = smoothstep(0.58, 0.78, cov) * smoothstep(2400.0, 700.0, t);
+    77	            float lit = smoothstep(0.58, 0.95, cov);
+    78	            vec3 cc = mix(vec3(0.24, 0.26, 0.31), vec3(0.52, 0.51, 0.50), lit);
+    79	            cc *= (0.35 + 0.65 * clamp(uSunColor * 1.4 + uSkyAmbient, 0.0, 1.0).g + 0.3);
+    80	            cc = mix(cc * (1.0 + uSunColor * 0.35), cc, 0.6);
+    81	            col = mix(col, cc, cloud * 0.85);
+    82	        }
+    83	    }
+    84	
+    85	    if (uUnder == 1) col = mix(col, vec3(0.03, 0.12, 0.17), 0.75);
+    86	    if (uUnder == 2) col = vec3(0.5, 0.12, 0.02);
+    87	
+    88	    fragColor = vec4(col, 1.0);
+    89	}
+================ chunk.frag ================
+     1	#version 450 core
+     2	in vec3 vPos;
+     3	in vec2 vUV;
+     4	flat in int vLayer;
+     5	in vec3 vNormal;
+     6	in float vSky;
+     7	in float vBlk;
+     8	in float vAO;
+     9	in float vEmis;
+    10	
+    11	// GLSL uniform blocks are PER-STAGE: the fragment shader reads u_sunDir from
+    12	// the shared GameplayStateUBO itself - it is NOT inherited from chunk.vert.
+    13	layout(std140, binding = 0) uniform GameplayStateUBO {
+    14	    float u_time;
+    15	    float u_gloomDensity;
+    16	    vec3  u_sunDir;
+    17	    float u_worldGravity;
+    18	    vec4  u_shockwaveOriginTime;
+    19	    vec4  u_combatFeedback;
+    20	    int   u_visorLensMode;
+    21	    int   u_activePointLights;
+    22	};
+    23	
+    24	uniform sampler2DArray uAlbedo;   // rgb + a (alpha / cutout)
+    25	uniform sampler2DArray uMat;      // rg = tangent normal.xy, b = metallic, a = roughness
+    26	uniform sampler2D uRT;            // rgb = bounced GI light (denoised), a = sun visibility
+    27	uniform vec2 uSceneRes;           // resolution of the scene pass (for RT screen lookup)
+    28	uniform vec3 uSunColor;
+    29	uniform vec3 uSkyAmbient;
+    30	uniform vec3 uFogColor;
+    31	uniform vec3 uCamPos;
+    32	uniform float uFogDensity;
+    33	uniform int uSmoothMode;
+    34	uniform int uDebug;      // 0 full, 1 albedo, 2 normal, 3 sky, 4 blk, 5 ao, 6 uv, 7 layer
+    35	uniform float uGI;
+    36	uniform float uShadow;   // 0/1 RT shadow lookup
+    37	uniform int uUnder;      // 0 none, 1 water, 2 lava
+    38	uniform float uUnderDepth;
+    39	uniform int uCheap;      // 1 = software renderer: skip per-pixel noise
+    40	uniform int uGhost;      // 1 = reconstruction ghost overlay pass
+    41	
+    42	out vec4 fragColor;
+    43	
+    44	const float PI = 3.14159265;
+    45	
+    46	// ---------------- procedural noise for micro-geometry ----------------
+    47	float hash13(vec3 p) {
+    48	    p = fract(p * 0.1031);
+    49	    p += dot(p, p.zyx + 31.32);
+    50	    return fract((p.x + p.y) * p.z);
+    51	}
+    52	float vnoise(vec3 p) {
+    53	    vec3 i = floor(p), f = fract(p);
+    54	    f = f * f * (3.0 - 2.0 * f);
+    55	    float n000 = hash13(i), n100 = hash13(i + vec3(1, 0, 0));
+    56	    float n010 = hash13(i + vec3(0, 1, 0)), n110 = hash13(i + vec3(1, 1, 0));
+    57	    float n001 = hash13(i + vec3(0, 0, 1)), n101 = hash13(i + vec3(1, 0, 1));
+    58	    float n011 = hash13(i + vec3(0, 1, 1)), n111 = hash13(i + vec3(1, 1, 1));
+    59	    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+    60	               mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+    61	}
+    62	float fbm3(vec3 p) {
+    63	    float v = 0.0, a = 0.5;
+    64	    for (int i = 0; i < 3; i++) { v += vnoise(p) * a; p *= 2.03; a *= 0.5; }
+    65	    return v;
+    66	}
+    67	
+    68	// ---------------- world-space triplanar sampling ----------------
+    69	vec4 triplanar(vec3 pos, vec3 n, sampler2DArray tex, out vec3 twNormal) {
+    70	    vec3 w = pow(abs(n), vec3(4.0));
+    71	    w /= (w.x + w.y + w.z) + 1e-5;
+    72	    // per-axis tangent frames (world space)
+    73	    vec3 tNx, tNy, tNz, tn;
+    74	    vec2 uvx = pos.zy;  vec2 uvy = pos.xz;  vec2 uvz = pos.xy;
+    75	    vec4 cx = texture(tex, vec3(uvx, vLayer));
+    76	    vec4 cy = texture(tex, vec3(uvy, vLayer));
+    77	    vec4 cz = texture(tex, vec3(uvz, vLayer));
+    78	    vec4 col = cx * w.x + cy * w.y + cz * w.z;
+    79	
+    80	    // tangent-space normals from the RG channel, rotated per axis
+    81	    vec3 nx = vec3(cx.rg * 2.0 - 1.0, 0.0);
+    82	    vec3 ny = vec3(cy.rg * 2.0 - 1.0, 0.0);
+    83	    vec3 nz = vec3(cz.rg * 2.0 - 1.0, 0.0);
+    84	    // x-axis projection: uv=zy -> T=z, B=y
+    85	    tNx = normalize(vec3(0.0, nx.y, nx.x));
+    86	    // y-axis projection: uv=xz -> T=x, B=z
+    87	    tNy = normalize(vec3(ny.x, 0.0, ny.y));
+    88	    // z-axis projection: uv=xy -> T=x, B=y
+    89	    tNz = normalize(vec3(nz.x, nz.y, 0.0));
+    90	    twNormal = normalize(tNx * w.x + tNy * w.y + tNz * w.z);
+    91	    return col;
+    92	}
+    93	
+    94	vec3 matTriplanar(vec3 pos, vec3 n, sampler2DArray tex, out float roughness, out float metallic) {
+    95	    vec3 w = pow(abs(n), vec3(4.0));
+    96	    w /= (w.x + w.y + w.z) + 1e-5;
+    97	    vec4 cx = texture(tex, vec3(pos.zy, vLayer));
+    98	    vec4 cy = texture(tex, vec3(pos.xz, vLayer));
+    99	    vec4 cz = texture(tex, vec3(pos.xy, vLayer));
+   100	    vec4 m = cx * w.x + cy * w.y + cz * w.z;
+   101	    roughness = m.a;
+   102	    metallic = m.b;
+   103	    return m.rgb;
+   104	}
+   105	
+   106	vec4 blockSample(sampler2DArray tex) {
+   107	    return texture(tex, vec3(vUV, vLayer));
+   108	}
+   109	
+   110	// ---------------- PBR ----------------
+   111	float D_GGX(float NdotH, float a2) {
+   112	    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
+   113	    return a2 / max(PI * d * d, 1e-4);
+   114	}
+   115	float G_Smith(float NdotV, float NdotL, float r) {
+   116	    float k = r * 0.5;
+   117	    float gv = NdotV / (NdotV * (1.0 - k) + k);
+   118	    float gl = NdotL / (NdotL * (1.0 - k) + k);
+   119	    return gv * gl;
+   120	}
+   121	vec3 F_Schlick(float u, vec3 F0) {
+   122	    return F0 + (1.0 - F0) * pow(clamp(1.0 - u, 0.0, 1.0), 5.0);
+   123	}
+   124	
+   125	void main() {
+   126	    vec3 N = normalize(vNormal);
+   127	    vec3 V = normalize(uCamPos - vPos);
+   128	    if (dot(N, V) < 0.0 && uSmoothMode == 0 && !gl_FrontFacing) N = -N;
+   129	
+   130	    vec3 albedo;
+   131	    vec3 tsn;  // texture-space (world) normal from tile
+   132	    float roughness, metallic;
+   133	    vec4 base;
+   134	
+   135	    if (uSmoothMode == 1) {
+   136	        vec3 tpn;
+   137	        base = triplanar(vPos, N, uAlbedo, tpn);
+   138	        matTriplanar(vPos, N, uMat, roughness, metallic);
+   139	        tsn = tpn;
+   140	    } else {
+   141	        base = blockSample(uAlbedo);
+   142	        vec4 m = blockSample(uMat);
+   143	        tsn = vec3(m.rg * 2.0 - 1.0, 0.0);
+   144	        vec3 T, B;
+   145	        if (abs(N.y) > 0.7)      { T = vec3(1, 0, 0); B = vec3(0, 0, sign(N.y) * -1.0 + 0.0); B = vec3(0, 0, 1); }
+   146	        else if (abs(N.x) > 0.7) { T = vec3(0, 0, 1); B = vec3(0, 1, 0); }
+   147	        else                     { T = vec3(1, 0, 0); B = vec3(0, 1, 0); }
+   148	        tsn = normalize(T * tsn.x + B * tsn.y + N * tsn.z);
+   149	        roughness = m.a;
+   150	        metallic = m.b;
+   151	    }
+   152	    // correct triplanar tangent normals into world space
+   153	    if (uSmoothMode == 1) {
+   154	        tsn = normalize(mix(tsn, N, 0.35));
+   155	    }
+   156	
+   157	    // procedural micro-normal detail (world-space fbm) - the "3D texture" feel.
+   158	    // Skipped on software renderers: 5 fbm3 calls per fragment melt the FPS.
+   159	    if (uCheap == 0) {
+   160	        float micro = fbm3(vPos * 5.5);
+   161	        float micro2 = fbm3(vPos * 17.0 + 7.31);
+   162	        vec3 grad = normalize(vec3(
+   163	            fbm3(vPos * 5.5 + vec3(0.12, 0, 0)) - micro,
+   164	            fbm3(vPos * 5.5 + vec3(0, 0.12, 0)) - micro,
+   165	            fbm3(vPos * 5.5 + vec3(0, 0, 0.12)) - micro) + 1e-5);
+   166	        N = normalize(N * 0.84 + tsn * 0.10 + grad * (micro2 - 0.5) * 0.30);
+   167	    } else {
+   168	        N = normalize(N * 0.88 + tsn * 0.12);
+   169	    }
+   170	
+   171	    // alpha cutout
+   172	    if (base.a < 0.4) discard;
+   173	    albedo = base.rgb;
+   174	
+   175	    // geometric face normal (flat, stable) vs material normal (detailed).
+   176	    // KEY LIGHTING FIX: the sun DIFFUSE must use the stable face normal - the
+   177	    // old code fed the noise-perturbed normal into NdotL, which speckled every
+   178	    // sunlit surface ("dirty grain" instead of clean faces). The perturbed
+   179	    // normal now only drives specular + micro-shading.
+   180	    vec3 Ng = normalize(vNormal);
+   181	    if (dot(Ng, V) < 0.0 && uSmoothMode == 0 && !gl_FrontFacing) Ng = -Ng;
+   182	    vec3 Ns = N;   // already carries the material/terplanar perturbation
+   183	
+   184	    // RT shadow + GI (screen-space lookup, aligned to the scene pass resolution)
+   185	    vec2 rtUV = gl_FragCoord.xy / uSceneRes;
+   186	    vec4 rt = texture(uRT, rtUV);
+   187	    float sunVis = mix(1.0, clamp(rt.a, 0.0, 1.0), uShadow);
+   188	    vec3 giLight = rt.rgb;
+   189	
+   190	    float NdotLg = dot(Ng, u_sunDir);
+   191	    // soft wrap terminator: shadows fold into light instead of a hard cutoff
+   192	    float wrap = clamp((NdotLg + 0.30) / 1.30, 0.0, 1.0);
+   193	    wrap = wrap * wrap * (3.0 - 2.0 * wrap);   // smoothstep shaping
+   194	    float NdotV = max(dot(Ng, V), 1e-3);
+   195	    vec3 H = normalize(u_sunDir + V);
+   196	    float NdotH = max(dot(Ns, H), 0.0);
+   197	    float a2 = roughness * roughness * roughness * roughness;
+   198	
+   199	    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+   200	    vec3 F = F_Schlick(max(dot(H, V), 0.0), F0);
+   201	    float spec = D_GGX(NdotH, a2) * G_Smith(NdotV, max(dot(Ns, V), 1e-3), roughness + 0.001)
+   202	               / max(4.0 * NdotV * max(dot(Ns, u_sunDir), 1e-3), 1e-3);
+   203	    spec *= wrap;   // no sun glints in shadow
+   204	
+   205	    vec3 diffuse = albedo * (1.0 - metallic);
+   206	    vec3 direct = uSunColor * sunVis * wrap * (diffuse + spec * F * 4.0);
+   207	    // AMBIENT: sky gradient instead of a flat color - up-facing surfaces pick
+   208	    // up the clean zenith blue, side/down faces pick up horizon bounce.
+   209	    vec3 zenith = uSkyAmbient * 1.30;
+   210	    vec3 horizon = mix(uFogColor * 0.85, uSkyAmbient, 0.45);
+   211	    float upF = clamp(Ng.y * 0.5 + 0.5, 0.0, 1.0);
+   212	    vec3 skyLight = mix(horizon, zenith, upF) * vSky;
+   213	
+   214	    // Phase 3A: decode the packed ao/stress/power slot (Mesher.encodeAO): values
+   215	    // >= 8 carry a quantized band - stress for the structural visor (mode 2) or
+   216	    // electrical load for the current visor (mode 1). Plain AO and sway markers
+   217	    // pass through untouched.
+   218	    float band = 0.0;         // 0..1 decoded band value (stress OR power)
+   219	    float vAOdecoded = vAO;
+   220	    if (vAO >= 8.0) {
+   221	        band = (vAO - 8.0) / 15.0;
+   222	        vAOdecoded = 1.0;
+   223	    }
+   224	    float stress = band;   // semantic alias: which system wrote the band depends
+   225	    float power   = band;   // on the cell (structure vs machine); visor mode picks
+   226	
+   227	    float aoF = vAOdecoded * vAOdecoded * (3.0 - 2.0 * vAOdecoded) * 0.65 + vAOdecoded * 0.35;  // crease-weighted AO
+   228	    // GI is a BOUNDED ADDITIVE contribution, not a 60% replacement of the
+   229	    // analytic sky ambient: caves keep a readable analytic floor instead of
+   230	    // collapsing toward the (dark) half-res GI estimate.
+   231	    vec3 ambientLight = skyLight * aoF + min(giLight, skyLight * 0.9 + 0.10) * aoF * uGI * 0.55;
+   232	    // hemispheric fill: unconditional (was gated on vSky - caves lost it and
+   233	    // crushed to pure black; an interior should read moody, not void)
+   234	    ambientLight += uSkyAmbient * (0.5 + 0.5 * Ng.y) * 0.045;
+   235	    vec3 ambient = ambientLight * diffuse;
+   236	
+   237	    float blkAmt = pow(vBlk, 1.45);
+   238	    vec3 warm = vec3(1.0, 0.62, 0.30);
+   239	    ambient += warm * blkAmt * 1.55 * vAOdecoded * diffuse;
+   240	
+   241	    vec3 color = direct + ambient + diffuse * vEmis * 2.2;
+   242	    // calibrated ambient floor: deep-indigo minimum so shadows stay moody but
+   243	    // NEVER pure #000000 (paired with the gloom rule in post.frag)
+   244	    color = max(color, vec3(0.008, 0.010, 0.018));
+   245	
+   246	    // Phase 3A: graceful strain warnings - hairline stress cracks on cells in
+   247	    // the strained band (0.75 <= ratio < 1.0). Subtle dark veins, not black.
+   248	    if (stress > 0.739 && uGhost == 0) {
+   249	        float vein = step(0.80, vnoise(vPos * 19.0)) * (0.35 + 0.65 * vnoise(vPos * 47.0));
+   250	        float s = clamp((stress - 0.74) * 3.0, 0.0, 1.0);
+   251	        color *= 1.0 - vein * s * 0.35;
+   252	        color += vec3(0.18, 0.045, 0.02) * vein * s * 0.8;
+   253	    }
+   254	
+   255	    // subtle fresnel sheen on low-roughness surfaces (reduced: the old 0.35
+   256	    // washed flat faces toward pale blue)
+   257	    float fres = pow(1.0 - NdotV, 5.0);
+   258	    color += fres * uSkyAmbient * (1.0 - roughness) * 0.16 * vSky * diffuse;
+   259	    // faint sun back-scatter on faces turned away from the sun (sky rim)
+   260	    color += uSunColor * clamp(dot(Ng, -u_sunDir), 0.0, 1.0) * 0.06 * sunVis * diffuse * vSky;
+   261	
+   262	    // distance fog with sun-direction scattering
+   263	    float dist = length(uCamPos - vPos);
+   264	    float fogF = 1.0 - exp(-dist * dist * uFogDensity);
+   265	    if (uUnder == 1) {
+   266	        vec3 uwFog = vec3(0.035, 0.13, 0.18) * (0.25 + vSky * 0.75);
+   267	        color = mix(color, uwFog, clamp(uUnderDepth * 0.35, 0.0, 0.92));
+   268	    } else if (uUnder == 2) {
+   269	        color = mix(color, vec3(0.42, 0.1, 0.02), clamp(uUnderDepth * 0.5, 0.0, 0.95));
+   270	    } else {
+   271	        color = mix(color, uFogColor, clamp(fogF, 0.0, 0.95));
+   272	    }
+   273	
+   274	    if (uDebug == 1) color = albedo;
+   275	    else if (uDebug == 2) color = N * 0.5 + 0.5;
+   276	    else if (uDebug == 3) color = vec3(vSky);
+   277	    else if (uDebug == 4) color = warm * blkAmt;
+   278	    else if (uDebug == 5) color = vec3(vAO);
+   279	    else if (uDebug == 6) color = vec3(vUV, 0.0);
+   280	    else if (uDebug == 7) color = vec3(float(vLayer) / 64.0);
+   281	
+   282	    // Phase 3A/4: visor lens heatmaps. Mode 2 (STRUCTURAL): emerald -> amber ->
+   283	    // crimson from the stress band. Mode 1 (CURRENT): cool navy -> amber -> warm
+   284	    // white from the electrical load band + ~35% world dim so telemetry reads.
+   285	    if (u_visorLensMode == 2 && uGhost == 0) {
+   286	        float sb = clamp(stress / 0.9, 0.0, 1.0);
+   287	        vec3 safeC = vec3(0.10, 0.95, 0.48);
+   288	        vec3 amberC = vec3(0.98, 0.62, 0.10);
+   289	        vec3 critC = vec3(0.96, 0.12, 0.10);
+   290	        vec3 heat = sb < 0.55
+   291	                ? mix(safeC, amberC, sb / 0.55)
+   292	                : mix(amberC, critC, (sb - 0.55) / 0.45);
+   293	        color = mix(color, heat * (0.45 + 0.75 * sb), 0.55 + 0.35 * sb);
+   294	    } else if (u_visorLensMode == 1 && uGhost == 0) {
+   295	        // electrical lens: unpowered world dims ~35%; live grid telemetry ramps
+   296	        // #1E3A6E (idle) -> #D4A33D (loaded) -> #FFF2D6 (saturated/overload)
+   297	        float pb = clamp(power, 0.0, 1.0);
+   298	        vec3 idleC = vec3(0.118, 0.227, 0.431);
+   299	        vec3 loadC = vec3(0.831, 0.639, 0.239);
+   300	        vec3 hotC  = vec3(1.000, 0.949, 0.839);
+   301	        vec3 heat = pb < 0.6
+   302	                ? mix(idleC, loadC, pb / 0.6)
+   303	                : mix(loadC, hotC, (pb - 0.6) / 0.4);
+   304	        color = mix(color * 0.65, heat * (0.55 + 0.65 * pb), 0.40 + 0.45 * pb);
+   305	    }
+   306	
+   307	    // Phase 3A: reconstruction ghost overlay - translucent cyan blueprint shell
+   308	    if (uGhost == 1) {
+   309	        fragColor = vec4(mix(color * 0.25, vec3(0.30, 0.85, 0.95), 0.72), 0.42);
+   310	        return;
+   311	    }
+   312	
+   313	    fragColor = vec4(color, 1.0);
+   314	}
+================ rt.comp ================
+     1	#version 450 core
+     2	// STRATA Phase 1A: voxel DDA ray tracer (soft sun shadows + 1-bounce GI).
+     3	//
+     4	// Upgrades over the previous version:
+     5	//  1. SAME-FRAME depth + normals: reads the opaque depth/normal prepass written
+     6	//     moments ago, not last frame's depth -> no more 1-frame shadow/GI smear.
+     7	//  2. Motion-vector reprojection: history is fetched at prevViewProj * worldPos
+     8	//     and validated against the previous frame's depth; disoccluded pixels
+     9	//     reject history cleanly (no raised 0.55 blend hack).
+    10	//  3. 3x3 neighborhood variance clamp on the history sample bounds fireflies
+    11	//     and stale ghosts without killing temporal accumulation.
+    12	//  4. u_sunDir from the shared GameplayStateUBO (binding 0).
+    13	layout(local_size_x = 8, local_size_y = 8) in;
+    14	layout(rgba16f, binding = 0) writeonly uniform image2D uOut;
+    15	
+    16	// shared game-state UBO
+    17	layout(std140, binding = 0) uniform GameplayStateUBO {
+    18	    float u_time;
+    19	    float u_gloomDensity;
+    20	    vec3  u_sunDir;
+    21	    float u_worldGravity;
+    22	    vec4  u_shockwaveOriginTime;
+    23	    vec4  u_combatFeedback;
+    24	    int   u_visorLensMode;
+    25	    int   u_activePointLights;
+    26	};
+    27	
+    28	uniform sampler2D uDepth;       // CURRENT-frame scene depth (full res)
+    29	uniform sampler2D uNormal;      // CURRENT-frame world normals, (n*0.5+0.5) in rgb
+    30	uniform sampler2D uPrevDepth;   // previous frame scene depth (history validation)
+    31	uniform sampler2D uHistory;     // previous frame RT accumulation
+    32	uniform usampler3D uVox;        // 0 air, 1 opaque, 2 leaves, 3 liquid
+    33	uniform usampler3D uLit;        // r = skyLight, g = blockLight
+    34	uniform sampler3D uCol;         // rgb = average albedo of the cell (colored GI), a = set
+    35	uniform ivec3 uRegionMin;       // world voxel coords of region min corner
+    36	uniform int uRegionXZ;          // region size in x/z (128)
+    37	uniform int uRegionY;           // region size in y (256)
+    38	uniform mat4 uInvVP;            // current frame inverse view-projection
+    39	uniform mat4 uPrevVP;           // previous frame view-projection (reprojection)
+    40	uniform vec3 uCam;
+    41	uniform vec3 uSunColor;
+    42	uniform vec3 uSkyAmbient;
+    43	uniform vec3 uFogColor;
+    44	uniform vec3 uWarmLight;
+    45	uniform ivec2 uDim;             // rt resolution (half screen)
+    46	uniform int uFrame;
+    47	uniform float uShadowOn;
+    48	uniform float uGIOn;        // 0 off, 1 on
+    49	uniform float uBlend;       // temporal blend toward the new estimate
+    50	uniform float uQuality;     // 1.0 low (1 gi ray), 2.0 high (2 gi rays)
+    51	
+    52	float hash(vec3 p) {
+    53	    p = fract(p * 0.1031);
+    54	    p += dot(p, p.zyx + 31.32);
+    55	    return fract((p.x + p.y) * p.z);
+    56	}
+    57	vec3 seedOff(float s) { return vec3(s * 0.1731, s * 0.9217, s * 0.5413); }
+    58	
+    59	vec3 worldAt(vec2 uv, float depth) {
+    60	    vec4 clip = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    61	    vec4 w = uInvVP * clip;
+    62	    return w.xyz / w.w;
+    63	}
+    64	
+    65	int voxAt(ivec3 c) {
+    66	    ivec3 r = c - uRegionMin;
+    67	    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return 0;
+    68	    return int(texelFetch(uVox, r, 0).r);
+    69	}
+    70	
+    71	uvec2 lightAt(ivec3 c) {
+    72	    ivec3 r = c - uRegionMin;
+    73	    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return uvec2(15u, 0u);
+    74	    return texelFetch(uLit, r, 0).rg;
+    75	}
+    76	
+    77	vec3 colorAt(ivec3 c) {
+    78	    ivec3 r = c - uRegionMin;
+    79	    if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return vec3(0.5);
+    80	    vec4 s = texelFetch(uCol, r, 0);
+    81	    return s.a > 0.5 ? s.rgb : vec3(0.5);
+    82	}
+    83	
+    84	// DDA through the voxel grid toward the sun; returns transmittance.
+    85	float sunVisibility(vec3 p, vec3 dir) {
+    86	    // exit fast when heading up and leaving the region top
+    87	    vec3 pos = p + dir * 0.12;
+    88	    ivec3 cell = ivec3(floor(pos));
+    89	    ivec3 stp = ivec3(sign(dir));
+    90	    vec3 tDelta = max(abs(1.0 / max(abs(dir), vec3(1e-5))), vec3(1e-5));
+    91	    vec3 fr = pos - vec3(cell);
+    92	    vec3 tMax;
+    93	    tMax.x = (dir.x > 0.0 ? (float(cell.x + 1) - pos.x) : (pos.x - float(cell.x))) * tDelta.x;
+    94	    tMax.y = (dir.y > 0.0 ? (float(cell.y + 1) - pos.y) : (pos.y - float(cell.y))) * tDelta.y;
+    95	    tMax.z = (dir.z > 0.0 ? (float(cell.z + 1) - pos.z) : (pos.z - float(cell.z))) * tDelta.z;
+    96	
+    97	    float trans = 1.0;
+    98	    for (int i = 0; i < 72; i++) {
+    99	        // outside the region: open sky
+   100	        ivec3 rel = cell - uRegionMin;
+   101	        if (rel.x < 0 || rel.z < 0 || rel.x >= uRegionXZ || rel.z >= uRegionXZ) return trans;
+   102	        if (rel.y >= uRegionY) return trans;
+   103	        if (rel.y < 0) return 0.0;
+   104	        int v = int(texelFetch(uVox, rel, 0).r);
+   105	        if (v == 1) return 0.0;
+   106	        else if (v == 2) trans *= 0.45;
+   107	        else if (v == 3) trans *= 0.85;
+   108	        if (trans < 0.02) return 0.0;
+   109	        if (tMax.x < tMax.y && tMax.x < tMax.z) { cell.x += stp.x; tMax.x += tDelta.x; }
+   110	        else if (tMax.y < tMax.z)               { cell.y += stp.y; tMax.y += tDelta.y; }
+   111	        else                                     { cell.z += stp.z; tMax.z += tDelta.z; }
+   112	        if (tMax.y > 400.0) break;
+   113	    }
+   114	    return trans;
+   115	}
+   116	
+   117	// cosine-weighted hemisphere ray from surface point p with normal n.
+   118	vec3 bounce(vec3 p, vec3 n, float seed, out bool hit, out ivec3 hitCell) {
+   119	    hit = false;
+   120	    hitCell = ivec3(0);
+   121	    vec3 r = vec3(hash(p * 0.37 + seedOff(seed)),
+   122	                  hash(p * 0.11 + seedOff(seed + 17.0)),
+   123	                  hash(p * 0.73 + seedOff(seed + 43.0)));
+   124	    vec3 d = normalize(n + normalize(r * 2.0 - 1.0) * 0.95);
+   125	    if (dot(d, n) < 0.0) d = -d;
+   126	
+   127	    vec3 pos = p + d * 0.25;
+   128	    ivec3 cell = ivec3(floor(pos));
+   129	    ivec3 stp = ivec3(sign(d));
+   130	    vec3 tDelta = max(abs(1.0 / max(abs(d), vec3(1e-5))), vec3(1e-5));
+   131	    vec3 tMax;
+   132	    tMax.x = (d.x > 0.0 ? (float(cell.x + 1) - pos.x) : (pos.x - float(cell.x))) * tDelta.x;
+   133	    tMax.y = (d.y > 0.0 ? (float(cell.y + 1) - pos.y) : (pos.y - float(cell.y))) * tDelta.y;
+   134	    tMax.z = (d.z > 0.0 ? (float(cell.z + 1) - pos.z) : (pos.z - float(cell.z))) * tDelta.z;
+   135	
+   136	    ivec3 lastAir = cell;
+   137	    for (int i = 0; i < 48; i++) {
+   138	        ivec3 rel = cell - uRegionMin;
+   139	        if (rel.x < 0 || rel.z < 0 || rel.y < 0 || rel.x >= uRegionXZ || rel.z >= uRegionXZ || rel.y >= uRegionY) {
+   140	            hit = true;
+   141	            hitCell = lastAir;
+   142	            return vec3(-1.0); // marker: sky hit
+   143	        }
+   144	        int v = int(texelFetch(uVox, rel, 0).r);
+   145	        if (v == 1) {
+   146	            hit = true;
+   147	            hitCell = lastAir;
+   148	            return vec3(-2.0); // marker: block hit
+   149	        }
+   150	        if (v == 2 && i > 2) {
+   151	            hit = true;
+   152	            hitCell = cell;
+   153	            return vec3(-3.0); // leaves
+   154	        }
+   155	        lastAir = cell;
+   156	        if (tMax.x < tMax.y && tMax.x < tMax.z) { cell.x += stp.x; tMax.x += tDelta.x; }
+   157	        else if (tMax.y < tMax.z)               { cell.y += stp.y; tMax.y += tDelta.y; }
+   158	        else                                     { cell.z += stp.z; tMax.z += tDelta.z; }
+   159	    }
+   160	    hit = true;
+   161	    hitCell = lastAir;
+   162	    return vec3(-1.0);
+   163	}
+   164	
+   165	void main() {
+   166	    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+   167	    if (pix.x >= uDim.x || pix.y >= uDim.y) return;
+   168	    vec2 uv = (vec2(pix) + 0.5) / vec2(uDim);
+   169	
+   170	    ivec2 full = textureSize(uDepth, 0);
+   171	    ivec2 fpix = clamp(pix * 2, ivec2(0), full - 1);
+   172	    float depth = texelFetch(uDepth, fpix, 0).r;
+   173	    vec3 outColor = uSkyAmbient;
+   174	    float outShadow = 1.0;
+   175	    bool geometry = depth < 1.0;
+   176	
+   177	    if (geometry) {
+   178	        vec3 pos = worldAt(uv, depth);
+   179	        // world normal straight from the prepass g-buffer (stable + exact)
+   180	        vec3 n = texelFetch(uNormal, fpix, 0).rgb * 2.0 - 1.0;
+   181	        n = normalize(n);
+   182	        if (dot(n, pos - uCam) > 0.0) n = -n;
+   183	
+   184	        // sun shadow
+   185	        float sv = 1.0;
+   186	        if (uShadowOn > 0.5 && dot(u_sunDir, n) > 0.0) {
+   187	            float jit = hash(pos * 0.91 + seedOff(float(uFrame)));
+   188	            vec3 sdir = normalize(u_sunDir + (vec3(jit, hash(pos.zyx + seedOff(float(uFrame))), jit * 0.7) - 0.5) * 0.09);
+   189	            sv = sunVisibility(pos + n * 0.06, sdir);
+   190	        }
+   191	        outShadow = sv;
+   192	
+   193	        // one-bounce GI
+   194	        if (uGIOn > 0.5) {
+   195	            vec3 acc = vec3(0.0);
+   196	            int rays = uQuality > 1.5 ? 2 : 1;
+   197	            for (int i = 0; i < rays; i++) {
+   198	                bool hit;
+   199	                ivec3 hc;
+   200	                vec3 res = bounce(pos + n * 0.06, n, float(uFrame * 7 + i), hit, hc);
+   201	                if (!hit) { acc += uSkyAmbient; continue; }
+   202	                if (res.x > -1.5) { acc += uSkyAmbient; continue; } // left the region: sky
+   203	                uvec2 L = lightAt(hc);
+   204	                vec3 lc = uSkyAmbient * (float(L.r) / 15.0) + uWarmLight * (float(L.g) / 15.0) * 1.4;
+   205	                if (res.x > -2.5) { // solid block hit: bounce tinted by its surface color
+   206	                    acc += lc * 0.62 * clamp(colorAt(hc) + 0.25, vec3(0.25), vec3(1.0));
+   207	                } else {            // leaves: green-tinted translucency
+   208	                    acc += lc * 0.35 * clamp(colorAt(hc) + 0.3, vec3(0.3), vec3(1.0))
+   209	                         + vec3(0.02, 0.06, 0.02);
+   210	                }
+   211	            }
+   212	            outColor = acc / float(rays);
+   213	        } else {
+   214	            outColor = uSkyAmbient;
+   215	        }
+   216	    }
+   217	
+   218	    // ---------------- temporal history: reprojection + variance clamp ----------------
+   219	    vec4 raw = vec4(outColor, outShadow);
+   220	    vec4 now = raw;
+   221	    if (geometry) {
+   222	        vec3 pos = worldAt(uv, depth);
+   223	        vec4 pc = uPrevVP * vec4(pos, 1.0);
+   224	        if (pc.w > 1e-4) {
+   225	            vec2 prevUV = pc.xy / pc.w * 0.5 + 0.5;
+   226	            float expectedZ = pc.z / pc.w * 0.5 + 0.5;
+   227	            if (all(greaterThanEqual(prevUV, vec2(0.0))) && all(lessThanEqual(prevUV, vec2(1.0)))) {
+   228	                float prevD = texture(uPrevDepth, prevUV).r;
+   229	                // disocclusion: previous frame's depth disagrees with where this
+   230	                // surface was -> reject history, trust the fresh estimate
+   231	                float dz = abs(prevD - expectedZ);
+   232	                bool valid = dz < 0.0035 + expectedZ * 0.022;
+   233	                if (valid) {
+   234	                    vec4 hist = texture(uHistory, prevUV);
+   235	                    // 3x3 neighborhood variance clamp around the reprojected UV:
+   236	                    // bounds fireflies and stale ghosts while keeping accumulation
+   237	                    vec4 m0 = vec4(0.0), m1 = vec4(0.0);
+   238	                    for (int dy = -1; dy <= 1; dy++)
+   239	                        for (int dx = -1; dx <= 1; dx++) {
+   240	                            vec4 s = texture(uHistory, prevUV + vec2(dx, dy) / vec2(uDim));
+   241	                            m0 += s;
+   242	                            m1 += s * s;
+   243	                        }
+   244	                    vec4 mean = m0 / 9.0;
+   245	                    vec4 var = max(m1 / 9.0 - mean * mean, vec4(0.0));
+   246	                    vec4 stdDev = sqrt(var);
+   247	                    // tight clamp in stable areas, permissive where variance is high
+   248	                    vec4 lo = mean - stdDev * 1.6 - vec4(0.012);
+   249	                    vec4 hi = mean + stdDev * 1.6 + vec4(0.012);
+   250	                    hist = clamp(hist, lo, hi);
+   251	                    now = mix(hist, raw, uBlend);
+   252	                }
+   253	            }
+   254	        }
+   255	    } else {
+   256	        // sky pixels: constant ambient + full sun visibility, still blend to stay calm
+   257	        vec4 hist = texture(uHistory, uv);
+   258	        now = (hist.a <= 0.0 && dot(hist.rgb, vec3(1.0)) <= 0.0) ? raw : mix(hist, raw, uBlend);
+   259	    }
+   260	
+   261	    // clamp against fireflies
+   262	    now = vec4(clamp(now.rgb, vec3(0.0), vec3(24.0)), now.a);
+   263	    imageStore(uOut, pix, now);
+   264	}
+================ rt_denoise.comp ================
+     1	#version 450 core
+     2	// STRATA Phase 1A: lightweight edge-stopping spatial denoiser for the RT output.
+     3	//
+     4	// Two iterations of an À-Trous wavelet filter (5x5 B3-spline kernel [1 4 6 4 1]/16
+     5	// per axis, step size 1 then 2). Edge stopping uses the depth + normal g-buffer so
+     6	// the filter smooths 1-ray-per-pixel GI noise WITHOUT smearing light across block
+     7	// edges or geometry discontinuities. Runs at half resolution right after rt.comp.
+     8	layout(local_size_x = 8, local_size_y = 8) in;
+     9	layout(rgba16f, binding = 0) writeonly uniform image2D uOut;
+    10	
+    11	uniform sampler2D uIn;       // previous iteration (iteration 0 = raw rt.comp output)
+    12	uniform sampler2D uNormal;   // full-res world normals ((n*0.5+0.5) rgb)
+    13	uniform sampler2D uDepth;    // full-res scene depth
+    14	uniform ivec2 uDim;          // rt (half-res) dimensions
+    15	uniform int uStep;           // à-trous step: 1 then 2
+    16	uniform float uSigmaZ;       // depth sigma (feedback-boosted in iteration 0)
+    17	uniform float uSigmaN;       // normal power
+    18	
+    19	// B3-spline à-trous kernel weights
+    20	float kernelWeights[3] = float[](3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0);
+    21	
+    22	void main() {
+    23	    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+    24	    if (pix.x >= uDim.x || pix.y >= uDim.y) return;
+    25	    vec2 uv = (vec2(pix) + 0.5) / vec2(uDim);
+    26	
+    27	    ivec2 full = textureSize(uDepth, 0);
+    28	    ivec2 fpix = clamp(pix * 2, ivec2(0), full - 1);
+    29	    float depthC = texelFetch(uDepth, fpix, 0).r;
+    30	    vec3 normalC = normalize(texelFetch(uNormal, fpix, 0).rgb * 2.0 - 1.0);
+    31	    vec4 center = texture(uIn, uv);
+    32	
+    33	    // sky pixels pass through untouched
+    34	    if (depthC >= 1.0) {
+    35	        imageStore(uOut, pix, center);
+    36	        return;
+    37	    }
+    38	
+    39	    // local color variance of the 3x3 neighborhood -> color sigma for edge stopping
+    40	    vec3 m0 = vec3(0.0), m1 = vec3(0.0);
+    41	    for (int dy = -1; dy <= 1; dy++)
+    42	        for (int dx = -1; dx <= 1; dx++) {
+    43	            vec3 s = texture(uIn, uv + vec2(dx, dy) / vec2(uDim)).rgb;
+    44	            m0 += s;
+    45	            m1 += s * s;
+    46	        }
+    47	    m0 /= 9.0;
+    48	    m1 /= 9.0;
+    49	    vec3 var = max(m1 - m0 * m0, vec3(0.0));
+    50	    float sigmaL = max(max(var.r, var.g), var.b);
+    51	    sigmaL = sqrt(sigmaL) * 2.6 + 0.012;   // generous: GI rays are 1-sample estimates
+    52	
+    53	    float wz = 1.0 / (uSigmaZ + abs(depthC) * 0.02);
+    54	    vec4 sum = center * (6.0 / 16.0);
+    55	    float wsum = 6.0 / 16.0;
+    56	
+    57	    for (int dy = -2; dy <= 2; dy++)
+    58	        for (int dx = -2; dx <= 2; dx++) {
+    59	            if (dx == 0 && dy == 0) continue;
+    60	            ivec2 q = pix + ivec2(dx, dy) * uStep;
+    61	            if (q.x < 0 || q.y < 0 || q.x >= uDim.x || q.y >= uDim.y) continue;
+    62	            vec2 qUV = (vec2(q) + 0.5) / vec2(uDim);
+    63	            ivec2 qFull = clamp(q * 2, ivec2(0), full - 1);
+    64	            float depthP = texelFetch(uDepth, qFull, 0).r;
+    65	            // geometry discontinuity: step across an edge is rejected outright
+    66	            if (depthP >= 1.0) continue;
+    67	            float dz = abs(depthC - depthP) / (uSigmaZ * float(uStep) + 1e-5);
+    68	            float wDepth = exp(-dz * dz);
+    69	            vec3 normalP = normalize(texelFetch(uNormal, qFull, 0).rgb * 2.0 - 1.0);
+    70	            float wNormal = pow(max(dot(normalC, normalP), 0.0), uSigmaN);
+    71	            vec4 c = texture(uIn, qUV);
+    72	            float lumaDiff = length(c.rgb - center.rgb);
+    73	            float wColor = exp(-lumaDiff * lumaDiff / (sigmaL * sigmaL + 1e-6));
+    74	            float wk = kernelWeights[abs(dx)] * kernelWeights[abs(dy)];
+    75	            float w = wk * wDepth * wNormal * wColor;
+    76	            sum += c * w;
+    77	            wsum += w;
+    78	        }
+    79	
+    80	    imageStore(uOut, pix, sum / max(wsum, 1e-5));
+    81	}
+================ Renderer.java (lighting / RT / post / FBOs) ================
+   470	        glBindTexture(GL_TEXTURE_3D, litTex);
+   471	        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, REGION_XZ, REGION_Y, REGION_XZ, GL_RG_INTEGER, GL_UNSIGNED_BYTE, litData);
+   472	        colData.clear();
+   473	        glBindTexture(GL_TEXTURE_3D, colTex);
+   474	        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, REGION_XZ, REGION_Y, REGION_XZ, GL_RGBA, GL_UNSIGNED_BYTE, colData);
+   475	        glBindTexture(GL_TEXTURE_3D, 0);
+   476	    }
+   477	
+   478	    // ------------------------------------------------------------------ sky/lighting state
+   479	
+   480	    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+   481	
+   482	    private void computeSky(double dayTime, boolean under, int underType) {
+   483	        timeOfDay = (float) dayTime;
+   484	        // dayTime: 0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight
+   485	        double ang = dayTime * Math.PI * 2.0;
+   486	        double elev = Math.sin(ang);          // 0.25 (noon) -> +1 zenith
+   487	        float sy = (float) elev;
+   488	        float sx = (float) Math.cos(ang);
+   489	        sunDir.set(sx * 0.7f, sy, 0.35f);
+   490	        sunDir.normalize();
+   491	        boolean night = sy < -0.06;
+   492	        if (night) sunDir.set(-sunDir.x, -sunDir.y, -sunDir.z);
+   493	
+   494	        float day = Math.clamp((sy + 0.18f) / 0.36f, 0.0f, 1.0f);
+   495	        float dusk = Math.clamp(1.0f - Math.abs(sy) / 0.22f, 0.0f, 1.0f);
+   496	        // Round 4 calibrated LINEAR pipeline (albedo atlas is GL_SRGB8_ALPHA8:
+   497	        // texels decode to linear, so light values below are true linear):
+   498	        // noon sun ~2.5 -> lit grass albedo (~0.13 linear) lands ~0.30 linear
+   499	        // -> ~0.58 display through PBR Neutral: textured daylight, no whiteout.
+   500	        sunColor.set(
+   501	                lerp(0.045f, 2.60f, day) + dusk * 0.55f,
+   502	                lerp(0.055f, 2.40f, day) + dusk * 0.20f,
+   503	                lerp(0.085f, 1.98f, day) - dusk * 0.10f);
+   504	        skyAmbient.set(
+   505	                lerp(0.024f, 0.60f, day) + dusk * 0.05f,
+   506	                lerp(0.030f, 0.66f, day) + dusk * 0.02f,
+   507	                lerp(0.055f, 0.80f, day) - dusk * 0.01f);
+   508	        fogColor.set(
+   509	                lerp(0.010f, 0.38f, day) + dusk * 0.12f,
+   510	                lerp(0.016f, 0.52f, day) + dusk * 0.03f,
+   511	                lerp(0.035f, 0.76f, day) - dusk * 0.06f);
+   512	        // eye-adaptation day curve: night ~2.4x (pupils open), noon 1.0x
+   513	        exposureCurve = lerp(2.4f, 1.0f, day);
+   514	        if (under && underType == 1) {
+   515	            fogColor.set(0.035f, 0.13f, 0.18f);
+   516	        } else if (under && underType == 2) {
+   517	            fogColor.set(0.42f, 0.1f, 0.02f);
+   518	        }
+   519	    }
+   520	
+   521	    // ------------------------------------------------------------------ frustum
+   522	
+   523	    private void updateFrustum(Matrix4f m) {
+   524	        FloatBuffer fb = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   525	        m.get(fb); // JOML fills indices 0..15 via absolute puts; do NOT flip (position stays 0)
+   526	        float[] e = new float[16];
+   527	        for (int i = 0; i < 16; i++) e[i] = fb.get(i);
+   528	        // rows: r0=(e0,e4,e8,e12) etc (column-major -> transpose)
+   529	        float[][] rows = new float[4][4];
+   530	        for (int r = 0; r < 4; r++)
+   531	            for (int c = 0; c < 4; c++) rows[r][c] = e[c * 4 + r];
+   532	        int[][] planes = {{0, 1}, {0, -1}, {1, 1}, {1, -1}, {2, 1}, {2, -1}};
+   533	        for (int i = 0; i < 6; i++) {
+   534	            int r = planes[i][0], s = planes[i][1];
+   535	            frustum[i][0] = rows[3][0] + s * rows[r][0];
+   536	            frustum[i][1] = rows[3][1] + s * rows[r][1];
+   537	            frustum[i][2] = rows[3][2] + s * rows[r][2];
+   538	            frustum[i][3] = rows[3][3] + s * rows[r][3];
+   539	            float len = (float) Math.sqrt(frustum[i][0] * frustum[i][0] + frustum[i][1] * frustum[i][1] + frustum[i][2] * frustum[i][2]);
+   540	            if (len > 1e-6) { frustum[i][0] /= len; frustum[i][1] /= len; frustum[i][2] /= len; frustum[i][3] /= len; }
+   541	        }
+   542	    }
+   543	
+   544	    private boolean chunkVisible(Mesh m) {
+   545	        for (int i = 0; i < 6; i++) {
+   546	            float[] pl = frustum[i];
+   547	            float px = pl[0] > 0 ? m.maxX : m.minX;
+   548	            float py = pl[1] > 0 ? m.maxY : m.minY;
+   549	            float pz = pl[2] > 0 ? m.maxZ : m.minZ;
+   550	            if (pl[0] * px + pl[1] * py + pl[2] * pz + pl[3] < 0) return false;
+   551	        }
+   552	        return true;
+   553	    }
+   554	
+   555	    // ------------------------------------------------------------------ render
+   556	
+   557	    /** Phase 4 eye-adaptation multiplier (night 2.4x -> noon 1.0x). */
+   558	    private float exposureCurve = 1.0f;
+   559	
+   560	    // lightweight frame profiler (prints a few lines then stops - safe to keep)
+   561	    private long profT0, profSky, profTerrain, profWater, profPost, profFrameMark;
+   562	
+   563	    public void render(World world, Player player, float alpha, double dayTime,
+   564	                       int width, int height, Raycast.Hit hit, int rd, int heldId, boolean hudVisible,
+   565	                       MobRenderer mobRenderer, List<Mob> mobs, bf.game.CombatFx fx,
+   730	        if (camMove > 0.01) blend = 0.35f;   // reprojection keeps history valid while moving
+   731	        // skip the expensive dispatch when camera, scene and sun are basically static:
+   732	        // reuse the accumulated history texture instead (refresh at least every 20 frames).
+   733	        boolean rtStatic = camMove <= 0.002
+   734	                && Math.abs(viewYaw - lastRtYaw) < 1e-3 && Math.abs(viewPitch - lastRtPitch) < 1e-3
+   735	                && !regionTouched && frame - lastRtFrame < 20;
+   736	        regionTouched = false;
+   737	        int accumNew = useRtA ? rtTexA : rtTexB;
+   738	        if (rtOn && !rtStatic) {
+   739	            lastRtFrame = (int) frame; lastRtYaw = viewYaw; lastRtPitch = viewPitch;
+   740	            glDisable(GL_DEPTH_TEST);
+   741	            int src = useRtA ? rtTexA : rtTexB;
+   742	            int dst = useRtA ? rtTexB : rtTexA;
+   743	            rtShader.bind();
+   744	            glBindImageTexture(0, dst, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
+   745	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneDepth);
+   746	            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, src);
+   747	            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_3D, voxTex);
+   748	            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_3D, litTex);
+   749	            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_3D, colTex);
+   750	            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, sceneNormal);
+   751	            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, prevDepthTex);
+   752	            rtShader.set("uDepth", 0);
+   753	            rtShader.set("uHistory", 1);
+   754	            rtShader.set("uVox", 2);
+   755	            rtShader.set("uLit", 3);
+   756	            rtShader.set("uCol", 5);
+   757	            rtShader.set("uNormal", 6);
+   758	            rtShader.set("uPrevDepth", 7);
+   759	            rtShader.set("uRegionMin", regionMinX, 0, regionMinZ);
+   760	            rtShader.set("uRegionXZ", REGION_XZ);
+   761	            rtShader.set("uRegionY", REGION_Y);
+   762	            rtShader.set("uInvVP", invVp);
+   763	            rtShader.set("uPrevVP", prevVp);
+   764	            rtShader.set("uCam", (float) cx, (float) cy, (float) cz);
+   765	            rtShader.set("uSunColor", sunColor);
+   766	            rtShader.set("uSkyAmbient", skyAmbient);
+   767	            rtShader.set("uFogColor", fogColor);
+   768	            rtShader.set("uWarmLight", warmLight);
+   769	            rtShader.set("uDim", rtW, rtH);
+   770	            rtShader.set("uFrame", (int) (frame % 65536));
+   771	            rtShader.set("uShadowOn", rtx.shadows ? 1f : 0f);
+   772	            rtShader.set("uGIOn", rtx.gi > 0 ? 1f : 0f);
+   773	            rtShader.set("uBlend", blend);
+   774	            rtShader.set("uQuality", (float) rtx.gi);
+   775	            glDispatchCompute((rtW + 7) / 8, (rtH + 7) / 8, 1);
+   776	            glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+   777	            useRtA = !useRtA;
+   778	            accumNew = dst;
+   779	        }
+   780	
+   781	        // ============ (3) A-TROUS SPATIAL DENOISER (half res, 2 iterations) ============
+   782	        int rtFinal = accumNew;        if (rtOn && rtx.denoise && !rtStatic) {
+   783	            glDisable(GL_DEPTH_TEST);
+   784	            denoiseShader.bind();
+   785	            int[] step = {1, 2};
+   786	            int srcTex = accumNew;
+   787	            for (int it = 0; it < 2; it++) {
+   788	                int dstTex = it == 0 ? denoiseTexA : denoiseTexB;
+   789	                glBindImageTexture(0, dstTex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
+   790	                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, srcTex);
+   791	                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sceneNormal);
+   792	                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, sceneDepth);
+   793	                denoiseShader.set("uIn", 0);
+   794	                denoiseShader.set("uNormal", 1);
+   795	                denoiseShader.set("uDepth", 2);
+   796	                denoiseShader.set("uDim", rtW, rtH);
+   797	                denoiseShader.set("uStep", step[it]);
+   798	                denoiseShader.set("uSigmaZ", it == 0 ? 0.006f : 0.012f);
+   799	                denoiseShader.set("uSigmaN", 32.0f);
+   800	                glDispatchCompute((rtW + 7) / 8, (rtH + 7) / 8, 1);
+   801	                glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+   802	                srcTex = dstTex;
+   803	            }
+   804	            rtFinal = denoiseTexB;
+   805	        } else if (rtOn && rtx.denoise && rtStatic) {
+   806	            rtFinal = denoiseTexB;   // reuse the last denoised frame while static
+   807	        }
+   808	
+   809	        // ============ (4) SCENE SHADING PASS (render res) ============
+   810	        profFrameMark = System.nanoTime(); profSky = profFrameMark - profT0;
+   811	        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+   812	        glViewport(0, 0, sceneW, sceneH);
+   813	        glClearColor(fogColor.x, fogColor.y, fogColor.z, 1);
+   814	        if (rtOn) {
+   815	            // depth comes from the prepass (current frame, exact); keep it
+  1025	            handRenderer.renderHand(world, player, heldId);
+  1026	            glDisable(GL_BLEND);
+  1027	            if (cullEnabled) glEnable(GL_CULL_FACE);
+  1028	        }
+  1029	
+  1030	        // ============ (5) BLOOM -> EASU UPSCALE -> ACES POST -> RCAS ============
+  1031	        profWater = System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
+  1032	        if (rtx.bloom) doBloom();
+  1033	        glDisable(GL_DEPTH_TEST);
+  1034	        glDisable(GL_BLEND);
+  1035	        boolean upscale = sceneW < fboW || sceneH < fboH;
+  1036	        int postInput = sceneColor;
+  1037	        if (upscale) {
+  1038	            // FSR1 EASU: render res -> native window res
+  1039	            glBindFramebuffer(GL_FRAMEBUFFER, upFbo);
+  1040	            glViewport(0, 0, fboW, fboH);
+  1041	            easuShader.bind();
+  1042	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneColor);
+  1043	            easuShader.set("uTex", 0);
+  1044	            easuShader.set("uSrcSize", (float) sceneW, (float) sceneH);
+  1045	            easuShader.set("uDstSize", (float) fboW, (float) fboH);
+  1046	            glBindVertexArray(fsVao);
+  1047	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1048	            postInput = upColor;
+  1049	        }
+  1050	        if (rtx.sharpen) {
+  1051	            // ACES post at native res into an intermediate, then RCAS to the screen
+  1052	            glBindFramebuffer(GL_FRAMEBUFFER, postFbo);
+  1053	            glViewport(0, 0, fboW, fboH);
+  1054	            postShader.bind();
+  1055	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, postInput);
+  1056	            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, rtx.bloom ? bloomTexA : blackTex());
+  1057	            postShader.set("uScene", 0);
+  1058	            postShader.set("uBloom", 1);
+  1059	            postShader.set("uExposure", rtx.exposure * exposureCurve);
+  1060	            postShader.set("uToneMode", toneMode);
+  1061	            postShader.set("uUnder", underType);
+  1062	            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+  1063	            postShader.set("uVignette", rtx.vignette ? 1.0f : 0.0f);
+  1064	            setPostFxUniforms(fx, player);
+  1065	            glBindVertexArray(fsVao);
+  1066	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1067	            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  1068	            glViewport(0, 0, fboW, fboH);
+  1069	            rcasShader.bind();
+  1070	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, postColor);
+  1071	            rcasShader.set("uTex", 0);
+  1072	            rcasShader.set("uSharpness", 0.35f);
+  1073	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1074	        } else {
+  1075	            // no sharpening: post writes straight to the default framebuffer
+  1076	            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  1077	            glViewport(0, 0, fboW, fboH);
+  1078	            postShader.bind();
+  1079	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, postInput);
+  1080	            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, rtx.bloom ? bloomTexA : blackTex());
+  1081	            postShader.set("uScene", 0);
+  1082	            postShader.set("uBloom", 1);
+  1083	            postShader.set("uExposure", rtx.exposure * exposureCurve);
+  1084	            postShader.set("uToneMode", toneMode);
+  1085	            postShader.set("uUnder", underType);
+  1086	            postShader.set("uBloomAmt", rtx.bloom ? 0.22f : 0.0f);
+  1087	            postShader.set("uVignette", rtx.vignette ? 1.0f : 0.0f);
+  1088	            setPostFxUniforms(fx, player);
+  1089	            glBindVertexArray(fsVao);
+  1090	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1091	        }
+  1092	        glEnable(GL_DEPTH_TEST);
+  1093	        // remember this frame's matrices for next frame's RT reprojection
+  1094	        prevVp.set(vp);
+  1095	        profPost = System.nanoTime() - profFrameMark;
+  1096	        if (frame == 120) System.out.println(String.format(
+  1097	                "[prof] ms sky=%.0f terrain=%.0f water=%.0f post=%.0f total=%.0f (scene %dx%d scale=%d%% rt %dx%d)",
+  1098	                profSky / 1e6, profTerrain / 1e6, profWater / 1e6, profPost / 1e6,
+  1099	                (System.nanoTime() - profT0) / 1e6, sceneW, sceneH, effectiveScale(), rtW, rtH));
+  1100	    }
+  1260	        fb.flip();
+  1261	        glDisable(GL_CULL_FACE);
+  1262	        drawDynamicChunkMesh(fb, verts);
+  1263	        if (cullEnabled) glEnable(GL_CULL_FACE);
+  1264	    }
+  1265	
+  1266	    private void doBloom() {
+  1267	        // bright pass at half of the render resolution
+  1268	        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
+  1269	        glViewport(0, 0, bloomW, bloomH);
+  1270	        glDisable(GL_DEPTH_TEST);
+  1271	        brightShader.bind();
+  1272	        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneColor);
+  1273	        brightShader.set("uScene", 0);
+  1274	        brightShader.set("uThreshold", 1.35f);
+  1275	        glBindVertexArray(fsVao);
+  1276	        glDrawArrays(GL_TRIANGLES, 0, 3);
+  1277	        // blur H+V twice
+  1278	        blurShader.bind();
+  1279	        for (int i = 0; i < 2; i++) {
+  1280	            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboB);
+  1281	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexA);
+  1282	            blurShader.set("uTex", 0);
+  1283	            blurShader.set("uDir", 1.0f / bloomW, 0.0f);
+  1284	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1285	            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
+  1286	            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexB);
+  1287	            blurShader.set("uTex", 0);
+  1288	            blurShader.set("uDir", 0.0f, 1.0f / bloomH);
+  1289	            glDrawArrays(GL_TRIANGLES, 0, 3);
+  1290	        }
+  1291	    }
+  1292	
+  1293	    private void drawSelection(Raycast.Hit hit) {
+  1294	        float e = 0.003f;
+  1295	        float x1 = hit.x() - e, y1 = hit.y() - e, z1 = hit.z() - e;
+  1296	        float x2 = hit.x() + 1 + e, y2 = hit.y() + 1 + e, z2 = hit.z() + 1 + e;
+  1297	        float[][] edges = {
+  1298	                {x1, y1, z1, x2, y1, z1}, {x2, y1, z1, x2, y1, z2}, {x2, y1, z2, x1, y1, z2}, {x1, y1, z2, x1, y1, z1},
+  1299	                {x1, y2, z1, x2, y2, z1}, {x2, y2, z1, x2, y2, z2}, {x2, y2, z2, x1, y2, z2}, {x1, y2, z2, x1, y2, z1},
+  1300	                {x1, y1, z1, x1, y2, z1}, {x2, y1, z1, x2, y2, z1}, {x2, y1, z2, x2, y2, z2}, {x1, y1, z2, x1, y2, z2}};
+  1301	        FloatBuffer fb = ByteBuffer.allocateDirect(edges.length * 2 * VertexFormat.LINE_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+  1302	        for (float[] ed : edges) {
+  1303	            fb.put(ed[0]).put(ed[1]).put(ed[2]).put(0f).put(0f).put(0f).put(1f);
+  1304	            fb.put(ed[3]).put(ed[4]).put(ed[5]).put(0f).put(0f).put(0f).put(1f);
+  1305	        }
+  1306	        fb.flip();
+  1307	        lineShader.bind();
+  1308	        lineShader.set("uVP", vp);
+  1309	        int vao = selVao(), vbo = selVbo();
+  1310	        glBindVertexArray(vao);
+  1311	        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  1312	        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
+  1313	        glEnable(GL_BLEND);
+  1314	        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  1315	        // core/forward-compat profiles only allow width 1.0 (anything else raises
+  1316	        // GL_INVALID_VALUE every frame); the outline stays visible via alpha
+  1317	        glDrawArrays(GL_LINES, 0, edges.length * 2);
+  1318	        glDisable(GL_BLEND);
+  1319	        glBindBuffer(GL_ARRAY_BUFFER, 0);
+  1320	        glBindVertexArray(0);
+  1321	    }
+  1322	
+  1323	    private int selVao, selVbo;
+  1324	
+  1325	    /** Staged crack overlay over the block being mined (drives the "breaking
+  1326	     *  animation": the block visibly cracks stage by stage as you hold LMB). */
+  1327	    private void drawBreakOverlay(Player player) {
+  1328	        if (!player.breaking || player.breakProgress <= 0.0) return;
+  1329	        int stage = (int) Math.clamp(player.breakProgress * bf.game.BlockRegistry.CRACK_STAGES,
+  1330	                0, bf.game.BlockRegistry.CRACK_STAGES - 1);
+  1331	        if (crackVao[stage] == 0) return;
+  1332	        chunkShader.set("uOffset", player.breakX, player.breakY, player.breakZ);
+  1333	        glDisable(GL_CULL_FACE);
+  1334	        glEnable(GL_BLEND);
+  1335	        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  1336	        glDepthMask(false);
+  1337	        glBindVertexArray(crackVao[stage]);
+  1338	        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, crackIbo[stage]);
+  1339	        glDrawElements(GL_TRIANGLES, crackIndexCount, GL_UNSIGNED_INT, 0);
+  1340	        glBindVertexArray(0);
+  1341	        glDepthMask(true);
+  1342	        glDisable(GL_BLEND);
+  1343	        if (cullEnabled) glEnable(GL_CULL_FACE);
+  1344	        chunkShader.set("uOffset", 0f, 0f, 0f);
+  1345	    }
+  1346	    private int selVao() {
+  1347	        if (selVao == 0) {
+  1348	            selVao = glGenVertexArrays();
+  1349	            selVbo = glGenBuffers();
+  1350	            glBindVertexArray(selVao);
+  1351	            glBindBuffer(GL_ARRAY_BUFFER, selVbo);
+  1352	            VertexFormat.applyLineLayout();
+  1353	            glBindBuffer(GL_ARRAY_BUFFER, 0);
+  1354	            glBindVertexArray(0);
+  1355	        }
+  1356	        return selVao;
+  1357	    }
+  1358	    private int selVbo() { selVao(); return selVbo; }
+  1359	
+  1360	    // ------------------------------------------------------------------ FBOs
+  1361	
+  1362	    private void resize(int w, int h) {
+  1363	        if (w == fboW && h == fboH) return;
+  1364	        fboW = w; fboH = h;
+  1365	        // internal render scale (FSR1 EASU upscales back to native below);
+  1366	        // software renderers are pinned to 50% for playability
+  1367	        int scalePct = effectiveScale();
+  1368	        sceneW = Math.max(1, Math.round(w * scalePct / 100.0f));
+  1369	        sceneH = Math.max(1, Math.round(h * scalePct / 100.0f));
+  1370	        int rtDiv = softwareGL ? 4 : 2;
+  1371	        rtW = Math.max(1, sceneW / rtDiv);
+  1372	        rtH = Math.max(1, sceneH / rtDiv);
+  1373	        bloomW = Math.max(1, sceneW / 2);
+  1374	        bloomH = Math.max(1, sceneH / 2);
+  1375	        if (sceneFbo == 0) {
+  1376	            sceneFbo = glGenFramebuffers();
+  1377	            gbufferFbo = glGenFramebuffers();
+  1378	            prevDepthFbo = glGenFramebuffers();
+  1379	            rtFboA = glGenFramebuffers(); rtFboB = glGenFramebuffers();
+  1380	            bloomFboA = glGenFramebuffers(); bloomFboB = glGenFramebuffers();
+  1381	            copyFbo = glGenFramebuffers();
+  1382	            upFbo = glGenFramebuffers();
+  1383	            postFbo = glGenFramebuffers();
+  1384	        }
+  1385	        for (int tex : new int[]{sceneColor, sceneDepth, sceneNormal, prevDepthTex, copyColor, copyDepth,
+  1386	                rtTexA, rtTexB, denoiseTexA, denoiseTexB, bloomTexA, bloomTexB, upColor, postColor})
+  1387	            if (tex != 0) glDeleteTextures(tex);
+  1388	
+  1389	        sceneColor = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1390	        sceneDepth = newTexDepth(sceneW, sceneH);
+  1391	        sceneNormal = newTex(sceneW, sceneH, GL_RGB16F, GL_RGB, GL_HALF_FLOAT, GL_NEAREST);
+  1392	        prevDepthTex = newTexDepth(sceneW, sceneH);
+  1393	        copyColor = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1394	        copyDepth = newTexDepth(sceneW, sceneH);
+  1395	        rtTexA = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1396	        rtTexB = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1397	        denoiseTexA = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1398	        denoiseTexB = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1399	        bloomTexA = newTex(bloomW, bloomH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1400	        bloomTexB = newTex(bloomW, bloomH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1401	        upColor = newTex(fboW, fboH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+  1402	        postColor = newTex(fboW, fboH, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, GL_LINEAR);
+  1403	
+  1404	        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+  1405	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneColor, 0);
+  1406	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+  1407	        // g-buffer shares the scene depth: prepass writes it, rt.comp reads it,
+  1408	        // the scene pass re-draws against it with depthFunc GL_EQUAL
+  1409	        glBindFramebuffer(GL_FRAMEBUFFER, gbufferFbo);
+  1410	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneNormal, 0);
+  1411	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+  1412	        glBindFramebuffer(GL_FRAMEBUFFER, prevDepthFbo);
+  1413	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, prevDepthTex, 0);
+  1414	        glBindFramebuffer(GL_FRAMEBUFFER, copyFbo);
+  1415	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, copyColor, 0);
+  1416	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, copyDepth, 0);
+  1417	        glBindFramebuffer(GL_FRAMEBUFFER, rtFboA);
+  1418	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rtTexA, 0);
+  1419	        glBindFramebuffer(GL_FRAMEBUFFER, rtFboB);
+  1420	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rtTexB, 0);
+  1421	        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
+  1422	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexA, 0);
+  1423	        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboB);
+  1424	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexB, 0);
+  1425	        glBindFramebuffer(GL_FRAMEBUFFER, upFbo);
+  1426	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, upColor, 0);
+  1427	        glBindFramebuffer(GL_FRAMEBUFFER, postFbo);
+  1428	        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postColor, 0);
+  1429	        // clear RT history + prev depth (depth clear default is 1.0 = open sky)
+  1430	        for (int f : new int[]{rtFboA, rtFboB}) {
+  1431	            glBindFramebuffer(GL_FRAMEBUFFER, f);
+  1432	            glClearColor(0, 0, 0, 0);
+  1433	            glClear(GL_COLOR_BUFFER_BIT);
+  1434	        }
+  1435	        glBindFramebuffer(GL_FRAMEBUFFER, prevDepthFbo);
+  1436	        glClear(GL_DEPTH_BUFFER_BIT);
+  1437	        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  1438	        // post VAO reuses fsVao
+  1439	        postVao = fsVao;
+  1440	    }
+  1441	
+  1442	    private int newTex(int w, int h, int internal, int format, int type, int filter) {
+  1443	        int t = glGenTextures();
+  1444	        glBindTexture(GL_TEXTURE_2D, t);
+  1445	        glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, type, (ByteBuffer) null);
+  1446	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+  1447	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+  1448	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  1449	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  1450	        return t;
+  1451	    }
+  1452	
+  1453	    private int newTexDepth(int w, int h) {
+  1454	        int t = glGenTextures();
+  1455	        glBindTexture(GL_TEXTURE_2D, t);
+  1456	        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer) null);
+  1457	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  1458	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  1459	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  1460	        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+================ Atlas.java (texture upload / filtering) ================
+750-            int c = albedo[off + i];
+751-            if ((c >>> 24) == 0) continue;
+752-            r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255; n++;
+753-        }
+754-        if (n == 0) { avg[layer] = 0xFF888888; return; }
+755-        avg[layer] = 0xFF000000 | (((int) (r / n)) << 16) | (((int) (g / n)) << 8) | (int) (b / n);
+756-        layerOwner = d.id;
+757-    }
+758-
+759-    /** Uploads to GPU (call with GL context current). The ALBEDO atlas is an
+760:     *  sRGB texture (GL_SRGB8_ALPHA8): GL decodes sampled texels to linear, so
+761-     *  the lighting math runs in the same space the post pass gamma-encodes
+762-     *  back from. The material atlas (normals/roughness) stays linear RGBA8.
+763:     *  Mipmapped: NEAREST mag keeps texels crisp up close, mipmap-linear min
+764-     *  filters away the distant shimmering; anisotropy keeps grazing floors
+765-     *  sharp. All data is painted in code - mip generation is a GL op, no
+766-     *  external images involved. */
+767:    public void upload() {
+768-        albedoTex = glGenTextures();
+769-        glBindTexture(GL_TEXTURE_2D_ARRAY, albedoTex);
+770:        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_SRGB8_ALPHA8, TILE, TILE, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+771-        for (int l = 0; l < layers; l++) {
+772-            ByteBuffer buf = ByteBuffer.allocateDirect(TILE * TILE * 4).order(ByteOrder.nativeOrder());
+773-            int off = l * TILE * TILE;
+774-            for (int i = 0; i < TILE * TILE; i++) {
+775-                int c = albedo[off + i];
+776-                buf.put((byte) ((c >> 16) & 255)).put((byte) ((c >> 8) & 255)).put((byte) (c & 255)).put((byte) ((c >>> 24) & 255));
+777-            }
+778-            buf.flip();
+779-            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+780-        }
+781:        applyMipmapSampling();
+782-
+783-        matTex = glGenTextures();
+784-        glBindTexture(GL_TEXTURE_2D_ARRAY, matTex);
+785:        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, TILE, TILE, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+786-        for (int l = 0; l < layers; l++) {
+787-            ByteBuffer buf = ByteBuffer.allocateDirect(TILE * TILE * 4).order(ByteOrder.nativeOrder());
+788-            int off = l * TILE * TILE;
+789-            for (int i = 0; i < TILE * TILE; i++) {
+790-                int c = mat[off + i];
+791-                buf.put((byte) (c & 255)).put((byte) ((c >> 8) & 255)).put((byte) ((c >> 16) & 255)).put((byte) ((c >>> 24) & 255));
+792-            }
+793-            buf.flip();
+794-            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+795-        }
+796:        applyMipmapSampling();
+797-        glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+798-    }
+799-
+800:    /** Mipmap + anisotropic filter setup shared by the albedo and material atlases.
+801-     *  Must be called with the target atlas bound to GL_TEXTURE_2D_ARRAY. */
+802:    private void applyMipmapSampling() {
+803:        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+804-        // NEAREST mag = crisp pixel-art texels up close; mipmap-linear min = stable distance detail
+805:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+806:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+807:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+808:        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+809-        // EXT_texture_filter_anisotropic: query the capability flag instead of
+810-        // probing the enum (probing an unsupported pname raises GL_INVALID_ENUM)
+811-        try {
+812-            if (org.lwjgl.opengl.GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+813-                float[] max = new float[1];
+814-                glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, max);
+815:                if (max[0] >= 2.0f) glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, Math.min(8.0f, max[0]));
+816-            }
+817-        } catch (Throwable ignored) {
+818:            // capability probe unavailable in this driver build: plain trilinear is fine
+819-        }
+820-    }
+821-
+822-    // ------------------------------------------------------------------ Phase 4 audits
+823-
+824-    /** True when every layer owned by an OPAQUE block has full alpha coverage
+825-     *  (no see-through texels). Used by HeadlessTest - Issue B regression lock. */
+826-    public boolean auditOpaqueAlpha() {
+827-        for (BlockRegistry.Def d : BlockRegistry.get().all()) {
+828-            if (!d.opaque() || d.id == 0) continue;
