@@ -81,6 +81,7 @@ public final class SaveManager {
             }
             s.migrateToV3();
             s.migrateToV4();
+            s.migrateToV5();
             System.out.println("[save] database ready: " + s.dbPath.toAbsolutePath());
         } catch (Exception e) {
             s.disabled = true;
@@ -121,6 +122,22 @@ public final class SaveManager {
                     + " PRIMARY KEY(seed, x, y, z))");
         } catch (Exception e) {
             System.err.println("[save] v4 migration warning (continuing): " + e);
+        }
+    }
+
+    /** Phase 9 migration: -> v5. Additive `shapes` BLOB column on chunks
+     *  (non-cube shape/orientation sidecar). CREATE/ALTER IF NOT EXISTS style -
+     *  existing rows read back as shapeless (full cubes), loss-free. */
+    private void migrateToV5() {
+        try (Statement st = db.createStatement()) {
+            java.util.Set<String> cols = new java.util.HashSet<>();
+            try (ResultSet rs = st.executeQuery("PRAGMA table_info(chunks)")) {
+                while (rs.next()) cols.add(rs.getString(2));
+            }
+            if (!cols.contains("shapes"))
+                st.executeUpdate("ALTER TABLE chunks ADD COLUMN shapes BLOB");
+        } catch (Exception e) {
+            System.err.println("[save] v5 migration warning (continuing): " + e);
         }
     }
 
@@ -309,15 +326,17 @@ public final class SaveManager {
             byte[] packed = bos.toByteArray();
             byte[] placed = c.playerPlaced.isEmpty() ? null : c.playerPlaced.toByteArray();
             byte[] ghostBytes = ghostsToBytes(c);
+            byte[] shapeBytes = shapesToBytes(c);
             try (PreparedStatement ps = db.prepareStatement(
-                    "INSERT INTO chunks(seed, cx, cz, data, placed, ghosts) VALUES(?, ?, ?, ?, ?, ?) "
-                    + "ON CONFLICT(seed, cx, cz) DO UPDATE SET data = excluded.data, placed = excluded.placed, ghosts = excluded.ghosts")) {
+                    "INSERT INTO chunks(seed, cx, cz, data, placed, ghosts, shapes) VALUES(?, ?, ?, ?, ?, ?, ?) "
+                    + "ON CONFLICT(seed, cx, cz) DO UPDATE SET data = excluded.data, placed = excluded.placed, ghosts = excluded.ghosts, shapes = excluded.shapes")) {
                 ps.setLong(1, c.worldSeed);
                 ps.setInt(2, c.cx);
                 ps.setInt(3, c.cz);
                 ps.setBytes(4, packed);
                 ps.setBytes(5, placed);
                 ps.setBytes(6, ghostBytes);
+                ps.setBytes(7, shapeBytes);
                 ps.executeUpdate();
             }
         } catch (Exception e) {
@@ -334,6 +353,35 @@ public final class SaveManager {
         return b.array();
     }
 
+    /** Phase 9 v5: sparse non-cube shape sidecar - {index:u16, form:u6,
+     *  orient:u6} entries, 4 bytes each (index lo/hi + packed short). */
+    private static byte[] shapesToBytes(Chunk c) {
+        if (c.shapeData == null) return null;
+        int n = 0;
+        for (short s : c.shapeData) if (s != 0) n++;
+        if (n == 0) return null;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(n * 4).order(java.nio.ByteOrder.nativeOrder());
+        for (int i = 0; i < c.shapeData.length; i++) {
+            short s = c.shapeData[i];
+            if (s == 0) continue;
+            b.putShort((short) i).putShort(s);
+        }
+        return b.array();
+    }
+
+    /** Phase 9 v5: decodes the sparse shape sidecar into the per-chunk array. */
+    private static short[] shapesFromBytes(byte[] data) {
+        if (data == null || data.length == 0 || data.length % 4 != 0) return null;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.nativeOrder());
+        short[] out = new short[Chunk.SX * Chunk.SY * Chunk.SZ];
+        for (int i = 0; i < data.length / 4; i++) {
+            int idx = b.getShort() & 0xFFFF;
+            short val = b.getShort();
+            if (idx >= 0 && idx < out.length) out[idx] = val;
+        }
+        return out;
+    }
+
     private static List<int[]> ghostsFromBytes(byte[] data) {
         if (data == null || data.length % 16 != 0) return null;
         java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.nativeOrder());
@@ -343,28 +391,31 @@ public final class SaveManager {
         return out;
     }
 
-    /** Phase 3D: per-chunk placement + ghost records for one seed. */
+    /** Phase 3D/9: per-chunk placement + ghost + SHAPE records for one seed. */
     public static final class ChunkExtras {
         public final java.util.BitSet placed;
         public final List<int[]> ghosts;
-        ChunkExtras(java.util.BitSet p, List<int[]> g) { placed = p; ghosts = g; }
+        public final short[] shapeData;
+        ChunkExtras(java.util.BitSet p, List<int[]> g, short[] s) { placed = p; ghosts = g; shapeData = s; }
     }
 
-    /** Loads playerPlaced + ghost records for every saved chunk of one seed. */
+    /** Loads playerPlaced + ghost + shape records for every saved chunk of one seed. */
     public Map<Long, ChunkExtras> loadExtras(long seed) {
         Map<Long, ChunkExtras> out = new HashMap<>();
         if (!available()) return out;
         try (PreparedStatement ps = db.prepareStatement(
-                "SELECT cx, cz, placed, ghosts FROM chunks WHERE seed = ?")) {
+                "SELECT cx, cz, placed, ghosts, shapes FROM chunks WHERE seed = ?")) {
             ps.setLong(1, seed);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     int cx = rs.getInt(1), cz = rs.getInt(2);
                     byte[] placed = rs.getBytes(3);
                     byte[] ghosts = rs.getBytes(4);
+                    byte[] shapes = rs.getBytes(5);
                     java.util.BitSet p = placed == null ? null : java.util.BitSet.valueOf(placed);
                     List<int[]> g = ghostsFromBytes(ghosts);
-                    if (p != null || g != null) out.put(Chunk.key(cx, cz), new ChunkExtras(p, g));
+                    short[] s = shapesFromBytes(shapes);
+                    if (p != null || g != null || s != null) out.put(Chunk.key(cx, cz), new ChunkExtras(p, g, s));
                 }
             }
         } catch (Exception e) {

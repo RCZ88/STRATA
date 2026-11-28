@@ -11,11 +11,20 @@ import java.util.Map;
  *
  * Generalizes Valkor's Phase 6 animation contract (clips bound at boot,
  * zero-GC scratch pose maps, exponential crossfade into a persistent live
- * pose) to the Wave 2 mobs:
+ * pose) to the Wave 2/3 mobs:
  *  - gloom_stalker ("weld_hound" export): idle / lunge_slash / light_flinch,
  *    LIGHT-FLINCH gameplay coupling (a lit floodlight cone staggers it);
  *  - iron_colossus ("untitled_model_2ce3" export): idle / seismic_slam /
- *    thermal_overdrive / stagger_kneel, thermal emissive core.
+ *    thermal_overdrive / stagger_kneel, thermal emissive core;
+ *  - feral_automaton (Wave 3): idle_twitch / walk_limp / arc_jab with dual
+ *    thermal+voltage emissives;
+ *  - untitled_45a1 (Wave 3): clipless rest-pose ambient critter.
+ *
+ * Phase 8 FIX (latent Phase 7 bug): boundClips used to be ONE shared static
+ * on this base class - every subclass's bindModel(...) overwrote it, so only
+ * the LAST-bound mob owned its clips and every other mob silently fell back
+ * to the neutral rest pose. The registry is now keyed by MODEL KEY so each
+ * mob class resolves its own clip set through modelKey().
  *
  * Subclasses pick the primary clip per tick state (see {@link #primaryClip});
  * the blended result accumulates exponentially into {@link #livePose}
@@ -23,10 +32,11 @@ import java.util.Map;
  */
 public abstract class BoxmodelMob extends Mob {
 
-    /** Parsed clips (name -> Clip), bound once by Main via bindModel. */
-    protected static Map<String, bf.gfx.DesignBridge.Clip> boundClips;
-    /** Full bone-name set of the bound model (blend union). */
-    protected static java.util.Set<String> boundBones = java.util.Set.of();
+    /** Parsed clips per MODEL KEY (bound once by boot callers via bindModel). */
+    private static final Map<String, Map<String, bf.gfx.DesignBridge.Clip>> CLIPS_BY_MODEL = new HashMap<>();
+    /** Bone-name sets per MODEL KEY (blend union). */
+    private static final Map<String, java.util.Set<String>> BONES_BY_MODEL = new HashMap<>();
+    private static final java.util.Set<String> EMPTY_BONES = java.util.Set.of();
 
     /** Live blended pose map the renderer + socket queries read. Persistent. */
     public final Map<String, float[]> livePose = new HashMap<>();
@@ -39,14 +49,24 @@ public abstract class BoxmodelMob extends Mob {
         super(kind, x, y, z, rng);
     }
 
-    /** Binds the parsed model for this mob class (call after loadAll()). */
+    /** Binds the parsed model for EVERY mob class that uses its key (the
+     *  registry is keyed by model key - no more shared-static clobbering). */
     public static void bindModel(bf.gfx.DesignBridge.Model model) {
-        boundClips = model == null ? null : model.clips;
-        boundBones = model == null ? java.util.Set.of() : model.bones.keySet();
+        if (model == null) return;
+        CLIPS_BY_MODEL.put(model.key, model.clips);
+        BONES_BY_MODEL.put(model.key, model.bones.keySet());
     }
 
-    /** Boot-gate query: is a parsed model bound? */
-    public static boolean bindOk() { return boundClips != null && !boundClips.isEmpty(); }
+    /** Boot-gate query: is a model with this key bound? */
+    public static boolean bindOk(String modelKey) {
+        return CLIPS_BY_MODEL.containsKey(modelKey);
+    }
+
+    /** Boot-gate query: does this key have live clips (clipless models OK). */
+    public static boolean clipsBound(String modelKey) {
+        Map<String, bf.gfx.DesignBridge.Clip> c = CLIPS_BY_MODEL.get(modelKey);
+        return c != null && !c.isEmpty();
+    }
 
     /** Model registry key (file stem). */
     public abstract String modelKey();
@@ -66,21 +86,24 @@ public abstract class BoxmodelMob extends Mob {
     /** State-machine primary clip name for this tick. */
     protected abstract String primaryClip();
 
+    private java.util.Set<String> myBones() {
+        return BONES_BY_MODEL.getOrDefault(modelKey(), EMPTY_BONES);
+    }
+
     /** Live pose per render frame, fully clip-driven with clean blending. */
     public Map<String, float[]> pose(float dt) {
+        Map<String, bf.gfx.DesignBridge.Clip> clips = CLIPS_BY_MODEL.get(modelKey());
         String primary = primaryClip();
         if (!primary.equals(activeClip)) { activeClip = primary; clipTime = 0f; }
-        if (boundClips != null && !boundClips.isEmpty()) {
-            bf.gfx.DesignBridge.Clip c = boundClips.get(activeClip);
-            if (c != null) clipTime += dt * clipSpeed();
-        }
+        bf.gfx.DesignBridge.Clip pc = clips == null ? null : clips.get(activeClip);
+        if (pc != null) clipTime += dt * clipSpeed();
         primaryPose.clear();
-        bf.gfx.DesignBridge.Clip pc = boundClips == null ? null : boundClips.get(activeClip);
         if (pc != null) bf.gfx.DesignBridge.evalClip(pc, clipTime, primaryPose);
         // exponential blend into the persistent live pose (crossfade)
-        if (!boundBones.isEmpty()) {
+        java.util.Set<String> boneSet = myBones();
+        if (!boneSet.isEmpty()) {
             float k = 1f - (float) Math.exp(-dt * 12f);
-            for (String bone : boundBones) {
+            for (String bone : boneSet) {
                 float[] tgt = primaryPose.get(bone);        // null = neutral rest
                 float[] live = livePose.computeIfAbsent(bone, b -> new float[6]);
                 for (int i = 0; i < 6; i++) {

@@ -18,7 +18,7 @@ import bf.world.World;
  * (deterministic mob behavior - Audit Risk #7 resolved).
  */
 public class Mob extends Entity {
-    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR, GLOOM_STALKER, IRON_COLOSSUS }
+    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1 }
 
     public final Kind kind;
     public float yaw;
@@ -63,6 +63,9 @@ public class Mob extends Entity {
             // Phase 7: Wave-2 boxmodel mobs (rendered as posed DesignBridge models)
             case GLOOM_STALKER -> { maxHealth = 34; moveSpeed = 0.165f; damage = 4; xpReward = 40; hostile = true; burnsInDay = true; knockbackResist = 0.05f; boss = false; maxPoise = 30f; }
             case IRON_COLOSSUS -> { maxHealth = 200; moveSpeed = 0.085f; damage = 9; xpReward = 320; hostile = true; burnsInDay = false; knockbackResist = 0.9f; boss = true; maxPoise = 100f; }
+            // Phase 8: Wave 3 boxmodel mobs
+            case FERAL_AUTOMATON -> { maxHealth = 26; moveSpeed = 0.14f; damage = 3; xpReward = 28; hostile = true; burnsInDay = false; knockbackResist = 0.15f; boss = false; maxPoise = 22f; }
+            case CRITTER_45A1 -> { maxHealth = 6; moveSpeed = 0.10f; damage = 0; xpReward = 2; hostile = false; burnsInDay = false; knockbackResist = 0f; boss = false; maxPoise = 6f; }
             default ->        { maxHealth = 20;  moveSpeed = 0.15f;  damage = 2; xpReward = 10;  hostile = true;  burnsInDay = true;  knockbackResist = 0f;   boss = false; maxPoise = 20f; }
         }
         this.health = maxHealth;
@@ -85,10 +88,18 @@ public class Mob extends Entity {
             case GLOOM_STALKER -> new Aabb(x - 0.45, y, z - 0.55, x + 0.45, y + GloomStalker.RENDER_SCALE * 1.62, z + 0.55);
             case IRON_COLOSSUS -> new Aabb(x - IronColossus.RENDER_SCALE * 3.56, y, z - IronColossus.RENDER_SCALE * 2.5,
                     x + IronColossus.RENDER_SCALE * 3.56, y + IronColossus.RENDER_SCALE * 14.0, z + IronColossus.RENDER_SCALE * 2.5);
+            // Phase 8: Wave 3 boxmodel mobs (authored 8x23x8 units -> ~0.5x1.45 blocks,
+            // critter 8x14x8 -> ~0.5x0.9)
+            case FERAL_AUTOMATON -> new Aabb(x - 0.3, y, z - 0.3, x + 0.3, y + 1.45, z + 0.3);
+            case CRITTER_45A1 -> new Aabb(x - 0.28, y, z - 0.28, x + 0.28, y + 0.9, z + 0.28);
         };
     }
 
     public boolean hostile() { return hostile; }
+
+    /** Phase 8 boss-locator TRAIT gate: stealthy bosses (the Iron Colossus
+     *  lurking in dark blast halls) suppress the locator even on CALM. */
+    public boolean stealthyBoss() { return boss && kind == Kind.IRON_COLOSSUS; }
 
     /** Melee hit from the player. poiseDamage drains the stagger bar; a break
      *  staggers the mob for 40 ticks (bonus riposte damage lands meanwhile). */

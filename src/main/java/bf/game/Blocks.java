@@ -11,10 +11,16 @@ package bf.game;
  * Phase 3: +109 monolith_plating (resonance-locked boss arena stone), +110 rubble.
  * Phase 7: +130 optic_cyan (palette), +131..137 machines/fixtures,
  * +138 foundry_riveted_steel (recipe texture).
+ * Phase 8: +139..143 Wave 3 structure material PNG blocks (rusted_pipes,
+ * conduit_trim, worn_timber_beam, cushioned_bulkhead, oxidized_copper_plate),
+ * +144 untitled_7d59 (studio PNG), +145 untitled_a874 (studio layers recipe),
+ * +146 optic_glass, +147 archived_tablet (placeable lore block),
+ * +148 weathered_basalt, +149 layered_slate (terrain variety),
+ * +150 waterwheel_generator (Phase 8 landmark turbine, renderType-3).
  * Every static query delegates to the registry loaded by BlockRegistry.load().
  */
 public final class Blocks {
-    public static final int COUNT = 139;
+    public static final int COUNT = 153;
 
     public static final int AIR = 0;
     public static final int GRASS = 1;
@@ -158,10 +164,31 @@ public final class Blocks {
     public static final int DYNAMO_CORE = 136;
     public static final int WATERWHEEL_GEN = 137;
     public static final int FOUNDRY_RIVETED_STEEL = 138;
+    // ---- Phase 8: Wave 3 structure materials + studio blocks + gameplay blocks ----
+    public static final int RUSTED_PIPES = 139;
+    public static final int CONDUIT_TRIM = 140;
+    public static final int WORN_TIMBER_BEAM = 141;
+    public static final int CUSHIONED_BULKHEAD = 142;
+    public static final int OXIDIZED_COPPER_PLATE = 143;
+    public static final int UNTITLED_7D59 = 144;
+    public static final int UNTITLED_A874 = 145;
+    public static final int OPTIC_GLASS = 146;
+    public static final int ARCHIVED_TABLET = 147;
+    public static final int WEATHERED_BASALT = 148;
+    public static final int LAYERED_SLATE = 149;
+    public static final int WATERWHEEL_GENERATOR = 150;
+    /** Phase 9 lighting tiers: wall sconce (T2) + ceiling lamp (T3). */
+    public static final int WALL_SCONCE = 151;
+    public static final int CEILING_LAMP = 152;
 
     /** Phase 7: cell-anchored machine/fixture renderType-3 id range. */
     public static boolean isPhase7Machine(int id) {
         return id >= FLOODLIGHT_TOWER && id <= WATERWHEEL_GEN;
+    }
+
+    /** Phase 8: landmark turbine renderType-3 machine id. */
+    public static boolean isPhase8Machine(int id) {
+        return id == WATERWHEEL_GENERATOR;
     }
 
     /** Parallel array of keys, index = id. */
@@ -307,6 +334,21 @@ public final class Blocks {
         "dynamo_core",
         "waterwheel_gen",
         "foundry_riveted_steel",
+        // Phase 8: Wave 3 materials + studio blocks + gameplay blocks
+        "rusted_pipes",
+        "conduit_trim",
+        "worn_timber_beam",
+        "cushioned_bulkhead",
+        "oxidized_copper_plate",
+        "untitled_7d59",
+        "untitled_a874",
+        "optic_glass",
+        "archived_tablet",
+        "weathered_basalt",
+        "layered_slate",
+        "waterwheel_generator",
+        "wall_sconce",
+        "ceiling_lamp",
     };
 
     private Blocks() { }

@@ -203,8 +203,13 @@ void main() {
                 bool hit;
                 ivec3 hc;
                 vec3 res = bounce(pos + n * 0.06, n, float(uFrame * 7 + i), hit, hc);
-                if (!hit) { acc += uSkyAmbient; continue; }
-                if (res.x > -1.5) { acc += uSkyAmbient; continue; } // left the region: sky
+                // Phase 8 RTGI whiteout fix: sky-visible rays carried the FULL
+                // uSkyAmbient, which double-counted with chunk.frag's own
+                // hemispheric sky irradiance term (ambient counted twice = the
+                // "facing blocks wash pale white when /gi is on" report).
+                // Sky hits now contribute a bounce-scale fraction only.
+                if (!hit) { acc += uSkyAmbient * 0.45; continue; }
+                if (res.x > -1.5) { acc += uSkyAmbient * 0.45; continue; } // left the region: sky
                 uvec2 L = uvec2(lightAt(hc));
                 vec3 lc = uSkyAmbient * (float(L.r) / 15.0) + uWarmLight * (float(L.g) / 15.0) * 1.4;
                 if (res.x > -2.5) { // solid block hit: bounce tinted by its surface color
@@ -216,7 +221,7 @@ void main() {
             }
             outColor = acc / float(rays);
         } else {
-            outColor = uSkyAmbient;
+            outColor = uSkyAmbient * 0.45;
         }
     }
 

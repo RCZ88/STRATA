@@ -106,6 +106,13 @@ public final class Mesher {
                     // culling and physics stay exact (never any air gap).
                     if (def.renderType == 3) continue;
 
+                    // Phase 9: non-cube shapes mesh their TRUE geometry
+                    int shape = w.shapeAt(wx, wy, wz);
+                    if (shape != 0 && def.solid) {
+                        ShapeMesher.emitShape(w, opaque, wx, wy, wz, def, shape);
+                        continue;
+                    }
+
                     if (def.translucent && !def.cutout) {
                         cube(w, trans, wx, wy, wz, def);
                     } else if (def.cutout && def.renderType == 0) {
@@ -126,16 +133,17 @@ public final class Mesher {
     private static boolean faceVisible(BlockView w, int nx, int ny, int nz, int selfId, BlockRegistry.Def self) {
         int nb = w.getBlock(nx, ny, nz);
         if (nb == -1) return false;                    // never mesh against unloaded space
-        // merge same blocks (leaves/glass/water) - EXCEPT cutout full cubes:
-        // leaves must keep their shared faces ("fancy leaves") or their alpha
-        // holes expose the culled hollow interior as see-through air gaps
+        // merge same blocks (leaves/glass/water) - EXCEPT cutout full cubes
+        // AND EXCEPT shaped cells (Phase 9): a slab next to a same-material full
+        // cube must never swallow the cube's face ("non-cube cells must never
+        // cull adjacent full-cube faces")
         boolean cutoutCube = self.cutout && self.renderType == 0;
-        if (nb == selfId && !cutoutCube) return false;
-        // Round 5 P0: only full-cube opaque blocks occlude (Blocks.occluder).
-        // Machine cells are opaque in blocks.json but render as narrower
-        // boxmodels with NO chunk geometry - culling against them opened void
-        // seams behind relay pylon legs / turbine frames.
-        if (Blocks.occluder(nb)) return false;
+        if (nb == selfId && !cutoutCube && w.shapeAt(nx, ny, nz) == 0) return false;
+        // Round 5 P0 + Phase 9: only FULL-CUBE opaque blocks occlude. Machine
+        // cells (renderType 3) render as narrower boxmodels and SHAPED cells
+        // (slabs/stairs/slopes) render partial geometry - neither may cull a
+        // neighbor face or void seams appear behind them.
+        if (Blocks.occluder(nb) && w.shapeAt(nx, ny, nz) == 0) return false;
         if (self.liquid && Blocks.translucent(nb) && !Blocks.cross(nb) && nb != 0) return false; // no coplanar pairs with glass
         if (Blocks.liquid(nb) && !self.liquid && !self.cutout && !self.translucent) return true; // solid vs water: draw
         return true;
@@ -184,9 +192,9 @@ public final class Mesher {
         float ox = verts[k * 3], oy = verts[k * 3 + 1], oz = verts[k * 3 + 2];
         int s1 = (dot(ox, oy, oz, tx, ty, tz) > 0.5f) ? 1 : -1;
         int s2 = (dot(ox, oy, oz, bx2, by2, bz2) > 0.5f) ? 1 : -1;
-        boolean side1 = Blocks.occluder(w.getBlock(ax + tx * s1, ay + ty * s1, az + tz * s1));
-        boolean side2 = Blocks.occluder(w.getBlock(ax + bx2 * s2, ay + by2 * s2, az + bz2 * s2));
-        boolean corner = Blocks.occluder(w.getBlock(ax + tx * s1 + bx2 * s2, ay + ty * s1 + by2 * s2, az + tz * s1 + bz2 * s2));
+        boolean side1 = ShapeMesher.fullOccluderAt(w, ax + tx * s1, ay + ty * s1, az + tz * s1);
+        boolean side2 = ShapeMesher.fullOccluderAt(w, ax + bx2 * s2, ay + by2 * s2, az + bz2 * s2);
+        boolean corner = ShapeMesher.fullOccluderAt(w, ax + tx * s1 + bx2 * s2, ay + ty * s1 + by2 * s2, az + tz * s1 + bz2 * s2);
         occl[0] = side1 ? 1 : 0;
         if (side1 && side2) return 0.45f;
         int sum = (side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0);
@@ -257,6 +265,14 @@ public final class Mesher {
         int skyA = w.getSky(x, y + 1, z), blkA = w.getBlk(x, y + 1, z);
         if (skyA == 0 && w.getBlock(x, y + 1, z) != 0) { skyA = w.getSky(x, y, z); blkA = w.getBlk(x, y, z); }
 
+        // Phase 8: dominant OUTFLOW direction from the live CA level gradient
+        // (empty/permeable neighbors read level 0 - water visibly races toward
+        // open spill edges). Normalized to <=1 for the dual-scroll normal maps.
+        float fx = neighborLevel(w, x - 1, y, z, id, lvl) - neighborLevel(w, x + 1, y, z, id, lvl);
+        float fz = neighborLevel(w, x, y, z - 1, id, lvl) - neighborLevel(w, x, y, z + 1, id, lvl);
+        float fl = (float) Math.sqrt(fx * fx + fz * fz);
+        if (fl > 1f) { fx /= fl; fz /= fl; }
+
         int above = w.getBlock(x, y + 1, z);
         boolean topOpen = above != id && !Blocks.occluder(above);
         if (topOpen) {
@@ -265,11 +281,11 @@ public final class Mesher {
             float h11 = cornerH(w, x, y, z, 1, 1, id, ownH);
             float h01 = cornerH(w, x, y, z, 0, 1, id, ownH);
             int vi = b.vn / b.vertFloats;
-            // +Y quad, CCW from above (7 floats: pos3, sky, blk, emis, lvl)
-            b.vert(x, y + h00, z, skyA / 15f, blkA / 15f, emis, lvlF);
-            b.vert(x, y + h01, z + 1, skyA / 15f, blkA / 15f, emis, lvlF);
-            b.vert(x + 1, y + h11, z + 1, skyA / 15f, blkA / 15f, emis, lvlF);
-            b.vert(x + 1, y + h10, z, skyA / 15f, blkA / 15f, emis, lvlF);
+            // +Y quad, CCW from above (9 floats: pos3, sky, blk, emis, lvl, flowX, flowZ)
+            b.vert(x, y + h00, z, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
+            b.vert(x, y + h01, z + 1, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
+            b.vert(x + 1, y + h11, z + 1, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
+            b.vert(x + 1, y + h10, z, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
             b.quad(vi, vi + 1, vi + 2, vi + 3);
         }
         // side faces
@@ -298,18 +314,18 @@ public final class Mesher {
                 // corners along z: (px, y, z) and (px, y, z+1); winding for +X: (px,hb? ...)
                 float zA = plus ? z : z + 1;
                 float zB = plus ? z + 1 : z;
-                b.vert(px, y, zA, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(px, y, zB, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(px, y + hb, zB, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(px, y + ha, zA, sky / 15f, blk / 15f, emis, lvlF);
+                b.vert(px, y, zA, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(px, y, zB, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(px, y + hb, zB, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(px, y + ha, zA, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
             } else {
                 boolean plus = d[1] == 1;
                 float xA = plus ? x : x + 1;
                 float xB = plus ? x + 1 : x;
-                b.vert(xA, y, pz, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(xB, y, pz, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(xB, y + hb, pz, sky / 15f, blk / 15f, emis, lvlF);
-                b.vert(xA, y + ha, pz, sky / 15f, blk / 15f, emis, lvlF);
+                b.vert(xA, y, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(xB, y, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(xB, y + hb, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+                b.vert(xA, y + ha, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
             }
             b.quad(vi, vi + 1, vi + 2, vi + 3);
         }
@@ -318,12 +334,25 @@ public final class Mesher {
         if (below != id && !Blocks.occluder(below) && below != -1) {
             int sky = w.getSky(x, y - 1, z), blk = w.getBlk(x, y - 1, z);
             int vi = b.vn / b.vertFloats;
-            b.vert(x, y, z, sky / 15f, blk / 15f, emis, lvlF);
-            b.vert(x + 1, y, z, sky / 15f, blk / 15f, emis, lvlF);
-            b.vert(x + 1, y, z + 1, sky / 15f, blk / 15f, emis, lvlF);
-            b.vert(x, y, z + 1, sky / 15f, blk / 15f, emis, lvlF);
+            b.vert(x, y, z, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+            b.vert(x + 1, y, z, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+            b.vert(x + 1, y, z + 1, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
+            b.vert(x, y, z + 1, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
             b.quad(vi, vi + 1, vi + 2, vi + 3);
         }
+    }
+
+    /** Phase 8: neighbor CA level for the outflow gradient (0 when the
+     *  neighbor is open/permeable so water races toward spill edges; a
+     *  blocked or foreign cell reads as a wall = same level = no pull). */
+    private static float neighborLevel(BlockView w, int x, int y, int z, int id, int ownLvl) {
+        int nb = w.getBlock(x, y, z);
+        if (nb == id) {
+            int l = w.getFlowAt(x, y, z);
+            return l <= 0 ? 8f : l;
+        }
+        if (nb == 0 || (Blocks.replaceable(nb) && !Blocks.liquid(nb))) return 0f;   // open spill
+        return ownLvl;  // wall: same level, no gradient
     }
 
     /** Corner height with 4-cell averaging (the "flowing" look). A corner

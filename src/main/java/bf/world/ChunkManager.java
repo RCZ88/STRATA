@@ -207,7 +207,11 @@ public final class ChunkManager {
         // Phase 3D: restore player-placed provenance + reconstruction ghosts (v3 DB)
         if (world.savedExtras != null) {
             SaveManager.ChunkExtras e = world.savedExtras.remove(Chunk.key(cx, cz));
-            if (e != null) world.ghosts.restoreChunk(c, e.placed, e.ghosts);
+            if (e != null) {
+                world.ghosts.restoreChunk(c, e.placed, e.ghosts);
+                // Phase 9 v5: restore the non-cube shape sidecar
+                if (e.shapeData != null) c.shapeData = e.shapeData;
+            }
         }
         world.map.put(Chunk.key(cx, cz), c);
         return c;

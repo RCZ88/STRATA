@@ -4,8 +4,16 @@ import bf.game.BlockRegistry;
 import bf.game.Blocks;
 import org.lwjgl.opengl.GL45C;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.lwjgl.opengl.GL45C.*;
 
@@ -21,11 +29,19 @@ public final class Atlas {
     private int[] albedo;      // packed 0xAARRGGBB per pixel, layer-major
     private int[] mat;         // 0xAARRGGBB: A=roughness, B=metallic, RG=normal
     private int[] avg;         // per-layer average color
-    private int albedoTex = 0, matTex = 0;
+    private float[] heightArr; // Phase 8: per-pixel relief height (POM source)
+    private int albedoTex = 0, matTex = 0, heightTex = 0;
+
+    /** Phase 8 PNG tile cache: texture stem -> ARGB pixels (TILE*TILE).
+     *  Loaded from resources/textures/ or a sibling textures/ dir at bake
+     *  time only (boot, zero per-frame parsing). */
+    private final Map<String, int[]> pngCache = new HashMap<>();
 
     public int layers() { return layers; }
     public int albedoTexture() { return albedoTex; }
     public int matTexture() { return matTex; }
+    /** Phase 8: GL_R8 height/relief texture array (POM source). */
+    public int heightTexture() { return heightTex; }
 
     public int avgColor(int layer) { return avg[layer]; }
 
@@ -40,6 +56,53 @@ public final class Atlas {
     }
 
     // ------------------------------------------------------------------ painting
+
+    /** Phase 8: loads one shipped PNG tile (16x16 ARGB) from textures/<key>.png
+     *  on disk next to the game or from the classpath. Cached per key; any
+     *  failure falls back to null (flat gray tile) - the boot never breaks on
+     *  a missing asset. Called ONLY from the bake loop (boot-time). */
+    private int[] pngPixels(String key) {
+        if (key == null || key.isEmpty()) return null;
+        if (pngCache.containsKey(key)) return pngCache.get(key);
+        int[] px = null;
+        try {
+            BufferedImage img = null;
+            Path p = Path.of("textures", key + ".png");
+            if (Files.exists(p)) {
+                img = ImageIO.read(p.toFile());
+            } else {
+                try (InputStream in = Atlas.class.getResourceAsStream("/textures/" + key + ".png")) {
+                    if (in != null) img = ImageIO.read(in);
+                }
+            }
+            if (img != null) {
+                px = new int[TILE * TILE];
+                // resample if the shipped tile is not 16x16 (never upscale)
+                BufferedImage src = img;
+                if (img.getWidth() != TILE || img.getHeight() != TILE) {
+                    src = new BufferedImage(TILE, TILE, BufferedImage.TYPE_INT_ARGB);
+                    java.awt.Graphics2D g = src.createGraphics();
+                    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                            java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                    g.drawImage(img, 0, 0, TILE, TILE, null);
+                    g.dispose();
+                }
+                int[] rgb = src.getRGB(0, 0, TILE, TILE, null, 0, TILE);
+                System.arraycopy(rgb, 0, px, 0, TILE * TILE);
+            }
+        } catch (Exception e) {
+            px = null;
+        }
+        pngCache.put(key, px);
+        return px;
+    }
+
+    /** Headless diagnostic: number of PNG tiles actually loaded. */
+    public int pngTilesLoaded() {
+        int n = 0;
+        for (int[] v : pngCache.values()) if (v != null) n++;
+        return n;
+    }
 
     // ------------------------------------------------------------------ tool sprites
 
@@ -615,6 +678,26 @@ public final class Atlas {
                         c = layersOut[0];
                         h = Float.intBitsToFloat(layersOut[1]);
                     }
+                    // Phase 8: shipped 16x16 PNG tile (Wave 3 texture export)
+                    case "png" -> {
+                        int[] px = pngPixels(t.png != null ? t.png : t.paint);
+                        if (px != null) {
+                            int argb = px[y * TILE + x];
+                            int a = (argb >>> 24) & 255;
+                            if (a == 0) { // transparent cutout texel
+                                dst[off + y * TILE + x] = 0;
+                                height[off + y * TILE + x] = 0;
+                                continue;
+                            }
+                            c = argb;
+                            // relief height from luma (0..1) - feeds POM
+                            h = Math.clamp((0.2126f * ((c >> 16) & 255)
+                                    + 0.7152f * ((c >> 8) & 255)
+                                    + 0.0722f * (c & 255)) / 255f, 0f, 1f);
+                        } else {
+                            c = base; h = 0.5f; // missing file: flat fallback
+                        }
+                    }
                     default -> {
                         c = base;
                         h = 0.5f;
@@ -641,6 +724,7 @@ public final class Atlas {
         mat = new int[layers * TILE * TILE];
         avg = new int[layers];
         float[] height = new float[layers * TILE * TILE];
+        this.heightArr = height;
 
         int li = 0;
         for (BlockRegistry.Def d : reg.all()) {
@@ -865,6 +949,22 @@ public final class Atlas {
             }
             buf.flip();
             glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+        }
+        applyMipmapSampling();
+
+        // Phase 8: relief/height atlas (GL_R8) - the POM source. Zero when the
+        // slot was never painted (flat 0.5 stays visually neutral).
+        heightTex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D_ARRAY, heightTex);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R8, TILE, TILE, layers, 0, GL_RED, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        for (int l = 0; l < layers; l++) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(TILE * TILE).order(ByteOrder.nativeOrder());
+            int off = l * TILE * TILE;
+            for (int i = 0; i < TILE * TILE; i++) {
+                buf.put((byte) (int) Math.round(Math.clamp(heightArr != null ? heightArr[off + i] : 0.5f, 0f, 1f) * 255f));
+            }
+            buf.flip();
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, TILE, TILE, 1, GL_RED, GL_UNSIGNED_BYTE, buf);
         }
         applyMipmapSampling();
 

@@ -92,10 +92,15 @@ public class GLBootTest {
         w.electrical.loadDefs();
         System.out.println("[boot] boxmodels=" + r.designBridge.models().size()
                 + " machineDefs=" + w.electrical.machineDefs().size());
-        // Round 6/7 gate: 22 v1 assets (4 machines + Valkor + 4 kit + the 13
-        // Phase 7 wave: 7 machines/fixtures + 2 mobs + 3 prop models + lantern)
-        if (r.designBridge.models().size() != 22) {
-            System.err.println("[gate] FAIL: expected 22 boxmodels, got " + r.designBridge.models().size());
+        // Phase 8 gate: 25 v1 assets (22 from Phase 7 + the Wave 3 set:
+        // feral_automaton, waterwheel_generator, untitled_45a1) and 10
+        // machine defs (waterwheel_generator joins as the 3rd head source)
+        if (r.designBridge.models().size() != 25) {
+            System.err.println("[gate] FAIL: expected 25 boxmodels, got " + r.designBridge.models().size());
+            lumGateFailures++;
+        }
+        if (w.electrical.machineDefs().size() != 10) {
+            System.err.println("[gate] FAIL: expected 10 machine defs, got " + w.electrical.machineDefs().size());
             lumGateFailures++;
         }
         // Round 6/7: bind the parsed clips (keyframe animator) for every
@@ -103,12 +108,23 @@ public class GLBootTest {
         Valkor.bindModel(r.designBridge.model("valkor"));
         GloomStalker.bindModel(r.designBridge.model("gloom_stalker"));
         IronColossus.bindModel(r.designBridge.model("iron_colossus"));
+        bf.entity.FeralAutomaton.bindModel(r.designBridge.model("feral_automaton"));
+        bf.entity.Critter45a1.bindModel(r.designBridge.model("untitled_45a1"));
         if (Valkor.bindOk()) System.out.println("[boot] valkor clips bound: " + r.designBridge.model("valkor").clips.size());
         else { System.err.println("[gate] FAIL: valkor model unbound"); lumGateFailures++; }
-        if (GloomStalker.bindOk() && IronColossus.bindOk())
+        if (bf.entity.BoxmodelMob.clipsBound("gloom_stalker") && bf.entity.BoxmodelMob.clipsBound("iron_colossus"))
             System.out.println("[boot] wave-2 mob clips bound: gloom_stalker=" + r.designBridge.model("gloom_stalker").clips.size()
                     + " iron_colossus=" + r.designBridge.model("iron_colossus").clips.size());
         else { System.err.println("[gate] FAIL: wave-2 mob models unbound"); lumGateFailures++; }
+        if (!bf.entity.BoxmodelMob.clipsBound("feral_automaton") || r.designBridge.model("untitled_45a1") == null
+                || r.designBridge.model("untitled_45a1").bones.isEmpty()) {
+            System.err.println("[gate] FAIL: wave-3 mob models unbound"); lumGateFailures++;
+        } else {
+            // untitled_45a1 ships with NO clips (static rest-pose critter) -
+            // its gate is model + bones, not clips
+            System.out.println("[boot] wave-3 mob clips bound: feral_automaton=" + r.designBridge.model("feral_automaton").clips.size()
+                    + " untitled_45a1 bones=" + r.designBridge.model("untitled_45a1").bones.size());
+        }
         w.dayTime = 0.30;
         for (int dx = -2; dx <= 2; dx++)
             for (int dz = -2; dz <= 2; dz++) {
@@ -374,6 +390,237 @@ public class GLBootTest {
         p.setPosition(px0, py0, pz0);
         p.yaw = yaw0; p.pitch = pitch0;
 
+        // ==================== Phase 8 proof shots ====================
+        // (weapon+lantern night hand, hydro substation, forge colossus arena,
+        // bathyal dome optic light - all through the live Phase 7 pipeline)
+
+        // ---- (f) first-person modular weapon + active lantern at night, the
+        // lantern light flinching a gloom stalker in frame ----
+        w.dayTime = 0.75;
+        p.setPosition(14.5, gy + 2.2, 6.5);
+        p.yaw = (float) Math.PI;         // look down-beam where the stalkers prowl
+        p.pitch = -0.06f;
+        p.lanternOn = true;
+        for (int f = 0; f < 90; f++) {
+            for (Mob m : mobList) { if (m instanceof GloomStalker gs) gs.updateLightExposure(1.3f, 14.5f, 6.5f); }
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        }
+        boolean lanternFlinch = false;
+        for (Mob m : mobList) if (m instanceof GloomStalker gs && gs.flinching()) lanternFlinch = true;
+        if (!lanternFlinch) { System.err.println("[gate] FAIL: no stalker flinch under the player lantern"); lumGateFailures++; }
+        dump("/tmp/boot_p8_hand_weapon_lantern.png");
+        p.lanternOn = false;
+
+        // ---- (g) Hydro Substation: stamp near the player, live waterwheel ----
+        String sub = w.gen.landmarks.spawnAt("hydro_substation", 26, gy + 6, 34);
+        System.out.println("[p8] hydro substation: " + sub);
+        p.setPosition(21.5, gy + 8.5, 34.5);
+        p.yaw = (float) Math.toRadians(150);
+        p.pitch = -0.10f;
+        w.dayTime = 0.40;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p8_landmark_substation.png");
+
+        // ---- (h) Cold Forge blast hall: colossus arena + thermal slam ----
+        String forge = w.gen.landmarks.spawnAt("blast_hall_04", 30, gy + 12, 30);
+        System.out.println("[p8] blast hall: " + forge);
+        bf.entity.IronColossus col2 = new bf.entity.IronColossus(30.5, gy + 13, 30.5, new bf.util.Rng(9));
+        java.util.List<Mob> colList = new java.util.ArrayList<>(mobList);
+        colList.add(col2);
+        p.setPosition(30.5, gy + 16.5, 36.5);
+        p.yaw = (float) Math.PI;
+        p.pitch = -0.18f;
+        w.dayTime = 0.45;
+        for (int f = 0; f < 18; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, colList, null, java.util.List.of(), hand);
+        col2.slamSeq++;
+        col2.slammedThisTick = true;
+        r.triggerShockwave((float) col2.x, (float) (col2.y + 0.5), (float) col2.z);   // the shared u_shockwaveOriginTime path
+        for (int f = 0; f < 6; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, colList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p8_landmark_forge_boss.png");
+
+        // ---- (i) Bathyal research dome: optic-cyan dynamo + ring ----
+        String dome = w.gen.landmarks.spawnAt("habitat_theta_7", -6, gy + 6, 34);
+        System.out.println("[p8] bathyal dome: " + dome);
+        p.setPosition(-6.5, gy + 8.5, 40.5);
+        p.yaw = 0f;
+        p.pitch = -0.12f;
+        w.dayTime = 0.62;                   // dusk: the optic ring reads hardest
+        for (int f = 0; f < 30; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p8_landmark_dome.png");
+        domeGate("/tmp/boot_p8_landmark_dome.png");
+
+        // ==================== Phase 9 proof shots ====================
+        // (water breach + sloped flow, non-cube shapes, layered lava,
+        // empty-hand viewmodel + lantern, F3 telemetry HUD, template ghost)
+
+        // ---- Phase 9 stage: generate the extra chunks the proof scenes need ----
+        for (int dx = 3; dx <= 5; dx++)
+            for (int dz = 1; dz <= 4; dz++) {
+                Chunk c = new Chunk(dx, dz);
+                w.gen.generateTerrain(c);
+                w.map.put(Chunk.key(dx, dz), c);
+            }
+        for (int dx = 3; dx <= 5; dx++)
+            for (int dz = 1; dz <= 4; dz++) w.gen.decorate(w.map.get(Chunk.key(dx, dz)));
+        for (int dx = 3; dx <= 5; dx++)
+            for (int dz = 1; dz <= 4; dz++) {
+                Chunk c = w.map.get(Chunk.key(dx, dz));
+                if (c.stage != Chunk.Stage.LIT) w.initLight(c);
+                r.uploadChunk(c, w);
+            }
+        System.out.println("[p9] stage chunks loaded (world=" + w.map.size() + ")");
+
+        // ---- (j) REAL FLOWING WATER: sealed basin + breach + sloped flow ----
+        int bY = gy + 6;
+        for (int x = 44; x <= 60; x++)
+            for (int z = 30; z <= 44; z++) {
+                w.setBlock(x, bY - 1, z, Blocks.STONE, false);
+                w.setBlock(x, bY, z, 0, false);
+                w.setBlock(x, bY + 1, z, 0, false);
+                w.setBlock(x, bY + 2, z, 0, false);
+            }
+        // basin walls x44..52 with rim height 2
+        for (int x = 44; x <= 52; x++)
+            for (int z = 30; z <= 38; z++)
+                for (int y = bY; y < bY + 3; y++)
+                    if (x == 44 || x == 52 || z == 30 || z == 38)
+                        w.setBlock(x, y, z, Blocks.STONE, false);
+        // fill basin interior with sources
+        for (int x = 45; x <= 51; x++)
+            for (int z = 31; z <= 37; z++)
+                for (int y = bY; y <= bY + 1; y++) {
+                    w.setBlock(x, y, z, Blocks.WATER, false);
+                    w.chunkAt(x, z).setFlow(x & 15, y, z & 15, 8);
+                }
+        // BREACH the wall: a 2-wide 2-tall opening at x=52 (z 34..35)
+        w.setBlock(52, bY, 34, 0, false);
+        w.setBlock(52, bY + 1, 34, 0, false);
+        w.setBlock(52, bY, 35, 0, false);
+        w.setBlock(52, bY + 1, 35, 0, false);
+        for (int t = 0; t < 80; t++) w.tickFluid();
+        int flowCells = 0;
+        for (int x = 53; x <= 60; x++)
+            for (int z = 30; z <= 44; z++)
+                for (int y = bY; y <= bY + 2; y++)
+                    if (w.getBlock(x, y, z) == Blocks.WATER) flowCells++;
+        System.out.println("[p9] water breach: " + flowCells + " flowing cells in the dry zone (want >= 3)");
+        if (flowCells < 3) { System.err.println("[gate] FAIL: basin breach did not flow"); lumGateFailures++; }
+        p.setPosition(51.5, bY + 2.8, 34.5);
+        p.yaw = (float) Math.toRadians(75);    // look +X along the spill line
+        p.pitch = 0.50f;                        // engine pitch: + is down
+        w.dayTime = 0.42;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p9_water_breach.png");
+
+        // ---- (k) NON-CUBE SHAPES: the 12-form showcase row (spawn-adjacent
+        //      flat ground: carve a terrace first so terrain never buries it) ----
+        int sY = gy + 5;
+        for (int x = -10; x <= 10; x++)
+            for (int z = 18; z <= 34; z++)
+                for (int y = sY; y <= sY + 5; y++)
+                    w.setBlock(x, y, z, 0, false);
+        for (int x = -10; x <= 10; x++)
+            for (int z = 18; z <= 34; z++)
+                w.setBlock(x, sY - 1, z, Blocks.STONE, false);   // flat showcase floor
+        int[] formOrder = {1, 3, 4, 7, 10, 5, 8, 11, 6, 9, 2, 12};
+        int formI = 0;
+        for (int x = -9; x <= 9; x += 2) {
+            int form = formOrder[formI % 12];
+            formI++;
+            w.setBlock(x, sY, 26, Blocks.STONE_BRICKS, false);
+            w.setShape(x, sY, 26, form | (((x + 9) / 6) & 3) << 6);
+        }
+        // a stair flight up a 3-step terrace (walkable showcase)
+        for (int i = 0; i < 3; i++) {
+            w.setBlock(-2 + i, sY + i, 30, Blocks.STONE_BRICKS, false);
+            w.setShape(-2 + i, sY + i, 30, 3);
+        }
+        p.setPosition(0.5, sY + 3.4, 21.5);
+        p.yaw = 0f;                             // look -Z at the shape row (z=26)
+        p.pitch = 0.25f;                         // engine pitch: + is down
+        w.dayTime = 0.35;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p9_shapes.png");
+
+        // ---- (l) layered LAVA close-up (T5 magma tile + emissive) ----
+        // a carved stone basin on spawn-adjacent flat ground
+        int lY = gy + 5;
+        for (int x = 4; x <= 14; x++)
+            for (int z = 24; z <= 34; z++)
+                for (int y = lY; y <= lY + 4; y++)
+                    w.setBlock(x, y, z, 0, false);
+        for (int x = 4; x <= 14; x++)
+            for (int z = 24; z <= 34; z++) {
+                w.setBlock(x, lY - 1, z, Blocks.STONE, false);          // basin floor
+                if (x == 4 || x == 14 || z == 24 || z == 34) w.setBlock(x, lY, z, Blocks.STONE, false);
+            }
+        for (int x = 5; x <= 13; x++)
+            for (int z = 25; z <= 33; z++) {
+                w.setBlock(x, lY, z, Blocks.LAVA, false);
+                w.chunkAt(x, z).setFlow(x & 15, lY, z & 15, 8);
+            }
+        p.setPosition(9.5, lY + 2.8, 20.5);
+        p.yaw = 0f;                              // look -Z into the lava basin
+        p.pitch = 0.40f;                         // engine pitch: + is down
+        w.dayTime = 0.28;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p9_lava.png");
+        lavaGate("/tmp/boot_p9_lava.png");
+
+        // ---- (m) EMPTY first-person HAND (not the weapon rig) + lantern ----
+        p.setPosition(px0, py0 + 4, pz0);
+        p.yaw = 0f; p.pitch = 0f;
+        p.lanternOn = true;
+        w.dayTime = 0.78;   // night: the warm lantern mantle + lit hand read hardest
+        for (int f = 0; f < 20; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_p9_empty_hand_lantern.png");
+        p.lanternOn = false;
+
+        // ---- (n) F3 PERFORMANCE TELEMETRY HUD (FPS/TPS/RAM/GPU/passes) ----
+        bf.gfx.Hud hud = new bf.gfx.Hud(r);
+        hud.init();
+        bf.game.GameState st = new bf.game.GameState();
+        st.fps = 60; st.frameTimeMs = 16.6; st.tps = 20.0; st.tickMs = 3.2;
+        st.ramUsedMb = 512; st.ramMaxMb = 3072;
+        bf.game.Journal journal = new bf.game.Journal(w);
+        bf.game.Quests quests = new bf.game.Quests(new bf.game.Quests.Hooks() {
+            public void grantXp(int amount) { }
+            public void toast(String message) { }
+            public String biomeName() { return "PLAINS"; }
+            public double playerY() { return p.y; }
+        });
+        for (int f = 0; f < 6; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        hud.setStats(r);
+        hud.render(640, 360, p, 0f, 60, true, false, w, st, journal, false, 0f, 0, "", quests, mobList.size(), null);
+        dump("/tmp/boot_p9_perf_hud.png");
+
+        // ---- (o) TEMPLATE GHOST preview (starter workshop cells) ----
+        bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+        bf.world.TemplateManager.Template stw = null;
+        for (var t : tm.all()) if (t.key.equals("starter_workshop")) { stw = t; break; }
+        if (stw != null) {
+            java.util.List<int[]> ghostCells = new java.util.ArrayList<>();
+            for (int[] c : stw.cells)
+                ghostCells.add(new int[]{(int) p.x + c[0], gy + 6 + c[1], (int) p.z + 8 + c[2], c[3]});
+            r.ghostList = ghostCells;
+            for (int f = 0; f < 12; f++)
+                r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+            dump("/tmp/boot_p9_template_ghost.png");
+            r.ghostList = java.util.List.of();
+        }
+
+        p.setPosition(px0, py0, pz0);
+        p.yaw = yaw0; p.pitch = pitch0;
+
         System.out.println("[boot] structural: revalidations=" + w.structural.revalidationCount()
                 + " ghosts=" + w.ghosts.totalGhosts() + " loot=" + w.pendingLoot.size()
                 + " pooledSnapshots=" + 0);
@@ -477,6 +724,28 @@ public class GLBootTest {
         catch (Exception e) { System.err.println("dump failed: " + e); }
     }
 
+    /** Phase 9 lava gate: the layered magma tile must register BRIGHT molten
+     * pixels (r+g > 200 combined on >= 0.5% of pixels) - a flat dark tile fails. */
+    private static void lavaGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int bright = 0, total = 0;
+            for (int y = 0; y < img.getHeight(); y++)
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int c = img.getRGB(x, y);
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    total++;
+                    if (r > 150 && r + g > 240 && b < 140) bright++;   // molten orange
+                }
+            double frac = total == 0 ? 0 : (double) bright / total;
+            System.out.printf("[gate] lava molten pixels: %.2f%% (want > 0.5%%)%n", frac * 100);
+            if (frac < 0.005) { System.err.println("[gate] FAIL: lava tile reads flat/dark"); lumGateFailures++; }
+        } catch (Exception e) {
+            System.err.println("[gate] FAIL: lava gate threw " + e);
+            lumGateFailures++;
+        }
+    }
+
     /** Phase 7 night gate: readable moonlit indigo - darker than day but never
      *  pitch black, never blown out by the opened eye adaptation. */
     static void nightGate(String tag) {
@@ -553,6 +822,30 @@ public class GLBootTest {
 
     /** Phase 7 optic gate: the dynamo_core optic ring (#32E6FF emissive) must
      *  register cyan pixels in the factory-line shot. */
+    /** Phase 8 gate: the Bathyal dome interior reads as optic-CYAN lit (the
+     *  dynamo + ring + floodlights carry the #32E6FF channel; no warm light is
+     *  expected in this shot). */
+    static void domeGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int cyan = 0;
+            for (int y = 0; y < img.getHeight(); y += 2)
+                for (int x = 0; x < img.getWidth(); x += 2) {
+                    int c = img.getRGB(x, y);
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    if (b > 130 && b - r > 40 && g > 90) cyan++;
+                }
+            System.out.println("[dome] optic-cyan pixels: " + cyan);
+            if (cyan < 200) {
+                System.out.println("[dome] FAIL: the dome interior is not optic-cyan lit (" + cyan + " px)");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.out.println("[dome] read failed: " + e);
+            lumGateFailures++;
+        }
+    }
+
     static void opticGate(String path) {
         try {
             java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));

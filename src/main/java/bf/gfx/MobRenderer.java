@@ -74,6 +74,12 @@ public final class MobRenderer {
             } else if (m instanceof IronColossus ic) {
                 owner.renderBoxmodelEntity(world, "iron_colossus", m.x, m.y, m.z,
                         (float) Math.toDegrees(-m.yaw), ic.pose(1f / 60f), ic.emisMult(), IronColossus.RENDER_SCALE);
+            } else if (m instanceof bf.entity.FeralAutomaton fa) {
+                owner.renderBoxmodelEntity(world, "feral_automaton", m.x, m.y, m.z,
+                        (float) Math.toDegrees(-m.yaw), fa.pose(1f / 60f), fa.emisMult(), bf.entity.FeralAutomaton.RENDER_SCALE);
+            } else if (m instanceof bf.entity.Critter45a1 c45) {
+                owner.renderBoxmodelEntity(world, "untitled_45a1", m.x, m.y, m.z,
+                        (float) Math.toDegrees(-m.yaw), c45.pose(1f / 60f), c45.emisMult(), bf.entity.Critter45a1.RENDER_SCALE);
             }
         }
         owner.endEntityMesh();
@@ -102,7 +108,7 @@ public final class MobRenderer {
     /** Cube-limb shadow geometry only (boxmodel entities come from the accum). */
     private void drawMobShadow(Mob m) {
         switch (m.kind) {
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS -> { }   // entity accum path
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1 -> { }   // entity accum path
             default -> drawMob(m);
         }
     }
@@ -194,7 +200,7 @@ public final class MobRenderer {
             // they are BUILT into the renderer's entity accumulation buffer
             // before the shadow pass and drawn by the scene pass through the
             // chunk shader (full PBR + CSM + GTAO + dynamic lights).
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS -> { }
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1 -> { }
         }
     }
 

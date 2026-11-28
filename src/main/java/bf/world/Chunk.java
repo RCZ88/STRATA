@@ -31,6 +31,13 @@ public final class Chunk {
     public final java.util.BitSet playerPlaced = new java.util.BitSet(SIZE);
     /** Active reconstruction ghosts in this chunk: {lx, ly, lz, blockId}. */
     public final java.util.ArrayList<int[]> ghosts = new java.util.ArrayList<>();
+    // ---- Phase 9: non-cube shape sidecar ----
+    /** Lazily allocated per-chunk shape/orientation store: bits 0..5 form
+     *  (0 = cube, 1..12 authored forms), bits 6..11 orientation (yaw quarter
+     *  0..3 + vertical/flip flags). Only allocated when a chunk actually
+     *  carries non-cube cells, so cube-only worlds pay nothing. Persisted in
+     *  the SQLite save (schema v5). */
+    public short[] shapeData;
     public final int[] height = new int[SX * SZ];      // top non-air y+1 (heightmap for sky light)
     public final byte[] biome = new byte[SX * SZ];
     public final boolean[] noFeature = new boolean[SX * SZ]; // structures stamp here
@@ -68,6 +75,29 @@ public final class Chunk {
         if (ly < 0 || ly >= SY) return 0;
         return flow[idx(lx, ly, lz)] & 0xFF;
     }
+
+    // ------------------------------------------------------------------ Phase 9 shapes
+
+    /** Reads the packed shape/orientation word (0 = plain cube). */
+    public int getShape(int lx, int ly, int lz) {
+        if (ly < 0 || ly >= SY || shapeData == null) return 0;
+        return shapeData[idx(lx, ly, lz)] & 0xFFFF;
+    }
+
+    /** Writes the packed shape/orientation word (0 clears it back to a cube). */
+    public void setShape(int lx, int ly, int lz, int shape) {
+        if (ly < 0 || ly >= SY) return;
+        if (shape == 0) {
+            if (shapeData != null) shapeData[idx(lx, ly, lz)] = 0;
+            return;
+        }
+        if (shapeData == null) shapeData = new short[SIZE];
+        shapeData[idx(lx, ly, lz)] = (short) (shape & 0xFFFF);
+        modified = true;
+    }
+
+    /** True when this chunk carries at least one non-cube cell. */
+    public boolean hasShapes() { return shapeData != null; }
 
     public void setFlow(int lx, int ly, int lz, int lvl) {
         if (ly < 0 || ly >= SY) return;

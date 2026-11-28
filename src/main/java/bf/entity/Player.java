@@ -34,6 +34,24 @@ public final class Player extends Entity {
     public boolean breaking;
     public Mode mode = Mode.SURVIVAL;
 
+    /** Phase 8: player-carried LANTERN (off-hand warm light, toggle with L or
+     *  /lantern on|off) - feeds Binding-1 DynamicLights + the GloomStalker
+     *  light-flinch threshold. */
+    public volatile boolean lanternOn;
+
+    // ---- Phase 8: enhanced potion secondary regen window ----
+    public int potionRegenTicks;
+    public float potionRegenPerTick;
+
+    /** Phase 8: drinks a potion tier (called from the CONSUMABLE right-click). */
+    public void drinkPotion(float heal, float stamina, float potency, int durationTicks) {
+        health = (int) Math.min(MAX_HEALTH, health + heal);
+        this.stamina = Math.min(MAX_STAMINA, this.stamina + stamina);
+        poise = Math.min(MAX_POISE, poise + 4f);
+        potionRegenTicks = durationTicks;
+        potionRegenPerTick = durationTicks > 0 ? potency / durationTicks : 0f;
+    }
+
     public boolean isCreative() { return mode == Mode.CREATIVE; }
     public boolean isSurvival() { return mode == Mode.SURVIVAL; }
 
@@ -278,6 +296,11 @@ public final class Player extends Entity {
         tickNo++;
         swing = Math.max(0, swing - 0.12);
         survivalTick();
+        // Phase 8: potion secondary regen window
+        if (potionRegenTicks > 0) {
+            potionRegenTicks--;
+            health = (int) Math.min(MAX_HEALTH, health + potionRegenPerTick);
+        }
 
         // flight is a creative-mode ability; leaving creative kills it instantly
         if (flying && isSurvival()) { flying = false; vy = 0; }
@@ -322,9 +345,21 @@ public final class Player extends Entity {
         } else if (swimming) {
             vx += (wx * speed - vx) * 0.2;
             vz += (wz * speed - vz) * 0.2;
+            // buoyancy: submerged bodies sink SLOWER than free fall (density
+            // ~0.4 of water); at the surface (feet in, head out) you float
             vy -= Physics.GRAVITY * 0.28;
             if (jump) vy = Math.min(vy + 0.055, 0.14);
             vy = Math.clamp(vy * 0.92, -0.28, 0.16);
+            // Phase 9: FLUID CURRENT push - the CA outflow vector drags the
+            // player toward the spill edge (breach a dam, get swept downstream)
+            if (world != null) {
+                float[] fv = world.fluid.flowVector((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+                if (fv[3] > 0.5f) {   // moving water only
+                    double push = Math.min(0.06, fv[3] * 0.012);
+                    vx += fv[0] * push;
+                    vz += fv[2] * push;
+                }
+            }
         } else {
             double accel = onGround ? 0.55 : 0.085;
             vx += (wx * speed - vx) * accel;

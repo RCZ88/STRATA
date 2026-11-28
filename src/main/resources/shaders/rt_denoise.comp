@@ -48,9 +48,25 @@ void main() {
     m1 /= 9.0;
     vec3 var = max(m1 - m0 * m0, vec3(0.0));
     float sigmaL = max(max(var.r, var.g), var.b);
-    sigmaL = sqrt(sigmaL) * 2.6 + 0.012;   // generous: GI rays are 1-sample estimates
+    // Phase 8 distance-blur fix: tightened from *2.6 - the generous sigma
+    // let light bleed across luma edges on distant facing surfaces
+    sigmaL = sqrt(sigmaL) * 1.8 + 0.010;
 
     float wz = 1.0 / (uSigmaZ + abs(depthC) * 0.02);
+    // Phase 8 distance-blur fix: plane-aware depth estimate (SVGF-style).
+    // The depth buffer encodes ~1/z, so two DIFFERENT faces far away differ by
+    // a tiny buffer delta and used to pass a plain |dC-dP| gate - the filter
+    // smeared light across distant facing surfaces (the "blurry smear at
+    // distance" report). Predicting the tap depth from the local depth
+    // gradient keeps tilted/curved SURFACES smooth while still rejecting true
+    // geometry discontinuities, and the residual is distance-normalized.
+    float dPx = texelFetch(uDepth, clamp(fpix + ivec2(1, 0), ivec2(0), full - 1), 0).r
+              - texelFetch(uDepth, clamp(fpix - ivec2(1, 0), ivec2(0), full - 1), 0).r;
+    float dPy = texelFetch(uDepth, clamp(fpix + ivec2(0, 1), ivec2(0), full - 1), 0).r
+              - texelFetch(uDepth, clamp(fpix - ivec2(0, 1), ivec2(0), full - 1), 0).r;
+    vec2 depthGrad = vec2(dPx, dPy) * 0.5;          // per full-res texel
+    float dzScale = 40.0 + depthC * depthC * 600.0; // restore near/far parity in 1/z space
+
     vec4 sum = center * (6.0 / 16.0);
     float wsum = 6.0 / 16.0;
 
@@ -64,7 +80,11 @@ void main() {
             float depthP = texelFetch(uDepth, qFull, 0).r;
             // geometry discontinuity: step across an edge is rejected outright
             if (depthP >= 1.0) continue;
-            float dz = abs(depthC - depthP) / (uSigmaZ * float(uStep) + 1e-5);
+            // plane-aware residual: predicted tap depth from the center gradient
+            // (tilted surfaces stay smooth; true discontinuities get rejected)
+            vec2 tapOff = (vec2(q) - vec2(pix)) * 2.0;   // full-res texel offset
+            float predicted = depthC + dot(depthGrad, tapOff);
+            float dz = abs(depthP - predicted) * dzScale / (uSigmaZ * float(uStep) + 1e-5);
             float wDepth = exp(-dz * dz);
             vec3 normalP = normalize(texelFetch(uNormal, qFull, 0).rgb * 2.0 - 1.0);
             float wNormal = pow(max(dot(normalC, normalP), 0.0), uSigmaN);

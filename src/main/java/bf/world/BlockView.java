@@ -15,6 +15,10 @@ public interface BlockView {
     int getBlk(int x, int y, int z);
     int getFlowAt(int x, int y, int z);
 
+    /** Phase 9: non-cube shape/orientation of the cell (0 = plain full cube;
+     *  bits 0..5 form 1..12, bits 6..11 orientation). -1 = unknown chunk. */
+    default int shapeAt(int x, int y, int z) { return 0; }
+
     /** Phase 3A: cached structural stress ratio 0..1 for the visor heatmap + strain cracks. */
     default float stressAt(int x, int y, int z) { return 0f; }
 

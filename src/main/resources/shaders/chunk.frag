@@ -49,6 +49,10 @@ uniform int uUnder;      // 0 none, 1 water, 2 lava
 uniform float uUnderDepth;
 uniform int uCheap;      // 1 = software renderer: skip per-pixel noise
 uniform int uGhost;      // 1 = reconstruction ghost overlay pass
+uniform sampler2D uSceneTex;   // Phase 8: opaque scene color (glass refraction)
+uniform float uGlass;         // Phase 8: 1 during the translucent (glass) pass
+uniform float uPom;          // Phase 8: parallax occlusion mapping strength
+uniform sampler2DArray uHeight; // Phase 8: relief/height atlas (POM source)
 
 // ---- Phase 7: 3-cascade directional shadow map (CSM) ----
 uniform sampler2DArrayShadow uShadowMap;
@@ -206,6 +210,10 @@ vec4 blockSample(sampler2DArray tex) {
     return texture(tex, vec3(vUV, vLayer));
 }
 
+vec4 blockSampleAt(sampler2DArray tex, vec2 uv) {
+    return texture(tex, vec3(uv, vLayer));
+}
+
 // ---------------- PBR ----------------
 float D_GGX(float NdotH, float a2) {
     float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
@@ -237,13 +245,28 @@ void main() {
         matTriplanar(vPos, N, uMat, roughness, metallic);
         tsn = tpn;
     } else {
-        base = blockSample(uAlbedo);
-        vec4 m = blockSample(uMat);
-        tsn = vec3(m.rg * 2.0 - 1.0, 0.0);
         vec3 T, B;
-        if (abs(N.y) > 0.7)      { T = vec3(1, 0, 0); B = vec3(0, 0, sign(N.y) * -1.0 + 0.0); B = vec3(0, 0, 1); }
+        if (abs(N.y) > 0.7)      { T = vec3(1, 0, 0); B = vec3(0, 0, 1); }
         else if (abs(N.x) > 0.7) { T = vec3(0, 0, 1); B = vec3(0, 1, 0); }
         else                     { T = vec3(1, 0, 0); B = vec3(0, 1, 0); }
+        // Phase 8: PARALLAX OCCLUSION MAPPING - the height atlas drives a
+        // single-occlusion relief march along the tangent-space view ray,
+        // fading out between 5..15 blocks so distance stays ZERO-grain clean
+        // (the Phase 7 anti-shimmer contract). Skipped for glass + ghosts.
+        vec2 pomUV = vUV;
+        if (uPom > 0.5 && uGlass < 0.5 && uGhost == 0) {
+            float pomDist = length(uCamPos - vPos);
+            float pomFade = 1.0 - smoothstep(5.0, 15.0, pomDist);
+            if (pomFade > 0.02) {
+                vec3 vt = vec3(dot(V, T), dot(V, B), dot(V, N));
+                vec2 dir = vt.xy / max(abs(vt.z), 0.4);
+                float h0 = texture(uHeight, vec3(vUV, vLayer)).r;
+                pomUV = vUV - dir * (h0 * 2.0 - 1.0) * 0.045 * pomFade;
+            }
+        }
+        base = blockSampleAt(uAlbedo, pomUV);
+        vec4 m = blockSampleAt(uMat, pomUV);
+        tsn = vec3(m.rg * 2.0 - 1.0, 0.0);
         tsn = normalize(T * tsn.x + B * tsn.y + N * tsn.z);
         roughness = m.a;
         metallic = m.b;
@@ -347,8 +370,12 @@ void main() {
     vec3 skyIrradiance = mix(uGroundBounce, uSkyAmbient, hemi);
     vec3 sunBounceFill = uSunColor * 0.065 * (0.35 + 0.65 * clamp(-dot(Ng, u_sunDir), 0.0, 1.0)) * vSky;
     vec3 indirectDiffuse = (skyIrradiance * vSky + sunBounceFill) * (diffuse / PI) * totalAO;
-    // GI is a BOUNDED ADDITIVE contribution (rt.comp GI when enabled)
-    indirectDiffuse += min(giLight, skyIrradiance * 0.9 + 0.10) * totalAO * uGI * 0.55;
+    // GI is a BOUNDED ADDITIVE contribution (rt.comp GI when enabled).
+    // Phase 8 RTGI whiteout fix: the GI estimate is INCOMING irradiance - it
+    // must pass through the receiving surface's diffuse BRDF (albedo/PI) like
+    // every other indirect term. Applying it raw washed dark/colored surfaces
+    // to pale white (the Phase 8 playtest "pale blowout" report).
+    indirectDiffuse += min(giLight, skyIrradiance * 0.9 + 0.10) * (diffuse / PI) * totalAO * uGI * 0.55;
     // hemispheric fill floor: unconditional (caves read moody, not void) -
     // raised in Phase 7 calibration so moonlit nights keep silhouette detail
     indirectDiffuse += uSkyAmbient * (0.5 + 0.5 * Ng.y) * 0.075 * diffuse;
@@ -436,6 +463,25 @@ void main() {
     // Phase 3A: reconstruction ghost overlay - translucent cyan blueprint shell
     if (uGhost == 1) {
         fragColor = vec4(mix(color * 0.25, vec3(0.30, 0.85, 0.95), 0.72), 0.42);
+        return;
+    }
+
+    // Phase 8: REALISTIC GLASS - physically-based translucent pass. The
+    // refracted opaque scene (sampled through a subtle normal-perturbed screen
+    // offset) composites behind the tinted glass; angle-dependent Fresnel and
+    // the existing specular lobe layer on top. The albedo alpha nibble carries
+    // the pane tint (glass 130/255, optic_glass 92/255).
+    if (uGlass > 0.5) {
+        vec2 glassUV = gl_FragCoord.xy / uSceneRes;
+        vec2 refrOff = Ns.xz * 0.045;
+        vec3 behind = texture(uSceneTex, clamp(glassUV + refrOff, vec2(0.002), vec2(0.998))).rgb;
+        float gfres = 0.05 + 0.95 * pow(1.0 - max(dot(Ng, V), 0.0), 5.0);
+        float pane = clamp(base.a, 0.10, 0.62);
+        vec3 tint = mix(albedo, vec3(1.0), 0.35);
+        vec3 glassCol = behind * mix(vec3(1.0), tint, 0.35);
+        glassCol += envSpecColor * gfres * 1.5;                 // angle-dependent Fresnel glints
+        glassCol += uSunColor * 0.18 * sunVis * max(dot(Ns, u_sunDir), 0.0);  // pane sun glint
+        fragColor = vec4(mix(glassCol, color, pane * 0.35), clamp(pane + gfres * 0.30, 0.10, 0.92));
         return;
     }
 

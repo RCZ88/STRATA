@@ -4,6 +4,7 @@ in float vSky;
 in float vBlk;
 in float vEmis;
 in float vLvl;   // flow level 0..1: 1 = source, lower = flowing
+in vec2 vFlow;   // Phase 8: dominant outflow direction (-1..1)
 
 uniform sampler2D uScene;   // opaque scene color
 uniform sampler2D uDepth;   // scene depth
@@ -143,15 +144,27 @@ void main() {
     vec2 screenUV = gl_FragCoord.xy / uRes;
     float depth = texture(uDepth, screenUV).r;
 
-    // analytic wave normal (noise-heavy; flattened on software renderers)
+    // Phase 8: DUAL-SCROLL analytic wave normal - the scroll axis follows
+    // the live CA outflow direction (vFlow), the scroll speed follows the
+    // flow magnitude: still pools ripple gently, streams race along their
+    // channel. Fallback scroll when the flow is ~zero.
+    float flowMag = clamp(length(vFlow), 0.0, 1.0);
+    vec2 flowDir = (flowMag > 1e-3) ? normalize(vFlow) : vec2(0.85, 0.42);
+    float scrollSpeed = 0.42 + flowMag * 1.9;
+
     vec3 N;
     if (uCheap == 1 && vEmis <= 0.5) {
         N = normalize(vec3(0.0, 0.22, 0.0));
     } else {
         float e = 0.09;
-        float h0 = fbm2(vPos.xz * 2.3 - u_time * vec2(0.85, 0.42));
-        float hx = fbm2((vPos.xz + vec2(e, 0)) * 2.3 - u_time * vec2(0.85, 0.42));
-        float hz = fbm2((vPos.xz + vec2(0, e)) * 2.3 - u_time * vec2(0.85, 0.42));
+        // primary scroll along the flow; secondary cross-scroll keeps texture
+        vec2 sA = flowDir;
+        vec2 sB = vec2(-flowDir.y, flowDir.x);
+        float tA = u_time * scrollSpeed;
+        float tB = u_time * scrollSpeed * 0.55 + 3.1;
+        float h0 = fbm2(vPos.xz * 2.3 - tA * sA - tB * sB * 0.31);
+        float hx = fbm2((vPos.xz + vec2(e, 0)) * 2.3 - tA * sA - tB * sB * 0.31);
+        float hz = fbm2((vPos.xz + vec2(0, e)) * 2.3 - tA * sA - tB * sB * 0.31);
         if (vEmis > 0.5) { // lava: slow thick churn
             float l0 = fbm2(vPos.xz * 1.1 - u_time * vec2(0.05, 0.02));
             float lx = fbm2((vPos.xz + vec2(e, 0)) * 1.1 - u_time * vec2(0.05, 0.02));
@@ -186,6 +199,19 @@ void main() {
     float fres = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
     float flow = 1.0 - vLvl;   // 0 = still source, 1 = thinnest flow
 
+    // Phase 8: UNDERWATER REFRACTION - the scene behind the surface is
+    // sampled through a normal-perturbed screen offset (clear shallows show
+    // the distorted floor; deep columns fade into the absorption tint). A
+    // subtle caustic shimmer rides the refracted floor sample.
+    float refAmt = 0.020 + 0.045 * clamp(flowMag + flow * 0.5, 0.0, 1.0);
+    vec2 refrUV = clamp(screenUV + N.xz * refAmt, vec2(0.002), vec2(0.998));
+    vec3 behind = texture(uScene, refrUV).rgb;
+    // underwater caustics: animated interference on the refracted floor
+    if (uCheap == 0 && texture(uDepth, refrUV).r < 1.0) {
+        float caus = pow(max(fbm2(vPos.xz * 3.1 + u_time * vec2(0.4, 0.35)), 0.0), 3.0);
+        behind += vec3(0.10, 0.14, 0.12) * caus * (0.5 + 0.5 * sunVis);
+    }
+
     // reflection: SSR first, procedural sky fallback
     vec3 reflDir = reflect(-V, N);
     if (reflDir.y < 0.02) reflDir.y = 0.02 + abs(reflDir.y) * 0.25;
@@ -218,6 +244,9 @@ void main() {
     vec3 deepC = vec3(0.015, 0.07, 0.18);
     vec3 body = mix(shallowC, deepC, 1.0 - exp(-dBelow * 0.55)) * (0.35 + vSky * 0.65);
     body += uSunColor * 0.22 * sunVis * max(dot(N, u_sunDir), 0.0);
+    // Phase 8: refraction composites the (distorted) scene into shallow
+    // water; Beer-Lambert absorption takes over as the column deepens
+    body = mix(behind * vec3(0.62, 0.82, 0.86), body, clamp(dBelow * 0.42, 0.0, 0.88));
 
     // Phase 7: dynamic socket-anchored lights ripple colored light on water
     vec3 dyn = vec3(0.0);

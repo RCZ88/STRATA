@@ -151,6 +151,10 @@ public final class ElectricalSystem {
         if (turbineId > 0) sourceIds.add(turbineId);
         int waterwheel = BlockRegistry.get().id("waterwheel_gen");
         if (waterwheel > 0) { sourceIds.add(waterwheel); gridBlocks.add(waterwheel); }
+        // Phase 8: the landmark waterwheel_generator block is the third
+        // head-pressure source (Hydro Substation valve-vault turbine)
+        int waterwheelGen = BlockRegistry.get().id("waterwheel_generator");
+        if (waterwheelGen > 0) { sourceIds.add(waterwheelGen); gridBlocks.add(waterwheelGen); }
     }
 
     // ------------------------------------------------------------------ live machine state

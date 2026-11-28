@@ -22,6 +22,8 @@ public final class ItemEntity extends Entity {
     public double bobPhase;
     public int pickupDelay = 12;   // ticks before the player can vacuum it
     public int despawnTicks = 6000;
+    /** Phase 8: lore text this carried item read on pickup (archived tablets). */
+    public String loreTag;
     private final Rng rng;
 
     World world;

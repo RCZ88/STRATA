@@ -25,6 +25,8 @@ public final class WorldGen {
 
     /** Phase 3C: physics-verified ruin engine (wired by World after construction). */
     public bf.world.gen.RuinGenerator ruins;
+    /** Phase 8: macro-region landmark structure loader (boot-parsed, stamped per chunk). */
+    public bf.world.gen.StructureLoader landmarks;
     public static final int SEA = 62;
     public static final int WORLD_BOTTOM = 0;
 
@@ -412,6 +414,10 @@ public final class WorldGen {
         // Phase 3C: data-driven ruins with foundation extrusion + pre-bake
         // structural validation (collapses happen at WORLDGEN time, not on load)
         if (ruins != null) ruins.stampForChunk(c, r);
+        // Phase 8: macro-region landmark structures (Cold Forge blast hall /
+        // Bathyal dome / Hydro substation) - stamped AFTER ruins with their own
+        // foundation extrusion + pre-bake validation
+        if (landmarks != null) landmarks.stampForChunk(c, r);
         c.modified = false;   // decoration is worldgen too: pristine, not a player edit
         c.stage = Chunk.Stage.DECORATED;
         c.markDirty();
@@ -734,15 +740,11 @@ public final class WorldGen {
                 if (gy > SEA + 2 && gy < 110) out.add(new Building(5, wx - 5, wz - 5, 11, 11, gy, 0));
             }
         }
-        if (r.chance(0.35)) {
-            int vcx = rx * REGION + 2 + r.nextInt(REGION - 4);
-            int vcz = rz * REGION + 2 + r.nextInt(REGION - 4);
-            int wx = vcx * 16 + 8, wz = vcz * 16 + 8;
-            int biome = biomeAt(wx, wz);
-            int gy = groundHeight(wx, wz);
-            if (gy > SEA + 2 && gy < 120 && (biome == PLAINS || biome == FOREST || biome == BIRCH_FOREST || biome == TAIGA))
-                out.add(new Building(4, wx - 3, wz - 3, 7, 7, gy, 0));
-        }
+        // Phase 9 REMOVED: the box-shaped legacy "ruins" generator (the old
+        // type-4 roll right here) - the playtest "WHY ARE THERE SO MANY USELESS
+        // BOX RECTANGULAR BUILDINGS?? THEY SERVE NO PURPOSE". The data-driven
+        // RuinGenerator (loot, interiors, weathering) + Phase 8/9 landmarks
+        // replace it entirely.
         if (r.chance(0.2)) {
             int vcx = rx * REGION + 2 + r.nextInt(REGION - 4);
             int vcz = rz * REGION + 2 + r.nextInt(REGION - 4);

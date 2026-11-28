@@ -33,7 +33,7 @@ public final class SurfaceNets {
                 trans = new Buf(bf.gfx.VertexFormat.CHUNK_FLOATS), liquid = new Buf(bf.gfx.VertexFormat.LIQUID_FLOATS);
         SurfaceNets sn = new SurfaceNets(w, c, opaque, cutout);
         sn.emit(opaque);
-        MesherExtras.addCutoutCubesAndLiquids(w, c, cutout, trans, liquid);
+        MesherExtras.addCutoutCubesAndLiquids(w, c, opaque, cutout, trans, liquid);
         return new Buf[]{opaque, cutout, trans, liquid};
     }
 
@@ -45,8 +45,12 @@ public final class SurfaceNets {
         // tracer still see them solid+opaque; only the smooth MESH excludes
         // them, and smooth-mode picking raycastSmooth keeps its own density
         // source (World.isSolidAt), so machines stay clickable in smooth mode.
+        // Phase 9: shaped cells (slabs/stairs/slopes) follow the same rule -
+        // ShapeMesher renders their true geometry; the density field must not
+        // swallow them in a blobby mound.
         int id = w.getBlock(x, y, z);
         if (id > 0 && BlockRegistry.get().def(id).renderType == 3) return false;
+        if (id > 0 && w.shapeAt(x, y, z) != 0) return false;
         return Mesher.densitySolid(w, x, y, z);
     }
 
@@ -71,7 +75,13 @@ public final class SurfaceNets {
                 }
         for (int i = 0; i < 16; i++)
             for (int j = 0; j < 256; j++)
-                for (int k = 0; k < 15; k++) {
+                for (int k = 0; k < 16; k++) {
+                    // Phase 8 watertight fix: k < 15 skipped the z-edge whose
+                    // low corner sits at local z=15 (crossing into the +Z
+                    // neighbor) - and NO chunk ever emitted it, leaving a
+                    // permanent open seam along every +Z chunk border in
+                    // smooth mode ("see straight through the world"). The
+                    // x-loop already ran to 16 for exactly this reason.
                     int x0 = bx + i, y0 = j, z0 = bz + k;
                     boolean a = solid(w, x0, y0, z0), b = solid(w, x0, y0, z0 + 1);
                     if (a == b) continue;
@@ -209,7 +219,7 @@ public final class SurfaceNets {
 
     /** Extra features that keep their block look even in smooth mode. */
     static final class MesherExtras {
-        static void addCutoutCubesAndLiquids(BlockView w, Chunk c, Buf cutout, Buf trans, Buf liquid) {
+        static void addCutoutCubesAndLiquids(BlockView w, Chunk c, Buf opaque, Buf cutout, Buf trans, Buf liquid) {
             int bx = c.cx * 16, bz = c.cz * 16;
             for (int ly = 0; ly < Chunk.SY; ly++)
                 for (int lz = 0; lz < 16; lz++)
@@ -224,6 +234,9 @@ public final class SurfaceNets {
                             Mesher.cross(w, cutout, wx, wy, wz, def);
                         } else if (def.renderType == 2) {
                             Mesher.flatQuad(w, cutout, wx, wy, wz, def);
+                        } else if (w.shapeAt(wx, wy, wz) != 0 && def.solid) {
+                            // Phase 9: shaped cells keep their true geometry in smooth mode
+                            ShapeMesher.emitShape(w, opaque, wx, wy, wz, def, w.shapeAt(wx, wy, wz));
                         } else if (def.cutout && def.solid) {
                             cubeNoCullSame(w, cutout, wx, wy, wz, def);
                         } else if (def.translucent && !def.cutout && def.solid) {

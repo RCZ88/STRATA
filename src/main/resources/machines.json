@@ -139,6 +139,10 @@
   {
    "key": "waterwheel_gen",
    "power": 0
+  },
+  {
+   "key": "waterwheel_generator",
+   "power": 0
   }
  ]
 }

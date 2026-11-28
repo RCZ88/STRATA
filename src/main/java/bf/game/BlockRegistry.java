@@ -23,6 +23,8 @@ public final class BlockRegistry {
         public final String paint;
         public final int base, accent, alpha;
         public final int spread, seed;
+        /** Phase 8: paint kind "png" - texture stem inside resources/textures/. */
+        public final String png;
         /** Phase 7: authored DesignBridge Studio texture recipe (paint kind
          *  "layers") - fill/brick/noise/veins/scatter/bevel/gradient/outline
          *  layer list, painted by Atlas in order. */
@@ -34,6 +36,7 @@ public final class BlockRegistry {
             alpha = o.has("alpha") ? o.get("alpha").getAsInt() : 255;
             spread = o.has("spread") ? o.get("spread").getAsInt() : 10;
             seed = o.has("seed") ? o.get("seed").getAsInt() : 0;
+            png = o.has("texture") && paint.equals("png") ? o.get("texture").getAsString() : null;
             if (paint.equals("layers") && o.has("layers")) {
                 for (var le : o.getAsJsonArray("layers")) {
                     JsonObject lo = le.getAsJsonObject();

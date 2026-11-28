@@ -75,12 +75,31 @@ public final class Main {
     private static String inputTeleportArg;
 
     // Phase 5: foundries whose Valkor was defeated this session (packed center keys)
-    // + the last slam sequence seen, for the shockwave trigger edge
-    private static final java.util.HashSet<Long> defeatedFoundries = new java.util.HashSet<>();
+    // + the last slam sequence seen, for the shockwave trigger edge.
+    // Phase 9: the sets live on GameState so the HUD boss locator filters
+    // defeated arenas by the same data the spawn logic uses.
+    private static final java.util.Set<Long> defeatedFoundries = GameState.defeatedFoundries;
+    /** Phase 8: Iron Colossus blast-hall victories (session-scoped). */
+    private static final java.util.Set<Long> defeatedForges = GameState.defeatedForges;
     private static long valkorSlamSeq = -1;
 
     public static void main(String[] args) {
         System.setProperty("java.awt.headless", "true");
+        // ---- Phase 9: GLOBAL CRASH HANDLER - "the game silently closes" fix.
+        // Every uncaught Throwable on every thread is logged to stderr AND
+        // crash.log with the full stack trace instead of an instant silent exit
+        // (the Guide/Codex quit bug was the visible symptom of this class of hole).
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            String trace = "[crash] thread=" + t.getName() + " " + e + "\n";
+            for (StackTraceElement s : e.getStackTrace()) trace += "    at " + s + "\n";
+            System.err.print(trace);
+            try {
+                java.nio.file.Files.writeString(java.nio.file.Path.of("crash.log"),
+                        java.nio.file.Files.exists(java.nio.file.Path.of("crash.log"))
+                                ? java.nio.file.Files.readString(java.nio.file.Path.of("crash.log")) + "\n" + trace
+                                : trace);
+            } catch (Exception ignored) { }
+        });
         try {
             BlockRegistry.load();
             ItemRegistry.load();      // items.json (after blocks, before atlas bake)
@@ -159,6 +178,10 @@ public final class Main {
             renderer.rtx.ssr = false;
             System.out.println("[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)");
         }
+        // Phase 9: apply the persisted graphics quality preset (LOW/MEDIUM/HIGH/ULTRA
+        // + individual RTGI/POM/SSR/shadow toggles from settings.json)
+        try { bf.gfx.Settings.get().apply(renderer); }
+        catch (Exception e) { System.err.println("[settings] preset apply failed: " + e); }
         int[] fw = new int[1], fh = new int[1];
         glfwGetFramebufferSize(window, fw, fh);
         width = fw[0]; height = fh[0];
@@ -185,6 +208,9 @@ public final class Main {
         // Phase 7: bind the Wave-2 boxmodel mobs (same pattern)
         bf.entity.GloomStalker.bindModel(renderer.designBridge.model("gloom_stalker"));
         bf.entity.IronColossus.bindModel(renderer.designBridge.model("iron_colossus"));
+        // Phase 8: bind the Wave-3 boxmodel mobs
+        bf.entity.FeralAutomaton.bindModel(renderer.designBridge.model("feral_automaton"));
+        bf.entity.Critter45a1.bindModel(renderer.designBridge.model("untitled_45a1"));
         // Phase 7: AgX filmic is the default tonemapper (0=Neutral, 1=ACES stay)
         renderer.toneMode = 2;
         if (debugView >= 0) { renderer.debugChannel = debugView % 8; System.out.println("[debug] view channel " + renderer.debugChannel); }
@@ -216,6 +242,20 @@ public final class Main {
             state.victoryUntil = glfwGetTime() + 6.0;
             quests.bossSlain++;
             state.toast("THE COLD FORGE GUTTERS OUT  +" + v.xpReward + " XP");
+        };
+        // Phase 8: Iron Colossus death - blast-hall cleared + loot + banner
+        mobs.colossusDeathHook = ic -> {
+            ic.lootDropped = true;
+            entities.spawnDrop(ic.x + 0.5, ic.y + 0.5, ic.z + 0.5,
+                    ItemRegistry.get().resolve("strata_core"), 3);
+            entities.spawnDropLore(ic.x + 0.5, ic.y + 1.5, ic.z + 0.5,
+                    ItemRegistry.get().resolve("archive_tablet"), 1,
+                    "COLD FORGE BLAST HALL: 'THE OVENS KEPT BURNING LONG AFTER THE KEEPERS LEFT. SOMETHING STILL STOKES THEM.'");
+            if (ic.forgeKey != -1) defeatedForges.add(ic.forgeKey);
+            state.bossRisen = false;
+            state.victoryUntil = glfwGetTime() + 6.0;
+            quests.bossSlain++;
+            state.toast("THE IRON COLOSSUS FALLS  +" + ic.xpReward + " XP");
         };
 
         input = new InputController(window, state, world, renderer, manager, hud, inv,
@@ -336,9 +376,10 @@ public final class Main {
                 + " items=" + (bf.game.Tools.all().size() + ItemRegistry.get().explicitItems().size())
                 + " recipes=" + Crafting.count()
                 + " | save db: " + (save.available() ? "ready (" + save.savedChunkCount(seed) + " stored chunks)" : "unavailable"));
-        System.out.println("WASD | Space jump | Q dodge (i-frames) | Ctrl sprint | Shift sneak | G step-assist");
+        System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_SHIFT sprint (ALT too) | C sneak | X step-assist");
         System.out.println("M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console");
-        System.out.println("F2 screenshot | F3 debug | F4 debug view | F10 terrain mode | Z rewind | C controls");
+        System.out.println("F2 screenshot | F3 perf+debug overlay | F4 debug view | F10 terrain mode | Z rewind | H controls");
+        System.out.println("R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands");
         System.out.println("SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting");
         System.out.println("CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog");
         System.out.println("/save /load /autosave <sec|off> - world persists in the local SQLite database");
@@ -350,8 +391,15 @@ public final class Main {
         final double STEP = 1.0 / 20.0;
         double last = glfwGetTime(), acc = 0, fpsT = 0;
         int frames = 0, fps = 0, totalFrames = 0;
+        // Phase 9 telemetry: frame times (rolling avg + 1% low), TPS + tick ms
+        double frameTimeAcc = 0; int frameTimeN = 0;
+        double tickT = 0; int ticks = 0; long t0 = System.nanoTime();
 
         while (!glfwWindowShouldClose(window)) {
+            // ---- Phase 9 CRASH-SAFE MAIN LOOP: any Throwable inside a frame is
+            // logged to stderr + crash.log and the loop CONTINUES (a UI bug can
+            // no longer silently close the whole game).
+            try {
             glfwPollEvents();
             totalFrames++;
             if (shotAt > 0 && totalFrames >= shotAt) { input.screenshot(); System.out.println("[shot] saved after " + totalFrames + " frames"); break; }
@@ -359,7 +407,24 @@ public final class Main {
             double dt = Math.min(now - last, 0.25);
             last = now;
             frames++; fpsT += dt;
-            if (fpsT >= 0.5) { fps = (int) (frames / fpsT); frames = 0; fpsT = 0; }
+            if (fpsT >= 0.5) {
+                fps = (int) (frames / fpsT);
+                // Phase 9 telemetry: rolling avg frame time + 1% low + TPS
+                double avg = fpsT / frames;
+                state.frameTimeMs = avg * 1000.0;
+                state.fps = fps;
+                frames = 0; fpsT = 0;
+            }
+            frameTimeAcc += dt; frameTimeN++;
+            // TPS + tick ms (recomputed every 60 frames)
+            if (totalFrames % 60 == 0) {
+                double tpsSpan = (System.nanoTime() - t0) / 1e9;
+                state.tps = ticks / Math.max(0.001, tpsSpan);
+                state.tickMs = ticks > 0 ? (tickT / 1e6) / ticks : 0;
+                state.ramUsedMb = (int) ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20);
+                state.ramMaxMb = (int) (Runtime.getRuntime().maxMemory() >> 20);
+                ticks = 0; tickT = 0; t0 = System.nanoTime();
+            }
             state.tickToast(now);
             state.fx.update((float) Math.min(dt, 0.1));   // Phase 2A sensory decay
 
@@ -367,6 +432,7 @@ public final class Main {
 
             acc += dt;
             while (acc >= STEP) {
+                long tickNano0 = System.nanoTime();
                 world.dayTime = (world.dayTime + STEP / 1200.0) % 1.0;
                 journal.advance();
                 boolean wasGround = player.onGround;
@@ -377,6 +443,8 @@ public final class Main {
                 world.structural.tick();          // Phase 3A: event-driven structural solver
                 world.electrical.tick();          // Phase 4: event-driven electrical grid
                 world.processRelights(2);
+                // Phase 8: sound bus listener + ambient state (~4 Hz recompute)
+                state.audio.updateListener(world, player.x, player.y + 1.6, player.z);
 
                 // Phase 3C: ruin loot caches materialize on first player proximity
                 if (!world.pendingLoot.isEmpty()) {
@@ -386,7 +454,12 @@ public final class Main {
                         double dx2 = (l[0] + 0.5) - player.x, dy2 = (l[1] + 0.5) - player.y, dz2 = (l[2] + 0.5) - player.z;
                         if (dx2 * dx2 + dy2 * dy2 + dz2 * dz2 < 24 * 24) {
                             l[5] = 1;
-                            entities.spawnDrop(l[0] + 0.5, l[1] + 0.5, l[2] + 0.5, (int) l[3], (int) l[4]);
+                            // Phase 8: lore-aware tablet drops - the archive tablet
+                            // lands carrying the landmark's own vignette
+                            String lore = world.pendingLootLore.get(
+                                    bf.world.gen.StructureLoader.posKey(l[0], l[1], l[2]));
+                            entities.spawnDropLore(l[0] + 0.5, l[1] + 0.5, l[2] + 0.5,
+                                    (int) l[3], (int) l[4], lore);
                         }
                     }
                 }
@@ -422,6 +495,25 @@ public final class Main {
                     }
                 }
 
+                // Phase 8: the Iron Colossus rises at an undefeated Cold Forge
+                // BLAST HALL (landmark arena) when the player closes within 26
+                // blocks of the cleared pad - the colossus slam drives the same
+                // u_shockwaveOriginTime path as Valkor inside the hall
+                if (mobs.boss() == null || !(mobs.boss() instanceof bf.entity.IronColossus)) {
+                    for (int[] fc : world.forgeCenters) {
+                        long fkey = ((long) fc[0] << 32) ^ (fc[2] & 0xFFFFFFFFL);
+                        if (defeatedForges.contains(fkey)) continue;
+                        double fdx = player.x - fc[0], fdz = player.z - fc[2];
+                        if (fdx * fdx + fdz * fdz < 26 * 26) {
+                            bf.entity.IronColossus col = mobs.spawnIronColossus(world, fc[0] + 0.5, fc[1] + 1, fc[2] + 0.5);
+                            col.forgeKey = fkey;
+                            state.bossRisen = true;
+                            state.toast("THE IRON COLOSSUS AWAKENS IN THE BLAST HALL");
+                            break;
+                        }
+                    }
+                }
+
                 if (!wasGround && player.onGround && fallSpeed < -0.35) {
                     int under = world.getBlock((int) Math.floor(player.x), (int) Math.floor(player.y - 0.1), (int) Math.floor(player.z));
                     for (int i = 0; i < 6; i++) renderer.particles.dust(world, player.x, player.y, player.z, under);
@@ -436,6 +528,8 @@ public final class Main {
                     System.out.println("[death] " + player.lastDamageCause + " (xp " + player.xp + ")");
                 }
                 acc -= STEP;
+                ticks++;
+                tickT += System.nanoTime() - tickNano0;
             }
 
             if (state.respawnAt > 0 && glfwGetTime() >= state.respawnAt) {
@@ -487,6 +581,11 @@ public final class Main {
                 renderer.triggerValkorShockwave(valkor);
             }
 
+            // Phase 9: feed the hand pass the player's chiseled shape selection
+            hand.heldShape = (state.heldShapeForm != 0
+                    && state.inventory.heldId(state.slot) > 0
+                    && state.inventory.heldId(state.slot) < Blocks.COUNT)
+                    ? (state.heldShapeForm | (state.heldShapeOrient << 6)) : 0;
             renderer.render(world, player, alpha, world.dayTime, width, height, input.hit, rd, state.inventory.heldId(state.slot),
                     !inv.open, mobRenderer, mobs.mobs, state.fx, entities.items, hand);
             long tC = System.nanoTime();
@@ -528,6 +627,18 @@ public final class Main {
                 if (n > 0) System.out.println("[save] autosaved " + n + " edited chunk(s)");
             }
             glfwSwapBuffers(window);
+            } catch (Throwable frameCrash) {
+                // Phase 9: log + continue instead of the silent window close
+                String trace = "[frame-crash] " + frameCrash + "\n";
+                for (StackTraceElement s : frameCrash.getStackTrace()) trace += "    at " + s + "\n";
+                System.err.print(trace);
+                try {
+                    java.nio.file.Path p = java.nio.file.Path.of("crash.log");
+                    java.nio.file.Files.writeString(p,
+                            (java.nio.file.Files.exists(p) ? java.nio.file.Files.readString(p) + "\n" : "") + trace);
+                } catch (Exception ignored) { }
+                state.toast("Recovered from a frame error (see crash.log)");
+            }
         }
 
         // final flush: player + every modified chunk go to the local database

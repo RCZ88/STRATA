@@ -156,6 +156,139 @@ public final class CommandDispatcher {
                     int px = (int) Math.floor(player.x), py = (int) Math.floor(player.y), pz = (int) Math.floor(player.z);
                     console.say(rg.spawnAt(a[1].toLowerCase(), px + 6, Math.max(bf.world.WorldGen.SEA + 2, py + 1), pz + 6));
                 }
+                case "stamp" -> {
+                    // Phase 8 QA: stamp a loaded LANDMARK structure near the
+                    // player (blast_hall_04 / habitat_theta_7 / hydro_substation)
+                    bf.world.gen.StructureLoader sl = world.gen.landmarks;
+                    if (sl == null) { console.say("structure loader not wired"); break; }
+                    if (a.length < 2 || a[1].equalsIgnoreCase("list")) {
+                        console.say("landmarks: " + sl.all().size() + " loaded");
+                        for (bf.world.gen.StructureLoader.Landmark l : sl.all())
+                            console.say("  " + l.key + " - " + l.w + "x" + l.h + "x" + l.d
+                                    + " (" + l.count + " cells" + (l.procedural ? ", procedural" : "") + ")");
+                        break;
+                    }
+                    int px = (int) Math.floor(player.x), py = (int) Math.floor(player.y), pz = (int) Math.floor(player.z);
+                    console.say(sl.spawnAt(a[1].toLowerCase(), px + 8, Math.max(bf.world.WorldGen.SEA + 2, py + 1), pz + 8));
+                }
+                case "locate" -> {
+                    // Phase 9: landmark locator - coordinates, cardinal direction,
+                    // distance (searches the 5x5 surrounding landmark regions)
+                    bf.world.gen.StructureLoader sl = world.gen.landmarks;
+                    if (sl == null) { console.say("structure loader not wired"); break; }
+                    if (a.length < 2) {
+                        console.say("/locate <blast_hall_04|habitat_theta_7|hydro_substation>");
+                        break;
+                    }
+                    String want = a[1].toLowerCase();
+                    int px = (int) Math.floor(player.x), pz = (int) Math.floor(player.z);
+                    int homeR = Math.floorDiv(px, bf.world.gen.StructureLoader.REGION * 16);
+                    int homeRZ = Math.floorDiv(pz, bf.world.gen.StructureLoader.REGION * 16);
+                    int foundX = Integer.MIN_VALUE, foundY = 0, foundZ = 0;
+                    for (int drx = -2; drx <= 2 && foundX == Integer.MIN_VALUE; drx++)
+                        for (int drz = -2; drz <= 2 && foundX == Integer.MIN_VALUE; drz++) {
+                            // the placement logic lives private; probe by re-running the
+                            // deterministic decision through the loader's own finder
+                            int[] at = sl.locateNear(want, homeR + drx, homeRZ + drz);
+                            if (at != null) { foundX = at[0]; foundY = at[1]; foundZ = at[2]; }
+                        }
+                    if (foundX == Integer.MIN_VALUE) { console.say(want + " not found within ~5 regions"); break; }
+                    int dx = foundX - px, dz = foundZ - pz;
+                    double dist = Math.sqrt(dx * dx + dz * dz);
+                    String dir = Math.abs(dx) < 8 && Math.abs(dz) < 8 ? "HERE"
+                            : Math.abs(dx) > Math.abs(dz)
+                            ? (dx > 0 ? "EAST" : "WEST") : (dz > 0 ? "SOUTH" : "NORTH");
+                    console.say(want + " at " + foundX + "," + foundY + "," + foundZ
+                            + " - " + Math.round(dist) + "m " + dir + " (follow the compass marker)");
+                }
+                case "perf" -> {
+                    // Phase 9: F3 performance overlay toggle
+                    state.debug = a.length < 2 || a[1].equalsIgnoreCase("on");
+                    console.say("perf overlay (F3) " + (state.debug ? "ON" : "OFF")
+                            + " - FPS/TPS/RAM/GPU/VRAM + pass breakdown");
+                }
+                case "preset" -> {
+                    // Phase 9: graphics quality presets
+                    bf.gfx.Settings q = bf.gfx.Settings.get();
+                    if (a.length < 2) {
+                        console.say("preset: " + q.presetName + "  (/preset low|medium|high|ultra)");
+                        break;
+                    }
+                    q.applyPreset(a[1].toLowerCase());
+                    console.say("graphics preset -> " + q.presetName.toUpperCase()
+                            + " (rtgi " + q.bool("rtgi") + ", pom " + q.bool("pom") + ", ssr " + q.bool("ssr")
+                            + ", shadows " + q.bool("shadows") + ", scale " + q.scalePct() + "%)");
+                }
+                case "pom" -> {
+                    renderer.pom = a.length < 2 || a[1].equalsIgnoreCase("on");
+                    bf.gfx.Settings.get().set("pom", renderer.pom);
+                    console.say("POM parallax " + (renderer.pom ? "ON" : "OFF"));
+                }
+                case "template" -> {
+                    // Phase 9: machine/area template manager
+                    console.say(bf.world.TemplateManager.get().command(a, world, player, state));
+                }
+                case "lantern" -> {
+                    // Phase 8: player-carried lantern toggle (off-hand light,
+                    // feeds Binding-1 + the gloom_stalker flinch threshold)
+                    if (a.length < 2) {
+                        console.say("lantern is " + (player.lanternOn ? "ON" : "OFF") + "  (/lantern on|off, or the L key)");
+                        break;
+                    }
+                    player.lanternOn = a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("1");
+                    console.say(player.lanternOn ? "Lantern lit" : "Lantern shuttered");
+                }
+                case "keybind" -> {
+                    // Phase 8: keybind config layer (Linux Ctrl+Space fix)
+                    if (a.length < 2 || a[1].equalsIgnoreCase("list")) {
+                        console.say("keybinds (Linux note: sprint also holds LEFT_ALT so Ctrl+Space IME users never need Ctrl):");
+                        for (var e : bf.game.Keybinds.all().entrySet())
+                            console.say("  " + e.getKey() + " -> GLFW#" + e.getValue() + " (" + bf.game.Keybinds.nameOf(e.getValue()) + ")");
+                        console.say("/keybind <action> <KEY_NAME> to remap (e.g. /keybind sprint R)");
+                        break;
+                    }
+                    if (a.length < 3) { console.say("/keybind <action> <KEY_NAME>  (actions: jump sneak sprint sprintAlt dodge lantern)"); break; }
+                    if (bf.game.Keybinds.remap(a[1].toLowerCase(), a[2].toUpperCase()))
+                        console.say("keybind '" + a[1] + "' -> GLFW#" + bf.game.Keybinds.key(a[1].toLowerCase()) + " (saved to keybinds.json)");
+                    else
+                        console.say("unknown action or key name");
+                }
+                case "difficulty" -> {
+                    // Phase 8: difficulty selector (governs the boss locator)
+                    if (a.length < 2) {
+                        console.say("difficulty: " + GameState.DIFFICULTY_NAMES[GameState.difficulty]
+                                + "  (boss locator " + (GameState.difficulty < 2 ? "ENABLED" : "DISABLED") + ")");
+                        console.say("/difficulty calm|standard|harsh");
+                        break;
+                    }
+                    String d = a[1].toLowerCase();
+                    GameState.difficulty = switch (d) {
+                        case "calm", "0" -> 0;
+                        case "harsh", "2" -> 2;
+                        default -> 1;
+                    };
+                    console.say("difficulty set to " + GameState.DIFFICULTY_NAMES[GameState.difficulty]
+                            + "  (boss locator " + (GameState.difficulty < 2 ? "ENABLED" : "DISABLED") + ")");
+                }
+                case "sounddebug" -> {
+                    // Phase 8: voxel acoustics overlay (occlusion + reverb + bus state)
+                    for (String line : state.audio.debugLines(world))
+                        console.say(line);
+                }
+                case "creative" -> {
+                    // Phase 8: browsable Creative catalog (blocks, mobs,
+                    // stamps, lighting toggles) - the command palette companion
+                    // to the in-game Guide (ESC -> GUIDE / CODEX)
+                    console.say("STRATA CREATIVE CATALOG  (mode: " + player.mode + ")");
+                    console.say("blocks: " + Blocks.COUNT + " registered");
+                    console.say("structures: /stamp " + (world.gen.landmarks == null ? "n/a" :
+                            String.join(" ", world.gen.landmarks.all().stream().map(l -> l.key).toList())));
+                    console.say("mobs: husk grazer cinder stalker husk_king valkor gloom_stalker iron_colossus feral_automaton critter");
+                    console.say("boss: /boss summons the Husk King; colossus rises at blast-hall arenas");
+                    console.say("lighting toggles: /rt /gi /csm /taa /gtao /adapt /ssr /bloom /tone");
+                    console.say("time presets: /time 0.05 dawn  0.30 noon  0.55 dusk  0.75 midnight");
+                    console.say("give anything: /give <itemKey> <count>  (e.g. /give potion_enhanced 3)");
+                }
                 case "fx" -> {
                     // Phase 2A sensory FX QA: /fx <damage|stun|blind|gloom> <0..1>
                     if (a.length < 2) {

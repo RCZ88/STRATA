@@ -156,7 +156,19 @@ public final class InputController {
             }
             if (menu.open) {
                 if (key == GLFW_KEY_ESCAPE) { menu.close(); }
-                else menu.key(key);
+                else {
+                    // Phase 9: the REBIND page captures the next physical key
+                    if (menu.rebindAction != null) {
+                        if (key != GLFW_KEY_ESCAPE) {
+                            String act = menu.rebindAction;
+                            menu.rebindAction = null;
+                            if (Keybinds.remap(act, Keybinds.keyName(key)))
+                                state.toast("Rebound " + act + " -> " + Keybinds.keyName(key));
+                        }
+                        return;
+                    }
+                    menu.key(key);
+                }
                 return;
             }
             // inventory owns the keyboard while open: typing T or / in the search
@@ -164,6 +176,7 @@ public final class InputController {
             if (inv.open) {
                 if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_E || key == GLFW_KEY_I) { inv.toggle(player); grab(true); }
                 else if (key == GLFW_KEY_BACKSPACE) inv.type(8);
+                else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) inv.hoverKey(key - GLFW_KEY_1 + 1, state);   // Phase 9 hover swap
                 return;
             }
             if (key == GLFW_KEY_T || key == GLFW_KEY_SLASH) {
@@ -181,6 +194,11 @@ public final class InputController {
                 return;
             }
             if (key == GLFW_KEY_Q) { buffer.press(InputBuffer.Action.DODGE); }   // consumed in frameUpdate
+            if (key == GLFW_KEY_L) {
+                // Phase 8: toggle the player lantern (off-hand warm light)
+                player.lanternOn = !player.lanternOn;
+                state.toast(player.lanternOn ? "Lantern lit" : "Lantern shuttered");
+            }
             if (key == GLFW_KEY_F3) state.debug = !state.debug;
             else if (key == GLFW_KEY_F4) {
                 renderer.debugChannel = (renderer.debugChannel + 1) % 8;
@@ -191,13 +209,38 @@ public final class InputController {
                 renderer.cullEnabled = !renderer.cullEnabled;
                 state.toast("Backface cull " + (renderer.cullEnabled ? "ON" : "OFF"));
             }
-            else if (key == GLFW_KEY_C) { hud.showControls = !hud.showControls; }
+            else if (key == GLFW_KEY_H) { hud.showControls = !hud.showControls; }   // Phase 9: C is now SNEAK
             else if (key == GLFW_KEY_F8) { player.traceOn = !player.traceOn; player.traceTicks = 0;
                 System.out.println("=== PHYSICS TRACE " + (player.traceOn ? "ON" : "OFF") + " ==="); }
             else if (key == GLFW_KEY_F1) state.hudOn = !state.hudOn;
             else if (key == GLFW_KEY_F2) screenshot();
             else if (key == GLFW_KEY_F11) toggleFullscreen();
-            else if (key == GLFW_KEY_G) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }
+            else if (key == GLFW_KEY_X) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // Phase 9: G freed for shapes
+            // ---- Phase 9: shape chisel workflow (R rotate / G cycle form) ----
+            else if (key == GLFW_KEY_R) {
+                // with a template selected, R rotates the GHOST instead
+                bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+                if (tm.selected != null) {
+                    tm.ghostRot = (tm.ghostRot + 1) & 3;
+                    state.toast("Template rotated 90 (" + tm.ghostRot * 90 + " degrees)");
+                } else {
+                    state.heldShapeOrient = (state.heldShapeOrient + 1) & 63;
+                    if (state.heldShapeForm != 0)
+                        state.toast("Shape rotated (orient " + state.heldShapeOrient + ")");
+                }
+            }
+            else if (key == GLFW_KEY_G) {
+                int heldId = state.inventory.heldId(state.slot);
+                if (heldId > 0 && heldId < Blocks.COUNT && Blocks.solid(heldId)) {
+                    state.heldShapeForm = (state.heldShapeForm + 1) % 13;
+                    if (state.heldShapeForm == 0) state.heldShapeOrient = 0;
+                    String[] fn = {"FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
+                            "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
+                    state.toast("Form: " + fn[Math.max(0, state.heldShapeForm - 1)] + (state.heldShapeForm == 0 ? " (plain block)" : "  R=rotate"));
+                } else {
+                    state.toast("Hold a building block to chisel shapes");
+                }
+            }
             else if (key == GLFW_KEY_F6) {
                 try { BlockRegistry.reload(); state.toast("Registry reloaded: " + BlockRegistry.get().count() + " blocks (restart to re-bake textures)"); }
                 catch (Exception ex) { state.toast("Reload failed: " + ex.getMessage()); }
@@ -264,7 +307,7 @@ public final class InputController {
                 state.inventory.setHotbar(state.slot, hit.id(), 64);
         });
         glfwSetScrollCallback(window, (win, xo, yo) -> {
-            if (menu.open) { /* menu uses buttons */ }
+            if (menu.open) menu.codexScroll += (int) Math.signum(yo) * -1;   // Phase 9: codex/rebind scrolling
             else if (inv.open) inv.scroll(yo);
             else if (grabbed) state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
         });
@@ -293,18 +336,25 @@ public final class InputController {
 
         boolean active = grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
         if (active) {
-            boolean jumpKey = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+            // Phase 8: the keybind CONFIG LAYER drives every movement action
+            // (Linux-safe defaults: sprint also accepts LEFT_ALT so
+            // Ctrl+Space IME users never need to hold Ctrl at all)
+            boolean jumpKey = Keybinds.jumpHeld(window);
             if (jumpKey && !jumpKeyPrev) buffer.press(InputBuffer.Action.JUMP);
             jumpKeyPrev = jumpKey;
+            // Phase 8 jumpLatch (was a dead field): a sprint-jump latches a few
+            // extra ticks so an IME-swallowed key RELEASE (press arrives,
+            // release stolen - the common Ctrl+Space IBus steal mode) cannot
+            // cut the jump short
+            if (jumpKey) jumpLatch = 4;
             if (jumpLatch > 0) jumpLatch--;
             player.forward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
             player.back = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
             player.left = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
             player.right = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
             player.jump = jumpKey || jumpLatch > 0;
-            player.sneak = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-            player.sprint = (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS)
-                    && !player.sprintBlocked();
+            player.sneak = Keybinds.sneakHeld(window);
+            player.sprint = Keybinds.sprintHeld(window) && !player.sprintBlocked();
 
             // ---- Phase 2B: buffered dodge executes on the first legal tick ----
             // direction: current WASD basis (camera-consistent, see Player.tick)
@@ -453,6 +503,18 @@ public final class InputController {
         if (rmb) {
             int px = 0, py = 0, pz = 0;
             boolean have = false;
+            // ---- Phase 9: CREATIVE template ghost-stamp (with a template
+            //      selected, RMB stamps it at the aimed block, R rotates) ----
+            if (rmbEdge) {
+                bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+                if (tm.selected != null && player.isCreative() && hit != null) {
+                    String res = tm.stampAt(world, hit.x() + 1, hit.y() + 1, hit.z() + 1);
+                    state.toast(res);
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                    return;
+                }
+            }
             // Phase 4: machine interaction target = the machine block ITSELF
             int mx = Integer.MIN_VALUE, my = 0, mz = 0;
             boolean mHave = false;
@@ -504,9 +566,52 @@ public final class InputController {
                         heldStack.count--;
                         if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
                     }
+                } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.CONSUMABLE) {
+                    // Phase 8: enhanced potion tiers - drink for the real effect
+                    if (rmbEdge) {
+                        ItemRegistry.Potion po = ItemRegistry.get().def(heldId).potion;
+                        if (po != null) {
+                            player.drinkPotion(po.heal, po.stamina, po.potency, po.durationTicks);
+                            state.toast("DRANK " + ItemRegistry.get().name(heldId)
+                                    + "  +" + po.heal + " HP  +" + po.stamina + " STA  potency "
+                                    + Math.round(po.potency * 100) + "%");
+                            if (survival) {
+                                heldStack.count--;
+                                if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
+                            }
+                            player.startSwing();
+                        }
+                    }
                 } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.ARCHIVE) {
-                    // archive tablet: right-click scans it (lore vignette)
-                    if (rmbEdge) state.toast("ARCHIVE TABLET: '...THE LATTICE WENT QUIET. THE STRATA KEPT HUMMING. REBUILD UPWARD.'");
+                    // Phase 8 archived_tablet fix: READ it (the most recently
+                    // collected tablet's lore, else the default vignette) +
+                    // journal it; with a solid face targeted, PLACE it as the
+                    // glowing archived_tablet block instead
+                    if (rmbEdge) {
+                        boolean placed = false;
+                        if (hit != null) {
+                            int px2 = hit.x() + hit.nx(), py2 = hit.y() + hit.ny(), pz2 = hit.z() + hit.nz();
+                            int cur = world.getBlock(px2, py2, pz2);
+                            boolean fits = !Aabb.block(px2, py2, pz2).intersects(player.aabb());
+                            if (Blocks.replaceable(cur) && cur != heldId && fits) {
+                                journal.set(px2, py2, pz2, Blocks.ARCHIVED_TABLET);
+                                if (world.ghosts != null) world.ghosts.notePlayerPlaced(px2, py2, pz2);
+                                quests.placed++;
+                                player.startSwing();
+                                if (survival) {
+                                    heldStack.count--;
+                                    if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
+                                }
+                                state.toast("ARCHIVED TABLET SET INTO THE STRATA");
+                                placed = true;
+                            }
+                        }
+                        if (!placed) {
+                            String lore = state.lastTabletLore != null ? state.lastTabletLore
+                                    : "...THE LATTICE WENT QUIET. THE STRATA KEPT HUMMING. REBUILD UPWARD.";
+                            state.toast("ARCHIVE TABLET: '" + lore + "'");
+                        }
+                    }
                 } else {
                 // anti-duplicate: only place when the target cell actually changed
                 boolean newTarget = px != state.lastPx || py != state.lastPy || pz != state.lastPz;
@@ -520,6 +625,9 @@ public final class InputController {
                         boolean support = placeSupportOk(px, py, pz, id);
                         if (Blocks.replaceable(cur) && cur != id && fits && support) {
                             journal.set(px, py, pz, id);
+                            // Phase 9: the shape-chisel selection rides the placement
+                            if (world != null && state.heldShapeForm != 0 && Blocks.solid(id))
+                                world.setShape(px, py, pz, state.heldShapeForm | (state.heldShapeOrient << 6));
                             if (world.ghosts != null) world.ghosts.notePlayerPlaced(px, py, pz);
                             quests.placed++;
                             player.startSwing();

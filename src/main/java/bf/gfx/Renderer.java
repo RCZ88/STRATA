@@ -9,10 +9,12 @@ import bf.world.World;
 import bf.world.WorldGen;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +51,25 @@ public final class Renderer {
     public boolean softwareGL = false;   // llvmpipe/softpipe: degrade RT pipeline
     /** Phase 3A: structural stress visor (0 = normal, 2 = stress heatmap). */
     public int visorLensMode = 0;
+    /** Phase 9: POM parallax toggle (Settings presets + /pom). */
+    public boolean pom = true;
+    /** Phase 9 telemetry: GPU pass times (GL_TIME_ELAPSED ring, last-but-one). */
+    public double gpuTerrainMs, gpuWaterMs, gpuPostMs, gpuTotalMs;
+    /** Phase 9 telemetry: draw-call counter (reset per frame). */
+    public int drawCalls;
+    /** Phase 9 telemetry: VRAM via GL_NVX_gpu_memory_info / GL_ATI_meminfo, or -1. */
+    public int vramUsedMb = -1, vramTotalMb = -1;
+    public String gpuName = "";
+
+    // ---- Phase 9: zero-allocation frame paths ----
+    /** Reused visible-mesh list (cleared + refilled every frame). */
+    private final List<Mesh> visibleList = new ArrayList<>(256);
+    /** True when at least one frustum-visible chunk carries glass / liquid
+     *  geometry this frame (gates the two copyFbo blits). */
+    private boolean anyVisibleGlass, anyVisibleLiquid;
+    /** Far-to-near comparator reused across frames (no lambda allocation). */
+    private static final java.util.Comparator<Mesh> FAR_FIRST = java.util.Comparator.comparingDouble(
+            (Mesh m) -> m.sortDist).reversed();
     /** Phase 4: 0 = PBR Neutral (hue-preserving), 1 = ACES. */
     public int toneMode = 0;
     /** Phase 4: DesignBridge boxmodels (machines) + live machine cell list. */
@@ -118,6 +139,8 @@ public final class Renderer {
         int vaoL, vboL, iboL, countL;
         float minY = 0, maxY = 255;
         float minX, maxX, minZ, maxZ;
+        /** Phase 9: cached distance² to the camera (water sort key, no lambda). */
+        double sortDist;
     }
     private final Map<Long, Mesh> meshes = new HashMap<>();
 
@@ -149,6 +172,9 @@ public final class Renderer {
     // ---- Phase 7: lighting overhaul resources ----
     /** Socket-anchored dynamic light list (floodlights, braziers, machine glow). */
     public final DynamicLights dynamicLights = new DynamicLights();
+
+    /** Phase 9: live dynamic-light count for the F3 overlay. */
+    public int dynamicLightsCount() { return dynamicLights.count; }
     private final TimeOfDayPresets.Sample todSample = new TimeOfDayPresets.Sample();
     private final Vector3f groundBounce = new Vector3f(0.24f, 0.21f, 0.17f);
     private final CascadeShadowSystem csm = new CascadeShadowSystem();
@@ -220,6 +246,12 @@ public final class Renderer {
     private final Matrix4f proj = new Matrix4f();
     private final Matrix4f view = new Matrix4f();
     private final Matrix4f vp = new Matrix4f();
+    private final Matrix4f particleVp = new Matrix4f();   // Phase 9: reused particle projection
+    /** Phase 9: dedicated 68-degree VIEWMODEL projection (the hand pass); when
+     *  set, drawDynamicChunkMesh uses this instead of the world VP so the
+     *  viewmodel never distorts with the gameplay FOV. */
+    private final Matrix4f handVp = new Matrix4f();
+    private boolean handVpActive;
     private final Matrix4f invVp = new Matrix4f();
     private final Matrix4f prevVp = new Matrix4f();
     private final float[][] frustum = new float[6][4];
@@ -297,6 +329,81 @@ public final class Renderer {
         buildCrackMeshes();
         particles.init();
         initPhase7();
+
+        // ---- Phase 9: performance telemetry ----
+        // GPU name + VRAM via GL_NVX_gpu_memory_info (NVIDIA) / GL_ATI_meminfo
+        // (AMD); gracefully "N/A" when the driver exposes neither (llvmpipe).
+        // NOTE: capabilities flags only - glGetString(GL_EXTENSIONS) raises
+        // GL_INVALID_ENUM in a core-profile context.
+        String glr = glGetString(GL_RENDERER);
+        gpuName = glr == null ? "?" : glr;
+        try {
+            org.lwjgl.opengl.GLCapabilities caps = GL.getCapabilities();
+            if (caps.GL_NVX_gpu_memory_info) {
+                IntBuffer nv = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
+                glGetIntegerv(GL_GPU_MEMORY_INFO_DEDICATED_VRAM_NVX, nv);
+                vramTotalMb = nv.get(0) >> 20;
+                nv.clear();
+                glGetIntegerv(GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VRAM_NVX, nv);
+                vramUsedMb = Math.max(0, vramTotalMb - (nv.get(0) >> 20));
+            } else if (caps.GL_ATI_meminfo) {
+                // driver reports free-only VRAM; approximate used from the free pool
+                IntBuffer ati = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
+                glGetIntegerv(GL_TEXTURE_FREE_MEMORY_ATI, ati);
+                vramUsedMb = -1; vramTotalMb = -1;   // shown as N/A in the overlay
+            }
+        } catch (Exception ignored) { }
+        // GL_TIME_ELAPSED query ring: 3 double-buffered queries per tracked pass
+        // (terrain / water / post); results are read one frame late (non-blocking).
+        gpuQueries = new int[12];
+        glGenQueries(gpuQueries);
+    }
+
+    /** Phase 9: GL_GPU_MEMORY_INFO query constants (keep local - LWJGL's GL45C
+     *  core profile does not expose vendor extensions). */
+    private static final int GL_GPU_MEMORY_INFO_DEDICATED_VRAM_NVX = 0x9047;
+    private static final int GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VRAM_NVX = 0x9049;
+    private static final int GL_TEXTURE_FREE_MEMORY_ATI = 0x3FC0;
+    private int[] gpuQueries;
+    private int gpuQueryRing;
+    /** True once a ring slot has been begun+ended at least once (reading a
+     *  never-begun query object raises GL_INVALID_OPERATION on some drivers). */
+    private final boolean[] gpuQStarted = new boolean[12];
+    /** Cached query-result buffers (zero per-frame allocation). */
+    private final IntBuffer gpuQReady = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+    private final IntBuffer gpuQValue = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+
+    /** Phase 9: begins the GPU timing of a tracked pass (reads the
+     *  last-but-one ring result first - non-blocking). idx 0=terrain 1=water 2=post. */
+    private void gpuTimeBegin(int idx) {
+        if (gpuQueries == null || gpuQueries.length < 12) return;
+        int slot = idx * 3 + gpuQueryRing;
+        int prev = idx * 3 + (gpuQueryRing + 2) % 3;
+        if (gpuQStarted[prev]) {
+            try {
+                gpuQReady.clear();
+                glGetQueryObjectiv(gpuQueries[prev], GL_QUERY_RESULT_AVAILABLE, gpuQReady);
+                if (gpuQReady.get(0) != 0) {
+                    gpuQValue.clear();
+                    glGetQueryObjectiv(gpuQueries[prev], GL_QUERY_RESULT, gpuQValue);
+                    double ms = gpuQValue.get(0) / 1e6;
+                    if (idx == 0) gpuTerrainMs = ms;
+                    else if (idx == 1) gpuWaterMs = ms;
+                    else gpuPostMs = ms;
+                }
+            } catch (Exception ignored) { }
+        }
+        gpuQStarted[slot] = true;
+        glBeginQuery(GL_TIME_ELAPSED, gpuQueries[slot]);
+    }
+
+    private void gpuTimeEnd() {
+        glEndQuery(GL_TIME_ELAPSED);
+    }
+
+    /** Rotates the query ring at the end of the frame. */
+    private void gpuRingNext() {
+        gpuQueryRing = (gpuQueryRing + 1) % 3;
     }
 
     /** Phase 7 boot resources: CSM shadow atlas, GTAO/TAA/eye-adaptation state.
@@ -404,7 +511,7 @@ public final class Renderer {
             VertexFormat.applyChunkLayout();
             int ibo = glGenBuffers();
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-            java.nio.IntBuffer ib = ByteBuffer.allocateDirect(36 * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
+            IntBuffer ib = ByteBuffer.allocateDirect(36 * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
             ib.put(idx).flip();
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, ib, GL_STATIC_DRAW);
             glBindVertexArray(0);
@@ -500,7 +607,7 @@ public final class Renderer {
         if (b.in == 0) return 0;
         int ibo = glGenBuffers();
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-        java.nio.IntBuffer ib = ByteBuffer.allocateDirect(b.in * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
+        IntBuffer ib = ByteBuffer.allocateDirect(b.in * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
         ib.put(b.i, 0, b.in).flip();
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, ib, GL_STATIC_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
@@ -838,7 +945,8 @@ public final class Renderer {
             csm.updateCascades(view, (float) Math.toRadians(fovDeg), (float) width / (float) height, 0.06f,
                     sunDir, shadowSize, csmMatrices, csmTexelWorld);
         }
-        probe("E-csm-fit");
+        // Phase 9: quality settings poll (presets apply instantly + persist)
+        Settings.get().poll(this);
 
         // the voxel upload feeds ONLY the RT compute pass - skip it entirely
         // (4-12 MB of texture traffic per frame) when GI is off. Phase 7: sun
@@ -881,7 +989,7 @@ public final class Renderer {
             mobRenderer.buildEntityMeshes(mobs, world, this);
         probe("B-entities-built");
         probe("C-before-lights");
-        collectDynamicLights(world);
+        collectDynamicLights(world, player);
         // ---- Phase 7 gameplay-lighting coupling: gloom stalkers read the live
         // dynamic light list every frame - stepping into a lit floodlight cone
         // (or bright open sky) arms light_flinch + a retreat.
@@ -903,9 +1011,15 @@ public final class Renderer {
         probe("D-ubo-done");
 
         // gather visible chunks ONCE - the prepass, shadow and scene passes walk this list
-        List<Mesh> visible = new ArrayList<>();
+        // Phase 9: REUSED list + static comparator (zero per-frame allocation);
+        // glass/water visibility flags gate the expensive copyFbo blits.
+        List<Mesh> visible = visibleList;
+        visible.clear();
+        anyVisibleGlass = false;
+        anyVisibleLiquid = false;
         lastTriCount = 0;
         drawChunkCount = 0;
+        drawCalls = 0;
         int meshed = 0, nonEmpty = 0;
         for (Chunk c : world.map.values()) {
             if (c.stage.ordinal() < Chunk.Stage.MESHED.ordinal()) continue;
@@ -915,6 +1029,8 @@ public final class Renderer {
             nonEmpty++;
             if (!chunkVisible(m)) continue;
             visible.add(m);
+            if (m.countT != 0) anyVisibleGlass = true;
+            if (m.countL != 0) anyVisibleLiquid = true;
             lastTriCount += c.triCount;
             drawChunkCount++;
         }
@@ -1235,7 +1351,7 @@ public final class Renderer {
         glDepthMask(true);
 
         profTerrain = System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
-
+        gpuTimeBegin(0);   // Phase 9: GPU terrain pass timing
         // terrain re-draw with depthFunc GL_EQUAL: the g-buffer depth IS this frame's
         // terrain depth, so only the exact same fragments survive -> correct compositing
         // over the sky at zero extra depth cost
@@ -1282,7 +1398,7 @@ public final class Renderer {
         }
         if (cullEnabled) glEnable(GL_CULL_FACE);
 
-        // translucent cubes (glass/ice) - SAME 13-float vertex layout and chunk
+        // translucent cubes (glass/ice) - SAME 13-float vertex vertex layout and chunk
         // shader as opaque, drawn with blending over the resolved scene
         glDepthFunc(GL_LEQUAL);
         if (cullEnabled) glEnable(GL_CULL_FACE);
@@ -1290,12 +1406,31 @@ public final class Renderer {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);
+        // Phase 8 REALISTIC GLASS + Phase 9 FRUSTUM GATE: snapshot the OPAQUE
+        // scene into copyFbo so the glass pass can refract it (uSceneTex) - but
+        // ONLY when at least one frustum-visible chunk actually carries glass.
+        // The unconditional full-screen blit was a pure per-frame cost with no
+        // glass in view (a major Phase 8 FPS regression).
+        if (anyVisibleGlass) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
+            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
+                    GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+            glViewport(0, 0, sceneW, sceneH);
+        }
+        chunkShader.bind();   // still the active program for this pass
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, copyColor);
+        chunkShader.set("uSceneTex", 7);
+        chunkShader.set("uGlass", 1.0f);
         for (Mesh m : visible) {
             if (m.countT == 0) continue;
             glBindVertexArray(m.vaoT);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboT);
             glDrawElements(GL_TRIANGLES, m.countT, GL_UNSIGNED_INT, 0);
         }
+        chunkShader.set("uGlass", 0.0f);
         glDepthMask(true);
         glDisable(GL_BLEND);
         if (cullEnabled) glEnable(GL_CULL_FACE);
@@ -1356,7 +1491,8 @@ public final class Renderer {
         probe("Z0-pre-particles");
         // particles
         glDisable(GL_CULL_FACE);
-        Matrix4f pvp = new Matrix4f(vp);
+        Matrix4f pvp = particleVp;   // Phase 9: reused (was: new Matrix4f(vp) per frame)
+        pvp.set(vp);
         particleShader.bind();
         particleShader.set("uVP", pvp);
         // point size scales with the viewport the particles rasterize into
@@ -1371,15 +1507,23 @@ public final class Renderer {
         if (cullEnabled) glEnable(GL_CULL_FACE);
         // water + liquid (sorted far -> near)
         profTerrain += System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
+        gpuTimeEnd();     // Phase 9: close the terrain GPU timing
         // First copy the opaque scene to a separate FBO: the water shader samples
         // scene color + depth, and reading the attachments of the framebuffer we
         // are still drawing into is a feedback loop (undefined + driver stall).
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
-        glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
-                GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-        glViewport(0, 0, sceneW, sceneH);
+        // Phase 9 FRUSTUM GATE: the blit runs ONLY when at least one frustum-visible
+        // chunk carries liquid geometry - dry views (desert, caves, interiors)
+        // skip the full-screen color+depth copy entirely.
+        if (anyVisibleLiquid) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
+            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
+                    GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+            glViewport(0, 0, sceneW, sceneH);
+        }
+        gpuTimeBegin(1);   // Phase 9: GPU water pass timing (ALWAYS paired below)
+        if (anyVisibleLiquid) {
         glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1417,7 +1561,9 @@ public final class Renderer {
         waterShader.set("uCSM", rtx.shadows ? 1.0f : 0.0f);
         probe("Z2-post-blit");
         final double scx = cx, scz = cz;
-        visible.sort((a, b) -> Float.compare(dist2(b, scx, scz), dist2(a, scx, scz)));
+        // Phase 9: cached sort key + reused comparator (was: allocating lambda per frame)
+        for (Mesh m : visible) m.sortDist = dist2(m, scx, scz);
+        visible.sort(FAR_FIRST);
         // liquid surfaces (water/lava, 6-float water layout)
         glDepthMask(true);
         for (Mesh m : visible) {
@@ -1425,12 +1571,15 @@ public final class Renderer {
                 glBindVertexArray(m.vaoL);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboL);
                 glDrawElements(GL_TRIANGLES, m.countL, GL_UNSIGNED_INT, 0);
+                drawCalls++;
             }
         }
         glDepthMask(true);
         glDisable(GL_BLEND);
         if (cullEnabled) glEnable(GL_CULL_FACE);
         glDepthFunc(GL_LEQUAL);
+        }   // end anyVisibleLiquid water pass
+        gpuTimeEnd();   // Phase 9: always paired begin/end (see note above)
 
         trace("H-water-done");
         // ---- Phase 2A: first-person viewmodel pass (depth-cleared overlay) ----
@@ -1441,10 +1590,17 @@ public final class Renderer {
             glDisable(GL_CULL_FACE);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            // Phase 9: dedicated 68deg viewmodel projection + its own cleared
+            // depth range: the hand NEVER clips into blocks and keeps a stable
+            // viewmodel FOV regardless of the gameplay FOV setting.
+            handVp.identity().perspective((float) Math.toRadians(68.0f),
+                    (float) width / (float) height, 0.06f, 8.0f).mul(view);
+            handVpActive = true;
             int ex = (int) Math.floor(player.x), ey = (int) Math.floor(player.y + player.eyeH()), ez = (int) Math.floor(player.z);
             handRenderer.setCamera(cx, cy + bobY, cz, rgtX, rgtY, rgtZ, upX, upY, upZ,
                     fwdX, fwdY, fwdZ, world.getSky(ex, ey, ez), world.getBlk(ex, ey, ez));
             handRenderer.renderHand(world, player, heldId);
+            handVpActive = false;
             glDisable(GL_BLEND);
             if (cullEnabled) glEnable(GL_CULL_FACE);
         }
@@ -1453,6 +1609,7 @@ public final class Renderer {
         // ============ (5) TAA RESOLVE -> EASU UPSCALE -> LINEAR RCAS -> EYE ADAPT
         //                -> BLOOM -> AGX POST (default framebuffer) ============
         profWater = System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
+        gpuTimeBegin(2);   // Phase 9: GPU post chain timing
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_BLEND);
         trace("I-hand-done");
@@ -1540,6 +1697,8 @@ public final class Renderer {
         // remember this frame's matrices for next frame's reprojections
         prevVp.set(vp);
         prevUnjitteredVP.set(curUnjitteredVP);
+        gpuTimeEnd();
+        gpuRingNext();
         profPost = System.nanoTime() - profFrameMark;
         if (frame == 120) System.out.println(String.format(
                 "[prof] ms sky=%.0f terrain=%.0f water=%.0f post=%.0f total=%.0f (scene %dx%d scale=%d%% rt %dx%d exposure=%.2f)",
@@ -1621,7 +1780,7 @@ public final class Renderer {
         chunkShader.set("uMat", 1);
         chunkShader.set("uRT", 2);
         chunkShader.set("uSceneRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        chunkShader.set("uVP", vp);
+        chunkShader.set("uVP", handVpActive ? handVp : vp);   // Phase 9: dedicated viewmodel FOV when active
         chunkShader.set("uCamPos", (float) lastCamX, (float) lastCamY, (float) lastCamZ);
         chunkShader.set("uSunColor", sunColor);
         chunkShader.set("uSkyAmbient", skyAmbient);
@@ -1869,6 +2028,20 @@ public final class Renderer {
                     emisMult = head > 0 ? 1.2f + Math.min(1.4f, head / 24f) : 0.4f;
                     if (brownout) emisMult *= 0.8f;
                 }
+                case Blocks.WATERWHEEL_GENERATOR -> {
+                    // Phase 8: the 2-bone landmark waterwheel_generator - the
+                    // shipped clips idle_dry / spin_generate drive rotor_wheel;
+                    // head pressure scales the spin rate (0 head = idle_dry)
+                    int head = world.fluid.getHeadPressure(x, y + 1, z);
+                    if (head > 0) {
+                        anim.clipTime += (0.02f + Math.min(0.10f, head * 0.004f));
+                        poses = designBridge.evaluatePose("waterwheel_generator", "spin_generate", anim.clipTime, anim.pose);
+                    } else {
+                        poses = designBridge.evaluatePose("waterwheel_generator", "idle_dry", 0f, anim.pose);
+                    }
+                    emisMult = head > 0 ? 1.2f + Math.min(1.4f, head / 24f) : 0.4f;
+                    if (brownout) emisMult *= 0.8f;
+                }
                 default -> { }                              // kit pieces below handle their own yaw
             }
             if (verts * 13 + modelFloatNeed(key) > fb.capacity()) break;   // hard buffer bound
@@ -1948,8 +2121,18 @@ public final class Renderer {
      * Bounded at 16 lights (the machine list is already distance-sorted by
      * visibleMachines, so nearest lights claim the budget first).
      */
-    void collectDynamicLights(World world) {
+    void collectDynamicLights(World world, Player player) {
         dynamicLights.clear();
+        // Phase 8: the player lantern claims the FIRST light slot (priority
+        // over machine lights) - a warm point light with window falloff at
+        // the held position, feeding chunk.frag / box.frag / water.frag AND
+        // DynamicLights.illuminationAt for the gloom-stalker flinch coupling
+        if (player != null && player.lanternOn) {
+            float flick = 0.92f + 0.08f * (float) Math.sin(frame * 2.3);
+            dynamicLights.add((float) player.x, (float) player.y + 1.15f, (float) player.z,
+                    1.0f, 0.72f, 0.42f,   // warm lantern glow
+                    1.7f * flick, 11f, 0, 0, 0, -1f);
+        }
         List<int[]> cells = machines;
         boolean brownout = world.electrical != null && world.electrical.brownout;
         if (cells != null) {
@@ -2013,7 +2196,7 @@ public final class Renderer {
                                 DynamicLights.OPTIC[0], DynamicLights.OPTIC[1], DynamicLights.OPTIC[2],
                                 0.5f + band * 1.2f, DynamicLights.RADIUS_MACHINE, 0, 0, 0, -1f);
                     }
-                    case Blocks.HYDRO_TURBINE, Blocks.WATERWHEEL_GEN -> {
+                    case Blocks.HYDRO_TURBINE, Blocks.WATERWHEEL_GEN, Blocks.WATERWHEEL_GENERATOR -> {
                         if (band <= 0.01f) continue;
                         dynamicLights.add(x + 0.5f, y + 0.9f, z + 0.5f,
                                 DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
@@ -2141,6 +2324,16 @@ public final class Renderer {
         glActiveTexture(GL_TEXTURE0 + shadowUnit); glBindTexture(GL_TEXTURE_2D_ARRAY, shadowTexArray);
         prog.set("uGTAO", gtaoUnit);
         prog.set("uShadowMap", shadowUnit);
+        // Phase 8: relief/height atlas (POM source) on the next free unit, and
+        // the glass-refraction scene sampler pinned to unit 7 with a plain 2D
+        // placeholder - an UNSET sampler would default to unit 0 where the
+        // 2D-ARRAY albedo atlas lives, and the type mismatch raises
+        // GL_INVALID_OPERATION on every chunk draw (llvmpipe enforces it).
+        glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.heightTexture());
+        prog.set("uHeight", 6);
+        prog.set("uPom", pom ? 1.0f : 0.0f);   // Phase 9: Settings presets toggle POM
+        glActiveTexture(GL_TEXTURE0 + 7); glBindTexture(GL_TEXTURE_2D, whiteTex());
+        prog.set("uSceneTex", 7);
         for (int c = 0; c < CSM_CASCADES; c++) prog.set("uLightVP[" + c + "]", csmMatrices[c]);
         prog.set("uCascadeSplits[" + 0 + "]", CascadeShadowSystem.SPLITS[0]);
         prog.set("uCascadeSplits[" + 1 + "]", CascadeShadowSystem.SPLITS[1]);

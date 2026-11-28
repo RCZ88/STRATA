@@ -33,12 +33,21 @@ public final class ItemRegistry {
 
     public static final int ITEM_BASE = 1100;
 
-    public enum Category { BLOCK, TOOL, WEAPON, MATERIAL, CORE, ARCHIVE }
+    public enum Category { BLOCK, TOOL, WEAPON, MATERIAL, CORE, ARCHIVE, CONSUMABLE }
 
     /** Weapon stats (swords + explicit WEAPON entries). */
     public static final class Weapon {
         public final float damage, poiseDamage, staminaCost, reach;
         Weapon(float d, float p, float s, float r) { damage = d; poiseDamage = p; staminaCost = s; reach = r; }
+    }
+
+    /** Phase 8: enhanced potion tier (consumable). */
+    public static final class Potion {
+        public final float heal, stamina, potency;
+        public final int durationTicks;      // secondary regen window
+        Potion(float heal, float stamina, float potency, int durationTicks) {
+            this.heal = heal; this.stamina = stamina; this.potency = potency; this.durationTicks = durationTicks;
+        }
     }
 
     public static final class ItemDef {
@@ -47,14 +56,15 @@ public final class ItemRegistry {
         public final Category category;
         public final int maxStack, maxDurability;
         public final Weapon weapon;          // null for non-weapons
+        public final Potion potion;          // null for non-potions
         public final String paintBase, paintAccent;
         public int layer = -1;               // atlas layer assigned by Atlas.bake (non-block items)
 
         ItemDef(int id, String key, String name, Category cat, int maxStack, int maxDur,
-                Weapon w, String paintBase, String paintAccent) {
+                Weapon w, Potion po, String paintBase, String paintAccent) {
             this.id = id; this.key = key; this.name = name;
             this.category = cat; this.maxStack = maxStack; this.maxDurability = maxDur;
-            this.weapon = w; this.paintBase = paintBase; this.paintAccent = paintAccent;
+            this.weapon = w; this.potion = po; this.paintBase = paintBase; this.paintAccent = paintAccent;
         }
     }
 
@@ -113,6 +123,14 @@ public final class ItemRegistry {
                 w = new Weapon(wo.get("damage").getAsFloat(), wo.get("poiseDamage").getAsFloat(),
                         wo.get("staminaCost").getAsFloat(), wo.has("reach") ? wo.get("reach").getAsFloat() : 3.4f);
             }
+            Potion po = null;
+            if (o.has("potion") && o.get("potion").isJsonObject()) {
+                JsonObject pot = o.getAsJsonObject("potion");
+                po = new Potion(pot.get("heal").getAsFloat(),
+                        pot.has("stamina") ? pot.get("stamina").getAsFloat() : 0f,
+                        pot.get("potency").getAsFloat(),
+                        pot.has("durationSeconds") ? (int) (pot.get("durationSeconds").getAsFloat() * 20f) : 0);
+            }
             String pb = o.has("paintBase") ? o.get("paintBase").getAsString() : "#8a8a8a";
             String pa = o.has("paintAccent") ? o.get("paintAccent").getAsString() : "#5a5a5a";
             if (o.has("toolDurability") && o.get("toolDurability").isJsonObject()) {
@@ -124,7 +142,7 @@ public final class ItemRegistry {
             int toolId = Tools.idOfKey(key);
             int id = toolId > 0 ? toolId : next++;
             if (toolId > 0 && dur > 0) toolDurability.put(key, dur);
-            ItemDef d = new ItemDef(id, key, name, cat, stack, dur, w, pb, pa);
+            ItemDef d = new ItemDef(id, key, name, cat, stack, dur, w, po, pb, pa);
             defs.put(id, d);
             idsByKey.put(key, id);
             if (toolId <= 0) explicit.add(d);

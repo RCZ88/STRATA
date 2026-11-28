@@ -23,10 +23,12 @@ public final class VertexFormat {
     public static final int CHUNK_POS = 0, CHUNK_UV = 1, CHUNK_LAYER = 2, CHUNK_NORMAL = 3,
             CHUNK_SKY = 4, CHUNK_BLK = 5, CHUNK_AO = 6, CHUNK_EMIS = 7;
 
-    // ---------------- 7-float liquid layout ----------------
-    // pos3 | sky1 | blk1 | emis1 | flowLevel1
-    public static final int LIQUID_FLOATS = 7;
-    public static final int LIQUID_STRIDE = LIQUID_FLOATS * 4; // 28 bytes
+    // ---------------- 9-float liquid layout ----------------
+    // pos3 | sky1 | blk1 | emis1 | flowLevel1 | flowX1 | flowZ1
+    // flowX/flowZ: Phase 8 dominant outflow direction (-1..1) from the live
+    // CA level gradient - drives the dual-scroll water normal maps.
+    public static final int LIQUID_FLOATS = 9;
+    public static final int LIQUID_STRIDE = LIQUID_FLOATS * 4; // 36 bytes
 
     // ---------------- 10-float mob layout ----------------
     // pos3 | normal3 | rgba4 (a = emissive glow)
@@ -48,7 +50,7 @@ public final class VertexFormat {
         }
     }
 
-    /** Binds the liquid (7-float) layout on the CURRENTLY bound VAO. */
+    /** Binds the liquid (9-float) layout on the CURRENTLY bound VAO. */
     public static void applyLiquidLayout() {
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 3, GL_FLOAT, false, LIQUID_STRIDE, 0);
@@ -60,6 +62,10 @@ public final class VertexFormat {
         glVertexAttribPointer(3, 1, GL_FLOAT, false, LIQUID_STRIDE, 20);
         glEnableVertexAttribArray(4);
         glVertexAttribPointer(4, 1, GL_FLOAT, false, LIQUID_STRIDE, 24);
+        glEnableVertexAttribArray(5);
+        glVertexAttribPointer(5, 1, GL_FLOAT, false, LIQUID_STRIDE, 28);
+        glEnableVertexAttribArray(6);
+        glVertexAttribPointer(6, 1, GL_FLOAT, false, LIQUID_STRIDE, 32);
     }
 
     /** Binds the 4-attribute generic layout (sky/blk/emis + one extra float), used by

@@ -57,6 +57,16 @@ public final class EntityManager {
         spawnItem(x, y, z, s);
     }
 
+    /** Phase 8: lore-aware drop (archived tablets carrying landmark vignettes).
+     *  Returns the created entity (or null when the count is zero). */
+    public ItemEntity spawnDropLore(double x, double y, double z, int itemId, int count, String lore) {
+        if (count <= 0 || itemId <= 0) return null;
+        ItemStack s = new ItemStack(itemId, count);
+        ItemEntity e = spawnItem(x, y, z, s);
+        if (e != null) e.loreTag = lore;
+        return e;
+    }
+
     public void update(Player player, PlayerInventory inv, GameState state) {
         // tick + pickup
         for (Iterator<ItemEntity> it = items.iterator(); it.hasNext(); ) {
@@ -68,6 +78,8 @@ public final class EntityManager {
             if (player != null && inv != null
                     && player.aabb().grow(0.55, 0.35, 0.55).intersects(e.aabb())
                     && e.tryPickup(inv)) {
+                // Phase 8: picking up a lore-tagged tablet records its vignette
+                if (e.loreTag != null && state != null) state.lastTabletLore = e.loreTag;
                 it.remove();
             }
         }

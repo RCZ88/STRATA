@@ -41,6 +41,8 @@ public final class MobManager {
 
     /** Phase 5: kills + loot drops are hooked by Main (victory banner, drops). */
     public java.util.function.Consumer<Valkor> valkorDeathHook;
+    /** Phase 8: colossus kills are hooked by Main (blast-hall victory). */
+    public java.util.function.Consumer<IronColossus> colossusDeathHook;
 
     public void update(World w, Player player, boolean night) {
         update(w, player, night, null);
@@ -73,6 +75,7 @@ public final class MobManager {
                         : m.kind == Mob.Kind.STALKER ? "Cut down by a Stalker"
                         : m.kind == Mob.Kind.GLOOM_STALKER ? "Slain by a Gloom Stalker"
                         : m.kind == Mob.Kind.IRON_COLOSSUS ? "Flattened by the Iron Colossus"
+                        : m.kind == Mob.Kind.FERAL_AUTOMATON ? "Welded apart by a Feral Automaton"
                         : "Slain by a Husk")) {
                 if (state != null) {
                     state.fx.onDamaged(m.x, m.z, player.x, player.z);
@@ -91,6 +94,9 @@ public final class MobManager {
                 // Phase 5: one-shot Valkor kill hook (loot + victory banner)
                 if (m instanceof Valkor vv && !vv.lootDropped && valkorDeathHook != null)
                     valkorDeathHook.accept(vv);
+                // Phase 8: one-shot Iron Colossus kill hook (forge victory)
+                if (m instanceof IronColossus ic && !ic.lootDropped && colossusDeathHook != null)
+                    colossusDeathHook.accept(ic);
                 it.remove();
             }
         }
@@ -98,7 +104,7 @@ public final class MobManager {
         if (--spawnCd > 0) return;
         spawnCd = 40 + rng.nextInt(50);
 
-        int husks = 0, grazers = 0, cinders = 0, stalkers = 0, gloomStalkers = 0, colossi = 0;
+        int husks = 0, grazers = 0, cinders = 0, stalkers = 0, gloomStalkers = 0, colossi = 0, ferals = 0, critters = 0;
         for (Mob m : mobs) {
             switch (m.kind) {
                 case HUSK -> husks++;
@@ -107,6 +113,8 @@ public final class MobManager {
                 case STALKER -> stalkers++;
                 case GLOOM_STALKER -> gloomStalkers++;
                 case IRON_COLOSSUS -> colossi++;
+                case FERAL_AUTOMATON -> ferals++;
+                case CRITTER_45A1 -> critters++;
                 default -> { }
             }
         }
@@ -152,6 +160,35 @@ public final class MobManager {
             double[] spot = findDarkSpot(w, player, 22, 40, 40);
             if (spot != null) mobs.add(new IronColossus(spot[0], spot[1], spot[2], rng));
         }
+        // Phase 8: feral automatons ambush dark machine strata (near metal blocks)
+        if (ferals < 3) {
+            double[] spot = findDarkSpot(w, player, 14, 34, 55);
+            if (spot != null && rng.nextInt(3) == 0) {
+                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
+                boolean nearMetal = false;
+                for (int dx = -6; dx <= 6 && !nearMetal; dx += 3)
+                    for (int dy = -4; dy <= 4 && !nearMetal; dy += 2)
+                        for (int dz = -6; dz <= 6 && !nearMetal; dz += 3) {
+                            int b = w.getBlock(bx + dx, by + dy, bz + dz);
+                            if (b == Blocks.RUSTED_PIPES || b == Blocks.CONDUIT_TRIM || b == Blocks.CUSHIONED_BULKHEAD
+                                    || b == Blocks.FOUNDRY_RIVETED_STEEL || b == Blocks.WEATHERED_IRON)
+                                nearMetal = true;
+                        }
+                if (nearMetal) mobs.add(new FeralAutomaton(spot[0], spot[1], spot[2], rng));
+            }
+        }
+        // Phase 8: ambient studio critters graze daylight biomes (passive)
+        if (!night && critters < 5 && rng.nextInt(3) == 0) {
+            double[] spot = findSpot(w, player, 10, 26);
+            if (spot != null) mobs.add(new Critter45a1(spot[0], spot[1], spot[2], rng));
+        }
+    }
+
+    /** Phase 8: summons the Iron Colossus at a forge arena (blast hall). Returns him. */
+    public IronColossus spawnIronColossus(World w, double x, double y, double z) {
+        IronColossus col = new IronColossus(x, y, z, rng);
+        mobs.add(col);
+        return col;
     }
 
     /** Summons the Husk King 16-22 blocks from the player. Returns him. */
@@ -252,6 +289,9 @@ public final class MobManager {
             case GLOOM_STALKER -> new double[]{0.45, GloomStalker.RENDER_SCALE * 1.62, 0.55};
             case IRON_COLOSSUS -> new double[]{IronColossus.RENDER_SCALE * 3.56,
                     IronColossus.RENDER_SCALE * 14.0, IronColossus.RENDER_SCALE * 2.5};
+            // Phase 8: Wave 3 boxmodel mobs
+            case FERAL_AUTOMATON -> new double[]{0.3, 1.45, 0.3};
+            case CRITTER_45A1 -> new double[]{0.28, 0.9, 0.28};
         };
     }
 

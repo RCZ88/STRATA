@@ -29,6 +29,10 @@ public final class IronColossus extends BoxmodelMob {
     /** Increments per slam (shockwave trigger edge, read by the renderer). */
     public long slamSeq;
     public boolean slammedThisTick;
+    /** Phase 8: packed home-forge center (blast hall defeat tracking). */
+    public long forgeKey = -1;
+    /** Phase 8: one-shot kill hook guard. */
+    public boolean lootDropped;
 
     private int actionState = PATROL, actionTimer, slamCd = 120;
     private int overdriveTicks;      // brief flare after taking heavy damage

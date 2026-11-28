@@ -98,9 +98,11 @@ void main() {
     float ao = texture(uGTAO, gl_FragCoord.xy / uSceneRes).r;
 
     float diff = max(dot(N, u_sunDir), 0.0);
+    // Phase 8 RTGI whiteout fix: GI irradiance passes through the mob's diffuse
+    // albedo (vColor.rgb) instead of landing raw - mobs stopped washing pale white
     vec3 light = uSunColor * diff * 0.85 * sunVis
                + uSkyAmbient * (0.55 + 0.45 * N.y) * ao
-               + gi * (0.85 * uGI);          // bounced light grounds mobs in the scene
+               + gi * vColor.rgb * (0.85 * uGI);          // bounced light grounds mobs in the scene
 
     // Phase 7: dynamic socket-anchored lights (floodlight beams hit mobs)
     for (int i = 0; i < u_lightCount; i++) {

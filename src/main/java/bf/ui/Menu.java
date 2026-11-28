@@ -11,7 +11,7 @@ import java.util.function.Consumer;
  */
 public final class Menu {
     public boolean open;
-    public enum Page { MAIN, SETTINGS, CONTROLS }
+    public enum Page { MAIN, SETTINGS, CONTROLS, GUIDE, REBIND, GRAPHICS }
     private Page page = Page.MAIN;
     private final Hud hud;
     private final Renderer renderer;
@@ -21,6 +21,10 @@ public final class Menu {
     private String seedInput = "";
     private boolean seedFocus = false;
     private final Runnable onClose;
+
+    /** Phase 9: scrolling support for the Codex + rebind list. */
+    public int codexScroll = 0;
+    public int rebindScroll = 0;
 
     public interface Host {
         int radius();
@@ -72,12 +76,25 @@ public final class Menu {
         mx = x; my = y;
         float cx = w / 2f;
         if (page == Page.MAIN) {
+            // Phase 9 FIX (the Codex instant-quit bug): the click dispatch still
+            // had FOUR rows when render() draws FIVE - row 3 was `host.quit()` so
+            // clicking GUIDE / CODEX closed the game instantly. Rows now match
+            // the drawn buttons exactly (RESUME/SETTINGS/CONTROLS/GUIDE/QUIT).
             if (in(cx - 110, cy(0), 220, 30)) close();
             else if (in(cx - 110, cy(1), 220, 30)) page = Page.SETTINGS;
             else if (in(cx - 110, cy(2), 220, 30)) page = Page.CONTROLS;
-            else if (in(cx - 110, cy(3), 220, 30)) host.quit();
+            else if (in(cx - 110, cy(3), 220, 30)) { page = Page.GUIDE; codexScroll = 0; }
+            else if (in(cx - 110, cy(4), 220, 30)) host.quit();
         } else if (page == Page.CONTROLS) {
             if (in(cx - 110, cy(7), 220, 30)) page = Page.MAIN;
+        } else if (page == Page.GUIDE) {
+            if (in(cx - 110, backY(), 220, 30)) { page = Page.MAIN; return; }
+            clickCodexTabs(cx);
+        } else if (page == Page.REBIND) {
+            clickRebind(x, y, cx);
+        } else if (page == Page.GRAPHICS) {
+            if (in(cx - 110, backY(), 220, 30)) { page = Page.MAIN; return; }
+            clickGraphics(cx);
         } else {
             if (in(cx - 110, backY(), 220, 30)) { page = Page.MAIN; return; }   // back button first
             handleSettingsClicks(cx);
@@ -132,6 +149,50 @@ public final class Menu {
 
     private int timeIdx = 1;
 
+    // ---- Phase 9: Codex tab state ----
+    private int codexTab = 0;
+    private static final String[] CODEX_TABS = {
+            "CONTROLS", "CRAFTING & MACHINES", "NON-CUBE SHAPES", "LIGHTING TIERS", "TEMPLATES", "COMMANDS"
+    };
+
+    private void clickCodexTabs(float cx) {
+        float tabY = h / 2f - 216;
+        for (int i = 0; i < CODEX_TABS.length; i++) {
+            float tw = 96;
+            float tx = cx - 300 + 8 + i * (tw + 4);
+            if (in(tx, tabY, tw, 20)) { codexTab = i; codexScroll = 0; return; }
+        }
+    }
+
+    // ---- Phase 9: graphics quality presets ----
+    private void clickGraphics(float cx) {
+        bf.gfx.Settings q = bf.gfx.Settings.get();
+        float px = cx - 260;
+        if (clickCycle(px, 0, () -> q.cyclePreset())) return;
+        if (clickToggle(px, 1, () -> q.set("rtgi", !q.bool("rtgi")))) return;
+        if (clickToggle(px, 2, () -> q.set("pom", !q.bool("pom")))) return;
+        if (clickToggle(px, 3, () -> q.set("ssr", !q.bool("ssr")))) return;
+        if (clickToggle(px, 4, () -> q.set("shadows", !q.bool("shadows")))) return;
+        if (clickRange(px, 5, -1, 1, v -> host.setRadius(Math.max(2, Math.min(16, host.radius() + v))))) return;
+        if (clickCycle(px, 6, () -> q.set("scale", String.valueOf(q.scalePct())))) return;
+    }
+
+    // ---- Phase 9: click-to-rebind page ----
+    public String rebindAction = null;   // set when a rebind row was clicked; InputController captures the next key
+
+    private void clickRebind(double x, double y, float cx) {
+        float bx = cx - 240, by0 = h / 2f - 178;
+        if (in(cx - 110, cy(7), 220, 30)) { page = Page.CONTROLS; return; }
+        String[] actions = {"jump", "sneak", "sprint", "sprintAlt", "dodge", "lantern", "rotate", "shape", "stepAssist"};
+        for (int i = 0; i < actions.length; i++) {
+            float ry = by0 + i * 30;
+            if (x >= bx + 330 && x <= bx + 420 && y >= ry && y <= ry + 24) {
+                rebindAction = actions[i];
+                return;
+            }
+        }
+    }
+
     private static int renderScaleIdx(int scale) {
         int[] scales = {50, 67, 77, 100};
         for (int i = 0; i < scales.length; i++) if (scales[i] == scale) return i;
@@ -176,34 +237,52 @@ public final class Menu {
         if (page == Page.MAIN) {
             button(cx, 0, "RESUME", in(cx - 110, cy(0), 220, 30), sc);
             button(cx, 1, "SETTINGS", in(cx - 110, cy(1), 220, 30), sc);
-            button(cx, 2, "CONTROLS", in(cx - 110, cy(2), 220, 30), sc);
-            button(cx, 3, "QUIT", in(cx - 110, cy(3), 220, 30), sc);
+            button(cx, 2, "GRAPHICS", in(cx - 110, cy(2), 220, 30), sc);
+            button(cx, 3, "CONTROLS", in(cx - 110, cy(3), 220, 30), sc);
+            button(cx, 4, "GUIDE / CODEX", in(cx - 110, cy(4), 220, 30), sc);
+            button(cx, 5, "QUIT", in(cx - 110, cy(5), 220, 30), sc);
+        } else if (page == Page.GUIDE) {
+            renderCodex(cx, sc);
+            button(cx, 7, "BACK", in(cx - 110, cy(7), 220, 30), sc);
+        } else if (page == Page.REBIND) {
+            renderRebind(cx, sc);
+            button(cx, 7, "BACK", in(cx - 110, cy(7), 220, 30), sc);
+        } else if (page == Page.GRAPHICS) {
+            renderGraphics(cx, sc);
+            button(cx, 7, "BACK", in(cx - 110, cy(7), 220, 30), sc);
         } else if (page == Page.CONTROLS) {
             panel(cx - 240, height / 2f - 190, 480, 360, sc);
             String[] lines = {
                     "WASD MOVE  |  SPACE JUMP (1.27 BLOCKS)",
-                    "CTRL SPRINT  |  SHIFT SNEAK  |  F FLY",
-                    "G STEP ASSIST  |  E INVENTORY",
+                    "LEFT_SHIFT SPRINT (ALT ALSO)  |  C SNEAK",
+                    "X STEP ASSIST  |  F FLY (CREATIVE)",
+                    "E INVENTORY + RECIPE BOOK",
                     "LMB MINE / ATTACK MOBS",
-                    "RMB PLACE  |  MMB PICK",
+                    "RMB PLACE / USE MACHINE  |  MMB PICK",
+                    "R ROTATE HELD SHAPE  |  G CYCLE SHAPE FORM",
                     "1-9 / WHEEL SELECT SLOT",
                     "F10 BLOCK/SMOOTH TERRAIN",
                     "F4 DEBUG VIEW  |  F5 BACKFACE CULL",
-                    "F3 DEBUG INFO  |  F1 HIDE HUD",
+                    "F3 PERF+DEBUG INFO  |  F1 HIDE HUD",
                     "F2 SCREENSHOT  |  F11 FULLSCREEN",
                     "Z (HOLD) REWIND TIME (CHRONOSHARD)",
-                    "T OR / CONSOLE  |  C CONTROLS",
+                    "T OR / CONSOLE  |  H CONTROLS OVERLAY",
+                    "L LANTERN  |  Q DODGE",
                     "",
                     "NIGHTS SPAWN HUSKS - SLAY THEM FOR XP",
                     "QUESTS TOP RIGHT - XP LEVELS HEAL YOU",
-                    "ESC THIS MENU",
+                    "NO DEFAULT CTRL CHORDS (LINUX IME-SAFE)",
             };
             float ty = height / 2f - 178;
             for (String s : lines) {
                 hud.ui.text(cx - 228, ty, s, 0.9f, 0.93f, 1, 1, sc);
                 ty += 12 * sc;
             }
-            button(cx, 7, "BACK", in(cx - 110, cy(7), 220, 30), sc);
+            // Phase 9: rebind entry button
+            float rbx = cx - 110, rby = cy(7);
+            boolean rbh = in(rbx, rby, 220, 30);
+            hud.ui.rect(rbx, rby, 220, 30, rbh ? 0.2f : 0.12f, rbh ? 0.35f : 0.14f, rbh ? 0.5f : 0.2f, 0.92f);
+            hud.ui.textC(cx, rby + 9, "REBIND KEYS", 1, 1, 1, 1, sc);
         } else {
             // settings panel sized to fit all 16 rows + seed + hint + BACK
             panel(cx - 270, panelTop(), 540, panelBottom() - panelTop(), sc);
@@ -243,6 +322,203 @@ public final class Menu {
             hud.ui.textC(cx, by + 9, "BACK", 1, 1, 1, 1, sc);
         }
         hud.ui.end();
+    }
+
+    private void renderCodex(float cx, float sc) {
+        panel(cx - 300, h / 2f - 232, 600, 452, sc);
+        float tabY = h / 2f - 216;
+        for (int i = 0; i < CODEX_TABS.length; i++) {
+            float tw = 96;
+            float tx = cx - 300 + 8 + i * (tw + 4);
+            boolean sel = i == codexTab;
+            hud.ui.rect(tx, tabY, tw, 20, sel ? 0.22f : 0.1f, sel ? 0.4f : 0.12f, sel ? 0.55f : 0.18f, 0.95f);
+            String t = CODEX_TABS[i];
+            hud.ui.text(tx + 3, tabY + 6, t.length() > 14 ? t.substring(0, 14) : t, 1, 1, 1, sel ? 1 : 0.7f, sc * 0.66f);
+        }
+        String[] lines = codexLines();
+        int maxVis = 25;
+        int maxScroll = Math.max(0, lines.length - maxVis);
+        codexScroll = Math.clamp(codexScroll, 0, maxScroll);
+        float ty = h / 2f - 188;
+        for (int i = codexScroll; i < lines.length && i < codexScroll + maxVis; i++) {
+            hud.ui.text(cx - 288, ty, lines[i], 0.88f, 0.92f, 0.98f, 1, sc * 0.8f);
+            ty += 12.5f * sc * 0.8f + 2;
+        }
+        hud.ui.text(cx - 288, h / 2f + 200, "WHEEL SCROLLS  |  ESC BACK", 0.6f, 0.68f, 0.8f, 0.9f, sc * 0.7f);
+    }
+
+    private String[] codexLines() {
+        return switch (codexTab) {
+            case 0 -> new String[]{
+                    "HOW TO SURVIVE THE STRATA:",
+                    "  MINE ORE -> CRUSH -> SMELT -> FORGE TOOLS",
+                    "  NIGHTS SPAWN HUSKS; DARK NICHES SPAWN STALKERS",
+                    "  QUESTS (TOP RIGHT) LEVEL YOU; LEVELS HEAL",
+                    "",
+                    "MOVEMENT:",
+                    "  WASD MOVE  |  SPACE JUMP (1.27 BLOCKS)",
+                    "  LEFT_SHIFT SPRINT (LEFT_ALT ALSO WORKS)",
+                    "  C SNEAK  |  X STEP ASSIST  |  Q DODGE (I-FRAMES)",
+                    "  F FLY (CREATIVE)  |  SWIM: SPACE RISES IN WATER",
+                    "",
+                    "COMBAT:",
+                    "  LMB MINE / ATTACK  |  RMB PLACE / USE / EXTRACT",
+                    "  CRITS: FALLING STRIKE OR SPRINT STRIKE 1.75X",
+                    "  STAGGERED MOBS TAKE 1.5X RIPOSTE DAMAGE",
+                    "",
+                    "LIGHT + DARK:",
+                    "  L LIGHTS THE OFF-HAND LANTERN",
+                    "  GLOOM STALKERS FLINCH FROM LANTERN + LIGHT",
+                    "  F3 PERFORMANCE + RAM + GPU OVERLAY",
+            };
+            case 1 -> new String[]{
+                    "THE PRODUCTION LINE:",
+                    "  MINE ORE -> ORE_CRUSHER -> THERMAL_SMELTER",
+                    "  -> BLAST_FURNACE -> FORGE TOOLS + WEAPONS",
+                    "",
+                    "POWER (ELECTRICAL GRID):",
+                    "  WATERWHEEL_GENERATOR: NEEDS WATER HEAD ABOVE",
+                    "    (A WATER COLUMN 2+ DEEP DRIVES THE WHEEL)",
+                    "  DYNAMO_CORE: BURNS FUEL, STANDALONE POWER",
+                    "  CAPACITOR_BANK: STORES + BUFFERS THE GRID",
+                    "  RELAY_PYLON: CARRIES POWER ACROSS DISTANCE",
+                    "  WIRED BY PROXIMITY - MACHINES LINK AUTO",
+                    "",
+                    "MACHINE STATES (HUD ICON BESIDE CROSSHAIR):",
+                    "  FEED EMPTY = HOLLOW SQUARE (ADD INPUT)",
+                    "  CLOG = FILLED SQUARE (EXTRACT OUTPUT)",
+                    "  LOW VOLTAGE = SAGGING WAVE (MORE POWER)",
+                    "  OVERHEAT = RED BURST (LET IT COOL)",
+                    "",
+                    "WATER PHYSICS:",
+                    "  WATER IS A FINITE CA: GRAVITY FIRST, THEN",
+                    "  HORIZONTAL LEVELING. LEVEL 8 = SOURCE,",
+                    "  7..1 = FLOWING MASS. DAMS BREACH AND FLOOD.",
+                    "  WATERWHEELS READ HEAD PRESSURE (COLUMN H).",
+            };
+            case 2 -> new String[]{
+                    "NON-CUBE SHAPES (R = ROTATE, G = CYCLE FORM):",
+                    "  HOLD A BUILDING BLOCK AND PRESS G TO CYCLE:",
+                    "",
+                    "  FULL CUBE      - THE CLASSIC 1x1x1",
+                    "  HALF SLAB     - FLAT 0.5 SLAB (TOP/BOTTOM)",
+                    "  QUARTER PLATE - 0.5 x 0.25 FOOTING TILE",
+                    "  STAIR         - STEP PROFILE, WALK UP FREELY",
+                    "  SLOPE 45      - RAMP, WALK UP WITHOUT JUMPING",
+                    "  SLOPE CORNER  - DIAGONAL CORNER RAMP",
+                    "  CHAMFER EDGE  - CORNER-CUT BLOCK (SOFT EDGE)",
+                    "  COLUMN        - CENTERED 0.5x1x0.5 PILLAR",
+                    "  GIRDER        - THIN 0.25 BEAM ALONG AN AXIS",
+                    "  CORBEL ARCH   - SUPPORTED ARCH TOP",
+                    "  CHANNEL TROUGH - SLAB WITH A CENTER GROOVE",
+                    "  TRIM EDGE     - THIN L-SHAPED EDGING",
+                    "",
+                    "  SHAPED CELLS NEVER CULL NEIGHBOR FACES,",
+                    "  SUPPORT STAIR/SLOPE WALK-UP COLLISION,",
+                    "  AND FIT THE RAYCAST SELECTION BOX.",
+                    "  LANDMARKS STAMP THEIR AUTHORED SHAPES.",
+            };
+            case 3 -> new String[]{
+                    "LIGHTING TIERS (SURVIVAL-CRAFTABLE):",
+                    "",
+                    "  T1 ACCENT / RUNE    LIGHT 6   RADIUS 5",
+                    "     ARCHIVED TABLET, RUNE FRAGMENTS",
+                    "  T2 TORCH / SCONCE   LIGHT 11  RADIUS 9",
+                    "     TORCH + WALL_SCONCE (WARM #FF9B3D)",
+                    "  T3 LANTERN / LAMP   LIGHT 13  RADIUS 13",
+                    "     PLAYER LANTERN, ARC_BRAZIER, CEILING_LAMP",
+                    "  T4 INDUSTRIAL/OPTIC LIGHT 14 RADIUS 16",
+                    "     OPTIC_CYAN, WORK LAMPS (CRISP #32E6FF)",
+                    "  T5 FLOODLIGHT/MAGMA LIGHT 15 RADIUS 22",
+                    "     FLOODLIGHT_TOWER, LAVA, ACTIVE BLAST_FURNACE",
+                    "",
+                    "  BLOCK LIGHT PROPAGATES 0..15 THROUGH AIR",
+                    "  ACROSS CHUNK BORDERS (BFS + SEAM RELIGHT)",
+                    "  DYNAMIC LIGHTS: LANTERN TAKES SLOT 0, THEN",
+                    "  THE 15 BRIGHTEST SOURCES BY INTENSITY/DIST^2",
+            };
+            case 4 -> new String[]{
+                    "TEMPLATES (PHASE 9):",
+                    "  /template list   - THE 4 BUILT-INS + YOUR SAVES",
+                    "  /template load <name>  - SELECT FOR STAMPING",
+                    "  /template pos1 / pos2 - SELECT A REGION",
+                    "  /template save <name> - SAVE IT (SHAPES+MACHINES)",
+                    "  /template delete <name>",
+                    "",
+                    "  CREATIVE: GHOST PREVIEW AT CURSOR,",
+                    "    R ROTATES 90, SHIFT+WHEEL VERTICAL OFFSET,",
+                    "    RMB STAMPS INSTANTLY, /template undo (5 LEVELS)",
+                    "",
+                    "  SURVIVAL: A BLUEPRINT ANCHOR PLACES A",
+                    "    HOLOGRAM + MATERIALS CHECKLIST HUD;",
+                    "    BUILD INTO THE GHOST OR PRESS F ON THE",
+                    "    ANCHOR TO AUTO-ASSEMBLE FROM INVENTORY.",
+                    "",
+                    "  BUILT-INS: hydro_power_station, foundry_smelter_bay,",
+                    "    perimeter_floodlight_tower, starter_workshop",
+            };
+            default -> new String[]{
+                    "COMMAND CATALOG (T OR / TO OPEN):",
+                    "  /help /time /seed /tp /give /clear /heal /kill",
+                    "  /stamp list|<structure>   /locate <landmark>",
+                    "  /lantern on|off   /difficulty calm|standard|harsh",
+                    "  /keybind list | /keybind <action> <KEY>",
+                    "  /template pos1|pos2|save|load|list|delete|undo",
+                    "  /perf on|off (F3 TELEMETRY)  /preset low..ultra",
+                    "  /sounddebug (voxel acoustics overlay)",
+                    "  /creative (full block/mob/catalog)",
+                    "  /boss /mobs /mobinfo /biome /rd /fov /scale",
+                    "  RTX toggles: /rt /gi /csm /taa /gtao /adapt",
+                    "    /ssr /bloom /fog /denoise /sharp /darkout /pom",
+                    "  /tone agx|neutral|aces   /machine /power /craft",
+                    "",
+                    "LORE ARCHIVE:",
+                    "  ARCHIVED TABLETS CARRY LANDMARK VIGNETTES",
+                    "  READ THEM, PLACE THEM, REBUILD UPWARD",
+            };
+        };
+    }
+
+    private void renderRebind(float cx, float sc) {
+        panel(cx - 240, h / 2f - 198, 480, 376, sc);
+        hud.ui.textC(cx, h / 2f - 190, "CLICK A KEY BADGE, THEN PRESS A NEW KEY", 1, 0.9f, 0.5f, 1, sc);
+        String[] actions = {"jump", "sneak", "sprint", "sprintAlt", "dodge", "lantern", "rotate", "shape", "stepAssist"};
+        String[] labels = {"JUMP", "SNEAK", "SPRINT", "SPRINT ALT", "DODGE", "LANTERN", "ROTATE SHAPE", "CYCLE SHAPE", "STEP ASSIST"};
+        float bx = cx - 240, by0 = h / 2f - 178;
+        for (int i = 0; i < actions.length; i++) {
+            float ry = by0 + i * 30;
+            hud.ui.text(bx + 8, ry + 7, labels[i], 1, 1, 0.95f, 1, sc);
+            boolean armed = actions[i].equals(rebindAction);
+            int code = bf.game.Keybinds.key(actions[i]);
+            String kn = bf.game.Keybinds.keyName(code);
+            hud.ui.rect(bx + 330, ry, 90, 24, armed ? 0.5f : 0.2f, armed ? 0.4f : 0.25f, armed ? 0.2f : 0.35f, 0.95f);
+            hud.ui.textC(bx + 375, ry + 7, armed ? "PRESS KEY" : kn, 1, 1, 1, 1, sc * 0.9f);
+        }
+        hud.ui.textC(cx, by0 + actions.length * 30 + 8,
+                "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE", 0.6f, 0.7f, 0.85f, 0.9f, sc * 0.8f);
+    }
+
+    private void renderGraphics(float cx, float sc) {
+        bf.gfx.Settings q = bf.gfx.Settings.get();
+        panel(cx - 270, h / 2f - 150, 540, 340, sc);
+        hud.ui.textC(cx, h / 2f - 142, "GRAPHICS QUALITY", 1, 0.9f, 0.5f, 1, sc);
+        float px = cx - 260;
+        cycleRow(px, 0, "QUALITY PRESET", new String[]{"LOW", "MEDIUM", "HIGH", "ULTRA"}, q.presetIdx(),
+                "LOW/ULTRA bundles: RTGI, POM, SSR, shadows, scale, render distance", sc);
+        toggleRow(px, 1, "RT GLOBAL ILLUM", q.bool("rtgi"), "One-bounce voxel GI + denoiser", sc);
+        toggleRow(px, 2, "POM PARALLAX", q.bool("pom"), "Parallax-occlusion relief on near terrain", sc);
+        toggleRow(px, 3, "SSR REFLECTIONS", q.bool("ssr"), "Screen-space reflections on water/glass", sc);
+        toggleRow(px, 4, "CSM SHADOWS", q.bool("shadows"), "Cascaded soft sun shadows", sc);
+        rangeRow(px, 5, "RENDER DISTANCE", String.valueOf(host.radius()), "Chunks generated around you", sc);
+        cycleRow(px, 6, "RENDER SCALE", new String[]{"50%", "67%", "77%", "100%"}, scaleIdx(q.scalePct()),
+                "Internal resolution, FSR1-upscaled to the window", sc);
+        hud.ui.text(px, h / 2f + 150, "PRESETS APPLY INSTANTLY AND PERSIST TO settings.json", 0.6f, 0.68f, 0.8f, 0.9f, sc * 0.8f);
+    }
+
+    private static int scaleIdx(int pct) {
+        int[] v = {50, 67, 77, 100};
+        for (int i = 0; i < v.length; i++) if (v[i] == pct) return i;
+        return 3;
     }
 
     private void panel(float x, float y, float w, float h, float sc) {

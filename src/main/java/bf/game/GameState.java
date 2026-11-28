@@ -54,6 +54,24 @@ public final class GameState {
     public String toast = "";
     public double toastUntil;
 
+    // ---- Phase 8: the most recently collected archived tablet's lore text
+    //      (feeds the ARCHIVE right-click read + the Journal) ----
+    public volatile String lastTabletLore;
+
+    // ---- Phase 8: DIFFICULTY (0 CALM / 1 STANDARD / 2 HARSH) - governs the
+    //      conditional boss locator (hidden on HARSH) + the future damage
+    //      scaling. Session-static so the HUD reads it without plumbing. ----
+    public static int difficulty = 1;
+    public static final String[] DIFFICULTY_NAMES = {"CALM", "STANDARD", "HARSH"};
+
+    // ---- Phase 9: session-scoped boss ARENA defeats (boss-locator visibility) ----
+    public static final java.util.Set<Long> defeatedFoundries = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static final java.util.Set<Long> defeatedForges = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    // ---- Phase 8: the sound EVENT BUS (voxel acoustics + pluggable backend;
+    //      default SILENT until lwjgl-openal joins the dependency set) ----
+    public final bf.audio.AudioBus audio = new bf.audio.AudioBus();
+
     // ---- chronoshard rewind ----
     public boolean rewinding;
     public double rewindFrac = 1.0;
@@ -63,6 +81,12 @@ public final class GameState {
     public int breakCd, placeCd;
     public boolean rmbHeld;
     public int lastPx = Integer.MIN_VALUE, lastPy, lastPz;
+
+    // ---- Phase 9: shape-chisel placement state (R rotate / G cycle form) ----
+    /** 0 = plain full cube; 1..12 = the authored non-cube form for the NEXT placement. */
+    public int heldShapeForm;
+    /** 0..63 orientation bits for the held shape (yaw 0/90/180/270 + flip/vertical). */
+    public int heldShapeOrient;
 
     // ---- quest hooks ----
     public boolean bossRisen;
@@ -77,6 +101,13 @@ public final class GameState {
     // ---- save system ----
     public int autosaveSec = 60;       // 0 = autosave off
     public double lastSaveAt;
+
+    // ---- Phase 9: live performance telemetry (F3 //perf overlay) ----
+    public int fps;
+    public double frameTimeMs;          // rolling average
+    public double tps;                 // simulation ticks/sec
+    public double tickMs;              // avg ms per fixed tick
+    public int ramUsedMb, ramMaxMb;
 
     /** Sets the toast text shown above the hotbar for ~2.6 s. */
     public String toast(String s) {

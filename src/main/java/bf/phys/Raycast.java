@@ -1,9 +1,14 @@
 package bf.phys;
 
 import bf.game.Blocks;
+import bf.world.ShapeMesher;
 import bf.world.World;
 
-/** DDA voxel raycast. Targets breakable blocks; skips air and liquids. */
+import java.util.List;
+
+/** DDA voxel raycast. Targets breakable blocks; skips air and liquids.
+ *  Phase 9: shaped cells raycast against their ACTUAL sub-block AABBs - the
+ *  selection box fits the form (click through the empty half of a stair). */
 public final class Raycast {
 
     public static final class Hit {
@@ -54,7 +59,14 @@ public final class Raycast {
         while (t <= maxDist) {
             int id = w.getBlock(x, y, z);
             if (id > 0 && !Blocks.liquid(id)) {
-                return new Hit(x, y, z, nx, ny, nz, id);
+                int shape = w.shapeAt(x, y, z);
+                if (shape == 0)
+                    return new Hit(x, y, z, nx, ny, nz, id);
+                // Phase 9: partial block - hit only if the ray crosses one of
+                // its sub-block AABBs; otherwise the ray passes through the gap
+                double hitT = shapeHit(w, x, y, z, shape, ox, oy, oz, dx, dy, dz, maxDist);
+                if (hitT >= 0)
+                    return new Hit(x, y, z, nx, ny, nz, id);
             }
             if (tMaxX < tMaxY && tMaxX < tMaxZ) {
                 x += (int) stepX; t = tMaxX; tMaxX += tDeltaX; nx = -stepX; ny = 0; nz = 0;
@@ -66,5 +78,41 @@ public final class Raycast {
             if (y < -2 || y > bf.world.Chunk.SY + 2) break;
         }
         return null;
+    }
+
+    /** Ray-vs-shape-boxes slab test; returns entry t or -1 when the ray misses
+     *  every box of the form (the empty part of the cell). */
+    private static double shapeHit(World w, int x, int y, int z, int shape,
+                                   double ox, double oy, double oz,
+                                   double dx, double dy, double dz, double maxDist) {
+        List<Aabb> boxes = ShapeMesher.worldBoxes(x, y, z, shape);
+        double best = Double.MAX_VALUE;
+        for (Aabb b : boxes) {
+            double t0 = 0, t1 = maxDist;
+            // X slab
+            if (Math.abs(dx) < 1e-9) { if (ox < b.x1 || ox > b.x2) continue; }
+            else {
+                double ta = (b.x1 - ox) / dx, tb = (b.x2 - ox) / dx;
+                if (ta > tb) { double tmp = ta; ta = tb; tb = tmp; }
+                t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+                if (t0 > t1) continue;
+            }
+            if (Math.abs(dy) < 1e-9) { if (oy < b.y1 || oy > b.y2) continue; }
+            else {
+                double ta = (b.y1 - oy) / dy, tb = (b.y2 - oy) / dy;
+                if (ta > tb) { double tmp = ta; ta = tb; tb = tmp; }
+                t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+                if (t0 > t1) continue;
+            }
+            if (Math.abs(dz) < 1e-9) { if (oz < b.z1 || oz > b.z2) continue; }
+            else {
+                double ta = (b.z1 - oz) / dz, tb = (b.z2 - oz) / dz;
+                if (ta > tb) { double tmp = ta; ta = tb; tb = tmp; }
+                t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+                if (t0 > t1) continue;
+            }
+            if (t0 < best) best = t0;
+        }
+        return best == Double.MAX_VALUE ? -1 : best;
     }
 }

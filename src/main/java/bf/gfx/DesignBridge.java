@@ -218,7 +218,11 @@ public final class DesignBridge {
                 "valkor", "rubble_skirt", "sediment_fill", "broken_edge_block", "embedded_fragment",
                 "floodlight_tower", "arc_brazier", "conveyor_belt", "capacitor_bank", "blast_furnace",
                 "dynamo_core", "waterwheel_gen", "lantern", "gloom_stalker", "iron_colossus",
-                "blade_foundry_cleaver", "guard_ribbed_collar", "handle_copper_capacitor"}) {
+                "blade_foundry_cleaver", "guard_ribbed_collar", "handle_copper_capacitor",
+                // Phase 8 Wave 3: the feral automaton mob (idle_twitch/walk_limp/arc_jab,
+                // dual #FF6A1A/#FFB830 emissive cubes), the landmark waterwheel
+                // generator (idle_dry/spin_generate) and the untitled_45a1 critter.
+                "feral_automaton", "waterwheel_generator", "untitled_45a1"}) {
             if (models.containsKey(name)) continue;
             String json = null;
             for (Path p : files) {

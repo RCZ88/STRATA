@@ -1,8 +1,12 @@
 package bf.phys;
 
+import bf.game.Blocks;
 import bf.world.Chunk;
+import bf.world.ShapeMesher;
 import bf.world.World;
 import bf.world.World.DensityField;
+
+import java.util.List;
 
 /**
  * Sub-stepped, axis-separated collision for both block mode (cell boxes) and
@@ -30,7 +34,9 @@ public final class Physics {
 
     private Physics() { }
 
-    /** Block-mode collision test against solid cells. */
+    /** Block-mode collision test against solid cells. Phase 9: shaped cells
+     *  collide as their ACTUAL sub-block AABBs (slabs stop you at half height,
+     *  stairs/slopes become walkable steps) instead of full cubes. */
     public static boolean collidesBlocks(World w, Aabb box, int[] counter) {
         int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
         int y0 = (int) Math.floor(box.y1), y1 = (int) Math.floor(box.y2);
@@ -40,8 +46,19 @@ public final class Physics {
                 for (int z = z0; z <= z1; z++) {
                     if (counter != null) counter[0]++;
                     if (y < 0) return true;
-                    if (w.isSolidAt(x, y, z)) return true;
+                    if (cellSolid(w, x, y, z, box)) return true;
                 }
+        return false;
+    }
+
+    /** Phase 9: one cell's collision against a box - full cube OR shape AABBs. */
+    private static boolean cellSolid(World w, int x, int y, int z, Aabb box) {
+        int id = w.getBlock(x, y, z);
+        if (id <= 0 || !Blocks.solid(id)) return false;
+        int shape = w.shapeAt(x, y, z);
+        if (shape == 0) return true;   // the cell test already proved overlap
+        for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
+            if (cb.intersects(box)) return true;
         return false;
     }
 
@@ -63,7 +80,8 @@ public final class Physics {
         return smooth ? collidesSmooth(w, box, counter) : collidesBlocks(w, box, counter);
     }
 
-    /** Highest solid top within the box footprint up to yTop (for step assist). */
+    /** Highest solid top within the box footprint up to yTop (for step assist).
+     *  Phase 9: shaped cells contribute their actual box tops. */
     private static double obstacleTop(World w, Aabb box, double yTop) {
         int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
         int y0 = Math.max(0, (int) Math.floor(box.y1));
@@ -72,8 +90,14 @@ public final class Physics {
         double top = -1;
         for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++)
-                for (int y = y0; y <= y1; y++)
-                    if (w.isSolidAt(x, y, z)) top = Math.max(top, y + 1);
+                for (int y = y0; y <= y1; y++) {
+                    int id = w.getBlock(x, y, z);
+                    if (id <= 0 || !Blocks.solid(id)) continue;
+                    int shape = w.shapeAt(x, y, z);
+                    if (shape == 0) { top = Math.max(top, y + 1); continue; }
+                    for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
+                        top = Math.max(top, cb.y2);
+                }
         return top;
     }
 

@@ -43,10 +43,19 @@ public final class World implements BlockView {
     /** Phase 5: live foundry arena centers {centerX, padY, centerZ}. */
     public List<int[]> getFoundryCenters() { return foundryCenters; }
 
+    // ---- Phase 8: Iron Colossus forge arenas (blast_hall_04 landmarks) +
+    //      per-lore-tablet text keyed by the pendingLoot drop position ----
+    public final ArrayList<int[]> forgeCenters = new ArrayList<>();
+    public final Map<String, String> pendingLootLore = new java.util.HashMap<>();
+
+    /** Phase 8: live colossus forge arena centers {centerX, padY, centerZ}. */
+    public List<int[]> getForgeCenters() { return forgeCenters; }
+
     public World(long seed) {
         this.seed = seed;
         this.gen = new WorldGen(seed);
         this.gen.ruins = new bf.world.gen.RuinGenerator(this, this.gen);
+        this.gen.landmarks = new bf.world.gen.StructureLoader(this, this.gen);
     }
 
     // ------------------------------------------------------------------ chunks
@@ -120,6 +129,9 @@ public final class World implements BlockView {
         // fluid sim sees level 0, concludes it is un-fed and deletes the
         // block on its next tick - "placed water instantly vanishes"
         if (Blocks.liquid(id)) c.setFlow(lx, y, lz, 8);
+        // Phase 9: replacing a cell clears its non-cube shape word (the new
+        // block starts as a plain cube; the chisel re-shapes it on demand)
+        if (id == 0 || c.shapeData != null) c.setShape(lx, y, lz, 0);
 
         // heightmap
         int hIdx = (lz << 4) | lx;
@@ -148,11 +160,9 @@ public final class World implements BlockView {
         enqueueRelight(x, y + 1, z); enqueueRelight(x, y - 1, z);
         enqueueRelight(x, y, z + 1); enqueueRelight(x, y, z - 1);
 
-        // wake up fluids around the change
-        scheduleFluid(x, y, z, 1);
-        scheduleFluid(x + 1, y, z, 1); scheduleFluid(x - 1, y, z, 1);
-        scheduleFluid(x, y + 1, z, 1); scheduleFluid(x, y - 1, z, 1);
-        scheduleFluid(x, y, z + 1, 1); scheduleFluid(x, y, z - 1, 1);
+        // wake up fluids around the change (Phase 9: 6 orthogonal + 4 diagonal
+        // through FluidSystem.wake - the old 6-only wake missed diagonal paths)
+        fluid.wake(x, y, z);
 
         // Phase 3A: the edit changes structural support around this cell - the
         // StructuralSystem revalidates the bounded subgraph on its next tick
@@ -266,7 +276,13 @@ public final class World implements BlockView {
         return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
     }
 
-    public static int unpackX(long p) { return (int) (p >> 38) << 26 >> 26; }
+    public static int unpackX(long p) { return (int) (p >> 38); }
+    // Phase 9 ROOT-CAUSE FIX: the old `<< 26 >> 26` chain extracted a 6-BIT
+    // signed field, so ANY coordinate with |x| >= 32 decoded to garbage
+    // (x=51 -> -13). Every queued fluid wake / gravity check / relight seed
+    // outside a 32-block strip was delivered to the WRONG CELL - the live
+    // "water never flows" + unreliable distant block-light bugs. The plain
+    // cast already sign-extends the 26-bit field through the arithmetic >>.
     public static int unpackY(long p) { return (int) (p & 0xFFF); }
     public static int unpackZ(long p) { return (int) (p << 26 >> 38); }
 
@@ -488,6 +504,24 @@ public final class World implements BlockView {
         Chunk c = chunkAt(x, z);
         if (c == null) return 0;
         return c.getFlow(x & 15, y, z & 15);
+    }
+
+    /** Phase 9: non-cube shape word of a world cell (0 = plain cube). */
+    @Override
+    public int shapeAt(int x, int y, int z) {
+        if (y < 0 || y >= Chunk.SY) return 0;
+        Chunk c = chunkAt(x, z);
+        if (c == null) return 0;
+        return c.getShape(x & 15, y, z & 15);
+    }
+
+    /** Phase 9: writes the shape/orientation word of a world cell and remeshes. */
+    public void setShape(int x, int y, int z, int shape) {
+        Chunk c = chunkAt(x, z);
+        if (c == null) return;
+        c.setShape(x & 15, y, z & 15, shape);
+        c.markDirty();
+        voxelDirty.add(Chunk.key(c.cx, c.cz));
     }
 
     // ------------------------------------------------------------------ generated water wake-up

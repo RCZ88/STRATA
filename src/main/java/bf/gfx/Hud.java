@@ -465,24 +465,38 @@ public final class Hud {
             ui.textC(width / 2f, rwy - 14 * sc, "CHRONOSHARD REWIND", 1, 0.6f, 0.3f, 1, sc);
         }
 
-        // F3 debug
+        // F3 debug + Phase 9 performance telemetry overlay (FPS / frame time /
+        // TPS / RAM / GPU+VRAM / GPU pass breakdown / world stats)
         if (debug) {
             int px2 = (int) Math.floor(player.x), py2 = (int) Math.floor(player.y), pz2 = (int) Math.floor(player.z);
             Chunk c = world.chunkAt(px2, pz2);
             int biome = c != null ? c.biomeAt(Math.floorMod(px2, 16), Math.floorMod(pz2, 16)) : -1;
             float y = 8;
+            String vram = rtRef.vramTotalMb > 0
+                    ? rtRef.vramUsedMb + "/" + rtRef.vramTotalMb + " MB"
+                    : "N/A";
             String[] lines = {
-                    "FPS " + fps,
+                    String.format("FPS %d  (%.1f MS AVG)", state.fps, state.frameTimeMs),
+                    String.format("TPS %.1f  (%.2f MS/TICK)", state.tps, state.tickMs),
+                    String.format("RAM JVM %d / %d MB   VRAM %s",
+                            state.ramUsedMb, state.ramMaxMb, vram),
+                    "GPU " + (rtRef.gpuName.isEmpty() ? "?" : rtRef.gpuName),
+                    String.format("GPU PASSES  TERRAIN %.1f MS   WATER %.1f MS   POST %.1f MS",
+                            rtRef.gpuTerrainMs, rtRef.gpuWaterMs, rtRef.gpuPostMs),
                     String.format("XYZ %.2f / %.2f / %.2f", player.x, player.y, player.z),
                     "BLOCK " + px2 + " " + py2 + " " + pz2 + "  CHUNK " + (c == null ? "-" : c.cx + " " + c.cz),
                     "BIOME " + (biome >= 0 ? bf.world.WorldGen.name(biome) : "-"),
                     "LIGHT SKY " + world.getSky(px2, py2, pz2) + " BLK " + world.getBlk(px2, py2, pz2)
                             + "  UNDER " + player.diagUnder,
                     "MODE " + (world.smooth ? "SMOOTH (SURFACE NETS)" : "BLOCK") + "  MESHER "
-                            + (managerAsync() ? "ASYNC" : "SYNC"),
+                            + (managerAsync() ? "ASYNC" : "SYNC")
+                            + "  PRESET " + Settings.get().presetName.toUpperCase()
+                            + "  POM " + (rtRef.pom ? "ON" : "OFF"),
                     "TRIS " + lastTris + "  CHUNKS DRAWN " + lastChunks + "  MESHED " + rtRef.diagMeshed + "/" + rtRef.diagNonEmpty
-                            + "  VIS " + rtRef.diagVisible + "  PARTICLES " + particlesLive + "  MOBS " + mobsAlive
-                            + "  DROPS " + dropsLive,
+                            + "  VIS " + rtRef.diagVisible + "  DRAWS " + rtRef.drawCalls
+                            + "  FLUID Q " + world.fluid.queueSize(),
+                    "ENTITIES  MOBS " + mobsAlive + "  DROPS " + dropsLive + "  PARTICLES " + particlesLive
+                            + "  DYN LIGHTS " + rtRef.dynamicLightsCount(),
                     "HP " + player.health + "/" + Player.MAX_HEALTH + "  STA " + (int) player.stamina
                             + "  POISE " + (int) player.poise + "  AIR " + (player.air / 20) + "S  XP " + player.xp
                             + "/" + player.xpToNext(),
@@ -585,17 +599,68 @@ public final class Hud {
         }
         // center heading caret
         ui.rect(width / 2f - 0.5f, sy + 2, 1, 6, 1f, 0.95f, 0.6f, 0.9f);
-        // directional tick toward the boss (or world origin anchor)
-        double tx = boss != null && !boss.dead ? boss.x : 0;
-        double tz = boss != null && !boss.dead ? boss.z : 0;
-        double dx = tx - player.x, dz = tz - player.z;
+        // ---- Phase 8/9 BOSS LOCATOR ----
+        //  1. DIFFICULTY-gated: CALM/STANDARD show it, HARSH hides it.
+        //  2. Phase 9: shows BOTH a live spawned boss AND the nearest UNDEFEATED
+        //     boss arena (Valkor foundry / colossus blast hall) - the old
+        //     spawn-only gate meant it NEVER appeared during exploration.
+        //  3. Phase 9: the Iron Colossus stealth hide flag only applies on HARSH
+        //     (it hid on every difficulty in Phase 8 = "never shows up").
+        boolean showBoss = GameState.difficulty < 2;
+        // live boss first (nearest active)
+        double tx = 0, tz = 0;
+        String targetLabel = null;
+        if (boss != null && !boss.dead) {
+            boolean stealthy = boss.stealthyBoss() && GameState.difficulty >= 2;
+            if (!stealthy) { tx = boss.x; tz = boss.z; targetLabel = "BOSS"; }
+        }
+        // no live boss: nearest UNDEFEATED arena center (foundry + forge halls)
+        if (targetLabel == null && world != null) {
+            double best = Double.MAX_VALUE;
+            for (int[] fc : world.getFoundryCenters()) {
+                if (GameState.defeatedFoundries.contains(packArena(fc))) continue;
+                double d = (fc[0] - player.x) * (fc[0] - player.x) + (fc[2] - player.z) * (fc[2] - player.z);
+                if (d < best) { best = d; tx = fc[0]; tz = fc[2]; targetLabel = "FORGE"; }
+            }
+            for (int[] fc : world.getForgeCenters()) {
+                if (GameState.defeatedForges.contains(packArena(fc))) continue;
+                double d = (fc[0] - player.x) * (fc[0] - player.x) + (fc[2] - player.z) * (fc[2] - player.z);
+                if (d < best) { best = d; tx = fc[0]; tz = fc[2]; targetLabel = "HALL"; }
+            }
+        }
+        boolean show = showBoss && targetLabel != null;
+        // directional tick toward the target (or world origin anchor)
+        double dx = show ? tx - player.x : -player.x;
+        double dz = show ? tz - player.z : -player.z;
         float targetDeg = (float) Math.toDegrees(Math.atan2(dx, -dz));
         float tdiff = wrapDeg(targetDeg - heading);
         float mx = width / 2f + Math.clamp(tdiff, -60, 60) * pxPerDeg;
-        float[] col = boss != null && !boss.dead ? WHITE : CYAN;
+        float[] col = show ? WHITE : CYAN;
         ui.rect(mx - 1.5f, sy + 13, 3, 3, col[0], col[1], col[2], 0.95f);
         if (Math.abs(tdiff) > 60)
             ui.rect(mx - 1, sy + 15.5f, 2, 2, col[0], col[1], col[2], 0.7f);
+        // Phase 9: locator readout - icon, distance in meters, elevation arrow
+        if (show) {
+            double dist = Math.sqrt(dx * dx + dz * dz);
+            double dyA = targetLabel != null && (targetLabel.equals("FORGE") || targetLabel.equals("HALL"))
+                    ? arenaY(world, tx, tz) - player.y : (boss != null ? boss.y - player.y : 0);
+            String arrow = dyA > 2 ? "^" : dyA < -2 ? "v" : "-";
+            ui.textC(width / 2f, sy + 22, targetLabel + " " + (int) dist + "M " + arrow,
+                    1f, 0.95f, 0.6f, 0.95f, sc * 0.62f);
+        }
+    }
+
+    private static long packArena(int[] fc) {
+        return ((long) fc[0] << 32) ^ (fc[2] & 0xFFFFFFFFL);
+    }
+
+    private static double arenaY(World world, double x, double z) {
+        if (world == null) return 0;
+        for (int[] fc : world.getFoundryCenters())
+            if (fc[0] == (int) x && fc[2] == (int) z) return fc[1];
+        for (int[] fc : world.getForgeCenters())
+            if (fc[0] == (int) x && fc[2] == (int) z) return fc[1];
+        return 0;
     }
 
     private static float wrapDeg(float d) {
