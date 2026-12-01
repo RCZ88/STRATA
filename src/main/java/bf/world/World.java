@@ -13,12 +13,11 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** World state: chunk map, lighting engine, fluid simulation, smooth raycasts. */
+/** World state: chunk map, lighting engine, fluid simulation. */
 public final class World implements BlockView {
     public final Map<Long, Chunk> map = new ConcurrentHashMap<>();
     public long seed;
     public WorldGen gen;
-    public boolean smooth = false;
     public double dayTime = 0.25;
 
     /** Chunk keys whose voxel data changed since the last RT-region upload. */
@@ -35,27 +34,76 @@ public final class World implements BlockView {
     // ---- Phase 3A: blueprint reconstruction ghosts (listener wired by Main) ----
     public BlueprintGhostManager ghosts = new BlueprintGhostManager(this);
     // ---- Phase 3C: ruin loot pending first player proximity: {x, y, z, itemId, count, claimed} ----
-    public final ArrayList<long[]> pendingLoot = new ArrayList<>();
+    // G1.3 CONCURRENCY: generation workers append while Main iterates -> COW.
+    public final List<long[]> pendingLoot = new java.util.concurrent.CopyOnWriteArrayList<>();
     // ---- Phase 5: Cold Forge Foundry arenas stamped by RuinGenerator:
     //      {centerX, padY, centerZ} - Main raises Valkor when the player closes in ----
-    public final ArrayList<int[]> foundryCenters = new ArrayList<>();
+    public final List<int[]> foundryCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** Phase 5: live foundry arena centers {centerX, padY, centerZ}. */
     public List<int[]> getFoundryCenters() { return foundryCenters; }
 
     // ---- Phase 8: Iron Colossus forge arenas (blast_hall_04 landmarks) +
     //      per-lore-tablet text keyed by the pendingLoot drop position ----
-    public final ArrayList<int[]> forgeCenters = new ArrayList<>();
-    public final Map<String, String> pendingLootLore = new java.util.HashMap<>();
+    public final List<int[]> forgeCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public final Map<String, String> pendingLootLore = new ConcurrentHashMap<>();
 
     /** Phase 8: live colossus forge arena centers {centerX, padY, centerZ}. */
     public List<int[]> getForgeCenters() { return forgeCenters; }
 
+    // ---- Stage C: macro-prefab anchors + camp sockets ----
+    // G1.3 CONCURRENCY: the generation workers (strata-gen threads) append to
+    // these lists while the main thread iterates them every tick - the plain
+    // ArrayLists would throw ConcurrentModificationException mid-gameplay.
+    // CopyOnWriteArrayList keeps every existing read/add compatible.
+    /** Stage C3: the 3 Great Sluice Dam turbine machine cells {x, y, z} -
+     *  repair gameplay increments poi.turbines_repaired through the ledger. */
+    public final List<int[]> macroTurbines = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Stage C6: stamped enemy-camp centers {x, y, z, stratum, socketIdx} -
+     *  the runtime CampSystem spawns/clears guards per entry. */
+    public final List<int[]> campCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** G3.4: stamped camp sentry turret cells {x, y, z, stratum, idx} - the
+     *  CampSystem arms/fires them through the electrical grid. */
+    public final List<int[]> campTurrets = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** PART 1: apex-boss arenas stamped by landmarks: {bossIdHash, x, y, z}.
+     *  Main rises the named boss when the player closes within 26 blocks of
+     *  an UNDEFEATED arena. */
+    public final List<int[]> bossArenas = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** PART 1: bossIdHash -> boss id string ("ophir", "solis_zero", "valkor_iron_colossus"). */
+    public final Map<Integer, String> bossArenaIds = new ConcurrentHashMap<>();
+    /** PART 1: defeated arena keys (session-scoped; rides the ledger later). */
+    public final Set<Long> defeatedArenas = ConcurrentHashMap.newKeySet();
+    // ---- Stage C1: animated sector water drawdown (powered Valve-Station pumps) ----
+    public final SectorDrawdownSystem drawdown = new SectorDrawdownSystem(this);
+    /** Stage D1: the Night Debt engine + Gloom Tide scheduler (score tiers,
+     *  frontier spawn weighting, tide telegraph/wave, the RESIDUAL console
+     *  signal). Main wires it in wireStageD(); the ledger is the authority. */
+    public final NightDebtSystem nightDebt = new NightDebtSystem(this);
+
+    // ---- G1.3: cross-system locks for the off-thread chunk generation pool.
+    //  Workers append camp/foundry/boss sockets (genLock), run initLight
+    //  (lightLock, also taken by the main thread's processRelights), wake
+    //  generated water (fluidLock, also taken by tickFluid) and consume the
+    //  saved-chunk image map (savedChunks monitor). ----
+    public final Object genLock = new Object();
+    public final Object lightLock = new Object();
+    public final Object fluidLock = new Object();
+
     public World(long seed) {
         this.seed = seed;
         this.gen = new WorldGen(seed);
+        rewireGen();
+    }
+
+    /** Wires the generator's sub-loaders (ruins, landmarks, macro prefabs,
+     *  camp spawner) to this world - constructor, /seed regenerate AND /load
+     *  all land here, so a world switch can never silently drop the structure
+     *  pipeline (the old regenerate() left ruins/landmarks null: latent bug). */
+    public void rewireGen() {
         this.gen.ruins = new bf.world.gen.RuinGenerator(this, this.gen);
         this.gen.landmarks = new bf.world.gen.StructureLoader(this, this.gen);
+        this.gen.macroPrefabs = new bf.world.gen.MacroPrefabStamper(this, this.gen);
+        this.gen.campSpawner = new bf.world.gen.CampSpawner(this, this.gen);
     }
 
     // ------------------------------------------------------------------ chunks
@@ -133,6 +181,25 @@ public final class World implements BlockView {
         // block starts as a plain cube; the chisel re-shapes it on demand)
         if (id == 0 || c.shapeData != null) c.setShape(lx, y, lz, 0);
 
+        // ---- Wave 1 (nonflat terrain) Two-World mutation rules ----
+        // Air: clear both sidecars at the cell so a mined fractional column
+        // leaves no stale shape/height word behind.
+        if (id == 0) {
+            c.setShape(lx, y, lz, 0);
+            c.setFracRaw(lx, y, lz, (byte) 0);
+        }
+        // Rigid solid: the cell itself is a full cube (clear its height word)
+        // and any fractional Class N column below is promoted + pinned to
+        // 8/8 so the two worlds can never disagree under a rigid block.
+        // Liquids are excluded - water must be free to sit OVER fractional
+        // cells (shoreline coupling) instead of flattening them.
+        else if (Blocks.solid(id) && Blocks.isRigid(id)) {
+            c.setFracRaw(lx, y, lz, (byte) 0);
+            if (y > 0) promoteBelow(c, x, y, z, lx, lz, markGpu);
+        }
+        // Class S (surface-attached flora/decor): no promotion, no height
+        // write - flora floats at the fractional surface by design.
+
         // heightmap
         int hIdx = (lz << 4) | lx;
         if (id != 0 && y + 1 > c.height[hIdx]) c.height[hIdx] = y + 1;
@@ -204,10 +271,39 @@ public final class World implements BlockView {
                 }
     }
 
+    /** Wave 1 Two-World rule: promotes the fractional Class N cell at
+     *  (x, y-1, z) to a pinned full 8/8 column. Returns true when a
+     *  promotion actually happened (chunk + border neighbors remeshed). */
+    private boolean promoteBelow(Chunk c, int x, int y, int z, int lx, int lz, boolean markGpu) {
+        if (y <= 0) return false;
+        int below = c.getBlock(lx, y - 1, lz);
+        if (below <= 0 || !Blocks.isNatural(below)) return false;
+        if (c.getFracSteps(lx, y - 1, lz) >= 8) return false;
+        c.setFracSteps(lx, y - 1, lz, 8, true);
+        c.markDirty();
+        if (markGpu) voxelDirty.add(Chunk.key(c.cx, c.cz));
+        // the promoted column may sit on a chunk border: its new full height
+        // changes the neighbor chunk's face culling, so wake the borders
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                boolean border = (lx <= 1 && dx == -1) || (lx >= 14 && dx == 1)
+                        || (lz <= 1 && dz == -1) || (lz >= 14 && dz == 1);
+                if (!border) continue;
+                Chunk n = chunk(c.cx + dx, c.cz + dz);
+                if (n != null) {
+                    n.markDirty();
+                    if (markGpu) voxelDirty.add(Chunk.key(c.cx + dx, c.cz + dz));
+                }
+            }
+        return true;
+    }
+
     public void regenerate(long ns) {
         map.clear();
         seed = ns;
         gen = new WorldGen(ns);
+        rewireGen();
         relightQ.clear();
         fluid.reset();
         voxelDirty.clear();
@@ -215,6 +311,12 @@ public final class World implements BlockView {
         gravScheduled.clear();
         events.clear();
         foundryCenters.clear();
+        forgeCenters.clear();
+        macroTurbines.clear();
+        campCenters.clear();
+        campTurrets.clear();
+        pendingLoot.clear();
+        pendingLootLore.clear();
         savedChunks = null;
         savedExtras = null;
     }
@@ -246,6 +348,11 @@ public final class World implements BlockView {
         System.arraycopy(raw, 0, c.blocks, 0, blocksBytes);
         System.arraycopy(raw, blocksBytes, c.flow, 0, blocksBytes);
         System.arraycopy(raw, blocksBytes * 2, c.biome, 0, Chunk.SX * Chunk.SZ);
+        // Wave 1: the saved image REPLACES the generated terrain - any
+        // fractional heights generateTerrain stamped are stale. The v7 extras
+        // restore (createChunk) re-applies the authoritative height word
+        // right after this call.
+        c.fracHeight = null;
         // heightmap + light recompute from the restored blocks
         for (int lx = 0; lx < 16; lx++)
             for (int lz = 0; lz < 16; lz++)
@@ -258,8 +365,30 @@ public final class World implements BlockView {
 
     public void enqueueRelight(int x, int y, int z) {
         if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) return;
-        relightQ.add(pack(x, y, z));
-        if (relightQ.size() > 200_000) relightQ.clear();
+        // G2 FIX (live-run finding): the async gen workers enqueue relights
+        // while the render thread drains the queue in processRelights - an
+        // unsynchronized ArrayDeque add/clear racing poll() corrupts the
+        // circular buffer and delivers null mid-loop (frame-crash NPE spam).
+        synchronized (lightLock) {
+            relightQ.add(pack(x, y, z));
+            if (relightQ.size() > 200_000) relightQ.clear();
+        }
+    }
+
+    /** Stage D1 LIGHT LAW: the effective blocklight emission of a cell.
+     *  Static {@code Blocks.light(id)} for every block EXCEPT grid-fed lamps
+     *  (floodlight_tower / arc_brazier, identified by ElectricalSystem's
+     *  12-15 band): those emit their full authored 12-15 only while the grid
+     *  energizes the cell, and 0 while dark (unpowered grid lamps drop to 0).
+     *  Unpowered player lights are authored <= 7 in blocks.json - they see,
+     *  they never suppress gloom_lurker spawns. Structure emitters (IDs
+     *  153-163) are untouched by decree. All light-BFS paths (initLight +
+     *  the incremental relight) resolve emission through this single method. */
+    public int emission(int id, int x, int y, int z) {
+        int em = Blocks.light(id);
+        if (em >= 12 && electrical.isGridLamp(id))
+            return electrical.isCellEnergized(x, y, z) ? em : 0;
+        return em;
     }
 
     /** Border-seam relight: gradient cells always; open-sky (15) cells every 4th row
@@ -288,7 +417,10 @@ public final class World implements BlockView {
 
     // ------------------------------------------------------------------ lighting
 
-    /** One-time light bake for a freshly generated chunk. */
+    /** One-time light bake for a freshly generated chunk. G1.3: may run on a
+     *  strata-gen worker - the caller must hold {@link #lightLock} (the BFS
+     * itself writes only this chunk; the seam-reconcile seeds push the shared
+     * relight queue which the main thread also drains under the same lock). */
     public void initLight(Chunk c) {
         // vertical sky beams
         for (int lx = 0; lx < 16; lx++) {
@@ -297,9 +429,15 @@ public final class World implements BlockView {
                 for (int y = Chunk.SY - 1; y >= 0; y--) {
                     int id = c.getBlock(lx, y, lz);
                     int op = Blocks.opacity(id);
+                    int beam = cur;
                     if (op >= 15) cur = 0;
                     else if (!(cur == 15 && op == 0)) cur = Math.max(0, cur - Math.max(1, op));
-                    c.setSky(lx, y, lz, cur);
+                    // Wave 3: a fractional natural surface does not block sky
+                    // light for ITSELF - the cell carrying the 1/8..7/8 terrain
+                    // top stays fully sky-lit so the mesher lights the visible
+                    // top face at 15 (the cells below attenuate as usual).
+                    boolean fracSurface = id > 0 && Blocks.isNatural(id) && c.getFracSteps(lx, y, lz) < 8;
+                    c.setSky(lx, y, lz, fracSurface && beam == 15 ? 15 : cur);
                     if (cur == 0 && Blocks.opaque(id)) {
                         // everything below stays 0 until BFS reaches it
                     }
@@ -312,7 +450,7 @@ public final class World implements BlockView {
             for (int lz = 0; lz < 16; lz++)
                 for (int y = 0; y < Chunk.SY; y++) {
                     int idx = Chunk.idx(lx, y, lz);
-                    int em = Blocks.light(c.blocks[idx] & 0xFF);
+                    int em = emission(c.blocks[idx] & 0xFF, c.cx * 16 + lx, y, c.cz * 16 + lz);
                     if (em > 0) c.setBlk(lx, y, lz, em);
                     if (c.skyLight[idx] != 0) skySeeds.add(new long[]{pack(c.cx * 16 + lx, y, c.cz * 16 + lz)});
                 }
@@ -375,13 +513,20 @@ public final class World implements BlockView {
     }
 
     /** Incremental relight: processes up to `quads * 512` cell updates per call. */
+    /** LAG FIX telemetry: pending relight backlog size. */
+    public int relightQueueSize() { synchronized (lightLock) { return relightQ.size(); } }
+
     public void processRelights(int quads) {
-        int budget = quads * 512;
-        while (budget-- > 0 && !relightQ.isEmpty()) {
-            long p = relightQ.poll();
-            int x = unpackX(p), y = unpackY(p), z = unpackZ(p);
-            if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) continue;
-            relightCell(x, y, z);
+        synchronized (lightLock) {
+            int budget = quads * 512;
+            while (budget-- > 0 && !relightQ.isEmpty()) {
+                Long boxed = relightQ.poll();
+                if (boxed == null) break;   // defensive: never unbox a drained slot
+                long p = boxed;
+                int x = unpackX(p), y = unpackY(p), z = unpackZ(p);
+                if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) continue;
+                relightCell(x, y, z);
+            }
         }
     }
 
@@ -403,7 +548,7 @@ public final class World implements BlockView {
         // restore the exact same light - skip it. This is what made queued seam
         // relights cost milliseconds each and tanked the tick loop.
         int selfStep = Math.max(1, Blocks.opacity(id0));
-        int want = sky ? 0 : Blocks.light(id0);
+        int want = sky ? 0 : emission(id0, x, y, z);
         if (y + 1 < Chunk.SY) {
             int above = sky ? getSky(x, y + 1, z) : 0;
             want = Math.max(want, (sky && above == 15 && selfStep == 1) ? 15 : above - selfStep);
@@ -449,7 +594,7 @@ public final class World implements BlockView {
             }
         }
         // re-add sources at the removed cell
-        int em = sky ? 0 : Blocks.light(id0);
+        int em = sky ? 0 : emission(id0, x, y, z);
         if (em > 0) {
             if (sky) c0.setSky(lx, y, lz, em); else c0.setBlk(lx, y, lz, em);
             addQ.add(new long[]{pack(x, y, z)});
@@ -490,7 +635,7 @@ public final class World implements BlockView {
     public void scheduleFluid(int x, int y, int z, int delay) { fluid.scheduleFluid(x, y, z, delay); }
 
     /** Runs once per game tick (20 TPS). Water spreads every 5 ticks, lava 14. */
-    public void tickFluid() { fluid.tick(); }
+    public void tickFluid() { synchronized (fluidLock) { fluid.tick(); } }
 
     /** Phase 3B: hydrostatic head pressure (1..32) for turbines + F3 telemetry. */
     public int getHeadPressure(int x, int y, int z) { return fluid.getHeadPressure(x, y, z); }
@@ -513,6 +658,64 @@ public final class World implements BlockView {
         Chunk c = chunkAt(x, z);
         if (c == null) return 0;
         return c.getShape(x & 15, y, z & 15);
+    }
+
+    /** Wave 1: fractional column height in 1/8 m steps (8 = full/untracked).
+     *  Unknown chunks read as full so meshing against unloaded space never
+     *  invents fractional geometry. */
+    @Override
+    public int fracStepsAt(int x, int y, int z) {
+        if (y < 0 || y >= Chunk.SY) return 8;
+        Chunk c = chunkAt(x, z);
+        if (c == null) return 8;
+        return c.getFracSteps(x & 15, y, z & 15);
+    }
+
+    /** Wave 1: canonical top surface of a cell in world Y units. */
+    @Override
+    public float surfaceTopAt(int x, int y, int z) {
+        return y + fracStepsAt(x, y, z) / 8.0f;
+    }
+
+    /** Wave 1: raw fractional-height byte of a world cell (0 = full). */
+    public byte fracRawAt(int x, int y, int z) {
+        if (y < 0 || y >= Chunk.SY) return 0;
+        Chunk c = chunkAt(x, z);
+        if (c == null) return 0;
+        return c.getFracRaw(x & 15, y, z & 15);
+    }
+
+    /** Wave 1 (Two-World canonical geometry): the world-space boxes a solid cell
+     *  occupies. Air/liquid/non-solid -> empty; shaped -> ShapeMesher.worldBoxes;
+     *  Class N fractional (steps < 8) -> one squat box [y, y+steps/8];
+     *  everything else -> the full unit cube. Mesher, physics and raycast all
+     *  agree through this one query. */
+    public bf.phys.Aabb[] cellBoxes(int x, int y, int z) {
+        int id = getBlock(x, y, z);
+        if (id <= 0 || !Blocks.solid(id)) return EMPTY_BOXES;
+        int shape = shapeAt(x, y, z);
+        if (shape != 0) {
+            List<bf.phys.Aabb> out = ShapeMesher.worldBoxes(x, y, z, shape);
+            return out.toArray(new bf.phys.Aabb[0]);
+        }
+        int steps = fracStepsAt(x, y, z);
+        if (steps < 8 && Blocks.isNatural(id)) {
+            float h = steps / 8.0f;
+            return new bf.phys.Aabb[]{new bf.phys.Aabb(x, y, z, x + 1, y + h, z + 1)};
+        }
+        return new bf.phys.Aabb[]{bf.phys.Aabb.block(x, y, z)};
+    }
+
+    private static final bf.phys.Aabb[] EMPTY_BOXES = new bf.phys.Aabb[0];
+
+    /** Wave 1: writes the fractional-height word of a world cell (remesh +
+     *  save-dirty like setShape). */
+    public void setFrac(int x, int y, int z, int steps, boolean pinned) {
+        Chunk c = chunkAt(x, z);
+        if (c == null) return;
+        c.setFracSteps(x & 15, y, z & 15, steps, pinned);
+        c.markDirty();
+        voxelDirty.add(Chunk.key(c.cx, c.cz));
     }
 
     /** Phase 9: writes the shape/orientation word of a world cell and remeshes. */
@@ -544,7 +747,7 @@ public final class World implements BlockView {
      */
     /** Phase 3B: delegates to FluidSystem (edge-aware generated water wake-up). */
     public void wakeGeneratedWater(Chunk c, boolean includeNeighbors) {
-        fluid.wakeGeneratedWater(c, includeNeighbors);
+        synchronized (fluidLock) { fluid.wakeGeneratedWater(c, includeNeighbors); }
     }
 
     private static final int[][] DIRS6 = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -711,105 +914,6 @@ public final class World implements BlockView {
         return out;
     }
 
-    // ------------------------------------------------------------------ smooth raycast
-
-    /**
-     * Sphere-marches the smoothed SDF surface. Returns {hitX,hitY,hitZ, placeX,placeY,placeZ}
-     * or null.
-     *
-     * Phase 3 PLACEMENT FIX: the trilinear density isosurface cuts through the
-     * INTERIOR of cells (a flat slab's surface sits mid-cell, not at the lattice
-     * boundary), so the old +/-0.01 offsets around the crossing point landed in
-     * the SAME cell on both sides - hit == adjacent == the solid terrain cell.
-     * Mining looked fine (it targets the crossing cell) but placing always
-     * targeted the solid cell, which Blocks.replaceable() rejects: placing was
-     * silently impossible in smooth mode. Corrected convention:
-     *   hit   = the cell containing the refined isosurface crossing point;
-     *   place = the first DISTINCT cell marched toward the NON-SOLID side of
-     *           the crossing (backward along -dir for air->solid entries,
-     *           forward along +dir for solid->air exits).
-     */
-    public int[] raycastSmooth(double ox, double oy, double oz, double dx, double dy, double dz, double maxDist) {
-        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1e-9) return null;
-        dx /= len; dy /= len; dz /= len;
-        double step = 0.06;
-        double t = 0;
-        boolean prevSolid = densitySolid(ox, oy, oz);
-        while (t < maxDist) {
-            t += step;
-            double x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
-            boolean s = densitySolid(x, y, z);
-            if (s != prevSolid) {
-                // refine with bisection: lo = non-solid side, hi = solid side
-                double lo = t - step, hi = t;
-                for (int i = 0; i < 10; i++) {
-                    double mid = (lo + hi) * 0.5;
-                    boolean sm = densitySolid(ox + dx * mid, oy + dy * mid, oz + dz * mid);
-                    if (sm == prevSolid) lo = mid; else hi = mid;
-                }
-                double hx = ox + dx * hi, hy = oy + dy * hi, hz = oz + dz * hi;
-                int bx = (int) Math.floor(hx), by = (int) Math.floor(hy), bz = (int) Math.floor(hz);
-                // adjacent cell: march toward the NON-SOLID side until the cell index changes
-                int sign = prevSolid ? 1 : -1;   // exiting solid -> +dir; entering solid -> -dir
-                double tt = hi;
-                int qx = bx, qy = by, qz = bz;
-                for (int i = 0; i < 24 && qx == bx && qy == by && qz == bz; i++) {
-                    tt += sign * 0.03;
-                    qx = (int) Math.floor(ox + dx * tt);
-                    qy = (int) Math.floor(oy + dy * tt);
-                    qz = (int) Math.floor(oz + dz * tt);
-                }
-                if (qx == bx && qy == by && qz == bz) {
-                    // glancing ray lingering in one cell: step one cell along the
-                    // dominant axis toward the non-solid side instead
-                    double ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
-                    boolean dPos = (ay >= ax && ay >= az ? dy : ax >= az ? dx : dz) * sign > 0;
-                    if (ay >= ax && ay >= az) qy = by + (dPos ? 1 : -1);
-                    else if (ax >= az) qx = bx + (dPos ? 1 : -1);
-                    else qz = bz + (dPos ? 1 : -1);
-                }
-                return new int[]{bx, by, bz, qx, qy, qz};
-            }
-            prevSolid = s;
-        }
-        return null;
-    }
-
-    /** True if the trilinear-smoothed density field is positive at p (the visible surface). */
-    public boolean densitySolid(double x, double y, double z) {
-        return DensityField.density(this, x, y, z) > 0;
-    }
-
-    /** Smooth-mode ambient occlusion/light sample used by SurfaceNets. */
-    public static class DensityField {
-        /** Trilinear smoothed solidness in [-1,1]: 8 corner samples of the cell lattice. */
-        public static double density(BlockView w, double x, double y, double z) {
-            int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y), z0 = (int) Math.floor(z);
-            double fx = x - x0, fy = y - y0, fz = z - z0;
-            double v = 0;
-            for (int cx = 0; cx <= 1; cx++)
-                for (int cy = 0; cy <= 1; cy++)
-                    for (int cz = 0; cz <= 1; cz++) {
-                        double wt = (cx == 0 ? 1 - fx : fx) * (cy == 0 ? 1 - fy : fy) * (cz == 0 ? 1 - fz : fz);
-                        boolean solid = w.isSolidAt(x0 + cx, y0 + cy, z0 + cz);
-                        v += (solid ? 1 : -1) * wt;
-                    }
-            return v;
-        }
-
-        /** Gradient of the smoothed field - used for SurfaceNets normals. */
-        public static double[] grad(BlockView w, double x, double y, double z) {
-            double e = 0.45;
-            double gx = density(w, x + e, y, z) - density(w, x - e, y, z);
-            double gy = density(w, x, y + e, z) - density(w, x, y - e, z);
-            double gz = density(w, x, y, z + e) - density(w, x, y, z - e);
-            double len = Math.sqrt(gx * gx + gy * gy + gz * gz);
-            if (len < 1e-6) return new double[]{0, 1, 0};
-            return new double[]{-gx / len, -gy / len, -gz / len};
-        }
-    }
-
     // ------------------------------------------------------------------ misc
 
     /** Highest safe Y for spawn logic (uses heightmap when chunk exists). */
@@ -817,5 +921,29 @@ public final class World implements BlockView {
         Chunk c = chunkAt(x, z);
         if (c == null) return -1;
         return c.heightAt(x & 15, z & 15);
+    }
+
+    /**
+     * Smooth-mode density field compat facade (SurfaceNets and older probes
+     * reference it as World.DensityField). Everything delegates to the
+     * canonical stateless {@link bf.world.DensityField} over any BlockView
+     * (fully qualified: this nested class's own simple name shadows the
+     * top-level class inside World.java).
+     */
+    public static final class DensityField {
+        /** Trilinear smoothed solidness in [-1,1]: 8 corner samples of the cell lattice. */
+        public static double density(BlockView w, double x, double y, double z) {
+            return bf.world.DensityField.density(w, x, y, z);
+        }
+
+        /** Gradient of the smoothed field - used for SurfaceNets normals. */
+        public static double[] grad(BlockView w, double x, double y, double z) {
+            return bf.world.DensityField.grad(w, x, y, z);
+        }
+
+        /** Boolean lattice solidity (same test the Surface Nets edge walk uses). */
+        public static boolean densitySolid(BlockView w, int x, int y, int z) {
+            return bf.world.DensityField.densitySolid(w, x, y, z);
+        }
     }
 }

@@ -234,5 +234,10 @@ void main() {
     }
 
     float vig = 1.0 - uVignette * 0.32 * pow(length(vUV - 0.5) * 1.35, 3.0);
-    fragColor = vec4(clamp(c * vig, 0.0, 1.0), 1.0);
+    c *= vig;
+    // G1.2: NaN/Inf firewall - a single bad pixel from any upstream pass
+    // (SSR, GTAO, TAA expand) must never paint a permanent black/garbage
+    // splat: neutral gray out, never propagate.
+    if (any(isnan(c)) || any(isinf(c))) c = vec3(0.5);
+    fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

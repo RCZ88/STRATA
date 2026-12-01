@@ -1,0 +1,28 @@
+# STRATA jpackage configuration (Phase 1.1 - packaged runs default to the RTX GPU)
+#
+# jpackage reads the launcher exe from --input; because StrataLauncher.exe
+# exports NvOptimusEnablement + AmdPowerXpressRequestHighPerformance, the
+# packaged game starts on the discrete adapter out of the box (no registry
+# keys, no per-user setup).
+#
+# Build steps (from the repo root, after ./gradlew shadowless jar or plain jar):
+#
+#   javac -d build/launch (packaging/StrataLauncher.c compiled first: see build-launcher.cmd)
+#   jpackage --type exe --input build/libs --dest dist \
+#       --main-class bf.Main --main-jar terraflux.jar \
+#       --name STRATA --app-version 1.0 \
+#       --win-dir-chooser --win-shortcut \
+#       --java-options "-Xmx3G -ea" \
+#       --launcher-as-service false
+#
+# The launcher exe replaces the default generated launcher:
+#   copy StrataLauncher.exe dist/STRATA/ (runs "java -jar terraflux.jar ...")
+#
+# Equivalent gradle wiring (build.gradle):
+#   tasks.register('packageStrata', Exec) {
+#       dependsOn jar
+#       commandLine 'jpackage', '--type', 'exe', '--input', 'build/libs',
+#               '--dest', 'dist', '--main-class', 'bf.Main', '--main-jar',
+#               "${project.name}.jar", '--name', 'STRATA', '--win-dir-chooser',
+#               '--java-options', '-Xmx3G -ea'
+#   }

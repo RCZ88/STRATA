@@ -86,6 +86,11 @@ public final class FluidSystem {
     // ------------------------------------------------------------------ queue (moved verbatim from World)
 
     public void scheduleFluid(int x, int y, int z, int delay) {
+        // Stage D1 (v5.2 §3.5): the CA is DISABLED strictly inside an ACTIVE
+        // Reservoir's AABB footprint - draining a canyon never triggers a CA
+        // fluid storm. The authored drawdown owns those cells; the CA keeps
+        // handling local water everywhere else.
+        if (y >= 0 && world.drawdown != null && world.drawdown.caSuppressed(x, z)) return;
         if (y < 0 || y >= Chunk.SY || !world.isLoaded(x, z)) return;
         long p = World.pack(x, y, z);
         if (fluidScheduled.contains(p)) return;

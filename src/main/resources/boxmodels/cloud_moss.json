@@ -1,0 +1,30 @@
+{
+  "name": "cloud_moss",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "geometry",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -8.0,
+            0.0,
+            -8.0
+          ],
+          "size": [
+            16.0,
+            2.0,
+            16.0
+          ],
+          "color": "#4e7d70"
+        }
+      ]
+    }
+  ]
+}

@@ -31,9 +31,14 @@ public final class PlayerInventory {
         return s.isEmpty() ? 0 : s.itemId;
     }
 
-    /** Direct write used by the creative catalog and MMB pick-block. */
+    /** Direct write used by the creative catalog and MMB pick-block.
+     *  G2.1 FIX: this addresses the WHOLE 36-slot inventory - the catalog
+     *  click path passes backpack indices (9..35) and the old floorMod(slot,
+     *  HOTBAR) silently redirected every backpack write into hotbar slot
+     *  slot%9 ("creative items land in the wrong slot"). Hotbar writes
+     *  (0..8) behave exactly as before. */
     public void setHotbar(int slot, int itemId, int count) {
-        int i = Math.floorMod(slot, HOTBAR);
+        int i = Math.floorMod(slot, SIZE);
         slots[i].set(itemId, count);
         int md = ItemRegistry.maxDurability(itemId);
         slots[i].maxDurability = md;
@@ -87,6 +92,32 @@ public final class PlayerInventory {
         int n = 0;
         for (ItemStack s : slots) if (!s.isEmpty() && s.itemId == itemId) n += s.count;
         return n;
+    }
+
+    /** GROUP 6: true when at least one of the item is carried. */
+    public boolean hasItem(int itemId) { return countOf(itemId) > 0; }
+
+    /** GROUP 6: wears ONE stack of the item by `amount` durability (the
+     *  Reshape Chisel wear path). Returns the slot index whose stack BROKE,
+     *  or -1 when nothing broke. */
+    public int damageOne(int itemId, int amount) {
+        for (int i = 0; i < SIZE; i++) {
+            ItemStack s = slots[i];
+            if (!s.isEmpty() && s.itemId == itemId) {
+                if (s.damageItem(amount)) {
+                    clearSlot(i);
+                    return i;
+                }
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    /** GROUP 6: the first live stack of the item (gear forge target), or null. */
+    public ItemStack stackOf(int itemId) {
+        for (ItemStack s : slots) if (!s.isEmpty() && s.itemId == itemId) return s;
+        return null;
     }
 
     // ------------------------------------------------------------------ move ops (UI)

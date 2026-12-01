@@ -1,0 +1,104 @@
+{
+  "format": "strata.worldgen.v1",
+  "comment": "Concentric terraced strata topology of Aurelia-IX. Polar rings around World Origin (0,0): campaign flows outward (S1) -> industrial ring (S2) -> abyssal trenches (S3) -> sky spires (S4) -> rift endgame (S5). Landform params feed bf.world.gen.StrataLayout; trench sectors override the ring classification. Ring geometry is seed-INDEPENDENT (campaign pacing contract); only intra-strata noise is seeded.",
+  "strata": [
+    {
+      "id": 1,
+      "name": "Overgrown Shelf",
+      "rInner": 0,
+      "rOuter": 900,
+      "yMin": 60,
+      "yMax": 145,
+      "campaign": "Act I start; The Great Sluice Dam locked at r~260 theta 0 in spawn sightline",
+      "landforms": {
+        "tiltedSlabs": {
+          "wavelength": 190,
+          "octaves": 2,
+          "amplitude": 14,
+          "poolThreshold": -6,
+          "poolTarget": 61
+        }
+      }
+    },
+    {
+      "id": 2,
+      "name": "Ashen Foundry Basin",
+      "rInner": 900,
+      "rOuter": 2100,
+      "yMin": 35,
+      "yMax": 130,
+      "campaign": "Act II; separated from S1 by a 40m canyon drop (bridges/ziplines)",
+      "landforms": {
+        "hexBenches": {
+          "step": 6,
+          "windDir": [0.83, 0.55],
+          "stretch": 6.0,
+          "warpAmplitude": 5
+        },
+        "ribArches": {
+          "cell": 420,
+          "tube": 13,
+          "apex": 40,
+          "density": 0.45
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "Abyssal Trench",
+      "rInner": 1200,
+      "rOuter": 2600,
+      "yMin": 4,
+      "yMax": 62,
+      "campaign": "Act III; below water plane Y=62; flooded sectors drainable via Valve-Stations",
+      "landforms": {
+        "trench": {
+          "sectorsDeg": [[30, 90], [210, 270]],
+          "sectorBlendDeg": 8,
+          "floorMin": 8,
+          "floorMax": 38,
+          "floorWavelength": 260
+        }
+      }
+    },
+    {
+      "id": 4,
+      "name": "Fractured Spire",
+      "rInner": 2100,
+      "rOuter": 3200,
+      "yMin": 150,
+      "yMax": 190,
+      "campaign": "Act IV; visible on the horizon from minute 1 (Megastructure Horizon Rule), unreachable until Act IV",
+      "landforms": {
+        "spires": {
+          "cell": 220,
+          "liftMax": 140,
+          "quantStep": 7
+        },
+        "ribArches": {
+          "cell": 360,
+          "tube": 15,
+          "apex": 60,
+          "density": 0.5
+        }
+      }
+    },
+    {
+      "id": 5,
+      "name": "Rift Strata",
+      "rInner": 3200,
+      "rOuter": 100000,
+      "yMin": 8,
+      "yMax": 190,
+      "campaign": "Act V endgame; floating sheared terraces + dimensional shear faults (Phase-B backlog)",
+      "landforms": {
+        "rift": {
+          "faultOffset": 30,
+          "faultFieldWavelength": 220,
+          "faultSharpness": 30
+        }
+      }
+    }
+  ],
+  "ringBlend": 60
+}

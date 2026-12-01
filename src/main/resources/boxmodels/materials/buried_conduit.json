@@ -1,0 +1,20 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "buried_conduit",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#22252A",
+      "texture": "shadow_steel",
+      "textureAsset": "shadow_steel",
+      "target": "block"
+    },
+    {
+      "color": "#3A3F45",
+      "texture": "foundry_riveted_steel",
+      "textureAsset": "foundry_riveted_steel",
+      "target": "block"
+    }
+  ]
+}

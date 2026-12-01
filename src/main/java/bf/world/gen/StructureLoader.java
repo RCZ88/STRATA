@@ -65,6 +65,19 @@ import java.util.Map;
  *  (4 corners + center, max-min > 12 rejects); AABB carve for hollow
  *  interiors; foundation extrusion under every stamped column so corners
  *  never float in EITHER mesh mode; pre-bake structural validation.
+ *
+ * Stage B (Sprint 3B) upgrades:
+ *  - the shipped landmark pool grows from 3 to 11 (the eight v5 Studio
+ *    structure exports: outpost_field_workshop, security_gatehouse_bunker,
+ *    industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost,
+ *    ruined_gloom_vault + two untitled micro-ruins) - all in the same
+ *    strata.structure.v1 format;
+ *  - material resolution goes through the CANONICAL ASSET REGISTRY
+ *    (worldgen/asset_registry.json) first, so Studio texture stems
+ *    (dressed_basalt_masonry, patina_copper_sheet, ...) resolve to real
+ *    engine blocks and the old alias table is only the fallback;
+ *  - region placement refuses (after deterministic re-rolls) any footprint
+ *    that lands on a reserved macro site - ruins never bury the Dam.
  */
 public final class StructureLoader {
 
@@ -81,8 +94,8 @@ public final class StructureLoader {
         public String key, name;
         public int w, h, d, count;
         public boolean procedural;
-        public int[] matBlocks = new int[16];        // material id -> block id
-        public String[] matAlias = new String[16];
+        public int[] matBlocks = new int[32];        // material id -> block id
+        public String[] matAlias = new String[32];
         public int[] cellX, cellY, cellZ;            // local coords
         public byte[] cellMat, cellForm, cellOrient, cellDamage;
         public String lore = "";
@@ -116,7 +129,9 @@ public final class StructureLoader {
                 }
             }
         } catch (Exception e) { /* dev dir absent - classpath set below */ }
-        for (String f : new String[]{"blast_hall_04", "habitat_theta_7"}) {
+        for (String f : new String[]{"blast_hall_04", "habitat_theta_7",
+                "outpost_field_workshop", "security_gatehouse_bunker", "industrial_kiln_foundry",
+                "perimeter_watchtower", "raider_camp_outpost", "ruined_gloom_vault"}) {
             try (InputStream in = StructureLoader.class.getResourceAsStream("/structures/" + f + ".json")) {
                 if (in != null) sources.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             } catch (Exception e) { System.err.println("[structures] " + f + " failed: " + e); }
@@ -136,7 +151,8 @@ public final class StructureLoader {
         System.out.println("[structures] " + landmarks.size() + " landmarks loaded: " + names);
     }
 
-    /** Alias -> block-key resolution for the shipped material table. */
+    /** Alias -> block-key resolution for the shipped material table (legacy
+     *  fallback - the canonical path is AssetRegistry texture aliases). */
     private static final Map<String, String> ALIAS_MAP = Map.of(
             "basalt", "monolith_plating",
             "debris", "rubble",
@@ -157,11 +173,19 @@ public final class StructureLoader {
         for (JsonElement me : root.getAsJsonArray("materials")) {
             JsonObject m = me.getAsJsonObject();
             int id = m.get("id").getAsInt();
-            if (id < 0 || id >= 16) continue;
+            if (id < 0 || id >= 32) continue;
             String alias = m.has("alias") ? m.get("alias").getAsString() : "";
             String texture = m.has("texture") ? m.get("texture").getAsString() : "";
-            String blockKey = ALIAS_MAP.getOrDefault(alias, texture);
-            int block = Blocks.idOf(blockKey);
+            // Stage B: canonical path first - the asset registry maps Studio
+            // texture stems to engine block keys; the legacy alias table and
+            // the raw texture field remain fallbacks, stone bricks the floor.
+            int block = 0;
+            String texKey = bf.game.AssetRegistry.get().blockKeyForTexture(texture);
+            if (!texKey.isEmpty()) block = Blocks.idOf(texKey);
+            if (block <= 0) {
+                String a = ALIAS_MAP.get(alias);
+                if (a != null) block = Blocks.idOf(a);
+            }
             if (block <= 0) block = Blocks.idOf(texture);
             if (block <= 0) block = Blocks.STONE_BRICKS;
             l.matBlocks[id] = block;
@@ -242,6 +266,23 @@ public final class StructureLoader {
             double rad = 150.0 + Math.abs(r.nextDouble()) * 100.0;
             ax = (int) Math.round(Math.cos(ang) * rad);
             az = (int) Math.round(Math.sin(ang) * rad);
+        }
+        // Stage B: keep stamped landmarks OFF the reserved macro sites
+        // (Great Sluice Dam, sumps, ...). Deterministic re-rolls first - the
+        // spawn guarantee survives - and a site that cannot dodge is refused.
+        if (gen.macroSites != null) {
+            for (int attempt = 0; attempt < 6 && gen.macroSites.reservedNear(ax, az, span); attempt++) {
+                if (spawnRegion) {
+                    double ang = Math.abs(r.nextDouble()) * Math.PI * 2.0;
+                    double rad = 150.0 + Math.abs(r.nextDouble()) * 100.0;
+                    ax = (int) Math.round(Math.cos(ang) * rad);
+                    az = (int) Math.round(Math.sin(ang) * rad);
+                } else {
+                    ax = rx * REGION * 16 + 32 + r.nextInt(REGION * 16 - 64 - span);
+                    az = rz * REGION * 16 + 32 + r.nextInt(REGION * 16 - 64 - span);
+                }
+            }
+            if (gen.macroSites.reservedNear(ax, az, span)) return null;
         }
         // terrain grading: sample 4 corners + center; the stamp flattens a
         // terrace at the MEDIAN height (foundation skirts absorb the residual)
@@ -386,7 +427,7 @@ public final class StructureLoader {
             if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY) continue;
             int mat = l.cellMat[i] & 0xFF;
             if (mat == 0) continue;                              // carve marker (already air)
-            int block = (mat < 16) ? l.matBlocks[mat] : Blocks.STONE_BRICKS;
+            int block = (mat < l.matBlocks.length) ? l.matBlocks[mat] : Blocks.STONE_BRICKS;
             if ((l.cellDamage[i] & 0x02) != 0 && (mat == 3 || mat == 1 || mat == 8))
                 block = Blocks.RUBBLE;                            // steel/basalt/bulkhead weathering
             if (block != 0) {
@@ -449,6 +490,18 @@ public final class StructureLoader {
                 }
                 registerLoot(pcx + 2, ay + 2, pcz,
                         "BATHYAL DOME: 'WE SURVEYED THE DEEP STRATA FROM HERE. THE DYNAMO STILL REMEMBERS THE TIDE.'");
+                // PART 1: Solis Zero's arena (Act IV apex - the dome's split-light hall)
+                registerBossArena(c, "solis_zero", pcx, ay + 1, pcz);
+            }
+            case "ruined_gloom_vault" -> {
+                // (fixtures handled below like every landmark; the vault is
+                // OPHIR's arena - Act III apex - the flooded vault crypt)
+                registerBossArena(c, "ophir", ax + w / 2, ay + 1, az + d / 2);
+            }
+            case "industrial_kiln_foundry" -> {
+                // PART 1: Valkor Iron Colossus' arena (Act II apex - the
+                // kiln foundry spans; fixtures flow from the standard passes)
+                registerBossArena(c, "valkor_iron_colossus", ax + w / 2, ay + 1, az + d / 2);
             }
             case "hydro_substation" -> placeHydroFixtures(c, ax, ay, az);
             default -> { }
@@ -489,6 +542,17 @@ public final class StructureLoader {
         if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY) return;
         if (c.getBlock(lx, wy, lz) != 0) return;
         c.setBlockRaw(lx, wy, lz, id);
+    }
+
+    /** PART 1: registers an apex-boss ARENA center (bossId, x, y, z) when this
+     *  chunk owns the pad cell; Main rises the boss when the player closes
+     *  within 26 blocks of an UNDEFEATED arena. */
+    private void registerBossArena(Chunk c, String bossId, int pcx, int py, int pcz) {
+        if (!ownsCell(c, pcx, pcz)) return;
+        for (int[] a : world.bossArenas)
+            if (a[1] == pcx && a[3] == pcz) return;   // already known
+        world.bossArenas.add(new int[]{bossId.hashCode(), pcx, py, pcz});
+        world.bossArenaIds.put(bossId.hashCode(), bossId);
     }
 
     /** Clears a square pad of blocks above floor level (boss combat pad). */

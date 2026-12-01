@@ -7,7 +7,11 @@ java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    // Mojang Brigadier (MIT) - the Minecraft command engine, published by Mojang
+    maven { url 'https://libraries.minecraft.net' }
+}
 
 def osName = System.getProperty('os.name').toLowerCase()
 def osArch = System.getProperty('os.arch').toLowerCase()
@@ -22,13 +26,21 @@ dependencies {
     implementation 'org.lwjgl:lwjgl'
     implementation 'org.lwjgl:lwjgl-glfw'
     implementation 'org.lwjgl:lwjgl-opengl'
+    // G1.5: real OpenAL audio output (OpenAL Soft ships in the natives below)
+    implementation 'org.lwjgl:lwjgl-openal'
     implementation 'org.joml:joml:1.10.5'
     implementation 'com.google.code.gson:gson:2.11.0'
     // local world database (STRATA Phase 1 save system)
     implementation 'org.xerial:sqlite-jdbc:3.46.1.3'
+    // Phase UI: Minecraft-style slash command engine (Brigadier, MIT)
+    implementation 'com.mojang:brigadier:1.0.18'
+    // Phase UI: CSS-Flexbox layout engine backing the layout-driven menu stack
+    implementation 'org.lwjgl:lwjgl-yoga'
     runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-yoga::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-openal::$lwjglNatives"
 }
 
 application {

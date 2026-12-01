@@ -39,6 +39,16 @@ public final class Player extends Entity {
      *  light-flinch threshold. */
     public volatile boolean lanternOn;
 
+    /** Sprint 2B: HEAVY-ANCHOR MAG-BOOTS (equippable item - worn while held in
+     *  the selected hotbar slot). Underwater they replace the floaty buoyancy
+     *  with grounded seabed traction: amplified gravity, full
+     *  jump/dodge/parry capability from the floor, and a thruster surge on
+     *  held jump. */
+    public boolean magBoots;
+    /** Cadence flag: set each 10th moving seabed tick (consumed by Main for the
+     *  mag-boot footstep SFX). */
+    public boolean magBootStepped;
+
     // ---- Phase 8: enhanced potion secondary regen window ----
     public int potionRegenTicks;
     public float potionRegenPerTick;
@@ -88,12 +98,47 @@ public final class Player extends Entity {
 
     public boolean canAct() { return staggerTicks <= 0; }
 
+    // ---- PHASE 10: RIG CHARGE + the defensive kit (Combat.md canon) ----
+    /** The rig battery: lantern, breathing, visor and elemental hits all draw
+     *  from it; refills inside grid light >= 12 or a tether aura. At 0 the
+     *  lantern drops to a dying glow and drowning turns lethal. */
+    public float rig = 100f, rigMax = 100f;
+    /** Field heal charges (refill at any powered tether stake or the hub). */
+    public int healCharges = 3;
+    /** Active heal channel countdown (-1 = idle). Damage cancels it. */
+    public int healChannelTicks = -1;
+    /** Parry window: BLOCK tapped within the last 150 ms deflects one hit. */
+    public int parryTicks;
+    /** True while BLOCK is held (panic button: 30% damage cut, stamina drain). */
+    public boolean blocking;
+    /** Dimmed (Gloom attacks): lantern radius halved 6 s; light clears it. */
+    public int dimmedTicks;
+    /** Dynamo Core relic: successful parry charges the next N hits with Arc. */
+    public int relicArcCharges;
+    /** Resonance Keystone: light attacks alternate Lumen / Thermal. */
+    public boolean keystoneEquipped;
+    /** Keystone alternation flip (internal). */
+    public boolean keystoneAlt;
+    /** Equipped capacitor item id (0 = none) - converts 30% of damage to an
+     *  element for 0.5 rig charge. */
+    public int capacitorId;
+    /** Equipped relic item id (0 = none). */
+    public int relicId;
+    /** RIG COSTS (per tick where applicable). */
+    public static final float RIG_LANTERN_DRAIN = 0.25f / 20f;   // 0.25/s
+    public static final float RIG_BREATH_DRAIN  = 2.0f / 20f;    // 2/s underwater
+    public static final float RIG_VISOR_DRAIN   = 0.5f / 20f;    // 0.5/s
+    public static final float RIG_REFILL        = 10f / 20f;     // 10/s in grid light
+    /** PHASE 10 stamina canon: 25/s regen after a 600 ms delay. */
+    public static final float STAMINA_REGEN_PER_TICK = 1.25f;
+    public static final int   STAMINA_DELAY_TICKS = 12;
+
     /** Directional dodge (Q): stamina cost, i-frames, short burst. Returns false when on cooldown/no stamina/staggered. */
     public boolean dodge(double dirX, double dirZ) {
         if (staggerTicks > 0 || dodgeTicks > 0) return false;
-        if (stamina < 22f) return false;
-        stamina -= 22f;
-        staminaDelay = 45;
+        if (stamina < 20f) return false;
+        stamina -= 20f;
+        staminaDelay = 12;
         double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1e-4) { dirX = Math.sin(yaw); dirZ = -Math.cos(yaw); len = 1; }  // fallback: forward
         dodgeVx = dirX / len * 0.5;
@@ -125,6 +170,8 @@ public final class Player extends Entity {
 
     public boolean traceOn;
     public int traceTicks;
+    /** PHASE 10: mirrored from GameState so survivalTick can drain the visor. */
+    public int visorMode;
     private int coyote, jumpBuffer;
     private boolean jumpPrev;
     private int mx, my, mz;
@@ -134,18 +181,42 @@ public final class Player extends Entity {
 
     public Player(World world) { this.world = world; }
 
+    /** PHASE 10: UI-side access for proximity scans (recipe-book workbench check). */
+    public World world() { return world; }
+
     public void setPosition(double x, double y, double z) {
         this.x = px = x; this.y = py = y; this.z = pz = z; vx = vy = vz = 0;
     }
 
     public Aabb aabb() { return new Aabb(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3); }
     public double eyeH() { return sneak && !flying ? 1.5 : 1.62; }
+
+    /** Wave 3: smoothed vertical camera offset. A step-assist lift (<= 0.5 m)
+     *  parks the camera at the OLD eye height and lets it catch up; a downhill
+     *  ground-snap keeps it high and lets it settle. Decays with a ~60 ms
+     *  half-life (Main decays it per rendered frame) so 1/8-block terrain
+     *  reads as a glide instead of a staircase of teleporting hitches. */
+    public float eyeOffsetY;
     public boolean sprinting() { return sprint && forward && !sneak && !inWater(); }
 
     public boolean inWater() {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         return world.getBlock(bx, (int) Math.floor(y + 0.2), bz) == Blocks.WATER
                 || world.getBlock(bx, (int) Math.floor(y + 1.0), bz) == Blocks.WATER;
+    }
+
+    /** PART 1: true when the player body sits adjacent to a mounted
+     *  mag_rail_plate (the 4 horizontal neighbors at feet + knee height) -
+     *  the climb-eligible state. */
+    public boolean railAdjacent() {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        int yFeet = (int) Math.floor(y + 0.2), yKnee = (int) Math.floor(y + 1.0);
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            if (world.getBlock(bx + d[0], yFeet, bz + d[1]) == Blocks.MAG_RAIL_PLATE
+                    || world.getBlock(bx + d[0], yKnee, bz + d[1]) == Blocks.MAG_RAIL_PLATE)
+                return true;
+        }
+        return false;
     }
 
     public boolean inLava() {
@@ -162,7 +233,11 @@ public final class Player extends Entity {
         return world.getBlock((int) Math.floor(x), (int) Math.floor(y + eyeH()), (int) Math.floor(z)) == Blocks.LAVA;
     }
 
-    public void startSwing() { swing = 1.0; }
+    public void startSwing() { swing = 1.0; if (onSwing != null) onSwing.run(); }
+
+    /** G1.5: swing sound hook (Main wires it to the AudioBus - every armed
+     *  swing of the hand, weapon, tool or placement plays the whoosh). */
+    public Runnable onSwing;
 
     // ------------------------------------------------------------------ survival
 
@@ -186,6 +261,20 @@ public final class Player extends Entity {
         if (isCreative()) return false;
         if (amount <= 0 || noDamageCd > 0) return false;
         if (iframes > 0) return false;          // dodge i-frames
+        // PHASE 10: an active heal channel breaks on the first hit.
+        healChannelTicks = -1;
+        // PHASE 10: holding BLOCK is the panic button - takes 30% off every
+        // hit and bleeds stamina (damage x 0.8); a drained guard BREAKS.
+        if (blocking) {
+            stamina -= amount * 0.8f;
+            if (stamina <= 0) {
+                stamina = 0;
+                sprintLock = true;
+                staggerTicks = Math.max(staggerTicks, 30);   // guard break
+                blocking = false;
+            }
+            amount = Math.max(1, (int) Math.round(amount * 0.7));
+        }
         health -= amount;
         noDamageCd = 10;
         hurtFlash = 14;
@@ -228,8 +317,35 @@ public final class Player extends Entity {
         if (under) {
             air--;
             if (air <= 0 && drownCd-- <= 0) { drownCd = 20; damage(2, "Drowned"); }
+            // PHASE 10: breathing draws the rig; an empty rig turns the water
+            // lethal fast (canon: 5 dmg/s at rig 0).
+            rig = Math.max(0, rig - RIG_BREATH_DRAIN);
+            if (rig <= 0 && drownCd-- <= 0) { drownCd = 4; damage(1, "Rig dead - drowned"); }
         } else {
             air = Math.min(200, air + 6);
+        }
+
+        // ---- PHASE 10: rig economy (lantern / visor drain, grid-light refill)
+        if (lanternOn) rig = Math.max(0, rig - RIG_LANTERN_DRAIN);
+        if (visorMode > 0) rig = Math.max(0, rig - RIG_VISOR_DRAIN);
+        if (world != null) {
+            int lightHere = Math.max(world.getBlk((int) Math.floor(x), (int) Math.floor(y + 1), (int) Math.floor(z)),
+                    world.getBlk((int) Math.floor(x), (int) Math.floor(y + 1.6), (int) Math.floor(z)));
+            if (lightHere >= 12) {
+                rig = Math.min(rigMax, rig + RIG_REFILL);
+                if (dimmedTicks > 0) dimmedTicks = 0;   // grid light instantly clears Dimmed
+            }
+        }
+        if (dimmedTicks > 0) dimmedTicks--;
+
+        // ---- PHASE 10: the heal channel (1 s, +40 canon HP = 8 half-hearts,
+        //      3 charges; any damage cancels it)
+        if (healChannelTicks > 0) {
+            healChannelTicks--;
+            if (healChannelTicks == 0 && healCharges > 0) {
+                healCharges--;
+                health = Math.min(MAX_HEALTH, health + 8);
+            }
         }
 
         if (health > 0 && health < MAX_HEALTH && regenCd-- <= 0 && !recentlyHurt() && !inLava()) {
@@ -241,8 +357,9 @@ public final class Player extends Entity {
         if (iframes > 0) iframes--;
         if (staggerTicks > 0) staggerTicks--;
         if (dodgeTicks > 0) dodgeTicks--;
+        if (parryTicks > 0) parryTicks--;
         if (staminaDelay > 0) staminaDelay--;
-        else stamina = Math.min(MAX_STAMINA, stamina + 0.55f);
+        else stamina = Math.min(MAX_STAMINA, stamina + STAMINA_REGEN_PER_TICK);
         if (stamina <= 0.01f) sprintLock = true;
         if (sprintLock && stamina >= 20f) sprintLock = false;
         if (noPoiseDamageTicks > 0) noPoiseDamageTicks--;
@@ -287,6 +404,17 @@ public final class Player extends Entity {
             breakProgress = 0;
             breaking = false;
             return true;
+        }
+        return false;
+    }
+
+    /** True when a solid seabed contact sits within ~1.5 blocks under the feet
+     *  (mag-boot traction anchor). */
+    public boolean seabedNear() {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        for (int dy = 0; dy <= 1; dy++) {
+            int by = (int) Math.floor(y) - dy;
+            if (world.getBlock(bx, by, bz) > 0 && Blocks.solid(world.getBlock(bx, by, bz))) return true;
         }
         return false;
     }
@@ -340,16 +468,44 @@ public final class Player extends Entity {
         if (flying) {
             vx += (wx * speed - vx) * 0.25;
             vz += (wz * speed - vz) * 0.25;
-            double vTarget = jump ? 0.42 : sneak ? -0.42 : 0;
+            // G2.4: creative flight DESCENDS on Shift (sprint key) as well as
+            // on the sneak key - the muscle-memory MC contract. The directive
+            // gate: holding Shift while flying MUST yield vy < 0.
+            double vTarget = jump ? 0.42 : (sneak || sprint) ? -0.42 : 0;
             vy += (vTarget - vy) * 0.3;
         } else if (swimming) {
-            vx += (wx * speed - vx) * 0.2;
-            vz += (wz * speed - vz) * 0.2;
-            // buoyancy: submerged bodies sink SLOWER than free fall (density
-            // ~0.4 of water); at the surface (feet in, head out) you float
-            vy -= Physics.GRAVITY * 0.28;
-            if (jump) vy = Math.min(vy + 0.055, 0.14);
-            vy = Math.clamp(vy * 0.92, -0.28, 0.16);
+            if (magBoots && seabedNear()) {
+                // ---- Sprint 2B: MAG-BOOT seabed traction (underwater branch) ----
+                // floaty buoyancy is replaced by grounded traction: full
+                // WALK/SPRINT speed, amplified gravity, normal jump/dodge/
+                // parry capability from the seabed, thruster surge on HELD jump.
+                double mSpeed = sneak ? SNEAK : sprinting ? SPRINT : WALK;
+                double accel = onGround ? 0.55 : 0.085;
+                vx += (wx * mSpeed - vx) * accel;
+                vz += (wz * mSpeed - vz) * accel;
+                vy = Math.max(vy - Physics.GRAVITY * 1.35, -Physics.TERMINAL);   // amplified gravity
+                if (jumpBuffer > 0 && staggerTicks <= 0 && (onGround || coyote > 0)) {
+                    vy = Physics.JUMP_V;
+                    jumpBuffer = 0;
+                    coyote = 0;
+                    onGround = false;
+                    if (isSurvival()) { stamina = Math.max(0, stamina - 6f); staminaDelay = Math.max(staminaDelay, 20); }
+                } else if (jump) {
+                    vy = Math.min(vy + 0.075, 0.28);          // thruster surge on held jump
+                    if (isSurvival()) stamina = Math.max(0, stamina - 0.15f);
+                }
+                // footstep cadence for the Mag-Boot seabed SFX
+                if (onGround && Math.abs(vx) + Math.abs(vz) > 0.05 && (tickNo % 10) == 0)
+                    magBootStepped = true;
+            } else {
+                vx += (wx * speed - vx) * 0.2;
+                vz += (wz * speed - vz) * 0.2;
+                // buoyancy: submerged bodies sink SLOWER than free fall (density
+                // ~0.4 of water); at the surface (feet in, head out) you float
+                vy -= Physics.GRAVITY * 0.28;
+                if (jump) vy = Math.min(vy + 0.055, 0.14);
+                vy = Math.clamp(vy * 0.92, -0.28, 0.16);
+            }
             // Phase 9: FLUID CURRENT push - the CA outflow vector drags the
             // player toward the spill edge (breach a dam, get swept downstream)
             if (world != null) {
@@ -361,6 +517,26 @@ public final class Player extends Entity {
                 }
             }
         } else {
+            // PART 1: MAG-RAIL PLATE climbing - a mounted mag_rail_plate (the
+            // Design Bridge electrical kit) lets the player scale the wall:
+            // standing adjacent to a rail suspends gravity on the rail, jump
+            // climbs UP, sneak lowers. Works with or without mag-boots (the
+            // boots only add the seabed traction branch above).
+            if (railAdjacent()) {
+                double climb = jump ? 0.24 : sneak ? -0.20 : 0;
+                vy += (climb - vy) * 0.4;   // gravity suspended on the rail
+                vx *= 0.82;                 // held against the wall
+                vz *= 0.82;
+                if (forward || back || left || right) {   // pushing at the rail also climbs
+                    vy += 0.004;
+                }
+                if (jump && isSurvival()) {
+                    stamina = Math.max(0, stamina - 0.25f);
+                    staminaDelay = Math.max(staminaDelay, 10);
+                }
+                if (Math.abs(vy) > 0.05 && (tickNo % 8) == 0) magBootStepped = true;   // rail clang
+                onGround = false;
+            } else {
             double accel = onGround ? 0.55 : 0.085;
             vx += (wx * speed - vx) * accel;
             vz += (wz * speed - vz) * accel;
@@ -374,6 +550,7 @@ public final class Player extends Entity {
                 if (isSurvival()) { stamina = Math.max(0, stamina - 6f); staminaDelay = Math.max(staminaDelay, 20); }
                 if (sprinting && wl > 0) { vx += wx * 0.18; vz += wz * 0.18; }
             }
+            }
         }
 
         // dodge burst: fixed impulse overrides steering for 9 ticks
@@ -383,9 +560,15 @@ public final class Player extends Entity {
         }
 
         // integrate with collision (step assist only on ground, never while sneaking off edges)
-        Physics.MoveResult r = Physics.move(world, aabb(), vx, vy, vz, world.smooth, onGround && !sneak && !flying && stepAssist);
+        double feetBefore = y;
+        boolean jumped = jumpBuffer > 0 && (onGround || coyote > 0) && !flying;
+        Physics.MoveResult r = Physics.move(world, aabb(), vx, vy, vz, false, onGround && !sneak && !flying && stepAssist);
         double dx = r.x - x, dz = r.z - z;
         x = r.x; y = r.y; z = r.z;
+        // ---- Wave 3: smooth camera over step-assist lifts ----
+        double lift = y - feetBefore;
+        if (r.stepped && lift > 0.01 && lift <= 0.5)
+            eyeOffsetY -= (float) lift;   // camera stays at the old eye height, decays up
         diagBoxes = r.boxesChecked;
         if (r.hitX) vx = 0;
         if (r.hitZ) vz = 0;
@@ -395,6 +578,18 @@ public final class Player extends Entity {
         }
         boolean wasGround = onGround;
         onGround = r.onGround;
+        // ---- Wave 3: downhill ground-snap - walking off a 1/8..3/8 ledge does
+        // not launch a fall: probe up to 0.375 m down and re-stick if it lands.
+        if (wasGround && !onGround && !jumped && !flying && vy <= 0 && !inWater()) {
+            Physics.MoveResult dn = Physics.move(world, aabb(), 0, -0.375, 0, false, false);
+            if (dn.onGround && feetBefore - dn.y <= 0.375) {
+                double drop = y - dn.y;
+                y = dn.y;
+                onGround = true;
+                vy = Math.min(vy, 0);
+                eyeOffsetY += (float) drop;   // camera stays high, decays down
+            }
+        }
         if (vy < -0.05) fallVy = vy;
         if (!wasGround && onGround) coyote = COYOTE;
         // fall damage: vy at landing tells how far we fell (v^2 = 2*g*h)

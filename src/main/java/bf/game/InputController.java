@@ -55,6 +55,8 @@ public final class InputController {
     private final Renderer renderer;
     private final ChunkManager manager;
     private final Hud hud;
+    /** PART 1: the live perf logger, injected by Main for F9 dumps. */
+    public static volatile bf.debug.PerfLogger perfDump;
     private final Inventory inv;
     private final Console console;
     private final MobManager mobs;
@@ -82,6 +84,8 @@ public final class InputController {
     private int tpDone = 0;
     private boolean jumpKeyPrev;
     private int jumpLatch;
+    /** PHASE 10: armed ALT press time (-1 = not armed) for the pointer toggle. */
+    private double altPressAt = -1;
 
     public InputController(long window, GameState state, World world, Renderer renderer,
                            ChunkManager manager, Hud hud, Inventory inv, Console console,
@@ -140,6 +144,30 @@ public final class InputController {
             else if (inv.open) inv.type(cp);
         });
         glfwSetKeyCallback(window, (win, key, sc, action, mods) -> {
+            // ---- PHASE 10: ALT = the always-working mouse-pointer toggle ----
+            // TAP ALT while captured  -> frees the pointer (visible cursor).
+            // TAP ALT while freed     -> recaptures it.
+            // HOLD ALT (sprint-alt)   -> never flickers the pointer: the release
+            // edge only fires the toggle when the press->release was a short tap.
+            // Handled BEFORE the repeat/press filter so the RELEASE edge is seen.
+            if (key == GLFW_KEY_LEFT_ALT || key == GLFW_KEY_RIGHT_ALT) {
+                boolean uiOpen = console.open || menu.open || inv.open
+                        || (player != null && player.deathTick >= 0);
+                if (action == GLFW_PRESS) {
+                    if (!grabbed && !uiOpen) { grab(true); altPressAt = -1; return; }   // recapture
+                    if (altPressAt < 0) altPressAt = glfwGetTime();                     // arm the tap
+                } else if (action == GLFW_RELEASE) {
+                    if (altPressAt >= 0 && !uiOpen) {
+                        double heldMs = (glfwGetTime() - altPressAt) * 1000.0;
+                        altPressAt = -1;
+                        if (grabbed && heldMs < 300.0) {
+                            grab(false);
+                            state.toast("Mouse pointer freed - press ALT or click to recapture");
+                        }
+                    } else altPressAt = -1;
+                }
+                return;
+            }
             if (action == GLFW_REPEAT && key != GLFW_KEY_BACKSPACE) return;
             if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
             if (console.open) {
@@ -150,14 +178,15 @@ public final class InputController {
                     grab(true);
                 }
                 else if (key == GLFW_KEY_BACKSPACE) console.type(8);
-                else if (key == GLFW_KEY_UP) console.histUp();
-                else if (key == GLFW_KEY_DOWN) console.histDown();
+                else if (key == GLFW_KEY_TAB) console.tab();   // PHASE 4: Brigadier completion
+                else if (key == GLFW_KEY_UP) console.up();     // suggestion list first, then history
+                else if (key == GLFW_KEY_DOWN) console.down();
                 return;
             }
             if (menu.open) {
-                if (key == GLFW_KEY_ESCAPE) { menu.close(); }
+                if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { menu.close(); }
                 else {
-                    // Phase 9: the REBIND page captures the next physical key
+                    // Phase 9 / PHASE 2: the REBIND page captures the next physical key
                     if (menu.rebindAction != null) {
                         if (key != GLFW_KEY_ESCAPE) {
                             String act = menu.rebindAction;
@@ -172,52 +201,94 @@ public final class InputController {
                 return;
             }
             // inventory owns the keyboard while open: typing T or / in the search
-            // field must NOT pop the console open on top of it
+            // field must NOT pop the console open on top of it, and typing
+            // letters must NOT close it (PHASE 10: while a search field holds
+            // text, every key routes into the field - ESC still closes, and the
+            // INVENTORY key only closes when the search is empty)
             if (inv.open) {
-                if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_E || key == GLFW_KEY_I) { inv.toggle(player); grab(true); }
+                boolean textMode = inv.searchActive();
+                if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { inv.toggle(player); grab(true); }
+                else if (Keybinds.is(Keybinds.InputAction.INVENTORY, key) && !textMode) { inv.toggle(player); grab(true); }
                 else if (key == GLFW_KEY_BACKSPACE) inv.type(8);
-                else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) inv.hoverKey(key - GLFW_KEY_1 + 1, state);   // Phase 9 hover swap
+                else if (!textMode && key >= GLFW_KEY_1 && key <= GLFW_KEY_9) inv.hoverKey(key - GLFW_KEY_1 + 1, state);   // Phase 9 hover swap
                 return;
             }
-            if (key == GLFW_KEY_T || key == GLFW_KEY_SLASH) {
+            // ---- GROUP 6.5: the Arc Calibration Lathe overlay owns the keyboard ----
+            if (state.latheOpen) {
+                handleLatheKey(key, mods);
+                return;
+            }
+            // PHASE 2: every gameplay key routes through the KeybindManager
+            // (logical InputAction -> GLFW code; zero hardcoded gameplay keys).
+            if (Keybinds.is(Keybinds.InputAction.CONSOLE, key) || key == GLFW_KEY_SLASH) {
                 state.uiOpenedAt = glfwGetTime();          // drop this keypress's character
                 console.open = true;
                 if (key == GLFW_KEY_SLASH) console.type('/');   // MC-style / prefill
                 grab(false);
                 return;
             }
-            if (key == GLFW_KEY_ESCAPE) { menu.toggle(); grab(false); return; }
-            if (key == GLFW_KEY_E || key == GLFW_KEY_I) {
+            if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { menu.toggle(); grab(false); return; }
+            if (Keybinds.is(Keybinds.InputAction.INVENTORY, key)) {
                 inv.toggle(player);
                 grab(!inv.open);
                 if (inv.open) state.uiOpenedAt = glfwGetTime();
                 return;
             }
-            if (key == GLFW_KEY_Q) { buffer.press(InputBuffer.Action.DODGE); }   // consumed in frameUpdate
-            if (key == GLFW_KEY_L) {
+            if (Keybinds.is(Keybinds.InputAction.DODGE, key)) { buffer.press(InputBuffer.Action.DODGE); }   // consumed in frameUpdate
+            // PHASE 10: BLOCK tap = the parry window (buffered); HEAL = the
+            // 1 s field-heal channel (3 charges, damage cancels)
+            if (Keybinds.is(Keybinds.InputAction.BLOCK, key)) buffer.press(InputBuffer.Action.BLOCK);
+            if (Keybinds.is(Keybinds.InputAction.HEAL, key)) {
+                if (player.healCharges <= 0) state.toast("NO HEAL CHARGES - refill at a powered tether stake");
+                else if (player.health >= Player.MAX_HEALTH) state.toast("Already at full integrity");
+                else if (player.healChannelTicks > 0) { /* channeling */ }
+                else if (player.canAct()) {
+                    player.healChannelTicks = 20;
+                    state.toast("Field healing - HOLD POSITION");
+                }
+            }
+            if (Keybinds.is(Keybinds.InputAction.LANTERN, key)) {
                 // Phase 8: toggle the player lantern (off-hand warm light)
                 player.lanternOn = !player.lanternOn;
                 state.toast(player.lanternOn ? "Lantern lit" : "Lantern shuttered");
             }
-            if (key == GLFW_KEY_F3) state.debug = !state.debug;
-            else if (key == GLFW_KEY_F4) {
+            if (Keybinds.is(Keybinds.InputAction.DEBUG_OVERLAY, key)) state.debug = !state.debug;
+            // PART 1: F4 cycles the profiler graphs (frame-time rides F3's
+            // overlay; GPU / SYSTEM / ALL are the F4 pages). The old debug
+            // channel view moved to F10 (terrain mode was removed in Wave 2).
+            else if (Keybinds.is(Keybinds.InputAction.PROFILER, key)) {
+                hud.profiler.page = (hud.profiler.page + 1) % 4;
+                state.toast("Profiler: " + bf.gfx.ProfilerOverlay.PAGE_NAMES[hud.profiler.page]);
+            }
+            else if (Keybinds.is(Keybinds.InputAction.PERF_DUMP, key)) {
+                if (perfDump != null) state.toast(perfDump.dump());
+                else state.toast("Perf dump: logger not running");
+            }
+            else if (Keybinds.is(Keybinds.InputAction.DEBUG_VIEW, key)) {
                 renderer.debugChannel = (renderer.debugChannel + 1) % 8;
                 String[] n = {"full lighting", "albedo", "normals", "sky-light", "block-light", "AO", "UV", "atlas layer"};
                 state.toast("Debug view: " + n[renderer.debugChannel]);
             }
-            else if (key == GLFW_KEY_F5) {
+            else if (Keybinds.is(Keybinds.InputAction.CULL, key)) {
                 renderer.cullEnabled = !renderer.cullEnabled;
                 state.toast("Backface cull " + (renderer.cullEnabled ? "ON" : "OFF"));
             }
+            else if (Keybinds.is(Keybinds.InputAction.HIDE_HUD, key)) state.hudOn = !state.hudOn;
             else if (key == GLFW_KEY_H) { hud.showControls = !hud.showControls; }   // Phase 9: C is now SNEAK
-            else if (key == GLFW_KEY_F8) { player.traceOn = !player.traceOn; player.traceTicks = 0;
+            else if (key == GLFW_KEY_J) {   // G4.4: collapse/expand the quest tracker
+                hud.trackerCollapsed = !hud.trackerCollapsed;
+                state.toast(hud.trackerCollapsed ? "Quest tracker collapsed (J expands)" : "Quest tracker expanded");
+            }
+            else if (Keybinds.is(Keybinds.InputAction.TRACE, key)) { player.traceOn = !player.traceOn; player.traceTicks = 0;
                 System.out.println("=== PHYSICS TRACE " + (player.traceOn ? "ON" : "OFF") + " ==="); }
-            else if (key == GLFW_KEY_F1) state.hudOn = !state.hudOn;
-            else if (key == GLFW_KEY_F2) screenshot();
-            else if (key == GLFW_KEY_F11) toggleFullscreen();
-            else if (key == GLFW_KEY_X) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // Phase 9: G freed for shapes
-            // ---- Phase 9: shape chisel workflow (R rotate / G cycle form) ----
-            else if (key == GLFW_KEY_R) {
+            else if (Keybinds.is(Keybinds.InputAction.SCREENSHOT, key)) screenshot();
+            else if (Keybinds.is(Keybinds.InputAction.FULLSCREEN, key)) toggleFullscreen();
+            else if (Keybinds.is(Keybinds.InputAction.STEP_ASSIST, key)) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // Phase 9: G freed for shapes
+            // ---- Phase 9 / G3.1: shape chisel workflow (R rotate / V or G cycle form) ----
+            // EXPLICIT switching only: the form changes when the player presses
+            // V/G and ONLY then - placement never mutates the selection (the
+            // G3.2 regression tests pin the state across N placements).
+            else if (Keybinds.is(Keybinds.InputAction.ROTATE, key)) {
                 // with a template selected, R rotates the GHOST instead
                 bf.world.TemplateManager tm = bf.world.TemplateManager.get();
                 if (tm.selected != null) {
@@ -229,28 +300,33 @@ public final class InputController {
                         state.toast("Shape rotated (orient " + state.heldShapeOrient + ")");
                 }
             }
-            else if (key == GLFW_KEY_G) {
+            else if (Keybinds.is(Keybinds.InputAction.SHAPE, key)
+                    || Keybinds.is(Keybinds.InputAction.SHAPE_ALT, key)) {
                 int heldId = state.inventory.heldId(state.slot);
                 if (heldId > 0 && heldId < Blocks.COUNT && Blocks.solid(heldId)) {
                     state.heldShapeForm = (state.heldShapeForm + 1) % 13;
                     if (state.heldShapeForm == 0) state.heldShapeOrient = 0;
                     String[] fn = {"FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
                             "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
-                    state.toast("Form: " + fn[Math.max(0, state.heldShapeForm - 1)] + (state.heldShapeForm == 0 ? " (plain block)" : "  R=rotate"));
+                    state.toast("Form: " + fn[Math.max(0, state.heldShapeForm - 1)] + (state.heldShapeForm == 0 ? " (plain block)" : "  R=rotate")
+                            + (!Blocks.canShape(heldId) ? "  [MATERIAL LOCKED: CUBE ONLY]" : ""));
                 } else {
-                    state.toast("Hold a building block to chisel shapes");
+                    state.toast("Hold a building block to chisel shapes (V or G)");
                 }
             }
-            else if (key == GLFW_KEY_F6) {
+            else if (Keybinds.is(Keybinds.InputAction.REGISTRY_RELOAD, key)) {
                 try { BlockRegistry.reload(); state.toast("Registry reloaded: " + BlockRegistry.get().count() + " blocks (restart to re-bake textures)"); }
                 catch (Exception ex) { state.toast("Reload failed: " + ex.getMessage()); }
             }
-            else if (key == GLFW_KEY_F7) {
+            else if (Keybinds.is(Keybinds.InputAction.REGISTRY_SAVE, key)) {
                 try { state.toast("blocks.json saved -> " + BlockRegistry.get().save()); }
                 catch (Exception ex) { state.toast("Save failed: " + ex.getMessage()); }
             }
-            else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) state.slot = key - GLFW_KEY_1;
-            else if (key == GLFW_KEY_F) {
+            else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) {
+                state.slot = key - GLFW_KEY_1;
+                state.audio.play(world, "hotbar", player.x, player.y + 1.4, player.z, 0.8f);   // G1.5
+            }
+            else if (Keybinds.is(Keybinds.InputAction.FLY, key)) {
                 if (player.isCreative()) {
                     player.flying = !player.flying; player.vy = 0;
                     state.toast("Fly " + (player.flying ? "ON" : "OFF"));
@@ -258,22 +334,17 @@ public final class InputController {
                     state.toast("Flight is CREATIVE-only (press M to switch mode)");
                 }
             }
-            else if (key == GLFW_KEY_M) {
+            else if (Keybinds.is(Keybinds.InputAction.GAMEMODE, key)) {
                 player.setMode(player.isSurvival() ? Player.Mode.CREATIVE : Player.Mode.SURVIVAL);
                 if (player.isCreative()) state.toast("CREATIVE MODE - no hearts, flight (F), instant break");
                 else state.toast("SURVIVAL MODE - hearts, timed mining, no flight");
             }
-            else if (key == GLFW_KEY_F10) {
-                boolean sm = !renderer.smoothMode;
-                renderer.smoothMode = sm; world.smooth = sm;
-                for (bf.world.Chunk c : world.map.values()) c.markDirty();
-                state.toast("Terrain: " + (sm ? "SMOOTH" : "BLOCK"));
-            }
-            else if (key == GLFW_KEY_V) {
+            else if (Keybinds.is(Keybinds.InputAction.VISOR, key)) {
                 // Phase 4: visor lens cycles OFF -> CURRENT (electrical) ->
                 // STRUCTURAL STRESS -> OFF through the same UBO field
                 state.visorMode = (state.visorMode + 1) % 3;
                 renderer.visorLensMode = state.visorMode;
+                player.visorMode = state.visorMode;   // PHASE 10: rig drain mirrors the lens
                 state.toast("VISOR: " + switch (state.visorMode) {
                     case 1 -> "CURRENT";
                     case 2 -> "STRUCTURAL STRESS";
@@ -293,23 +364,51 @@ public final class InputController {
             if (state.rewinding) { state.rewindFrac = Math.clamp(state.rewindFrac + dx / 700.0, 0, 1); return; }
             float sens = SENS * renderer.rtx.sensMult;
             player.yaw += (float) dx * sens;
+                // PART 3: invert-Y (settings CONTROLS tab)
+                if (state.invertY) dy = -dy;
             player.pitch = Math.clamp(player.pitch + (float) dy * sens, -1.55f, 1.55f);
         });
         glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
             if (action != GLFW_PRESS) return;
             int w = framebufferW.getAsInt(), h = framebufferH.getAsInt();
-            if (menu.open) { menu.click(mouseX, mouseY, w, h); return; }
-            if (inv.open) { inv.click(mouseX, mouseY, w, h, (mods & GLFW_MOD_SHIFT) != 0,
-                    button == GLFW_MOUSE_BUTTON_RIGHT ? 2 : 0, state, player); return; }
+            if (menu.open) {
+                menu.click(mouseX, mouseY, w, h);
+                // G1.5: UI button click
+                state.audio.play(world, "ui", player.x, player.y + 1.4, player.z, 0.7f);
+                return;
+            }
+            if (inv.open) {
+                inv.click(mouseX, mouseY, w, h, (mods & GLFW_MOD_SHIFT) != 0,
+                        button == GLFW_MOUSE_BUTTON_RIGHT ? 2 : 0, state, player);
+                // G1.5: inventory slot click
+                state.audio.play(world, "inventory", player.x, player.y + 1.4, player.z, 0.8f);
+                return;
+            }
             if (!grabbed && button == GLFW_MOUSE_BUTTON_LEFT) { grab(true); return; }
             if (grabbed && button == GLFW_MOUSE_BUTTON_LEFT) buffer.press(InputBuffer.Action.ATTACK);
-            if (grabbed && button == GLFW_MOUSE_BUTTON_MIDDLE && hit != null)
+            if (grabbed && button == GLFW_MOUSE_BUTTON_MIDDLE && hit != null) {
                 state.inventory.setHotbar(state.slot, hit.id(), 64);
+                state.audio.play(world, "inventory", player.x, player.y + 1.4, player.z, 0.7f);   // G1.5
+            }
         });
         glfwSetScrollCallback(window, (win, xo, yo) -> {
-            if (menu.open) menu.codexScroll += (int) Math.signum(yo) * -1;   // Phase 9: codex/rebind scrolling
+            // PART 3: the settings panel scrolls its own viewport (scissor-clipped)
+            if (menu.open && menu.settingsPanelOpen()) menu.settingsScroll += (int) Math.signum(yo) * 6;
+            else if (menu.open) menu.scroll((int) Math.signum(yo));   // PHASE 2: guide/rebind flex viewports
             else if (inv.open) inv.scroll(yo);
-            else if (grabbed) state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
+            else if (grabbed) {
+                int prevSlot = state.slot;
+                state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
+                if (state.slot != prevSlot)   // G1.5: hotbar scroll switch
+                    state.audio.play(world, "hotbar", player.x, player.y + 1.4, player.z, 0.8f);
+            }
+        });
+        // ---- PHASE 10: focus loss ALWAYS frees the pointer. Alt-tab out of the
+        // game must leave the OS cursor usable; returning, click or ALT
+        // recaptures. Without this a captured cursor plus the stolen ESC made
+        // the pointer permanently unrecoverable.
+        glfwSetWindowFocusCallback(window, (win, focused) -> {
+            if (!focused && grabbed) grab(false);
         });
     }
 
@@ -336,9 +435,10 @@ public final class InputController {
 
         boolean active = grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
         if (active) {
-            // Phase 8: the keybind CONFIG LAYER drives every movement action
-            // (Linux-safe defaults: sprint also accepts LEFT_ALT so
-            // Ctrl+Space IME users never need to hold Ctrl at all)
+            // PHASE 2: the KeybindManager drives every movement action
+            // (FORWARD/BACK/LEFT/RIGHT are logical actions now - WASD are just
+            // the defaults; Linux-safe sprint also accepts LEFT_ALT so
+            // Ctrl+Space IME users never need Ctrl at all)
             boolean jumpKey = Keybinds.jumpHeld(window);
             if (jumpKey && !jumpKeyPrev) buffer.press(InputBuffer.Action.JUMP);
             jumpKeyPrev = jumpKey;
@@ -348,10 +448,10 @@ public final class InputController {
             // cut the jump short
             if (jumpKey) jumpLatch = 4;
             if (jumpLatch > 0) jumpLatch--;
-            player.forward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
-            player.back = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
-            player.left = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
-            player.right = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
+            player.forward = Keybinds.held(window, Keybinds.InputAction.FORWARD);
+            player.back = Keybinds.held(window, Keybinds.InputAction.BACK);
+            player.left = Keybinds.held(window, Keybinds.InputAction.LEFT);
+            player.right = Keybinds.held(window, Keybinds.InputAction.RIGHT);
             player.jump = jumpKey || jumpLatch > 0;
             player.sneak = Keybinds.sneakHeld(window);
             player.sprint = Keybinds.sprintHeld(window) && !player.sprintBlocked();
@@ -389,6 +489,10 @@ public final class InputController {
         if (state.breakCd > 0) state.breakCd--;
         if (state.placeCd > 0) state.placeCd--;
 
+        // GROUP 6: while the Arc Calibration Lathe overlay is open it owns
+        // input - no mining/placing behind the schematic.
+        if (state.latheOpen) { player.cancelMining(); return; }
+
         if (!active) { player.cancelMining(); return; }
 
         double ex0 = player.x, ey0 = player.y + player.eyeH(), ez0 = player.z;
@@ -398,6 +502,8 @@ public final class InputController {
         boolean lmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         boolean rmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         boolean rmbEdge = rmb && !state.rmbHeld;
+        boolean lmbEdge = lmb && !state.lmbHeld;
+        state.lmbHeld = lmb;
         state.rmbHeld = rmb;
 
         // Phase 2B: unified held-item id from the 36-slot inventory (0 = empty hand)
@@ -405,16 +511,41 @@ public final class InputController {
         ItemStack heldStack = state.inventory.held(state.slot);
         boolean survival = player.isSurvival();
 
+        // ---- PHASE 10: THE KIT - parry window + block hold ----
+        // BLOCK tap = parry (150 ms deflect window); BLOCK hold = the panic
+        // button (30% cut + stamina bleed, guard break at 0 - resolved in
+        // Player.damage). Parry presses ride the 150 ms input buffer.
+        player.blocking = Keybinds.held(window, Keybinds.InputAction.BLOCK) && player.canAct();
+        if (buffer.consume(InputBuffer.Action.BLOCK) && player.canAct()) {
+            player.parryTicks = 3;   // the canon 150 ms window
+            if (survival) player.stamina = Math.max(0, player.stamina - 5f);
+        }
+
+        // heavy-charge bookkeeping: hold LMB >= 400 ms (20 ticks), cap 1.2 s
+        if (lmb) {
+            if (state.lmbHeldTicks < 40) state.lmbHeldTicks++;
+        } else if (state.lmbHeldTicks >= 20) {
+            heavyAttack(ex0, ey0, ez0, fx0, fy0, fz0, heldId, heldStack, survival);
+            state.lmbHeldTicks = 0;
+        } else {
+            state.lmbHeldTicks = 0;
+        }
+
         // ---- combat: mobs have priority over block mining ----
-        Mob target = mobs.raycast(ex0, ey0, ez0, fx0, fy0, fz0, 3.4);
-        boolean attackIntent = lmb || buffer.pending(InputBuffer.Action.ATTACK);
+        double[] hitT = new double[1];
+        Mob target = mobs.raycast(ex0, ey0, ez0, fx0, fy0, fz0, 3.4, hitT);
+        // PHASE 10: a light attack fires on the PRESS EDGE only - holding LMB
+        // now CHARGES the heavy instead of machine-gunning lights (one timing
+        // verb: tap = light string, hold = heavy).
+        boolean attackIntent = (lmb && lmbEdge) || buffer.pending(InputBuffer.Action.ATTACK);
         if (attackIntent && target != null) {
             buffer.consume(InputBuffer.Action.ATTACK);
             player.startSwing();
             player.cancelMining();
             if (state.breakCd == 0) {
-                // crits: falling strike or sprint strike; RIPOSTE: bonus vs staggered mobs
-                boolean crit = player.vy < -0.25 || player.sprinting();
+                // crits: falling strike or sprint strike; RIPOSTE: the poise-
+                // broken execution window (canon: light x3, kills non-elites)
+                boolean guaranteedCrit = player.vy < -0.25 || player.sprinting();
                 boolean riposte = target.staggered();
                 // Phase 3 ARCHITECTURE LOCK #1: melee stats are FULLY data-driven from
                 // items.json (attackDamage / poiseDamage / staminaCost / reach).
@@ -424,12 +555,61 @@ public final class InputController {
                 float base = w != null ? w.damage
                         : 2.0f + 0.25f * player.level
                           + (heldId >= Tools.BASE ? Tools.attackBonus(heldId) * 0.5f : 0f);
-                double dmg = base * (crit ? 1.75 : 1.0) * (riposte ? 1.5 : 1.0);
+                // PHASE 10: the 3-hit light string - hit 3 deals x1.2
+                state.comboHits = state.comboTicks > 0 ? state.comboHits + 1 : 1;
+                state.comboTicks = 24;
+                boolean stringFinisher = state.comboHits >= 3;
+                if (stringFinisher) state.comboHits = 0;
+                // ---- Sprint 2A: KILN WARDEN weakpoint drum - a strike landing
+                // within 0.65 m of the live weakpoint_drum socket position applies
+                // 2.5x poise AND HP damage (canon multiplier). GROUP 6: resolved
+                // BEFORE the damage math so the crit roll can layer the +35%
+                // weakpoint crit-rate bonus. ----
+                String weakHit = null;
+                float weakMult = 1f;
+                if (target instanceof bf.entity.KilnWarden kw) {
+                    double hx = ex0 + fx0 * hitT[0], hy = ey0 + fy0 * hitT[0], hz = ez0 + fz0 * hitT[0];
+                    float mult = kw.weakpointMultiplier(renderer.designBridge, hx, hy, hz);
+                    if (mult > 1f) {
+                        weakMult = mult;
+                        weakHit = "WEAKPOINT STRUCK";
+                    }
+                }
+                // ---- GROUP 6.4: the TIERED CRIT ROLL. Layered rate = weapon base
+                // (5%) + substats + guaranteed (sprint/fall -> 1.0) + riposte
+                // (1.0) + weakpoint (+35%); rate > 1.0 rolls an OVER-CRIT at
+                // 1 + 1.75*C_d. The legacy floor keeps sprint/fall strikes at the
+                // canon 1.75x for zero-substat weapons. ----
+                float critRate = Crit.critRate(w, heldStack);
+                float critDmg = Crit.critDmg(w, heldStack);
+                if (guaranteedCrit) critRate = Math.max(critRate, 1f);
+                if (riposte) critRate = 1f;
+                if (weakMult > 1f) critRate += Crit.WEAKPOINT_BONUS;
+                Crit.Result critRes = Crit.roll(critRate, critDmg,
+                        guaranteedCrit ? Crit.LEGACY_CRIT_FLOOR : 0f, state.rng);
+                double dmg = base * critRes.multiplier
+                        * (riposte ? 3.0 : 1.0)
+                        * (stringFinisher ? 1.2 : 1.0)
+                        * weakMult;
                 float poise = w != null ? w.poiseDamage : (float) dmg * 1.2f;
+                if (weakMult > 1f) poise *= weakMult;
                 // ---- melee: register the diegetic damage readout BEFORE hurt ----
                 state.damageNumbers.add(target.x, target.y + 1.1, target.z,
-                        (float) dmg, crit);
+                        (float) dmg, critRes.crit());
                 target.hurt(dmg, player.x, player.z, poise);
+                // G1.5 / GROUP 6.4: tiered melee hit SFX (hit / crit ping / overcrit arc)
+                state.audio.play(world, critRes.over() ? "overcrit" : critRes.crit() ? "crit" : "hit",
+                        target.x, target.y + 1.0, target.z, 1.0f);
+                // ---- PHASE 10: the elemental layer - capacitors convert 30%
+                // of the hit (0.5 rig charge); relics layer Arc / Lumen on top
+                Combat.Element elem = resolveElement();
+                if (elem != null && survival) {
+                    player.rig = Math.max(0, player.rig - Combat.RIG_COST_PER_ELEMENTAL_HIT);
+                    double bonus = Combat.applyElementalHit(world, mobs, target, elem,
+                            dmg * 0.3, poise * 0.3, (long) glfwGetTime() * 20);
+                    if (bonus > 0) state.damageNumbers.add(target.x, target.y + 1.4, target.z, (float) bonus, true);
+                }
+                if (weakHit != null) state.toast(weakHit + "  2.5x DAMAGE");
                 if (survival) {
                     player.onMeleeSwing(w != null ? w.staminaCost : 9f);
                     if (heldStack.maxDurability > 0 && heldStack.damageItem(1)) {
@@ -438,10 +618,19 @@ public final class InputController {
                     }
                 }
                 renderer.particles.burst(world, (int) Math.floor(target.x),
-                        (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, crit ? 16 : 8);
-                state.breakCd = crit ? 5 : 8;
-                if (riposte) state.toast("RIPOSTE!");
-                else if (crit) state.toast("CRITICAL!");
+                        (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, critRes.crit() ? 16 : 8);
+                state.breakCd = critRes.crit() ? 5 : 8;
+                // PHASE 10: hitstop - light 35 ms, poise break 100 ms;
+                // GROUP 6.4: an OVER-CRIT adds a 70 ms camera kick
+                state.hitstopTicks = (riposte || target.staggered()) ? 5
+                        : critRes.over() ? 4 : critRes.crit() ? 3 : 2;
+                if (riposte) {
+                    // canon: a poise-broken non-elite DIES to the riposte
+                    if (!target.boss && !target.dead) { target.health = 0; target.dead = true; target.alive = false; }
+                    state.toast("RIPOSTE!");
+                }
+                else if (critRes.over()) state.toast("ARC-SURGE OVER-CRIT!");
+                else if (critRes.crit()) state.toast("CRITICAL!");
                 if (target.dead) {
                     player.grantXp(target.xpReward);
                     quests.kills++;
@@ -464,14 +653,7 @@ public final class InputController {
         } else if (lmb) {
             int tx = 0, ty = 0, tz = 0, tid = 0;
             boolean have = false;
-            if (world.smooth) {
-                int[] r = world.raycastSmooth(ex0, ey0, ez0, fx0, fy0, fz0, 6.0);
-                if (r != null) {
-                    tx = r[0]; ty = r[1]; tz = r[2]; tid = world.getBlock(tx, ty, tz);
-                    if (tid <= 0) tid = Blocks.STONE;
-                    have = true;
-                }
-            } else if (hit != null) {
+            if (hit != null) {
                 tx = hit.x(); ty = hit.y(); tz = hit.z(); tid = hit.id();
                 have = true;
             }
@@ -482,6 +664,8 @@ public final class InputController {
                     journal.set(tx, ty, tz, Blocks.AIR);
                     quests.mined++;
                     state.breakCd = BREAK_REPEAT;
+                    // G1.5: block break crunch
+                    state.audio.play(world, "break", tx + 0.5, ty + 0.5, tz + 0.5, 1.0f);
                     // Phase 2B: survival drops a physical item + consumes tool durability
                     if (survival) {
                         if (entities != null)
@@ -503,6 +687,50 @@ public final class InputController {
         if (rmb) {
             int px = 0, py = 0, pz = 0;
             boolean have = false;
+            // ---- PHASE 4.2: DEBUG SPAWN EGGS - right-click uses the held egg
+            //      (mob/boss eggs spawn facing the player; structure eggs arm
+            //      the live ghost preview with R rotation + RMB stamp + /undo) ----
+            if (rmbEdge && hit != null) {
+                int eggHeldId = state.inventory.heldId(state.slot);
+                EggRegistry.Egg egg = EggRegistry.eggFor(eggHeldId);
+                if (egg != null) {
+                    double ex = hit.x() + hit.nx() + 0.5, ey = hit.y() + hit.ny(), ez = hit.z() + hit.nz() + 0.5;
+                    switch (egg.kind) {
+                        case MOB -> {
+                            Mob m = mobs.spawnMobById(egg.target, world, ex, ey, ez);
+                            if (m != null) {
+                                m.yaw = (float) Math.atan2(player.x - ex, -(player.z - ez));
+                                m.pyaw = m.yaw;
+                                state.toast(m.kind + " EGG HATCHED");
+                            }
+                        }
+                        case BOSS -> {
+                            Mob b = mobs.spawnBossById(egg.target, world, ex, ey, ez);
+                            if (b != null) {
+                                b.yaw = (float) Math.atan2(player.x - ex, -(player.z - ez));
+                                b.pyaw = b.yaw;
+                                state.bossRisen = true;
+                                state.toast(egg.target.toUpperCase() + " EGG HATCHED");
+                            }
+                        }
+                        case STRUCTURE -> {
+                            bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+                            var t = tm.templateByKey(egg.target);
+                            if (t == null) t = bf.world.TemplateManager.fromLandmark(world, egg.target);
+                            if (t != null) {
+                                tm.selected = t;
+                                tm.ghostRot = 0;
+                                state.toast(t.key.toUpperCase() + " BLUEPRINT ARMED - R ROTATES, RMB STAMPS, /UNDO");
+                            } else {
+                                state.toast("BLUEPRINT LOAD FAILED: " + egg.target);
+                            }
+                        }
+                    }
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                    return;
+                }
+            }
             // ---- Phase 9: CREATIVE template ghost-stamp (with a template
             //      selected, RMB stamps it at the aimed block, R rotates) ----
             if (rmbEdge) {
@@ -518,20 +746,70 @@ public final class InputController {
             // Phase 4: machine interaction target = the machine block ITSELF
             int mx = Integer.MIN_VALUE, my = 0, mz = 0;
             boolean mHave = false;
-            if (world.smooth) {
-                int[] r = world.raycastSmooth(ex0, ey0, ez0, fx0, fy0, fz0, 6.0);
-                if (r != null) {
-                    px = r[3]; py = r[4]; pz = r[5]; have = true;
-                    mx = r[0]; my = r[1]; mz = r[2]; mHave = true;
-                }
-            } else if (hit != null) {
+            if (hit != null) {
                 px = hit.x() + hit.nx(); py = hit.y() + hit.ny(); pz = hit.z() + hit.nz();
                 have = true;
                 mx = hit.x(); my = hit.y(); mz = hit.z(); mHave = true;
             }
             // ---- Phase 4: machines have priority over placement ----
-            if (mHave && world.electrical.isGridBlock(world.getBlock(mx, my, mz))) {
-                if (rmbEdge) {
+            if (mHave && world.getBlock(mx, my, mz) == Blocks.ORBITAL_LOOT_POD && rmbEdge) {
+                // ---- Sprint 2A: OPENING an orbital loot pod grants loot and
+                // records poi.loot.<id> = true in the WorldStateLedger (one
+                // grant per pod - re-opens say EMPTY). ----
+                openLootPod(mx, my, mz);
+                player.startSwing();
+                state.placeCd = PLACE_REPEAT;
+            } else if (mHave && rmbEdge && world.getBlock(mx, my, mz) == Blocks.WATERWHEEL_GENERATOR) {
+                // ---- Stage C3: REPAIRING a Great Sluice Dam turbine -
+                // right-clicking one of the dam's 3 macro turbines flips
+                // poi.turbine.<n> and increments poi.turbines_repaired (the
+                // CampaignStateMachine milestone 2 trigger). ----
+                repairMacroTurbine(mx, my, mz);
+            } else if (mHave && rmbEdge && heldIsChisel() && canChiselTarget(mx, my, mz)) {
+                // ---- GROUP 6.3: the Reshape Chisel reshapes a PLACED block in
+                // place: each use cycles its Core-12 form and wears the chisel
+                // 1 durability (survival). Creative never wears it. ----
+                cyclePlacedShape(mx, my, mz);
+            } else if (mHave && world.electrical.isGridBlock(world.getBlock(mx, my, mz))) {
+                if (rmbEdge && (world.getBlock(mx, my, mz) == Blocks.OSCILLOSCOPE_FIELD_CONSOLE
+                        || world.getBlock(mx, my, mz) == Blocks.RELAY_PYLON)
+                        && world.electrical.isCellEnergized(mx, my, mz)) {
+                    // ---- PHASE 10: RELAY CONSOLE LOG READER - a powered
+                    // console plays the next unheard black-box log (one per
+                    // console, ascending stratum order). Every log is a
+                    // reward for engineering: a dark console plays nothing.
+                    RelayLogs.LogEntry log = RelayLogs.nextFor(state.ledger);
+                    if (log != null) {
+                        RelayLogs.play(log, state.ledger);
+                        state.toast("RELAY CONSOLE: " + log.logId() + " ARCHIVED");
+                    }
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                    return;
+                }
+                if (rmbEdge && world.getBlock(mx, my, mz) == Blocks.CAMP_TRANSFORMER_BOX) {
+                    // Sprint 3A: right-clicking the transformer box is the in-world
+                    // manual breaker reset (solenoid clack + re-solve)
+                    boolean was = world.electrical.breakerTripped;
+                    world.electrical.resetBreaker();
+                    state.audio.play(world, "breaker_reset", mx + 0.5, my + 1.0, mz + 0.5, was ? 1.2f : 0.5f);
+                    state.toast(was ? "TRANSFORMER BREAKER RESET - GRID RE-SOLVING"
+                            : "TRANSFORMER NOMINAL - " + world.electrical.telemetry());
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                } else if (rmbEdge && world.getBlock(mx, my, mz) == Blocks.ARC_CALIBRATION_LATHE) {
+                    // ---- GROUP 6.5: the ARC CALIBRATION LATHE. Right-clicking
+                    // the placed machine opens the calibration overlay (E=enhance,
+                    // R=reforge, K/V=keep/revert, P=pin, O=overclock surge). ----
+                    state.latheOpen = true;
+                    state.latheX = mx; state.latheY = my; state.latheZ = mz;
+                    state.latheBefore = null;
+                    state.latheSurge = false;
+                    state.toast("ARC CALIBRATION LATHE - " + world.electrical.telemetry());
+                    state.audio.play(world, "ui", mx + 0.5, my + 1.0, mz + 0.5, 0.7f);
+                    player.startSwing();
+                    state.placeCd = PLACE_REPEAT;
+                } else if (rmbEdge) {
                     if (heldId > 0 && heldStack != null && !heldStack.isEmpty()
                             && world.electrical.tryInsert(mx, my, mz, heldId, heldStack.count)) {
                         player.startSwing();
@@ -582,6 +860,26 @@ public final class InputController {
                             player.startSwing();
                         }
                     }
+                } else if (rmbEdge && heldId > 0 && ItemRegistry.capacitor(heldId) != null) {
+                    // PHASE 10: EQUIP the held capacitor (30% of damage becomes
+                    // its element; swapping unequips the old one)
+                    player.capacitorId = heldId;
+                    ItemRegistry.Capacitor cap = ItemRegistry.capacitor(heldId);
+                    state.toast("CAPACITOR ARMED: " + cap.element + " (30% of damage, 0.5 rig per hit)");
+                    player.startSwing();
+                } else if (rmbEdge && heldId > 0 && ItemRegistry.relic(heldId) != null) {
+                    // PHASE 10: EQUIP the held boss relic (one slot, rule-breaker)
+                    String relicKey = ItemRegistry.relic(heldId);
+                    player.relicId = heldId;
+                    player.keystoneEquipped = "resonance_keystone".equals(relicKey);
+                    state.toast(switch (relicKey) {
+                        case "wardens_lamp" -> "WARDEN'S LAMP - charged heavy releases a Lumen flash";
+                        case "dynamo_core_relic" -> "DYNAMO CORE - parries charge your next 3 hits with Arc";
+                        case "abyssal_lens" -> "ABYSSAL LENS - parries deflect projectiles";
+                        case "resonance_keystone" -> "RESONANCE KEYSTONE - light attacks alternate Lumen / Thermal";
+                        default -> "RELIC EQUIPPED: " + relicKey;
+                    });
+                    player.startSwing();
                 } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.ARCHIVE) {
                     // Phase 8 archived_tablet fix: READ it (the most recently
                     // collected tablet's lore, else the default vignette) +
@@ -618,6 +916,18 @@ public final class InputController {
                 if (state.placeCd == 0 && (rmbEdge || newTarget)) {
                     int cur = world.getBlock(px, py, pz);
                     int id = heldId;
+                    // PART 1: the DUAL-STATE mirror panel - placing against a
+                    // WALL face plants the upright thin reflector (oriented to
+                    // the wall); a floor/ceiling face keeps the flush walkable
+                    // floor state. The upright is the rotatable reflector.
+                    int placeOrient = -1;
+                    if (id == Blocks.MIRROR_PANEL && hit != null && hit.ny() == 0) {
+                        id = Blocks.MIRROR_PANEL_UPRIGHT;
+                        placeOrient = Math.abs(hit.nx()) > 0 ? 1 : 3;   // panel plane parallel to the wall
+                    } else if (id == Blocks.MIRROR_PANEL_UPRIGHT) {
+                        // free placement (palette/creative): face the player
+                        placeOrient = (int) (Math.floorMod((int) Math.round(Math.toDegrees(player.yaw)) / 90, 4));
+                    }
                     if (id <= 0) {
                         // empty hand in survival: nothing to place
                     } else {
@@ -625,11 +935,36 @@ public final class InputController {
                         boolean support = placeSupportOk(px, py, pz, id);
                         if (Blocks.replaceable(cur) && cur != id && fits && support) {
                             journal.set(px, py, pz, id);
-                            // Phase 9: the shape-chisel selection rides the placement
-                            if (world != null && state.heldShapeForm != 0 && Blocks.solid(id))
-                                world.setShape(px, py, pz, state.heldShapeForm | (state.heldShapeOrient << 6));
+                            // GROUP 6.3: the shape rides placement ONLY when the
+                            // block's MATERIAL admits forms (shapeLayers) and a
+                            // Reshape Chisel is carried in survival. Otherwise a
+                            // plain cube lands + a muted FORM LOCKED warning - the
+                            // armed form selection is NEVER silently mutated.
+                            if (world != null && state.heldShapeForm != 0 && Blocks.solid(id)) {
+                                int chiselId = Tools.idOfKey("reshape_chisel");
+                                boolean materialOk = Blocks.canShape(id);
+                                boolean chiselOk = !survival || (chiselId > 0 && state.inventory.hasItem(chiselId));
+                                if (materialOk && chiselOk) {
+                                    world.setShape(px, py, pz, state.heldShapeForm | (state.heldShapeOrient << 6));
+                                    if (survival && chiselId > 0
+                                            && state.inventory.damageOne(chiselId, 1) >= 0)
+                                        state.toast("RESHAPE CHISEL SPENT");
+                                } else {
+                                    state.formLockWarn = materialOk
+                                            ? "SHAPING NEEDS A RESHAPE CHISEL - PLACED PLAIN CUBE"
+                                            : "FORM LOCKED: CUBE ONLY FOR " + Blocks.name(id).toUpperCase();
+                                    state.formLockWarnTicks = 160;
+                                }
+                            }
+                            // PART 1: the upright reflector always stores its
+                            // yaw quarter (the kit pass renders it rotated)
+                            if (world != null && id == Blocks.MIRROR_PANEL_UPRIGHT && placeOrient >= 0)
+                                world.setShape(px, py, pz, placeOrient << 6);
                             if (world.ghosts != null) world.ghosts.notePlayerPlaced(px, py, pz);
                             quests.placed++;
+                            postPlaceStrainPreview(px, py, pz);
+                            // G1.5: block placement knock
+                            state.audio.play(world, "place", px + 0.5, py + 0.5, pz + 0.5, 0.9f);
                             player.startSwing();
                             state.placeCd = PLACE_REPEAT;
                             state.lastPx = px; state.lastPy = py; state.lastPz = pz;
@@ -662,6 +997,169 @@ public final class InputController {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ PHASE 10: heavy attack + elements
+
+    /**
+     * The HEAVY ATTACK (hold LMB >= 400 ms, cap 1.2 s): 28-40 canon damage
+     * territory - x2.2 base damage, x3 poise, x1.75 crit synergy. The Breaker
+     * Maul's charged heavy that lands on a strained structural block (stress
+     * >= 0.75) forces the solver to re-validate it - the collapse the canon
+     * describes when you bring a ruin down on something.
+     */
+    private void heavyAttack(double ex, double ey, double ez, double fx, double fy, double fz,
+                             int heldId, ItemStack heldStack, boolean survival) {
+        if (state.breakCd > 0) return;
+        player.startSwing();
+        player.cancelMining();
+        double[] hitT = new double[1];
+        Mob target = mobs.raycast(ex, ey, ez, fx, fy, fz, 3.4, hitT);
+        ItemRegistry.Weapon w = ItemRegistry.weapon(heldId);
+        float base = w != null ? w.damage : 2.0f + 0.25f * player.level;
+        // charge 20..24 ticks scales 2.0x..2.6x (canon 28-40 on a 12-dmg light)
+        float charge = 2.0f + 0.15f * Math.min(4, state.lmbHeldTicks - 20);
+        double dmg = base * charge * (player.vy < -0.25 || player.sprinting() ? 1.35 : 1.0);
+        float poise = (w != null ? w.poiseDamage : (float) (dmg * 1.2)) * 3.0f;
+        Combat.Element elem = resolveElement();
+        if (target != null) {
+            state.damageNumbers.add(target.x, target.y + 1.1, target.z, (float) dmg, true);
+            target.hurt(dmg, player.x, player.z, poise);
+            if (elem != null && survival) {
+                player.rig = Math.max(0, player.rig - Combat.RIG_COST_PER_ELEMENTAL_HIT);
+                double bonus = Combat.applyElementalHit(world, mobs, target, elem, dmg * 0.3, poise * 0.3, 0);
+                if (bonus > 0) state.damageNumbers.add(target.x, target.y + 1.4, target.z, (float) bonus, true);
+            }
+            renderer.particles.burst(world, (int) Math.floor(target.x), (int) Math.floor(target.y + 1),
+                    (int) Math.floor(target.z), heldId, 24);
+            state.hitstopTicks = 3;   // 65 ms canon window
+            state.breakCd = 9;
+            // G1.5: heavy slam release
+            state.audio.play(world, "slam", target.x, target.y + 1.0, target.z, 1.3f);
+            state.audio.play(world, "swing_heavy", player.x, player.y + 1.4, player.z, 0.9f);
+            if (survival) player.onMeleeSwing(w != null ? w.staminaCost * 2f : 25f);
+            state.toast("HEAVY STRIKE");
+        } else if (hit != null) {
+            // structural strike: the Breaker Maul stresses what it hits
+            int bx = hit.x(), by = hit.y(), bz = hit.z();
+            boolean maul = w != null && "breaker_maul".equals(ItemRegistry.get().key(heldId));
+            float stress = world.structural.stressAt(bx, by, bz);
+            if (maul && stress >= bf.phys.StructuralSystem.STRAIN_THRESHOLD) {
+                world.structural.enqueue(bx, by, bz);
+                state.toast("THE STRUCTURE SHUDDERS UNDER THE MAUL");
+            }
+            renderer.particles.burst(world, bx, by, bz, hit.id(), 14);
+            state.hitstopTicks = 2;
+            state.breakCd = 9;
+            if (survival) player.onMeleeSwing(w != null ? w.staminaCost * 2f : 25f);
+        }
+        if (survival && heldStack.maxDurability > 0 && heldStack.damageItem(2)) {
+            state.inventory.clearSlot(state.slot);
+            state.toast(ItemRegistry.get().name(heldId) + " BROKE");
+        }
+        // PHASE 10: WARDEN'S LAMP - a charged heavy releases the canon Lumen
+        // flash: light 14 in 4 m for 2 s, stripping Gloomed armor outright
+        if ("wardens_lamp".equals(ItemRegistry.relic(player.relicId))) {
+            double cx = ex, cy = ey, cz = ez;
+            for (Mob other : mobs.mobsInRadius(cx, cy, cz, 4.0)) {
+                if (other.dead) continue;
+                if (other.gloomTagged) {
+                    other.armor = 0;
+                    other.armorStripped = true;
+                    other.hurt(4, cx, cz, 0);
+                }
+            }
+            state.hitstopTicks = Math.max(state.hitstopTicks, 3);
+            state.toast("WARDEN'S LAMP FLASHES - THE GLOOM PEELS OFF");
+        }
+    }
+
+    /**
+     * Resolves the element of the current swing, in priority order:
+     * Dynamo Core relic charges (parry-fueled Arc) > Resonance Keystone
+     * (alternating Lumen/Thermal) > the equipped capacitor (30% share).
+     * Returns null for a plain Kinetic swing.
+     */
+    private Combat.Element resolveElement() {
+        if (player.relicArcCharges > 0) {
+            player.relicArcCharges--;
+            return Combat.Element.ARC;
+        }
+        if (player.keystoneEquipped) {
+            player.keystoneAlt = !player.keystoneAlt;
+            return player.keystoneAlt ? Combat.Element.LUMEN : Combat.Element.THERMAL;
+        }
+        if (player.capacitorId > 0) {
+            ItemRegistry.Capacitor cap = ItemRegistry.capacitor(player.capacitorId);
+            if (cap != null) return cap.element;
+        }
+        return null;
+    }
+
+    /** Stage C3: repairs one of the Great Sluice Dam's 3 macro turbines (the
+     *  milestone-2 trigger: poi.turbines_repaired >= 3 reclaims the valley).
+     *  Only the dam's registered turbine cells respond; generic waterwheels
+     *  stay on the machine interaction path. */
+    private void repairMacroTurbine(int mx, int my, int mz) {
+        for (int i = 0; i < world.macroTurbines.size(); i++) {
+            int[] t = world.macroTurbines.get(i);
+            if (t[0] != mx || t[1] != my || t[2] != mz) continue;
+            String key = "poi.turbine." + i;
+            if (!state.ledger.getBool(key)) {
+                state.ledger.setBool(key, true);
+                int n = state.ledger.increment("poi.turbines_repaired");
+                state.toast("SLUICE TURBINE REPAIRED (" + n + "/3) - HYDRO GRID LIVE");
+                state.audio.play(world, "breaker_reset", mx + 0.5, my + 1.0, mz + 0.5, 1.0f);
+            } else {
+                state.toast("TURBINE ALREADY REPAIRED");
+            }
+            player.startSwing();
+            state.placeCd = PLACE_REPEAT;
+            return;
+        }
+    }
+
+    /** Sprint 2A: opens the orbital loot pod at (x,y,z) - grants loot once and
+     *  records {@code poi.loot.<packedPos> = true} in the WorldStateLedger;
+     *  already-opened pods report EMPTY (no double grants across sessions). */
+    private void openLootPod(int x, int y, int z) {
+        String key = bf.world.save.WorldStateLedger.PREFIX_POI_LOOT
+                + World.pack(x, y, z);
+        if (state.ledger.getBool(key)) {
+            state.toast("POD ALREADY SCAVENGED");
+            return;
+        }
+        state.ledger.setBool(key, true);
+        if (entities != null) {
+            entities.spawnDrop(x + 0.5, y + 1.0, z + 0.5,
+                    ItemRegistry.get().resolve("strata_core"), 1);
+            entities.spawnDrop(x + 0.5, y + 1.2, z + 0.5,
+                    ItemRegistry.get().resolve("copper_ore"), 4);
+            entities.spawnDrop(x + 0.5, y + 0.8, z + 0.5,
+                    ItemRegistry.get().resolve("coal"), 6);
+        }
+        renderer.particles.burst(world, x, y, z, Blocks.ORBITAL_LOOT_POD, 24);
+        state.audio.play(world, "collapse", x + 0.5, y + 0.5, z + 0.5, 0.7f);
+        state.toast("ORBITAL LOOT POD OPENED - SUPPLIES SECURED");
+    }
+
+    /**
+     * Sprint 3A: POST-PLACE STRAIN PREVIEW-LITE. Immediately after a player
+     * block placement, force-validate the local structural neighborhood and
+     * flash an amber visor/HUD warning toast when the new cell (or a neighbor
+     * it now loads) reads strain > 0.75.
+     */
+    private void postPlaceStrainPreview(int x, int y, int z) {
+        if (world.structural == null) return;
+        world.structural.forceValidate(x, y, z);
+        float worst = 0f;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++)
+                    worst = Math.max(worst, world.structural.stressAt(x + dx, y + dy, z + dz));
+        if (worst > 0.75f)
+            state.toast("VISOR WARNING: HIGH STRUCTURAL STRAIN ("
+                    + String.format("%.0f", worst * 100f) + "%) - EXPECT CREAKS");
     }
 
     /** Flora/torch placement rules: needs ground, water, or free placement per support type. */
@@ -708,4 +1206,139 @@ public final class InputController {
 
     /** --tp argument passed through from Main's arg parser (debug teleport). */
     public void setTeleportArg(String arg) { this.tpArg = arg; }
+
+    // ------------------------------------------------------------------ GROUP 6: shape eligibility + Reshape Chisel + Calibration Lathe
+
+    /** True when the currently held item is the Reshape Chisel. */
+    private boolean heldIsChisel() {
+        Tools.Def d = Tools.def(state.inventory.heldId(state.slot));
+        return d != null && d.kind == Tools.Kind.CHISEL;
+    }
+
+    /** A chisel target: a placed, solid, shape-eligible block (not air/machine). */
+    private boolean canChiselTarget(int x, int y, int z) {
+        int id = world.getBlock(x, y, z);
+        return id > 0 && Blocks.solid(id) && Blocks.canShape(id)
+                && !world.electrical.isGridBlock(id);
+    }
+
+    /** GROUP 6.3: cycle a PLACED block's Core-12 form with the chisel (1 wear). */
+    private void cyclePlacedShape(int x, int y, int z) {
+        int cur = world.shapeAt(x, y, z);
+        int form = cur & 0x3F, orient = (cur >> 6) & 0x3F;
+        int next = (form + 1) % 13;
+        world.setShape(x, y, z, next | (orient << 6));
+        String[] fn = {"FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
+                "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
+        state.toast("RESHAPED -> " + (next == 0 ? "FULL CUBE" : fn[next - 1]));
+        boolean survival = player.isSurvival();
+        int chiselId = Tools.idOfKey("reshape_chisel");
+        if (survival && chiselId > 0 && state.inventory.damageOne(chiselId, 1) >= 0)
+            state.toast("RESHAPE CHISEL SPENT");
+        state.audio.play(world, "place", x + 0.5, y + 0.5, z + 0.5, 0.7f);
+        player.startSwing();
+        state.placeCd = PLACE_REPEAT;
+    }
+
+    /** The lathe's live grid tier (real ElectricalSystem supply). */
+    private Enhancement.LatheTier latheTier() {
+        return Enhancement.tierFor(world.electrical.gridSupply());
+    }
+
+    /** The stack the lathe works on: the HELD tool/weapon. */
+    private ItemStack latheTarget() {
+        int heldId = state.inventory.heldId(state.slot);
+        if (heldId < Tools.BASE) return null;
+        ItemStack st = state.inventory.held(state.slot);
+        return (st == null || st.isEmpty()) ? null : st;
+    }
+
+    /** GROUP 6.5: the Arc Calibration Lathe overlay keyboard. */
+    private void handleLatheKey(int key, int mods) {
+        if (Keybinds.is(Keybinds.InputAction.PAUSE, key) || key == GLFW_KEY_ESCAPE || key == GLFW_KEY_X) {
+            closeLathe();
+            return;
+        }
+        ItemStack target = latheTarget();
+        Enhancement.LatheTier tier = latheTier();
+        boolean survival = player.isSurvival();
+
+        if (key == GLFW_KEY_E) {                                    // ENHANCE +1
+            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
+            String cat = Enhancement.catalystFor(target.enhLevel);
+            int catId = ItemRegistry.get().resolve(cat);
+            boolean have = !survival || state.inventory.hasItem(catId);
+            Enhancement.OpResult r = Enhancement.enhance(target, tier, have, state.rng);
+            if (r.ok) {
+                if (survival) state.inventory.consume(catId, 1);
+                state.audio.play(world, "enhance", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
+                state.toast("CALIBRATED +" + r.level + (target.enhLevel % 4 == 0 ? "  SUBSTAT SLOT UNLOCKED" : ""));
+            } else {
+                state.audio.play(world, "lathe_lock", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 0.8f);
+                state.toast(r.reason);
+            }
+        } else if (key == GLFW_KEY_R) {                             // REFORGE roll
+            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
+            if (state.latheBefore != null) { state.toast("COMMIT (K) OR REVERT (V) THIS ROLL FIRST"); return; }
+            if (Enhancement.slotsAt(target.enhLevel) == 0) { state.toast("SUBSTATS UNLOCK AT +4"); return; }
+            // the Overclock Surge raises the roll floor 0.70 -> 0.85 while armed
+            float floor = 0.70f;
+            if (state.latheSurge) {
+                boolean armed = world.electrical.requestSurge(240f * (float) Enhancement.SURGE_MULT);
+                if (!armed) {
+                    state.audio.play(world, "breaker_trip", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1.3f);
+                    state.toast("BREAKER TRIPPED - SURGE DEMAND EXCEEDS GRID SUPPLY");
+                    state.latheSurge = false;
+                    return;
+                }
+                floor = 0.85f;
+            }
+            state.latheBefore = Enhancement.reforge(target, tier, null, floor, state.rng);
+            state.audio.play(world, "reforge", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
+            state.toast("REFORGE ROLLED - KEEP (K) OR REVERT (V)  |  CALIBRATION CHARGE "
+                    + (target.pity) + "/10");
+        } else if (key == GLFW_KEY_K) {                             // KEEP NEW
+            if (state.latheBefore == null) { state.toast("NO PENDING ROLL TO KEEP"); return; }
+            state.latheBefore = null;
+            state.toast("KEPT NEW CALIBRATION");
+        } else if (key == GLFW_KEY_V) {                             // REVERT OLD
+            if (state.latheBefore == null) { state.toast("NO PENDING ROLL TO REVERT"); return; }
+            Enhancement.revert(latheTarget(), state.latheBefore);
+            state.latheBefore = null;
+            state.toast("REVERTED TO PRIOR CALIBRATION");
+        } else if (key == GLFW_KEY_P) {                             // MAGNETIC PIN
+            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
+            int cap = Enhancement.pinCap(tier);
+            if (cap == 0) { state.toast("MAGNETIC PINS NEED A 450 W GRID"); return; }
+            int slots = Math.min(Enhancement.slotsAt(target.enhLevel), 4);
+            if (slots == 0) { state.toast("SUBSTATS UNLOCK AT +4"); return; }
+            int toggled = -1;
+            for (int i = 0; i < Math.min(slots, cap); i++) {
+                if (!Enhancement.pinned(target, i)) { target.pins |= (1 << i); toggled = i; break; }
+            }
+            if (toggled < 0) {   // all allowed pins set: clear them
+                target.pins = 0;
+                state.toast("MAGNETIC PINS CLEARED");
+            } else {
+                state.toast("PIN LOCKED SUBSTAT SLOT " + (toggled + 1) + " (" + (cap - Integer.bitCount(target.pins)) + " LEFT)");
+            }
+        } else if (key == GLFW_KEY_O) {                             // OVERCLOCK SURGE
+            state.latheSurge = !state.latheSurge;
+            state.toast(state.latheSurge
+                    ? "OVERCLOCK SURGE ARMED (2.5x WATTAGE, MIN ROLL 85%)"
+                    : "OVERCLOCK SURGE OFF");
+        } else if (key == GLFW_KEY_B) {                             // BREAKER RESET
+            world.electrical.resetBreaker();
+            state.audio.play(world, "breaker_reset", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
+            state.toast(world.electrical.telemetry());
+        }
+    }
+
+    private void closeLathe() {
+        // a pending roll auto-KEEPS on close (zero destruction: never bricked)
+        state.latheBefore = null;
+        state.latheOpen = false;
+        state.latheSurge = false;
+        state.toast("LATHE CLOSED");
+    }
 }

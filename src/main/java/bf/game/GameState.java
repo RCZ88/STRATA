@@ -72,6 +72,12 @@ public final class GameState {
     //      default SILENT until lwjgl-openal joins the dependency set) ----
     public final bf.audio.AudioBus audio = new bf.audio.AudioBus();
 
+    // ---- Sprint 1: the WorldStateLedger - typed cross-session key/value state
+    //      (clearance tier, POI marks, boss defeats, unlocks) persisted
+    //      atomically inside SaveManager.saveAll (save schema v6). The live
+    //      defeat sets below are mirrored into it on save and rebuilt on load. ----
+    public final bf.world.save.WorldStateLedger ledger = new bf.world.save.WorldStateLedger();
+
     // ---- chronoshard rewind ----
     public boolean rewinding;
     public double rewindFrac = 1.0;
@@ -80,6 +86,12 @@ public final class GameState {
     // ---- interaction cooldowns / placement dedup ----
     public int breakCd, placeCd;
     public boolean rmbHeld;
+    // PHASE 10: heavy-attack charge tracking + the global hitstop counter
+    public boolean lmbHeld;
+    public int lmbHeldTicks;          // continuous LMB hold (>= 20 = heavy ready)
+    public int comboTicks;            // light-attack 3-hit string window
+    public int comboHits;             // hit 3 of the string deals x1.2
+    public int hitstopTicks;          // frames of combat freeze (35-100 ms windows)
     public int lastPx = Integer.MIN_VALUE, lastPy, lastPz;
 
     // ---- Phase 9: shape-chisel placement state (R rotate / G cycle form) ----
@@ -88,8 +100,26 @@ public final class GameState {
     /** 0..63 orientation bits for the held shape (yaw 0/90/180/270 + flip/vertical). */
     public int heldShapeOrient;
 
+    // ---- GROUP 6: FORM LOCKED warning (material-to-shape eligibility) ----
+    /** Muted HUD warning text while non-zero ticks remain (set by placement gates). */
+    public String formLockWarn = "";
+    public int formLockWarnTicks;
+
+    // ---- GROUP 6: the Arc Calibration Lathe overlay (gear forge) ----
+    /** True while the calibration overlay is open at a placed lathe. */
+    public boolean latheOpen;
+    public int latheX, latheY, latheZ;
+    /** The pre-roll reforge snapshot (REVERT restores this exactly). */
+    public ItemStack latheBefore;
+    /** True while the Overclock Surge toggle is armed (2.5x draw, breaker risk). */
+    public boolean latheSurge;
+    /** Gameplay RNG (crit rolls; tests drive Crit/Enhancement with seeded rngs). */
+    public final java.util.Random rng = new java.util.Random();
+
     // ---- quest hooks ----
     public boolean bossRisen;
+    /** PART 3: invert-Y look, persisted through the session (settings CONTROLS tab). */
+    public boolean invertY;
 
     // ---- spawn / respawn ----
     public double spawnX, spawnY, spawnZ;

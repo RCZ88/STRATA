@@ -79,6 +79,13 @@
      "out": "cupric_billet",
      "outCount": 1,
      "ticks": 60
+    },
+    {
+     "in": "sand",
+     "count": 1,
+     "out": "glass",
+     "outCount": 4,
+     "ticks": 80
     }
    ]
   },
@@ -143,6 +150,31 @@
   {
    "key": "waterwheel_generator",
    "power": 0
+  },
+  {
+   "key": "field_tether_stake",
+   "power": 0
+  },
+  {
+   "key": "catenary_power_pylon",
+   "power": 0
+  },
+  {
+   "key": "oscilloscope_field_console",
+   "power": 20
+  },
+  {
+   "key": "camp_sentry_turret",
+   "power": 120
+  },
+  {
+   "key": "camp_transformer_box",
+   "power": 0
+  },
+  {
+   "key": "arc_calibration_lathe",
+   "power": 240,
+   "recipes": []
   }
  ]
 }

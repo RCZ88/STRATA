@@ -6,7 +6,7 @@ import bf.game.Blocks;
  * STRATA Phase 2A: the read-only block/light view the meshers consume.
  * Implemented by World (live, render-thread path) and by MeshSnapshot
  * (immutable 3x3-chunk copy, worker-thread path). Splitting the interface
- * out lets Mesher / SurfaceNets run OFF the render thread without ever
+ * out lets Mesher run OFF the render thread without ever
  * touching shared mutable state.
  */
 public interface BlockView {
@@ -32,6 +32,18 @@ public interface BlockView {
         int b = getBlock(x, y, z);
         if (b < 0) return true;      // unloaded
         return b > 0 && Blocks.solid(b);
+    }
+
+    /** Wave 1 (nonflat terrain): fractional column height of the cell in 1/8 m
+     *  steps (1..8). 8 = full cell (the legacy default; also for air/liquid/
+     *  untagged cells and unknown chunks). Implementations that carry the
+     *  fracHeight sidecar override this. */
+    default int fracStepsAt(int x, int y, int z) { return 8; }
+
+    /** Wave 1: canonical top surface of a solid cell in world Y units
+     *  (y + steps/8). For full cells this is y + 1.0f. */
+    default float surfaceTopAt(int x, int y, int z) {
+        return y + fracStepsAt(x, y, z) / 8.0f;
     }
 
     /** Convenience default matching World semantics for unloaded columns. */

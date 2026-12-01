@@ -29,6 +29,12 @@ public final class AudioBus {
                   float occlusionSum, int reverbSlot,
                   Double centroidX, Double centroidY, Double centroidZ,
                   boolean underwater);
+
+        /** G1.5: per-frame listener position push (spatialization). */
+        default void updateListener(double x, double y, double z) { }
+
+        /** G1.5: master volume lands here (OpenAL listener gain). */
+        default void setMaster(float v) { }
     }
 
     /** No-op backend (default until lwjgl-openal joins the dependency set). */
@@ -52,9 +58,17 @@ public final class AudioBus {
     private final Map<String, SoundKind> kinds = new HashMap<>();
     private Backend backend = new SilentBackend();
     public boolean debug;
+    /** PART 3: master volume 0..1 for the settings AUDIO tab (default 100%).
+     *  G1.5: applied at the OUTPUT layer (OpenAL listener gain) so it costs
+     *  nothing per-event; the bus no longer multiplies it into every event. */
+    public volatile float masterGain = 1f;
+    /** G1.5: bus-side dispatch counter (same number the old silent backend
+     *  counted; nonzero buffer plays are proven by the synth checks). */
+    public int dispatched;
 
     public void setBackend(Backend b) { if (b != null) backend = b; }
-    public int eventsPlayed() { return backend instanceof SilentBackend sb ? sb.played : 0; }
+    public Backend backend() { return backend; }
+    public int eventsPlayed() { return dispatched; }
 
     /** Registers a clip pool for one sound event (anti-repetition round-robin). */
     public void register(String event, String... clips) {
@@ -63,11 +77,23 @@ public final class AudioBus {
 
     /**
      * Fires one spatial sound event: randomized pitch (0.92..1.08) + gain
-     * (±10%), never the same raw clip twice in a row, and the acoustic
-     * parameters computed by {@link Acoustics} (direct occlusion DDA,
-     * reverb slot, diffraction centroid) handed to the backend.
+     *     (±10%), never the same raw clip twice in a row, and the acoustic
+     *     parameters computed by {@link Acoustics} (direct occlusion DDA,
+     *     reverb slot, diffraction centroid) handed to the backend.
+     *  Sprint 3A: an UNDERWATER listener muffle path - the CPU-side stand-in
+     *     for the EFX low-pass filter (pitch and gain dip + the underwater flag
+     *     already rides the backend contract, so the OpenAL drop-in inherits
+     *     the same behavior).
      */
     public void play(bf.world.World w, String event, double x, double y, double z) {
+        play(w, event, x, y, z, 1f);
+    }
+
+    /**
+     * Fires one spatial sound event with an explicit gain multiplier
+     * (kinetic impacts scale with log(1 + E_impact), creaks escalate 0.6..1.4).
+     */
+    public void play(bf.world.World w, String event, double x, double y, double z, float gainMult) {
         SoundKind k = kinds.get(event);
         String sample = event;
         if (k != null && k.clips.length > 0) {
@@ -79,9 +105,16 @@ public final class AudioBus {
         boolean underwater = underwaterListener;
         float pitch = 0.92f + (float) ThreadLocalRandom.current().nextDouble() * 0.16f;
         float gain = 0.90f + (float) ThreadLocalRandom.current().nextDouble() * 0.20f;
+        // ---- Sprint 3A: underwater low-pass muffle (listener submerged) ----
+        if (underwater) {
+            pitch *= 0.82f;          // low-pass stand-in: duller + softer
+            gain *= 0.55f;
+        }
+        gain *= gainMult;
         Double cX = p.directBlocked ? p.centroidX : null;
         Double cY = p.directBlocked ? p.centroidY : null;
         Double cZ = p.directBlocked ? p.centroidZ : null;
+        dispatched++;
         backend.play(sample, x, y, z, pitch, gain, p.directOcclusion, p.slot, cX, cY, cZ, underwater);
     }
 
@@ -95,6 +128,8 @@ public final class AudioBus {
 
     public void updateListener(bf.world.World w, double x, double y, double z) {
         listenerX = x; listenerY = y; listenerZ = z;
+        backend.updateListener(x, y, z);   // G1.5: positional output layer
+        backend.setMaster(masterGain);     // G1.5: master volume -> listener gain
         int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
         int in = w.getBlock(bx, by, bz);
         underwaterListener = in > 0 && bf.game.Blocks.liquid(in);

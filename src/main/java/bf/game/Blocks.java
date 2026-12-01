@@ -20,7 +20,7 @@ package bf.game;
  * Every static query delegates to the registry loaded by BlockRegistry.load().
  */
 public final class Blocks {
-    public static final int COUNT = 153;
+    public static final int COUNT = 201;
 
     public static final int AIR = 0;
     public static final int GRASS = 1;
@@ -180,6 +180,57 @@ public final class Blocks {
     /** Phase 9 lighting tiers: wall sconce (T2) + ceiling lamp (T3). */
     public static final int WALL_SCONCE = 151;
     public static final int CEILING_LAMP = 152;
+    // ---- Stage-B lighting & industrial grate blocks (exact IDs 153-163) ----
+    public static final int HIGHBAY_SODIUM_PANEL = 153;
+    public static final int FORGE_HEARTH_GRATE = 154;
+    public static final int ARC_CONDUIT_CORE = 155;
+    public static final int BULKHEAD_CAGE_LAMP = 156;
+    public static final int VOLTAGE_STRIP_PANEL = 157;
+    public static final int CORRIDOR_SCONCE_BLOCK = 158;
+    public static final int SMOLDER_SLAG_VENT = 159;
+    public static final int GLOOM_VEIN_STONE = 160;
+    public static final int HAZARD_GUIDE_TRIM = 161;
+    public static final int INDUSTRIAL_FLOOR_GRATE = 162;
+    public static final int BARRED_VENT_SCREEN = 163;
+    // ---- Stage-A static-layout boxmodel machines + interactive fixtures (164-169) ----
+    public static final int FIELD_TETHER_STAKE = 164;
+    public static final int CATENARY_POWER_PYLON = 165;
+    public static final int OSCILLOSCOPE_FIELD_CONSOLE = 166;
+    public static final int CAMP_SENTRY_TURRET = 167;
+    public static final int CAMP_TRANSFORMER_BOX = 168;
+    public static final int ORBITAL_LOOT_POD = 169;
+    // ---- Wave 4: the fractional palette (N-class = generator terrain-capable) ----
+    public static final int MOSSED_CONCRETE = 170;
+    public static final int TILTED_SLAB_CONCRETE = 171;
+    public static final int SHELF_LOAM = 172;
+    public static final int RIVER_COBBLE = 173;
+    public static final int BUTTRESS_CEDAR_LOG = 174;
+    public static final int ASH_SOIL = 175;
+    public static final int SLAG_CRUST = 176;
+    public static final int HEX_BENCH_BASALT = 177;
+    public static final int TRENCH_SILT = 178;
+    public static final int VENT_BASALT = 179;
+    public static final int CEDAR_CANOPY_PLATE = 180;
+    public static final int BRAMBLE_VINE = 181;
+    public static final int SLUICE_GATE_STEEL = 182;
+    public static final int FROZEN_TITANIUM = 183;
+    public static final int COOLED_INGOT = 184;
+    public static final int COOLANT_PIPE = 185;
+    public static final int CINDER_GLASS = 186;
+    public static final int RIVETED_HULL_PLATE = 187;
+    public static final int ABYSSAL_KELP = 188;
+    public static final int SPIRE_CERAMIC_TILE = 189;
+    public static final int MIRROR_PANEL = 190;
+    public static final int BRASS_GIMBAL_BLOCK = 191;
+    public static final int CLOUD_MOSS = 192;
+    public static final int MAG_RAIL_PLATE = 193;
+    public static final int BURIED_CONDUIT = 194;
+    public static final int GRID_LAMP = 195;
+    public static final int GRID_LAMP_OFF = 196;
+    public static final int CHARTER_LAMP = 197;
+    public static final int CAST_CONCRETE_BRUT = 198;
+    /** PART 1 (dual-state mirror): the upright thin reflector (block 190 is the flush floor state). */
+    public static final int MIRROR_PANEL_UPRIGHT = 199;
 
     /** Phase 7: cell-anchored machine/fixture renderType-3 id range. */
     public static boolean isPhase7Machine(int id) {
@@ -189,6 +240,13 @@ public final class Blocks {
     /** Phase 8: landmark turbine renderType-3 machine id. */
     public static boolean isPhase8Machine(int id) {
         return id == WATERWHEEL_GENERATOR;
+    }
+
+    /** Stage A (Sprint 2A): static-layout boxmodel machines + interactive
+     *  fixtures (renderType 3, non-occluder) - tether stake, catenary pylon,
+     *  oscilloscope console, sentry turret, transformer box, loot pod. */
+    public static boolean isStageAMachine(int id) {
+        return id >= FIELD_TETHER_STAKE && id <= ORBITAL_LOOT_POD;
     }
 
     /** Parallel array of keys, index = id. */
@@ -349,13 +407,77 @@ public final class Blocks {
         "waterwheel_generator",
         "wall_sconce",
         "ceiling_lamp",
+        // Stage-B lighting & industrial grate blocks (153-163)
+        "highbay_sodium_panel",
+        "forge_hearth_grate",
+        "arc_conduit_core",
+        "bulkhead_cage_lamp",
+        "voltage_strip_panel",
+        "corridor_sconce_block",
+        "smolder_slag_vent",
+        "gloom_vein_stone",
+        "hazard_guide_trim",
+        "industrial_floor_grate",
+        "barred_vent_screen",
+        // Stage-A static-layout boxmodel machines + interactive fixtures (164-169)
+        "field_tether_stake",
+        "catenary_power_pylon",
+        "oscilloscope_field_console",
+        "camp_sentry_turret",
+        "camp_transformer_box",
+        "orbital_loot_pod",
+        // GROUP 6: the Arc Calibration Lathe (gear forge machine, id 200)
+        "arc_calibration_lathe",
     };
+
+    /** GROUP 6: the Arc Calibration Lathe block id (gear enhancement/reforge). */
+    public static final int ARC_CALIBRATION_LATHE = 200;
+
+    /** GROUP 6: shape-kit bitmask of a block (1 = cube-only, 15 = full kit). */
+    public static int shapeLayers(int id) {
+        return valid(id) ? BlockRegistry.get().def(id).shapeLayers() : 1;
+    }
+
+    /** GROUP 6: true when the block's material admits non-cube Core-12 forms. */
+    public static boolean canShape(int id) {
+        return valid(id) && BlockRegistry.get().def(id).shapeLayers() != 1;
+    }
 
     private Blocks() { }
 
     public static boolean valid(int id) { return id >= 0 && id < COUNT; }
     public static boolean solid(int id)   { return valid(id) && BlockRegistry.get().def(id).solid(); }
     public static boolean opaque(int id)  { return valid(id) && BlockRegistry.get().def(id).opaque(); }
+
+    // ---- Wave 1 Two-World terrain classification (blocks.json terrainClass) ----
+    /** Rigid: industrial/structural/machine/ore - the default when the field is
+     *  omitted. Placing an R block promotes fractional Class N cells below it
+     *  back to full 8/8 height (World.setBlock Two-World rule). */
+    public static final String TC_RIGID = "R";
+    /** Natural: the 34 generator terrain keys - the only class allowed to carry
+     *  fractional (1/8 m) column heights. */
+    public static final String TC_NATURAL = "N";
+    /** Surface-attached: non-solid flora/decor that anchors flush onto the
+     *  fractional terrain surface; never promotes the cell below it. */
+    public static final String TC_SURFACE = "S";
+
+    /** Terrain class of a block id: "N", "S", or "R" (default for anything
+     *  untagged or invalid, including air). */
+    public static String terrainClass(int id) {
+        return valid(id) ? BlockRegistry.get().def(id).terrainClass() : TC_RIGID;
+    }
+    /** Class N (natural generator terrain - fractional-height capable). */
+    public static boolean isNatural(int id) {
+        return valid(id) && BlockRegistry.get().def(id).terrainClass().equals(TC_NATURAL);
+    }
+    /** Class R (rigid full-cube blocks; the default class). */
+    public static boolean isRigid(int id) {
+        return !isNatural(id) && !isSurfaceAttached(id);
+    }
+    /** Class S (surface-attached flora/decor). */
+    public static boolean isSurfaceAttached(int id) {
+        return valid(id) && BlockRegistry.get().def(id).terrainClass().equals(TC_SURFACE);
+    }
     /** Phase 5 Round-5 P0: a full-cube face OCCLUDER for the mesher. Machine
      *  cells (renderType 3) are opaque+solid for physics, light and the RT
      *  voxel tracer, but they emit NO chunk geometry - their visible body is
@@ -385,7 +507,15 @@ public final class Blocks {
     public static float rough(int id)     { return valid(id) ? BlockRegistry.get().def(id).roughness() : 0.9f; }
     public static float metal(int id)     { return valid(id) ? BlockRegistry.get().def(id).metallic() : 0f; }
     public static String name(int id)     { return valid(id) ? BlockRegistry.get().def(id).name() : "?"; }
-    public static String key(int id)      { return valid(id) ? KEYS[id] : "air"; }
+    public static String key(int id)      { return valid(id) && id < KEYS.length ? KEYS[id] : registryKey(id); }
+    /** GROUP 6 fix: ids appended to blocks.json after KEYS was authored
+     *  (the boxmodel fixtures + the Calibration Lathe) resolve through the
+     *  registry - the static array was already out of bounds for them. */
+    private static String registryKey(int id) {
+        if (!valid(id)) return "air";
+        BlockRegistry.Def d = BlockRegistry.get().def(id);
+        return d != null ? d.key : "air";
+    }
     public static String category(int id) { return valid(id) ? BlockRegistry.get().def(id).category() : "none"; }
     public static int idOf(String key)    { return BlockRegistry.get().id(key); }
     public static int flowTicks(int id)   { return valid(id) ? BlockRegistry.get().def(id).flowTicks() : 5; }

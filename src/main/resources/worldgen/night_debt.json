@@ -1,0 +1,65 @@
+{
+  "format": "strata.night_debt.v1",
+  "comment": "STRATA v5.2 Night Debt calibration - the ONLY tunables the v5.2 contract blesses (docs/STRATA_V5_2_CONTRACT.md s3.2). All values marked 'start' are tuning starting points, not canon; tune them in playtest without touching the contract. LIVE: read by bf.world.NightDebtSystem (Stage D1) - the score/tier/tide/RESIDUAL engine. referenceWattage = substationBaselineW + damTurbineNominalW + activeFloodlightCount * activeFloodlightW. Calibration intent: lighting the Substation alone stays Tier 0 (60/1140 = 0.05); repairing the first Dam turbine + frontier lights crosses Tier 1 ((60+720+360)/1140 = 1.0). nominals mirror machines.json / ElectricalSystem defaults (wattsPerHead 45).",
+  "reference": {
+    "substationBaselineW": 60,
+    "substationBaselineParts": {
+      "capacitor_bank": 40,
+      "oscilloscope_field_console": 20,
+      "relay_pylon": 0
+    },
+    "damTurbineNominalW": 720,
+    "damTurbineNominalHead": 16,
+    "wattsPerHead": 45,
+    "activeFloodlightW": 90,
+    "activeFloodlightCount": 4,
+    "referenceWattage": 1140
+  },
+  "philosophy": {
+    "key": "night.philosophy",
+    "pre_ending": 1.0,
+    "rekindle": 0.6,
+    "harvest": 1.5
+  },
+  "tiers": [
+    { "tier": 0, "minScore": 0.0, "maxScore": 1.0 },
+    { "tier": 1, "minScore": 1.0, "maxScore": 2.0 },
+    { "tier": 2, "minScore": 2.0, "maxScore": 3.5 },
+    { "tier": 3, "minScore": 3.5, "maxScore": 5.5 },
+    { "tier": 4, "minScore": 5.5, "maxScore": null }
+  ],
+  "tierKey": "night.debt.tier",
+  "frontierSpawnWeightPerTier": 1.5,
+  "tide": {
+    "warningSeconds": 60,
+    "securedImmune": true,
+    "residueMaterial": "gloom_vein_stone",
+    "residueTextureRole": "tex.s3.tendril",
+    "destroysBlocks": false
+  },
+  "territory": {
+    "tierKey": "sector.<id>.tier",
+    "values": ["frontier", "secured"],
+    "powerLossWarningSeconds": 90
+  },
+  "console": {
+    "block": "oscilloscope_field_console",
+    "waveform": "RESIDUAL",
+    "labelled": false,
+    "namedByNpc": "okafor",
+    "namedInAct": 3
+  },
+  "reservoir": {
+    "stageKey": "reservoir.<id>.stage",
+    "stageHeights": [62, 50, 39, 28],
+    "fluidCADisabledInsideFootprint": true
+  },
+  "relayAutoLink": {
+    "radiusMeters": 24,
+    "requiresLineOfSight": true
+  },
+  "tetherStake": {
+    "capacitorModeSeconds": 45,
+    "respawnAtPoweredStake": true
+  }
+}

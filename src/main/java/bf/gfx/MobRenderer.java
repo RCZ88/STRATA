@@ -60,26 +60,43 @@ public final class MobRenderer {
     /** Phase 7: builds every posed boxmodel ENTITY (Valkor, gloom_stalker,
      *  iron_colossus) into the owning renderer's entity accumulation buffer
      *  (poses advance exactly once per frame here). The buffer is drawn by the
-     *  CSM shadow pass, the prepass and the scene pass. */
-    public void buildEntityMeshes(List<Mob> mobs, World world, Renderer owner) {
+     *  CSM shadow pass, the prepass and the scene pass.
+     *  Sprint 1: takes the frame interpolation fraction {@code alpha} - every
+     *  entity renders at {@code px + (x - px) * alpha} (and shortest-angle
+     *  yaw), so boxmodel bosses glide between 20 TPS steps with the terrain. */
+    public void buildEntityMeshes(List<Mob> mobs, World world, Renderer owner, float alpha) {
         owner.beginEntityMesh();
         for (Mob m : mobs) {
             if (m.dead) continue;
+            double rx = m.ix(alpha), ry = m.iy(alpha), rz = m.iz(alpha);
+            float ryaw = m.yawAt(alpha);
             if (m instanceof Valkor v) {
-                owner.renderBoxmodelEntity(world, "valkor", m.x, m.y, m.z,
-                        (float) Math.toDegrees(-m.yaw), v.pose(1f / 60f), v.emisMult(), Valkor.RENDER_SCALE);
+                owner.renderBoxmodelEntity(world, "valkor", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), v.pose(1f / 60f), v.emisMult(), Valkor.RENDER_SCALE);
             } else if (m instanceof GloomStalker gs) {
-                owner.renderBoxmodelEntity(world, "gloom_stalker", m.x, m.y, m.z,
-                        (float) Math.toDegrees(-m.yaw), gs.pose(1f / 60f), gs.emisMult(), GloomStalker.RENDER_SCALE);
+                owner.renderBoxmodelEntity(world, "gloom_stalker", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), gs.pose(1f / 60f), gs.emisMult(), GloomStalker.RENDER_SCALE);
             } else if (m instanceof IronColossus ic) {
-                owner.renderBoxmodelEntity(world, "iron_colossus", m.x, m.y, m.z,
-                        (float) Math.toDegrees(-m.yaw), ic.pose(1f / 60f), ic.emisMult(), IronColossus.RENDER_SCALE);
+                owner.renderBoxmodelEntity(world, "iron_colossus", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), ic.pose(1f / 60f), ic.emisMult(), IronColossus.RENDER_SCALE);
             } else if (m instanceof bf.entity.FeralAutomaton fa) {
-                owner.renderBoxmodelEntity(world, "feral_automaton", m.x, m.y, m.z,
-                        (float) Math.toDegrees(-m.yaw), fa.pose(1f / 60f), fa.emisMult(), bf.entity.FeralAutomaton.RENDER_SCALE);
+                owner.renderBoxmodelEntity(world, "feral_automaton", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), fa.pose(1f / 60f), fa.emisMult(), bf.entity.FeralAutomaton.RENDER_SCALE);
             } else if (m instanceof bf.entity.Critter45a1 c45) {
-                owner.renderBoxmodelEntity(world, "untitled_45a1", m.x, m.y, m.z,
-                        (float) Math.toDegrees(-m.yaw), c45.pose(1f / 60f), c45.emisMult(), bf.entity.Critter45a1.RENDER_SCALE);
+                owner.renderBoxmodelEntity(world, "untitled_45a1", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), c45.pose(1f / 60f), c45.emisMult(), bf.entity.Critter45a1.RENDER_SCALE);
+            } else if (m instanceof bf.entity.MossStalker ms) {
+                owner.renderBoxmodelEntity(world, "moss_stalker", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), ms.pose(1f / 60f), ms.emisMult(), bf.entity.MossStalker.RENDER_SCALE);
+            } else if (m instanceof bf.entity.GloomLurker gl) {
+                owner.renderBoxmodelEntity(world, "gloom_lurker", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), gl.pose(1f / 60f), gl.emisMult(), bf.entity.GloomLurker.RENDER_SCALE);
+            } else if (m instanceof bf.entity.SlagHound sh) {
+                owner.renderBoxmodelEntity(world, "slag_hound", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), sh.pose(1f / 60f), sh.emisMult(), bf.entity.SlagHound.RENDER_SCALE);
+            } else if (m instanceof bf.entity.KilnWarden kw) {
+                owner.renderBoxmodelEntity(world, "kiln_warden", rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), kw.pose(1f / 60f), kw.emisMult(), bf.entity.KilnWarden.RENDER_SCALE);
             }
         }
         owner.endEntityMesh();
@@ -87,12 +104,13 @@ public final class MobRenderer {
 
     /** Phase 7: mob cube limbs into the CSM shadow atlas (10-float layout,
      *  aPos at location 0 of the shared mob VAO; the shadow shader does not
-     *  read the other attributes). */
-    public void renderShadow(List<Mob> mobs, Matrix4f lightVP, Shader shadowProg) {
+     *  read the other attributes). Sprint 1: interpolated at alpha so shadows
+     *  stay glued to the interpolated mob bodies. */
+    public void renderShadow(List<Mob> mobs, Matrix4f lightVP, Shader shadowProg, float alpha) {
         buf.clear();
         quads = 0;
         scenePass = false;
-        for (Mob m : mobs) drawMobShadow(m);
+        for (Mob m : mobs) drawMobShadow(m, alpha);
         if (quads == 0) return;
         buf.flip();
         shadowProg.set("uLightVP", lightVP);
@@ -106,20 +124,23 @@ public final class MobRenderer {
     }
 
     /** Cube-limb shadow geometry only (boxmodel entities come from the accum). */
-    private void drawMobShadow(Mob m) {
+    private void drawMobShadow(Mob m, float alpha) {
         switch (m.kind) {
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1 -> { }   // entity accum path
-            default -> drawMob(m);
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
+                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN -> { }   // entity accum path
+            default -> drawMob(m, alpha);
         }
     }
 
     /** STRATA Phase 1A prepass: writes mob depth + world normals into the g-buffer so
-     *  rt.comp shades mobs with the SAME current-frame depth/normal data as terrain. */
-    public void renderPrepass(List<Mob> mobs, Matrix4f vp) {
+     *  rt.comp shades mobs with the SAME current-frame depth/normal data as terrain.
+     *  Sprint 1: interpolated at alpha (must match the scene pass exactly - the
+     *  prepass/scene depth contract is per-frame, not per-tick). */
+    public void renderPrepass(List<Mob> mobs, Matrix4f vp, float alpha) {
         scenePass = false;
         buf.clear();
         quads = 0;
-        for (Mob m : mobs) drawMob(m);
+        for (Mob m : mobs) drawMob(m, alpha);
         if (quads == 0) return;
         buf.flip();
         prepassShader.bind();
@@ -136,17 +157,20 @@ public final class MobRenderer {
     /** Called from inside the scene pass (Renderer.render): mobs get correct
      *  depth vs terrain, fog, sun lighting and now sample the ray-traced
      *  lighting buffer (uRT) so they sit in RT shadows + bounce light.
-     *  Phase 7: also carries the CSM + GTAO binding state for box.frag. */
+     *  Phase 7: also carries the CSM + GTAO binding state for box.frag.
+     *  Sprint 1: every mob renders at the interpolated fixed-step fraction
+     *  {@code alpha} - the same value the player camera already uses. */
     public void render(List<Mob> mobs, Matrix4f vp, Vector3f sunColor,
                        Vector3f skyAmbient, Vector3f fogColor, float fogDensity,
                        double camX, double camY, double camZ,
                        int rtTex, int sceneW, int sceneH, float shadow, float gi,
-                       Matrix4f[] csmMatrices, float[] csmTexel, float csmOn, float gtaoOn) {
+                       Matrix4f[] csmMatrices, float[] csmTexel, float csmOn, float gtaoOn,
+                       float alpha) {
         if (mobs.isEmpty()) return;
         scenePass = true;
         buf.clear();
         quads = 0;
-        for (Mob m : mobs) drawMob(m);
+        for (Mob m : mobs) drawMob(m, alpha);
         if (quads == 0) return;
         buf.flip();
         shader.bind();
@@ -188,29 +212,30 @@ public final class MobRenderer {
 
     // ------------------------------------------------------------------ geometry
 
-    private void drawMob(Mob m) {
+    private void drawMob(Mob m, float alpha) {
         float flash = m.hurtFlash > 0 ? Math.min(1f, m.hurtFlash / 8f) : 0f;
         switch (m.kind) {
-            case HUSK -> drawHusk(m, flash, 1.0f);
-            case GRAZER -> drawGrazer(m, flash);
-            case CINDER -> drawCinder(m, flash);
-            case STALKER -> drawStalker(m, flash);
-            case HUSK_KING -> drawHuskKing(m, flash);
+            case HUSK -> drawHusk(m, flash, 1.0f, alpha);
+            case GRAZER -> drawGrazer(m, flash, alpha);
+            case CINDER -> drawCinder(m, flash, alpha);
+            case STALKER -> drawStalker(m, flash, alpha);
+            case HUSK_KING -> drawHuskKing(m, flash, alpha);
             // Phase 5/6/7: Valkor + the Wave-2 mobs are posed boxmodel entities:
             // they are BUILT into the renderer's entity accumulation buffer
             // before the shadow pass and drawn by the scene pass through the
             // chunk shader (full PBR + CSM + GTAO + dynamic lights).
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1 -> { }
+            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
+                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN -> { }
         }
     }
 
-    private void drawHusk(Mob m, float flash, float s) {
+    private void drawHusk(Mob m, float flash, float s, float alpha) {
         float swing = (float) Math.sin(m.walkAnim) * 0.55f;
         float[] skin = {0.38f, 0.50f, 0.34f};
         float[] shirt = {0.18f, 0.30f, 0.42f};
         float[] pants = {0.25f, 0.24f, 0.38f};
-        double x = m.x, y = m.y, z = m.z;
-        float yaw = m.yaw;
+        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
+        float yaw = m.yawAt(alpha);
         limb(x, y, z, -0.12 * s, 0.75 * s, 0.24 * s, 0.0, swing, pants, flash, yaw, 0.75 * s);
         limb(x, y, z, 0.12 * s, 0.75 * s, 0.24 * s, 0.0, -swing, pants, flash, yaw, 0.75 * s);
         boxAt(x, y + 0.75 * s, z, 0.56 * s, 0.60 * s, 0.30 * s, shirt, 0, flash, yaw);
@@ -220,11 +245,11 @@ public final class MobRenderer {
         boxAt(x, y + 1.55 * s, z, 0.52 * s, 0.08 * s, 0.52 * s, new float[]{0.05f, 0.02f, 0.02f}, 0.0f, flash, yaw);
     }
 
-    private void drawHuskKing(Mob m, float flash) {
+    private void drawHuskKing(Mob m, float flash, float alpha) {
         float s = 1.8f;
-        drawHusk(m, flash, s);
-        double x = m.x, y = m.y, z = m.z;
-        float yaw = m.yaw;
+        drawHusk(m, flash, s, alpha);
+        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
+        float yaw = m.yawAt(alpha);
         // iron pauldrons
         boxAt(x, y + 1.28 * s, z, 0.86 * s, 0.22 * s, 0.42 * s, new float[]{0.32f, 0.33f, 0.38f}, 0, flash, yaw);
         // burning eyes
@@ -238,13 +263,13 @@ public final class MobRenderer {
         }
     }
 
-    private void drawCinder(Mob m, float flash) {
+    private void drawCinder(Mob m, float flash, float alpha) {
         float swing = (float) Math.sin(m.walkAnim * 1.8f) * 0.7f;
         float[] body = {0.30f, 0.13f, 0.08f};
         float[] head = {0.22f, 0.10f, 0.06f};
         float[] ember = {1.0f, 0.45f, 0.08f};
-        double x = m.x, y = m.y, z = m.z;
-        float yaw = m.yaw;
+        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
+        float yaw = m.yawAt(alpha);
         // stubby legs
         limb(x, y, z, -0.10, 0.30, 0.16, 0.0, swing, body, flash, yaw, 0.30);
         limb(x, y, z, 0.10, 0.30, 0.16, 0.0, -swing, body, flash, yaw, 0.30);
@@ -263,12 +288,12 @@ public final class MobRenderer {
         limb(x, y + 0.62, z, 0.26, 0.24, 0.12, 0.0, swing * 0.8f, body, flash, yaw, 0.24);
     }
 
-    private void drawStalker(Mob m, float flash) {
+    private void drawStalker(Mob m, float flash, float alpha) {
         float swing = (float) Math.sin(m.walkAnim * 1.15f) * 0.35f;
         float[] hide = {0.12f, 0.11f, 0.17f};
         float[] eye = {0.25f, 0.9f, 1.0f};
-        double x = m.x, y = m.y, z = m.z;
-        float yaw = m.yaw;
+        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
+        float yaw = m.yawAt(alpha);
         // long thin legs
         limb(x, y, z, -0.10, 1.05, 0.13, 0.0, swing, hide, flash, yaw, 1.05);
         limb(x, y, z, 0.10, 1.05, 0.13, 0.0, -swing, hide, flash, yaw, 1.05);
@@ -283,13 +308,13 @@ public final class MobRenderer {
         boxAt(x, y + 2.06, z, 0.32, 0.06, 0.32, eye, 1.0f, flash, yaw);
     }
 
-    private void drawGrazer(Mob m, float flash) {
+    private void drawGrazer(Mob m, float flash, float alpha) {
         float swing = (float) Math.sin(m.walkAnim) * 0.5f;
         float[] body = {0.62f, 0.47f, 0.36f};
         float[] head = {0.72f, 0.58f, 0.46f};
         float[] leg = {0.50f, 0.38f, 0.28f};
-        double x = m.x, y = m.y, z = m.z;
-        float yaw = m.yaw;
+        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
+        float yaw = m.yawAt(alpha);
         limb(x, y, z, -0.26, 0.55, 0.18, -0.32, swing, leg, flash, yaw, 0.55);
         limb(x, y, z, 0.26, 0.55, 0.18, -0.32, -swing, leg, flash, yaw, 0.55);
         limb(x, y, z, -0.26, 0.55, 0.18, 0.32, -swing, leg, flash, yaw, 0.55);

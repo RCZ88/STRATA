@@ -11,7 +11,12 @@ public final class Chunk {
     /** Seed this chunk's terrain came from (save-database grouping key). */
     public long worldSeed;
     /** True after any player/physics edit since the last save (SaveManager). */
-    public boolean modified;
+    public volatile boolean modified;
+    /** PART 2: monotonic edit counter - the async save writer captures it with
+     *  the chunk image and only clears `modified` when it still matches, so an
+     *  edit landing DURING a background write never gets lost (the chunk is
+     *  simply re-saved next round instead of being silently dropped). */
+    public volatile long editVersion;
     public final byte[] blocks = new byte[SIZE];
     /** Liquid level: 0 none, 1..7 flowing, 8 source. Valid only in liquid cells. */
     public final byte[] flow = new byte[SIZE];
@@ -38,13 +43,22 @@ public final class Chunk {
      *  carries non-cube cells, so cube-only worlds pay nothing. Persisted in
      *  the SQLite save (schema v5). */
     public short[] shapeData;
+    // ---- Wave 1 (nonflat terrain): fractional-height sidecar ----
+    /** Lazily allocated per-chunk fractional-height word, one byte per cell.
+     *  Bit contract (only meaningful on Class N natural cells):
+     *  - bits 0..3 (raw & 0x0F): height steps in 1/8 m units. 0 = full 8/8
+     *    (1.0f, the legacy default), 1..7 = 1/8..7/8 (0.125f..0.875f).
+     *  - bit 4 (0x10): FLAG_PINNED_FULL - the cell was promoted/pinned flat
+     *    (8/8) by a rigid block or a prefab footprint.
+     *  Only allocated when a chunk actually carries fractional cells, so
+     *  flat worlds pay nothing. Persisted in the SQLite save (schema v7). */
+    public byte[] fracHeight;
     public final int[] height = new int[SX * SZ];      // top non-air y+1 (heightmap for sky light)
     public final byte[] biome = new byte[SX * SZ];
     public final boolean[] noFeature = new boolean[SX * SZ]; // structures stamp here
 
     public Stage stage = Stage.EMPTY;
     public volatile boolean meshDirty = true;
-    public volatile boolean smoothDirty = true;
     public boolean lightDirty = true;
     public long lastTouch;
     /** Opaque handle owned by the Renderer (VAO ids etc.), or null. */
@@ -69,6 +83,7 @@ public final class Chunk {
         // flow, gravity, decay) flows through here. WorldGen resets the flag at
         // the end of generateTerrain()/decorate(), so pristine chunks stay cheap.
         modified = true;
+        editVersion++;
     }
 
     public int getFlow(int lx, int ly, int lz) {
@@ -94,10 +109,72 @@ public final class Chunk {
         if (shapeData == null) shapeData = new short[SIZE];
         shapeData[idx(lx, ly, lz)] = (short) (shape & 0xFFFF);
         modified = true;
+        editVersion++;
     }
 
     /** True when this chunk carries at least one non-cube cell. */
     public boolean hasShapes() { return shapeData != null; }
+
+    // ------------------------------------------------------------------ Wave 1 fractional heights
+
+    /** FLAG_PINNED_FULL: the cell was flattened to 8/8 by a rigid block/prefab. */
+    public static final byte FLAG_PINNED_FULL = 0x10;
+
+    /** Raw fractional-height byte (0 when the sidecar is unallocated = full). */
+    public byte getFracRaw(int lx, int ly, int lz) {
+        if (ly < 0 || ly >= SY || fracHeight == null) return 0;
+        return fracHeight[idx(lx, ly, lz)];
+    }
+
+    /** Height steps in 1/8 m units (1..8); 8 when the cell is full/untracked. */
+    public int getFracSteps(int lx, int ly, int lz) {
+        if (ly < 0 || ly >= SY || fracHeight == null) return 8;
+        int s = fracHeight[idx(lx, ly, lz)] & 0x0F;
+        return s == 0 ? 8 : Math.min(s, 8);
+    }
+
+    /** Fractional column height in blocks: steps/8 (0.125f..1.0f). */
+    public float getHeightFloat(int lx, int ly, int lz) {
+        return getFracSteps(lx, ly, lz) / 8.0f;
+    }
+
+    /** True when the cell was pinned flat (promoted to 8/8) by a rigid block/prefab. */
+    public boolean isPinnedFull(int lx, int ly, int lz) {
+        return (getFracRaw(lx, ly, lz) & FLAG_PINNED_FULL) != 0;
+    }
+
+    /** Writes the raw height word directly. Lazily allocates the sidecar and
+     *  flags the chunk modified; writing 0 over an unallocated sidecar is a
+     *  no-op (no allocation for the common clear path). */
+    public void setFracRaw(int lx, int ly, int lz, byte raw) {
+        if (ly < 0 || ly >= SY) return;
+        if (raw == 0) {
+            if (fracHeight != null) {
+                fracHeight[idx(lx, ly, lz)] = 0;
+                modified = true;
+                editVersion++;
+            }
+            return;
+        }
+        if (fracHeight == null) fracHeight = new byte[SIZE];
+        fracHeight[idx(lx, ly, lz)] = raw;
+        modified = true;
+        editVersion++;
+    }
+
+    /** Writes steps + pin flag, clamping steps into 1..8 and mapping 8 -> nibble 0. */
+    public void setFracSteps(int lx, int ly, int lz, int steps, boolean pinned) {
+        int s = Math.max(1, Math.min(8, steps));
+        int raw = (s == 8 ? 0 : s) | (pinned ? FLAG_PINNED_FULL : 0);
+        setFracRaw(lx, ly, lz, (byte) raw);
+    }
+
+    /** True when this chunk carries at least one fractional (non-full) cell. */
+    public boolean hasFracHeights() {
+        if (fracHeight == null) return false;
+        for (byte b : fracHeight) if (b != 0) return true;
+        return false;
+    }
 
     public void setFlow(int lx, int ly, int lz, int lvl) {
         if (ly < 0 || ly >= SY) return;
@@ -144,7 +221,6 @@ public final class Chunk {
 
     public void markDirty() {
         meshDirty = true;
-        smoothDirty = true;
     }
 
     // ------------------------------------------------------------------ Phase 3A ghost + placement bookkeeping

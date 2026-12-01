@@ -4,19 +4,23 @@ import bf.game.Blocks;
 import bf.world.Chunk;
 import bf.world.ShapeMesher;
 import bf.world.World;
-import bf.world.World.DensityField;
 
 import java.util.List;
 
 /**
- * Sub-stepped, axis-separated collision for both block mode (cell boxes) and
- * smooth mode (density field samples). Includes surefooted step-assist.
+ * Sub-stepped, axis-separated collision (block mode: full cubes, shaped
+ * sub-block AABBs and Wave-3 fractional terrain tops). Includes
+ * surefooted step-assist.
  *
  * Movement constants (20 TPS):
  *   GRAVITY = 0.08 blocks/tick^2
  *   JUMP_V  = 0.42 blocks/tick  ->  discrete apex = 1.32 blocks (MC clears 1.25)
  * The old 0.52 velocity paired with unknown gravity peaked at ~0.96 blocks -
  * the "can't jump onto a ledge" bug. 0.42 clears a full block with margin.
+ *
+ * Wave 2: the smooth-mode density sampler is gone - collides() always uses
+ * the exact block-path (the `smooth` flag is kept in the move signature for
+ * API stability until the Wave 3 physics rework and is ignored).
  */
 public final class Physics {
     public static final double GRAVITY = 0.08;
@@ -51,33 +55,50 @@ public final class Physics {
         return false;
     }
 
-    /** Phase 9: one cell's collision against a box - full cube OR shape AABBs. */
+    /** Wave 2: the exact block-path collider (the smooth-mode density sampler
+     *  was deleted with SurfaceNets; the legacy `smooth` flag is ignored). */
+    public static boolean collides(World w, Aabb box, boolean smooth, int[] counter) {
+        return collidesBlocks(w, box, counter);
+    }
+
+    /** Phase 9: one cell's collision against a box - full cube OR shape AABBs.
+     *  Wave 3: a natural (N-class) cell with fractional height steps < 8 only
+     *  blocks the squat box [y, y+steps/8] - the air above it inside the cell
+     *  is walk-through, so 1/8..7/8 terrain ledges collide exactly where the
+     *  mesher draws them. */
     private static boolean cellSolid(World w, int x, int y, int z, Aabb box) {
         int id = w.getBlock(x, y, z);
         if (id <= 0 || !Blocks.solid(id)) return false;
         int shape = w.shapeAt(x, y, z);
-        if (shape == 0) return true;   // the cell test already proved overlap
+        if (shape == 0) {
+            int steps = w.fracStepsAt(x, y, z);
+            if (steps < 8 && Blocks.isNatural(id)) {
+                float h = steps / 8.0f;
+                return box.y1 < y + h && box.y2 > y;   // x/z overlap already proven
+            }
+            return true;   // the cell test already proved overlap
+        }
         for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
             if (cb.intersects(box)) return true;
         return false;
     }
 
-    /** Smooth-mode collision: density field sampled at the box corners (3 heights). */
-    public static boolean collidesSmooth(World w, Aabb box, int[] counter) {
-        double[] xs = {box.x1 + 0.001, box.x2 - 0.001};
-        double[] zs = {box.z1 + 0.001, box.z2 - 0.001};
-        double[] ys = {box.y1 + 0.02, (box.y1 + box.y2) * 0.5, box.y2 - 0.02};
-        for (double x : xs)
-            for (double y : ys)
-                for (double z : zs) {
-                    if (counter != null) counter[0]++;
-                    if (DensityField.density(w, x, y, z) > 0) return true;
-                }
-        return false;
-    }
-
-    public static boolean collides(World w, Aabb box, boolean smooth, int[] counter) {
-        return smooth ? collidesSmooth(w, box, counter) : collidesBlocks(w, box, counter);
+    /** Wave 3: exact top surface of one cell in world Y - full cube, shape
+     *  boxes' highest top, or the fractional natural top. Public for the mob
+     *  jump probe and diagnostics. */
+    public static double topAt(World w, int x, int y, int z) {
+        int id = w.getBlock(x, y, z);
+        if (id <= 0 || !Blocks.solid(id)) return -1;
+        int shape = w.shapeAt(x, y, z);
+        if (shape == 0) {
+            int steps = w.fracStepsAt(x, y, z);
+            if (steps < 8 && Blocks.isNatural(id)) return y + steps / 8.0;
+            return y + 1;
+        }
+        double top = -1;
+        for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
+            top = Math.max(top, cb.y2);
+        return top;
     }
 
     /** Highest solid top within the box footprint up to yTop (for step assist).
@@ -94,7 +115,13 @@ public final class Physics {
                     int id = w.getBlock(x, y, z);
                     if (id <= 0 || !Blocks.solid(id)) continue;
                     int shape = w.shapeAt(x, y, z);
-                    if (shape == 0) { top = Math.max(top, y + 1); continue; }
+                    if (shape == 0) {
+                        // Wave 3: fractional natural tops lift only steps/8
+                        int steps = w.fracStepsAt(x, y, z);
+                        if (steps < 8 && Blocks.isNatural(id)) top = Math.max(top, y + steps / 8.0);
+                        else top = Math.max(top, y + 1);
+                        continue;
+                    }
                     for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
                         top = Math.max(top, cb.y2);
                 }

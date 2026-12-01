@@ -1,0 +1,413 @@
+{
+  "format": "strata.asset_registry.v1",
+  "comment": "Canonical Asset ID Manifest: the ONE translation layer between Region-Bible lore names and the file/block keys that actually exist on disk. Worldgen, prefabs and spawners resolve assets ONLY through role tags here - never hardcoded lore names. texture_aliases map DesignBridge Studio structure-export texture stems to engine block keys (identity stems are listed too so validation is exhaustive). backlog entries are known-planned assets that do NOT exist yet; the registry validator must never require them, and code must fall back gracefully when one is requested.",
+  "texture_aliases": {
+    "soot_basalt_masonry": "soot_basalt_steel",
+    "dressed_basalt_masonry": "basalt",
+    "poured_concrete_rebar": "poured_concrete",
+    "foundry_riveted_steel": "foundry_riveted_steel",
+    "monolith_plating": "monolith_plating",
+    "oxidized_copper_plate": "oxidized_copper_plate",
+    "slag_crust_vent": "smolder_slag_vent",
+    "cushioned_bulkhead": "cushioned_bulkhead",
+    "transformer_coil_face": "brushed_brass",
+    "conduit_trim": "conduit_trim",
+    "rubble_skirt": "rubble_skirt",
+    "shelf_moss_turf": "moss_block",
+    "hazard_enamel_trim": "hazard_enamel",
+    "corrugated_iron_plate": "weathered_iron",
+    "cut_timber_deck": "cut_timber",
+    "spire_ceramic": "spire_ceramic",
+    "worn_timber_beam": "worn_timber_beam",
+    "salvaged_oak_planks": "planks",
+    "weathered_timber_bark": "log",
+    "weathered_iron_cladding": "weathered_iron",
+    "patina_copper_sheet": "oxidized_copper",
+    "oxidized_roof_slate": "layered_slate",
+    "overgrown_canopy_leaves": "leaves",
+    "pine_needle_leaves": "spruce_leaves",
+    "mossy_vine_foliage": "vine",
+    "lush_moss_turf": "moss_block",
+    "industrial_floor_grate": "industrial_floor_grate",
+    "bulkhead_cage_lamp": "bulkhead_cage_lamp",
+    "weathered_cobblestone": "cobblestone",
+    "gloom_tendril": "gloom_vein_stone",
+    "gloom_vein_stone": "gloom_vein_stone",
+    "corridor_sconce_block": "corridor_sconce_block",
+    "rubble": "rubble",
+    "rusted_pipes": "rusted_pipes"
+  },
+  "materials": [
+    {
+      "role": "mat.concrete.brut",
+      "bible": "cast_concrete_brut / brutalist_cast_concrete",
+      "block": "poured_concrete",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.moss.turf",
+      "bible": "overgrown_moss / lush_moss_turf",
+      "block": "moss_block",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.timber.bark",
+      "bible": "cedar_heartwood / weathered_timber_bark",
+      "block": "log",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.copper.oxide",
+      "bible": "oxidized_copper / patina_copper_sheet",
+      "block": "oxidized_copper",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.basalt.soot",
+      "bible": "soot_basalt_steel / dressed_basalt_masonry",
+      "block": "soot_basalt_steel",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.iron.weathered",
+      "bible": "weathered_iron / weathered_iron_cladding",
+      "block": "weathered_iron",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.slate.roof",
+      "bible": "oxidized_roof_slate",
+      "block": "layered_slate",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.ceramic.spire",
+      "bible": "spire_ceramic",
+      "block": "spire_ceramic",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.brass.trim",
+      "bible": "brushed_brass",
+      "block": "brushed_brass",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.gloom.vein",
+      "bible": "gloom_vein_stone",
+      "block": "gloom_vein_stone",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.abyssal.chitin",
+      "bible": "abyssal_chitin",
+      "block": "abyssal_chitin",
+      "status": "shipped"
+    },
+    {
+      "role": "mat.glass.pressure",
+      "bible": "pressure_glass",
+      "block": "pressure_glass",
+      "status": "shipped"
+    }
+  ],
+  "mobs": [
+    {
+      "role": "stratum1.mob.ambush_stalker",
+      "bible": "Moss-Stag / Mire-Stalker",
+      "boxmodel": "boxmodels/moss_stalker.json",
+      "entity": "bf.entity.MossStalker",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum1.mob.dark_hunter",
+      "bible": "Gloom Stalker",
+      "boxmodel": "boxmodels/gloom_lurker.json",
+      "entity": "bf.entity.GloomLurker",
+      "spawnRule": "light <= 7",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.mob.pack_hound",
+      "bible": "Rusted Scuttler (pack)",
+      "boxmodel": "boxmodels/slag_hound.json",
+      "entity": "bf.entity.SlagHound",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.mob.heavy_sentinel",
+      "bible": "Kiln Warden",
+      "boxmodel": "boxmodels/kiln_warden.json",
+      "entity": "bf.entity.KilnWarden",
+      "weakpoint": "weakpoint_drum socket, 0.65m, 2.2x poise/HP damage",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.boss.colossus",
+      "bible": "Iron Colossus",
+      "boxmodel": "boxmodels/iron_colossus.json",
+      "entity": "bf.entity.IronColossus",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum1.boss.bramble_sentinel",
+      "bible": "Bramble Sentinel",
+      "boxmodel": "boxmodels/kiln_warden.json",
+      "entity": "(backlog) Moss-bramble boss variant",
+      "status": "backlog"
+    },
+    {
+      "role": "any.stratum.turret",
+      "bible": "Rusted Scuttler (sentry)",
+      "boxmodel": "boxmodels/camp_sentry_turret.json",
+      "entity": "bf.entity.BoxmodelMob",
+      "status": "shipped"
+    }
+  ],
+  "structures": [
+    {
+      "role": "stratum1.camp.medium",
+      "bible": "Scuttler Scrap-Burrow / raider camp",
+      "file": "structures/raider_camp_outpost.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum1.ruin.habitat",
+      "bible": "Habitat Theta-7 (Bathyal Research Dome)",
+      "file": "structures/habitat_theta_7.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum1.watch",
+      "bible": "perimeter watchtower",
+      "file": "structures/perimeter_watchtower.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum1.workshop",
+      "bible": "outpost field workshop",
+      "file": "structures/outpost_field_workshop.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.foundry",
+      "bible": "Smelter Garrison foundry",
+      "file": "structures/industrial_kiln_foundry.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.garrison",
+      "bible": "Smelter Garrison bunker",
+      "file": "structures/security_gatehouse_bunker.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.ruin.vault",
+      "bible": "Corrupted Relay Outpost / Gloom vault",
+      "file": "structures/ruined_gloom_vault.json",
+      "status": "shipped"
+    },
+    {
+      "role": "stratum2.boss_arena",
+      "bible": "Cold Forge Cathedral (blast hall)",
+      "file": "structures/blast_hall_04.json",
+      "status": "shipped"
+    },
+    {
+      "role": "macro.dam.sluice",
+      "bible": "The Great Sluice Dam (Stage C procedural prefab)",
+      "file": "procedural: bf.world.gen.MacroPrefabStamper#great_sluice_dam",
+      "status": "shipped"
+    },
+    {
+      "role": "macro.excavator",
+      "bible": "Excavator-09 (Stage C procedural prefab)",
+      "file": "procedural: bf.world.gen.MacroPrefabStamper#excavator_09",
+      "status": "shipped"
+    },
+    {
+      "role": "macro.sump.cathedral",
+      "bible": "Abyssal Sump-Cathedral (Stage C procedural prefab)",
+      "file": "procedural: bf.world.gen.MacroPrefabStamper#abyssal_sump_cathedral",
+      "status": "shipped"
+    },
+    {
+      "role": "macro.crown.drum",
+      "bible": "Crown Tether Drum (Stage C procedural prefab)",
+      "file": "procedural: bf.world.gen.MacroPrefabStamper#crown_tether_drum",
+      "status": "shipped"
+    }
+  ],
+  "textures": [
+    {
+      "role": "tex.s1.canopy",
+      "bible": "overgrown_canopy_leaves",
+      "status": "shipped",
+      "file": "textures/overgrown_canopy_leaves.png"
+    },
+    {
+      "role": "tex.s1.pine",
+      "bible": "pine_needle_leaves",
+      "status": "shipped",
+      "file": "textures/pine_needle_leaves.png"
+    },
+    {
+      "role": "tex.s1.vine",
+      "bible": "mossy_vine_foliage",
+      "status": "shipped",
+      "file": "textures/mossy_vine_foliage.png"
+    },
+    {
+      "role": "tex.s1.moss",
+      "bible": "lush_moss_turf",
+      "status": "shipped",
+      "file": "textures/lush_moss_turf.png"
+    },
+    {
+      "role": "tex.s1.bark",
+      "bible": "weathered_timber_bark",
+      "status": "shipped",
+      "file": "textures/weathered_timber_bark.png"
+    },
+    {
+      "role": "tex.s1.planks",
+      "bible": "salvaged_oak_planks",
+      "status": "shipped",
+      "file": "textures/salvaged_oak_planks.png"
+    },
+    {
+      "role": "tex.s1.concrete",
+      "bible": "brutalist_cast_concrete",
+      "status": "shipped",
+      "file": "textures/brutalist_cast_concrete.png"
+    },
+    {
+      "role": "tex.s2.basalt",
+      "bible": "dressed_basalt_masonry",
+      "status": "shipped",
+      "file": "textures/dressed_basalt_masonry.png"
+    },
+    {
+      "role": "tex.s1.cobble",
+      "bible": "weathered_cobblestone",
+      "status": "shipped",
+      "file": "textures/weathered_cobblestone.png"
+    },
+    {
+      "role": "tex.s1.slate",
+      "bible": "oxidized_roof_slate",
+      "status": "shipped",
+      "file": "textures/oxidized_roof_slate.png"
+    },
+    {
+      "role": "tex.s2.iron",
+      "bible": "weathered_iron_cladding",
+      "status": "shipped",
+      "file": "textures/weathered_iron_cladding.png"
+    },
+    {
+      "role": "tex.s2.copper",
+      "bible": "patina_copper_sheet",
+      "status": "shipped",
+      "file": "textures/patina_copper_sheet.png"
+    },
+    {
+      "role": "tex.s3.tendril",
+      "bible": "gloom_tendril",
+      "file": "textures/gloom_tendril.png",
+      "status": "shipped"
+    }
+  ],
+  "electrical": [
+    {
+      "role": "fixture.tether_stake",
+      "bible": "Field Tether Stake",
+      "block": "field_tether_stake",
+      "status": "shipped"
+    },
+    {
+      "role": "fixture.catenary_pylon",
+      "bible": "Catenary Power Pylon",
+      "block": "catenary_power_pylon",
+      "status": "shipped"
+    },
+    {
+      "role": "fixture.field_console",
+      "bible": "Oscilloscope Field Console",
+      "block": "oscilloscope_field_console",
+      "status": "shipped"
+    },
+    {
+      "role": "fixture.transformer",
+      "bible": "camp transformer box",
+      "block": "camp_transformer_box",
+      "status": "shipped"
+    },
+    {
+      "role": "fixture.sentry_turret",
+      "bible": "camp sentry turret",
+      "block": "camp_sentry_turret",
+      "status": "shipped"
+    },
+    {
+      "role": "fixture.loot_pod",
+      "bible": "orbital loot pod",
+      "block": "orbital_loot_pod",
+      "status": "shipped"
+    },
+    {
+      "role": "light.highbay_sodium",
+      "bible": "High-bay sodium panel",
+      "block": "highbay_sodium_panel",
+      "status": "shipped"
+    },
+    {
+      "role": "light.hearth_grate",
+      "bible": "Forge hearth grate",
+      "block": "forge_hearth_grate",
+      "status": "shipped"
+    },
+    {
+      "role": "light.arc_conduit",
+      "bible": "Arc conduit core",
+      "block": "arc_conduit_core",
+      "status": "shipped"
+    },
+    {
+      "role": "light.cage_lamp",
+      "bible": "Bulkhead cage lamp",
+      "block": "bulkhead_cage_lamp",
+      "status": "shipped"
+    },
+    {
+      "role": "light.voltage_strip",
+      "bible": "Voltage strip panel",
+      "block": "voltage_strip_panel",
+      "status": "shipped"
+    },
+    {
+      "role": "light.corridor_sconce",
+      "bible": "Corridor sconce",
+      "block": "corridor_sconce_block",
+      "status": "shipped"
+    },
+    {
+      "role": "light.slag_vent",
+      "bible": "Smolder slag vent",
+      "block": "smolder_slag_vent",
+      "status": "shipped"
+    },
+    {
+      "role": "deco.floor_grate",
+      "bible": "Industrial floor grate",
+      "block": "industrial_floor_grate",
+      "status": "shipped"
+    },
+    {
+      "role": "deco.vent_screen",
+      "bible": "Barred vent screen",
+      "block": "barred_vent_screen",
+      "status": "shipped"
+    }
+  ]
+}

@@ -144,6 +144,16 @@ void main() {
     vec2 screenUV = gl_FragCoord.xy / uRes;
     float depth = texture(uDepth, screenUV).r;
 
+    // G1.4 FACE-PLANE NOISE BASIS: the analytic wave normal is now computed in
+    // the face's OWN plane. Top faces keep the classic vPos.xz basis; VERTICAL
+    // faces (waterfall curtains) get (along-face, world-Y) so the texture
+    // EXISTS along the fall and visibly scrolls DOWN the curtain - the old
+    // xz-only basis was constant along a vertical face (flat untextured sheet:
+    // "the vertical texture of water doesn't exist").
+    vec3 fdx = dFdx(vPos), fdy = dFdy(vPos);
+    vec3 geoN = normalize(cross(fdx, fdy) + vec3(1e-5));
+    bool verticalFace = abs(geoN.y) < 0.55;
+
     // Phase 8: DUAL-SCROLL analytic wave normal - the scroll axis follows
     // the live CA outflow direction (vFlow), the scroll speed follows the
     // flow magnitude: still pools ripple gently, streams race along their
@@ -152,26 +162,51 @@ void main() {
     vec2 flowDir = (flowMag > 1e-3) ? normalize(vFlow) : vec2(0.85, 0.42);
     float scrollSpeed = 0.42 + flowMag * 1.9;
 
+    // the face-plane texture coordinate + its per-axis scroll
+    vec2 wuv;
+    vec2 scrollA, scrollB;
+    if (!verticalFace) {
+        wuv = vPos.xz;
+        float tA = u_time * scrollSpeed;
+        float tB = u_time * scrollSpeed * 0.55 + 3.1;
+        vec2 sA = flowDir;
+        vec2 sB = vec2(-flowDir.y, flowDir.x);
+        scrollA = tA * sA + tB * sB * 0.31;
+        scrollB = tA * sA * 0.37 + tB * sB;
+    } else {
+        // waterfall: V is world-Y, scrolls DOWN the face; U is the
+        // along-face axis with a slow cross drift
+        wuv = vec2(abs(geoN.x) > abs(geoN.z) ? vPos.z : vPos.x, vPos.y);
+        float fall = u_time * (1.15 + scrollSpeed * 1.35);
+        scrollA = vec2(u_time * 0.11 + 2.7, fall);
+        scrollB = vec2(-fall * 0.13, fall * 0.31);
+    }
+
     vec3 N;
     if (uCheap == 1 && vEmis <= 0.5) {
         N = normalize(vec3(0.0, 0.22, 0.0));
     } else {
         float e = 0.09;
         // primary scroll along the flow; secondary cross-scroll keeps texture
-        vec2 sA = flowDir;
-        vec2 sB = vec2(-flowDir.y, flowDir.x);
-        float tA = u_time * scrollSpeed;
-        float tB = u_time * scrollSpeed * 0.55 + 3.1;
-        float h0 = fbm2(vPos.xz * 2.3 - tA * sA - tB * sB * 0.31);
-        float hx = fbm2((vPos.xz + vec2(e, 0)) * 2.3 - tA * sA - tB * sB * 0.31);
-        float hz = fbm2((vPos.xz + vec2(0, e)) * 2.3 - tA * sA - tB * sB * 0.31);
         if (vEmis > 0.5) { // lava: slow thick churn
-            float l0 = fbm2(vPos.xz * 1.1 - u_time * vec2(0.05, 0.02));
-            float lx = fbm2((vPos.xz + vec2(e, 0)) * 1.1 - u_time * vec2(0.05, 0.02));
-            float lz = fbm2((vPos.xz + vec2(0, e)) * 1.1 - u_time * vec2(0.05, 0.02));
+            float l0 = fbm2(wuv * 1.1 - u_time * vec2(0.05, 0.02));
+            float lx = fbm2((wuv + vec2(e, 0)) * 1.1 - u_time * vec2(0.05, 0.02));
+            float lz = fbm2((wuv + vec2(0, e)) * 1.1 - u_time * vec2(0.05, 0.02));
             N = normalize(vec3(l0 - lx, 0.22, l0 - lz));
         } else {
-            N = normalize(vec3(h0 - hx, 0.11, h0 - hz));
+            float h0 = fbm2(wuv * 2.3 - scrollA);
+            float hx = fbm2((wuv + vec2(e, 0)) * 2.3 - scrollA - scrollB * 0.31);
+            float hz = fbm2((wuv + vec2(0, e)) * 2.3 - scrollA - scrollB * 0.31);
+            if (verticalFace) {
+                // map the in-plane gradient into WORLD space: A = the
+                // horizontal in-plane axis, U = up, F = the face normal
+                vec3 A = abs(geoN.x) > abs(geoN.z) ? vec3(0, 0, 1) : vec3(1, 0, 0);
+                vec3 U = vec3(0, 1, 0);
+                N = normalize(geoN * 0.15 + A * (h0 - hx) * 1.35 + U * (h0 - hz));
+                if (dot(N, geoN) < 0.0) N = -N;   // keep it off the surface
+            } else {
+                N = normalize(vec3(h0 - hx, 0.11, h0 - hz));
+            }
         }
     }
     vec3 V = normalize(uCamPos - vPos);
@@ -186,9 +221,9 @@ void main() {
 
     if (vEmis > 0.5) {
         // ---------------- lava ----------------
-        float hot = fbm2(vPos.xz * 1.6 - u_time * vec2(0.06, 0.03));
+        float hot = fbm2(wuv * 1.6 - u_time * vec2(0.06, 0.03));
         vec3 lava = mix(vec3(0.55, 0.08, 0.01), vec3(1.0, 0.55, 0.08), hot);
-        lava += vec3(1.0, 0.8, 0.25) * pow(max(fbm2(vPos.xz * 5.0 + u_time * 0.1), 0.0), 6.0) * 3.0;
+        lava += vec3(1.0, 0.8, 0.25) * pow(max(fbm2(wuv * 5.0 + u_time * 0.1), 0.0), 6.0) * 3.0;
         float dist = length(uCamPos - vPos);
         float fogF = 1.0 - exp(-dist * dist * uFogDensity);
         fragColor = vec4(mix(lava, uFogColor, clamp(fogF, 0.0, 0.95)), 1.0);
@@ -208,7 +243,7 @@ void main() {
     vec3 behind = texture(uScene, refrUV).rgb;
     // underwater caustics: animated interference on the refracted floor
     if (uCheap == 0 && texture(uDepth, refrUV).r < 1.0) {
-        float caus = pow(max(fbm2(vPos.xz * 3.1 + u_time * vec2(0.4, 0.35)), 0.0), 3.0);
+        float caus = pow(max(fbm2(wuv * 3.1 + u_time * vec2(0.4, 0.35)), 0.0), 3.0);
         behind += vec3(0.10, 0.14, 0.12) * caus * (0.5 + 0.5 * sunVis);
     }
 
@@ -268,12 +303,13 @@ void main() {
     }
     body += dyn * vec3(0.05, 0.18, 0.22);
 
-    // foam at shorelines + on flowing water (noise skipped in cheap mode)
+    // foam at shorelines + on flowing water (noise skipped in cheap mode);
+    // streaks live in the face plane so waterfalls foam DOWN the curtain
     float shoreFoam = (uCheap == 1) ? 0.0
-            : smoothstep(0.45, 0.05, dBelow) * (0.5 + 0.5 * fbm2(vPos.xz * 9.0 + u_time * 0.9));
+            : smoothstep(0.45, 0.05, dBelow) * (0.5 + 0.5 * fbm2(wuv * 9.0 + u_time * 0.9));
     // flowing streams streak with foam; a full source pool stays calm
     float flowFoam = (uCheap == 1) ? 0.0
-            : flow * (0.35 + 0.65 * fbm2(vPos.xz * 7.0 - u_time * vec2(1.3, 0.6)));
+            : (flow * 0.7 + (verticalFace ? 0.55 : 0.0)) * (0.35 + 0.65 * fbm2(wuv * 7.0 - scrollA * 0.6));
     float foam = clamp(shoreFoam + flowFoam * 0.8, 0.0, 1.0);
     vec3 col = mix(body, refl, clamp(fres, 0.0, 0.92));
     col += foam * vec3(0.9) * 0.55 * (0.4 + vSky);
@@ -287,5 +323,8 @@ void main() {
     float fogF = 1.0 - exp(-dist * dist * uFogDensity);
     col = mix(col, uFogColor, clamp(fogF, 0.0, 0.95));
 
-    fragColor = vec4(col, alpha);
+    // G1.2: NaN/Inf firewall on the water composite (SSR + refraction paths)
+    if (any(isnan(col)) || any(isinf(col))) { col = uFogColor; alpha = 0.5; }
+    if (isnan(alpha) || isinf(alpha)) alpha = 0.5;
+    fragColor = vec4(clamp(col, 0.0, 1.0), clamp(alpha, 0.0, 1.0));
 }

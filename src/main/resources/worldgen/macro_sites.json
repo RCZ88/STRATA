@@ -1,0 +1,103 @@
+{
+  "format": "strata.macro_sites.v1",
+  "comment": "Seed-time pre-pass reservation list (Module 1: MacroSiteRegistry). Every macro landmark is reserved BEFORE terrain fill and its carve profile blends surrounding terrain through a cubic-Hermite skirt, so nothing floats and nothing is buried. Polar [radius, thetaDeg] is resolved around World Origin (0,0); ring geometry follows strata_layout.json. Sites without a shipped .strata_prefab yet reserve + carve terrain only (stamping is the Stage-C backlog).",
+  "sites": [
+    {
+      "id": "great_sluice_dam",
+      "type": "macro_landmark",
+      "stratum": 1,
+      "polar": [260, 0],
+      "radius": 110,
+      "padY": 84,
+      "profile": "valley_dam",
+      "skirt": 48,
+      "campaign": "Milestone 2 - repair 3 sluice turbines -> reclaim Stratum 1 valley",
+      "prefab": "(backlog) great_sluice_dam.strata_prefab",
+      "anchorSockets": ["anchor_water_pump", "anchor_transformer", "anchor_loot_vault"]
+    },
+    {
+      "id": "excavator_09",
+      "type": "macro_landmark",
+      "stratum": 2,
+      "polar": [1950, 135],
+      "radius": 90,
+      "padY": 118,
+      "profile": "canyon_rim",
+      "skirt": 40,
+      "campaign": "Act II setpiece - the 120m frozen excavator across the canyon rim",
+      "prefab": "(backlog) excavator_09.strata_prefab",
+      "anchorSockets": ["anchor_transformer", "anchor_floodlight"]
+    },
+    {
+      "id": "abyssal_sump_cathedral",
+      "type": "macro_landmark",
+      "stratum": 3,
+      "polar": [1750, 60],
+      "radius": 80,
+      "padY": 30,
+      "profile": "flooded_basin",
+      "skirt": 36,
+      "campaign": "Act III - submerged sump-cathedral; Valve-Station pump drains sector S3_VALVE_WEST to Y=28",
+      "prefab": "(backlog) abyssal_sump_cathedral.strata_prefab",
+      "anchorSockets": ["anchor_water_pump", "anchor_loot_vault"]
+    },
+    {
+      "id": "crown_tether_drum",
+      "type": "macro_landmark",
+      "stratum": 4,
+      "polar": [2650, 300],
+      "radius": 70,
+      "padY": 186,
+      "profile": "spire_crown",
+      "skirt": 32,
+      "campaign": "Act IV finale - Split Mirror Hall burns the Gloom seal; Solis-Zero arena",
+      "prefab": "(backlog) crown_tether_drum.strata_prefab",
+      "anchorSockets": ["anchor_transformer", "anchor_floodlight", "anchor_loot_vault"]
+    }
+  ],
+  "sumps": [
+    {
+      "id": "turbine_well_alpha",
+      "stratum": 1,
+      "polar": [450, 64],
+      "radius": 56,
+      "floorY": 22,
+      "ledgeStep": 18,
+      "campaign": "misty moss-draped turbine well"
+    },
+    {
+      "id": "turbine_well_beta",
+      "stratum": 1,
+      "polar": [700, 236],
+      "radius": 64,
+      "floorY": 20,
+      "ledgeStep": 18,
+      "campaign": "second drainage megapit"
+    },
+    {
+      "id": "sump_cylinder_gamma",
+      "stratum": 3,
+      "polar": [2300, 240],
+      "radius": 88,
+      "floorY": 14,
+      "ledgeStep": 18,
+      "campaign": "submerged Abyssal Sump-Cylinder in the south trench"
+    }
+  ],
+  "campSockets": [
+    {
+      "stratum": 1,
+      "count": 14,
+      "radiusMin": 380,
+      "radiusMax": 860,
+      "structures": ["raider_camp_outpost", "outpost_field_workshop", "perimeter_watchtower", "habitat_theta_7"]
+    },
+    {
+      "stratum": 2,
+      "count": 16,
+      "radiusMin": 1000,
+      "radiusMax": 2000,
+      "structures": ["industrial_kiln_foundry", "security_gatehouse_bunker", "ruined_gloom_vault"]
+    }
+  ]
+}

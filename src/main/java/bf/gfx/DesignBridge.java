@@ -86,6 +86,9 @@ public final class DesignBridge {
         public double[] from = {0, 0, 0}, to = {1, 1, 1};
         public double[] rot = null, pivot = null;
         public String material;
+        /** PART 1: the ORIGINAL authoring hex color (strata.materials.v1 binds
+         *  textures by this color); null on legacy models. */
+        public String hexColor;
         public String bone;                            // v3/v1: rides this named bone
         public float wear;
         public boolean emissive;
@@ -141,6 +144,27 @@ public final class DesignBridge {
     }
 
     private final Map<String, Model> models = new HashMap<>();
+
+    /** PART 1 (Design Bridge ingest): per-model color->texture bindings from
+     *  boxmodels/materials/<stem>.json (strata.materials.v1) - every face of a
+     *  color renders that texture's atlas layer instead of the palette
+     *  nearest-neighbor material. */
+    private final Map<String, Map<String, String>> materialManifests = new HashMap<>();
+
+    /** PART 1: model KEY aliases (the Act II-IV boss registrations): resolves
+     *  valkor_boss/valkor -> valkor_iron_colossus, ophir -> ophir_abyssal_leviathan,
+     *  solis_zero -> solis_zero_broken_relay. A REAL key always wins first. */
+    public static final Map<String, String> MODEL_ALIASES = Map.of(
+            "valkor_boss", "valkor_iron_colossus",
+            "valkor", "valkor_iron_colossus",
+            "ophir", "ophir_abyssal_leviathan",
+            "solis_zero", "solis_zero_broken_relay");
+
+    /** PART 1: block key -> boxmodel stem where the block key differs from the
+     *  exported model name (the dual-state mirror: block 190 'mirror_panel'
+     *  renders the mirror_panel_floor export; block 199 renders the upright). */
+    public static final Map<String, String> BLOCKMODEL_KEYS = Map.of(
+            "mirror_panel", "mirror_panel_floor");
 
     // ------------------------------------------------------------------ v1 hex -> PBR material palette
 
@@ -222,7 +246,20 @@ public final class DesignBridge {
                 // Phase 8 Wave 3: the feral automaton mob (idle_twitch/walk_limp/arc_jab,
                 // dual #FF6A1A/#FFB830 emissive cubes), the landmark waterwheel
                 // generator (idle_dry/spin_generate) and the untitled_45a1 critter.
-                "feral_automaton", "waterwheel_generator", "untitled_45a1"}) {
+                "feral_automaton", "waterwheel_generator", "untitled_45a1",
+                // Stage A (Sprint 2A): the v5 asset wave - 4 rigged mobs + 5 field
+                // machines + the authored orbital loot pod (no export shipped).
+                "moss_stalker", "gloom_lurker", "slag_hound", "kiln_warden",
+                "camp_sentry_turret", "field_tether_stake", "catenary_power_pylon",
+                "camp_transformer_box", "oscilloscope_field_console", "orbital_loot_pod",
+                // PART 1 (Design Bridge batch 2026-11-29): the 15 approved
+                // BlockTypes exports (canonical stems, version suffixes stripped).
+                "coolant_pipe", "cooled_ingot", "sluice_gate_steel", "grid_lamp", "grid_lamp_off",
+                "charter_lamp", "mirror_panel_floor", "mirror_panel_upright", "brass_gimbal_block",
+                "mag_rail_plate", "buried_conduit", "cedar_canopy_plate", "bramble_vine",
+                "abyssal_kelp", "cloud_moss",
+                // PART 1: the Act II-IV boss exports.
+                "valkor_iron_colossus", "ophir_abyssal_leviathan", "solis_zero_broken_relay"}) {
             if (models.containsKey(name)) continue;
             String json = null;
             for (Path p : files) {
@@ -237,7 +274,77 @@ public final class DesignBridge {
             Model m = parse(gson.fromJson(json, JsonObject.class), name);
             models.put(m.key, m);
         }
+        loadMaterialManifests(gson);
         resolveMaterials();
+    }
+
+    /** PART 1: loads every boxmodels/materials/<stem>.json manifest (disk
+     *  first, then the classpath) into {@link #materialManifests}. */
+    private void loadMaterialManifests(Gson gson) {
+        materialManifests.clear();
+        List<String> stems = new ArrayList<>();
+        Path dir = Path.of("boxmodels", "materials");
+        if (Files.isDirectory(dir)) {
+            try (var s = Files.list(dir)) { s.filter(p -> p.toString().endsWith(".json")).forEach(p -> stems.add(p.getFileName().toString().replaceFirst("\\.json$", ""))); }
+            catch (Exception ignored) { }
+        }
+        if (stems.isEmpty()) {
+            // classpath set (the packaged manifests)
+            for (String stem : MANIFEST_STEMS) {
+                try (InputStream in = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + stem + ".json")) {
+                    if (in != null) stems.add(stem);
+                } catch (Exception ignored) { }
+            }
+        }
+        for (String stem : stems) {
+            try {
+                String json;
+                Path p = Path.of("boxmodels", "materials", stem + ".json");
+                if (Files.exists(p)) json = Files.readString(p);
+                else {
+                    try (InputStream in = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + stem + ".json")) {
+                        if (in == null) continue;
+                        json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    }
+                }
+                JsonObject o = gson.fromJson(json, JsonObject.class);
+                Map<String, String> colorToTexture = new HashMap<>();
+                if (o.has("slots"))
+                    for (var e : o.getAsJsonArray("slots")) {
+                        JsonObject slot = e.getAsJsonObject();
+                        if (slot.has("color") && slot.has("texture")) {
+                            String c = slot.get("color").getAsString().replace("#", "").toLowerCase();
+                            colorToTexture.put(c, slot.get("texture").getAsString());
+                        }
+                    }
+                materialManifests.put(stem, colorToTexture);
+            } catch (Exception bad) {
+                System.err.println("[designbridge] bad materials manifest " + stem + ": " + bad);
+            }
+        }
+        if (!materialManifests.isEmpty())
+            System.out.println("[designbridge] " + materialManifests.size() + " strata.materials.v1 manifests loaded");
+    }
+
+    /** PART 1: the packaged per-asset manifest stems. */
+    private static final String[] MANIFEST_STEMS = {
+            "abyssal_kelp", "bramble_vine", "brass_gimbal_block", "buried_conduit",
+            "cedar_canopy_plate", "charter_lamp", "cloud_moss", "coolant_pipe",
+            "cooled_ingot", "grid_lamp", "grid_lamp_off", "mag_rail_plate",
+            "mirror_panel_floor", "mirror_panel_upright", "sluice_gate_steel"
+    };
+
+    /** PART 1: the color->texture manifest for a model key (null = none). */
+    public Map<String, String> materialManifest(String modelKey) {
+        return materialManifests.get(modelKey);
+    }
+
+    /** PART 1: resolve by REAL key first, then the alias table. */
+    public Model modelAny(String keyOrAlias) {
+        Model m = models.get(keyOrAlias);
+        if (m != null) return m;
+        String alias = MODEL_ALIASES.get(keyOrAlias);
+        return alias != null ? models.get(alias) : null;
     }
 
     /** Public test hook: parse a raw JSON document (v1 or legacy v2/v3). */
@@ -293,7 +400,11 @@ public final class DesignBridge {
 
     /** Entity-anchored v1 models (feet anchor + local-origin yaw). */
     private static final java.util.Set<String> ENTITY_ANCHORED =
-            java.util.Set.of("valkor", "gloom_stalker", "iron_colossus");
+            java.util.Set.of("valkor", "gloom_stalker", "iron_colossus",
+                    // Stage A (Sprint 2A): the four v5 rigged mobs
+                    "moss_stalker", "gloom_lurker", "slag_hound", "kiln_warden",
+                    // PART 1: the Act II-IV boss exports (feet-anchored rigs)
+                    "valkor_iron_colossus", "ophir_abyssal_leviathan", "solis_zero_broken_relay");
 
     private Model parseV1(JsonObject root, String fileKey) {
         Model m = new Model();
@@ -326,11 +437,14 @@ public final class DesignBridge {
                 // cell-center XZ alignment + Y=0 floor grounding
                 c.from = new double[]{o[0] * V1_S + shift, o[1] * V1_S, o[2] * V1_S + shift};
                 c.to = new double[]{(o[0] + s[0]) * V1_S + shift, (o[1] + s[1]) * V1_S, (o[2] + s[2]) * V1_S + shift};
-                String[] mat = hexMaterial(co.has("color") ? co.get("color").getAsString() : null);
+                String color = co.has("color") ? co.get("color").getAsString() : null;
+                String[] mat = hexMaterial(color);
                 c.material = mat[0];
                 c.emissiveChannel = mat[1];
                 c.emissive = mat[1] != null;
                 c.wear = c.emissive ? 0f : 0.15f;
+                // PART 1: keep the AUTHORING color for the materials.json binding
+                c.hexColor = color == null ? null : color.replace("#", "").toLowerCase();
                 c.bone = name;
                 m.cuboids.add(c);
             }
@@ -439,13 +553,51 @@ public final class DesignBridge {
         Model m = models.get(modelKey);
         if (m == null) return null;
         double[] p = m.sockets.get(socketName);
-        if (p == null) return null;
         String bone = m.socketBones.get(socketName);
+        if (p == null) {
+            // ---- Stage-C ingest: DETERMINISTIC SOCKET FALLBACK CHAIN ----
+            // A raw Studio export without authored "sockets" metadata never
+            // silently fails: the socket resolves to the model's OWN bone of
+            // the same name (Stage A authored socket bones like weakpoint_drum
+            // into the v5 exports), then to a named fallback bone, then null.
+            String fb = null;
+            if (m.bones.containsKey(socketName)) fb = socketName;
+            else fb = SOCKET_BONE_FALLBACK.get(modelKey + ":" + socketName);
+            if (fb != null) {
+                Bone b = m.bones.get(fb);
+                if (b != null) {
+                    p = new double[]{b.pivot[0], b.pivot[1], b.pivot[2]};
+                    bone = fb;
+                }
+            }
+        }
+        if (p == null) return null;
         if (bone != null && poses != null && !poses.isEmpty())
             p = boneTransformPoint(m, bone, p, poses);
         p = rotYAroundPivot(p[0], p[1], p[2], yawDeg,
                 m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5});
         return new double[]{wx + p[0] * scale, wy + p[1] * scale, wz + p[2] * scale};
+    }
+
+    /** Stage-C ingest: named socket -> fallback bone per model (the task's
+     *  deterministic resolution table; e.g. the Kiln Warden's weakpoint_drum
+     *  falls back to the radiator bone when socket metadata is absent). */
+    private static final Map<String, String> SOCKET_BONE_FALLBACK = Map.of(
+            "kiln_warden:weakpoint_drum", "radiator",
+            "field_tether_stake:power_in", "capacitor",
+            "field_tether_stake:light_origin", "lantern_crown",
+            "catenary_power_pylon:cable_anchor_L", "insulator_left",
+            "catenary_power_pylon:cable_anchor_R", "insulator_right",
+            "oscilloscope_field_console:power_in", "rear_junction");
+
+    /** Stage-C ingest: true when a socket resolves through authored metadata
+     *  OR the deterministic fallback chain (boot-gate + tests). */
+    public boolean socketResolves(String modelKey, String socketName) {
+        Model m = models.get(modelKey);
+        if (m == null) return false;
+        if (m.sockets.containsKey(socketName)) return true;
+        if (m.bones.containsKey(socketName)) return true;
+        return SOCKET_BONE_FALLBACK.containsKey(modelKey + ":" + socketName);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -471,18 +623,31 @@ public final class DesignBridge {
     private void resolveMaterials() {
         BlockRegistry reg = BlockRegistry.get();
         for (Model m : models.values()) {
+            // PART 1: the per-model color->texture manifest (strata.materials.v1)
+            Map<String, String> manifest = materialManifests.get(m.key);
             for (Cuboid c : m.cuboids) {
-                int id = reg.id(c.material);
-                BlockRegistry.Def d = id > 0 ? reg.def(id) : null;
-                if (d != null) {
-                    c.layerTop = d.layerTop;
-                    c.layerSide = d.layerSide;
-                    c.layerBottom = d.layerBottom;
+                // manifest binding wins when the texture baked as a standalone
+                // material layer - the authored color drives the texture
+                int manifestLayer = -1;
+                if (manifest != null && c.hexColor != null) {
+                    String texture = manifest.get(c.hexColor);
+                    if (texture != null) manifestLayer = Atlas.textureLayerAny(texture);
+                }
+                if (manifestLayer >= 0) {
+                    c.layerTop = c.layerSide = c.layerBottom = manifestLayer;
                 } else {
-                    BlockRegistry.Def fb = reg.def(bf.game.Blocks.STONE);
-                    c.layerTop = fb.layerTop;
-                    c.layerSide = fb.layerSide;
-                    c.layerBottom = fb.layerBottom;
+                    int id = reg.id(c.material);
+                    BlockRegistry.Def d = id > 0 ? reg.def(id) : null;
+                    if (d != null) {
+                        c.layerTop = d.layerTop;
+                        c.layerSide = d.layerSide;
+                        c.layerBottom = d.layerBottom;
+                    } else {
+                        BlockRegistry.Def fb = reg.def(bf.game.Blocks.STONE);
+                        c.layerTop = fb.layerTop;
+                        c.layerSide = fb.layerSide;
+                        c.layerBottom = fb.layerBottom;
+                    }
                 }
                 c.rFrom = c.from.clone();
                 c.rTo = c.to.clone();

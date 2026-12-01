@@ -104,6 +104,16 @@ public final class BlockRegistry {
         public final boolean solid, opaque, cutout, translucent, liquid, cross, replaceable, emissive;
         /** 0 = full cube, 1 = X cross (flora), 2 = flat ground quad (lily pad). */
         public final int renderType;
+        /** GROUP 6: shape-kit bitmask (bit0=CUBE only, 1=full Core-12 kit).
+         *  Blocks whose material cannot hold chiseled forms (soil, flora,
+         *  ore, machines, liquids) declare 1; build materials (stone, wood,
+         *  built, metal, glass, structure, industrial) declare 15. */
+        public final int shapeLayers;
+        /** Wave 1 Two-World terrain class: "N" natural (fractional-height
+         *  terrain), "S" surface-attached (flora/decor anchored to the
+         *  fractional ground), "R" rigid (default; industrial/machines/ores).
+         *  Omitted in blocks.json -> "R". */
+        public final String terrainClass;
         public final int light, opacity, flowTicks;
         public final float hardness, roughness, metallic;
         // ---- Phase 3A structural properties (blocks.json) ----
@@ -136,6 +146,9 @@ public final class BlockRegistry {
         public String key() { return key; }
         public String category() { return category; }
         public String support() { return support; }
+        public String terrainClass() { return terrainClass; }
+        public int renderType() { return renderType; }
+        public int shapeLayers() { return shapeLayers; }
         public float mass() { return mass; }
         public float compressiveStrength() { return compressiveStrength; }
         public int maxHorizontalSupport() { return maxHorizontalSupport; }
@@ -155,6 +168,9 @@ public final class BlockRegistry {
             replaceable = o.has("replaceable") && o.get("replaceable").getAsBoolean();
             emissive = o.has("emissive") && o.get("emissive").getAsBoolean();
             renderType = o.has("renderType") ? o.get("renderType").getAsInt() : (cross ? 1 : 0);
+            shapeLayers = o.has("shapeLayers") ? o.get("shapeLayers").getAsInt() : 1;
+            String tc = o.has("terrainClass") ? o.get("terrainClass").getAsString() : "R";
+            terrainClass = tc.equals("N") || tc.equals("S") ? tc : "R";
             light = o.has("light") ? o.get("light").getAsInt() : 0;
             opacity = o.has("opacity") ? o.get("opacity").getAsInt() : (opaque ? 15 : 0);
             flowTicks = o.has("flowTicks") ? o.get("flowTicks").getAsInt() : 5;
@@ -230,6 +246,12 @@ public final class BlockRegistry {
         }
         if (defs.size() != Blocks.COUNT)
             throw new IllegalStateException("blocks.json has " + defs.size() + " blocks but Blocks.java has " + Blocks.COUNT);
+        // Sprint 1 block-append headroom: chunk storage is a byte[] (unsigned),
+        // so the id space is capped. Appends only ever go UP from 153 - the
+        // 0..152 range is frozen - and the ceiling is 255.
+        if (defs.size() > 255)
+            throw new IllegalStateException("blocks.json carries " + defs.size()
+                    + " blocks - the byte-id ceiling is 255 (append headroom exhausted)");
     }
 
     /** Re-reads blocks.json from disk (F6). */

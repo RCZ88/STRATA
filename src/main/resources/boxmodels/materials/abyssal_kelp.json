@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "abyssal_kelp",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#2E3A42",
+      "texture": "abyssal_chitin",
+      "textureAsset": "abyssal_chitin",
+      "target": "block"
+    }
+  ]
+}

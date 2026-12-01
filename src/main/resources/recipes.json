@@ -1,35 +1,613 @@
 {
-  "format": 1,
-  "comment": "STRATA Field Crafting Drawer - starter recipes. Keys resolve through ItemRegistry (blocks, tools, items).",
-  "recipes": [
-    { "out": "planks", "count": 4, "in": { "log": 1 } },
-    { "out": "spruce_planks", "count": 4, "in": { "spruce_log": 1 } },
-    { "out": "birch_planks", "count": 4, "in": { "birch_log": 1 } },
-    { "out": "acacia_planks", "count": 4, "in": { "acacia_log": 1 } },
-    { "out": "stick", "count": 4, "in": { "planks": 2 } },
-    { "out": "workbench", "count": 1, "in": { "planks": 4 } },
-    { "out": "coal", "count": 2, "in": { "coal_ore": 1 } },
-    { "out": "torch", "count": 4, "in": { "stick": 1, "coal": 1 } },
-    { "out": "lantern", "count": 1, "in": { "glass": 4, "torch": 1 } },
-
-    { "out": "stone_pickaxe", "count": 1, "in": { "cobblestone": 3, "stick": 2 } },
-    { "out": "stone_axe", "count": 1, "in": { "cobblestone": 3, "stick": 2 } },
-    { "out": "stone_sword", "count": 1, "in": { "cobblestone": 2, "stick": 1 } },
-
-    { "out": "copper_pickaxe", "count": 1, "in": { "copper_ore": 3, "stick": 2 } },
-    { "out": "copper_axe", "count": 1, "in": { "copper_ore": 3, "stick": 2 } },
-    { "out": "copper_sword", "count": 1, "in": { "copper_ore": 2, "stick": 1 } },
-
-    { "out": "iron_pickaxe", "count": 1, "in": { "iron_ore": 3, "stick": 2 } },
-    { "out": "iron_axe", "count": 1, "in": { "iron_ore": 3, "stick": 2 } },
-    { "out": "iron_sword", "count": 1, "in": { "iron_ore": 2, "stick": 1 } },
-
-    { "out": "diamond_pickaxe", "count": 1, "in": { "diamond_ore": 3, "stick": 2 } },
-    { "out": "diamond_sword", "count": 1, "in": { "diamond_ore": 2, "stick": 1 } },
-
-    { "out": "iron_pickaxe", "count": 1, "in": { "ferric_billet": 3, "cupric_billet": 1, "stick": 2 } },
-    { "out": "iron_axe", "count": 1, "in": { "ferric_billet": 3, "cupric_billet": 1, "stick": 2 } },
-    { "out": "iron_sword", "count": 1, "in": { "ferric_billet": 2, "cupric_billet": 1, "stick": 1 } },
-    { "out": "iron_shovel", "count": 1, "in": { "ferric_billet": 1, "cupric_billet": 1, "stick": 2 } }
-  ]
+ "format": 1,
+ "comment": "STRATA Field Crafting Drawer + Workbench - the full crafting ladder. station=workbench recipes need a workbench nearby; era=N recipes unlock with campaign milestones (era1 = Substation Shrine powered, era2 = turbine grid restored, era3 = HV line after Valkor). Keys resolve through ItemRegistry (blocks, tools, items).",
+ "recipes": [
+  {
+   "out": "planks",
+   "count": 4,
+   "tag": "basics",
+   "desc": "Rough lumber. Everything else starts here.",
+   "in": {
+    "log": 1
+   }
+  },
+  {
+   "out": "spruce_planks",
+   "count": 4,
+   "tag": "basics",
+   "desc": "Rough lumber from spruce.",
+   "in": {
+    "spruce_log": 1
+   }
+  },
+  {
+   "out": "birch_planks",
+   "count": 4,
+   "tag": "basics",
+   "desc": "Rough lumber from birch.",
+   "in": {
+    "birch_log": 1
+   }
+  },
+  {
+   "out": "acacia_planks",
+   "count": 4,
+   "tag": "basics",
+   "desc": "Rough lumber from acacia.",
+   "in": {
+    "acacia_log": 1
+   }
+  },
+  {
+   "out": "stick",
+   "count": 4,
+   "tag": "basics",
+   "desc": "Hewn rods. Handles, frames, tool shafts.",
+   "in": {
+    "planks": 2
+   }
+  },
+  {
+   "out": "workbench",
+   "count": 1,
+   "tag": "basics",
+   "desc": "The engineer's bench. Unlocks MACHINE recipes when you stand near it.",
+   "in": {
+    "planks": 4
+   }
+  },
+  {
+   "out": "glass",
+   "count": 2,
+   "tag": "basics",
+   "desc": "Field-sintered glass panes. Slow - the smelter does this properly.",
+   "in": {
+    "sand": 2,
+    "coal": 1
+   }
+  },
+  {
+   "out": "coal",
+   "count": 2,
+   "tag": "basics",
+   "desc": "Foundry coke, hand-cracked from ore. Fuel and torches.",
+   "in": {
+    "coal_ore": 1
+   }
+  },
+  {
+   "out": "torch",
+   "count": 4,
+   "tag": "light",
+   "desc": "Unpowered light. Bright enough to see, too dim to keep the Gloom out.",
+   "in": {
+    "stick": 1,
+    "coal": 1
+   }
+  },
+  {
+   "out": "lantern",
+   "count": 1,
+   "tag": "light",
+   "desc": "A warm enclosed flame. Better reach than a torch, still off-grid.",
+   "in": {
+    "glass": 4,
+    "torch": 1
+   }
+  },
+  {
+   "out": "wooden_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Entry miner. It will not last - upgrade soon.",
+   "in": {
+    "planks": 4,
+    "stick": 2
+   }
+  },
+  {
+   "out": "wooden_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Entry feller.",
+   "in": {
+    "planks": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "wooden_shovel",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Entry digger.",
+   "in": {
+    "planks": 2,
+    "stick": 2
+   }
+  },
+  {
+   "out": "wooden_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Salvaged cleaver. Better than fists.",
+   "in": {
+    "planks": 3,
+    "stick": 1
+   }
+  },
+  {
+   "out": "stone_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Basalt-tipped miner. Cracks the common ores.",
+   "in": {
+    "cobblestone": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "stone_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Basalt-tipped feller.",
+   "in": {
+    "cobblestone": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "stone_shovel",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Basalt-tipped digger.",
+   "in": {
+    "cobblestone": 2,
+    "stick": 2
+   }
+  },
+  {
+   "out": "stone_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Forged basalt blade - a real weapon.",
+   "in": {
+    "cobblestone": 2,
+    "stick": 1
+   }
+  },
+  {
+   "out": "copper_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Brass-arc seam pick. Digs iron cleanly.",
+   "in": {
+    "copper_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "copper_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Brass-arc trench axe.",
+   "in": {
+    "copper_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "copper_shovel",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Brass-arc drift spade.",
+   "in": {
+    "copper_ore": 2,
+    "stick": 2
+   }
+  },
+  {
+   "out": "copper_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Brass-arc cutter.",
+   "in": {
+    "copper_ore": 2,
+    "stick": 1
+   }
+  },
+  {
+   "out": "iron_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Direct-ore forging - wasteful. The smelter billet path makes more.",
+   "in": {
+    "iron_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "iron_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Direct-ore forging.",
+   "in": {
+    "iron_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "iron_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Direct-ore forging.",
+   "in": {
+    "iron_ore": 2,
+    "stick": 1
+   }
+  },
+  {
+   "out": "diamond_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Deep-core miner. Cracks anything.",
+   "in": {
+    "diamond_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "diamond_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Deep-core feller.",
+   "in": {
+    "diamond_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "diamond_shovel",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Deep-core digger.",
+   "in": {
+    "diamond_ore": 2,
+    "stick": 2
+   }
+  },
+  {
+   "out": "diamond_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Vanguard resonance lance - the apex melee weapon.",
+   "in": {
+    "diamond_ore": 2,
+    "stick": 1
+   }
+  },
+  {
+   "out": "relay_pylon",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "grid",
+   "desc": "Carries CURRENT between grid cells. The backbone of every power line.",
+   "in": {
+    "ferric_billet": 2,
+    "copper_ore": 3,
+    "stick": 2
+   }
+  },
+  {
+   "out": "field_tether_stake",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "grid",
+   "desc": "Plants a lit, healing aura and a respawn point. The frontier's lifeline.",
+   "in": {
+    "ferric_billet": 2,
+    "copper_ore": 1,
+    "glass": 1
+   }
+  },
+  {
+   "out": "floodlight_tower",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "light",
+   "desc": "Grid-fed light 15 - burns Gloomed armor and locks out spawns.",
+   "in": {
+    "iron_ore": 3,
+    "copper_ore": 2,
+    "glass": 2
+   }
+  },
+  {
+   "out": "arc_brazier",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "light",
+   "desc": "Compact grid-fed light 13 for corridors and doorways.",
+   "in": {
+    "copper_ore": 2,
+    "coal": 2,
+    "iron_ore": 1
+   }
+  },
+  {
+   "out": "camp_transformer_box",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "grid",
+   "desc": "Circuit breaker in a box. Right-click to reset a tripped line.",
+   "in": {
+    "copper_ore": 3,
+    "iron_ore": 2
+   }
+  },
+  {
+   "out": "ore_crusher",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "machines",
+   "desc": "250 W. Doubles ore into crushed ferric/cupric - the first step of the ore chain.",
+   "in": {
+    "iron_ore": 6,
+    "cobblestone": 2,
+    "stick": 2
+   }
+  },
+  {
+   "out": "thermal_smelter",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "machines",
+   "desc": "480 W. Smelts crushed ore into billets and blocks; also sands into glass.",
+   "in": {
+    "iron_ore": 8,
+    "cobblestone": 4
+   }
+  },
+  {
+   "out": "blast_furnace",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "machines",
+   "desc": "420 W. Hot-blast smelting - bulk metal blocks straight from ore.",
+   "in": {
+    "iron_block": 4,
+    "cobblestone": 6
+   }
+  },
+  {
+   "out": "waterwheel_generator",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "machines",
+   "desc": "Power SOURCE. Mount it in flowing water - watts scale with head pressure.",
+   "in": {
+    "planks": 6,
+    "iron_ore": 4
+   }
+  },
+  {
+   "out": "conveyor_belt",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "machines",
+   "desc": "Industrial floor furniture that carries the factory's look. 150 W draw.",
+   "in": {
+    "iron_ore": 3,
+    "stick": 3,
+    "coal": 2
+   }
+  },
+  {
+   "out": "capacitor_bank",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "grid",
+   "desc": "Grid stabilizer banks. Smooths sagging lines under heavy load.",
+   "in": {
+    "copper_ore": 3,
+    "iron_ore": 2,
+    "glass": 1
+   }
+  },
+  {
+   "out": "dynamo_core",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "grid",
+   "desc": "Compact standby generator for lines that must never sag.",
+   "in": {
+    "iron_ore": 4,
+    "copper_ore": 2,
+    "strata_core": 1
+   }
+  },
+  {
+   "out": "catenary_power_pylon",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "grid",
+   "desc": "Long-span catenary carrier for crossing valleys.",
+   "in": {
+    "copper_ore": 4,
+    "iron_ore": 2
+   }
+  },
+  {
+   "out": "camp_sentry_turret",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "grid",
+   "desc": "120 W automatic sentry. Draws 120 W and covers 12 m.",
+   "in": {
+    "iron_ore": 4,
+    "copper_ore": 3,
+    "strata_core": 1
+   }
+  },
+  {
+   "out": "oscilloscope_field_console",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "grid",
+   "desc": "Field console plotting the RESIDUAL waveform - the Night Debt meter.",
+   "in": {
+    "iron_ore": 2,
+    "copper_ore": 2,
+    "glass": 1,
+    "strata_core": 1
+   }
+  },
+  {
+   "out": "mag_boots",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "special",
+   "desc": "Mag-rail boots: walk on mag-rail plates and swim with thruster dodge.",
+   "in": {
+    "ferric_billet": 4,
+    "crushed_cupric": 2
+   }
+  },
+  {
+   "out": "iron_pickaxe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Riveted iron falchion-tier forging from smelter billets.",
+   "in": {
+    "ferric_billet": 3,
+    "cupric_billet": 1,
+    "stick": 2
+   }
+  },
+  {
+   "out": "iron_axe",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Billet forging.",
+   "in": {
+    "ferric_billet": 3,
+    "cupric_billet": 1,
+    "stick": 2
+   }
+  },
+  {
+   "out": "iron_sword",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Billet forging.",
+   "in": {
+    "ferric_billet": 2,
+    "cupric_billet": 1,
+    "stick": 1
+   }
+  },
+  {
+   "out": "iron_shovel",
+   "count": 1,
+   "tag": "tools",
+   "desc": "Billet forging.",
+   "in": {
+    "ferric_billet": 1,
+    "cupric_billet": 1,
+    "stick": 2
+   }
+  },
+  {
+   "out": "cutter_blade",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "tools",
+   "desc": "Salvage blade on a hazard haft - the Vanguard standard. Fast strings, best parry tempo.",
+   "in": {
+    "ferric_billet": 2,
+    "cupric_billet": 1,
+    "stick": 2
+   }
+  },
+  {
+   "out": "arc_pike",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "tools",
+   "desc": "Long insulated pike with a twin-prong electrode. Reach 4.2 - poke from safety.",
+   "in": {
+    "cupric_billet": 3,
+    "copper_ore": 2,
+    "glass": 1
+   }
+  },
+  {
+   "out": "breaker_maul",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "tools",
+   "desc": "A dam-gate counterweight on a pipe. Shells, armor and strained structures fear it.",
+   "in": {
+    "iron_block": 2,
+    "ferric_billet": 4,
+    "stick": 2
+   }
+  },
+  {
+   "out": "thermal_cell",
+   "count": 1,
+   "station": "workbench",
+   "era": 1,
+   "tag": "special",
+   "desc": "CAPACITOR: converts 30% of weapon damage to HEAT. Ignites; flashes steam on wet targets.",
+   "in": {
+    "copper_ore": 2,
+    "coal": 4,
+    "glass": 1
+   }
+  },
+  {
+   "out": "arc_cell",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "special",
+   "desc": "CAPACITOR: converts 30% of weapon damage to CURRENT. Chains on wet targets, overloads machines.",
+   "in": {
+    "copper_ore": 3,
+    "iron_ore": 2
+   }
+  },
+  {
+   "out": "lumen_cell",
+   "count": 1,
+   "station": "workbench",
+   "era": 2,
+   "tag": "special",
+   "desc": "CAPACITOR: converts 30% of weapon damage to LIGHT. Strips Gloomed armor on hit.",
+   "in": {
+    "glass": 2,
+    "copper_ore": 2,
+    "gold_ore": 1
+   }
+  }
+ ]
 }

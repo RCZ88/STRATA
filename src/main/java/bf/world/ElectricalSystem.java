@@ -78,7 +78,17 @@ public final class ElectricalSystem {
     /** block id -> machine def (machines only; pylon/turbine are not recipe machines). */
     private final Map<Integer, MachineDef> machineById = new HashMap<>();
     private final Set<Integer> gridBlocks = new HashSet<>();   // turbines + pylons + machines
+    /** Stage D1 LIGHT LAW: grid-fed lamp blocks - machine blocks whose authored
+     *  voxel light sits in the 12-15 band (floodlight_tower 15, arc_brazier 13).
+     *  Their emission is power-gated by the grid: full while energized,
+     *  0 while dark. Unpowered player lights (torch et al) are authored <= 7
+     *  in blocks.json and are NOT gated (they cost nothing, they see nothing). */
+    private final Set<Integer> gridLampIds = new HashSet<>();
     private int turbineId = -1, pylonId = -1;
+    /** G3.4: camp transformer (raider generator source) + sentry turret ids. */
+    public int campTransformerId = -1, campSentryTurretId = -1;
+    /** G3.4: fixed watts each live camp transformer feeds its local network. */
+    public float campTransformerWatts = 150f;
     /** Phase 7: head-pressure SOURCES (hydro_turbine + waterwheel_gen). */
     private final Set<Integer> sourceIds = new HashSet<>();
     public float wattsPerHead = 45f;
@@ -88,12 +98,33 @@ public final class ElectricalSystem {
     public Map<String, MachineDef> machineDefs() { return machineDefs; }
     public MachineDef machineDef(int blockId) { return machineById.get(blockId); }
     public boolean isGridBlock(int id) { return id > 0 && gridBlocks.contains(id); }
+    /** Stage D1 LIGHT LAW: is this machine block a grid-fed lamp (12-15 band)? */
+    public boolean isGridLamp(int id) { return id > 0 && gridLampIds.contains(id); }
+    /** Stage D1 LIGHT LAW: is this cell energized right now (power band > 0)? */
+    public boolean isCellEnergized(int x, int y, int z) { return powerAt(x, y, z) > 0.01f; }
     public int turbineId() { return turbineId; }
     public int pylonId() { return pylonId; }
     /** Phase 7: is this block a head-pressure source cell? */
     public boolean isSource(int id) { return id > 0 && sourceIds.contains(id); }
 
-    private final Set<String> o_alwaysDraw = Set.of("floodlight_tower", "arc_brazier");
+    private final Set<String> o_alwaysDraw = Set.of(
+            "floodlight_tower", "arc_brazier", "oscilloscope_field_console");
+    /** Sprint 3A: ESSENTIAL loads that survive a breaker trip (safety lighting
+     *  + the diagnostic console you need DURING the brownout). */
+    private static final Set<String> ESSENTIAL =
+            Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console");
+
+    /** Sprint 3A: grid event listener (HUD/Oscilloscope notification bus). */
+    public interface GridListener {
+        /** The auto-breaker TRIPPED after 40 sustained brownout ticks. */
+        default void onBreakerTripped(float supply, float demand) { }
+        /** Manual breaker reset (command / transformer interaction). */
+        default void onBreakerReset() { }
+    }
+
+    private GridListener gridListener;
+
+    public void setGridListener(GridListener l) { this.gridListener = l; }
 
     /** Loads machines.json (id assignments happen after BlockRegistry.load). */
     public void loadDefs() throws Exception {
@@ -133,6 +164,7 @@ public final class ElectricalSystem {
             machineDefs.put(key, d);
         }
         // resolve block ids
+        gridLampIds.clear();
         for (String k : machineDefs.keySet()) {
             MachineDef d = machineDefs.get(k);
             d.blockId = BlockRegistry.get().id(k);
@@ -140,6 +172,8 @@ public final class ElectricalSystem {
             if (d.blockId > 0) {
                 machineById.put(d.blockId, d);
                 gridBlocks.add(d.blockId);
+                int lit = Blocks.light(d.blockId);
+                if (lit >= 12 && lit <= 15) gridLampIds.add(d.blockId);
             }
         }
         turbineId = BlockRegistry.get().id("hydro_turbine");
@@ -155,6 +189,63 @@ public final class ElectricalSystem {
         // head-pressure source (Hydro Substation valve-vault turbine)
         int waterwheelGen = BlockRegistry.get().id("waterwheel_generator");
         if (waterwheelGen > 0) { sourceIds.add(waterwheelGen); gridBlocks.add(waterwheelGen); }
+        // G3.4: the camp transformer box is the RAIDERS' on-site generator -
+        // a fixed-watt source (150 W) that arms the camp's sentry turret
+        // (120 W) and its floodlights. Break it and the defenses go dark.
+        campTransformerId = BlockRegistry.get().id("camp_transformer_box");
+        if (campTransformerId > 0) { sourceIds.add(campTransformerId); gridBlocks.add(campTransformerId); }
+        campSentryTurretId = BlockRegistry.get().id("camp_sentry_turret");
+        // PART 1: the Design Bridge electrical kit joins the GRID - grid_lamp
+        // (powered light 14 vs grid_lamp_off light 0), buried_conduit (the
+        // relay channel) and mag_rail_plate (draws while climbing) are grid
+        // cells now: proximity wiring works like every machine.
+        for (String k : new String[]{"grid_lamp", "grid_lamp_off", "charter_lamp",
+                "buried_conduit", "mag_rail_plate"}) {
+            int id = BlockRegistry.get().id(k);
+            if (id > 0) {
+                gridBlocks.add(id);
+                if (k.equals("grid_lamp")) gridLampIds.add(id);
+            }
+        }
+        gridLampOn = BlockRegistry.get().id("grid_lamp");
+        gridLampOff = BlockRegistry.get().id("grid_lamp_off");
+    }
+
+    /** PART 1: the grid-lamp powered/unpowered block pair (Light Law: the
+     *  powered state emits light 14; the unpowered state is dark metal). */
+    int gridLampOn, gridLampOff;
+    /** PART 1: lamp swap counter for this tick (telemetry + tests). */
+    public int lampSwapsThisTick;
+
+    /** PART 1: true when the powered/unpowered lamp pair resolved to these ids. */
+    public boolean lampPair(int on, int off) { return gridLampOn == on && gridLampOff == off; }
+
+    /**
+     * PART 1: the POWERED vs UNPOWERED grid-lamp state swap. A grid_lamp
+     * cell whose band drops to zero becomes grid_lamp_off (dark); a dark
+     * grid_lamp_off that receives power relights as grid_lamp. Hysteresis at
+     * 0.05 band; bounded to 4 swaps/tick so a blackout never storms the
+     * relight queue.
+     */
+    private void tickLampStates() {
+        lampSwapsThisTick = 0;
+        if (gridLampOn <= 0 || gridLampOff <= 0) return;
+        for (int[] c : knownCells.values()) {
+            if (lampSwapsThisTick >= 4) return;
+            int x = c[0], y = c[1], z = c[2];
+            int id = world.getBlock(x, y, z);
+            if (id != gridLampOn && id != gridLampOff) continue;
+            float band = powerAt(x, y, z);
+            if (id == gridLampOn && band < 0.05f) {
+                world.setBlock(x, y, z, gridLampOff, true);
+                lampSwapsThisTick++;
+                System.out.println("[grid] lamp at " + x + "," + y + "," + z + " went DARK (no power)");
+            } else if (id == gridLampOff && band >= 0.05f) {
+                world.setBlock(x, y, z, gridLampOn, true);
+                lampSwapsThisTick++;
+                System.out.println("[grid] lamp at " + x + "," + y + "," + z + " RELIT (grid power restored)");
+            }
+        }
     }
 
     // ------------------------------------------------------------------ live machine state
@@ -201,12 +292,85 @@ public final class ElectricalSystem {
 
     /** Live telemetry for HUD/F3. */
     public float totalSupply, totalDemand;
+    /** Stage D1 NIGHT DEBT: the watts the grid actually SERVES to loads (the
+     *  Conservation of Night input). Aggregate min(supply, demand) while both
+     *  are live - the I2R-adjusted delivered sum the solver computes; a shed
+     *  grid (breaker tripped) delivers only what the essential loads draw. */
+    public float totalDelivered;
     public boolean brownout;
     private double lastBrownoutToast = -10;
+
+    // ---- Sprint 3A: scalar brownout auto-breaker ----
+    /** Supply/demand ratio under which the breaker streak counts up. */
+    public static final float BREAKER_RATIO = 0.60f;
+    /** Consecutive brownout ticks (2.0 s at 20 TPS) before the breaker trips. */
+    public static final int BREAKER_TICKS = 40;
+    /** True while the grid breaker is TRIPPED (non-essential load shed). */
+    public boolean breakerTripped;
+    /** Current consecutive-tick brownout streak (diagnostics/tests). */
+    public int brownoutStreak;
+    /** Demand snapshot at the trip instant (telemetry line only). */
+    private float shedDemandBefore;
+
+    /** Manual breaker reset: clears the trip + re-solves every known cell. */
+    public void resetBreaker() {
+        if (!breakerTripped) { brownoutStreak = 0; return; }
+        breakerTripped = false;
+        brownoutStreak = 0;
+        for (int[] c : knownCells.values()) enqueueSeed(c[0], c[1], c[2]);
+        if (gridListener != null) gridListener.onBreakerReset();
+    }
+
+    // ---- GROUP 6: grid supply query + Overclock Surge (gear forge coupling) ----
+
+    /** GROUP 6: live grid supply in watts (the Calibration Lathe tiers off this). */
+    public float gridSupply() { return totalSupply; }
+
+    /** GROUP 6: surge demand the Calibration Lathe is drawing right now
+     *  (2.5x spike for 3 s); counts toward total demand in telemetry. */
+    public float surgeDemand;
+    /** GROUP 6: ticks left on the active surge (0 = none). */
+    public int surgeTicks;
+
+    /** GROUP 6: the Arc Calibration Lathe's Overclock Surge. Requests a
+     *  `watts` spike: if the grid has no headroom the physical Auto-Breaker
+     *  TRIPS immediately (the loud solenoid THUNK canon) and returns false;
+     *  otherwise the surge holds for 60 ticks (3 s). */
+    public boolean requestSurge(float watts) {
+        if (totalSupply < watts) {
+            if (!breakerTripped) tripBreaker();
+            return false;
+        }
+        surgeDemand = watts;
+        surgeTicks = SURGE_HOLD_TICKS;
+        return true;
+    }
+
+    /** GROUP 6: surge hold duration (3 s at 20 TPS). */
+    public static final int SURGE_HOLD_TICKS = 60;
+
+    private void tripBreaker() {
+        breakerTripped = true;
+        shedDemandBefore = totalDemand;
+        // shed non-essential machine load to restore grid stability
+        for (int[] c : knownCells.values()) {
+            MachineDef md = machineById.get(world.getBlock(c[0], c[1], c[2]));
+            if (md != null && !ESSENTIAL.contains(md.key)) zeroPowerAt(c[0], c[1], c[2]);
+        }
+        if (gridListener != null) gridListener.onBreakerTripped(totalSupply, totalDemand);
+    }
+
+    /** True when this machine def is an essential (non-sheddable) load. */
+    public boolean isEssential(MachineDef md) { return md != null && ESSENTIAL.contains(md.key); }
 
     /** 20 TPS tick: drain seeds (bounded), scan newly loaded chunks for grid
      *  blocks (save/load self-healing), prune dead cells, advance machines. */
     public void tick() {
+        // Stage D1 FIX: the per-tick solve dedup must actually be per-TICK.
+        // The shipped set was never cleared, so any network whose cell-set
+        // hash was seen once could never be re-solved - removing and
+        // replacing a turbine/source left that grid dead for the session.
+        solvedNetworks.clear();
         // telemetry is recomputed from live knownCells at the END of the tick,
         // so any caller reading after tick() sees the current grid state even
         // on ticks where no network needed re-solving
@@ -250,28 +414,53 @@ public final class ElectricalSystem {
             }
         }
         advanceMachines();
+        tickLampStates();
+        // GROUP 6: the Overclock Surge drains after 3 s
+        if (surgeTicks > 0 && --surgeTicks == 0) surgeDemand = 0f;
         computeTelemetry();
     }
 
     /** Live grid telemetry from knownCells - always current, no solve needed. */
     private void computeTelemetry() {
         totalSupply = 0f;
-        totalDemand = 0f;
+        totalDemand = surgeDemand;   // GROUP 6: the active Overclock Surge counts
         for (int[] c : knownCells.values()) {
             int id = world.getBlock(c[0], c[1], c[2]);
             if (sourceIds.contains(id)) {
-                float head = world.fluid.getHeadPressure(c[0], c[1] + 1, c[2]);
-                if (head > 0) totalSupply += head * wattsPerHead;
+                // G3.4/G6: the camp transformer is a fixed-watt on-site
+                // generator (no water head) - telemetry must count it the
+                // same way solveNetwork does, or the Calibration Lathe tiers
+                // off a supply the grid actually delivers.
+                if (id == campTransformerId) {
+                    totalSupply += campTransformerWatts;
+                } else {
+                    float head = world.fluid.getHeadPressure(c[0], c[1] + 1, c[2]);
+                    if (head > 0) totalSupply += head * wattsPerHead;
+                }
             } else {
                 MachineDef md = machineById.get(id);
                 if (md != null) {
+                    if (breakerTripped && !ESSENTIAL.contains(md.key)) continue;   // shed load draws nothing
                     MachineState st = machineState.get(key(c[0], c[1], c[2]));
                     if (st != null && (st.active != null || !st.inKey.isEmpty())) totalDemand += md.watts;
                     else if (md.alwaysDraw) totalDemand += md.watts;
                 }
             }
         }
-        brownout = totalSupply > 1e-3f && totalDemand > 1e-3f && totalSupply < totalDemand;
+        brownout = totalSupply > 1e-3f && totalDemand > 1e-3f && totalSupply < totalDemand && !breakerTripped;
+        // Stage D1 NIGHT DEBT: delivered = the watts actually served
+        totalDelivered = (totalSupply > 1e-3f && totalDemand > 1e-3f)
+                ? Math.min(totalSupply, totalDemand) : 0f;
+        // ---- Sprint 3A: scalar brownout auto-breaker ----
+        // a supply/demand ratio < 0.60 held for 40 consecutive ticks trips the
+        // grid breaker (shedding non-essential load; HUD/Oscilloscope notify;
+        // manual reset via /breaker reset or the transformer interaction).
+        float ratio = totalDemand > 1e-3f ? totalSupply / totalDemand : 1f;
+        if (!breakerTripped && totalDemand > 1e-3f && ratio < BREAKER_RATIO) {
+            if (++brownoutStreak >= BREAKER_TICKS) tripBreaker();
+        } else {
+            brownoutStreak = 0;
+        }
     }
 
     private static int[] unpack(long k) {
@@ -337,6 +526,14 @@ public final class ElectricalSystem {
         for (int[] c : cells) {
             int cid = world.getBlock(c[0], c[1], c[2]);
             if (sourceIds.contains(cid)) {
+                // G3.4: camp transformer = fixed-watt on-site generator (no
+                // water head needed); every other source is head-pressure.
+                if (cid == campTransformerId) {
+                    supply += campTransformerWatts;
+                    hops.put(key(c[0], c[1], c[2]), 0);
+                    queue.add(c);
+                    continue;
+                }
                 float head = world.fluid.getHeadPressure(c[0], c[1] + 1, c[2]);
                 if (head > 0) {
                     supply += head * wattsPerHead;
@@ -411,9 +608,18 @@ public final class ElectricalSystem {
         Chunk c = world.chunkAt(x, z);
         if (c == null) return;
         int lx = x - c.cx * 16, lz = z - c.cz * 16;
-        if (c.powerLevel(lx, y, lz) != lvl) {
+        int was = c.powerLevel(lx, y, lz);
+        if (was != lvl) {
             c.setPowerLevel(lx, y, lz, lvl);
             c.markDirty();
+            // Stage D1 LIGHT LAW: a grid-fed lamp's voxel emission is gated by
+            // its power band. When the cell crosses the energized boundary the
+            // light BFS must re-propagate from that cell (12-15 on, 0 off) -
+            // enqueue a relight seed so the world darkens/brightens live.
+            if ((was == 0) != (lvl == 0)) {
+                int id = world.getBlock(x, y, z);
+                if (isGridLamp(id)) world.enqueueRelight(x, y, z);
+            }
         } else {
             c.setPowerLevel(lx, y, lz, lvl);
         }
@@ -441,12 +647,18 @@ public final class ElectricalSystem {
             int[] c = unpack(e.getKey());
             int id = world.getBlock(c[0], c[1], c[2]);
             MachineDef md = machineById.get(id);
-            if (md == null || md.recipes.isEmpty()) {
-                // machine gone: eject leftovers as items? keep simple: drop state
+            if (md == null) {
+                // machine GONE: drop state + zero the dead cell
                 it.remove();
                 setCellPower(c[0], c[1], c[2], 0);
                 continue;
             }
+            if (md.recipes.isEmpty()) continue;   // Stage D1 FIX: recipe-less
+            // always-draw fixtures (floodlight_tower / arc_brazier /
+            // oscilloscope_field_console / waterwheel_generator) hold their
+            // power band + buffer state - the shipped advanceMachines dropped
+            // them EVERY tick after the solve, zeroing the lamp power cells
+            // (grid-fed lamps rendered dark after the first tick forever).
             // start a job when input matches a recipe
             if (st.active == null && !st.inKey.isEmpty()) {
                 for (Recipe r : md.recipes) {
@@ -565,7 +777,11 @@ public final class ElectricalSystem {
     /** Grid telemetry line. */
     public String telemetry() {
         if (totalSupply <= 0 && totalDemand <= 0) return "grid dead";
-        return String.format("supply %.0fW  demand %.0fW  %s", totalSupply, totalDemand,
-                brownout ? "BROWNOUT" : "nominal");
+        if (breakerTripped) return String.format(
+                "supply %.0fW  demand %.0fW (shed from %.0fW)  BREAKER TRIPPED - /breaker reset",
+                totalSupply, totalDemand, shedDemandBefore);
+        return String.format("supply %.0fW  demand %.0fW  delivered %.0fW  %s  ratio %.2f", totalSupply, totalDemand,
+                totalDelivered, brownout ? "BROWNOUT (" + brownoutStreak + ")" : "nominal",
+                totalDemand > 1e-3f ? totalSupply / totalDemand : 1f);
     }
 }

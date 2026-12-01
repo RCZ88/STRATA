@@ -104,6 +104,30 @@ public final class TemplateManager {
 
     public List<Template> all() { return templates; }
 
+    /** PHASE 4: template by key (the /place + blueprint-egg path). */
+    public Template templateByKey(String key) {
+        for (Template t : templates) if (t.key.equals(key)) return t;
+        return null;
+    }
+
+    /** PHASE 4: converts a loaded LANDMARK into a template (ghost + R-rotate +
+     *  RMB stamp + 5-level /undo all work on templates). Null when the
+     *  landmark is not loaded. */
+    public static Template fromLandmark(World world, String landmarkKey) {
+        if (world == null || world.gen.landmarks == null) return null;
+        var l = world.gen.landmarks.get(landmarkKey);
+        if (l == null) return null;
+        Template t = new Template();
+        t.key = l.key;
+        t.name = l.key;
+        t.w = l.w; t.h = l.h; t.d = l.d;
+        for (int i = 0; i < l.count; i++)
+            t.cells.add(new int[]{l.cellX[i], l.cellY[i], l.cellZ[i],
+                    l.matBlocks[l.cellMat[i]] & 0xFF,
+                    ((l.cellForm[i] & 0x3F) | ((l.cellOrient[i] & 0x3F) << 6))});
+        return t;
+    }
+
     // ------------------------------------------------------------------ /template command
 
     /** Handles /template pos1|pos2|save|load|list|delete|undo|clear. */

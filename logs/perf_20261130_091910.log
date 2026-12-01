@@ -1,0 +1,392 @@
+=== STRATA perf log Mon Nov 30 09:19:10 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=medium renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 163 ms in phase=idle (phase for 164 ms, frame gap 164 ms) stack top:
+    at bf.world.FluidSystem.scanGeneratedWater(FluidSystem.java:431)
+    at bf.world.FluidSystem.wakeGeneratedWater(FluidSystem.java:414)
+    at bf.world.World.wakeGeneratedWater(World.java:711)
+    at bf.world.World.applySavedImage(World.java:337)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:215)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:252)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:239)
+    at bf.Main.main(Main.java:423)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=341MB max=7924MB [gc] collections=8 time=69ms [q] mesher=0 upload=0 dirty=24%n[thread] thread=main state=RUNNABLE
+    at bf.world.World.bfsSpread(World.java:467)
+    at bf.world.World.initLight(World.java:423)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:241)
+    at bf.Main.main(Main.java:423)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=41 avgMs=24.5 p95=44.0 max=187.0 | poll=0.0 tick=2.7 gen=4.8 light=3.5 meshUp=0.3 upload=0.6 save=0.0 render=11.6 swap=1.1 | gpu: sky=1 terr=0 water=0 post=3 total=0 | heap=450/7924MB gc=0/0ms | q: mesher=2 upload=0 dirty=44 loaded=51 | cpu=25% hitches=1
+[hb] fps=37 avgMs=27.2 p95=42.7 max=71.7 | poll=0.0 tick=2.5 gen=5.9 light=2.8 meshUp=1.0 upload=1.2 save=0.0 render=13.2 swap=0.5 | gpu: sky=1 terr=2 water=0 post=11 total=0 | heap=477/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=76 loaded=98 | cpu=8% hitches=1
+[hb] fps=45 avgMs=22.3 p95=33.9 max=51.6 | poll=0.0 tick=1.5 gen=4.4 light=2.9 meshUp=0.9 upload=0.8 save=0.0 render=11.4 swap=0.4 | gpu: sky=1 terr=1 water=0 post=3 total=0 | heap=706/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=71 loaded=137 | cpu=9% hitches=1
+[hb] fps=39 avgMs=25.8 p95=41.7 max=57.8 | poll=0.0 tick=1.9 gen=5.1 light=2.6 meshUp=1.3 upload=1.1 save=0.0 render=13.5 swap=0.4 | gpu: sky=1 terr=1 water=0 post=4 total=0 | heap=617/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=90 loaded=182 | cpu=8% hitches=1
+[hb] fps=31 avgMs=32.3 p95=51.1 max=96.6 | poll=0.0 tick=3.1 gen=6.9 light=2.5 meshUp=2.0 upload=1.5 save=0.0 render=15.9 swap=0.5 | gpu: sky=1 terr=1 water=0 post=4 total=0 | heap=623/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=112 loaded=228 | cpu=5% hitches=1
+[hb] fps=32 avgMs=31.7 p95=47.9 max=59.7 | poll=0.0 tick=3.2 gen=5.2 light=3.2 meshUp=2.4 upload=1.6 save=0.0 render=15.7 swap=0.5 | gpu: sky=3 terr=1 water=0 post=4 total=0 | heap=770/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=119 loaded=265 | cpu=4% hitches=1
+[HITCH] 154 ms in phase=simTick (phase for 153 ms, frame gap 155 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureWarning(Main.java:461)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:380)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:117)
+    at bf.Main.main(Main.java:600)
+[HITCH] 256 ms in phase=renderSubmit (phase for 8 ms, frame gap 256 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:2546)
+    at bf.gfx.Renderer.render(Renderer.java:1697)
+    at bf.Main.main(Main.java:771)
+[HITCH] 190 ms in phase=simTick (phase for 189 ms, frame gap 190 ms) stack top:
+    at bf.Main.main(Main.java:611)
+[HITCH] 165 ms in phase=simTick (phase for 165 ms, frame gap 166 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 266 ms in phase=renderSubmit (phase for 18 ms, frame gap 267 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:2546)
+    at bf.gfx.Renderer.render(Renderer.java:1697)
+    at bf.Main.main(Main.java:771)
+[HITCH] 156 ms in phase=simTick (phase for 155 ms, frame gap 156 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 207 ms in phase=renderSubmit (phase for 8 ms, frame gap 207 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:2546)
+    at bf.gfx.Renderer.render(Renderer.java:1697)
+    at bf.Main.main(Main.java:771)
+[hb] fps=18 avgMs=56.5 p95=207.6 max=269.6 | poll=0.0 tick=27.5 gen=5.1 light=3.2 meshUp=2.8 upload=1.7 save=0.0 render=15.9 swap=0.5 | gpu: sky=2 terr=1 water=0 post=3 total=0 | heap=702/7924MB gc=0/0ms | q: mesher=8 upload=8 dirty=137 loaded=277 | cpu=10% hitches=8
+[HITCH] 161 ms in phase=simTick (phase for 160 ms, frame gap 162 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 154 ms in phase=simTick (phase for 154 ms, frame gap 154 ms) stack top:
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 168 ms in phase=renderSubmit (phase for 21 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glDrawArrays(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1720)
+    at bf.Main.main(Main.java:771)
+[HITCH] 199 ms in phase=simTick (phase for 199 ms, frame gap 199 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 158 ms in phase=simTick (phase for 157 ms, frame gap 159 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureWarning(Main.java:461)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:380)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:117)
+    at bf.Main.main(Main.java:600)
+[HITCH] 260 ms in phase=idle (phase for 2 ms, frame gap 260 ms) stack top:
+    at bf.world.ChunkManager.update(ChunkManager.java:328)
+    at bf.Main.main(Main.java:730)
+[HITCH] 165 ms in phase=renderSubmit (phase for 4 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:2546)
+    at bf.gfx.Renderer.render(Renderer.java:1697)
+    at bf.Main.main(Main.java:771)
+[hb] fps=12 avgMs=81.6 p95=269.6 max=291.7 | poll=0.1 tick=51.7 gen=4.9 light=3.0 meshUp=3.0 upload=1.7 save=0.0 render=16.8 swap=0.5 | gpu: sky=3 terr=2 water=0 post=11 total=0 | heap=773/7924MB gc=0/0ms | q: mesher=6 upload=6 dirty=136 loaded=279 | cpu=6% hitches=15
+[HITCH] 183 ms in phase=simTick (phase for 182 ms, frame gap 184 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 334 ms in phase=meshSnapshot (phase for 0 ms, frame gap 335 ms) stack top:
+    at bf.world.MeshSnapshot.copy(MeshSnapshot.java:59)
+    at bf.world.MeshSnapshot.refill(MeshSnapshot.java:50)
+    at bf.world.ChunkManager.leaseSnapshot(ChunkManager.java:115)
+    at bf.world.ChunkManager.submitMesh(ChunkManager.java:136)
+    at bf.world.ChunkManager.update(ChunkManager.java:342)
+    at bf.Main.main(Main.java:730)
+[HITCH] 179 ms in phase=simTick (phase for 178 ms, frame gap 179 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 166 ms in phase=simTick (phase for 165 ms, frame gap 166 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 197 ms in phase=simTick (phase for 197 ms, frame gap 198 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 348 ms in phase=idle (phase for 1 ms, frame gap 349 ms) stack top:
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:540)
+[HITCH] 153 ms in phase=simTick (phase for 152 ms, frame gap 153 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 164 ms in phase=simTick (phase for 164 ms, frame gap 165 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[hb] fps=9 avgMs=105.8 p95=291.7 max=453.6 | poll=0.1 tick=75.7 gen=4.5 light=2.7 meshUp=3.2 upload=1.7 save=0.0 render=17.5 swap=0.5 | gpu: sky=2 terr=1 water=0 post=4 total=0 | heap=949/7924MB gc=0/0ms | q: mesher=7 upload=7 dirty=137 loaded=279 | cpu=4% hitches=23
+[HITCH] 417 ms in phase=vboUpload (phase for 1 ms, frame gap 417 ms) stack top:
+    at bf.world.ChunkManager.drainFinished(ChunkManager.java:179)
+    at bf.world.ChunkManager.update(ChunkManager.java:269)
+    at bf.Main.main(Main.java:730)
+[HITCH] 157 ms in phase=simTick (phase for 155 ms, frame gap 157 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:92)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureWarning(Main.java:461)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:380)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:117)
+    at bf.Main.main(Main.java:600)
+[HITCH] 158 ms in phase=simTick (phase for 158 ms, frame gap 159 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=544MB max=7924MB [gc] collections=40 time=220ms [q] mesher=5 upload=5 dirty=144%n[thread] thread=main state=RUNNABLE
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 151 ms in phase=simTick (phase for 151 ms, frame gap 152 ms) stack top:
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 356 ms in phase=renderSubmit (phase for 0 ms, frame gap 356 ms) stack top:
+    at bf.gfx.DesignBridge.boneTransformPoint(DesignBridge.java:731)
+    at bf.gfx.DesignBridge.boneTransform(DesignBridge.java:721)
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:699)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:622)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:599)
+    at bf.gfx.Renderer.renderBoxmodelEntity(Renderer.java:2408)
+    at bf.gfx.MobRenderer.buildEntityMeshes(MobRenderer.java:77)
+    at bf.gfx.Renderer.render(Renderer.java:1008)
+    at bf.Main.main(Main.java:771)
+[HITCH] 173 ms in phase=simTick (phase for 173 ms, frame gap 174 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.marchToSolid(Acoustics.java:157)
+    at bf.audio.Acoustics.probe(Acoustics.java:128)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)
+[HITCH] 325 ms in phase=renderSubmit (phase for 0 ms, frame gap 325 ms) stack top:
+    at java.base/java.nio.DirectFloatBufferU.put(DirectFloatBufferU.java:362)
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:709)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:622)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:599)
+    at bf.gfx.Renderer.renderBoxmodelEntity(Renderer.java:2408)
+    at bf.gfx.MobRenderer.buildEntityMeshes(MobRenderer.java:77)
+    at bf.gfx.Renderer.render(Renderer.java:1008)
+    at bf.Main.main(Main.java:771)
+[HITCH] 186 ms in phase=idle (phase for 1 ms, frame gap 187 ms) stack top:
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl.getProcessCpuLoad0(Native Method)
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl$ProcessCpuTicks.lambda$defaultCpuLoadSupplier$0(OperatingSystemImpl.java:125)
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl$ContainerCpuTicks.getContainerCpuLoad(OperatingSystemImpl.java:107)
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl.getProcessCpuLoad(OperatingSystemImpl.java:271)
+    at bf.debug.PerfTrace.cpuPct(PerfTrace.java:222)
+    at bf.debug.PerfTrace.frameEnd(PerfTrace.java:154)
+    at bf.Main.main(Main.java:844)
+[hb] fps=7 avgMs=137.3 p95=381.5 max=578.0 | poll=0.1 tick=107.3 gen=3.8 light=2.3 meshUp=3.3 upload=1.8 save=0.0 render=18.2 swap=0.5 | gpu: sky=4 terr=1 water=0 post=4 total=0 | heap=690/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=141 loaded=279 | cpu=5% hitches=31
+[HITCH] 152 ms in phase=simTick (phase for 150 ms, frame gap 152 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureWarning(Main.java:461)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:380)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:117)
+    at bf.Main.main(Main.java:600)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1114MB max=7924MB [gc] collections=41 time=226ms [q] mesher=4 upload=4 dirty=147%n[thread] thread=main state=RUNNABLE
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunkAt(World.java:88)
+    at bf.world.World.getBlock(World.java:93)
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureCreak(Main.java:464)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:126)
+    at bf.Main.main(Main.java:600)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 152 ms in phase=simTick (phase for 151 ms, frame gap 153 ms) stack top:
+    at bf.audio.Acoustics.directOcclusion(Acoustics.java:86)
+    at bf.audio.Acoustics.probe(Acoustics.java:135)
+    at bf.audio.AudioBus.play(AudioBus.java:92)
+    at bf.Main$6.onFractureWarning(Main.java:461)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:380)
+    at bf.phys.StructuralSystem.tick(StructuralSystem.java:117)
+    at bf.Main.main(Main.java:600)
+[HITCH] 456 ms in phase=vboUpload (phase for 2 ms, frame gap 456 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglBufferData(Native Method)
+    at org.lwjgl.opengl.GL15C.glBufferData(GL15C.java:395)
+    at bf.gfx.Renderer.makeVao(Renderer.java:586)
+    at bf.gfx.Renderer.uploadBuffers(Renderer.java:561)
+    at bf.world.ChunkManager.drainFinished(ChunkManager.java:179)
+    at bf.world.ChunkManager.update(ChunkManager.java:269)
+    at bf.Main.main(Main.java:730)
+=== final summary Mon Nov 30 09:19:31 WIB 2026 ===
+[sum] uptime=21.3s frames=627 avgFps=20.0 hitches=34 freezes=3
+[sum] phase totals: glfwPollEvents=27ms simTick=17705ms chunkGen=3166ms lighting=1789ms meshSnapshot=1280ms vboUpload=855ms autosave=1ms renderSubmit=9427ms glfwSwapBuffers=313ms 
+[tail] last 60 frames:
+  f=   16.68 gpu=  0.0 heap=765/7924MB gc=0/0ms q=1/1 hitch=false
+  f=   29.59 gpu=  0.0 heap=789/7924MB gc=0/0ms q=6/6 hitch=false
+  f=   31.52 gpu=  0.0 heap=797/7924MB gc=0/0ms q=2/2 hitch=false
+  f=   46.77 gpu=  0.0 heap=837/7924MB gc=0/0ms q=7/7 hitch=false
+  f=   39.12 gpu=  0.0 heap=845/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   25.76 gpu=  0.0 heap=869/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   27.49 gpu=  0.0 heap=877/7924MB gc=0/0ms q=3/3 hitch=false
+  f=   22.14 gpu=  0.0 heap=522/7924MB gc=1/4ms q=3/3 hitch=false
+  f=   25.27 gpu=  0.0 heap=542/7924MB gc=0/0ms q=7/7 hitch=false
+  f=   18.91 gpu=  0.0 heap=550/7924MB gc=0/0ms q=3/3 hitch=false
+  f=   21.01 gpu=  0.0 heap=550/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   28.71 gpu=  0.0 heap=574/7924MB gc=0/0ms q=7/7 hitch=false
+  f=   48.63 gpu=  0.0 heap=582/7924MB gc=0/0ms q=2/2 hitch=false
+  f=   35.47 gpu=  0.0 heap=602/7924MB gc=0/0ms q=6/6 hitch=false
+  f=   31.18 gpu=  0.0 heap=610/7924MB gc=0/0ms q=3/3 hitch=false
+  f=   32.05 gpu=  0.0 heap=634/7924MB gc=0/0ms q=6/6 hitch=false
+  f=   22.38 gpu=  0.0 heap=646/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   22.98 gpu=  0.0 heap=654/7924MB gc=0/0ms q=2/2 hitch=false
+  f=   28.97 gpu=  0.0 heap=674/7924MB gc=0/0ms q=7/7 hitch=false
+  f=   47.89 gpu=  0.0 heap=686/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   35.14 gpu=  0.0 heap=706/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   29.63 gpu=  0.0 heap=726/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   45.29 gpu=  0.0 heap=742/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   33.58 gpu=  0.0 heap=762/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   28.13 gpu=  0.0 heap=770/7924MB gc=0/0ms q=2/2 hitch=false
+  f=   66.68 gpu=  0.0 heap=814/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  265.77 gpu=  0.0 heap=659/7924MB gc=1/8ms q=8/8 hitch=false
+  f=  130.68 gpu=  0.0 heap=707/7924MB gc=0/0ms q=8/8 hitch=false
+  f=  111.92 gpu=  0.0 heap=755/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  226.15 gpu=  0.0 heap=561/7924MB gc=3/9ms q=6/6 hitch=false
+  f=  149.57 gpu=  0.0 heap=677/7924MB gc=0/0ms q=7/7 hitch=false
+  f=   76.77 gpu=  0.0 heap=717/7924MB gc=0/0ms q=7/7 hitch=false
+  f=  164.29 gpu=  0.0 heap=833/7924MB gc=0/0ms q=9/9 hitch=false
+  f=   98.55 gpu=  0.0 heap=869/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  269.61 gpu=  0.0 heap=710/7924MB gc=1/5ms q=7/7 hitch=false
+  f=   86.01 gpu=  0.0 heap=758/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  207.59 gpu=  0.0 heap=566/7924MB gc=1/6ms q=9/9 hitch=false
+  f=  171.58 gpu=  0.0 heap=702/7924MB gc=0/0ms q=8/8 hitch=false
+  f=  152.06 gpu=  0.0 heap=830/7924MB gc=0/0ms q=6/6 hitch=false
+  f=  151.40 gpu=  0.0 heap=552/7924MB gc=3/6ms q=7/7 hitch=true
+  f=  255.22 gpu=  0.0 heap=824/7924MB gc=0/0ms q=8/8 hitch=true
+  f=  291.16 gpu=  0.0 heap=727/7924MB gc=1/5ms q=7/7 hitch=false
+  f=   90.65 gpu=  0.0 heap=787/7924MB gc=0/0ms q=8/8 hitch=true
+  f=  165.89 gpu=  0.0 heap=923/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  289.47 gpu=  0.0 heap=781/7924MB gc=1/5ms q=6/6 hitch=true
+  f=  291.71 gpu=  0.0 heap=637/7924MB gc=3/8ms q=7/7 hitch=true
+  f=  178.64 gpu=  0.0 heap=773/7924MB gc=0/0ms q=6/6 hitch=true
+  f=  352.12 gpu=  0.0 heap=631/7924MB gc=1/5ms q=5/5 hitch=true
+  f=  259.98 gpu=  0.0 heap=763/7924MB gc=0/0ms q=6/6 hitch=true
+  f=  453.64 gpu=  0.0 heap=1159/7924MB gc=0/0ms q=6/6 hitch=false
+  f=  112.61 gpu=  0.0 heap=529/7924MB gc=1/6ms q=6/6 hitch=true
+  f=  344.94 gpu=  0.0 heap=813/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  188.97 gpu=  0.0 heap=949/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  458.08 gpu=  0.0 heap=554/7924MB gc=3/17ms q=5/5 hitch=true
+  f=  296.43 gpu=  0.0 heap=758/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  578.05 gpu=  0.0 heap=576/7924MB gc=1/5ms q=7/7 hitch=true
+  f=  381.49 gpu=  0.0 heap=920/7924MB gc=0/0ms q=8/8 hitch=true
+  f=  336.09 gpu=  0.0 heap=534/7924MB gc=1/6ms q=6/6 hitch=true
+  f=  183.01 gpu=  0.0 heap=690/7924MB gc=0/0ms q=4/4 hitch=true
+  f=  822.22 gpu=  0.0 heap=1150/7924MB gc=0/0ms q=6/6 hitch=true
+=== end of log ===

@@ -26,10 +26,32 @@ public final class SelfTest {
             }
     }
 
-    public static void smoothChecks(World world) {
-        // smooth raycast should hit ground under the player
-        int[] r = world.raycastSmooth(0.5, 200, 0.5, 0, -1, 0, 300);
-        PhysicsProbe.check("smooth raycast finds terrain from sky", r != null);
+    /** Wave 2 rewrite of the legacy terrain-mode checks: the unified fractional-height terrain
+     *  pipeline - a downward DDA raycast must find the terrain surface, and a
+     *  fractional column's canonical surface must read back through the
+     *  BlockView contract exactly as meshed. */
+    public static void fracChecks(World world) {
+        // block-mode DDA raycast finds terrain from the sky (the one pipeline)
+        bf.phys.Raycast.Hit h = bf.phys.Raycast.cast(world, 0.5, 200, 0.5, 0, -1, 0, 300);
+        PhysicsProbe.check("DDA raycast finds terrain from sky", h != null);
+        // fractional contract: surfaceTopAt = y + steps/8, full cells = y + 1
+        int top = world.topAt(0, 0);
+        if (top > 0) {
+            float topY = world.surfaceTopAt(0, top - 1, 0);
+            PhysicsProbe.check("canonical surface top of the top cell is within [y, y+1]",
+                    topY > top - 1 && topY <= top);
+        }
+        // every loaded column's top cell reports a sane surface height
+        boolean sane = true;
+        for (int x = -8; x < 8; x += 2)
+            for (int z = -8; z < 8; z += 2) {
+                int t = world.topAt(x, z);
+                if (t < 1) continue;
+                float s = world.surfaceTopAt(x, t - 1, z);
+                if (s <= t - 1 || s > t) sane = false;
+                if (world.fracStepsAt(x, t - 1, z) < 1 || world.fracStepsAt(x, t - 1, z) > 8) sane = false;
+            }
+        PhysicsProbe.check("fractional surface contract holds across the spawn area", sane);
     }
 
     public static void run(Renderer renderer, Hud hud, Inventory inv, int width, int height) {

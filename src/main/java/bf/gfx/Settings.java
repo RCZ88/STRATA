@@ -20,11 +20,10 @@ import java.util.Map;
  * changes write through apply() into the live Rtx so nothing else changes.
  */
 public final class Settings {
+    private static final Path FILE = Path.of("settings.json");
     private static final Settings INSTANCE = new Settings();
 
     public static Settings get() { return INSTANCE; }
-
-    private static final Path FILE = Path.of("settings.json");
 
     public static final String[] PRESETS = {"low", "medium", "high", "ultra"};
 
@@ -34,8 +33,12 @@ public final class Settings {
     int scalePct = 100;
 
     private Settings() {
+        loadedFromFile = Files.exists(FILE);
         load();
     }
+
+    /** True when a settings.json was found on disk at construction. */
+    public final boolean loadedFromFile;
 
     public boolean bool(String key) { return flags.getOrDefault(key, true); }
 
@@ -57,10 +60,23 @@ public final class Settings {
 
     public int presetIdx() {
         for (int i = 0; i < PRESETS.length; i++) if (PRESETS[i].equals(presetName)) return i;
-        return 2;   // default HIGH
+        return 1;   // default MEDIUM
     }
 
-    public String presetName = "high";
+    // LAG FIX (Stage E): fresh installs default to MEDIUM (SSR+CSM+bloom at
+    // 67% scale, NO ray-traced GI, NO POM). "high" turned RTGI+POM+SSR on for
+    // every out-of-the-box boot - on integrated/mid GPUs that alone is a
+    // 4-8 FPS experience. Users opt back up through the settings menu.
+    public String presetName = "medium";
+
+    /** True when no settings.json exists yet (fresh install defaults apply). */
+    public boolean freshInstall() { return !loadedFromFile; }
+
+    /** Next preset DOWN the ladder ("low" has nowhere to go: null). */
+    public String stepDownName() {
+        int i = presetIdx();
+        return i > 0 ? PRESETS[i - 1] : null;
+    }
 
     /** Cycles LOW -> MEDIUM -> HIGH -> ULTRA and applies. */
     public void cyclePreset() {

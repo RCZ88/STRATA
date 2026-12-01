@@ -30,7 +30,7 @@ public final class PhysicsProbe {
         System.out.printf("jump apex: %.3f blocks (need >= 1.24)%n", apex);
         check("jump clears 1.25-block ledge", apex >= 1.24 && apex <= 1.42);
         check("player grounded before/after", groundBefore && p.onGround);
-        check("player not in solid", !Physics.collides(world, p.aabb(), world.smooth, null));
+        check("player not in solid", !Physics.collides(world, p.aabb(), false, null));
         System.out.println("=== PHYSICS PROBE DONE ===");
     }
 

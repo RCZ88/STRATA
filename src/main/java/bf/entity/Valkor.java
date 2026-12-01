@@ -77,7 +77,7 @@ public class Valkor extends Mob {
     public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
         age++;
         alive = !dead;
-        px = x; py = y; pz = z;
+        snapshotPose();   // Sprint 1: previous-tick pose + yaw for render interpolation
         if (hurtFlash > 0) hurtFlash--;
         if (attackCd > 0) attackCd--;
         if (hitCd > 0) hitCd--;
@@ -95,7 +95,7 @@ public class Valkor extends Mob {
         double distSq = dx * dx + dz * dz;
 
         // ---- lifecycle ladder ----
-        if (phase == Phase.IDLE && distSq < 40 * 40) phase = Phase.PHASE_1;
+        if (phase == Phase.IDLE && playerVulnerable && distSq < 40 * 40) phase = Phase.PHASE_1;   // G2.4
         if (phase == Phase.PHASE_1 && health <= maxHealth * 0.5f) {
             phase = Phase.PHASE_2;
             shuttersOpen = true;      // vents snap open: exposed thermal core

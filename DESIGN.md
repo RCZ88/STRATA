@@ -1,5 +1,11 @@
 # TERRAFLUX — "Shards of the Fallen Sun" Design Plan
 
+> **SUPERSEDED — HISTORICAL.** This is the pre-STRATA Terraflux-era plan and
+> no longer governs any decision. The single source of truth is
+> **`docs/STRATA_V5_2_CONTRACT.md` (STRATA Design Bible v5.2 Canon & Agent
+> Contract)**, which supersedes the STRATA v5.1 bible and this document
+> wherever they conflict. Read that first; this file remains for history only.
+
 An Elden-Ring-flavored progression layer on top of the limitless voxel world.
 Free exploration stays the core; challenge and rewards are *discovered*, never forced.
 

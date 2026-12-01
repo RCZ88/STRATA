@@ -28,6 +28,14 @@ public final class HandRenderer {
     private final Renderer renderer;
     private final FloatBuffer fb = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
+    // ---- G2.3 headless test seams (renderer == null => geometry-only mode) ----
+    /** Headless tests inject a loaded DesignBridge here so the weapon rig and
+     *  lantern rigs resolve their boxmodels without a GL Renderer. */
+    public DesignBridge testBridge;
+    /** Accumulated vertex count of every flush() while in geometry-only mode
+     *  (renderer == null). GLBootTest keeps its own real draw-call gate. */
+    public long testVerts;
+
     public HandRenderer(Renderer renderer) { this.renderer = renderer; }
 
     // camera basis (set by Renderer.render before each hand pass)
@@ -173,10 +181,12 @@ public final class HandRenderer {
 
     private void ensureProps() {
         if (bladeModel == null) {
-            bladeModel  = renderer.designBridge.model("blade_foundry_cleaver");
-            guardModel = renderer.designBridge.model("guard_ribbed_collar");
-            gripModel  = renderer.designBridge.model("handle_copper_capacitor");
-            lanternModel = renderer.designBridge.model("lantern");
+            DesignBridge db = renderer != null ? renderer.designBridge : testBridge;
+            if (db == null) return;
+            bladeModel  = db.model("blade_foundry_cleaver");
+            guardModel  = db.model("guard_ribbed_collar");
+            gripModel   = db.model("handle_copper_capacitor");
+            lanternModel = db.model("lantern");
         }
     }
 
@@ -414,7 +424,7 @@ public final class HandRenderer {
     /** Phase 9: the first-person EMPTY HAND - a tapered forearm + fist from 4
      *  boxes (skin-tinted from the atlas hand layer, normal per-face). */
     private void renderEmptyHand(Player player, double ax, double ay, double az, double arc) {
-        int layer = renderer.atlas.handLayer();
+        int layer = renderer != null ? renderer.atlas.handLayer() : 0;
         int skin = layer >= 0 ? layer : 0;
         double sway = Math.sin(player.bob * 0.675) * 0.008;
         double hx = ax + 0.02 + sway, hy = ay - 0.02 - arc * 0.08, hz = az;
@@ -540,6 +550,11 @@ public final class HandRenderer {
     }
 
     private void flush(int vertexCount) {
+        if (renderer == null) {   // G2.3 geometry-only headless mode: count, don't upload
+            testVerts += vertexCount;
+            fb.clear();
+            return;
+        }
         fb.flip();
         renderer.drawDynamicChunkMesh(fb, vertexCount);
         fb.clear();

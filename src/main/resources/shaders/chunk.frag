@@ -41,7 +41,6 @@ uniform vec3 uGroundBounce;       // Phase 7: lower-hemisphere bounce fill
 uniform vec3 uFogColor;
 uniform vec3 uCamPos;
 uniform float uFogDensity;
-uniform int uSmoothMode;
 uniform int uDebug;      // 0 full, 1 albedo, 2 normal, 3 sky, 4 blk, 5 ao, 6 uv, 7 layer
 uniform float uGI;
 uniform float uShadow;   // legacy voxel-RT shadow lookup (used when CSM is off)
@@ -49,6 +48,7 @@ uniform int uUnder;      // 0 none, 1 water, 2 lava
 uniform float uUnderDepth;
 uniform int uCheap;      // 1 = software renderer: skip per-pixel noise
 uniform int uGhost;      // 1 = reconstruction ghost overlay pass
+uniform int uStressVis = 1;   // G1.2: 0 = structural veins/darkening OFF (the hazard is opt-in)
 uniform sampler2D uSceneTex;   // Phase 8: opaque scene color (glass refraction)
 uniform float uGlass;         // Phase 8: 1 during the translucent (glass) pass
 uniform float uPom;          // Phase 8: parallax occlusion mapping strength
@@ -97,7 +97,7 @@ float interleavedGradientNoise(vec2 p) {
 }
 
 float sampleCascade(int c, vec3 worldPos, vec3 geomNormal) {
-    // normal-offset bias eliminates staircase acne on SurfaceNets slopes
+    // normal-offset bias eliminates acne on fractional terrain steps
     float normalBias = uCascadeTexel[c] * 1.85;
     vec3 biasedPos = worldPos + geomNormal * normalBias;
 
@@ -168,44 +168,7 @@ vec3 dynamicLightContribution(vec3 pos, vec3 Ng, vec3 albedo, float metallic) {
     return acc * albedo * (1.0 - metallic) * (1.0 / PI);
 }
 
-// ---------------- world-space triplanar sampling ----------------
-vec4 triplanar(vec3 pos, vec3 n, sampler2DArray tex, out vec3 twNormal) {
-    vec3 w = pow(abs(n), vec3(4.0));
-    w /= (w.x + w.y + w.z) + 1e-5;
-    // per-axis tangent frames (world space)
-    vec3 tNx, tNy, tNz, tn;
-    vec2 uvx = pos.zy;  vec2 uvy = pos.xz;  vec2 uvz = pos.xy;
-    vec4 cx = texture(tex, vec3(uvx, vLayer));
-    vec4 cy = texture(tex, vec3(uvy, vLayer));
-    vec4 cz = texture(tex, vec3(uvz, vLayer));
-    vec4 col = cx * w.x + cy * w.y + cz * w.z;
-
-    // tangent-space normals from the RG channel, rotated per axis
-    vec3 nx = vec3(cx.rg * 2.0 - 1.0, 0.0);
-    vec3 ny = vec3(cy.rg * 2.0 - 1.0, 0.0);
-    vec3 nz = vec3(cz.rg * 2.0 - 1.0, 0.0);
-    // x-axis projection: uv=zy -> T=z, B=y
-    tNx = normalize(vec3(0.0, nx.y, nx.x));
-    // y-axis projection: uv=xz -> T=x, B=z
-    tNy = normalize(vec3(ny.x, 0.0, ny.y));
-    // z-axis projection: uv=xy -> T=x, B=y
-    tNz = normalize(vec3(nz.x, nz.y, 0.0));
-    twNormal = normalize(tNx * w.x + tNy * w.y + tNz * w.z);
-    return col;
-}
-
-vec3 matTriplanar(vec3 pos, vec3 n, sampler2DArray tex, out float roughness, out float metallic) {
-    vec3 w = pow(abs(n), vec3(4.0));
-    w /= (w.x + w.y + w.z) + 1e-5;
-    vec4 cx = texture(tex, vec3(pos.zy, vLayer));
-    vec4 cy = texture(tex, vec3(pos.xz, vLayer));
-    vec4 cz = texture(tex, vec3(pos.xy, vLayer));
-    vec4 m = cx * w.x + cy * w.y + cz * w.z;
-    roughness = m.a;
-    metallic = m.b;
-    return m.rgb;
-}
-
+// ---------------- block texture sampling ----------------
 vec4 blockSample(sampler2DArray tex) {
     return texture(tex, vec3(vUV, vLayer));
 }
@@ -232,53 +195,42 @@ vec3 F_Schlick(float u, vec3 F0) {
 void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uCamPos - vPos);
-    if (dot(N, V) < 0.0 && uSmoothMode == 0 && !gl_FrontFacing) N = -N;
+    if (dot(N, V) < 0.0 && !gl_FrontFacing) N = -N;
 
-    vec3 albedo;
-    vec3 tsn;  // texture-space (world) normal from tile
     float roughness, metallic;
     vec4 base;
 
-    if (uSmoothMode == 1) {
-        vec3 tpn;
-        base = triplanar(vPos, N, uAlbedo, tpn);
-        matTriplanar(vPos, N, uMat, roughness, metallic);
-        tsn = tpn;
-    } else {
-        vec3 T, B;
-        if (abs(N.y) > 0.7)      { T = vec3(1, 0, 0); B = vec3(0, 0, 1); }
-        else if (abs(N.x) > 0.7) { T = vec3(0, 0, 1); B = vec3(0, 1, 0); }
-        else                     { T = vec3(1, 0, 0); B = vec3(0, 1, 0); }
-        // Phase 8: PARALLAX OCCLUSION MAPPING - the height atlas drives a
-        // single-occlusion relief march along the tangent-space view ray,
-        // fading out between 5..15 blocks so distance stays ZERO-grain clean
-        // (the Phase 7 anti-shimmer contract). Skipped for glass + ghosts.
-        vec2 pomUV = vUV;
-        if (uPom > 0.5 && uGlass < 0.5 && uGhost == 0) {
-            float pomDist = length(uCamPos - vPos);
-            float pomFade = 1.0 - smoothstep(5.0, 15.0, pomDist);
-            if (pomFade > 0.02) {
-                vec3 vt = vec3(dot(V, T), dot(V, B), dot(V, N));
-                vec2 dir = vt.xy / max(abs(vt.z), 0.4);
-                float h0 = texture(uHeight, vec3(vUV, vLayer)).r;
-                pomUV = vUV - dir * (h0 * 2.0 - 1.0) * 0.045 * pomFade;
-            }
+    vec3 T, B;
+    if (abs(N.y) > 0.7)      { T = vec3(1, 0, 0); B = vec3(0, 0, 1); }
+    else if (abs(N.x) > 0.7) { T = vec3(0, 0, 1); B = vec3(0, 1, 0); }
+    else                      { T = vec3(1, 0, 0); B = vec3(0, 1, 0); }
+    // Phase 8: PARALLAX OCCLUSION MAPPING - the height atlas drives a
+    // single-occlusion relief march along the tangent-space view ray,
+    // fading out between 5..15 blocks so distance stays ZERO-grain clean
+    // (the Phase 7 anti-shimmer contract). Skipped for glass + ghosts.
+    // Wave 2: works cleanly on fractional tops and partial side faces -
+    // their UVs stay within the unit tile.
+    vec2 pomUV = vUV;
+    if (uPom > 0.5 && uGlass < 0.5 && uGhost == 0) {
+        float pomDist = length(uCamPos - vPos);
+        float pomFade = 1.0 - smoothstep(5.0, 15.0, pomDist);
+        if (pomFade > 0.02) {
+            vec3 vt = vec3(dot(V, T), dot(V, B), dot(V, N));
+            vec2 dir = vt.xy / max(abs(vt.z), 0.4);
+            float h0 = texture(uHeight, vec3(vUV, vLayer)).r;
+            pomUV = vUV - dir * (h0 * 2.0 - 1.0) * 0.045 * pomFade;
         }
-        base = blockSampleAt(uAlbedo, pomUV);
-        vec4 m = blockSampleAt(uMat, pomUV);
-        tsn = vec3(m.rg * 2.0 - 1.0, 0.0);
-        tsn = normalize(T * tsn.x + B * tsn.y + N * tsn.z);
-        roughness = m.a;
-        metallic = m.b;
     }
-    // correct triplanar tangent normals into world space
-    if (uSmoothMode == 1) {
-        tsn = normalize(mix(tsn, N, 0.35));
-    }
+    base = blockSampleAt(uAlbedo, pomUV);
+    vec4 m = blockSampleAt(uMat, pomUV);
+    vec3 tsn = vec3(m.rg * 2.0 - 1.0, 0.0);
+    tsn = normalize(T * tsn.x + B * tsn.y + N * tsn.z);
+    roughness = m.a;
+    metallic = m.b;
 
     // alpha cutout
     if (base.a < 0.4) discard;
-    albedo = base.rgb;
+    vec3 albedo = base.rgb;
 
     float camDist = length(uCamPos - vPos);
 
@@ -305,8 +257,8 @@ void main() {
     // face normal - noise-perturbed normals in NdotL speckled every sunlit
     // surface. The perturbed normal drives specular + micro-shading only.
     vec3 Ng = normalize(vNormal);
-    if (dot(Ng, V) < 0.0 && uSmoothMode == 0 && !gl_FrontFacing) Ng = -Ng;
-    vec3 Ns = N;   // carries the material/triplanar perturbation
+    if (dot(Ng, V) < 0.0 && !gl_FrontFacing) Ng = -Ng;
+    vec3 Ns = N;   // carries the material-normal perturbation
 
     // ---- Phase 7: Toksvig-style roughness AA (screen-space normal variance
     // raises the roughness floor near edges: kills specular fireflies) ----
@@ -402,7 +354,7 @@ void main() {
 
     // Phase 3A: graceful strain warnings - hairline stress cracks on cells in
     // the strained band (0.75 <= ratio < 1.0). Subtle dark veins, not black.
-    if (stress > 0.739 && uGhost == 0) {
+    if (stress > 0.739 && uGhost == 0 && uStressVis == 1) {   // G1.2: opt-in hazard veins
         float vein = step(0.80, vnoise(vPos * 19.0)) * (0.35 + 0.65 * vnoise(vPos * 47.0));
         float s = clamp((stress - 0.74) * 3.0, 0.0, 1.0);
         color *= 1.0 - vein * s * 0.35;

@@ -17,7 +17,7 @@ import java.util.List;
 public final class Tools {
     public static final int BASE = 1000;
 
-    public enum Kind { PICKAXE, AXE, SHOVEL, SWORD, NONE }
+    public enum Kind { PICKAXE, AXE, SHOVEL, SWORD, CHISEL, NONE }
     public enum Tier { WOOD, STONE, COPPER, IRON, DIAMOND }
 
     /** One tool definition. id = BASE + index into ALL. */
@@ -67,6 +67,10 @@ public final class Tools {
         add("copper_axe",          "Brass-Arc Trench Axe",          Kind.AXE,     Tier.COPPER,  5.0f, 4);
         add("copper_shovel",       "Brass-Arc Drift Spade",       Kind.SHOVEL,  Tier.COPPER,  5.0f, 2);
         add("copper_sword",        "Brass-Arc Cutter",        Kind.SWORD,   Tier.COPPER,  1.0f, 6);
+        // GROUP 6: the Reshape Chisel - the tool REQUIRED to place non-cube
+        // shape forms (G3's Core-12) in survival. Each shaped placement wears
+        // it 1 durability. Appended LAST so no existing tool id shifts.
+        add("reshape_chisel",        "Reshape Chisel",          Kind.CHISEL,   Tier.IRON,    1.0f, 2);
     }
 
     private Tools() { }
@@ -93,6 +97,7 @@ public final class Tools {
             case AXE     -> cat.equals("wood");
             case SHOVEL  -> cat.equals("natural");
             case SWORD   -> false;
+            case CHISEL  -> false;
             default      -> false;
         };
         return right ? d.speed : 1.0f;

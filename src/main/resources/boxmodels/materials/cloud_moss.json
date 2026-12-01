@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "cloud_moss",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#4E7D70",
+      "texture": "lush_moss_turf",
+      "textureAsset": "lush_moss_turf",
+      "target": "block"
+    }
+  ]
+}

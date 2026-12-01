@@ -44,6 +44,7 @@ public final class GloomStalker extends BoxmodelMob {
 
     @Override
     public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
+        snapshotPose();   // Sprint 1: moved to the TOP of the tick so pyaw captures the previous heading
         if (flinchCd > 0) flinchCd--;
         boolean flinching = flinchCd > 0;
 
@@ -55,7 +56,7 @@ public final class GloomStalker extends BoxmodelMob {
             vx += (retreatX * 0.9 - vx) * 0.2;
             vz += (retreatZ * 0.9 - vz) * 0.2;
             staggerTicks = 10;          // vulnerable while it shields its eyes
-        } else {
+        } else if (playerVulnerable) {   // G2.4: never stalks a creative player
             double distSq = dx * dx + dz * dz;
             if (distSq > 1.8 * 1.8) {
                 yaw = (float) Math.atan2(dx, -dz);
@@ -78,7 +79,7 @@ public final class GloomStalker extends BoxmodelMob {
         onGround = r.onGround;
         double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
         if (hs > 0.005) walkAnim += hs * 5.0;
-        px = x; py = y; pz = z;
+        
         age++;
         alive = !dead;
         if (hurtFlash > 0) hurtFlash--;

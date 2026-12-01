@@ -11,7 +11,7 @@ import static org.lwjgl.glfw.GLFW.glfwGetTime;
  * combat feels responsive instead of eating inputs.
  */
 public final class InputBuffer {
-    public enum Action { JUMP, ATTACK, DODGE }
+    public enum Action { JUMP, ATTACK, DODGE, BLOCK }
 
     public static final double WINDOW_SEC = 0.150;
 

@@ -53,7 +53,7 @@ public final class IronColossus extends BoxmodelMob {
     public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
         age++;
         alive = !dead;
-        px = x; py = y; pz = z;
+        snapshotPose();   // Sprint 1: previous-tick pose + yaw for render interpolation
         if (hurtFlash > 0) hurtFlash--;
         if (attackCd > 0) attackCd--;
         if (hitCd > 0) hitCd--;
@@ -95,11 +95,11 @@ public final class IronColossus extends BoxmodelMob {
                 if (--actionTimer <= 0) actionState = PATROL;
             }
             default -> {    // PATROL
-                if (distSq > 2.5 * 2.5) {
+                if (playerVulnerable && distSq > 2.5 * 2.5) {   // G2.4: creative never engaged
                     yaw = (float) Math.atan2(dx, -dz);
                     speed = moveSpeed;
                 }
-                if (--slamCd <= 0 && distSq < 28 * 28) {
+                if (playerVulnerable && --slamCd <= 0 && distSq < 28 * 28) {
                     actionState = TELEGRAPH;
                     actionTimer = 36;
                 }

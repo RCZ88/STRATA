@@ -126,6 +126,16 @@ public final class Ui2D {
         text(cx - textWidth(s, sc) * 0.5f, y, s, r, g, b, a, sc);
     }
 
+    /** Solid triangle (3 xy pairs) - chamfer corner cuts. */
+    public void triangle(float x0, float y0, float x1, float y1, float x2, float y2,
+                         float r, float g, float b, float a) {
+        if (quads * 36 + 36 > buf.capacity()) flush();
+        vert(x0, y0, 0, 0, LAYER_SOLID, r, g, b, a);
+        vert(x1, y1, 0, 0, LAYER_SOLID, r, g, b, a);
+        vert(x2, y2, 0, 0, LAYER_SOLID, r, g, b, a);
+        quads += 3;
+    }
+
     /** Arbitrary-corner quad (for iso icons). xy/uv are 8-float corner lists: v0,v1,v2,v3. */
     public void quadCorners(float[] xy, float[] uv, int layer, float r, float g, float b, float a) {
         int[] order = {0, 1, 2, 0, 2, 3};
@@ -165,6 +175,128 @@ public final class Ui2D {
     public void iconFlat(float x, float y, float s, int layer) {
         if (layer < 0) { rect(x, y, s, s, 0.8f, 0.2f, 0.2f, 1.0f); return; }
         quadRaw(x, y, x + s, y + s, 0, 0, 1, 1, layer, 1f, 1f, 1f, 1f);
+    }
+
+    // ------------------------------------------------------------------ STRATA industrial design system (Stage D1)
+    // The shared visual language for every menu/screen: poured-concrete plates
+    // with chamfered corners, brass hairline frames, amber VOLTAGE rails on
+    // selection, hazard-enamel warning trims and oscilloscope-screen panels.
+    // Palette mirrors the DesignBridge HEX_PALETTE the world itself uses
+    // (#22252a soot steel, #c79a4b brass, #ffb830 voltage, #e8a020 hazard,
+    // #eae6df spire ceramic, #32e6ff optic cyan).
+
+    /** Soot-steel panel background (0x22252a family). */
+    public static final float[] SOOT = {0.055f, 0.060f, 0.075f};
+    /** Poured-concrete mid tone. */
+    public static final float[] CONCRETE = {0.30f, 0.31f, 0.33f};
+    /** Brushed brass accent (0xc79a4b). */
+    public static final float[] BRASS = {0.78f, 0.60f, 0.29f};
+    /** Voltage amber (0xffb830) - the selection/energy accent. */
+    public static final float[] VOLTAGE = {1.00f, 0.72f, 0.29f};
+    /** Hazard enamel (0xe8a020) - warning trims. */
+    public static final float[] HAZARD = {0.91f, 0.63f, 0.13f};
+    /** Spire ceramic (0xeae6df) - headline text. */
+    public static final float[] CERAMIC = {0.92f, 0.90f, 0.87f};
+    /** Optic cyan (0x32e6ff) - data/console text. */
+    public static final float[] CYAN = {0.20f, 0.90f, 1.00f};
+
+    /** An industrial PLATE: dark fill, chamfered corners (cut = corner cut in
+     *  px), a top-left brass hairline highlight and a bottom-right shadow.
+     *  The chamfer reads as cast/machined metal, not a rounded web card. */
+    public void plate(float x, float y, float w, float h, float cut) {
+        float[] c = SOOT;
+        float a = 0.94f;
+        // central band + two side rects (the hexagonal silhouette)
+        rect(x + cut, y, w - cut * 2, h, c[0], c[1], c[2], a);
+        rect(x, y + cut, cut, h - cut * 2, c[0], c[1], c[2], a);
+        rect(x + w - cut, y + cut, cut, h - cut * 2, c[0], c[1], c[2], a);
+        // the four corner cuts (right triangles)
+        triangle(x, y + cut, x + cut, y, x + cut, y + cut, c[0], c[1], c[2], a);
+        triangle(x + w - cut, y, x + w, y + cut, x + w - cut, y + cut, c[0], c[1], c[2], a);
+        triangle(x, y + h - cut, x + cut, y + h - cut, x + cut, y + h, c[0], c[1], c[2], a);
+        triangle(x + w - cut, y + h - cut, x + w, y + h - cut, x + w - cut, y + h, c[0], c[1], c[2], a);
+        // machined edge: top-left hairline light + bottom-right shadow
+        rect(x + cut, y, w - cut * 2, 1, c[0] * 3.2f + 0.12f, c[1] * 3.2f + 0.12f, c[2] * 3.2f + 0.13f, 0.85f);
+        rect(x, y + cut, 1, h - cut * 2, c[0] * 2.4f + 0.08f, c[1] * 2.4f + 0.08f, c[2] * 2.4f + 0.09f, 0.8f);
+        rect(x + cut, y + h - 1, w - cut * 2, 1, 0f, 0f, 0f, 0.6f);
+        rect(x + w - 1, y + cut, 1, h - cut * 2, 0f, 0f, 0f, 0.5f);
+    }
+
+    /** A screen/console panel: near-black glass with a cyan scanline field -
+     *  every readout (stat cards, telemetry, the console log) uses this. */
+    public void screenPanel(float x, float y, float w, float h) {
+        rect(x, y, w, h, 0.012f, 0.02f, 0.032f, 0.93f);
+        // scanlines every 4px
+        for (float ly = y + 3; ly < y + h - 2; ly += 4)
+            rect(x + 2, ly, w - 4, 1, 0.06f, 0.10f, 0.13f, 0.55f);
+        // brass bezel
+        rect(x, y, w, 1, BRASS[0] * 0.5f, BRASS[1] * 0.5f, BRASS[2] * 0.5f, 0.8f);
+        rect(x, y + h - 1, w, 1, BRASS[0] * 0.3f, BRASS[1] * 0.3f, BRASS[2] * 0.3f, 0.7f);
+        rect(x, y, 1, h, BRASS[0] * 0.4f, BRASS[1] * 0.4f, BRASS[2] * 0.4f, 0.75f);
+        rect(x + w - 1, y, 1, h, BRASS[0] * 0.3f, BRASS[1] * 0.3f, BRASS[2] * 0.3f, 0.7f);
+    }
+
+    /** The amber VOLTAGE rail: a selection marker strip on the left edge. */
+    public void voltageRail(float x, float y, float h) {
+        rect(x, y, 3, h, VOLTAGE[0], VOLTAGE[1], VOLTAGE[2], 0.95f);
+        rect(x + 3, y, 1, h, VOLTAGE[0] * 0.5f, VOLTAGE[1] * 0.5f, VOLTAGE[2] * 0.5f, 0.55f);
+    }
+
+    /** Hazard-enamel diagonal warning stripes (header trims, warnings). */
+    public void hazardStripes(float x, float y, float w, float h) {
+        rect(x, y, w, h, 0.09f, 0.08f, 0.06f, 0.95f);
+        // clipped parallelogram stripes via two triangles each: rising edge
+        // h px, flat top h px (the classic hazard-enamel band)
+        for (float sx = x - h; sx < x + w; sx += h * 2.4f) {
+            float blX = Math.max(sx, x);
+            float tlX = Math.min(Math.max(sx + h, x), x + w);
+            float trX = Math.min(sx + 2 * h, x + w);
+            float brX = Math.max(Math.min(sx + h, x + w), x);
+            if (trX <= blX) continue;
+            float r = HAZARD[0], g = HAZARD[1], b = HAZARD[2];
+            // lower triangle (bl, br, mid) + upper triangle (tl, mid, tr)
+            triangle(blX, y + h, brX, y + h, Math.max(blX, Math.min(brX, (blX + brX) / 2)), y, r, g, b, 0.85f);
+            triangle(tlX, y, trX, y, Math.max(tlX, Math.min(trX, (tlX + trX) / 2)), y + h, r, g, b, 0.85f);
+        }
+    }
+
+    /** A machined toggle switch (industrial breaker style). */
+    public void toggleSwitch(float x, float y, float w, float h, boolean on) {
+        // housing
+        rect(x, y, w, h, 0.10f, 0.11f, 0.13f, 0.95f);
+        rect(x, y, w, 1, 0.22f, 0.23f, 0.26f, 0.9f);
+        rect(x, y + h - 1, w, 1, 0f, 0f, 0f, 0.6f);
+        // the lever track + knob
+        float knobW = w * 0.52f;
+        rect(x + 2, y + 2, w - 4, h - 4, 0.045f, 0.05f, 0.065f, 1f);
+        if (on) {
+            rect(x + 2, y + 2, w - 4, h - 4, VOLTAGE[0] * 0.16f, VOLTAGE[1] * 0.16f, VOLTAGE[2] * 0.16f, 0.75f);
+            rect(x + w - knobW - 2, y + 2, knobW, h - 4, VOLTAGE[0], VOLTAGE[1], VOLTAGE[2], 0.95f);
+            rect(x + w - knobW - 2, y + 2, knobW, 1, 1f, 0.85f, 0.5f, 1f);
+        } else {
+            rect(x + 2, y + 2, knobW, h - 4, 0.34f, 0.35f, 0.38f, 0.9f);
+        }
+    }
+
+    /** A value meter bar (range rows): soot track + amber fill + brass endcaps. */
+    public void meter(float x, float y, float w, float h, float frac, float[] fill) {
+        rect(x, y, w, h, 0.07f, 0.075f, 0.09f, 0.95f);
+        rect(x, y, w, 1, 0.16f, 0.17f, 0.19f, 0.85f);
+        float fw = Math.max(0f, Math.min(1f, frac)) * (w - 2);
+        if (fw > 0) rect(x + 1, y + 1, fw, h - 2, fill[0], fill[1], fill[2], 0.92f);
+        // brass endcaps
+        rect(x, y, 1, h, BRASS[0] * 0.5f, BRASS[1] * 0.5f, BRASS[2] * 0.5f, 0.8f);
+        rect(x + w - 1, y, 1, h, BRASS[0] * 0.5f, BRASS[1] * 0.5f, BRASS[2] * 0.5f, 0.8f);
+    }
+
+    /** A hazard-tick notched meter (the night-debt readout style). */
+    public void hazardTicks(float x, float y, float w, float h, int ticks, float[] lit, int litCount) {
+        float tw = (w - (ticks - 1) * 2) / ticks;
+        for (int i = 0; i < ticks; i++) {
+            float tx = x + i * (tw + 2);
+            boolean on = i < litCount;
+            rect(tx, y, tw, h, on ? lit[0] : 0.13f, on ? lit[1] : 0.13f, on ? lit[2] : 0.14f, on ? 0.95f : 0.8f);
+        }
     }
 
     public void flush() {

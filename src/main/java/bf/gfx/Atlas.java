@@ -37,6 +37,49 @@ public final class Atlas {
      *  time only (boot, zero per-frame parsing). */
     private final Map<String, int[]> pngCache = new HashMap<>();
 
+    /** Sprint 1 companion `_material.png` cache: texture stem -> ARGB pixels
+     *  (RG = tangent normal.xy, B = metallic, A = roughness). Only textures
+     *  that SHIP a companion land here; everyone else keeps the synthesized
+     *  sobel-from-luma material (full backward compatibility). */
+    private final Map<String, int[]> matPngCache = new HashMap<>();
+
+    /** Sprint 1: layer index -> companion material pixels for layers whose
+     *  "png" tile shipped a `<name>_material.png`. Filled during bake(),
+     *  consumed by the material synthesis pass. */
+    private final Map<Integer, int[]> layerMaterialOverride = new HashMap<>();
+
+    /** PART 1 (Design Bridge ingest): standalone MATERIAL texture stems -
+     *  textures NOT referenced by any block def but bound by a
+     *  strata.materials.v1 manifest (boxmodel color->texture slots). Baked as
+     *  extra atlas layers so every boxmodel cuboid resolves real texels. */
+    private static final String[] DEFAULT_MATERIAL_STEMS = {
+            "cast_iron_plate", "shadow_steel", "brushed_brass", "pressure_glass",
+            "warm_lantern_glass", "mirror_reflector", "oxidized_fiber", "abyssal_chitin",
+            "cut_timber", "wet_soot_recess"
+    };
+    /** stem -> atlas layer (this bake). Static: DesignBridge resolves through
+     *  {@link #materialLayer(String)} without holding an Atlas instance. */
+    private static final Map<String, Integer> MATERIAL_LAYERS = new HashMap<>();
+    /** True when the stem is a baked standalone material layer. */
+    public static boolean hasMaterialLayer(String stem) { return MATERIAL_LAYERS.containsKey(stem); }
+    /** Atlas layer for a standalone material texture stem, or -1. */
+    public static int materialLayer(String stem) { Integer i = MATERIAL_LAYERS.get(stem); return i == null ? -1 : i; }
+    /** Headless diagnostic: how many standalone material textures baked. */
+    public static int materialLayersBaked() { return MATERIAL_LAYERS.size(); }
+
+    /** PART 1: block "png" texture stems -> the atlas layer that block baked
+     *  (filled during bake) - the OTHER half of texture resolution. */
+    private static final Map<String, Integer> BLOCK_TEXTURE_LAYERS = new HashMap<>();
+
+    /** PART 1: the atlas layer a texture stem renders as - standalone material
+     *  layer first, then any block that paints the same png stem, else -1. */
+    public static int textureLayerAny(String stem) {
+        Integer i = MATERIAL_LAYERS.get(stem);
+        if (i != null) return i;
+        i = BLOCK_TEXTURE_LAYERS.get(stem);
+        return i == null ? -1 : i;
+    }
+
     public int layers() { return layers; }
     public int albedoTexture() { return albedoTex; }
     public int matTexture() { return matTex; }
@@ -64,19 +107,38 @@ public final class Atlas {
     private int[] pngPixels(String key) {
         if (key == null || key.isEmpty()) return null;
         if (pngCache.containsKey(key)) return pngCache.get(key);
-        int[] px = null;
+        int[] px = loadPngTile(key + ".png");
+        pngCache.put(key, px);
+        return px;
+    }
+
+    /** Sprint 1: loads the companion material tile textures/<key>_material.png
+     *  (RG = tangent normal.xy, B = metallic, A = roughness) for a "png"-kind
+     *  texture. Same loader, same cache rules, same never-break fallback
+     *  (null = no companion shipped, synthesize as before). */
+    private int[] materialPixels(String key) {
+        if (key == null || key.isEmpty()) return null;
+        if (matPngCache.containsKey(key)) return matPngCache.get(key);
+        int[] px = loadPngTile(key + "_material.png");
+        matPngCache.put(key, px);
+        return px;
+    }
+
+    /** Shared 16x16 ARGB tile loader: disk textures/<rel> first, then the
+     *  classpath /textures/<rel>. Resamples to TILE x TILE (never upscales). */
+    private int[] loadPngTile(String rel) {
         try {
             BufferedImage img = null;
-            Path p = Path.of("textures", key + ".png");
+            Path p = Path.of("textures", rel);
             if (Files.exists(p)) {
                 img = ImageIO.read(p.toFile());
             } else {
-                try (InputStream in = Atlas.class.getResourceAsStream("/textures/" + key + ".png")) {
+                try (InputStream in = Atlas.class.getResourceAsStream("/textures/" + rel)) {
                     if (in != null) img = ImageIO.read(in);
                 }
             }
             if (img != null) {
-                px = new int[TILE * TILE];
+                int[] px = new int[TILE * TILE];
                 // resample if the shipped tile is not 16x16 (never upscale)
                 BufferedImage src = img;
                 if (img.getWidth() != TILE || img.getHeight() != TILE) {
@@ -89,18 +151,26 @@ public final class Atlas {
                 }
                 int[] rgb = src.getRGB(0, 0, TILE, TILE, null, 0, TILE);
                 System.arraycopy(rgb, 0, px, 0, TILE * TILE);
+                return px;
             }
-        } catch (Exception e) {
-            px = null;
+        } catch (Exception ignored) {
         }
-        pngCache.put(key, px);
-        return px;
+        return null;
     }
 
     /** Headless diagnostic: number of PNG tiles actually loaded. */
     public int pngTilesLoaded() {
         int n = 0;
         for (int[] v : pngCache.values()) if (v != null) n++;
+        return n;
+    }
+
+    /** Sprint 1 headless diagnostic: number of `_material.png` companions
+     *  actually loaded (layers that bake real PBR data instead of the
+     *  synthesized-from-luma default). */
+    public int companionTilesLoaded() {
+        int n = 0;
+        for (int[] v : matPngCache.values()) if (v != null) n++;
         return n;
     }
 
@@ -267,6 +337,38 @@ public final class Atlas {
                 case "outline" -> {
                     int b = Math.min(Math.min(x, y), Math.min(TILE - 1 - x, TILE - 1 - y));
                     if (b == 0) { c = mix(c, l.color, l.colorAlpha); h = 0.4f; }
+                }
+                // Sprint 2A: DesignBridge v5 recipe export kinds (highbay panel,
+                // forge grate, grate/bars...) - horizontal plank courses with
+                // mortar seams (steel mesh reads as grating at h=2/line=1).
+                case "planks" -> {
+                    int row = y / Math.max(1, l.h);
+                    int jx = (int) (hash(l.seed + row, row, 31) * l.jitter * Math.max(1, l.w));
+                    int px = (x + jx) % Math.max(1, l.w);
+                    boolean seam = (y % Math.max(1, l.h)) < l.line || px < l.line;
+                    if (seam) { c = mix(c, l.mortar, 0.95f); h = 0.28f; }
+                    else {
+                        c = mix(c, shade(l.color, 0.92f + hash(l.seed + row * 17, x, y) * 0.18f), l.colorAlpha);
+                        h = 0.62f;
+                    }
+                }
+                // alternating bands of two colors with period `scale` px along dir.
+                case "stripes" -> {
+                    float g = "v".equals(l.dir) ? x / (float) Math.max(1, l.scale) : y / (float) Math.max(1, l.scale);
+                    boolean bandA = ((int) Math.floor(g)) % 2 == 0;
+                    int sc = bandA ? l.from : l.to;
+                    c = mix(c, sc, 0.92f);
+                    h = bandA ? 0.66f : 0.5f;
+                    // soft band edge so the seam never aliases at distance
+                    float frac = g - (float) Math.floor(g);
+                    if (frac < 0.12f || frac > 0.88f) c = mix(c, shade(sc, 0.85f), 0.5f);
+                }
+                // sparse ordered dither sprinkle of one color at density `amount`.
+                case "dither" -> {
+                    if (hash(l.seed + 91, x, y) < l.amount) {
+                        c = mix(c, l.color, l.colorAlpha * 0.85f);
+                        h = 0.72f;
+                    }
                 }
                 default -> { }
             }
@@ -715,10 +817,17 @@ public final class Atlas {
 
     /** Bakes all block tiles (+ crack overlays + tool icons + data-item sprites + hand); assigns layer indices. */
     public void bake(BlockRegistry reg) {
+        layerMaterialOverride.clear();   // Sprint 1: fresh bake, fresh companion set
+        MATERIAL_LAYERS.clear();         // PART 1: fresh bake, fresh material-stem set
+        BLOCK_TEXTURE_LAYERS.clear();   // PART 1: fresh bake, fresh block-texture map
+        java.util.List<String> materialStems = new java.util.ArrayList<>();
+        for (String stem : materialStemList())
+            if (loadPngTile(stem + ".png") != null) materialStems.add(stem);
         bf.game.ItemRegistry ir = bf.game.ItemRegistry.get();   // ensure items.json is loaded
         int n = BlockRegistry.CRACK_STAGES + bf.game.Tools.all().size() + 1; // cracks + tool icons + hand layer
         for (BlockRegistry.Def d : reg.all()) n += (d.top != d.side || d.bottom != d.side) ? 3 : 1;
         n += ir.explicitItems().size();                        // data items (stick, coal, strata_core...)
+        n += materialStems.size();                             // PART 1: standalone material textures
         layers = Math.max(1, n);
         albedo = new int[layers * TILE * TILE];
         mat = new int[layers * TILE * TILE];
@@ -730,15 +839,20 @@ public final class Atlas {
         for (BlockRegistry.Def d : reg.all()) {
             boolean multi = (d.top != d.side) || (d.bottom != d.side);
             if (!multi) {
+                captureMaterialCompanion(d.top, li);
+                if ("png".equals(d.top.paint) && d.top.png != null) BLOCK_TEXTURE_LAYERS.put(d.top.png, li);
                 paint(d.top.paint, d.top, albedo, li * TILE * TILE, height);
                 d.layerTop = d.layerBottom = d.layerSide = li;
                 finishLayer(li, d, false);
                 li++;
             } else {
+                captureMaterialCompanion(d.top, li);
                 paint(d.top.paint, d.top, albedo, li * TILE * TILE, height);
                 d.layerTop = li; finishLayer(li, d, false); li++;
+                captureMaterialCompanion(d.bottom, li);
                 paint(d.bottom.paint, d.bottom, albedo, li * TILE * TILE, height);
                 d.layerBottom = li; finishLayer(li, d, false); li++;
+                captureMaterialCompanion(d.side, li);
                 paint(d.side.paint, d.side, albedo, li * TILE * TILE, height);
                 d.layerSide = li; finishLayer(li, d, true); li++;
             }
@@ -812,11 +926,66 @@ public final class Atlas {
         layerOwner = Blocks.STONE;
         li++;
 
-        // material map from heights: sobel normals + roughness/metallic
+        // PART 1: standalone Design Bridge MATERIAL textures (the 10-PNG
+        // batch): real texels + luma relief, luma-synthesized PBR (no
+        // _material.png companions ship with this batch - verified).
+        for (String stem : materialStems) {
+            int off = li * TILE * TILE;
+            int[] px = loadPngTile(stem + ".png");
+            for (int y = 0; y < TILE; y++)
+                for (int x = 0; x < TILE; x++) {
+                    int i = y * TILE + x;
+                    if (px != null) {
+                        int argb = px[i];
+                        albedo[off + i] = (argb >>> 24) == 0 ? 0 : (0xFF000000 | (argb & 0xFFFFFF));
+                        height[off + i] = Math.clamp((0.2126f * ((argb >> 16) & 255)
+                                + 0.7152f * ((argb >> 8) & 255) + 0.0722f * (argb & 255)) / 255f, 0f, 1f);
+                    } else {
+                        albedo[off + i] = 0xFF888888;
+                        height[off + i] = 0.5f;
+                    }
+                }
+            MATERIAL_LAYERS.put(stem, li);
+            avg[li] = avgOf(off);
+            layerOwner = Blocks.STONE;
+            li++;
+        }
+
+        // material map from heights: sobel normals + roughness/metallic.
+        // Sprint 1: a layer whose "png" tile shipped a `<name>_material.png`
+        // companion bakes THAT data directly (RG = tangent normal.xy,
+        // B = metallic, A = roughness) - no synthesis. The shader sampler
+        // contract in chunk.frag is untouched: the companion simply replaces
+        // the texel data inside the same uMat texture-array layer.
         for (int l = 0; l < layers; l++) {
             int off = l * TILE * TILE;
+            int[] comp = layerMaterialOverride.get(l);
+            if (comp != null) {
+                for (int i = 0; i < TILE * TILE; i++) {
+                    int m = comp[i];
+                    // companion ARGB: A=rough, R=nx, G=ny, B=metal -> repack
+                    // into the int layout the upload loop maps onto GPU RGBA
+                    // (int B field -> GPU R, G -> G, int R field -> GPU B, A -> A)
+                    mat[off + i] = ((m >>> 24) << 24) | ((m & 0xFF) << 16) | (m & 0xFF00) | ((m >> 16) & 0xFF);
+                }
+                continue;
+            }
             float rough = reg.def(blockIdOfLayer(l)).roughness();
             float metal = reg.def(blockIdOfLayer(l)).metallic();
+            // PART 1: standalone material layers carry their own heuristic PBR
+            // (the synthesized path below reads the owning BLOCK's values)
+            if (blockIdOfLayer(l) <= 0) { rough = 0.72f; metal = 0.08f; }
+            if (blockIdOfLayer(l) == Blocks.STONE && layerMaterialOverride.get(l) == null) {
+                // standalone/tool/hand/crack layers all carry layerOwner=STONE:
+                // give the metallic material stems their steel/brass character
+                String owner = stemOfLayer(l);
+                if (owner != null && (owner.contains("steel") || owner.contains("iron")
+                        || owner.contains("brass") || owner.contains("mirror"))) {
+                    rough = 0.38f; metal = 0.85f;
+                } else if (owner != null && (owner.contains("glass") || owner.contains("lantern"))) {
+                    rough = 0.12f; metal = 0.0f;
+                }
+            }
             for (int y = 0; y < TILE; y++)
                 for (int x = 0; x < TILE; x++) {
                     float hl = height[off + y * TILE + ((x + TILE - 1) % TILE)];
@@ -831,6 +1000,49 @@ public final class Atlas {
                     mat[off + y * TILE + x] = (ma << 24) | (mb << 16) | (my << 8) | mx;
                 }
         }
+    }
+
+    /** Sprint 1: registers the `<name>_material.png` companion of a "png"
+     *  paint-kind tile for one atlas layer. No companion on disk = no entry
+     *  (the layer keeps the fully backward-compatible synthesized material). */
+    private void captureMaterialCompanion(BlockRegistry.Tex t, int layer) {
+        layerMaterialOverride.remove(layer);
+        if (t == null || !"png".equals(t.paint)) return;
+        String key = t.png != null ? t.png : t.paint;   // same key resolution as pngPixels
+        int[] comp = materialPixels(key);
+        if (comp != null) layerMaterialOverride.put(layer, comp);
+    }
+
+    /** PART 1: the standalone material texture stem owning a layer, or null
+     *  (used by the PBR heuristic above). */
+    private String stemOfLayer(int layer) {
+        for (var e : MATERIAL_LAYERS.entrySet())
+            if (e.getValue() == layer) return e.getKey();
+        return null;
+    }
+
+    /** PART 1: the standalone material stem list - textures/materials.txt on
+     *  disk first (future batches), else the shipped 10-texture batch. */
+    private static java.util.List<String> materialStemList() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            Path f = Path.of("textures", "materials.txt");
+            InputStream in = null;
+            if (Files.exists(f)) {
+                in = Files.newInputStream(f);
+            } else {
+                in = Atlas.class.getResourceAsStream("/textures/materials.txt");
+            }
+            if (in != null) {
+                String txt = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                in.close();
+                for (String line : txt.split("\\s+"))
+                    if (!line.isBlank()) out.add(line.trim());
+                if (!out.isEmpty()) return out;
+            }
+        } catch (Exception ignored) { }
+        out.addAll(java.util.Arrays.asList(DEFAULT_MATERIAL_STEMS));
+        return out;
     }
 
     private int layerOwner; // filled during bake scan
@@ -1027,4 +1239,16 @@ public final class Atlas {
 
     /** Raw albedo pixel accessor (headless diagnostics). */
     public int albedoPixel(int layer, int i) { return albedo[layer * TILE * TILE + i]; }
+
+    /** Sprint 1 headless diagnostic: one material texel in GPU CHANNEL ORDER
+     *  (r = tangent normal.x, g = tangent normal.y, b = metallic, a =
+     *  roughness) - exactly what chunk.frag samples from uMat. */
+    public int[] matChannels(int layer, int x, int y) {
+        int c = mat[layer * TILE * TILE + y * TILE + x];
+        return new int[]{c & 255, (c >> 8) & 255, (c >> 16) & 255, (c >>> 24) & 255};
+    }
+
+    /** Sprint 1 headless diagnostic: true when this atlas layer baked a
+     *  `_material.png` companion instead of the synthesized default. */
+    public boolean layerHasCompanion(int layer) { return layerMaterialOverride.containsKey(layer); }
 }

@@ -3,6 +3,8 @@ package bf.world;
 import bf.game.Blocks;
 import bf.util.Noise;
 import bf.util.Rng;
+import bf.world.gen.MacroSiteRegistry;
+import bf.world.gen.StrataLayout;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,6 +29,25 @@ public final class WorldGen {
     public bf.world.gen.RuinGenerator ruins;
     /** Phase 8: macro-region landmark structure loader (boot-parsed, stamped per chunk). */
     public bf.world.gen.StructureLoader landmarks;
+    /** Stage B: concentric strata topology + alien landform shaping (strata_layout.json). */
+    public StrataLayout strata;
+    /** Stage B: macro-landmark / sump / camp-socket reservation pre-pass (macro_sites.json). */
+    public MacroSiteRegistry macroSites;
+    /** Stage C3: the four .strata_prefab macro landmarks (wired by World). */
+    public bf.world.gen.MacroPrefabStamper macroPrefabs;
+    /** Stage C6: enemy-camp socket stamping (wired by World). */
+    public bf.world.gen.CampSpawner campSpawner;
+    /** Stage C1: per-column water plane override (drained sectors flood to
+     *  the ledger's waterLevel, not the global sea level). Wired by Main from
+     *  the RegionSectorState; null = the classic global SEA plane. */
+    private WaterPlane waterPlane;
+
+    /** Stage C1: per-column water plane provider (see setWaterPlane). */
+    public interface WaterPlane { int at(int x, int z); }
+
+    /** Installs the sector-aware water plane (null restores the global SEA). */
+    public void setWaterPlane(WaterPlane p) { this.waterPlane = p; }
+
     public static final int SEA = 62;
     public static final int WORLD_BOTTOM = 0;
 
@@ -62,6 +83,11 @@ public final class WorldGen {
 
     public WorldGen(long seed) {
         this.seed = seed;
+        // Stage B (Sprint 3B): the concentric-strata topology + alien landform
+        // math and the macro-site reservation pre-pass. Both load their data
+        // from resources/worldgen/*.json and are deterministic per seed.
+        this.strata = StrataLayout.load(seed);
+        this.macroSites = MacroSiteRegistry.load(seed);
         nCont = new Noise(seed ^ 0xC0FFE);
         nEros = new Noise(seed ^ 0xE405);
         nRidge = new Noise(seed ^ 0x21D6E);
@@ -90,6 +116,19 @@ public final class WorldGen {
     // ------------------------------------------------------------------ terrain
 
     public double terrainHeight(int x, int z) {
+        // Stage B pipeline: legacy eroded-core mass -> strata landforms
+        // (tilted slabs / hex benches / trench / spires / rift faults, with
+        // ring-boundary Hermite blends) -> macro-site carve profiles. The
+        // whole chain is pure + continuous, so chunk seams stay impossible.
+        double h = legacyTerrainHeight(x, z);
+        h = strata.shape(x, z, h);
+        h = macroSites.carve(x, z, h);
+        return Math.clamp(h, 8.0, 190.0);
+    }
+
+    /** The pre-Stage-B eroded-core heightfield (continents, ridges, rivers,
+     *  badlands) - still the mass every landform recipe shapes. */
+    private double legacyTerrainHeight(int x, int z) {
         double cont = nCont.fbm2(x / 950.0, z / 950.0, 11, 5);
         double ero = nEros.fbm2(x / 520.0, z / 520.0, 12, 4);
         double ridge = nRidge.ridged2(x / 300.0, z / 300.0, 13, 5);
@@ -116,15 +155,19 @@ public final class WorldGen {
         double bad = nBad.fbm2(x / 420.0, z / 420.0, 17, 3);
         if (bad > 0.55 && h > SEA) h += (bad - 0.55) * 34 * ss(0.45, 0.75, nTemp.fbm2(x / 750.0, z / 750.0, 18, 3));
 
-        return Math.clamp(h, 8.0, 190.0);
+        return h;
     }
 
     public int groundHeight(int x, int z) { return (int) Math.round(terrainHeight(x, z)); }
 
-    // ---- smooth-mode field API (consumed by bf.field.DensityField) ----
+    /** Wave 4: the exact continuous terrain height (the fractional generator's
+     *  source of truth; groundHeight/heightAt remain the rounded legacy alias). */
+    public double exactHeightAt(int x, int z) { return terrainHeight(x, z); }
 
     /** Terrain height alias used by the density field builder. */
     public int heightAt(int x, int z) { return groundHeight(x, z); }
+
+    // ---- smooth-mode field API (consumed by bf.world.DensityField) ----
 
     /**
      * Corner density at a lattice point, in [0, 1]: values >= 0.5 are the solid
@@ -146,7 +189,7 @@ public final class WorldGen {
             d += (float) (n * 0.16);
         }
         if (y > 5 && y <= h && caveAt(x, y, z) > 0.5f) d = 0f;
-        return Math.clamp(d, 0f, 1f);
+        return (float) Math.clamp(d, 0f, 1f);
     }
 
     public int biomeAt(int x, int z) {
@@ -179,6 +222,36 @@ public final class WorldGen {
 
     public static String name(int biome) { return NAMES[Math.floorMod(biome, NAMES.length)]; }
 
+    // ------------------------------------------------------------------ G4.1: stratum classification (HUD-facing)
+
+    /**
+     * The STRATUM the world position sits in (1..5, canon numbering):
+     * S1 Spillway Shelf (spawn / river valley), S2 Slag Foundry and Basalt
+     * Quarry, S3 Abyssal Trench, S4 Cloud Spire, S5 Rift Strata. Delegates to
+     * the deterministic StrataLayout classification (ring bands + trench
+     * wedges) - identical answer on every query for the same seed.
+     */
+    public int getStratumAt(int x, int z) {
+        return strata != null ? strata.stratumAt(x, z) : 1;
+    }
+
+    /** Canon display name of a stratum id (the HUD region badge). */
+    public static String stratumLabel(int stratum) {
+        return switch (stratum) {
+            case 1 -> "SPILLWAY SHELF";
+            case 2 -> "SLAG FOUNDRY + BASALT QUARRY";
+            case 3 -> "ABYSSAL TRENCH";
+            case 4 -> "CLOUD SPIRE";
+            default -> "RIFT STRATA";
+        };
+    }
+
+    /** Convenience for the HUD badge: "STRATUM 1 · SPILLWAY SHELF". */
+    public String stratumBadgeAt(int x, int z) {
+        int s = getStratumAt(x, z);
+        return "STRATUM " + s + " \u00b7 " + stratumLabel(s);
+    }
+
     // ------------------------------------------------------------------ terrain fill
 
     public void generateTerrain(Chunk c) {
@@ -196,12 +269,23 @@ public final class WorldGen {
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = bx + lx, wz = bz + lz;
+                // ---- Wave 4: the exact continuous height now DRIVES the column.
+                // totalEighths = round(exactH*8) quantizes the surface onto the
+                // 1/8 m grid; topY = the cell carrying that surface; fracSteps =
+                // the remainder in 1/8 units (1..8, 8 stored as 0 = full cube).
+                // The legacy integer aliases groundHeight/heightAt stay untouched
+                // (biome, caves and callers keep their old meaning).
+                double exactH = terrainHeight(wx, wz);
+                int totalEighths = (int) Math.round(exactH * 8);
+                int topY = (totalEighths - 1) >> 3;
+                int fracSteps = totalEighths - (topY << 3);
                 int h = groundHeight(wx, wz);
                 int biome = biomeAt(wx, wz, h);
                 c.setBiome(lx, lz, biome);
                 boolean swamp = biome == SWAMP;
-                int localH = h;
+                int localH = topY;
                 if (swamp) localH = Math.min(localH, 60 + (int) Math.round(nDetail.fbm2(wx / 60.0, wz / 60.0, 14, 2) * 1.6));
+                fracSteps = Math.max(1, Math.min(8, totalEighths - (localH << 3)));   // re-derive after the swamp clamp
 
                 for (int y = 0; y <= localH; y++) {
                     int id = stoneOr(y, wx, wz);
@@ -219,11 +303,22 @@ public final class WorldGen {
                 if (c.getBlock(lx, localH, lz) == Blocks.STONE || c.getBlock(lx, localH, lz) == Blocks.DEEPSLATE) {
                     applySurface(c, lx, lz, wx, wz, localH, biome);
                 }
+                // ---- Wave 4: pin the fractional surface onto its cell, but ONLY
+                // when the surface survived carving AND is N-class (natural
+                // generator terrain - the class World.cellBoxes, Physics, Raycast
+                // and the Mesher all agree on). Rigid/machine/caved tops stay
+                // full cubes (fracHeight 0).
+                int surfId = c.getBlock(lx, localH, lz);
+                if (surfId > 0 && Blocks.isNatural(surfId))
+                    c.setFracSteps(lx, localH, lz, fracSteps, false);
                 // water fill: underwater columns (terrain below sea level) flood DOWNWARD
                 // from the surface until the first solid - cave breaches in the ocean
-                // floor become deep water instead of dry holes
-                int waterTop = biome == SWAMP ? 61 : SEA;
-                // flood any column whose surface is at or below sea level (ocean
+                // floor become deep water instead of dry holes. Stage C1: the plane is
+                // the SECTOR's effective level when a drained override is live (the
+                // animated drawdown + worldgen agree through RegionSectorState).
+                int plane = waterPlane != null ? waterPlane.at(wx, wz) : SEA;
+                int waterTop = biome == SWAMP ? Math.min(61, plane) : plane;
+                // flood any column whose surface is at or below the water plane (ocean
                 // floors, cave breaches, coastal pits); land columns never flood
                 if (localH <= waterTop) {
                     boolean cold = biome == SNOWY_PLAINS || biome == TAIGA || biome == SNOWY_PEAKS;
@@ -418,6 +513,12 @@ public final class WorldGen {
         // Bathyal dome / Hydro substation) - stamped AFTER ruins with their own
         // foundation extrusion + pre-bake validation
         if (landmarks != null) landmarks.stampForChunk(c, r);
+        // Stage C3: the four .strata_prefab MACRO LANDMARKS at their reserved
+        // sites (Dam / Excavator-09 / Sump-Cathedral / Crown Tether Drum)
+        if (macroPrefabs != null) macroPrefabs.stampForChunk(c);
+        // Stage C6: enemy camps at the camp sockets (turret + transformer +
+        // tents + loot pod + world.campCenters registration)
+        if (campSpawner != null) campSpawner.stampForChunk(c);
         c.modified = false;   // decoration is worldgen too: pristine, not a player edit
         c.stage = Chunk.Stage.DECORATED;
         c.markDirty();
@@ -705,62 +806,17 @@ public final class WorldGen {
         if (cached != null) return cached;
         List<Building> out = new ArrayList<>();
         Rng r = Rng.seed2(seed, 0x57AC, rx, rz);
-
-        if (r.chance(0.55)) {
-            int vcx = rx * REGION + 4 + r.nextInt(REGION - 8);
-            int vcz = rz * REGION + 4 + r.nextInt(REGION - 8);
-            int wx = vcx * 16, wz = vcz * 16;
-            int biome = biomeAt(wx + 8, wz + 8);
-            if (biome == PLAINS || biome == SAVANNA || biome == DESERT) {
-                int variant = biome == PLAINS ? 0 : biome == SAVANNA ? 1 : 2;
-                int gy = groundHeight(wx + 8, wz + 8);
-                if (gy > SEA + 1 && gy < 120) {
-                    out.add(new Building(2, wx + 8, wz + 8, 3, 3, gy, variant)); // well at center
-                    int n = 5 + r.nextInt(4);
-                    for (int i = 0; i < n; i++) {
-                        int dx = r.nextInt(31) - 15, dz = r.nextInt(31) - 15;
-                        if (Math.abs(dx) < 6 && Math.abs(dz) < 6) continue;
-                        int bx = wx + 8 + dx * 6, bz = wz + 8 + dz * 6;
-                        int by = groundHeight(bx + 3, bz + 3);
-                        if (by <= SEA + 1 || by > 130) continue;
-                        if (r.chance(0.28)) out.add(new Building(1, bx, bz, 7, 5, by, variant));
-                        else out.add(new Building(0, bx, bz, 7, 6, by, variant));
-                        // lamp near door
-                        out.add(new Building(3, bx + 3, bz + 7, 1, 1, by, variant));
-                    }
-                }
-            }
-        }
-        if (r.chance(0.3)) {
-            int vcx = rx * REGION + 3 + r.nextInt(REGION - 6);
-            int vcz = rz * REGION + 3 + r.nextInt(REGION - 6);
-            int wx = vcx * 16 + 8, wz = vcz * 16 + 8;
-            if (biomeAt(wx, wz) == DESERT) {
-                int gy = groundHeight(wx, wz);
-                if (gy > SEA + 2 && gy < 110) out.add(new Building(5, wx - 5, wz - 5, 11, 11, gy, 0));
-            }
-        }
-        // Phase 9 REMOVED: the box-shaped legacy "ruins" generator (the old
-        // type-4 roll right here) - the playtest "WHY ARE THERE SO MANY USELESS
-        // BOX RECTANGULAR BUILDINGS?? THEY SERVE NO PURPOSE". The data-driven
-        // RuinGenerator (loot, interiors, weathering) + Phase 8/9 landmarks
-        // replace it entirely.
-        if (r.chance(0.2)) {
-            int vcx = rx * REGION + 2 + r.nextInt(REGION - 4);
-            int vcz = rz * REGION + 2 + r.nextInt(REGION - 4);
-            int wx = vcx * 16 + 8, wz = vcz * 16 + 8;
-            int by = 16 + r.nextInt(12);
-            out.add(new Building(6, wx - 3, wz - 3, 7, 7, by, 0)); // underground vault
-        }
-        if (r.chance(0.4)) {
-            int vcx = rx * REGION + 3 + r.nextInt(REGION - 6);
-            int vcz = rz * REGION + 3 + r.nextInt(REGION - 6);
-            int wx = vcx * 16 + 8, wz = vcz * 16 + 8;
-            if (biomeAt(wx, wz) == SWAMP) {
-                int gy = groundHeight(wx, wz);
-                out.add(new Building(7, wx - 2, wz - 2, 5, 5, Math.max(gy, SEA + 1), 0));
-            }
-        }
+        // PHASE 3.2 REMOVED (the playtest "WHY ARE THERE SO MANY USELESS BOX
+        // RECTANGULAR BUILDINGS?? THEY SERVE NO PURPOSE"): the ENTIRE legacy
+        // Minecraft-era Building roll set - the village cluster (huts + farms
+        // + wells + door lamps), the desert pyramid, the underground vault
+        // and the witch hut. The world now populates exclusively through the
+        // authored systems: StructureLoader landmarks (blast_hall_04,
+        // habitat_theta_7, ruined_gloom_vault...), the data-driven
+        // RuinGenerator (loot, interiors, weathering, foundation extrusion),
+        // MacroPrefabStamper sites and enemy camps. Phase 9 already removed
+        // the type-4 box "ruins" roll; this cut finishes the job.
+        r.nextInt(4);   // keep the stream deterministic-compatible for the cache
 
         if (regionCache.size() > 96) regionCache.remove(regionCache.keySet().iterator().next());
         regionCache.put(key, out);

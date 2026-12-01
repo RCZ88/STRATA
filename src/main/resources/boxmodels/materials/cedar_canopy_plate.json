@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "cedar_canopy_plate",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#6B5436",
+      "texture": "cut_timber_deck",
+      "textureAsset": "cut_timber_deck",
+      "target": "block"
+    }
+  ]
+}

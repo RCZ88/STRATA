@@ -15,6 +15,18 @@ public final class ItemStack {
     public int durability;
     public int maxDurability;
 
+    // ---- GROUP 6: gear forge state (per-weapon; defaults keep old saves legal) ----
+    /** Enhancement level +0..+20 (Arc Calibration Lathe). */
+    public int enhLevel;
+    /** Substat families per unlocked slot (1-based Stat ordinal; 0 = unrolled). */
+    public final int[] subKind = new int[4];
+    /** Substat values per slot (percent-style shares, 0 = unrolled). */
+    public final float[] subVal = new float[4];
+    /** Magnetic pins bitmask (slot i pinned = bit i set). */
+    public int pins;
+    /** Resonance pity counter 0..9 (10th reforge is forced MAX). */
+    public int pity;
+
     public ItemStack() { }
 
     public ItemStack(int itemId, int count) {
@@ -47,6 +59,17 @@ public final class ItemStack {
         ItemStack s = new ItemStack();
         s.itemId = itemId; s.count = count;
         s.durability = durability; s.maxDurability = maxDurability;
+        return s;
+    }
+
+    /** GROUP 6: deep copy including gear-forge state (reforge snapshots). */
+    public ItemStack copyGear() {
+        ItemStack s = copy();
+        s.enhLevel = enhLevel;
+        System.arraycopy(subKind, 0, s.subKind, 0, 4);
+        System.arraycopy(subVal, 0, s.subVal, 0, 4);
+        s.pins = pins;
+        s.pity = pity;
         return s;
     }
 

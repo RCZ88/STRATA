@@ -1,6 +1,8 @@
 package bf.gfx;
 
 import bf.entity.Mob;
+
+import java.util.List;
 import bf.entity.Player;
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
@@ -36,6 +38,16 @@ import static org.lwjgl.glfw.GLFW.glfwGetTime;
  */
 public final class Hud {
     public boolean showControls = false;
+    // ---- G4.4: collapsible quest tracker (top right) ----
+    /** J toggles it; collapsed shows only the one-line title strip. */
+    public boolean trackerCollapsed = false;
+    // ---- G4.1: live stratum badge text (Main computes it every frame) ----
+    /** e.g. "STRATUM 1 · SPILLWAY SHELF" - empty string hides the badge. */
+    public String stratumBadge = "";
+    /** PART 1: the stall watchdog (stall counters for the SYSTEM graph). */
+    public bf.debug.StallWatchdog watchdog;
+    /** PART 1: the F3/F4 profiler graphs (frame-time / GPU / heap+CPU). */
+    public final ProfilerOverlay profiler = new ProfilerOverlay();
     public final Ui2D ui;
 
     // palette
@@ -135,6 +147,14 @@ public final class Hud {
     }
 
     private void buildFont() {
+        fontTex = buildFont(cells);
+    }
+
+    /** PHASE 1.2: static font bake (shared with the boot overlay - the same
+     *  96x32 5x7 cell font + the same cell packing Ui2D reads). Writes the
+     *  packed u/v cells into {@code cells} and returns the GL texture id. */
+    public static int buildFont(int[] cells) {
+        java.util.Arrays.fill(cells, 0);
         // font texture: 96x32, 16x4 cells of 6x8
         ByteBuffer px = ByteBuffer.allocateDirect(96 * 32).order(ByteOrder.nativeOrder());
         for (int i = 0; i < 96 * 32; i++) px.put((byte) 0);
@@ -182,11 +202,21 @@ public final class Hud {
             cells[ch] = (cellY << 16) | cellX;
         }
         px.rewind();
-        fontTex = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, fontTex);
+        int tex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, tex);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, 96, 32, 0, GL_RED, GL_UNSIGNED_BYTE, px);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return tex;
+    }
+
+    /** PHASE 1.2: convenience for early-boot callers (the BootOverlay): bakes
+     *  the font into a fresh cells array and returns {textureId}. */
+    public static int[] buildFontTexture() {
+        int[] cells = new int[128];
+        int tex = buildFont(cells);
+        return new int[]{tex};
     }
 
     // ------------------------------------------------------------------ tactical surface helpers
@@ -244,6 +274,17 @@ public final class Hud {
 
     // ------------------------------------------------------------------ game HUD
 
+    /** G4.3: the boss HUD (bar + bearing locator) shows only inside the 96 m
+     *  combat envelope; beyond it the boss is hidden/away, not fought. */
+    public static final double BOSS_HUD_RANGE = 96.0;
+
+    /** Public so the headless tests pin the exact gating contract. */
+    public static boolean bossHudGate(Player player, Mob boss) {
+        if (player == null || boss == null || boss.dead) return false;
+        double dx = boss.x - player.x, dy = boss.y - player.y, dz = boss.z - player.z;
+        return dx * dx + dy * dy + dz * dz <= BOSS_HUD_RANGE * BOSS_HUD_RANGE;
+    }
+
     public void render(int width, int height, Player player, float alpha, int fps, boolean debug,
                        boolean grabbed, World world, GameState state, Journal journal,
                        boolean rewinding, float rewindFrac, int particlesLive, String toast, Quests quests,
@@ -293,14 +334,20 @@ public final class Hud {
             if (!s.isEmpty()) {
                 int id = s.itemId;
                 if (id >= Tools.BASE) {
-                    Tools.Def td = Tools.def(id);
-                    ItemRegistry.ItemDef idf = ItemRegistry.get().def(id);
-                    int layer = td != null ? td.layer : (idf != null ? idf.layer : -1);
-                    if (layer >= 0) ui.iconFlat(x + 3, hy + 2, slotSize - 6, layer);
+                    // GROUP 6: tools/materials get their authored vector GLYPH
+                    // icons (chisel/sword/pickaxe/billet/...) - and weapons with
+                    // gear state show the enhancement level pip
+                    ItemIcons.draw(ui, x + 3, hy + 2, slotSize - 6, id, -1, -1,
+                            Tools.def(id) != null ? Tools.def(id).layer
+                                    : (ItemRegistry.get().def(id) != null ? ItemRegistry.get().def(id).layer : -1));
                 } else if (id > 0) {
                     BlockRegistry.Def d = reg.def(id);
-                    ui.icon(x + 3, hy + 2, slotSize - 6, d.layerTop, d.layerSide);
+                    // GROUP 6: machine blocks project their own boxmodel icon
+                    ItemIcons.draw(ui, x + 3, hy + 2, slotSize - 6, id, d.layerTop, d.layerSide, -1);
                 }
+                // GROUP 6: enhancement level pip (+N) on calibrated gear
+                if (id >= Tools.BASE && s.enhLevel > 0)
+                    ui.textC(x + slotSize - 8, hy + 4, "+" + s.enhLevel, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.95f, sc * 0.8f);
                 // stack count
                 if (s.count > 1)
                     ui.textC(x + slotSize - 8, hy + slotSize - 9, String.valueOf(s.count), 1, 1, 1, 0.95f, sc * 0.8f);
@@ -324,7 +371,7 @@ public final class Hud {
 
         // ---- bottom-left exploration & combat cluster ----
         float clw = 168 * Math.max(1.0f, height / 620f);
-        float clx = 10, clH = 74 * Math.max(1.0f, height / 620f);
+        float clx = 10, clH = 106 * Math.max(1.0f, height / 620f);   // PHASE 10: +rig bar + charge row
         float cly = height - slotSize - 18 - clH;
 
         // smooth health + trailing bar animation
@@ -367,6 +414,42 @@ public final class Hud {
         ui.text(bx + 2, rowY + barH + 2, "POISE", 0.55f, 0.62f, 0.75f, 0.9f * fade, sc * 0.62f);
         if (player.staggered())
             ui.text(bx + bw - 60, rowY + barH + 2, "STAGGERED", 1f, 0.55f, 0.15f, 0.95f, sc * 0.62f);
+        rowY += barH + 11 * sc * 0.62f + 4;
+        // PHASE 10: RIG CHARGE - the battery behind lantern, breath, visor and
+        // elemental hits; refills inside grid light >= 12 or a tether aura
+        statBar(bx, rowY, bw, barH, player.rig / Math.max(1f, player.rigMax), Ui2D.CYAN, NEUTRAL, fade);
+        ui.text(bx + 2, rowY + barH + 2, "RIG CHARGE", 0.55f, 0.62f, 0.75f, 0.9f * fade, sc * 0.62f);
+        if (player.healChannelTicks > 0)
+            ui.text(bx + bw - 62, rowY + barH + 2, "HEALING", 0.4f, 0.95f, 0.45f, 0.95f, sc * 0.62f);
+        rowY += barH + 11 * sc * 0.62f + 4;
+        // PHASE 10: heal charges (3 squares) + the elemental status line -
+        // read the statuses HERE, feel them in the world (Wet drips, Burning
+        // glows, Shocked crackles - the icons are the backup cue, never the
+        // only one)
+        for (int hc = 0; hc < 3; hc++) {
+            boolean on = hc < player.healCharges;
+            ui.rect(bx + hc * 10, rowY + 1, 7, 7,
+                    on ? 0.4f : 0.12f, on ? 0.95f : 0.12f, on ? 0.45f : 0.14f, 0.9f);
+        }
+        int statusX = (int) bx + 36;
+        if (player.dimmedTicks > 0) {
+            ui.text(statusX, rowY, "DIMMED", 0.75f, 0.45f, 0.95f, 0.95f, sc * 0.62f);
+            statusX += 44;
+        }
+        if (player.blocking) {
+            ui.text(statusX, rowY, "GUARD", 0.9f, 0.9f, 0.95f, 0.95f, sc * 0.62f);
+            statusX += 42;
+        }
+        if (player.capacitorId > 0) {
+            ItemRegistry.Capacitor cap = ItemRegistry.capacitor(player.capacitorId);
+            if (cap != null) {
+                float[] ec = bf.game.Combat.color(cap.element);
+                ui.text(statusX, rowY, cap.element.toString(), ec[0], ec[1], ec[2], 0.95f, sc * 0.62f);
+                statusX += 52;
+            }
+        }
+        if (player.relicId > 0 && player.relicArcCharges > 0)
+            ui.text(statusX, rowY, "ARC x" + player.relicArcCharges, Ui2D.CYAN[0], Ui2D.CYAN[1], Ui2D.CYAN[2], 0.95f, sc * 0.62f);
         // Suit Lux / Gloom exposure indicator
         float lux = 1f - Math.clamp(state.fx.gloom, 0f, 1f);
         float luxY = cly + clH - barH - 6;
@@ -394,14 +477,72 @@ public final class Hud {
         // color is redundant reinforcement (crimson ONLY for overheat). ----
         drawMachineStatusIcon(width, height, machineStatus, sc);
 
-        // quest tracker (top right)
+        // quest tracker (top right) - G4.4: collapsible (J)
         if (quests != null) {
-            String qt = "QUEST: " + quests.title();
+            String qt = (trackerCollapsed ? "QUEST (J): " : "QUEST: ") + quests.title();
             String qg = quests.goal() + "   " + quests.progress();
-            float tw = Math.max(ui.textWidth(qt, sc), ui.textWidth(qg, sc)) + 20;
-            panelTac(width - tw - 10, 40, tw, 40, NEUTRAL, PANEL_A);
+            float tw = Math.max(ui.textWidth(qt, sc), trackerCollapsed ? 0 : ui.textWidth(qg, sc)) + 20;
+            float th = trackerCollapsed ? 18 : 40;
+            panelTac(width - tw - 10, 40, tw, th, NEUTRAL, PANEL_A);
             ui.text(width - tw, 46, qt, 1, 1, 1, 1, sc);
-            ui.text(width - tw, 46 + 11 * sc, qg, 0.85f, 0.92f, 1, 0.9f, sc);
+            if (!trackerCollapsed) {
+                ui.text(width - tw, 46 + 11 * sc, qg, 0.85f, 0.92f, 1, 0.9f, sc);
+            }
+        }
+
+        // ---- G4.1: live stratum badge (top-right corner strip, above the
+        // quest tracker; the visor badge owns the 88+ band below it) ----
+        if (!stratumBadge.isEmpty()) {
+            float bw4 = ui.textWidth(stratumBadge, sc * 0.78f) + 14;
+            panelTac(width - bw4 - 10, 22, bw4, 16, NEUTRAL, 0.62f);
+            ui.textC(width - bw4 / 2f - 10, 26, stratumBadge,
+                    0.72f, 0.92f, 0.78f, 0.92f, sc * 0.78f);
+        }
+
+        // ---- G3.1: explicit chisel-form indicator (above the hotbar) ----
+        // The current shape/height-offset word is ALWAYS visible while a
+        // non-cube form is armed - the build can never silently drift.
+        if (state.heldShapeForm != 0) {
+            String[] fn = {"HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
+                    "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
+            String form = "FORM: " + fn[Math.max(0, state.heldShapeForm - 1)]
+                    + "  ·  ORIENT " + state.heldShapeOrient + "  ·  V CYCLES · R ROTATES";
+            float fw2 = ui.textWidth(form, sc * 0.72f) + 16;
+            float fx2 = width / 2f - fw2 / 2, fy2 = hy - 18 * Math.max(1.0f, height / 540f);
+            panelTac(fx2, fy2, fw2, 14, NEUTRAL, PANEL_A * 0.9f);
+            ui.textC(width / 2f, fy2 + 3, form, 1f, 0.9f, 0.55f, 0.95f, sc * 0.72f);
+        }
+
+        // ---- PHASE 10: bark / relay-log SUBTITLE BAND (bottom center) ----
+        // The hub NPC bodies are Design Bridge briefs, so every line arrives
+        // over the rig radio - the [RADIO] mark is the diegetic static burst.
+        {
+            bf.game.Barks.Line line = bf.game.Barks.poll(now);
+            if (line != null) {
+                String prefix = line.radio ? "[RADIO] " : "";
+                // manual wrap at ~64% screen width (Ui2D has no layout engine
+                // here - same forced-wrap rule the menu stack uses)
+                List<String> rows = new java.util.ArrayList<>();
+                for (String word : (prefix + line.speaker + ": " + line.text).split(" ")) {
+                    String cand = rows.isEmpty() ? word : rows.get(rows.size() - 1) + " " + word;
+                    if (!rows.isEmpty() && ui.textWidth(cand, sc * 0.85f) > width * 0.62f) rows.add(word);
+                    else if (rows.isEmpty()) rows.add(word);
+                    else rows.set(rows.size() - 1, cand);
+                }
+                float lh = 15 * sc * 0.85f;
+                float bandH = rows.size() * lh + 14;
+                float bandY = height - slotSize - 34 - bandH;
+                panelTac(width / 2f - width * 0.32f, bandY, width * 0.64f, bandH, NEUTRAL, PANEL_A * 0.85f);
+                float ry = bandY + 7;
+                for (int ri = 0; ri < rows.size(); ri++) {
+                    String row = rows.get(ri);
+                    float rx = width / 2f - ui.textWidth(row, sc * 0.85f) / 2;
+                    boolean speakerRow = ri == 0;
+                    ui.text(rx, ry, row,
+                            speakerRow ? 1f : 0.94f, speakerRow ? 0.85f : 0.94f, speakerRow ? 0.45f : 0.94f, 0.96f, sc * 0.85f);
+                    ry += lh;
+                }
+            }
         }
 
         // ---- Phase 4/5: visor lens badge (top-right, under quest tracker) ----
@@ -428,16 +569,60 @@ public final class Hud {
         // ---- boss health + poise bar (bottom-center above hotbar) ----
         // Achromatic chrome: crimson is scoped to player damage / machine
         // overheat / lens-2 stress - a boss bar is telemetry, not damage.
-        if (boss != null && !boss.dead) {
+        // G4.3 DISTANCE GATE: the bar + locator are hidden when the boss is
+        // dead or beyond 96 m (the directive's playability contract - the
+        // tracker is a COMBAT instrument, not a world map).
+        if (boss != null && !boss.dead && bossHudGate(player, boss)) {
             float bw2 = width * 0.46f;
             float bx2 = width / 2f - bw2 / 2, by2 = hy - 30 * Math.max(1.0f, height / 620f);
-            String bossName = boss.kind.name().equals("VALKOR") ? "VALKOR, THE COLD FORGE" : "THE HUSK KING";
+            String bossName = switch (boss.kind.name()) {
+                case "VALKOR" -> "VALKOR, THE COLD FORGE";
+                case "IRON_COLOSSUS" -> "IRON COLOSSUS";
+                case "KILN_WARDEN" -> "THE KILN WARDEN";
+                case "VALKOR_IRON_COLOSSUS" -> "VALKOR, THE IRON COLOSSUS";
+                case "OPHIR_LEVIATHAN" -> "OPHIR, THE ABYSSAL LEVIATHAN";
+                case "SOLIS_ZERO" -> "SOLIS ZERO, THE BROKEN RELAY";
+                default -> "THE HUSK KING";
+            };
             panelTac(bx2 - 8, by2 - 14, bw2 + 16, 30, NEUTRAL, PANEL_A);
             ui.textC(width / 2f, by2 - 10, bossName, 1f, 1f, 1f, 1, sc);
             float hpFrac = Math.clamp(boss.health / boss.maxHealth, 0f, 1f);
             statBar(bx2, by2 + 4, bw2, 7, hpFrac, BAR_LIGHT, NEUTRAL, 1f);
             float poFrac = Math.clamp(boss.poise / boss.maxPoise, 0f, 1f);
             statBar(bx2, by2 + 13, bw2, 4, poFrac, new float[]{0.55f, 0.60f, 0.66f}, NEUTRAL, 0.9f);
+
+            // ---- BOSS LOCATOR: a real answer to "where is the boss?" ----
+            // The old cue was a 3 px compass tick nobody could navigate by.
+            // Directly under the boss bar: a large bearing arrow that always
+            // points along the TRUE bearing to the boss (pointing down =
+            // he is behind you, turn around), plus meters and a vertical
+            // caret for elevation.
+            // PHASE 3.1 FIX: the heading used to run through a DOUBLE
+            // Math.toDegrees() (heading = deg * 57.3), so the arrow swung
+            // effectively at random while turning. The relative bearing now
+            // comes from the camera's actual forward/right vectors through
+            // bf.util.Bearing (0 = dead ahead, +90 = right, +/-180 = behind).
+            double bdx = boss.x - player.x, bdz = boss.z - player.z;
+            int distM = (int) Math.round(Math.sqrt(bdx * bdx + bdz * bdz));
+            float rel = bf.util.Bearing.relative(player.yaw, bdx, bdz);   // +right / -left / 0 ahead
+            float acx = width / 2f, acy = by2 + 30f;
+            panelTac(acx - 64 * sc * 0.8f, acy - 10, 128 * sc * 0.8f, 26, NEUTRAL, PANEL_A * 0.8f);
+            float pulse = 0.72f + 0.28f * (float) Math.sin(now * 4.2);
+            float r = 10 * sc * 0.9f;
+            double ang = Math.toRadians(rel);
+            float tipX = acx - 44 * sc * 0.8f + (float) Math.sin(ang) * r;
+            float tipY = acy - 1 + (float) -Math.cos(ang) * r;
+            float bcx = acx - 44 * sc * 0.8f - (float) Math.sin(ang) * r * 0.55f;
+            float bcy = acy - 1 + (float) Math.cos(ang) * r * 0.55f;
+            float hw = 4.4f * sc * 0.9f;
+            float perpX = (float) Math.cos(ang), perpY = (float) Math.sin(ang);
+            ui.triangle(tipX, tipY, bcx + perpX * hw, bcy + perpY * hw,
+                    bcx - perpX * hw, bcy - perpY * hw, 1f, 0.92f, 0.55f, pulse);
+            double dyB = boss.y - player.y;
+            String caret = dyB > 2.0 ? "^" : dyB < -2.0 ? "v" : "-";
+            String behind = Math.abs(rel) > 100 ? "  BEHIND YOU" : "";
+            ui.text(acx - 24 * sc * 0.8f, acy - 6, "BOSS " + distM + "M " + caret + behind,
+                    1f, 0.95f, 0.6f, 0.95f, sc * 0.8f);
         }
 
         // ---- non-pausing victory banner ----
@@ -456,6 +641,17 @@ public final class Hud {
         if (toast != null && !toast.isEmpty()) {
             ui.textC(width / 2f, 20, toast, 1, 1, 0.85f, 1.0f, sc);
         }
+        // GROUP 6.3: the muted FORM LOCKED warning (material-to-shape
+        // eligibility + missing chisel). Amber hazard trim, ~2 s hold.
+        if (state.formLockWarnTicks > 0) {
+            state.formLockWarnTicks--;
+            float wl = Math.min(1f, state.formLockWarnTicks / 20f);
+            ui.hazardStripes(width / 2f - 160 * sc, height - slotSize - 44 * sc, 320 * sc, 12 * sc);
+            ui.textC(width / 2f, height - slotSize - 42 * sc + 14, state.formLockWarn,
+                    Ui2D.HAZARD[0], Ui2D.HAZARD[1], Ui2D.HAZARD[2], wl, sc * 0.8f);
+        }
+        // GROUP 6.5: the ARC CALIBRATION LATHE overlay (3-column schematic)
+        if (state.latheOpen) drawLatheOverlay(width, height, state, player, sc);
         // rewind bar
         if (rewinding) {
             float rw = width * 0.4f;
@@ -488,7 +684,7 @@ public final class Hud {
                     "BIOME " + (biome >= 0 ? bf.world.WorldGen.name(biome) : "-"),
                     "LIGHT SKY " + world.getSky(px2, py2, pz2) + " BLK " + world.getBlk(px2, py2, pz2)
                             + "  UNDER " + player.diagUnder,
-                    "MODE " + (world.smooth ? "SMOOTH (SURFACE NETS)" : "BLOCK") + "  MESHER "
+                    "MESHER "
                             + (managerAsync() ? "ASYNC" : "SYNC")
                             + "  PRESET " + Settings.get().presetName.toUpperCase()
                             + "  POM " + (rtRef.pom ? "ON" : "OFF"),
@@ -513,6 +709,11 @@ public final class Hud {
                 y += 9 * sc;
             }
         }
+
+        // PART 1: the F3/F4 profiler graphs share this UI pass (one extra
+        // translucent panel per visible graph, no new GL objects)
+        profiler.watchdog = watchdog;
+        profiler.draw(ui, width, height, debug, rendererRef);
 
         ui.end();
     }
@@ -576,6 +777,95 @@ public final class Hud {
         ui.textC(cx0 + isz / 2f, cy0 + isz + 4, label, c[0], c[1], c[2], 0.85f, sc * 0.62f);
     }
 
+    // ------------------------------------------------------------------ GROUP 6.5: ARC CALIBRATION LATHE overlay
+
+    /** The 3-column brutalist calibration schematic (weapon telemetry /
+     *  substat matrix / controls). Rendered while state.latheOpen. */
+    private void drawLatheOverlay(int width, int height, GameState state, Player player, float sc) {
+        float w = Math.min(width - 40, 780 * sc), h = 300 * sc;
+        float x = width / 2f - w / 2f, y = height / 2f - h / 2f;
+        ui.plate(x, y, w, h, 10 * sc);
+        ui.hazardStripes(x + 10 * sc, y + 6 * sc, w - 20 * sc, 8 * sc);
+        ui.textC(width / 2f, y + 26 * sc, "ARC CALIBRATION LATHE", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1f, sc * 1.1f);
+
+        ItemStack st = null;
+        int heldId = state.inventory.heldId(state.slot);
+        if (heldId >= Tools.BASE) st = state.inventory.held(state.slot);
+
+        // ---- LEFT COLUMN: weapon rig + telemetry ----
+        float lx = x + 14 * sc, ly = y + 46 * sc, lw = w * 0.30f;
+        ui.screenPanel(lx, ly, lw, h - 70 * sc);
+        if (st != null && !st.isEmpty()) {
+            ItemIcons.draw(ui, lx + lw / 2f - 22 * sc, ly + 12 * sc, 44 * sc, heldId, -1, -1, -1);
+            String nm = ItemRegistry.get().name(heldId);
+            ui.textC(lx + lw / 2f, ly + 62 * sc, nm, Ui2D.CERAMIC[0], Ui2D.CERAMIC[1], Ui2D.CERAMIC[2], 1f, sc * 0.8f);
+            ui.textC(lx + lw / 2f, ly + 76 * sc, "CALIBRATION +" + st.enhLevel + " / +20",
+                    Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1f, sc * 0.9f);
+            // pity meter
+            ui.meter(lx + 10 * sc, ly + 96 * sc, lw - 20 * sc, 8 * sc, st.pity / 10f, Ui2D.CYAN);
+            ui.textC(lx + lw / 2f, ly + 110 * sc, "CALIBRATION CHARGE " + st.pity + "/10",
+                    Ui2D.CYAN[0], Ui2D.CYAN[1], Ui2D.CYAN[2], 0.9f, sc * 0.7f);
+        } else {
+            ui.textC(lx + lw / 2f, ly + 40 * sc, "HOLD A WEAPON", Ui2D.HAZARD[0], Ui2D.HAZARD[1], Ui2D.HAZARD[2], 1f, sc * 0.8f);
+            ui.textC(lx + lw / 2f, ly + 56 * sc, "IN THE HOTBAR", Ui2D.HAZARD[0], Ui2D.HAZARD[1], Ui2D.HAZARD[2], 1f, sc * 0.8f);
+        }
+
+        // ---- CENTER COLUMN: substat matrix ----
+        float cx = x + w * 0.33f, cw = w * 0.34f;
+        ui.screenPanel(cx, ly, cw, h - 70 * sc);
+        ui.text(cx + 8 * sc, ly + 8 * sc, "SUBSTAT MATRIX", Ui2D.CYAN[0], Ui2D.CYAN[1], Ui2D.CYAN[2], 1f, sc * 0.8f);
+        if (st != null) {
+            int slots = bf.game.Enhancement.slotsAt(st.enhLevel);
+            for (int i = 0; i < 4; i++) {
+                float ry = ly + 26 * sc + i * 34 * sc;
+                if (i >= slots) {
+                    ui.text(cx + 10 * sc, ry + 6 * sc, "SLOT " + (i + 1) + " LOCKED (+" + (4 * (i + 1)) + ")",
+                            0.5f, 0.52f, 0.56f, 0.8f, sc * 0.66f);
+                    continue;
+                }
+                int kind = st.subKind[i];
+                if (kind == 0) {
+                    ui.text(cx + 10 * sc, ry + 6 * sc, "SLOT " + (i + 1) + " UNROLLED", 0.5f, 0.52f, 0.56f, 0.8f, sc * 0.66f);
+                    continue;
+                }
+                bf.game.Enhancement.Stat s2 = bf.game.Enhancement.Stat.values()[kind - 1];
+                // quality tier color: 70% slate / 80% cyan / 90% amber / 100% gold
+                float frac = (st.subVal[i] - s2.min) / (s2.max - s2.min);
+                float[] col = frac >= 0.999f ? new float[]{1f, 0.84f, 0.35f}
+                        : frac >= 0.85f ? Ui2D.VOLTAGE
+                        : frac >= 0.72f ? Ui2D.CYAN
+                        : new float[]{0.55f, 0.57f, 0.6f};
+                ui.text(cx + 10 * sc, ry, s2.label, col[0], col[1], col[2], 1f, sc * 0.7f);
+                String pct = s2 == bf.game.Enhancement.Stat.CRIT_RATE || s2 == bf.game.Enhancement.Stat.CRIT_DMG
+                        ? String.format("+%.1f%%", st.subVal[i] * 100) : String.format("+%.1f%%", st.subVal[i] * 100);
+                ui.text(cx + cw - 62 * sc, ry, pct, col[0], col[1], col[2], 1f, sc * 0.7f);
+                ui.meter(cx + 10 * sc, ry + 9 * sc, cw - 20 * sc, 6 * sc, Math.clamp(frac, 0, 1), col);
+                if (bf.game.Enhancement.pinned(st, i))
+                    ui.text(cx + cw - 14 * sc, ry - 2 * sc, "PIN", Ui2D.BRASS[0], Ui2D.BRASS[1], Ui2D.BRASS[2], 1f, sc * 0.62f);
+                if (state.latheBefore != null && state.latheBefore.subKind[i] != 0 && state.latheBefore.subKind[i] != kind) {
+                    ui.text(cx + cw / 2f, ry + 9 * sc, "->", 1f, 1f, 1f, 0.9f, sc * 0.7f);
+                }
+            }
+        }
+
+        // ---- RIGHT COLUMN: controls ----
+        float rx = x + w * 0.69f, rw = w * 0.29f;
+        ui.screenPanel(rx, ly, rw, h - 70 * sc);
+        String[] rows = {
+                "E  ENHANCE +1", "R  REFORGE", "K  KEEP NEW", "V  REVERT OLD",
+                "P  MAGNETIC PIN", "O  OVERCLOCK SURGE", "B  BREAKER RESET", "X  CLOSE"
+        };
+        ui.text(rx + 8 * sc, ly + 8 * sc, "CONTROLS", Ui2D.CYAN[0], Ui2D.CYAN[1], Ui2D.CYAN[2], 1f, sc * 0.8f);
+        for (int i = 0; i < rows.length; i++)
+            ui.text(rx + 8 * sc, ly + 22 * sc + i * 14 * sc, rows[i], 0.85f, 0.86f, 0.9f, 0.95f, sc * 0.66f);
+        if (state.latheSurge) {
+            ui.toggleSwitch(rx + rw - 44 * sc, ly + h - 108 * sc, 34 * sc, 14 * sc, true);
+            ui.text(rx + 8 * sc, ly + h - 100 * sc, "SURGE ARMED 2.5x", Ui2D.HAZARD[0], Ui2D.HAZARD[1], Ui2D.HAZARD[2], 1f, sc * 0.66f);
+        }
+        if (state.latheBefore != null)
+            ui.text(rx + 8 * sc, ly + h - 84 * sc, "PENDING ROLL: K/V", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1f, sc * 0.66f);
+    }
+
     /** Compass strip: heading ticks + directional marker toward the boss (or
      *  origin). The compass keeps its single optic hue (Loom-Keeper signal,
      *  per the Art Direction Playbook - the one colored UI element allowed). */
@@ -583,7 +873,9 @@ public final class Hud {
         float stripW = 300 * Math.max(1.0f, height / 620f);
         float sx = width / 2f - stripW / 2, sy = 8;
         panelTac(sx, sy, stripW, 18, CYAN, 0.62f);
-        float heading = (float) Math.toDegrees(Math.floorMod((int) Math.round(Math.toDegrees(player.yaw) * 100), 36000) / 100.0);
+        // PHASE 3.1 FIX: same double-toDegrees bug lived here - the compass
+        // strip (ticks + cardinal letters) rotated wrongly while turning.
+        float heading = bf.util.Bearing.heading(player.yaw);
         float pxPerDeg = stripW / 120f;   // 120 degrees visible
         // ticks every 15 deg, cardinal labels
         for (int d = 0; d < 360; d += 15) {
@@ -632,7 +924,7 @@ public final class Hud {
         // directional tick toward the target (or world origin anchor)
         double dx = show ? tx - player.x : -player.x;
         double dz = show ? tz - player.z : -player.z;
-        float targetDeg = (float) Math.toDegrees(Math.atan2(dx, -dz));
+        float targetDeg = bf.util.Bearing.worldBearing(dx, dz);
         float tdiff = wrapDeg(targetDeg - heading);
         float mx = width / 2f + Math.clamp(tdiff, -60, 60) * pxPerDeg;
         float[] col = show ? WHITE : CYAN;
@@ -727,24 +1019,55 @@ public final class Hud {
         if (!console.open && console.messages.isEmpty()) return;
         ui.begin(width, height);
         float sc = Math.max(1.4f, height / 560f);
-        float w = Math.min(560, width - 24);
+        float w = Math.min(620, width - 24);
         int shown = console.open ? 10 : 4;
         float lineH = 9 * sc;
+        // PHASE 4.1: the live AUTOCOMPLETE popup floats above the input bar
+        List<String> sugg = console.open ? console.suggestionWindow() : List.of();
+        int suggRows = Math.min(8, sugg.size());
+        float suggH = suggRows > 0 ? suggRows * lineH + 14 : 0;
         float h = lineH * (shown + (console.open ? 2 : 1)) + 12;
-        float x = 10, y = height - h - 10;
-        ui.panel(x, y, w, h, 0.02f, 0.02f, 0.04f, 0.72f);
+        float x = 10, y = height - h - 10 - suggH;
+        // the suggestion popup (oscilloscope screen + selection rail)
+        if (suggRows > 0) {
+            ui.screenPanel(x, y, w, suggH);
+            float sy = y + 7;
+            for (int i = 0; i < suggRows; i++) {
+                boolean sel = i == console.suggestionSelected();
+                if (sel) ui.rect(x + 2, sy - 2, w - 4, lineH, 0.16f, 0.42f, 0.3f, 0.85f);
+                ui.text(x + 10, sy, sugg.get(i), sel ? 1f : 0.62f, sel ? 1f : 0.78f, sel ? 0.7f : 0.92f, 0.95f, sc * 0.9f);
+                sy += lineH;
+            }
+            ui.text(x + w - 150 * sc, y + 7, "TAB COMPLETES  ARROWS SELECT", 0.5f, 0.6f, 0.75f, 0.9f, sc * 0.55f);
+            y += suggH;
+        }
+        // Stage D1 UI revamp: the console reads as the oscilloscope screen -
+        // black glass, brass bezel, cyan data + the amber entry caret
+        ui.screenPanel(x, y, w, h);
+        ui.voltageRail(x, y + 2, h - 4);
         int n = console.messages.size();
         float ty = y + 6;
         for (int i = Math.max(0, n - shown); i < n; i++) {
             String m = console.messages.get(i);
             if (m.length() > 92) m = m.substring(0, 92);
-            ui.text(x + 8, ty, m, 0.9f, 0.95f, 1.0f, 0.95f, sc);
+            ui.text(x + 8, ty, m, Ui2D.CYAN[0] * 0.8f, Ui2D.CYAN[1] * 0.8f, Ui2D.CYAN[2] * 0.8f, 0.95f, sc);
             ty += lineH;
         }
         if (console.open) {
-            String in = "> " + console.inputText() + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-            ui.text(x + 8, ty + 2, in, 1, 1, 0.8f, 1, sc);
+            // PHASE 4.1: red/green feedback - green when the input parses to a
+            // runnable command, red when Brigadier rejects it, ceramic while empty
+            boolean valid = console.inputValid();
+            boolean hasText = !console.inputText().isEmpty();
+            float r = hasText ? (valid ? 0.5f : 0.85f) : Ui2D.CERAMIC[0];
+            float g = hasText ? (valid ? 1f : 0.35f) : Ui2D.CERAMIC[1];
+            float b = hasText ? (valid ? 0.55f : 0.35f) : Ui2D.CERAMIC[2];
+            ui.text(x + 8, ty + 2, ">", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1, sc);
+            String in = console.inputText();
+            if (in.length() > 74) in = in.substring(0, 74);
+            ui.text(x + 8 + 6 * 6 * sc, ty + 2, in + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : ""),
+                    r, g, b, 1, sc);
         }
         ui.end();
     }
+
 }

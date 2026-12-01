@@ -1,0 +1,153 @@
+{
+  "format": "strata.campaign.v1",
+  "comment": "Module 4: CampaignStateMachine. The v5.2 12-MILESTONE SPINE (docs/STRATA_V5_2_CONTRACT.md s2.1): 4 Acts, pattern Traverse -> Engineer -> Boss -> Transform, ending immediately after Solis-Zero with the Rekindle vs Harvest Rift Anchor choice. Data-driven: no scripted cutscenes, the world IS the script. Each milestone: a trigger condition evaluated against the WorldStateLedger (poi.cleared.* set by gameplay, boss.defeated.* set by combat, int_at_least for counters) and the ledger keys it sets when it fires. 'sets' specs: bool | int:N | str:VALUE (Stage D1: str sets support night.philosophy + hub.<npc>.routine). Fires at most once per seed. spire.stage keys the one-per-milestone Spire skyline change (0..4). Stage-D2 gameplay writes the still-dormant triggers (foundry_span, excavator_09, valve_station_descent, rift_anchor).",
+  "milestones": [
+    {
+      "id": "power_substation_shrine",
+      "act": 1,
+      "name": "Light the Substation",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.substation_shrine" },
+      "sets": {
+        "campaign.milestone.power_substation_shrine": "bool",
+        "clearance.tier": "int:1",
+        "hub.kaelen.routine": "str:substation_debrief"
+      },
+      "unlocks": ["recipe.unlocked.era1_12v_24v", "hologram.lesson1", "radio.kaelen_beacon"],
+      "flavor": "M1 Engineer: relay + floodlight light the shrine; Kaelen's beacon pings. The Spire's night mirror flash has been live from minute 1 (spire.stage 0)."
+    },
+    {
+      "id": "repair_sluice_turbines",
+      "act": 1,
+      "name": "Three Dam Turbines",
+      "trigger": { "kind": "int_at_least", "key": "poi.turbines_repaired", "value": 3 },
+      "sets": {
+        "campaign.milestone.repair_sluice_turbines": "bool",
+        "sector.S1_VALLEY_DAM.reclaimed": "bool",
+        "spire.stage": "int:1"
+      },
+      "unlocks": ["recipe.unlocked.era2_grid", "bridge.stratum2_gate"],
+      "flavor": "M2 Engineer: 3 distinct verbs (Current/Light/Load - D-2 multi-verb pass). Dam completes -> midspan gantry extends -> ride the catenary span. Spire lights its first ring of lamps."
+    },
+    {
+      "id": "defeat_bramble_sentinel",
+      "act": 1,
+      "name": "Defeat the Bramble Sentinel",
+      "trigger": { "kind": "ledger_bool", "key": "boss.defeated.bramble_sentinel" },
+      "sets": {
+        "campaign.milestone.defeat_bramble_sentinel": "bool",
+        "hub.unit07.routine": "str:recovered"
+      },
+      "unlocks": ["blueprint.unlocked.aqueduct", "npc.rescued.silt_unit07"],
+      "flavor": "M3 Boss (Act I teacher, Stage D-2): 4 pre-wireable floodlight sockets; powered light burns the vine armor. On death the spillway opens. UNIT-07 joins the hub."
+    },
+    {
+      "id": "cross_foundry_span",
+      "act": 2,
+      "name": "Cross into the Foundry Ring",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.foundry_span" },
+      "sets": {
+        "campaign.milestone.cross_foundry_span": "bool"
+      },
+      "unlocks": ["clearance.stratum2_reached"],
+      "flavor": "M4 Traverse: the Era-2 catenary crossing as a first-use moment (Main writes poi.cleared.foundry_span when the player physically enters Stratum 2)."
+    },
+    {
+      "id": "restart_excavator_09",
+      "act": 2,
+      "name": "Restart Excavator-09",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.excavator_09" },
+      "sets": {
+        "campaign.milestone.restart_excavator_09": "bool"
+      },
+      "unlocks": ["route.foundry_ring_open"],
+      "flavor": "M5 Engineer: route Aqueduct water to quench the Frozen Slag-Lock, power the bucket-wheel (biggest draw yet); its swing opens the route to Valkor. Stage-D2 writes the trigger."
+    },
+    {
+      "id": "defeat_valkor",
+      "act": 2,
+      "name": "Defeat Valkor",
+      "trigger": { "kind": "ledger_bool", "key": "boss.defeated.valkor" },
+      "sets": {
+        "campaign.milestone.defeat_valkor": "bool",
+        "sector.S2_FOUNDRY_RING.reclaimed": "bool",
+        "spire.stage": "int:2",
+        "hub.kaelen.routine": "str:foundry_watch"
+      },
+      "unlocks": ["recipe.unlocked.era3_hv_10kv", "gear.mag_boots"],
+      "flavor": "M6 Boss: grants Mag-Boots + High Voltage; hub beat: counterweight drop."
+    },
+    {
+      "id": "descend_valve_station",
+      "act": 3,
+      "name": "Descend the flooded Valve-Station",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.valve_station_descent" },
+      "sets": {
+        "campaign.milestone.descend_valve_station": "bool"
+      },
+      "unlocks": ["clearance.valve_station_seabed"],
+      "flavor": "M7 Traverse: Mag-Boots seabed - walk the flooded station before the drain (Main writes poi.cleared.valve_station_descent on the S3_VALVE_WEST seabed)."
+    },
+    {
+      "id": "power_valve_station_pump",
+      "act": 3,
+      "name": "Power the Valve-Station Pump",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.valve_station_west" },
+      "sets": {
+        "campaign.milestone.power_valve_station_pump": "bool",
+        "sector.S3_VALVE_WEST.waterLevel": "int:28",
+        "reservoir.trench_west.stage": "int:3",
+        "spire.stage": "int:3"
+      },
+      "unlocks": ["blueprint.unlocked.era4_okafor_dome"],
+      "flavor": "M8 Engineer: the staged drawdown 62 -> 50 -> 39 -> 28 (the deterministic Reservoir); the last stage reveals the last-shift tableau. The signature moment is play, not a progress bar."
+    },
+    {
+      "id": "defeat_ophir",
+      "act": 3,
+      "name": "Defeat Ophir",
+      "trigger": { "kind": "ledger_bool", "key": "boss.defeated.ophir" },
+      "sets": {
+        "campaign.milestone.defeat_ophir": "bool",
+        "hub.okafor.routine": "str:names_the_residual"
+      },
+      "unlocks": ["recipe.unlocked.era4_optical_relay", "item.abyssal_lens"],
+      "flavor": "M9 Boss: the trench seal-keeper. On death releases the Abyssal Lens (optical relays for ALL of Act IV). Okafor names the RESIDUAL. Hub beat: low hum."
+    },
+    {
+      "id": "align_split_mirror_hall",
+      "act": 4,
+      "name": "Align the Split Mirror Hall",
+      "trigger": { "kind": "int_at_least", "key": "poi.mirrors_aligned", "value": 2 },
+      "sets": {
+        "campaign.milestone.align_split_mirror_hall": "bool",
+        "sector.S4_CROWN_APPROACH.reclaimed": "bool"
+      },
+      "unlocks": ["boss.gate.solis_zero", "blueprint.unlocked.crown_tether_drum"],
+      "flavor": "M10 Traverse: calm 4-5 element optical puzzle, one power-gated rotator; the beam travels visibly to the Crown Tether Drum."
+    },
+    {
+      "id": "defeat_solis_zero",
+      "act": 4,
+      "name": "Defeat Solis-Zero",
+      "trigger": { "kind": "ledger_bool", "key": "boss.defeated.solis_zero" },
+      "sets": {
+        "campaign.milestone.defeat_solis_zero": "bool",
+        "spire.stage": "int:4"
+      },
+      "unlocks": ["item.resonance_keystone", "anchor.rift_strata"],
+      "flavor": "M11 Boss: the artificial sun, split down the middle - the only boss that targets the player's arena pylons. Goes dark last: 1.0's final image."
+    },
+    {
+      "id": "rift_anchor_choice",
+      "act": 4,
+      "name": "The Rift Anchor - Rekindle or Harvest",
+      "trigger": { "kind": "ledger_bool", "key": "poi.cleared.rift_anchor" },
+      "sets": {
+        "campaign.milestone.rift_anchor_choice": "bool",
+        "hub.kaelen.routine": "str:anchor_vigil"
+      },
+      "unlocks": ["ending.choice_available"],
+      "flavor": "M12 Transform: the 1.0 terminus. The choice itself permanently sets night.philosophy ('rekindle' x0.6 / 'harvest' x1.5 Night Debt multiplier) - Stage-D2 interaction writes both the trigger and the philosophy."
+    }
+  ]
+}

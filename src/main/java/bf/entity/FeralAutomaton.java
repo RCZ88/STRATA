@@ -38,6 +38,7 @@ public final class FeralAutomaton extends BoxmodelMob {
 
     @Override
     public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
+        snapshotPose();   // Sprint 1: moved to the TOP of the tick so pyaw captures the previous heading
         double dx = plX - x, dz = plZ - z;
         double distSq = dx * dx + dz * dz;
         boolean aggro = distSq < 16 * 16;
@@ -70,7 +71,7 @@ public final class FeralAutomaton extends BoxmodelMob {
         onGround = r.onGround;
         double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
         if (hs > 0.005) walkAnim += hs * 5.0;
-        px = x; py = y; pz = z;
+        
         age++;
         alive = !dead;
         if (hurtFlash > 0) hurtFlash--;

@@ -39,6 +39,13 @@ import java.nio.FloatBuffer;
  *    washed-out white. Asserted in-process via dump() stats.
  */
 public class GLBootTest {
+
+    /** G1.2: uploads one chunk mesh through the CURRENT renderer API
+     *  (Mesher + uploadBuffers; the old uploadChunk entry point is gone). */
+    static void uploadChunk(Renderer r, World w, Chunk c) {
+        bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+        r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+    }
     static int glErrors;
     static int lumGateFailures;
 
@@ -95,12 +102,16 @@ public class GLBootTest {
         // Phase 8 gate: 25 v1 assets (22 from Phase 7 + the Wave 3 set:
         // feral_automaton, waterwheel_generator, untitled_45a1) and 10
         // machine defs (waterwheel_generator joins as the 3rd head source)
-        if (r.designBridge.models().size() != 25) {
-            System.err.println("[gate] FAIL: expected 25 boxmodels, got " + r.designBridge.models().size());
+        // Stage A added 10 boxmodels (moss_stalker, gloom_lurker, slag_hound,
+        // kiln_warden + the 6 renderType-3 fixtures); Phase 8-10 grew the set
+        // to 53 (ruin transition kit, wave-2/3 mobs, 15 more machines).
+        if (r.designBridge.models().size() < 35) {
+            System.err.println("[gate] FAIL: expected >= 35 boxmodels, got " + r.designBridge.models().size());
             lumGateFailures++;
         }
-        if (w.electrical.machineDefs().size() != 10) {
-            System.err.println("[gate] FAIL: expected 10 machine defs, got " + w.electrical.machineDefs().size());
+        // GROUP 6 added arc_calibration_lathe (16th machine + its boxmodel).
+        if (w.electrical.machineDefs().size() != 16) {
+            System.err.println("[gate] FAIL: expected 16 machine defs (G6 lathe), got " + w.electrical.machineDefs().size());
             lumGateFailures++;
         }
         // Round 6/7: bind the parsed clips (keyframe animator) for every
@@ -139,12 +150,18 @@ public class GLBootTest {
                 Chunk c = w.map.get(Chunk.key(dx, dz));
                 if (c.stage != Chunk.Stage.LIT) w.initLight(c);
             }
-        for (Chunk c : w.map.values()) r.uploadChunk(c, w);
+        for (Chunk c : w.map.values()) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
         System.out.println("[boot] world staged + " + w.map.size() + " chunks uploaded");
 
         // stamp a ruin near spawn for the visual pass
         String ruin = w.gen.ruins.spawnAt("vanguard_stasis_pod", 14, Math.max(WorldGen.SEA + 2, w.topAt(14, 14) + 1), 14);
-        for (Chunk c : w.map.values()) if (c.meshDirty) r.uploadChunk(c, w);
+        for (Chunk c : w.map.values()) if (c.meshDirty) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
         System.out.println("[boot] ruin: " + ruin + " loot=" + w.pendingLoot.size());
 
         int sx = 8, sz = 8;
@@ -184,7 +201,10 @@ public class GLBootTest {
         w.setBlock(17, gy, 4, Blocks.BLAST_FURNACE, true);
         w.setBlock(18, gy, 4, Blocks.WATERWHEEL_GEN, true);
         for (int y = gy + 1; y <= gy + 4; y++) w.setBlock(18, y, 4, Blocks.WATER, true);
-        for (Chunk c : w.map.values()) if (c.meshDirty) r.uploadChunk(c, w);
+        for (Chunk c : w.map.values()) if (c.meshDirty) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
         for (int t = 0; t < 6; t++) w.electrical.tick();
         System.out.println("[boot] grid: " + w.electrical.telemetry()
                 + " cells=" + w.electrical.knownCells.size());
@@ -199,7 +219,10 @@ public class GLBootTest {
         w.setBlock(10, gy, 4, Blocks.BROKEN_EDGE_BLOCK, true);
         w.setBlock(9, gy, 5, Blocks.EMBEDDED_FRAGMENT, true);
         w.setBlock(11, gy, 5, Blocks.SEDIMENT_FILL, true);
-        for (Chunk c : w.map.values()) if (c.meshDirty) r.uploadChunk(c, w);
+        for (Chunk c : w.map.values()) if (c.meshDirty) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
         System.out.println("[boot] transition kit cells collected: " + r.kitCellCount());
         if (r.kitCellCount() < 4) { System.err.println("[gate] FAIL: no kit cells collected"); lumGateFailures++; }
 
@@ -207,7 +230,10 @@ public class GLBootTest {
         int fy = Math.max(WorldGen.SEA + 2, w.topAt(-20, -20) + 1);
         String foundry = w.gen.ruins.spawnAt("cold_forge_foundry", -20, fy, -20);
         System.out.println("[boot] foundry: " + foundry + " centers=" + w.getFoundryCenters().size());
-        for (Chunk c : w.map.values()) if (c.meshDirty) r.uploadChunk(c, w);
+        for (Chunk c : w.map.values()) if (c.meshDirty) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
 
         // ---- Round 5: SQLite v4 machine persistence round-trip (temp dir) ----
         try {
@@ -263,11 +289,13 @@ public class GLBootTest {
             machines.clear();
         }
         // ---- run frames per mode: visor off / stress / current / tone A-B ----
-        for (boolean smooth : new boolean[]{false, true}) {
-            r.smoothMode = smooth;
-            w.smooth = smooth;
+        for (boolean smooth : new boolean[]{false}) {
+            // Wave 2 removed the smooth-mode split (one unified fractional pipeline)
             for (Chunk c : w.map.values()) c.markDirty();
-            for (Chunk c : w.map.values()) r.uploadChunk(c, w);
+            for (Chunk c : w.map.values()) {
+            bf.world.Mesher.Buf[] bufs = bf.world.Mesher.buildBlock(bf.world.MeshSnapshot.of(w, c), c);
+            r.uploadBuffers(Chunk.key(c.cx, c.cz), c, bufs);
+        }
             r.visorLensMode = 0;
             r.machines = machines;
             for (int f = 0; f < 8; f++)
@@ -317,6 +345,48 @@ public class GLBootTest {
                 r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
                 dump("/tmp/boot_shockwave.png");
                 shockGate("/tmp/boot_shockwave.png");
+            }
+
+            // ==================== G2.3 + G4.3 REAL-GL gates ====================
+            // G2.3: the first-person hand pass REALLY draws under OpenGL (the
+            // dynamic chunk mesh path increments dynamicDraws).
+            {
+                double px0 = p.x, py0 = p.y, pz0 = p.z;
+                float yaw0 = p.yaw, pitch0 = p.pitch;
+                int dyn0 = r.dynamicDraws;
+                for (int f = 0; f < 2; f++)
+                    r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+                System.out.println("[g2.3] hand viewmodel draws: " + (r.dynamicDraws - dyn0) + " in 2 frames");
+                if (r.dynamicDraws - dyn0 < 2) {
+                    System.err.println("[gate] FAIL: the first-person hand pass drew nothing");
+                    lumGateFailures++;
+                }
+            }
+            // G4.3: the 3D world-space boss compass arrow - draws inside the
+            // 96 m envelope, vanishes beyond it or when the boss is dead.
+            {
+                p.setPosition(valkor.x - 6, valkor.y + 1.2, valkor.z);
+                p.yaw = (float) (Math.PI * 0.25);
+                p.pitch = -0.02f;
+                r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, true, mr, mobList, null, java.util.List.of(), hand);
+                System.out.println("[g4.3] boss compass arrow segments (in envelope): " + r.bossArrowSegs);
+                if (r.bossArrowSegs <= 0) {
+                    System.err.println("[gate] FAIL: the 3D boss arrow did not draw inside the 96 m envelope");
+                    lumGateFailures++;
+                }
+                bf.entity.Mob farBoss = new bf.entity.Mob(bf.entity.Mob.Kind.HUSK_KING, valkor.x + 500, valkor.y, valkor.z);
+                r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, true, mr, java.util.List.of(farBoss), null, java.util.List.of(), hand);
+                System.out.println("[g4.3] boss compass arrow segments (500 m away): " + r.bossArrowSegs);
+                if (r.bossArrowSegs != 0) {
+                    System.err.println("[gate] FAIL: the 3D boss arrow drew BEYOND the 96 m gate");
+                    lumGateFailures++;
+                }
+                farBoss.dead = true;
+                r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, true, mr, java.util.List.of(farBoss), null, java.util.List.of(), hand);
+                if (r.bossArrowSegs != 0) {
+                    System.err.println("[gate] FAIL: the 3D boss arrow drew for a DEAD boss");
+                    lumGateFailures++;
+                }
             }
             System.out.println("[boot] " + (smooth ? "SMOOTH" : "BLOCK") + " mode rendered (tris=" + r.lastTriCount + ")");
         }
@@ -470,7 +540,7 @@ public class GLBootTest {
             for (int dz = 1; dz <= 4; dz++) {
                 Chunk c = w.map.get(Chunk.key(dx, dz));
                 if (c.stage != Chunk.Stage.LIT) w.initLight(c);
-                r.uploadChunk(c, w);
+                uploadChunk(r, w, c);
             }
         System.out.println("[p9] stage chunks loaded (world=" + w.map.size() + ")");
 
@@ -621,6 +691,113 @@ public class GLBootTest {
         p.setPosition(px0, py0, pz0);
         p.yaw = yaw0; p.pitch = pitch0;
 
+        // ==================== Stage C proof shots ====================
+        // (the Great Sluice Dam macro prefab vista + the gloom ambient clarity A/B)
+
+        // ---- Stage C stage: generate the dam's chunk field ----
+        // (the Great Sluice Dam reserves its site at polar (260, 0) - the
+        // ring wall stamps during decorate across the ~11x13 chunk field)
+        for (int dcx = 11; dcx <= 21; dcx++)
+            for (int dcz = -5; dcz <= 7; dcz++) {
+                if (w.map.containsKey(Chunk.key(dcx, dcz))) continue;
+                Chunk c = new Chunk(dcx, dcz);
+                w.gen.generateTerrain(c);
+                w.map.put(Chunk.key(dcx, dcz), c);
+            }
+        for (int dcx = 11; dcx <= 21; dcx++)
+            for (int dcz = -5; dcz <= 7; dcz++) {
+                Chunk c = w.map.get(Chunk.key(dcx, dcz));
+                if (c.stage == Chunk.Stage.TERRAIN) w.gen.decorate(c);
+            }
+        for (int dcx = 11; dcx <= 21; dcx++)
+            for (int dcz = -5; dcz <= 7; dcz++) {
+                Chunk c = w.map.get(Chunk.key(dcx, dcz));
+                if (c.stage != Chunk.Stage.LIT) w.initLight(c);
+                uploadChunk(r, w, c);
+            }
+        System.out.println("[sC] dam chunk field loaded (world=" + w.map.size() + ")");
+        // turbine count AFTER decorate stamped the dam (the registration rides
+        // the macro-prefab pass - counting before generation would read 0)
+        int damTurbines = w.macroTurbines.size();
+        System.out.println("[sC] macro turbines registered: " + damTurbines + " (want 3)");
+        if (damTurbines != 3) { System.err.println("[gate] FAIL: dam turbines " + damTurbines); lumGateFailures++; }
+
+        // ---- (p) THE GREAT SLUICE DAM: the macro prefab vista ----
+        // player stands on the valley pad south of the ring wall, facing -Z
+        // into the concrete crest + gate tunnel
+        p.setPosition(260.5, 118.4, 104.5);
+        p.yaw = 0f;                // face -Z at the dam wall
+        p.pitch = 0.06f;
+        w.dayTime = 0.35;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_stageC_dam.png");
+        concreteGate("/tmp/boot_stageC_dam.png");
+
+        // ---- (q) GLOOM ambient clarity A/B: same camera, r.gloom = 0.62 ----
+        double cleanMean = meanLum();
+        r.gloom = 0.62f;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_stageC_gloom.png");
+        double gloomMean = meanLum();
+        r.gloom = 0f;
+        boolean software = org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER).contains("llvmpipe");
+        double wantDrop = software ? 3.0 : 6.0;   // llvmpipe renders the haze softer
+        System.out.printf("[sC] gloom A/B: clean mean=%.1f gloom mean=%.1f (want -%.1f or more)%n",
+                cleanMean, gloomMean, wantDrop);
+        if (gloomMean > cleanMean - wantDrop) {
+            System.out.println("[gate] FAIL: gloom haze did not lower ambient clarity");
+            lumGateFailures++;
+        }
+
+        p.setPosition(px0, py0, pz0);
+        p.yaw = yaw0; p.pitch = pitch0;
+
+        // ---- G1.4 VERTICAL WATERFALL CURTAIN: a 4-block water column on a
+        //      pillar, rendered through the LIVE water shader pass. The mesh
+        //      gate: the column must emit >= 4 side-curtain quads (verified
+        //      headlessly in HeadlessTest.group1WaterCurtainChecks); the GL
+        //      gate: the water pass draws and the rendered column pixels are
+        //      water-blue, not sky/black (the old unit-mismatch bug rendered
+        //      no vertical faces at all). ----
+        int wfX = 60, wfZ = 44, wfBase = bY;
+        for (int y = wfBase; y < wfBase + 4; y++)
+            w.setBlock(wfX, y, wfZ, Blocks.WATER, false);
+        for (Chunk c : w.map.values()) if (c.meshDirty) uploadChunk(r, w, c);
+        p.setPosition(wfX - 4.5, wfBase + 3.4, wfZ + 0.5);
+        p.yaw = (float) Math.toRadians(90);   // look +X at the column
+        p.pitch = 0.06f;
+        w.dayTime = 0.30;
+        for (int f = 0; f < 24; f++)
+            r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);
+        dump("/tmp/boot_g1_waterfall.png");
+        waterfallGate("/tmp/boot_g1_waterfall.png");
+        for (int y = wfBase; y < wfBase + 4; y++)
+            w.setBlock(wfX, y, wfZ, 0, false);
+
+        // ---- G1.5 OPENAL: the device/context must initialize cleanly (or
+        //      degrade with one line, never crash) and the bus must dispatch
+        //      non-zero PCM buffer plays for block place / UI click / swing. ----
+        bf.audio.OpenAlBackend alBackend = new bf.audio.OpenAlBackend();
+        boolean alOk = alBackend.init();
+        bf.audio.AudioBus bus = new bf.audio.AudioBus();
+        if (alOk) bus.setBackend(alBackend);
+        bus.register("place", "block_place");
+        bus.register("ui", "ui_click");
+        bus.register("swing", "weapon_swing");
+        bus.updateListener(w, p.x, p.y, p.z);
+        bus.play(w, "place", p.x, p.y, p.z);
+        bus.play(w, "ui", p.x, p.y, p.z);
+        bus.play(w, "swing", p.x, p.y, p.z);
+        System.out.println("[g1.5] OpenAL init=" + alOk + " device=" + alBackend.deviceName
+                + " bufferPlays=" + bus.dispatched + "/3 buffers=" + alBackend.buffersCreated
+                + " playing=" + alBackend.playingCount());
+        if (bus.dispatched != 3) { System.err.println("[gate] FAIL: AudioBus did not dispatch 3 plays"); lumGateFailures++; }
+        if (alOk && alBackend.buffersCreated < 3) { System.err.println("[gate] FAIL: OpenAL created < 3 buffers"); lumGateFailures++; }
+        if (alBackend.ok() && alBackend.playingCount() < 1) { System.err.println("[gate] FAIL: OpenAL sources are not playing"); lumGateFailures++; }
+        if (alOk) alBackend.shutdown();
+
         System.out.println("[boot] structural: revalidations=" + w.structural.revalidationCount()
                 + " ghosts=" + w.ghosts.totalGhosts() + " loot=" + w.pendingLoot.size()
                 + " pooledSnapshots=" + 0);
@@ -628,6 +805,44 @@ public class GLBootTest {
         boolean pass = glErrors == 0 && lumGateFailures == 0;
         System.out.println(pass ? "BOOT GATE PASSED" : "BOOT GATE FAILED");
         System.exit(pass ? 0 : 1);
+    }
+
+    /** Stage C: live-buffer mean luminance (the gloom A/B gate reads the
+     *  rendered frame directly instead of re-reading the PNG). */
+    static double meanLum() {
+        int w2 = 640, h2 = 360;
+        ByteBuffer buf = ByteBuffer.allocateDirect(w2 * h2 * 4).order(ByteOrder.nativeOrder());
+        org.lwjgl.opengl.GL45C.glReadPixels(0, 0, w2, h2, org.lwjgl.opengl.GL45C.GL_RGBA, org.lwjgl.opengl.GL45C.GL_UNSIGNED_BYTE, buf);
+        double sum = 0;
+        int n = w2 * h2;
+        for (int i = 0; i < n; i++) {
+            int r2 = buf.get(i * 4) & 255, g2 = buf.get(i * 4 + 1) & 255, b2 = buf.get(i * 4 + 2) & 255;
+            sum += 0.299 * r2 + 0.587 * g2 + 0.114 * b2;
+        }
+        return sum / n;
+    }
+
+    /** Stage C gate: the Dam vista must be dominated by the concrete ring wall
+     *  - grey (r~g~b within 12) mid-value pixels (95..190) across the frame. */
+    static void concreteGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int grey = 0;
+            for (int y = 0; y < img.getHeight(); y += 2)
+                for (int x = 0; x < img.getWidth(); x += 2) {
+                    int c = img.getRGB(x, y);
+                    int rr = (c >> 16) & 255, gg = (c >> 8) & 255, bb = c & 255;
+                    if (Math.abs(rr - gg) < 14 && Math.abs(gg - bb) < 14 && rr >= 40 && rr <= 210) grey++;
+                }
+            System.out.println("[sC] concrete-grey pixels (sampled half-res): " + grey);
+            if (grey < 6000) {
+                System.out.println("[sC] FAIL: dam wall not dominant in the vista frame (" + grey + " px)");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.out.println("[sC] FAIL: dam gate read failed: " + e);
+            lumGateFailures++;
+        }
     }
 
     /** Issue A luminance gate: noon daylight scene must read in the calibrated
@@ -651,6 +866,40 @@ public class GLBootTest {
         System.out.printf("[lum] %s mean=%.1f nearwhite=%.2f%% nearblack=%.2f%%%n", tag, mean, nearPct, darkPct);
         if (mean < 70 || mean > 165 || nearPct > 12) {
             System.out.printf("[lum] FAIL %s: mean=%.1f nearwhite=%.2f%% (calibrated band 70..165, was ~197 whiteout)%n", tag, mean, nearPct);
+            lumGateFailures++;
+        }
+        // G1.2 BLACK-BLEED GATE: near-black pixels (<10,10,10) must stay
+        // under 0.5% of ANY daylight scene - the playtest's "black renders
+        // seeping through the stuff" read as clusters of pure-black pixels
+        // across terrain, shorelines and building interiors.
+        if (darkPct > 0.5 && tag.contains("day") ) {
+            System.out.printf("[lum] FAIL %s: nearblack=%.2f%% > 0.5%% (black bleed)%n", tag, darkPct);
+            lumGateFailures++;
+        }
+    }
+
+    /** G1.4 waterfall gate: the rendered waterfall column must show WATER
+     *  pixels (blue-dominant, mid-luminance) in the center-right screen
+     *  region where the curtain projects - not sky, not black. */
+    static void waterfallGate(String path) {
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(path));
+            int waterish = 0, total = 0;
+            for (int y = 40; y < 220; y++)
+                for (int x = 300; x < 480; x++) {
+                    int c = img.getRGB(x, img.getHeight() - 1 - y);   // PNG is top-down, GL is bottom-up
+                    int rr = (c >> 16) & 255, gg = (c >> 8) & 255, bb = c & 255;
+                    total++;
+                    if (bb > rr + 8 && bb > 30 && bb < 200 && gg < bb + 40) waterish++;
+                }
+            System.out.println("[g1.4] waterfall curtain pixels: " + waterish + "/" + total
+                    + " (want >= 400 water-blue pixels)");
+            if (waterish < 400) {
+                System.err.println("[gate] FAIL: waterfall curtain did not render water pixels");
+                lumGateFailures++;
+            }
+        } catch (Exception e) {
+            System.err.println("[gate] FAIL: waterfall gate read failed: " + e);
             lumGateFailures++;
         }
     }

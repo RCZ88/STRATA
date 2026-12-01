@@ -7,6 +7,7 @@ import bf.game.Blocks;
 import bf.game.GameState;
 import bf.gfx.Renderer;
 import bf.ui.Console;
+import bf.world.Chunk;
 import bf.world.ChunkManager;
 import bf.world.World;
 
@@ -22,6 +23,9 @@ public final class CommandDispatcher {
         void regenerate(long seed);
         void loadFromSave();
         int saveNow();          // returns chunks written, -1 on failure
+        void setVsync(boolean on);   // Sprint 1: live glfwSwapInterval switch
+        /** PHASE 1.1: persist the GPU preference (Windows registry write + sidecar) + toast. */
+        void setGpuPref(bf.gfx.GpuPrefs.Pref pref);
     }
 
     private final GameState state;
@@ -45,6 +49,61 @@ public final class CommandDispatcher {
         this.host = host;
     }
 
+    /** True when the id names a placeable structure (landmark or template). */
+    boolean structureExists(String id) {
+        String k = id == null ? "" : id.toLowerCase();
+        for (String s : bf.game.EggRegistry.structureEggIds())
+            if (s.equals(k)) return true;
+        return false;
+    }
+
+    /**
+     * PHASE 4: places a structure by id (the /place + blueprint-egg path).
+     * Landmarks convert into TemplateManager templates (ghost + R-rotation +
+     * 5-level /undo); templates select directly; anchors default to the
+     * player position.
+     */
+    String placeStructure(String sid, int rotIdx, int[] pos) {
+        bf.world.gen.StructureLoader sl = world.gen.landmarks;
+        bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+        // templates first (player-saved + built-ins)
+        for (var t : tm.all())
+            if (t.key.equals(sid)) {
+                tm.selected = t;
+                tm.ghostRot = rotIdx & 3;
+                return "selected template '" + sid + "' - RMB (creative) stamps at the cursor, R rotates, /undo reverts";
+            }
+        if (sl != null) {
+            bf.world.gen.StructureLoader.Landmark l = sl.get(sid);
+            if (l != null) {
+                bf.world.TemplateManager.Template t = templateFromLandmark(l);
+                tm.selected = t;
+                tm.ghostRot = rotIdx & 3;
+                if (pos != null) {
+                    String res = tm.stampAt(world, pos[0], pos[1], pos[2]);
+                    tm.selected = null;
+                    return "placed landmark '" + sid + "' (" + res + ") - /undo reverts";
+                }
+                return "selected landmark '" + sid + "' (" + t.w + "x" + t.h + "x" + t.d
+                        + ") - RMB (creative) stamps, R rotates, /undo reverts";
+            }
+        }
+        return "unknown structure '" + sid + "' (autocomplete lists every id)";
+    }
+
+    /** Converts a StructureLoader landmark into a TemplateManager template
+     *  (the ghost/stamp/undo pipeline works on templates). */
+    private bf.world.TemplateManager.Template templateFromLandmark(bf.world.gen.StructureLoader.Landmark l) {
+        bf.world.TemplateManager.Template t = new bf.world.TemplateManager.Template();
+        t.key = l.key;
+        t.name = l.key;
+        t.w = l.w; t.h = l.h; t.d = l.d;
+        for (int i = 0; i < l.count; i++)
+            t.cells.add(new int[]{l.cellX[i], l.cellY[i], l.cellZ[i], l.matBlocks[l.cellMat[i]] & 0xFF,
+                    ((l.cellForm[i] & 0x3F) | ((l.cellOrient[i] & 0x3F) << 6))});
+        return t;
+    }
+
     public void dispatch(String raw) {
         String s = raw.trim();
         if (s.startsWith("/")) s = s.substring(1);
@@ -53,6 +112,8 @@ public final class CommandDispatcher {
         try {
             switch (a[0].toLowerCase()) {
                 case "help" -> {
+                    console.say("/perf dump - write logs/perf_dump_<stamp>.log (F9 does the same)");
+                    console.say("/gpu info - active adapter + shader binary cache + GPU preference");
                     console.say("/time day|night|noon|dawn|dusk|<0..1>");
                     console.say("/seed [n]   /tp <x> <y> <z>   /gamemode survival|creative");
                     console.say("/give <block|tool|item>   /tools (list tools)   /craft <key>   /clear");
@@ -61,9 +122,10 @@ public final class CommandDispatcher {
                     console.say("/fog on|off /rd <2..16>   /fov <55..110>  /biome");
                     console.say("/heal  /kill (respawn)  /mobs (census)  /boss (summon)");
                     console.say("/scale <50|67|77|100>   /denoise on|off   /sharp on|off");
-                    console.say("/darkout on|off   /save   /load   /autosave <seconds|off>");
+                    console.say("/vsync on|off   /darkout on|off   /save   /load   /autosave <seconds|off>");
                     console.say("/visor <off|current|stress>   /stress (inspect block + fluid head)   /ruin <id|list>");
                     console.say("/tone neutral|aces   /power (grid telemetry)   /machine (target status)");
+                    console.say("/breaker [reset] - grid breaker status / manual reset");
                 }
                 case "visor" -> {
                     // Phase 4: visor lens modes - off / CURRENT (electrical) / STRESS
@@ -105,6 +167,24 @@ public final class CommandDispatcher {
                             + "  machines: " + world.electrical.machineState.size()
                             + "  wattsPerHead=" + world.electrical.wattsPerHead
                             + "  lossPerHop=" + world.electrical.lossPerHop);
+                }
+                case "breaker" -> {
+                    // Sprint 3A: manual grid breaker reset / status
+                    if (a.length >= 2 && a[1].equalsIgnoreCase("reset")) {
+                        boolean was = world.electrical.breakerTripped;
+                        world.electrical.resetBreaker();
+                        if (was) {
+                            console.say("GRID BREAKER RESET - re-solving network");
+                            state.audio.play(world, "breaker_reset", player.x, player.y, player.z);
+                        } else console.say("breaker not tripped");
+                    } else {
+                        console.say(world.electrical.breakerTripped
+                                ? "BREAKER TRIPPED (load shed)  |  streak " + world.electrical.brownoutStreak
+                                    + "/" + bf.world.ElectricalSystem.BREAKER_TICKS + "  |  /breaker reset"
+                                : "breaker nominal  |  brownout streak " + world.electrical.brownoutStreak
+                                    + "/" + bf.world.ElectricalSystem.BREAKER_TICKS
+                                    + "  (trips at ratio < " + bf.world.ElectricalSystem.BREAKER_RATIO + ")");
+                    }
                 }
                 case "machine" -> {
                     // Phase 4: status of the machine being looked at
@@ -202,10 +282,18 @@ public final class CommandDispatcher {
                             + " - " + Math.round(dist) + "m " + dir + " (follow the compass marker)");
                 }
                 case "perf" -> {
-                    // Phase 9: F3 performance overlay toggle
-                    state.debug = a.length < 2 || a[1].equalsIgnoreCase("on");
-                    console.say("perf overlay (F3) " + (state.debug ? "ON" : "OFF")
-                            + " - FPS/TPS/RAM/GPU/VRAM + pass breakdown");
+                    // PART 1: /perf dump writes the full ring + phase + thread
+                    // stack to logs/perf_dump_<stamp>.log (F9 does the same).
+                    if (a.length >= 2 && a[1].equalsIgnoreCase("dump")) {
+                        bf.debug.PerfLogger lg = bf.game.InputController.perfDump;
+                        if (lg != null) console.say(lg.dump());
+                        else console.say("perf logger is not running");
+                    } else {
+                        // Phase 9: F3 performance overlay toggle
+                        state.debug = a.length < 2 || a[1].equalsIgnoreCase("on");
+                        console.say("perf overlay (F3) " + (state.debug ? "ON" : "OFF")
+                                + " - FPS/TPS/RAM/GPU/VRAM + pass breakdown (see /perf dump)");
+                    }
                 }
                 case "preset" -> {
                     // Phase 9: graphics quality presets
@@ -223,6 +311,45 @@ public final class CommandDispatcher {
                     renderer.pom = a.length < 2 || a[1].equalsIgnoreCase("on");
                     bf.gfx.Settings.get().set("pom", renderer.pom);
                     console.say("POM parallax " + (renderer.pom ? "ON" : "OFF"));
+                }
+                case "gpu" -> {
+                    // PHASE 1.1: adapter diagnostics + the GPU preference lever
+                    // (renderer null-safe: the headless command tests pass null)
+                    if (renderer == null) { console.say("GPU: no GL context on this run (headless)"); break; }
+                    console.say("GPU VENDOR   " + renderer.glVendor);
+                    console.say("GPU RENDERER " + renderer.gpuName);
+                    console.say("GL VERSION   " + renderer.glVersion);
+                    console.say("VRAM         " + (renderer.vramTotalMb > 0
+                            ? renderer.vramUsedMb + "/" + renderer.vramTotalMb + " MB" : "N/A"));
+                    console.say("PREF (next launch) " + bf.gfx.GpuPrefs.label(bf.gfx.GpuPrefs.load())
+                            + "  - Settings > Graphics > PREFERRED GPU, or /gpu <default|power|performance>");
+                    if (bf.gfx.GpuPrefs.looksIntegrated(renderer.gpuName)) {
+                        console.say("[!] INTEGRATED ADAPTER ACTIVE - " + bf.gfx.GpuPrefs.bannerText(renderer.gpuName));
+                    }
+                    console.say(bf.gfx.ShaderCache.telemetry());
+                    if (a.length >= 2 && !a[1].equalsIgnoreCase("info")) {
+                        switch (a[1].toLowerCase()) {
+                            case "default", "0" -> host.setGpuPref(bf.gfx.GpuPrefs.Pref.SYSTEM_DEFAULT);
+                            case "power", "powersaving", "1" -> host.setGpuPref(bf.gfx.GpuPrefs.Pref.POWER_SAVING);
+                            case "performance", "high", "2" -> host.setGpuPref(bf.gfx.GpuPrefs.Pref.HIGH_PERFORMANCE);
+                            default -> { console.say("/gpu <default|power|performance>"); break; }
+                        }
+                    }
+                }
+                case "vsync" -> {
+                    // Sprint 1: persisted vsync toggle (default ON - the boot
+                    // gates were calibrated with it). /vsync off unlocks the
+                    // render rate from the display refresh; the 20 TPS fixed
+                    // step is untouched.
+                    boolean on = a.length < 2 || a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("1");
+                    if (a.length >= 2 && !on && !a[1].equalsIgnoreCase("off") && !a[1].equalsIgnoreCase("0")) {
+                        console.say("/vsync on|off");
+                        break;
+                    }
+                    bf.gfx.Settings.get().set("vsync", on);
+                    host.setVsync(on);
+                    console.say("vsync " + (on ? "ON (glfwSwapInterval 1)" : "OFF (glfwSwapInterval 0 - unlocked render rate)")
+                            + " - persisted, 20 TPS sim unchanged");
                 }
                 case "template" -> {
                     // Phase 9: machine/area template manager
@@ -341,7 +468,47 @@ public final class CommandDispatcher {
                     host.regenerate(Long.parseLong(a[1]));
                 }
                 case "tp" -> {
-                    if (a.length < 4) { console.say("/tp <x> <y> <z>"); break; }
+                    // PHASE 4 / G4.5: /tp landmark <id> - generate + STAMP the
+                    // full landmark FIRST (terrain grading, foundations,
+                    // fixtures, architectural lighting all ride the chunk
+                    // pipeline), THEN place the player on a VERIFIED SAFE
+                    // ARRIVAL DECK: solid floor below, two air cells at the
+                    // body, never liquid - even if that means carving a small
+                    // landing pocket. No more teleporting into raw terrain.
+                    if (a.length >= 3 && a[1].equalsIgnoreCase("landmark")) {
+                        bf.world.gen.StructureLoader sl = world.gen.landmarks;
+                        if (sl == null) { console.say("structure loader not wired"); break; }
+                        String want = a[2].toLowerCase();
+                        int px = (int) Math.floor(player.x), pz = (int) Math.floor(player.z);
+                        int homeR = Math.floorDiv(px, bf.world.gen.StructureLoader.REGION * 16);
+                        int homeRZ = Math.floorDiv(pz, bf.world.gen.StructureLoader.REGION * 16);
+                        int[] found = null;
+                        for (int drx = -2; drx <= 2 && found == null; drx++)
+                            for (int drz = -2; drz <= 2 && found == null; drz++) {
+                                int[] at = sl.locateNear(want, homeR + drx, homeRZ + drz);
+                                if (at != null) found = at;
+                            }
+                        if (found == null) { console.say(want + " not found within ~5 regions"); break; }
+                        long stampsBefore = sl.stampCount();
+                        // 1. force the destination + surroundings through the
+                        //    full generation pipeline (this STAMPS the landmark
+                        //    with foundations + fixtures + lighting)
+                        manager.ensureAreaLIT(found[0] + 4, found[2] + 4);
+                        boolean stampedHere = sl.stampCount() > stampsBefore;
+                        // 2. find the safe arrival deck near the anchor
+                        bf.world.gen.StructureLoader.Landmark lm = sl.get(want);
+                        int deckX = found[0] + (lm != null ? lm.w / 2 : 2);
+                        int deckZ = found[2] + (lm != null ? lm.d / 2 : 2);
+                        double[] deck = safeArrivalDeck(deckX, deckZ, found[1]);
+                        // 3. place the player on it
+                        player.setPosition(deck[0], deck[1], deck[2]);
+                        player.vx = player.vy = player.vz = 0;
+                        console.say("tp -> " + want + " at " + found[0] + "," + found[1] + "," + found[2]
+                                + " (arrival deck " + (int) deck[0] + "," + (int) deck[1] + "," + (int) deck[2]
+                                + (stampedHere ? ", structure stamped" : ", pre-stamped") + ")");
+                        break;
+                    }
+                    if (a.length < 4) { console.say("/tp <x> <y> <z>   or   /tp landmark <landmark_id>"); break; }
                     player.setPosition(Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
                     console.say("tp -> " + a[1] + " " + a[2] + " " + a[3]);
                 }
@@ -365,14 +532,35 @@ public final class CommandDispatcher {
                     console.say("mode -> " + m);
                     state.toast(m == Player.Mode.CREATIVE ? "CREATIVE MODE" : "SURVIVAL MODE");
                 }
-                case "mode" -> {
-                    boolean sm = a.length > 1 && a[1].equalsIgnoreCase("smooth");
-                    renderer.smoothMode = sm; world.smooth = sm;
-                    for (bf.world.Chunk c : world.map.values()) c.markDirty();
-                    console.say("terrain " + (sm ? "SMOOTH (experimental)" : "BLOCK"));
-                }
                 case "give" -> {
-                    if (a.length < 2) { console.say("/give <block_key | tool_key | item_key>"); break; }
+                    // PHASE 4: /give egg <mob|boss|structure> <id> - the spawn eggs
+                    if (a.length >= 3 && a[1].equalsIgnoreCase("egg")) {
+                        String kind = a[2].toLowerCase();
+                        String target = a.length >= 4 ? a[3].toLowerCase() : "";
+                        String eggKey = null;
+                        switch (kind) {
+                            case "mob" -> { if (MobManager.resolveMobId(target) != null) eggKey = bf.game.EggRegistry.eggKey(bf.game.EggRegistry.Kind.MOB, target); }
+                            case "boss" -> { if (MobManager.resolveBossId(target) != null) eggKey = bf.game.EggRegistry.eggKey(bf.game.EggRegistry.Kind.BOSS, target); }
+                            case "structure" -> { if (structureExists(target)) eggKey = bf.game.EggRegistry.eggKey(bf.game.EggRegistry.Kind.STRUCTURE, target); }
+                            default -> { console.say("/give egg <mob|boss|structure> <id>"); break; }
+                        }
+                        if (eggKey != null) {
+                            int eggId = bf.game.ItemRegistry.get().resolve(eggKey);
+                            if (eggId > 0) {
+                                int left = state.inventory.add(eggId, 1);
+                                console.say("gave " + bf.game.ItemRegistry.get().name(eggId)
+                                        + " - right-click a surface: "
+                                        + (kind.equals("structure") ? "ghost preview, R rotates, RMB stamps, /undo"
+                                        : "spawns facing you"));
+                            } else {
+                                console.say("egg item not registered: " + eggKey);
+                            }
+                        } else {
+                            console.say("unknown " + kind + " id '" + target + "' (autocomplete lists every valid id)");
+                        }
+                        break;
+                    }
+                    if (a.length < 2) { console.say("/give <block_key | tool_key | item_key>  or  /give egg <mob|boss|structure> <id>"); break; }
                     int n = a.length >= 3 ? Math.max(1, Integer.parseInt(a[2])) : 1;
                     int id = bf.game.ItemRegistry.get().resolve(a[1]);
                     if (id <= 0) { console.say("unknown key: " + a[1]); break; }
@@ -468,7 +656,94 @@ public final class CommandDispatcher {
                             + ", cinders " + mobs.count(Mob.Kind.CINDER) + ", stalkers " + mobs.count(Mob.Kind.STALKER)
                             + ", king " + mobs.count(Mob.Kind.HUSK_KING) + ")");
                 }
+                case "spawn" -> {
+                    // PHASE 4: /spawn mob <id> [count] [x y z] | /spawn boss <id> [x y z]
+                    if (a.length < 3 || !a[1].equalsIgnoreCase("mob") && !a[1].equalsIgnoreCase("boss")) {
+                        console.say("/spawn mob <mob_id> [count] [x y z]   |   /spawn boss <boss_id> [x y z]");
+                        break;
+                    }
+                    double sx = a.length >= 5 ? Double.parseDouble(a[a.length - 3]) : player.x;
+                    double sy = a.length >= 5 ? Double.parseDouble(a[a.length - 2]) : player.y + 0.02;
+                    double sz = a.length >= 5 ? Double.parseDouble(a[a.length - 1]) : player.z;
+                    if (a[1].equalsIgnoreCase("mob")) {
+                        int count = a.length >= 4 && a.length < 5 ? Math.max(1, Integer.parseInt(a[3])) : 1;
+                        // [id] [count] [x y z] form: count sits at a[3] when xyz follow
+                        if (a.length >= 7) count = Math.max(1, Integer.parseInt(a[3]));
+                        int n = Math.min(64, count);
+                        for (int i = 0; i < n; i++) {
+                            double jx = sx + (n > 1 ? (mobs.hashCode() % 7) - 3 + i * 0.4 : 0);
+                            Mob m = mobs.spawnMobById(a[2], world, jx, sy, sz);
+                            if (m == null) break;
+                        }
+                        console.say("spawned " + n + "x " + a[2].toLowerCase());
+                    } else {
+                        Mob boss = mobs.spawnBossById(a[2], world, sx, sy, sz);
+                        if (boss != null) {
+                            state.bossRisen = true;
+                            console.say("boss " + boss.kind + " rises (see the HUD locator - the bearing arrow under the boss bar)");
+                        }
+                    }
+                }
+                case "place" -> {
+                    // PHASE 4: /place structure <id> [rot 0|90|180|270] [x y z]
+                    //           /place block <id> [x y z]
+                    if (a.length < 3) { console.say("/place structure <id> [0|90|180|270] [x y z]   |   /place block <id> [x y z]"); break; }
+                    if (a[1].equalsIgnoreCase("block")) {
+                        int bid = bf.game.BlockRegistry.get().id(a[2]);
+                        if (bid <= 0) { console.say("unknown block id: " + a[2]); break; }
+                        int bx = a.length >= 5 ? Integer.parseInt(a[3]) : (int) Math.floor(player.x) + 2;
+                        int by = a.length >= 6 ? Integer.parseInt(a[4]) : (int) Math.floor(player.y);
+                        int bz = a.length >= 6 ? Integer.parseInt(a[5]) : (int) Math.floor(player.z);
+                        world.setBlock(bx, by, bz, bid, true);
+                        console.say("placed " + a[2] + " at " + bx + "," + by + "," + bz);
+                        break;
+                    }
+                    if (!a[1].equalsIgnoreCase("structure")) { console.say("/place structure|block ..."); break; }
+                    String sid = a[2].toLowerCase();
+                    int rotIdx = 0;
+                    int[] pos = null;
+                    if (a.length >= 4 && (a[3].equals("0") || a[3].equals("90") || a[3].equals("180") || a[3].equals("270"))) {
+                        rotIdx = Integer.parseInt(a[3]) / 90;
+                    }
+                    if (a.length >= 7) {
+                        pos = new int[]{Integer.parseInt(a[a.length - 3]), Integer.parseInt(a[a.length - 2]), Integer.parseInt(a[a.length - 1])};
+                    }
+                    console.say(placeStructure(sid, rotIdx, pos));
+                }
+                case "undo" -> {
+                    // PHASE 4: /undo reverts the last debug structure placement
+                    // (the 5-level undo stack covers template + structure stamps)
+                    String[] args = {"template", "undo"};
+                    console.say(bf.world.TemplateManager.get().command(args, world, player, state));
+                }
                 case "boss" -> {
+                    // PHASE 4: /boss (summon) | /boss locate <id> | /boss tp <id>
+                    if (a.length >= 2 && a[1].equalsIgnoreCase("locate")) {
+                        String id = a.length >= 3 ? a[2].toLowerCase() : "";
+                        Mob found = null;
+                        for (Mob m : mobs.mobs) {
+                            if (!m.dead && m.boss && (id.isEmpty()
+                                    || m.kind == MobManager.resolveBossId(id))) { found = m; break; }
+                        }
+                        if (found == null) { console.say("no live boss" + (id.isEmpty() ? "" : " matching " + id)); break; }
+                        double dx = found.x - player.x, dz = found.z - player.z;
+                        String dir = bf.util.Bearing.cardinal(bf.util.Bearing.worldBearing(dx, dz));
+                        console.say(String.format("%s at %.0f,%.0f,%.0f - %.0f m %s of you",
+                                found.kind, found.x, found.y, found.z, Math.sqrt(dx * dx + dz * dz), dir));
+                        break;
+                    }
+                    if (a.length >= 2 && a[1].equalsIgnoreCase("tp")) {
+                        String id = a.length >= 3 ? a[2].toLowerCase() : "";
+                        for (Mob m : mobs.mobs) {
+                            if (!m.dead && m.boss && (id.isEmpty() || m.kind == MobManager.resolveBossId(id))) {
+                                player.setPosition(m.x, m.y + 0.2, m.z + 2.0);
+                                manager.ensureSpawn();
+                                console.say("tp -> " + m.kind + " at " + (int) m.x + "," + (int) m.y + "," + (int) m.z);
+                                break;
+                            }
+                        }
+                        break;
+                    }
                     Mob king = mobs.spawnBoss(world, player);
                     state.bossRisen = true;
                     console.say(String.format("the Husk King rises at %.0f,%.0f,%.0f (120 HP)", king.x, king.y, king.z));
@@ -477,5 +752,52 @@ public final class CommandDispatcher {
                 default -> console.say("unknown command: " + a[0] + "   (/help)");
             }
         } catch (Exception e) { console.say("error: " + e); }
+    }
+
+    // ------------------------------------------------------------------ G4.5: safe arrival decks
+
+    /**
+     * Finds (or CARVES) a safe arrival deck near (x,z): scans down from the
+     * terrace level for a solid, dry floor with two clear body cells; if the
+     * column is buried or flooded, clears a small 3x3 landing pocket at the
+     * terrace level and lays a smooth-stone deck. Returns {x+0.5, deckY+1.02,
+     * z+0.5} - feet one tenth above the floor, never inside a block, never in
+     * liquid. Used by /tp landmark so the teleport always lands ON something.
+     */
+    private double[] safeArrivalDeck(int x, int z, int terraceY) {
+        int top = Math.min(Chunk.SY - 3, terraceY + 6);
+        for (int y = top; y >= 1; y--) {
+            int body0 = world.getBlock(x, y, z);
+            int body1 = world.getBlock(x, y + 1, z);
+            int floor = world.getBlock(x, y - 1, z);
+            boolean dry = !Blocks.liquid(body0) && !Blocks.liquid(body1)
+                    && !Blocks.liquid(floor);
+            boolean bodyClear = body0 == 0 && body1 == 0;
+            boolean solidFloor = floor > 0 && Blocks.solid(floor) && !Blocks.liquid(floor);
+            if (dry && bodyClear && solidFloor)
+                return new double[]{x + 0.5, y + 0.02, z + 0.5};
+        }
+        // nothing safe: carve a 3x3x3 landing pocket at the terrace level and
+        // lay a real deck (a lit arrival pad, not a fall into the dark)
+        int dy = Math.max(2, terraceY);
+        Chunk c = world.chunk(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+        if (c != null) {
+            int lx = Math.floorMod(x, 16), lz = Math.floorMod(z, 16);
+            c.setBlockRaw(lx, dy, lz, Blocks.SMOOTH_STONE);
+            for (int ax2 = -1; ax2 <= 1; ax2++)
+                for (int az2 = -1; az2 <= 1; az2++) {
+                    int cx2 = Math.floorMod(x + ax2, 16), cz2 = Math.floorMod(z + az2, 16);
+                    Chunk cc = world.chunk(Math.floorDiv(x + ax2, 16), Math.floorDiv(z + az2, 16));
+                    if (cc == null) continue;
+                    cc.setBlockRaw(cx2, dy + 1, cz2, 0);
+                    cc.setBlockRaw(cx2, dy + 2, cz2, 0);
+                    cc.setShape(cx2, dy + 1, cz2, 0);
+                    cc.setShape(cx2, dy + 2, cz2, 0);
+                }
+            if (Math.floorMod(x, 16) == lx && Math.floorMod(z, 16) == lz)
+                c.setBlockRaw(lx, dy + 2, lz, Blocks.TORCH);   // arrival light
+            world.enqueueRelight(x, dy + 1, z);
+        }
+        return new double[]{x + 0.5, dy + 1.02, z + 0.5};
     }
 }

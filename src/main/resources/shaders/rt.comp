@@ -75,7 +75,7 @@ vec2 lightAt(ivec3 c) {
     if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= uRegionXZ || r.y >= uRegionY || r.z >= uRegionXZ) return vec2(15.0, 0.0);
     // GL_RG8 normalizes the raw 0..15 bytes to [0, 15/255]; recover the
     // smooth 0..1 light with * 17.0 (= 255/15) - trilinear-filtered, no
-    // blocky light steps on SurfaceNets slopes
+    // blocky light steps on steep slopes
     return clamp(texture(uLit, (vec3(r) + 0.5) / vec3(uRegionXZ, uRegionY, uRegionXZ)).rg * 17.0, vec2(0.0), vec2(15.0));
 }
 

@@ -20,16 +20,27 @@ import java.util.List;
  *
  * Contracts:
  *  - Non-cube cells NEVER cull adjacent full-cube faces (no void holes).
- *  - Faces carry proper normals + atlas UVs + light from the air side.
+ *  - Faces carry proper normals + box-proportionate atlas UVs + light from
+ *    the air side. Wave 2: every sub-box face maps its texture to the box's
+ *    own width/height/depth (a 1/8-thin rail face shows 1/8 of the tile) so
+ *    rails, pipes and ribs never stretch texels.
  *  - Wedge forms (slope_45/slope_corner) render TRUE ramp surfaces and
  *    collide as quarter-height steps (walk-up without jumping).
+ *  - Wave 2: every form derives BOTH its rendered quads and its collision
+ *    AABBs from the ONE form definition (render list + collision list) -
+ *    no separate .boxmodel.json needed for functional blocks.
  *
  * Form ids follow the structure decode (bits 0..5 of the shape word):
  *  0 cube, 1 slab_half, 2 plate_quarter, 3 stair, 4 slope_45, 5 slope_corner,
  *  6 chamfer_edge, 7 column, 8 girder, 9 corbel_arch, 10 channel_trough,
- *  11 trim_edge.
+ *  11 trim_edge, and the Wave 2 1/8 m-grid functional forms:
+ *  12 twin_pipe, 13 ingot_bar, 14 ribbed_gate, 15 bulkhead_lamp,
+ *  16 stepped_lantern, 17 recessed_tile, 18 wall_rail_plate, 19 carpet_plate.
  * Orientation (bits 6..11): quarter 0..3 (yaw 0/90/180/270), bit2 vertical
  * flip, bit3 mirror.
+ *
+ * Face index order (single source of truth inside this class, matching
+ * Box.flush and emitBoxFace): 0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z.
  */
 public final class ShapeMesher {
 
@@ -50,43 +61,95 @@ public final class ShapeMesher {
         }
     }
 
+    /** Face normals in THIS class's face order: 0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z. */
+    private static final int[][] FACE_N = {
+            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    /** One authored form: render boxes + collision boxes from the SAME
+     *  definition (Wave 2 single-source-of-truth contract) and the wedge flag
+     *  for the true ramp surfaces. */
+    private record FormDef(Box[] render, Box[] collide, boolean wedge) { }
+
+    private static final FormDef[] FORM_DEFS = buildFormDefs();
+
+    // convenience: box helper on the 1/8 m grid (eighths in, cell units out)
+    private static Box e(int x0, int y0, int z0, int x1, int y1, int z1) {
+        return new Box(x0 / 8.0, y0 / 8.0, z0 / 8.0, x1 / 8.0, y1 / 8.0, z1 / 8.0);
+    }
+
+    private static FormDef[] buildFormDefs() {
+        List<FormDef> f = new ArrayList<>(20);
+        f.add(null);   // 0 = full cube (handled inline)
+        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.5, 1)}, new Box[]{new Box(0, 0, 0, 1, 0.5, 1)}, false)); // 1 slab
+        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.25, 1)}, new Box[]{new Box(0, 0, 0, 1, 0.25, 1)}, false)); // 2 quarter plate
+        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.5, 1), new Box(0, 0.5, 0.5, 1, 1, 1)},  // 3 stair rising toward +Z
+                new Box[]{new Box(0, 0, 0, 1, 0.5, 1), new Box(0, 0.5, 0.5, 1, 1, 1)}, false));
+        f.add(new FormDef(   // 4 slope 45: quarter-height steps rising toward +Z (walk-up collision)
+                new Box[]{new Box(0, 0, 0, 1, 0.25, 0.25), new Box(0, 0, 0.25, 1, 0.5, 0.5),
+                        new Box(0, 0, 0.5, 1, 0.75, 0.75), new Box(0, 0, 0.75, 1, 1, 1)},
+                new Box[]{new Box(0, 0, 0, 1, 0.25, 0.25), new Box(0, 0, 0.25, 1, 0.5, 0.5),
+                        new Box(0, 0, 0.5, 1, 0.75, 0.75), new Box(0, 0, 0.75, 1, 1, 1)},
+                true));
+        f.add(new FormDef(   // 5 slope corner: rises toward +X and +Z diagonally
+                new Box[]{new Box(0, 0, 0, 0.5, 0.25, 0.5), new Box(0.25, 0, 0.25, 0.75, 0.5, 0.75),
+                        new Box(0.5, 0, 0.5, 1, 0.75, 1), new Box(0.5, 0, 0.5, 1, 1, 1),
+                        new Box(0, 0, 0.5, 0.5, 0.5, 1), new Box(0.5, 0, 0, 1, 0.5, 0.5)},
+                new Box[]{new Box(0, 0, 0, 0.5, 0.25, 0.5), new Box(0.25, 0, 0.25, 0.75, 0.5, 0.75),
+                        new Box(0.5, 0, 0.5, 1, 0.75, 1), new Box(0.5, 0, 0.5, 1, 1, 1),
+                        new Box(0, 0, 0.5, 0.5, 0.5, 1), new Box(0.5, 0, 0, 1, 0.5, 0.5)},
+                true));
+        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.75, 1), new Box(0, 0.75, 0, 1, 1, 0.5)},  // 6 chamfer
+                new Box[]{new Box(0, 0, 0, 1, 0.75, 1), new Box(0, 0.75, 0, 1, 1, 0.5)}, false));
+        f.add(new FormDef(new Box[]{new Box(0.25, 0, 0.25, 0.75, 1, 0.75)},  // 7 column
+                new Box[]{new Box(0.25, 0, 0.25, 0.75, 1, 0.75)}, false));
+        f.add(new FormDef(new Box[]{new Box(0, 0.375, 0.375, 1, 0.625, 0.625)},  // 8 girder (X beam)
+                new Box[]{new Box(0, 0.375, 0.375, 1, 0.625, 0.625)}, false));
+        f.add(new FormDef(   // 9 corbel arch: crown + side brackets
+                new Box[]{new Box(0, 0.5, 0, 1, 1, 1), new Box(0, 0.25, 0, 0.25, 0.5, 1), new Box(0.75, 0.25, 0, 1, 0.5, 1)},
+                new Box[]{new Box(0, 0.5, 0, 1, 1, 1), new Box(0, 0.25, 0, 0.25, 0.5, 1), new Box(0.75, 0.25, 0, 1, 0.5, 1)},
+                false));
+        f.add(new FormDef(   // 10 channel trough: slab with a center groove
+                new Box[]{new Box(0, 0, 0, 1, 0.5, 0.25), new Box(0, 0, 0.75, 1, 0.5, 1),
+                        new Box(0, 0, 0.25, 0.25, 0.5, 0.75), new Box(0.75, 0, 0.25, 1, 0.5, 0.75)},
+                new Box[]{new Box(0, 0, 0, 1, 0.5, 0.25), new Box(0, 0, 0.75, 1, 0.5, 1),
+                        new Box(0, 0, 0.25, 0.25, 0.5, 0.75), new Box(0.75, 0, 0.25, 1, 0.5, 0.75)},
+                false));
+        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.125, 1), new Box(0, 0, 0, 0.125, 0.5, 1)},  // 11 trim L
+                new Box[]{new Box(0, 0, 0, 1, 0.125, 1), new Box(0, 0, 0, 0.125, 0.5, 1)}, false));
+        // ---- Wave 2: 1/8 m-grid functional forms (render + collision from
+        //      one definition; the named blocks arrive with the Stratum kit) ----
+        f.add(new FormDef(   // 12 twin_pipe (coolant_pipe): twin pipes + end flanges + top gauge
+                new Box[]{e(0, 1, 1, 8, 4, 3), e(0, 1, 5, 8, 4, 7),
+                        e(0, 0, 0, 1, 5, 8), e(7, 0, 0, 8, 5, 8), e(3, 4, 3, 5, 6, 5)},
+                new Box[]{e(0, 0, 0, 8, 5, 8)}, false));
+        f.add(new FormDef(   // 13 ingot_bar (cooled_ingot): tapered base + top
+                new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)},
+                new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, false));
+        f.add(new FormDef(   // 14 ribbed_gate (sluice_gate_steel): recessed slab + 3 vertical ribs, collision full cube
+                new Box[]{e(0, 0, 1, 8, 8, 7), e(0, 0, 0, 1, 8, 8), e(3, 0, 0, 5, 8, 8), e(7, 0, 0, 8, 8, 8)},
+                new Box[]{new Box(0, 0, 0, 1, 1, 1)}, false));
+        f.add(new FormDef(   // 15 bulkhead_lamp (grid_lamp, 6-way mountable): frame + recessed lens
+                new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)},
+                new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, false));
+        f.add(new FormDef(   // 16 stepped_lantern (charter_lamp): collar + dome + finial
+                new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
+                new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)}, false));
+        f.add(new FormDef(   // 17 recessed_tile (mirror_panel/buried_conduit): cube with 1/8-deep top+front inset
+                new Box[]{e(0, 0, 1, 8, 8, 8), e(0, 0, 0, 8, 7, 1)},
+                new Box[]{new Box(0, 0, 0, 1, 1, 1)}, false));
+        f.add(new FormDef(   // 18 wall_rail_plate (mag_rail_plate, 4-way wall-mounted): plate + twin rails
+                new Box[]{e(0, 0, 0, 8, 8, 1), e(1, 0, 1, 2, 8, 2), e(6, 0, 1, 7, 8, 2)},
+                new Box[]{e(0, 0, 0, 8, 8, 2)}, false));
+        f.add(new FormDef(   // 19 carpet_plate (cloud_moss/cedar canopy/bramble vine): 1/8-thick sheet
+                new Box[]{e(0, 0, 0, 8, 1, 8)},
+                new Box[]{e(0, 0, 0, 8, 1, 8)}, false));
+        return f.toArray(new FormDef[0]);
+    }
+
     /** Base (unrotated) collision boxes for a form. */
     private static void baseBoxes(int form, List<Box> out) {
-        switch (form) {
-            case 1 -> out.add(new Box(0, 0, 0, 1, 0.5, 1));                                  // slab (bottom)
-            case 2 -> out.add(new Box(0, 0, 0, 1, 0.25, 1));                                   // quarter plate
-            case 3 -> { out.add(new Box(0, 0, 0, 1, 0.5, 1)); out.add(new Box(0, 0.5, 0.5, 1, 1, 1)); } // stair rising toward +Z
-            case 4 -> {   // slope 45: quarter-height steps rising toward +Z (walk-up collision)
-                out.add(new Box(0, 0, 0, 1, 0.25, 0.25));
-                out.add(new Box(0, 0, 0.25, 1, 0.5, 0.5));
-                out.add(new Box(0, 0, 0.5, 1, 0.75, 0.75));
-                out.add(new Box(0, 0, 0.75, 1, 1, 1));
-            }
-            case 5 -> {   // slope corner: rises toward +X and +Z diagonally
-                out.add(new Box(0, 0, 0, 0.5, 0.25, 0.5));
-                out.add(new Box(0.25, 0, 0.25, 0.75, 0.5, 0.75));
-                out.add(new Box(0.5, 0, 0.5, 1, 0.75, 1));
-                out.add(new Box(0.5, 0, 0.5, 1, 1, 1));
-                out.add(new Box(0, 0, 0.5, 0.5, 0.5, 1));
-                out.add(new Box(0.5, 0, 0, 1, 0.5, 0.5));
-            }
-            case 6 -> { out.add(new Box(0, 0, 0, 1, 0.75, 1)); out.add(new Box(0, 0.75, 0, 1, 1, 0.5)); } // chamfer
-            case 7 -> out.add(new Box(0.25, 0, 0.25, 0.75, 1, 0.75));                          // column
-            case 8 -> out.add(new Box(0, 0.375, 0.375, 1, 0.625, 0.625));                      // girder (X beam)
-            case 9 -> {   // corbel arch: crown + side brackets
-                out.add(new Box(0, 0.5, 0, 1, 1, 1));
-                out.add(new Box(0, 0.25, 0, 0.25, 0.5, 1));
-                out.add(new Box(0.75, 0.25, 0, 1, 0.5, 1));
-            }
-            case 10 -> {  // channel trough: slab with a center groove
-                out.add(new Box(0, 0, 0, 1, 0.5, 0.25));
-                out.add(new Box(0, 0, 0.75, 1, 0.5, 1));
-                out.add(new Box(0, 0, 0.25, 0.25, 0.5, 0.75));
-                out.add(new Box(0.75, 0, 0.25, 1, 0.5, 0.75));
-            }
-            case 11 -> { out.add(new Box(0, 0, 0, 1, 0.125, 1)); out.add(new Box(0, 0, 0, 0.125, 0.5, 1)); } // trim L
-            default -> out.add(new Box(0, 0, 0, 1, 1, 1));                                     // full cube
-        }
+        if (form <= 0 || form >= FORM_DEFS.length) { out.add(new Box(0, 0, 0, 1, 1, 1)); return; }
+        for (Box b : FORM_DEFS[form].collide) out.add(b);
     }
 
     /** Rotates a local coordinate in the XZ plane around the cell center by quarter turns. */
@@ -99,17 +162,8 @@ public final class ShapeMesher {
         };
     }
 
-    /** Collision boxes for a shape word, orientation applied. Cell-local coords. */
-    public static List<Box> boxes(int shapeWord) {
-        int form = shapeWord & 0x3F;
-        int orient = (shapeWord >> 6) & 0x3F;
-        return boxes(form, orient);
-    }
-
-    /** Collision boxes for form + orientation. */
-    public static List<Box> boxes(int form, int orient) {
-        List<Box> base = new ArrayList<>(6);
-        baseBoxes(form, base);
+    /** Applies yaw/mirror/flipY orientation to a base box list. */
+    private static List<Box> applyOrientation(List<Box> base, int form, int orient) {
         int quarter = orient & 3;
         boolean flipY = (orient & 4) != 0;
         boolean mirror = (orient & 8) != 0;
@@ -132,6 +186,39 @@ public final class ShapeMesher {
         return out;
     }
 
+    /** Collision boxes for a shape word, orientation applied. Cell-local coords. */
+    public static List<Box> boxes(int shapeWord) {
+        int form = shapeWord & 0x3F;
+        int orient = (shapeWord >> 6) & 0x3F;
+        return boxes(form, orient);
+    }
+
+    /** Collision boxes for form + orientation. */
+    public static List<Box> boxes(int form, int orient) {
+        List<Box> base = new ArrayList<>(6);
+        baseBoxes(form, base);
+        return applyOrientation(base, form, orient);
+    }
+
+    /** Render boxes for form + orientation (the SAME form definition the
+     *  collision boxes come from; twin_pipe/ribbed_gate and friends carry a
+     *  simplified collision hull by design). */
+    public static List<Box> renderBoxes(int form, int orient) {
+        if (form <= 0 || form >= FORM_DEFS.length) {
+            List<Box> cube = new ArrayList<>(1);
+            cube.add(new Box(0, 0, 0, 1, 1, 1));
+            return cube;
+        }
+        List<Box> base = new ArrayList<>(FORM_DEFS[form].render.length);
+        for (Box b : FORM_DEFS[form].render) base.add(b);
+        return applyOrientation(base, form, orient);
+    }
+
+    /** True when the form's render boxes double as the true ramp surface. */
+    public static boolean isWedge(int form) {
+        return form > 0 && form < FORM_DEFS.length && FORM_DEFS[form].wedge;
+    }
+
     // ------------------------------------------------------------------ mesh emission
 
     /** True when a cell is a full-cube FACE OCCLUDER (a shaped cell never is). */
@@ -145,8 +232,8 @@ public final class ShapeMesher {
     public static void emitShape(BlockView w, Mesher.Buf b, int x, int y, int z, BlockRegistry.Def def, int shapeWord) {
         int form = shapeWord & 0x3F;
         int orient = (shapeWord >> 6) & 0x3F;
-        List<Box> boxes = boxes(form, orient);
-        boolean wedge = form == 4 || form == 5;
+        List<Box> boxes = renderBoxes(form, orient);
+        boolean wedge = isWedge(form);
         int layerSide = def.layerSide >= 0 ? def.layerSide : def.layerTop;
         int layerTop = def.layerTop >= 0 ? def.layerTop : layerSide;
         int layerBottom = def.layerBottom >= 0 ? def.layerBottom : layerSide;
@@ -170,10 +257,11 @@ public final class ShapeMesher {
     }
 
     /** Face visibility: culled only against full-cube occluder neighbors flush
-     *  to the cell boundary, or an identical coplanar sibling box. */
+     *  to the cell boundary (in THIS class's face order), or an identical
+     *  coplanar sibling box. */
     private static boolean faceVisible(BlockView w, int x, int y, int z, Box box, int face, List<Box> boxes, int self, boolean wedge) {
         if (!box.flush(face)) return true;   // interior faces of this shape are hidden anyway
-        int[] n = Mesher.FACE_N[face];
+        int[] n = FACE_N[face];
         int nx = x + n[0], ny = y + n[1], nz = z + n[2];
         int nb = w.getBlock(nx, ny, nz);
         if (nb == -1) return false;          // never mesh against unloaded space
@@ -198,6 +286,8 @@ public final class ShapeMesher {
     private static boolean coversY(Box a, Box b) { return a.y0 <= b.y0 + 1e-6 && a.y1 >= b.y1 - 1e-6; }
     private static boolean coversZ(Box a, Box b) { return a.z0 <= b.z0 + 1e-6 && a.z1 >= b.z1 - 1e-6; }
 
+    /** Emits one box face with box-proportionate UVs (Wave 2): U/V map to the
+     *  face's own extents so thin rails/pipes/ribs never stretch texels. */
     private static void emitBoxFace(Mesher.Buf b, int x, int y, int z, Box box, int face, int layer,
                                      float sky, float blk, float emis) {
         double x0 = x + box.x0, x1 = x + box.x1, y0 = y + box.y0, y1 = y + box.y1, z0 = z + box.z0, z1 = z + box.z1;
@@ -212,7 +302,16 @@ public final class ShapeMesher {
             default -> { nz = -1; p = new double[][]{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}}; }
         }
         int vi = b.vn / b.vertFloats;
-        float[] us = {0, 1, 1, 0}, vs = {0, 0, 1, 1};
+        // box-proportionate UVs: each corner's offset inside the face rectangle
+        float[] us = new float[4], vs = new float[4];
+        for (int k = 0; k < 4; k++) {
+            double px = p[k][0], py = p[k][1], pz = p[k][2];
+            switch (face) {
+                case 0, 1 -> { us[k] = (float) (pz - z0); vs[k] = (float) (py - y0); }
+                case 2, 3 -> { us[k] = (float) (px - x0); vs[k] = (float) (pz - z0); }
+                default   -> { us[k] = (float) (px - x0); vs[k] = (float) (py - y0); }
+            }
+        }
         for (int k = 0; k < 4; k++)
             b.vert((float) p[k][0], (float) p[k][1], (float) p[k][2],
                     us[k], vs[k], layer, (float) nx, (float) ny, (float) nz,
@@ -276,9 +375,12 @@ public final class ShapeMesher {
             case 4 -> "SLOPE 45"; case 5 -> "SLOPE CORNER"; case 6 -> "CHAMFER";
             case 7 -> "COLUMN"; case 8 -> "GIRDER"; case 9 -> "CORBEL ARCH";
             case 10 -> "CHANNEL TROUGH"; case 11 -> "TRIM EDGE";
+            case 12 -> "TWIN PIPE"; case 13 -> "INGOT BAR"; case 14 -> "RIBBED GATE";
+            case 15 -> "BULKHEAD LAMP"; case 16 -> "STEPPED LANTERN"; case 17 -> "RECESSED TILE";
+            case 18 -> "WALL RAIL PLATE"; case 19 -> "CARPET PLATE";
             default -> "FULL CUBE";
         };
     }
 
-    public static final int FORMS = 12;
+    public static final int FORMS = 20;
 }

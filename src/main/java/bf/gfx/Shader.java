@@ -18,9 +18,23 @@ public final class Shader {
     /** Flip to false to silence the -1-location warnings (e.g. release runs). */
     public static boolean debugWarnings = true;
 
+    /** PHASE 1.2: live renderer/version tags (set once by the boot after the
+     *  context exists) - they key the program-binary disk cache so a driver or
+     *  GPU change invalidates it automatically. */
+    public static String rendererTag = "", versionTag = "";
+
     public Shader(String name) {
         String vs = read(name + ".vert");
         String fs = read(name + ".frag");
+        // PHASE 1.2: program-binary disk cache first (subsequent boots skip
+        // the driver-side compile entirely); a miss falls through to the
+        // normal compile path.
+        String cacheKey = ShaderCache.key(rendererTag, versionTag, name, vs, fs);
+        int cachedProg = ShaderCache.loadBinary(cacheKey);
+        if (cachedProg != 0) {
+            id = cachedProg;
+            return;
+        }
         int v = compile(GL_VERTEX_SHADER, vs, name + ".vert");
         int f = compile(GL_FRAGMENT_SHADER, fs, name + ".frag");
         id = glCreateProgram();
@@ -31,10 +45,17 @@ public final class Shader {
             throw new RuntimeException("link " + name + ": " + glGetProgramInfoLog(id));
         glDeleteShader(v);
         glDeleteShader(f);
+        ShaderCache.storeBinary(cacheKey, id);
     }
 
     public Shader(String name, char cs) { // compute
         String cs2 = read(name + ".comp");
+        String cacheKey = ShaderCache.key(rendererTag, versionTag, name, cs2);
+        int cachedProg = ShaderCache.loadBinary(cacheKey);
+        if (cachedProg != 0) {
+            id = cachedProg;
+            return;
+        }
         int c = compile(GL_COMPUTE_SHADER, cs2, name + ".comp");
         id = glCreateProgram();
         glAttachShader(id, c);
@@ -42,6 +63,7 @@ public final class Shader {
         if (glGetProgrami(id, GL_LINK_STATUS) == 0)
             throw new RuntimeException("link " + name + ": " + glGetProgramInfoLog(id));
         glDeleteShader(c);
+        ShaderCache.storeBinary(cacheKey, id);
     }
 
     private static int compile(int type, String src, String name) {

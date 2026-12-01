@@ -1,0 +1,43 @@
+{
+  "name": "abyssal_kelp",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "geometry",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -8.0,
+            0.0,
+            -1.0
+          ],
+          "size": [
+            16.0,
+            16.0,
+            2.0
+          ],
+          "color": "#2e3a42"
+        },
+        {
+          "origin": [
+            -1.0,
+            0.0,
+            -8.0
+          ],
+          "size": [
+            2.0,
+            16.0,
+            16.0
+          ],
+          "color": "#2e3a42"
+        }
+      ]
+    }
+  ]
+}
