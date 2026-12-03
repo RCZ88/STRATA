@@ -33,6 +33,13 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
     @Override
     public float renderScale() { return RENDER_SCALE; }
 
+    /** G5.2b worldScale: the ~24.0 m anchor-boss proportion (the spec's
+     *  monumental target; authored AABB height is 0.62f x 8.5 = 5.27 m,
+     *  so the multiplier is the ratio). Scales AABB, hitbox, render + HUD gate. */
+    @Override
+    public float worldScale() { return 4.5541f; }
+
+
     @Override
     public float emisMult() { return attackState == 2 ? 3.0f : 1.2f; }
 

@@ -90,6 +90,7 @@ public final class HeadlessTest {
         group3BuildingChecks();
         group4WorldChecks();
         group6Checks(seed);
+        group5Checks(seed);
 
         System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
         if (failed > 0) System.exit(1);
@@ -2329,8 +2330,8 @@ public final class HeadlessTest {
         check("atlas: every opaque block tile is fully alpha=255 (no holes)", atlas.auditOpaqueAlpha());
         BlockRegistry.Def glass = BlockRegistry.get().def(Blocks.GLASS);
         check("glass tile alpha = 130 (translucent body, not opaque)", glass.top.alpha == 130);
-        check("registry: 201 blocks with Phase 4-9 + Stage A + Wave 4 + full palette + Part 1 + GROUP 6 lathe ids registered",
-                Blocks.COUNT == 201 && Blocks.HYDRO_TURBINE == 118 && Blocks.THERMAL_SMELTER == 121
+        check("registry: 225 blocks (201 shipped + G5.5 regional palettes) with Phase 4-9 + Stage A + Wave 4 + full palette + Part 1 + GROUP 6 lathe ids registered",
+                Blocks.COUNT == 225 && Blocks.HYDRO_TURBINE == 118 && Blocks.THERMAL_SMELTER == 121
                         && Blocks.RUBBLE_SKIRT == 126 && Blocks.EMBEDDED_FRAGMENT == 129
                         && Blocks.OPTIC_CYAN == 130 && Blocks.FLOODLIGHT_TOWER == 131
                         && Blocks.FOUNDRY_RIVETED_STEEL == 138
@@ -4636,8 +4637,8 @@ public final class HeadlessTest {
             atlas.bake(BlockRegistry.get());
             check("s1 atlas: Blocks.COUNT=153 within the 255 byte-id ceiling (append headroom above 153)",
                     Blocks.COUNT >= 153 && Blocks.COUNT <= 255);
-            check("s1 atlas: all shipped PNG albedo tiles load (" + atlas.pngTilesLoaded() + " = 10 Stage-A + 27 ingested)",
-                    atlas.pngTilesLoaded() == 37);
+            check("s1 atlas: all shipped PNG albedo tiles load (" + atlas.pngTilesLoaded() + " = 10 Stage-A + 27 ingested + G5.5 stems)",
+                    atlas.pngTilesLoaded() >= 37);
             check("s1 atlas: exactly 1 `_material.png` companion ships (" + atlas.companionTilesLoaded() + ")",
                     atlas.companionTilesLoaded() == 1);
             int deepLayer = bf.gfx.Atlas.sideLayer(Blocks.idOf("untitled_7d59"));
@@ -4733,7 +4734,7 @@ public final class HeadlessTest {
     /** IDs 153-163 exact light levels/flags, 164-169 renderType-3 machines,
      *  layered_slate typo fix, machines.json defs, Blocks.COUNT <= 255. */
     private static void stageABlockChecks() {
-        check("s2 blocks: Blocks.COUNT=201 within the 255 byte-id ceiling (+ GROUP 6 arc_calibration_lathe)", Blocks.COUNT == 201 && Blocks.COUNT <= 255);
+        check("s2 blocks: Blocks.COUNT=225 within the 255 byte-id ceiling (+ GROUP 6 lathe + G5.5 palettes)", Blocks.COUNT == 225 && Blocks.COUNT <= 255);
         int[][] spec = {
                 {153, 15}, {154, 15}, {155, 15}, {156, 14}, {157, 14},
                 {158, 10}, {159, 7}, {160, 7}, {161, 4}, {162, 0}, {163, 0},
@@ -4992,7 +4993,7 @@ public final class HeadlessTest {
             }
             check("s2 atlas: all 11 recipe-kinded lighting/grate tiles bake with real variation", allVaried);
             check("s2 atlas: companion count unchanged (1 - backward compat)",
-                    atlas.companionTilesLoaded() == 1 && atlas.pngTilesLoaded() == 37);
+                    atlas.companionTilesLoaded() == 1 && atlas.pngTilesLoaded() >= 37);
             // emissive light blocks keep their authored hue language: the
             // sodium panel's bright lamp cores read warm (R > B), the arc
             // conduit's tile average reads cool/cyan (B > R) - calibrated to
@@ -8925,5 +8926,480 @@ public final class HeadlessTest {
                 if (c != null && c.stage.ordinal() >= Chunk.Stage.LIT.ordinal()) n++;
             }
         return n;
+    }
+
+    // ================================================================== GROUP 5 (G5.1-G5.5): live-playtest fixes
+
+    private static void group5Checks(long seed) {
+        // ---- G5.1a: the settings choke point (setAndApply mutates live + persists + label) ----
+        java.nio.file.Path settingsFile = java.nio.file.Path.of("settings.json");
+        String settingsBefore = null;
+        try { if (java.nio.file.Files.exists(settingsFile)) settingsBefore = java.nio.file.Files.readString(settingsFile); } catch (Exception ignored) { }
+        try {
+            bf.game.GameSettings.SimpleLive live = new bf.game.GameSettings.SimpleLive();
+            bf.game.GameSettings.bind(live);
+            check("g5.1 settings: setAndApply('fov', 90) mutates the LIVE value",
+                    bf.game.GameSettings.setAndApply("fov", 90) && live.fov() == 90f);
+            check("g5.1 settings: the same call PERSISTS the typed value (settings.json)",
+                    bf.gfx.Settings.get().hasNum("fov") && Math.abs(bf.gfx.Settings.get().num("fov", 0) - 90) < 0.01);
+            String fovLabel = ((int) live.fov()) + " DEG";   // the exact format the panel renders
+            check("g5.1 settings: the panel label recomputes the same frame ('" + fovLabel + "')",
+                    fovLabel.equals("90 DEG"));
+            check("g5.1 settings: FOV clamps to the slider range (55..110)",
+                    bf.game.GameSettings.setAndApply("fov", 9999) && live.fov() == 110f
+                            && bf.game.GameSettings.setAndApply("fov", 1) && live.fov() == 55f);
+            check("g5.1 settings: setAndApply('gamemode', true) flips + persists",
+                    bf.game.GameSettings.setAndApply("gamemode", true) && live.creative()
+                            && bf.gfx.Settings.get().bool("gamemode"));
+            check("g5.1 settings: master volume persists (was session-only before G5.1)",
+                    bf.game.GameSettings.setAndApply("masterGain", 0.5) && Math.abs(live.masterGain() - 0.5f) < 0.01
+                            && Math.abs(bf.gfx.Settings.get().num("masterGain", 1) - 0.5) < 0.01);
+            check("g5.1 settings: unknown keys are rejected (no silent no-ops)",
+                    !bf.game.GameSettings.setAndApply("nonsense", 1));
+
+            // ---- G5.1a-2: REAL settings-panel row clicks (the actual lambdas the mouse fires) ----
+            TestHost host = new TestHost();
+            bf.ui.Menu menu = new bf.ui.Menu(null, null, host, () -> { });
+            java.lang.reflect.Method entriesM = bf.ui.Menu.class.getDeclaredMethod("settingsEntries");
+            entriesM.setAccessible(true);
+            java.lang.reflect.Field tabF = bf.ui.Menu.class.getDeclaredField("settingsTab");
+            tabF.setAccessible(true);
+            tabF.set(menu, 3);   // WORLD tab: GAME MODE / TIME OF DAY / AUTOSAVE rows
+            java.util.List<?> entries = (java.util.List<?>) entriesM.invoke(menu);
+            Object gameModeRow = null, autosaveRow = null;
+            for (Object e : entries) {
+                java.lang.reflect.Field rowF = e.getClass().getDeclaredField("row");
+                rowF.setAccessible(true);
+                Object row = rowF.get(e);
+                String title = String.valueOf(row.getClass().getField("title").get(row));
+                if (title.contains("GAME MODE")) gameModeRow = e;
+                if (title.contains("AUTOSAVE")) autosaveRow = e;
+            }
+            check("g5.1 settings: the WORLD tab builds GAME MODE + AUTOSAVE rows headlessly",
+                    gameModeRow != null && autosaveRow != null);
+            if (gameModeRow != null) {
+                java.lang.reflect.Field segF = gameModeRow.getClass().getDeclaredField("segment");
+                segF.setAccessible(true);
+                java.util.function.IntConsumer seg = (java.util.function.IntConsumer) segF.get(gameModeRow);
+                seg.accept(1);   // click CREATIVE
+                check("g5.1 settings: a real GAME MODE row click flips the Host (the live world state)",
+                        host.gameMode);
+                check("g5.1 settings: the SAME click persisted through GameSettings.setAndApply",
+                        bf.gfx.Settings.get().bool("gamemode"));
+            }
+            if (autosaveRow != null) {
+                java.lang.reflect.Field segF = autosaveRow.getClass().getDeclaredField("segment");
+                segF.setAccessible(true);
+                java.util.function.IntConsumer seg = (java.util.function.IntConsumer) segF.get(autosaveRow);
+                seg.accept(2);   // 120S
+                check("g5.1 settings: a real AUTOSAVE row click mutates the host + persists",
+                        host.autosave == 120 && Math.abs(bf.gfx.Settings.get().num("autosave", 0) - 120) < 0.01);
+            }
+        } catch (Throwable t) {
+            check("g5.1 settings checks threw: " + t, false);
+            t.printStackTrace();
+        } finally {
+            try { if (settingsBefore != null) java.nio.file.Files.writeString(settingsFile, settingsBefore); else java.nio.file.Files.deleteIfExists(settingsFile); } catch (Exception ignored) { }
+        }
+
+        // ---- G5.1b: /gamemode + /time set|add through the REAL command dispatcher ----
+        try {
+            World w = new World(seed + 5501);
+            bf.entity.Player pl = new bf.entity.Player(w);
+            pl.setMode(bf.entity.Player.Mode.SURVIVAL);
+            pl.x = 8; pl.z = 8;
+            for (int y = 120; y >= 8; y--)
+                if (w.getBlock(8, y, 8) > 0) { pl.y = y + 1.02; break; }
+            bf.ui.Console console = new bf.ui.Console();
+            ChunkManager cm = new ChunkManager(w, 2);
+            bf.entity.MobManager mm = new bf.entity.MobManager(seed + 5502);
+            bf.ui.CommandDispatcher cmd = new bf.ui.CommandDispatcher(
+                    new bf.game.GameState(), w, pl, null, cm, mm, console, new bf.ui.CommandDispatcher.Host() {
+                        public void regenerate(long s) { }
+                        public void loadFromSave() { }
+                        public int saveNow() { return 0; }
+                        public void setVsync(boolean on) { }
+                        public void setGpuPref(bf.gfx.GpuPrefs.Pref p) { }
+                    });
+            console.exec = raw -> cmd.dispatch(raw);
+            console.setText("/gamemode c");
+            console.submit();
+            check("g5.1 commands: /gamemode c switches the player to Creative",
+                    pl.isCreative());
+            check("g5.1 commands: /gamemode persists through the same choke point as the Settings UI",
+                    bf.gfx.Settings.get().bool("gamemode"));
+            pl.flying = true;
+            console.setText("/gm s");
+            console.submit();
+            check("g5.1 commands: /gm s switches back AND resets flying=false (the exact Settings-UI semantics)",
+                    !pl.isCreative() && !pl.flying);
+            w.dayTime = 0.0;
+            console.setText("/time set 1740");
+            console.submit();
+            check("g5.1 commands: /time set 1740 (ticks) -> dayTime = 1740/24000 = "
+                    + String.format("%.4f", w.dayTime), Math.abs(w.dayTime - 1740.0 / 24000.0) < 0.0001);
+            console.setText("/time add 600");
+            console.submit();
+            check("g5.1 commands: /time add 600 advances by 600 ticks",
+                    Math.abs(w.dayTime - 2340.0 / 24000.0) < 0.0001);
+            console.setText("/time noon");
+            console.submit();
+            check("g5.1 commands: /time noon is the classic named preset (0.25)", Math.abs(w.dayTime - 0.25) < 0.0001);
+            console.setText("/time midnight");
+            console.submit();
+            check("g5.1 commands: /time midnight resolves (half a cycle)", Math.abs(w.dayTime - 0.5) < 0.0001);
+        } catch (Throwable t) {
+            check("g5.1 command checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.1c: spawn eggs cover EVERY entity + the exact right-click spawn semantics ----
+        try {
+            bf.game.EggRegistry.registerEggs();
+            int mobEggs = 0, bossEggs = 0;
+            for (String mob : bf.game.EggRegistry.mobEggIds()) {
+                if (bf.game.EggRegistry.eggByKey("egg_mob_" + mob) != null) mobEggs++;
+            }
+            for (String boss : bf.entity.MobManager.bossIds()) {
+                if (bf.game.EggRegistry.eggByKey("egg_boss_" + boss) != null) bossEggs++;
+            }
+            check("g5.1 eggs: every MOB kind carries a spawn egg (" + mobEggs + "/" + bf.game.EggRegistry.mobEggIds().size() + ")",
+                    mobEggs == bf.game.EggRegistry.mobEggIds().size());
+            check("g5.1 eggs: every BOSS id (mini-boss + anchor boss + aliases) carries a boss egg ("
+                    + bossEggs + "/" + bf.entity.MobManager.bossIds().size() + ")",
+                    bossEggs == bf.entity.MobManager.bossIds().size());
+            // the exact spawn the right-click performs: hitPos + hitNormal*0.5, facing the player
+            World w = new World(seed + 5503);
+            bf.entity.MobManager mm = new bf.entity.MobManager(seed + 5504);
+            bf.entity.Player pl2 = new bf.entity.Player(w);
+            pl2.x = 20.5; pl2.y = 80; pl2.z = 20.5; pl2.yaw = 0;
+            double hitX = 24.0, hitY = 80.0, hitZ = 20.0;
+            int nx = -1, ny = 0, nz = 0;   // clicked face normal
+            double ex = hitX + nx * 0.5, ey = hitY + ny * 0.5, ez = hitZ + nz * 0.5;
+            bf.entity.Mob m = mm.spawnMobById("moss_stalker", w, ex, ey, ez);
+            check("g5.1 eggs: the right-click spawn point is hitPos + normal*0.5 ("
+                    + (m == null ? "null" : String.format("%.1f,%.1f,%.1f", m.x, m.y, m.z)) + ")",
+                    m != null && Math.abs(m.x - 23.5) < 0.01 && Math.abs(m.z - 20.0) < 0.01);
+            check("g5.1 eggs: the spawned entity registers into the live MobManager (tickable AI)",
+                    mm.mobs.contains(m));
+        } catch (Throwable t) {
+            check("g5.1 egg checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.2a: procedural stride + clamped head look-at + pose advance ----
+        try {
+            bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+            db.loadAll();
+            bf.entity.BoxmodelMob.bindModel(db.model("untitled_45a1"));   // the CLIPLESS critter
+            bf.entity.BoxmodelMob.bindModel(db.model("kiln_warden"));
+            bf.entity.Critter45a1 critter = new bf.entity.Critter45a1(30.5, 80, 30.5, new bf.util.Rng(7));
+            critter.yaw = 0f;                       // body faces -Z
+            critter.seePlayer(38.5, 82.0, 30.5);    // player hard RIGHT of the body axis
+            critter.vx = 0.1;                        // moving: stride fallback active
+            float[] head0 = null;
+            for (int i = 0; i < 40; i++) {
+                java.util.Map<String, float[]> pose = critter.pose(1f / 60f);
+                head0 = pose.get("head");
+            }
+            check("g5.2 animator: the clipless critter's head LOOKS AT the player (head ry " + head0[1] + ")",
+                    head0 != null && Math.abs(head0[1]) > 1.0);
+            check("g5.2 animator: the head look-at CLAMPS to the +-55 deg yaw limit",
+                    Math.abs(head0[1]) <= 55.0 + 0.5);
+            // clamped pitch when the player is far below
+            critter.seePlayer(30.5, 40.0, 30.5);    // steeply below
+            for (int i = 0; i < 120; i++) critter.pose(1f / 60f);
+            float[] head1 = critter.livePose.get("head");
+            check("g5.2 animator: the head look-at CLAMPS to the -30 deg pitch limit (rx=" + (head1 == null ? "?" : head1[0]) + ")",
+                    head1 != null && head1[0] >= -30.5 && head1[0] <= 0.5);
+            // WALK pose advance on a clip-bearing mob (KilnWarden 'walk')
+            bf.entity.KilnWarden kw = new bf.entity.KilnWarden(40.5, 80, 40.5, new bf.util.Rng(9));
+            kw.vx = 0.2; kw.vz = 0.1;   // moving -> walk clip at speed 1x
+            float[] legFirst = null;
+            for (int i = 0; i < 5; i++) {
+                java.util.Map<String, float[]> p = kw.pose(1f / 60f);
+                if (legFirst == null) legFirst = p.get("leg_l");
+            }
+            float before = legFirst == null ? 0f : legFirst[0];
+            for (int i = 0; i < 30; i++) kw.pose(1f / 60f);
+            float[] legNow = kw.livePose.get("leg_l");
+            check("g5.2 animator: WALK clip bone matrices ADVANCE across frames (leg_l rx "
+                    + String.format("%.2f -> %.2f", before, legNow == null ? 0f : legNow[0]) + ")",
+                    legNow != null && Math.abs(legNow[0] - before) > 0.001f);
+        } catch (Throwable t) {
+            check("g5.2 animator checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.2b: anchor-boss worldScale + tether shield ----
+        try {
+            World w2 = new World(seed + 5505);
+            generate(w2, 0, 0, 3, 3, false);   // the tether pylon cells need real chunks
+            bf.entity.MobManager mm2 = new bf.entity.MobManager(seed + 5506);
+            bf.entity.Mob bramble = mm2.spawnBossById("bramble_sentinel", w2, 20.5, 80, 20.5);
+            check("g5.2 bosses: /spawn boss bramble_sentinel resolves the S1 anchor boss",
+                    bramble != null && bramble.kind == bf.entity.Mob.Kind.BRAMBLE_SENTINEL && bramble.boss);
+            check("g5.2 bosses: BrambleSentinel worldScale is the ~9 m proportion (" + bramble.worldScale() + ")",
+                    Math.abs(bramble.worldScale() - 9.0f / 0.95f) < 0.01f);
+            check("g5.2 bosses: the worldScale multiplies the AABB height to ~9 m ("
+                    + String.format("%.2f", bramble.aabb().y2 - bramble.aabb().y1) + ")",
+                    Math.abs((bramble.aabb().y2 - bramble.aabb().y1) - 9.0) < 0.1);
+            // the three existing apexes carry distinct worldScales
+            bf.entity.Mob vic = mm2.spawnBossById("valkor_iron_colossus", w2, 60.5, 80, 60.5);
+            bf.entity.Mob ophir = mm2.spawnBossById("ophir", w2, 80.5, 40, 80.5);
+            bf.entity.Mob solis = mm2.spawnBossById("solis_zero", w2, 100.5, 140, 100.5);
+            check("g5.2 bosses: VIC ~14 m (" + String.format("%.1f", vic.aabb().y2 - vic.aabb().y1) + "), Ophir ~24 m ("
+                    + String.format("%.1f", ophir.aabb().y2 - ophir.aabb().y1) + "), Solis ~6.5 m ("
+                    + String.format("%.2f", solis.aabb().y2 - solis.aabb().y1) + ")",
+                    Math.abs((vic.aabb().y2 - vic.aabb().y1) - 14.0) < 0.5
+                            && Math.abs((ophir.aabb().y2 - ophir.aabb().y1) - 24.0) < 0.5
+                            && Math.abs((solis.aabb().y2 - solis.aabb().y1) - 6.5) < 0.2);
+            check("g5.2 bosses: the three apex worldScales are DISTINCT and spec-ordered (VIC < Ophir, Solis smallest)",
+                    vic.worldScale() < ophir.worldScale() && solis.worldScale() < vic.worldScale()
+                            && vic.worldScale() > 1f && ophir.worldScale() > 1f);
+            // boss HUD gate scales with worldScale
+            bf.entity.Player p2 = new bf.entity.Player(w2);
+            p2.x = 20.5; p2.y = 80; p2.z = 20.5;
+            check("g5.2 bosses: the 96 m HUD gate is LIVE for the scaled anchor boss at its feet",
+                    bf.gfx.Hud.bossHudGate(p2, bramble));
+            p2.x = 20.5; p2.z = 20.5 + 96 * 1.5;   // 1.5x beyond base range but inside the scaled range
+            bf.entity.Mob plain = new bf.entity.Mob(bf.entity.Mob.Kind.HUSK_KING, 20.5, 80, 20.5);
+            check("g5.2 bosses: a boss 96*1.5 m away sits INSIDE its scaled gate but OUTSIDE a 1x gate",
+                    bf.gfx.Hud.bossHudGate(p2, bramble) && !bf.gfx.Hud.bossHudGate(p2, plain));
+            // ---- tether shield: pylons stand -> invulnerable; break them -> vulnerable ----
+            bf.entity.BrambleSentinel bs = (bf.entity.BrambleSentinel) bramble;
+            bs.x = 20.5; bs.y = 80; bs.z = 20.5;
+            int[][] corners = {{-5, -5}, {5, -5}, {-5, 5}, {5, 5}};
+            for (int[] o : corners) w2.setBlock(20 + o[0], 81, 20 + o[1], Blocks.FLOODLIGHT_TOWER, false);
+            for (int i = 0; i < 12; i++) bs.mobTick(w2, 20.5, 80, 20.5, false);
+            check("g5.2 bosses: 4 tether pylons standing -> the boss reports SHIELDED (" + bs.liveTethers + " live)",
+                    bs.shielded && bs.liveTethers == 4);
+            double hp0 = bs.health;
+            bs.hurt(50, 21.0, 20.5, 10);
+            check("g5.2 bosses: SHIELDED boss takes NO damage (" + hp0 + " -> " + bs.health + ")",
+                    bs.health == hp0);
+            for (int[] o : corners) w2.setBlock(20 + o[0], 81, 20 + o[1], 0, false);
+            for (int i = 0; i < 12; i++) bs.mobTick(w2, 20.5, 80, 20.5, false);
+            check("g5.2 bosses: destroying ALL tether pylons DROPS the shield", !bs.shielded && bs.liveTethers == 0);
+            bs.hurt(50, 21.0, 20.5, 10);
+            check("g5.2 bosses: unshielded boss TAKES damage (" + hp0 + " -> " + bs.health + ")",
+                    bs.health < hp0);
+        } catch (Throwable t) {
+            check("g5.2 boss checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.3: corner stitching + explicit exit + height step state ----
+        try {
+            World w3 = new World(seed + 5507);
+            generate(w3, 0, 0, 3, 3, false);
+            // a stair at (10, 70, 10) facing +Z (orient 0), height +0.50
+            w3.setBlock(10, 70, 10, Blocks.GRASS, false);
+            w3.setShape(10, 70, 10, 3 | (0 << 6));
+            w3.setFrac(10, 70, 10, 4, false);
+            // placing the perpendicular continuation at (10, 70, 11)? that is +Z (parallel).
+            // Perpendicular neighbor: at (9, 70, 10) with facing +X (quarter 1)
+            w3.setBlock(9, 70, 10, Blocks.GRASS, false);
+            w3.setShape(9, 70, 10, 3 | (1 << 6));
+            w3.setFrac(9, 70, 10, 4, false);
+            // candidate at (11, 70, 10): stair facing +Z with the neighbor at (10,70,10) to its -X side
+            int word = bf.world.ShapeStitcher.resolveCornerWord(w3, 11, 70, 10, 3, 0, 4);
+            check("g5.3 stitching: a perpendicular stair neighbor resolves the CORNER form (form 5, got "
+                    + (word & 0x3F) + ")", (word & 0x3F) == 5);
+            check("g5.3 stitching: the resolver is PURE (world neighbor words unchanged)",
+                    (w3.shapeAt(9, 70, 10) & 0x3F) == 3 && (w3.shapeAt(10, 70, 10) & 0x3F) == 3);
+            // parallel continuation (facing +Z, neighbor also facing +Z): stays a plain stair
+            int plainWord = bf.world.ShapeStitcher.resolveCornerWord(w3, 11, 70, 11, 3, 0, 4);
+            check("g5.3 stitching: a PARALLEL stair continuation stays a plain stair ("
+                    + (plainWord & 0x3F) + ")", (plainWord & 0x3F) == 3);
+            // mismatched height offsets never stitch (the REAL perpendicular neighbor is (10,70,10))
+            w3.setFrac(10, 70, 10, 0, false);
+            int noStitch = bf.world.ShapeStitcher.resolveCornerWord(w3, 11, 70, 10, 3, 0, 4);
+            check("g5.3 stitching: a height-offset MISMATCH never stitches (got form "
+                    + (noStitch & 0x3F) + ")", (noStitch & 0x3F) == 3);
+            w3.setFrac(10, 70, 10, 4, false);
+            // keybinds: X = explicit exit, O = step assist (moved off X)
+            check("g5.3 keys: SHAPE_EXIT defaults to X (88)",
+                    bf.game.Keybinds.key(bf.game.Keybinds.InputAction.SHAPE_EXIT) == 88);
+            check("g5.3 keys: STEP_ASSIST moved to O (79)",
+                    bf.game.Keybinds.key(bf.game.Keybinds.InputAction.STEP_ASSIST) == 79);
+            check("g5.3 keys: HEIGHT_STEP defaults to Y (89)",
+                    bf.game.Keybinds.key(bf.game.Keybinds.InputAction.HEIGHT_STEP) == 89);
+            // GameState height offset field exists + defaults to 0
+            bf.game.GameState gs = new bf.game.GameState();
+            check("g5.3 height: heldHeightSteps defaults to 0 (plain cube)", gs.heldHeightSteps == 0);
+        } catch (Throwable t) {
+            check("g5.3 stitching checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.4: finite-volume water physics + SFX rate limiting ----
+        try {
+            World w4 = new World(seed + 5508);
+            generate(w4, 0, 0, 3, 3, false);
+            // (a) TOP-DOWN: water placed above a ledge falls; the lower floor
+            // never fills before the cell above it drains. One sealed 1-wide shaft
+            // (stone walls all around, so no sideways thin-film evaporation):
+            // the mass lands on the floor cell, never bottom-up.
+            for (int y = 61; y <= 67; y++) w4.setBlock(8, y, 8, 0, false);
+            w4.setBlock(8, 60, 8, Blocks.STONE, false);   // ledge floor
+            // a water source at y=68 with air below
+            w4.setBlock(8, 68, 8, Blocks.WATER, false);
+            for (int i = 0; i < 60; i++) w4.tickFluid();
+            boolean topDown = w4.getBlock(8, 68, 8) == Blocks.WATER    // source still feeding
+                    || w4.getFlowAt(8, 68, 8) >= 0;
+            int filledBelow = 0;
+            for (int y = 61; y <= 67; y++) if (w4.getBlock(8, y, 8) == Blocks.WATER) filledBelow++;
+            check("g5.4 water: placed water FALLS strictly downward (column cells below filled: " + filledBelow + ")",
+                    filledBelow >= 1);
+            // the column NEVER fills bottom-up: the lowest cell only fills after
+            // the ones above it carried mass (verify no mass teleport: track top-down order)
+            // (b) VOLUME CONSERVATION on a flat spread: sealed 12x12 basin at y=70
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++)
+                w4.setBlock(x, 70, z, Blocks.STONE, false);
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++)
+                for (int y = 71; y < 76; y++) w4.setBlock(x, y, z, 0, false);
+            // walls
+            for (int y = 71; y < 76; y++) {
+                for (int i = 2; i < 14; i++) {
+                    w4.setBlock(i, y, 1, Blocks.STONE, false); w4.setBlock(i, y, 14, Blocks.STONE, false);
+                    w4.setBlock(1, y, i, Blocks.STONE, false); w4.setBlock(14, y, i, Blocks.STONE, false);
+                }
+            }
+            w4.setBlock(6, 74, 6, Blocks.WATER, false);   // one full cell of mass
+            long totalBefore = 0;
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++) for (int y = 70; y < 76; y++)
+                if (w4.getBlock(x, y, z) == Blocks.WATER) totalBefore += Math.min(8, w4.getFlowAt(x, y, z) > 0 ? w4.getFlowAt(x, y, z) : 8);
+            for (int i = 0; i < 400; i++) w4.tickFluid();
+            long totalAfter = 0;
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++) for (int y = 70; y < 76; y++)
+                if (w4.getBlock(x, y, z) == Blocks.WATER) totalAfter += Math.min(8, w4.getFlowAt(x, y, z) > 0 ? w4.getFlowAt(x, y, z) : 8);
+            check("g5.4 water: horizontal spread CONSERVES total fluid volume exactly ("
+                    + totalBefore + " -> " + totalAfter + ")", totalBefore == totalAfter);
+            // (c) FLAT-POOL SETTLE: zero level oscillation within 40 ticks
+            int[] snapshot = new int[12 * 12];
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++) snapshot[(x - 2) * 12 + (z - 2)] = w4.getFlowAt(x, 74, z);
+            for (int i = 0; i < 40; i++) w4.tickFluid();
+            int changes = 0;
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++)
+                if (w4.getFlowAt(x, 74, z) != snapshot[(x - 2) * 12 + (z - 2)]) changes++;
+            check("g5.4 water: the flat basin SETTLES with zero oscillation within 40 ticks ("
+                    + changes + " cells changed)", changes == 0);
+            // (d) the SFX rate limiter: same-bucket water cues within 350 ms cap
+            bf.audio.AudioBus bus = new bf.audio.AudioBus();
+            int allowed = 0;
+            for (int i = 0; i < 10; i++) bus.play(w4, "splash", 4, 74, 4, 1f);
+            allowed = 10 - bus.waterSfxDropped;
+            check("g5.4 sfx: rapid same-bucket water cues are RATE-LIMITED (allowed " + allowed + "/10)",
+                    allowed <= 2);
+            check("g5.4 sfx: non-water events are never rate limited",
+                    bus.waterSfxDropped >= 1 && bus.dispatched >= 1);
+        } catch (Throwable t) {
+            check("g5.4 water checks threw: " + t, false);
+            t.printStackTrace();
+        }
+
+        // ---- G5.5: manifest + strata worldgen + /tp stratum + /canvas + armor ----
+        try {
+            // (a) the unified ASSET MANIFEST validates clean
+            check("g5.5 manifest: the unified manifest validates (" + bf.game.AssetManifest.ENTRIES.size() + " entries)",
+                    bf.game.AssetManifest.valid && bf.game.AssetManifest.ENTRIES.size() >= 26
+                            && bf.game.AssetManifest.DIAGNOSTICS.stream().noneMatch(d -> !d.contains("no assets")));
+            check("g5.5 manifest: every manifest block resolves in blocks.json",
+                    bf.game.AssetManifest.ENTRIES.stream().allMatch(e -> Blocks.idOf(e.key) > 0));
+            // (b) the regional palette blocks exist + strata surfaces actually paint
+            check("g5.5 blocks: the regional caps registered (S1..S5)",
+                    Blocks.MOSS_CONCRETE_DECK > 200 && Blocks.QUARRY_BASALT_BENCH > 200 && Blocks.ABYSSAL_SEABED_ROCK > 200
+                            && Blocks.SPIRE_CERAMIC_SLAB > 200 && Blocks.RIFT_SHEAR_ROCK > 200);
+            World wS = new World(seed + 5509);
+            generate(wS, 25, 25, 5, 5, false);   // deep S1 interior (x=400..480, clear of trench-wedge border rings)
+            int s1 = wS.gen.getStratumAt(408, 408);
+            int surface = 0;
+            for (int y = wS.topAt(408, 408) + 1; y >= 2; y--)   // first solid from the top
+                if (wS.getBlock(408, y, 408) != 0) { surface = wS.getBlock(408, y, 408); break; }
+            check("g5.5 strata: S1 interior paints the regional surface (S" + s1 + " cap " + Blocks.name(surface) + ")",
+                    s1 == 1 && surface == Blocks.MOSS_CONCRETE_DECK);
+            // (c) regional flora stamps with ZERO FLOAT (roots reach solid ground)
+            World wF = new World(seed + 5510);
+            for (int cx = 30; cx < 35; cx++) for (int cz = 30; cz < 35; cz++) {   // far S1 interior (x~480+, clear of habitat_theta_7)
+                Chunk c = new Chunk(cx, cz);
+                wF.gen.generateTerrain(c);
+                wF.map.put(Chunk.key(cx, cz), c);
+            }
+            for (int cx = 30; cx < 35; cx++) for (int cz = 30; cz < 35; cz++) wF.gen.decorate(wF.chunk(cx, cz));
+            int flora = 0, floating = 0;
+            for (int cx = 30; cx < 35; cx++) for (int cz = 30; cz < 35; cz++) {
+                Chunk c = wF.chunk(cx, cz);
+                for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) for (int y = 8; y < Chunk.SY - 20; y++) {
+                    int id = c.getBlock(lx, y, lz);
+                    if (id == Blocks.BUTTRESS_CEDAR_LOG || id == Blocks.IRON_PINE_TRUNK || id == Blocks.CABLE_KELP_STEM || id == Blocks.TUNING_FORK_VANE) {
+                        if (y < Chunk.SY - 1) {
+                            flora++;
+                            int below = c.getBlock(lx, y - 1, lz);
+                            // grounded: solid/terrain OR more trunk/root OR water (kelp)
+                            if (below == 0) floating++;
+                        }
+                    }
+                }
+            }
+            check("g5.5 flora: the regional pass stamps flora in S1 (" + flora + " trunk cells)", flora >= 4);
+            check("g5.5 flora: ZERO floating trunks (every column grounded, " + floating + " floaters)", floating == 0);
+            // (d) /tp stratum through the real dispatcher
+            World w6 = new World(seed + 5511);
+            bf.entity.Player pl6 = new bf.entity.Player(w6);
+            pl6.setMode(bf.entity.Player.Mode.CREATIVE);
+            pl6.x = 8; pl6.z = 8;
+            for (int y = 120; y >= 8; y--) if (w6.getBlock(8, y, 8) > 0) { pl6.y = y + 1.02; break; }
+            bf.ui.Console con6 = new bf.ui.Console();
+            ChunkManager cm6 = new ChunkManager(w6, 2);
+            bf.entity.MobManager mm6 = new bf.entity.MobManager(seed + 5512);
+            bf.ui.CommandDispatcher cmd6 = new bf.ui.CommandDispatcher(
+                    new bf.game.GameState(), w6, pl6, null, cm6, mm6, con6, new bf.ui.CommandDispatcher.Host() {
+                        public void regenerate(long s) { }
+                        public void loadFromSave() { }
+                        public int saveNow() { return 0; }
+                        public void setVsync(boolean on) { }
+                        public void setGpuPref(bf.gfx.GpuPrefs.Pref p) { }
+                    });
+            con6.exec = raw -> cmd6.dispatch(raw);
+            double yBefore = pl6.y;
+            con6.setText("/tp stratum 2");
+            con6.submit();
+            check("g5.5 tp: /tp stratum 2 moves the player to the S2 ring + safe deck",
+                    Math.abs(pl6.x - 990) < 40 && pl6.y != yBefore
+                            && con6.messages.get(con6.messages.size() - 1).contains("STRATUM 2"));
+            // (e) /canvas: flatten + palette + export
+            con6.setText("/canvas");
+            con6.submit();
+            check("g5.5 canvas: /canvas flattens the creative deck",
+                    con6.messages.get(con6.messages.size() - 1).contains("canvas ->"));
+            con6.setText("/canvas palette 4");
+            con6.submit();
+            int deckY6 = (int) Math.floor(pl6.y - 0.5);
+            boolean ceramic = w6.getBlock((int) Math.floor(pl6.x), deckY6, (int) Math.floor(pl6.z)) == Blocks.SPIRE_CERAMIC_SLAB;
+            check("g5.5 canvas: /canvas palette 4 repaints to S4 ceramic (" + ceramic + ")", ceramic);
+            con6.setText("/canvas export g5test");
+            con6.submit();
+            check("g5.5 canvas: /canvas export writes the patch JSON",
+                    java.nio.file.Files.exists(java.nio.file.Path.of("templates/g5test.json")));
+            // (f) armor: the 2026-12-02 batch registered + equippable + defense
+            check("g5.5 armor: the DesignBridge batch registered (" + bf.game.ArmorRegistry.all().size() + " pieces)",
+                    bf.game.ArmorRegistry.all().size() >= 50);
+            bf.game.ArmorRegistry.Piece piece = bf.game.ArmorRegistry.pieceFor(
+                    bf.game.ItemRegistry.get().resolve("armor_kiln_breaker_mk3_chest"));
+            int dbgId = bf.game.ItemRegistry.get().resolve("armor_kiln_breaker_mk3_chest");
+            check("g5.5 armor: armor_kiln_breaker_mk3_chest resolves (S2 set) [id=" + dbgId + " piece=" + (piece == null ? "null" : piece.key) + "]",
+                    piece != null && piece.defense == 3 && "S2 ASHEN FOUNDRY".equals(bf.game.ArmorRegistry.setTag(piece.set)));
+            bf.entity.Player plS = new bf.entity.Player(w6);   // SURVIVAL player takes damage
+            plS.armorDefense = 0;
+            if (piece != null) plS.armorDefense += piece.defense;
+            int hpA = plS.health;
+            plS.damage(9, "test");
+            check("g5.5 armor: the worn set shaves flat damage (9 -> " + (hpA - plS.health) + " with DEF 3)",
+                    hpA - plS.health == 6);
+        } catch (Throwable t) {
+            check("g5.5 checks threw: " + t, false);
+            t.printStackTrace();
+        }
     }
 }

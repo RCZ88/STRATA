@@ -94,6 +94,11 @@ public final class AudioBus {
      * (kinetic impacts scale with log(1 + E_impact), creaks escalate 0.6..1.4).
      */
     public void play(bf.world.World w, String event, double x, double y, double z, float gainMult) {
+        // ---- G5.4: WATER SFX RATE LIMITING ----
+        // 8x8x8 m spatial buckets with a 350 ms per-bucket cooldown + a global
+        // max of 3 concurrent water voices: a flooded basin or a long waterfall
+        // can no longer machine-gun splash/footstep_water cues every frame.
+        if (isWaterEvent(event) && !waterSfxAllowed(event, x, y, z)) return;
         SoundKind k = kinds.get(event);
         String sample = event;
         if (k != null && k.clips.length > 0) {
@@ -116,6 +121,32 @@ public final class AudioBus {
         Double cZ = p.directBlocked ? p.centroidZ : null;
         dispatched++;
         backend.play(sample, x, y, z, pitch, gain, p.directOcclusion, p.slot, cX, cY, cZ, underwater);
+    }
+
+    // ---- G5.4: water SFX rate limiting state ----
+    /** Last play time (ms) per 8x8x8 m bucket key. */
+    private final HashMap<Long, Long> waterSfxBucketCd = new HashMap<>();
+    /** Recent water voice start times (ms) - max 3 concurrent within the window. */
+    private final java.util.ArrayDeque<Long> waterVoiceTimes = new java.util.ArrayDeque<>();
+    /** Telemetry: water cues dropped by the limiter (tests + /sounddebug). */
+    public int waterSfxDropped;
+
+    private static boolean isWaterEvent(String event) {
+        String e = event == null ? "" : event.toLowerCase();
+        return e.contains("splash") || e.contains("footstep_water") || e.equals("water");
+    }
+
+    /** Bucket cooldown (350 ms) + global water polyphony cap (3 voices). */
+    private boolean waterSfxAllowed(String event, double x, double y, double z) {
+        long now = System.currentTimeMillis();
+        long bucket = ((long) Math.floor(x / 8) << 40) ^ ((long) Math.floor(y / 8) << 20) ^ (long) Math.floor(z / 8);
+        Long last = waterSfxBucketCd.get(bucket);
+        if (last != null && now - last < 350) { waterSfxDropped++; return false; }
+        while (!waterVoiceTimes.isEmpty() && now - waterVoiceTimes.peekFirst() > 350) waterVoiceTimes.pollFirst();
+        if (waterVoiceTimes.size() >= 3) { waterSfxDropped++; return false; }
+        waterSfxBucketCd.put(bucket, now);
+        waterVoiceTimes.addLast(now);
+        return true;
     }
 
     // ---- listener + environmental state (set by the game loop each frame) ----

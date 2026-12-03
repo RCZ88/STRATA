@@ -29,6 +29,9 @@ public final class Settings {
 
     /** feature -> enabled. The preset only seeds these; individual toggles win. */
     final Map<String, Boolean> flags = new HashMap<>();
+    /** G5.1: typed gameplay values (fov, exposure, sens, masterGain, radius, autosave,
+     *  timeOfDay, ...) persisted beside the graphics flags. */
+    final Map<String, Double> nums = new HashMap<>();
     /** render scale percent (50/67/77/100). */
     int scalePct = 100;
 
@@ -55,6 +58,14 @@ public final class Settings {
         markDirty();
         save();
     }
+
+    // ---- G5.1: typed gameplay persistence (all through GameSettings.setAndApply) ----
+
+    public double num(String key, double def) { return nums.getOrDefault(key, def); }
+    public boolean hasNum(String key) { return nums.containsKey(key); }
+    public void setNum(String key, double v) { nums.put(key, v); markDirty(); save(); }
+    public boolean hasBool(String key) { return flags.containsKey(key); }
+    public void setBool(String key, boolean v) { flags.put(key, v); markDirty(); save(); }
 
     public int scalePct() { return scalePct; }
 
@@ -159,6 +170,7 @@ public final class Settings {
                             else if (p.isNumber()) {
                                 if ("scalePct".equals(e.getKey())) scalePct = p.getAsInt();
                                 else if ("renderDistance".equals(e.getKey())) flags.put("renderDistanceRd", p.getAsInt() > 0);
+                                else nums.put(e.getKey(), p.getAsDouble());   // G5.1 gameplay values
                             } else if (p.isString() && "preset".equals(e.getKey())) presetName = p.getAsString();
                         }
                     }
@@ -171,6 +183,7 @@ public final class Settings {
         try {
             JsonObject o = new JsonObject();
             for (var e : flags.entrySet()) o.addProperty(e.getKey(), e.getValue());
+            for (var e : nums.entrySet()) o.addProperty(e.getKey(), e.getValue());   // G5.1
             o.addProperty("preset", presetName);
             o.addProperty("scalePct", scalePct);
             Files.writeString(FILE, new Gson().toJson(o));

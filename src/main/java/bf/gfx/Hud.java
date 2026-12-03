@@ -282,7 +282,10 @@ public final class Hud {
     public static boolean bossHudGate(Player player, Mob boss) {
         if (player == null || boss == null || boss.dead) return false;
         double dx = boss.x - player.x, dy = boss.y - player.y, dz = boss.z - player.z;
-        return dx * dx + dy * dy + dz * dz <= BOSS_HUD_RANGE * BOSS_HUD_RANGE;
+        // G5.2b: the gate scales with the anchor boss's worldScale (a 14 m
+        // colossus reads its bar from further away than a 1 m mob boss)
+        double r = BOSS_HUD_RANGE * boss.worldScale();
+        return dx * dx + dy * dy + dz * dz <= r * r;
     }
 
     public void render(int width, int height, Player player, float alpha, int fps, boolean debug,
@@ -499,18 +502,41 @@ public final class Hud {
                     0.72f, 0.92f, 0.78f, 0.92f, sc * 0.78f);
         }
 
-        // ---- G3.1: explicit chisel-form indicator (above the hotbar) ----
-        // The current shape/height-offset word is ALWAYS visible while a
-        // non-cube form is armed - the build can never silently drift.
+        // ---- G3.1 + G5.3: VISUAL SHAPE STRIP (above the hotbar) ----
+        // A compact icon strip of the chisel forms with the ACTIVE form
+        // highlighted, plus the live height offset + the exit keys - the
+        // current shape state is ALWAYS visible while a non-cube form is
+        // armed, so the build can never silently drift.
         if (state.heldShapeForm != 0) {
             String[] fn = {"HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
                     "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
+            // the strip: CUBE (always first) + the 11 authored forms
+            String[] names = new String[fn.length + 1];
+            names[0] = "CUBE";
+            System.arraycopy(fn, 0, names, 1, fn.length);
+            String[] shorts = {"CUBE", "SLAB", "PLATE", "STAIR", "SLOPE", "CORNER",
+                    "CHAM", "COL", "GIRDER", "ARCH", "CHAN", "TRIM"};
+            float cellW = 34 * sc * 0.72f + 6;
+            float stripW = shorts.length * cellW + 8;
+            float fy2 = hy - 34 * Math.max(1.0f, height / 540f);
+            float sx = width / 2f - stripW / 2;
+            panelTac(sx, fy2, stripW, 15, NEUTRAL, PANEL_A * 0.9f);
+            for (int i = 0; i < shorts.length; i++) {
+                boolean active = (i == state.heldShapeForm);
+                float cx = sx + 4 + i * cellW + cellW / 2 - 3;
+                ui.textC(cx, fy2 + 4, shorts[i],
+                        active ? 0.31f : 0.62f, active ? 0.92f : 0.62f, active ? 0.98f : 0.55f, active ? 0.95f : 0.7f,
+                        sc * 0.62f);
+            }
+            // the live state line: form word + orient + HEIGHT + keys
             String form = "FORM: " + fn[Math.max(0, state.heldShapeForm - 1)]
-                    + "  ·  ORIENT " + state.heldShapeOrient + "  ·  V CYCLES · R ROTATES";
+                    + "  ·  ORIENT " + state.heldShapeOrient
+                    + String.format("  ·  HEIGHT +%.2f", state.heldHeightSteps * 0.25)
+                    + "  ·  V CYCLES · R ROTATES · Y/T HEIGHT · X/ESC EXIT";
             float fw2 = ui.textWidth(form, sc * 0.72f) + 16;
-            float fx2 = width / 2f - fw2 / 2, fy2 = hy - 18 * Math.max(1.0f, height / 540f);
-            panelTac(fx2, fy2, fw2, 14, NEUTRAL, PANEL_A * 0.9f);
-            ui.textC(width / 2f, fy2 + 3, form, 1f, 0.9f, 0.55f, 0.95f, sc * 0.72f);
+            float fx2 = width / 2f - fw2 / 2, fy3 = fy2 - 16 * Math.max(1.0f, height / 540f);
+            panelTac(fx2, fy3, fw2, 14, NEUTRAL, PANEL_A * 0.9f);
+            ui.textC(width / 2f, fy3 + 3, form, 1f, 0.9f, 0.55f, 0.95f, sc * 0.72f);
         }
 
         // ---- PHASE 10: bark / relay-log SUBTITLE BAND (bottom center) ----

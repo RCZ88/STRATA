@@ -120,10 +120,17 @@ public final class ItemRegistry {
             catch (Exception e) { System.err.println("[items] items.json parse failed, defaults only: " + e); }
         }
         instance = r;
+        // G5.5: a load() replaces the instance - re-arm BOTH runtime registries
+        // so eggs + armor repopulate the FRESH idsByKey map (idempotent)
+        try { EggRegistry.resetForReload(); } catch (Throwable ignored) { }
+        try { ArmorRegistry.resetForReload(); } catch (Throwable ignored) { }
         // PHASE 4: the debug spawn eggs exist before the atlas bake so their
-        // icons paint with the item set (EggRegistry is idempotent)
+        // icons paint with the item set
         try { EggRegistry.registerEggs(); }
         catch (Throwable t) { System.err.println("[items] egg registration failed: " + t); }
+        // G5.5c: the 2026-12-02 armor batch
+        try { ArmorRegistry.registerArmor(); }
+        catch (Throwable t) { System.err.println("[items] armor registration failed: " + t); }
     }
 
     private void parse(String json) {

@@ -75,6 +75,8 @@ public final class InputController {
     private boolean hasLast;
     private double lastX, lastY;
     private double mouseX, mouseY;
+    // Reused scratch for the window->framebuffer scale (no per-move allocation).
+    private final int[] winSizeW = new int[1], winSizeH = new int[1];
     private static final float SENS = 0.0024f;
     private static final int BREAK_REPEAT = 5;
     private static final int PLACE_REPEAT = 6;
@@ -84,8 +86,6 @@ public final class InputController {
     private int tpDone = 0;
     private boolean jumpKeyPrev;
     private int jumpLatch;
-    /** PHASE 10: armed ALT press time (-1 = not armed) for the pointer toggle. */
-    private double altPressAt = -1;
 
     public InputController(long window, GameState state, World world, Renderer renderer,
                            ChunkManager manager, Hud hud, Inventory inv, Console console,
@@ -120,6 +120,19 @@ public final class InputController {
         glfwSetInputMode(window, GLFW_CURSOR, on ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     }
 
+    /** Converts a GLFW cursor position (window/content units) into framebuffer
+     *  pixels. The UI lays out and hit-tests in framebuffer pixels, so on a
+     *  HiDPI or fractional-scaled desktop (very common on Fedora/GNOME) raw
+     *  window coordinates land next to every button. On 1:1 displays the
+     *  scale is 1.0 and nothing changes. */
+    private void updateMousePosition(double x, double y, int fbw, int fbh) {
+        glfwGetWindowSize(window, winSizeW, winSizeH);
+        double sx = winSizeW[0] > 0 ? (double) fbw / winSizeW[0] : 1.0;
+        double sy = winSizeH[0] > 0 ? (double) fbh / winSizeH[0] : 1.0;
+        mouseX = x * sx;
+        mouseY = y * sy;
+    }
+
     public void toggleFullscreen() {
         fullscreen = !fullscreen;
         long monitor = glfwGetPrimaryMonitor();
@@ -145,26 +158,19 @@ public final class InputController {
         });
         glfwSetKeyCallback(window, (win, key, sc, action, mods) -> {
             // ---- PHASE 10: ALT = the always-working mouse-pointer toggle ----
-            // TAP ALT while captured  -> frees the pointer (visible cursor).
-            // TAP ALT while freed     -> recaptures it.
-            // HOLD ALT (sprint-alt)   -> never flickers the pointer: the release
-            // edge only fires the toggle when the press->release was a short tap.
-            // Handled BEFORE the repeat/press filter so the RELEASE edge is seen.
+            // Toggle on the PRESS edge: press ALT while captured -> free the
+            // pointer; press again -> recapture. Press-edge handling is reliable
+            // on Linux desktops that grab Alt chords (GNOME/Mutter), where the
+            // RELEASE event can be swallowed. Alt+Wheel height-stepping still
+            // works because the scroll handler runs while the pointer is free.
             if (key == GLFW_KEY_LEFT_ALT || key == GLFW_KEY_RIGHT_ALT) {
                 boolean uiOpen = console.open || menu.open || inv.open
                         || (player != null && player.deathTick >= 0);
-                if (action == GLFW_PRESS) {
-                    if (!grabbed && !uiOpen) { grab(true); altPressAt = -1; return; }   // recapture
-                    if (altPressAt < 0) altPressAt = glfwGetTime();                     // arm the tap
-                } else if (action == GLFW_RELEASE) {
-                    if (altPressAt >= 0 && !uiOpen) {
-                        double heldMs = (glfwGetTime() - altPressAt) * 1000.0;
-                        altPressAt = -1;
-                        if (grabbed && heldMs < 300.0) {
-                            grab(false);
-                            state.toast("Mouse pointer freed - press ALT or click to recapture");
-                        }
-                    } else altPressAt = -1;
+                if (action == GLFW_PRESS && !uiOpen) {
+                    grab(!grabbed);
+                    state.toast(grabbed
+                            ? "Mouse captured - move the mouse to look"
+                            : "Mouse pointer freed - press ALT or click to recapture");
                 }
                 return;
             }
@@ -227,7 +233,14 @@ public final class InputController {
                 grab(false);
                 return;
             }
-            if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { menu.toggle(); grab(false); return; }
+            else if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) {
+                if (state.heldShapeForm != 0) exitShapeMode();   // G5.3: ESC exits build/shape mode (no modal open)
+                menu.toggle();
+                // Opening frees the pointer; CLOSING must recapture it. The old
+                // unconditional grab(false) left the camera dead after Resume.
+                grab(!menu.open);
+                return;
+            }
             if (Keybinds.is(Keybinds.InputAction.INVENTORY, key)) {
                 inv.toggle(player);
                 grab(!inv.open);
@@ -283,7 +296,23 @@ public final class InputController {
                 System.out.println("=== PHYSICS TRACE " + (player.traceOn ? "ON" : "OFF") + " ==="); }
             else if (Keybinds.is(Keybinds.InputAction.SCREENSHOT, key)) screenshot();
             else if (Keybinds.is(Keybinds.InputAction.FULLSCREEN, key)) toggleFullscreen();
-            else if (Keybinds.is(Keybinds.InputAction.STEP_ASSIST, key)) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // Phase 9: G freed for shapes
+            else if (Keybinds.is(Keybinds.InputAction.STEP_ASSIST, key)) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // G5.3: now on O
+            // ---- G5.3: EXPLICIT BUILD-MODE EXIT (X or ESC) + block HEIGHT STEP (Y) ----
+            else if (Keybinds.is(Keybinds.InputAction.SHAPE_EXIT, key)) {
+                exitShapeMode();
+            }
+            else if (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key)
+                    || (key == GLFW_KEY_T && state.heldShapeForm != 0)) {   // T while shaping = height step, else console
+                int heldIdT = state.inventory.heldId(state.slot);
+                if (state.heldShapeForm != 0 && heldIdT > 0 && heldIdT < Blocks.COUNT && Blocks.solid(heldIdT)) {
+                    stepHeightOffset(key == GLFW_KEY_T ? 1 : (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key) ? 1 : 1));
+                } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key)) {
+                    // plain T with no shape armed: falls through to the console bind below
+                    if (Keybinds.is(Keybinds.InputAction.CONSOLE, key)) {
+                        state.uiOpenedAt = glfwGetTime(); console.open = true; grab(false); return;
+                    }
+                }
+            }
             // ---- Phase 9 / G3.1: shape chisel workflow (R rotate / V or G cycle form) ----
             // EXPLICIT switching only: the form changes when the player presses
             // V/G and ONLY then - placement never mutates the selection (the
@@ -353,10 +382,14 @@ public final class InputController {
             }
         });
         glfwSetCursorPosCallback(window, (win, x, y) -> {
-            mouseX = x; mouseY = y;
+            // UI coordinates are framebuffer pixels (see updateMousePosition).
+            updateMousePosition(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
             if (!grabbed || player == null) {
-                if (menu.open) menu.mouseMove(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
-                if (inv.open) inv.mouseMove(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
+                // PART 3: sliders + the scrollbar thumb need the left-button state
+                // while the cursor moves, or a drag ends on the first motion event.
+                if (menu.open) menu.mouseMove(mouseX, mouseY, framebufferW.getAsInt(), framebufferH.getAsInt(),
+                        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+                if (inv.open) inv.mouseMove(mouseX, mouseY, framebufferW.getAsInt(), framebufferH.getAsInt());
                 return;
             }
             if (!hasLast) { lastX = x; lastY = y; hasLast = true; return; }
@@ -371,6 +404,11 @@ public final class InputController {
         glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
             if (action != GLFW_PRESS) return;
             int w = framebufferW.getAsInt(), h = framebufferH.getAsInt();
+            // Refresh the click point from the live cursor (scaled to framebuffer
+            // pixels) so a click without prior motion cannot use stale coords.
+            double[] cxp = new double[1], cyp = new double[1];
+            glfwGetCursorPos(window, cxp, cyp);
+            updateMousePosition(cxp[0], cyp[0], w, h);
             if (menu.open) {
                 menu.click(mouseX, mouseY, w, h);
                 // G1.5: UI button click
@@ -396,7 +434,18 @@ public final class InputController {
             if (menu.open && menu.settingsPanelOpen()) menu.settingsScroll += (int) Math.signum(yo) * 6;
             else if (menu.open) menu.scroll((int) Math.signum(yo));   // PHASE 2: guide/rebind flex viewports
             else if (inv.open) inv.scroll(yo);
-            else if (grabbed) {
+            else {
+                // G5.3: Alt+Wheel steps the armed block height offset (0.00..0.75).
+                // Checked BEFORE the grabbed gate: ALT now frees the pointer on
+                // press, so this must keep working while the cursor is free.
+                int heldId0 = state.inventory.heldId(state.slot);
+                if (state.heldShapeForm != 0 && heldId0 > 0 && heldId0 < Blocks.COUNT
+                        && (glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS
+                            || glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS)) {
+                    stepHeightOffset((int) Math.signum(yo));
+                    return;
+                }
+                if (!grabbed) return;
                 int prevSlot = state.slot;
                 state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
                 if (state.slot != prevSlot)   // G1.5: hotbar scroll switch
@@ -412,7 +461,27 @@ public final class InputController {
         });
     }
 
-    // ------------------------------------------------------------------ per-frame
+    // ------------------------------------------------------------------ G5.3 build-mode helpers
+
+    /** Last Space rising-edge time (double-tap flight toggle). */
+    private double lastSpaceEdgeAt;
+
+    /** G5.3: steps the armed block height offset in quarter-block steps (0..3 = 0.00..0.75). */
+    private void stepHeightOffset(int dir) {
+        state.heldHeightSteps = Math.floorMod(state.heldHeightSteps + dir, 4);
+        state.toast(String.format("BLOCK HEIGHT +%.2f  (Y / T / ALT+WHEEL cycles)", state.heldHeightSteps * 0.25));
+    }
+
+    /** G5.3: EXPLICIT build/shape-mode exit - back to the plain full cube,
+     * orientation + height offset cleared, ghost hidden. */
+    public void exitShapeMode() {
+        boolean wasArmed = state.heldShapeForm != 0 || state.heldHeightSteps != 0;
+        state.heldShapeForm = 0;
+        state.heldShapeOrient = 0;
+        state.heldHeightSteps = 0;
+        state.toast(wasArmed ? "BUILD MODE OFF - plain cube (X / ESC exits)" : "Build mode already off (plain cube)");
+    }
+
 
     /** Runs once per frame before the fixed-step ticks: debug teleport, chronoshard
      *  rewind edge detection and WASD movement polling. Returns the gameplay-active
@@ -440,7 +509,22 @@ public final class InputController {
             // the defaults; Linux-safe sprint also accepts LEFT_ALT so
             // Ctrl+Space IME users never need Ctrl at all)
             boolean jumpKey = Keybinds.jumpHeld(window);
-            if (jumpKey && !jumpKeyPrev) buffer.press(InputBuffer.Action.JUMP);
+            if (jumpKey && !jumpKeyPrev) {
+                buffer.press(InputBuffer.Action.JUMP);
+                // G5.3 SPACEBAR AUDIT: double-tap (two rising edges within 260 ms)
+                // toggles Creative flight - strictly edge-paired, so HOLDING space
+                // or closing menus can never toggle it. Ground jump stays the
+                // buffered edge + onGround path below.
+                double now = glfwGetTime();
+                if (lastSpaceEdgeAt > 0 && now - lastSpaceEdgeAt <= 0.260 && player.isCreative()) {
+                    player.flying = !player.flying;
+                    player.vy = 0;
+                    state.toast(player.flying ? "FLIGHT ON (double-tap)" : "FLIGHT OFF (double-tap)");
+                    lastSpaceEdgeAt = 0;   // consume: no triple-tap chain
+                } else {
+                    lastSpaceEdgeAt = now;
+                }
+            }
             jumpKeyPrev = jumpKey;
             // Phase 8 jumpLatch (was a dead field): a sprint-jump latches a few
             // extra ticks so an IME-swallowed key RELEASE (press arrives,
@@ -860,6 +944,20 @@ public final class InputController {
                             player.startSwing();
                         }
                     }
+                } else if (rmbEdge && heldId > 0 && ArmorRegistry.pieceFor(heldId) != null) {
+                    // G5.5c: EQUIP the held ARMOR piece (the worn set stacks a
+                    // flat defense reduction into Player.damage; equips are
+                    // additive, a duplicate piece is refused)
+                    ArmorRegistry.Piece pc = ArmorRegistry.pieceFor(heldId);
+                    if (!state.equippedArmor.contains(heldId)) {
+                        state.equippedArmor.add(heldId);
+                        player.armorDefense += pc.defense;
+                        state.toast("ARMOR EQUIPPED: " + ArmorRegistry.setTag(pc.set)
+                                + " " + pc.slot.toUpperCase() + " MK" + pc.mk + " (DEF " + player.armorDefense + ")");
+                    } else {
+                        state.toast("Already wearing that piece (DEF " + player.armorDefense + ")");
+                    }
+                    player.startSwing();
                 } else if (rmbEdge && heldId > 0 && ItemRegistry.capacitor(heldId) != null) {
                     // PHASE 10: EQUIP the held capacitor (30% of damage becomes
                     // its element; swapping unequips the old one)
@@ -945,7 +1043,16 @@ public final class InputController {
                                 boolean materialOk = Blocks.canShape(id);
                                 boolean chiselOk = !survival || (chiselId > 0 && state.inventory.hasItem(chiselId));
                                 if (materialOk && chiselOk) {
-                                    world.setShape(px, py, pz, state.heldShapeForm | (state.heldShapeOrient << 6));
+                                    // G5.3c: corner stitching - the placement and the 3D ghost
+                                    // preview share the SAME resolver, so the ghost shows the exact
+                                    // corner mesh before the click. G3.2: only THIS cell's word
+                                    // changes - neighbors are read-only.
+                                    int shapeWord = bf.world.ShapeStitcher.resolveCornerWord(world, px, py, pz,
+                                            state.heldShapeForm, state.heldShapeOrient, state.heldHeightSteps * 2);
+                                    world.setShape(px, py, pz, shapeWord);
+                                    // G5.3b: the armed height offset rides placement (frac sidecar)
+                                    if (state.heldHeightSteps > 0)
+                                        world.setFrac(px, py, pz, state.heldHeightSteps * 2, false);
                                     if (survival && chiselId > 0
                                             && state.inventory.damageOne(chiselId, 1) >= 0)
                                         state.toast("RESHAPE CHISEL SPENT");

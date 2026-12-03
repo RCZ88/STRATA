@@ -339,8 +339,12 @@ void main() {
     vec3 indirectSpec = envSpecColor * vSky * F_ibl * mix(0.25, 1.0, totalAO);
 
     // ---- warm physically-scaled block light (torches, furnaces, lava) ----
-    float bl = pow(vBlk, 2.2) * 2.6;
-    vec3 blockContrib = vec3(1.0, 0.62, 0.28) * bl * (diffuse / PI) * mix(0.45, 1.0, totalAO);
+    // G7 LIGHTING OVERHAUL: the old 2.2 gamma crushed the <=7 emitter band to
+    // ~5-11% albedo ("why is every light block so dark"). A 1.7 gamma + a
+    // higher scalar + a raised AO floor lifts torch-tier lights to a readable
+    // warm bloom while keeping the 15-level falloff shape.
+    float bl = pow(vBlk, 1.7) * 3.0;
+    vec3 blockContrib = vec3(1.0, 0.62, 0.28) * bl * (diffuse / PI) * mix(0.58, 1.0, totalAO);
 
     // ---- Phase 7: dynamic socket-anchored lights (floodlights, braziers) ----
     vec3 dynLight = dynamicLightContribution(vPos, Ng, albedo, metallic);
@@ -350,7 +354,7 @@ void main() {
     vec3 color = direct + ambient + diffuse * vEmis * 2.2;
     // calibrated ambient floor: deep-indigo minimum so shadows stay moody but
     // NEVER pure #000000 (paired with the gloom rule in post.frag)
-    color = max(color, vec3(0.008, 0.010, 0.018));
+    color = max(color, vec3(0.014, 0.016, 0.026));
 
     // Phase 3A: graceful strain warnings - hairline stress cracks on cells in
     // the strained band (0.75 <= ratio < 1.0). Subtle dark veins, not black.
@@ -415,6 +419,15 @@ void main() {
     // Phase 3A: reconstruction ghost overlay - translucent cyan blueprint shell
     if (uGhost == 1) {
         fragColor = vec4(mix(color * 0.25, vec3(0.30, 0.85, 0.95), 0.72), 0.42);
+        return;
+    }
+    // G5.3: the build-ghost validity tints (2 = crimson OBSTRUCTED, 3 = amber FORM-LOCKED)
+    if (uGhost == 2) {
+        fragColor = vec4(mix(color * 0.25, vec3(0.86, 0.16, 0.22), 0.80), 0.46);
+        return;
+    }
+    if (uGhost == 3) {
+        fragColor = vec4(mix(color * 0.25, vec3(0.92, 0.66, 0.19), 0.80), 0.46);
         return;
     }
 

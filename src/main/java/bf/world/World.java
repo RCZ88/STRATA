@@ -69,6 +69,9 @@ public final class World implements BlockView {
      *  Main rises the named boss when the player closes within 26 blocks of
      *  an UNDEFEATED arena. */
     public final List<int[]> bossArenas = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** G5.5b: stamped landmark AABBs (x0, z0, x1, z1) + the spec's 6 m
+     *  reservation margin - the flora pass refuses spots inside them. */
+    public final List<int[]> landmarkBoxes = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** PART 1: bossIdHash -> boss id string ("ophir", "solis_zero", "valkor_iron_colossus"). */
     public final Map<Integer, String> bossArenaIds = new ConcurrentHashMap<>();
     /** PART 1: defeated arena keys (session-scoped; rides the ledger later). */

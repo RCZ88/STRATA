@@ -30,7 +30,7 @@ public final class Keybinds {
         // movement
         FORWARD("W"), BACK("S"), LEFT("A"), RIGHT("D"),
         JUMP("SPACE"), SNEAK("C"), SPRINT("LEFT_SHIFT"), SPRINT_ALT("RIGHT_SHIFT"),
-        DODGE("Q"), STEP_ASSIST("X"),
+        DODGE("Q"), STEP_ASSIST("O"),   // G5.3: step-assist moved X -> O (X is now EXIT-BUILD-MODE)
         // interaction
         ATTACK("MOUSE_LEFT"), USE("MOUSE_RIGHT"), PICK("MOUSE_MIDDLE"),
         INVENTORY("E"), CONSOLE("T"), PAUSE("ESC"),
@@ -44,6 +44,8 @@ public final class Keybinds {
         // lives on RIGHT_SHIFT. VISOR moved V -> K to free V for shapes.
         LANTERN("L"), ROTATE("R"), SHAPE("G"), SHAPE_ALT("V"), FLY("F"), GAMEMODE("M"), VISOR("K"),
         REWIND("Z"),
+        // G5.3: explicit build/shape-mode EXIT (resets to CUBE + clears height offset)
+        SHAPE_EXIT("X"), HEIGHT_STEP("Y"),
         // hotbar
         SLOT_1("1"), SLOT_2("2"), SLOT_3("3"), SLOT_4("4"), SLOT_5("5"),
         SLOT_6("6"), SLOT_7("7"), SLOT_8("8"), SLOT_9("9"),
@@ -127,6 +129,12 @@ public final class Keybinds {
         // K (75) so V stays the explicit shape-cycle key.
         if (BINDS.getOrDefault("SPRINT_ALT", 0) == 342) BINDS.put("SPRINT_ALT", 344);
         if (BINDS.getOrDefault("VISOR", 0) == 86) BINDS.put("VISOR", 75);
+        // G5.3 scrub: a legacy controls.json carries STEP_ASSIST on the old X
+        // (88) - X is now the explicit EXIT-BUILD-MODE key. Move legacy X to
+        // the new O default; also drop any legacy STEP_ASSIST/O collision.
+        if (BINDS.getOrDefault("STEP_ASSIST", 0) == 88) BINDS.put("STEP_ASSIST", 79);
+        if (BINDS.getOrDefault("STEP_ASSIST", 0) == 79 && BINDS.getOrDefault("HEIGHT_STEP", 0) == 79)
+            BINDS.put("HEIGHT_STEP", 89);   // Y (89) wins if both would land on O
         // Phase 9 hard scrub (kept): a legacy keybinds.json can still carry the
         // old Ctrl sprint default - refuse ANY Control key as a movement default
         for (String act : new String[]{"SPRINT", "SPRINT_ALT", "SNEAK", "JUMP", "DODGE"}) {

@@ -38,10 +38,15 @@ public abstract class BoxmodelMob extends Mob {
     private static final Map<String, java.util.Set<String>> BONES_BY_MODEL = new HashMap<>();
     private static final java.util.Set<String> EMPTY_BONES = java.util.Set.of();
 
-    /** Live blended pose map the renderer + socket queries read. Persistent. */
+    /** Live blended pose map the renderer + socket queries read. Persistent.
+     *  G5.2a: holds the TOTAL pose = clip-blend + procedural + look-at offsets. */
     public final Map<String, float[]> livePose = new HashMap<>();
     /** Scratch clip-evaluation maps (reused every frame). */
     private final Map<String, float[]> primaryPose = new HashMap<>();
+    /** Persistent clip-only blend state (offsets are NOT folded in here). */
+    private final Map<String, float[]> clipLive = new HashMap<>();
+    /** Per-frame procedural + look-at offsets (recomputed, never accumulate). */
+    private final Map<String, float[]> offsets = new HashMap<>();
     protected String activeClip = "";
     protected float clipTime;
 
@@ -86,8 +91,33 @@ public abstract class BoxmodelMob extends Mob {
     /** State-machine primary clip name for this tick. */
     protected abstract String primaryClip();
 
+    /** G5.2: in-world scale multiplier (anchor bosses override; AABB + HUD scale). */
+    public float worldScale() { return 1f; }
+
+    // ------------------------------------------------------------- G5.2a animator
+    /** Accumulated stride phase (radians) for the procedural locomotion fallback. */
+    private float stridePhase;
+    /** Smoothed clamped head look-at (radians). */
+    private float lookYaw, lookPitch;
+    /** Look-at clamps: yaw +-55 deg, pitch +-30 deg (the spec contract). */
+    public static final float LOOK_YAW_LIMIT = (float) Math.toRadians(55);
+    public static final float LOOK_PITCH_LIMIT = (float) Math.toRadians(30);
+
     private java.util.Set<String> myBones() {
         return BONES_BY_MODEL.getOrDefault(modelKey(), EMPTY_BONES);
+    }
+
+    private static boolean boneIs(String name, String... frags) {
+        String n = name.toLowerCase();
+        for (String f : frags) if (n.contains(f)) return true;
+        return false;
+    }
+
+    /** Wrap to [-PI, PI]. */
+    private static float wrapAngle(float a) {
+        while (a > Math.PI) a -= 2f * (float) Math.PI;
+        while (a < -Math.PI) a += 2f * (float) Math.PI;
+        return a;
     }
 
     /** Live pose per render frame, fully clip-driven with clean blending. */
@@ -99,19 +129,95 @@ public abstract class BoxmodelMob extends Mob {
         if (pc != null) clipTime += dt * clipSpeed();
         primaryPose.clear();
         if (pc != null) bf.gfx.DesignBridge.evalClip(pc, clipTime, primaryPose);
-        // exponential blend into the persistent live pose (crossfade)
+        // exponential blend into the persistent CLIP state (crossfade)
         java.util.Set<String> boneSet = myBones();
+        offsets.clear();                       // G5.2a: offsets recomputed per frame
         if (!boneSet.isEmpty()) {
             float k = 1f - (float) Math.exp(-dt * 12f);
             for (String bone : boneSet) {
                 float[] tgt = primaryPose.get(bone);        // null = neutral rest
-                float[] live = livePose.computeIfAbsent(bone, b -> new float[6]);
+                float[] cl = clipLive.computeIfAbsent(bone, b -> new float[6]);
                 for (int i = 0; i < 6; i++) {
                     float tv = tgt == null ? 0f : tgt[i];
-                    live[i] += (tv - live[i]) * k;
+                    cl[i] += (tv - cl[i]) * k;
                 }
             }
         }
+        applyProceduralLocomotion(dt, boneSet, pc);
+        applyLookAt(dt, boneSet);
+        // publish the TOTAL pose: clip blend + procedural + look-at offsets
+        for (String bone : boneSet) {
+            float[] cl = clipLive.get(bone);
+            if (cl == null) continue;
+            float[] off = offsets.get(bone);
+            float[] live = livePose.computeIfAbsent(bone, b -> new float[6]);
+            for (int i = 0; i < 6; i++) live[i] = cl[i] + (off == null ? 0f : off[i]);
+        }
         return livePose;
+    }
+
+    /**
+     * G5.2a PROCEDURAL STRIDE FALLBACK: even models missing explicit walk
+     * tracks get moving limbs. When the mob is moving AND the active clip
+     * does not animate any leg bone, legs swing procedurally (alternating
+     * phase) and the body bobs at stride frequency - fully deterministic
+     * (a pure function of accumulated stride phase).
+     */
+    private void applyProceduralLocomotion(float dt, java.util.Set<String> boneSet, bf.gfx.DesignBridge.Clip pc) {
+        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.05;
+        if (!moving) { stridePhase *= 0.9f; return; }
+        stridePhase += dt * 7.0f;
+        // does the clip itself animate legs? then authored keys own the limbs
+        boolean clipOwnsLegs = false;
+        if (pc != null)
+            for (bf.gfx.DesignBridge.Track t : pc.tracks.values())
+                if (boneIs(t.bone, "leg")) { clipOwnsLegs = true; break; }
+        if (clipOwnsLegs || boneSet.isEmpty()) return;
+        float swing = (float) Math.sin(stridePhase) * 9f;   // +-9 deg
+        int legIdx = 0;
+        for (String bone : boneSet) {
+            if (!boneIs(bone, "leg")) continue;
+            off(bone)[0] = (legIdx++ % 2 == 0 ? swing : -swing);   // alternate legs
+        }
+        // body bob: lowest at contact, highest with straight legs
+        float bob = (1f - (float) Math.abs(Math.cos(stridePhase))) * 0.5f;
+        for (String bone : boneSet) {
+            if (!boneIs(bone, "body", "torso", "pelvis")) continue;
+            off(bone)[5] = -bob;   // ty in voxels (down at contact)
+        }
+    }
+
+    /** Offset scratch for a bone (offsets are rewritten per frame). */
+    private float[] off(String bone) {
+        return offsets.computeIfAbsent(bone, b -> new float[6]);
+    }
+
+    /**
+     * G5.2a CLAMPED HEAD LOOK-AT: the head track aims at the last-seen player
+     * position, yaw clamped to +-55 deg and pitch to +-30 deg relative to the
+     * body heading, smoothed with the same exponential ease as the pose blend.
+     */
+    private void applyLookAt(float dt, java.util.Set<String> boneSet) {
+        boolean anyHead = false;
+        for (String bone : boneSet) if (boneIs(bone, "head")) { anyHead = true; break; }
+        if (!anyHead || !playerSeen) return;
+        double dx = lookX - x, dy = (lookY + 1.6) - (y + 1.0), dz = lookZ - z;
+        float wantYaw = (float) Math.atan2(dx, -dz);          // Mob yaw convention
+        float relYaw = wrapAngle(wantYaw - yaw);
+        float targetYaw = Math.max(-LOOK_YAW_LIMIT, Math.min(LOOK_YAW_LIMIT, relYaw));
+        double horiz = Math.max(0.05, Math.sqrt(dx * dx + dz * dz));
+        float wantPitch = (float) Math.atan2(dy, horiz);
+        float targetPitch = Math.max(-LOOK_PITCH_LIMIT, Math.min(LOOK_PITCH_LIMIT, wantPitch));
+        float k = 1f - (float) Math.exp(-dt * 10f);
+        lookYaw += (targetYaw - lookYaw) * k;
+        lookPitch += (targetPitch - lookPitch) * k;
+        float yawDeg = (float) Math.toDegrees(lookYaw);
+        float pitchDeg = (float) Math.toDegrees(lookPitch);
+        for (String bone : boneSet) {
+            if (!boneIs(bone, "head")) continue;
+            float[] o = off(bone);
+            o[1] = yawDeg;    // ry: world-facing head yaw
+            o[0] = pitchDeg;  // rx: engine convention - positive rx pitches UP
+        }
     }
 }

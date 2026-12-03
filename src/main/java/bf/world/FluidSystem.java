@@ -32,7 +32,17 @@ import java.util.Set;
 public final class FluidSystem {
     private final World world;
 
-    private final PriorityQueue<long[]> fluidQ = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
+    // G5.4: deterministic TOP-DOWN processing - same-due-tick cells resolve
+    // highest-Y first (gravity always wins the tick), then x/z for full order
+    // determinism. The old due-only comparator let heap order decide, so a
+    // basin could equalize sideways before the column above ever fell.
+    private final PriorityQueue<long[]> fluidQ = new PriorityQueue<>((a, b) -> {
+        int c = Long.compare(a[0], b[0]);
+        if (c != 0) return c;
+        int ya = World.unpackY(a[1]), yb = World.unpackY(b[1]);
+        if (ya != yb) return Integer.compare(yb, ya);
+        return Long.compare(a[1], b[1]);
+    });
     private final Set<Long> fluidScheduled = new HashSet<>();
     private long fluidTick;
 

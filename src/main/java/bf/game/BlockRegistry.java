@@ -230,6 +230,8 @@ public final class BlockRegistry {
             }
         }
         instance.parse(json);
+        // G5.5a: validate the unified asset manifest against the live registry
+        try { AssetManifest.loadAndValidate(); } catch (Exception am) { System.out.println("[manifest] validator failed: " + am); }
     }
 
     private void parse(String json) {

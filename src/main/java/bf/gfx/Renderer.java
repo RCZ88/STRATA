@@ -1577,6 +1577,13 @@ public final class Renderer {
         // ---- Phase 3A: blueprint reconstruction ghosts (translucent cyan shells) ----
         if (ghostList != null && !ghostList.isEmpty()) drawGhostPass();
 
+        // ---- G5.3: the live BUILD GHOST (Fortnite-style placement preview) ----
+        // the exact ShapeMesher geometry of the armed form + orientation + height
+        // offset at the aimed cell: cyan when it lands clean, crimson when the
+        // cell is obstructed, amber when the material locks to cube. Corner
+        // stitching resolves the SAME word the placement will write.
+        drawBuildGhost();
+
         // mobs INSIDE the scene pass, depth-equal against their prepass depth:
         // correct depth vs terrain, fog, sun lighting, CSM shadows + GI and water
         // refraction see them (the old draw-after-post path hit the default
@@ -1714,8 +1721,13 @@ public final class Renderer {
                     (float) width / (float) height, 0.06f, 8.0f).mul(view);
             handVpActive = true;
             int ex = (int) Math.floor(player.x), ey = (int) Math.floor(player.y + player.eyeH()), ez = (int) Math.floor(player.z);
+            // The viewmodel is authored in a basis where NEGATIVE C is in front
+            // (see HandRenderer: az = -0.64, "in front of the camera"). Pass the
+            // camera's BACKWARD vector so that convention maps to the real look
+            // direction. Passing fwd here put the whole hand/weapon/lantern
+            // behind the near plane, which is why nothing rendered in first person.
             handRenderer.setCamera(cx, cy + bobY, cz, rgtX, rgtY, rgtZ, upX, upY, upZ,
-                    fwdX, fwdY, fwdZ, world.getSky(ex, ey, ez), world.getBlk(ex, ey, ez));
+                    -fwdX, -fwdY, -fwdZ, world.getSky(ex, ey, ez), world.getBlk(ex, ey, ez));
             handRenderer.renderHand(world, player, heldId);
             handVpActive = false;
             glDisable(GL_BLEND);
@@ -1927,6 +1939,71 @@ public final class Renderer {
     /** Phase 3A: translucent cyan blueprint shells at every active reconstruction
      *  ghost. Full cubes, depth-tested against the (deeper) terrain behind the
      *  empty cell, no depth writes, capped at 96 nearest ghosts. */
+    // ---- G5.3: the live BUILD GHOST state (armed by Main each frame) ----
+    public int ghostForm, ghostOrient, ghostHeightSteps, ghostHeldId;
+    public Raycast.Hit ghostHit;
+    public boolean ghostUiActive;
+    /** The world the ghost validity probe reads (set by Main every frame). */
+    public World ghostWorld;
+
+    /** Arms the build ghost with the live selection + aim (Main, per frame). */
+    public void armBuildGhost(World w, int form, int orient, int heightSteps, int heldId,
+                              Raycast.Hit hit, boolean uiActive) {
+        ghostWorld = w; ghostForm = form; ghostOrient = orient; ghostHeightSteps = heightSteps;
+        ghostHeldId = heldId; ghostHit = hit; ghostUiActive = uiActive;
+    }
+
+    /** G5.3: translucent 3D placement preview at the aimed cell. */
+    private void drawBuildGhost() {
+        if (ghostHit == null || ghostForm == 0 || ghostHeldId <= 0 || !ghostUiActive || ghostWorld == null) return;
+        if (!grabbedLike()) return;   // only while playing (not in menus)
+        int tx = ghostHit.x() + (int) Math.signum(ghostHit.nx());
+        int ty = ghostHit.y() + (int) Math.signum(ghostHit.ny());
+        int tz = ghostHit.z() + (int) Math.signum(ghostHit.nz());
+        int cur = ghostWorld.getBlock(tx, ty, tz);
+        boolean fits = cur == 0 || Blocks.replaceable(cur);
+        boolean materialOk = Blocks.canShape(ghostHeldId);
+        // the resolved corner-stitched word (the exact word the RMB will write)
+        int shapeWord = bf.world.ShapeStitcher.resolveCornerWord(ghostWorld, tx, ty, tz,
+                ghostForm, ghostOrient, ghostHeightSteps * 2);
+        List<bf.world.ShapeMesher.Box> boxes = bf.world.ShapeMesher.renderBoxes(shapeWord & 0x3F, (shapeWord >> 6) & 0x3F);
+        if (boxes.isEmpty()) return;
+        float yo = ghostHeightSteps * 0.25f;   // armed height offset rides the preview
+        // validity colors: cyan = lands clean; crimson = obstructed; amber = FORM LOCKED
+        int ghostKind = !materialOk ? 3 : (fits ? 1 : 2);
+        FloatBuffer fb = ByteBuffer.allocateDirect(boxes.size() * 6 * 6 * VertexFormat.CHUNK_FLOATS * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        int verts = 0;
+        for (bf.world.ShapeMesher.Box b : boxes) {
+            for (int f = 0; f < 6; f++) {
+                int[] n = bf.world.Mesher.FACE_N[f];
+                float[] fv = bf.world.Mesher.FACE_V[f];
+                int[] order = {0, 1, 2, 0, 2, 3};
+                for (int k : order) {
+                    // lerp the face corner inside the box (fv values are 0/1 unit-cube corners)
+                    fb.put(tx + (float) (b.x0 + fv[k * 3] * (b.x1 - b.x0)))
+                      .put(ty + yo + (float) (b.y0 + fv[k * 3 + 1] * (b.y1 - b.y0)))
+                      .put(tz + (float) (b.z0 + fv[k * 3 + 2] * (b.z1 - b.z0)));
+                    fb.put(0).put(0);   // uv
+                    fb.put(0);           // layer
+                    fb.put(n[0]).put(n[1]).put(n[2]);
+                    fb.put(1f).put(0.6f).put(1f).put(0f);
+                    verts++;
+                }
+            }
+        }
+        if (verts == 0) return;
+        fb.flip();
+        glDepthMask(false);
+        glDisable(GL_CULL_FACE);
+        drawDynamicChunkMesh(fb, verts, ghostKind);
+        glDepthMask(true);
+        if (cullEnabled) glEnable(GL_CULL_FACE);
+    }
+
+    /** True while gameplay input is grabbed (menus closed). */
+    private boolean grabbedLike() { return ghostUiActive; }
+
     private void drawGhostPass() {
         double px = lastCamX, pz = lastCamZ;
         List<int[]> g = ghostList;
@@ -2776,7 +2853,7 @@ public final class Renderer {
         }
         if (boss == null) return;
         double dist = Math.sqrt(best);
-        if (dist > Hud.BOSS_HUD_RANGE) return;   // hidden beyond the 96 m gate
+        if (dist > Hud.BOSS_HUD_RANGE * boss.worldScale()) return;   // G5.2b: gate scales with the anchor boss
 
         // arrow anchor: in front of the camera, a little below the eye line
         double ax = camX + fwdX * 2.4, ay = camY + fwdY * 2.4 - 0.55, az = camZ + fwdZ * 2.4;

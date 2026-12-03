@@ -189,7 +189,7 @@ void main() {
         if (gloom > 0.01) {
             float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
             vec3 indigo = vec3(0.055, 0.045, 0.16);   // deep indigo-violet, not black
-            vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
+            vec3 darkened = c * (1.0 - gloom * (0.20 + 0.30 * edge));
             darkened += indigo * gloom * edge * 0.9;
             // static dither (no per-frame re-randomization -> no shimmer)
             float grain = (hash12(uv * vec2(1547.7, 1237.9)) - 0.5) * 0.016;
@@ -225,7 +225,7 @@ void main() {
         if (gloom > 0.05) {
             float edge = pow(clamp(length(fromCenter) * 1.55, 0.0, 1.0), 1.7);
             vec3 indigo = vec3(0.055, 0.045, 0.16);
-            vec3 darkened = c * (1.0 - gloom * (0.30 + 0.42 * edge));
+            vec3 darkened = c * (1.0 - gloom * (0.20 + 0.30 * edge));
             darkened += indigo * gloom * edge * 0.9;
             float grain = (hash12(uv * vec2(1547.7, 1237.9)) - 0.5) * 0.03;
             darkened += grain * gloom;

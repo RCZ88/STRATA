@@ -1,0 +1,475 @@
+{
+  "name": "armor_kiln_breaker_mk3_boots",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "feet_anchor",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "boot_l_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -0.5,
+            0.0,
+            -5.0
+          ],
+          "size": [
+            7.0,
+            2.0,
+            10.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            0.0,
+            1.0,
+            -5.5
+          ],
+          "size": [
+            6.0,
+            3.0,
+            4.5
+          ],
+          "color": "#262124"
+        },
+        {
+          "origin": [
+            0.5,
+            1.0,
+            1.0
+          ],
+          "size": [
+            5.5,
+            3.0,
+            4.0
+          ],
+          "color": "#32353b"
+        },
+        {
+          "origin": [
+            -0.5,
+            2.0,
+            -5.8
+          ],
+          "size": [
+            7.0,
+            1.0,
+            1.0
+          ],
+          "color": "#555b5d"
+        }
+      ]
+    },
+    {
+      "name": "greave_l",
+      "parent": "boot_l_anchor",
+      "pivot": [
+        3.0,
+        5.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            3.0,
+            -4.5
+          ],
+          "size": [
+            5.0,
+            7.0,
+            5.5
+          ],
+          "color": "#262124"
+        },
+        {
+          "origin": [
+            1.5,
+            4.0,
+            -5.5
+          ],
+          "size": [
+            4.0,
+            5.0,
+            1.0
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            5.0,
+            3.0,
+            -3.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            5.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            1.0,
+            9.0,
+            -5.5
+          ],
+          "size": [
+            5.0,
+            1.0,
+            2.0
+          ],
+          "color": "#32353b"
+        },
+        {
+          "origin": [
+            0.5,
+            2.0,
+            -5.7
+          ],
+          "size": [
+            6.0,
+            1.0,
+            0.9000000000000004
+          ],
+          "color": "#32353b"
+        }
+      ]
+    },
+    {
+      "name": "damper_l",
+      "parent": "boot_l_anchor",
+      "pivot": [
+        5.5,
+        3.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            5.0,
+            2.0,
+            -2.0
+          ],
+          "size": [
+            1.0,
+            5.0,
+            4.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            5.2,
+            3.0,
+            -2.5
+          ],
+          "size": [
+            0.5999999999999996,
+            3.0,
+            5.0
+          ],
+          "color": "#555b5d"
+        }
+      ]
+    },
+    {
+      "name": "boot_r_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        -3.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.5,
+            0.0,
+            -5.0
+          ],
+          "size": [
+            7.0,
+            2.0,
+            10.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            -6.0,
+            1.0,
+            -5.5
+          ],
+          "size": [
+            6.0,
+            3.0,
+            4.5
+          ],
+          "color": "#262124"
+        },
+        {
+          "origin": [
+            -6.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            5.5,
+            3.0,
+            4.0
+          ],
+          "color": "#32353b"
+        },
+        {
+          "origin": [
+            -6.5,
+            2.0,
+            -5.8
+          ],
+          "size": [
+            7.0,
+            1.0,
+            1.0
+          ],
+          "color": "#555b5d"
+        }
+      ]
+    },
+    {
+      "name": "greave_r",
+      "parent": "boot_r_anchor",
+      "pivot": [
+        -3.0,
+        5.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            3.0,
+            -4.5
+          ],
+          "size": [
+            5.0,
+            7.0,
+            5.5
+          ],
+          "color": "#262124"
+        },
+        {
+          "origin": [
+            -5.5,
+            4.0,
+            -5.5
+          ],
+          "size": [
+            4.0,
+            5.0,
+            1.0
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            -6.5,
+            3.0,
+            -3.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            5.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -6.0,
+            9.0,
+            -5.5
+          ],
+          "size": [
+            5.0,
+            1.0,
+            2.0
+          ],
+          "color": "#32353b"
+        },
+        {
+          "origin": [
+            -6.5,
+            2.0,
+            -5.7
+          ],
+          "size": [
+            7.0,
+            1.0,
+            0.9000000000000004
+          ],
+          "color": "#32353b"
+        }
+      ]
+    },
+    {
+      "name": "damper_r",
+      "parent": "boot_r_anchor",
+      "pivot": [
+        -5.5,
+        3.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            2.0,
+            -2.0
+          ],
+          "size": [
+            1.0,
+            5.0,
+            4.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -5.8,
+            3.0,
+            -2.5
+          ],
+          "size": [
+            0.5999999999999996,
+            3.0,
+            5.0
+          ],
+          "color": "#555b5d"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "Slam_Land": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "greave_l",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.2,
+          "bone": "greave_l",
+          "pos": [
+            0.0,
+            -1.5,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "greave_l",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "greave_r",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.2,
+          "bone": "greave_r",
+          "pos": [
+            0.0,
+            -1.5,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "greave_r",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "events": [
+        {
+          "t": 0.2,
+          "type": "fx",
+          "name": "landing_shockwave",
+          "bone": "feet_anchor",
+          "socket": "vfx_slam_origin",
+          "params": {
+            "fx": "kiln_shockwave"
+          }
+        }
+      ],
+      "fps": 30.0
+    }
+  },
+  "sockets": {
+    "vfx_slam_origin": {
+      "bone": "feet_anchor",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "foot_step_l": {
+      "bone": "boot_l_anchor",
+      "offset": [
+        3.0,
+        0.0,
+        -5.0
+      ]
+    },
+    "foot_step_r": {
+      "bone": "boot_r_anchor",
+      "offset": [
+        -3.0,
+        0.0,
+        -5.0
+      ]
+    }
+  },
+  "fx": {
+    "kiln_shockwave": {
+      "kind": "ring",
+      "color": "#ff6a1a",
+      "count": 16
+    }
+  }
+}

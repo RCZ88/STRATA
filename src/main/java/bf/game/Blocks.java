@@ -20,7 +20,7 @@ package bf.game;
  * Every static query delegates to the registry loaded by BlockRegistry.load().
  */
 public final class Blocks {
-    public static final int COUNT = 201;
+    public static final int COUNT = 225;   // G5.5: +24 regional palette blocks (0..224)
 
     public static final int AIR = 0;
     public static final int GRASS = 1;
@@ -231,6 +231,30 @@ public final class Blocks {
     public static final int CAST_CONCRETE_BRUT = 198;
     /** PART 1 (dual-state mirror): the upright thin reflector (block 190 is the flush floor state). */
     public static final int MIRROR_PANEL_UPRIGHT = 199;
+    public static final int MOSS_CONCRETE_DECK = 201;   // G5.5 regional palette
+    public static final int AQUEDUCT_VINE_CURTAIN = 202;   // G5.5 regional palette
+    public static final int BRACKET_SHELF_FUNGUS = 203;   // G5.5 regional palette
+    public static final int QUARRY_BASALT_BENCH = 204;   // G5.5 regional palette
+    public static final int SOOT_STEEL_PLATE = 205;   // G5.5 regional palette
+    public static final int BRUSHED_BRASS_CASING = 206;   // G5.5 regional palette
+    public static final int PRESSURIZED_COOLANT_PIPE = 207;   // G5.5 regional palette
+    public static final int VITRIFIED_SLAG_BLOCK = 208;   // G5.5 regional palette
+    public static final int ABYSSAL_SEABED_ROCK = 209;   // G5.5 regional palette
+    public static final int PRESSURE_HULL_BULKHEAD = 210;   // G5.5 regional palette
+    public static final int SPIRE_CERAMIC_SLAB = 211;   // G5.5 regional palette
+    public static final int SPIRE_CERAMIC_TRIM = 212;   // G5.5 regional palette
+    public static final int SPIRE_CARBON_TRUSS = 213;   // G5.5 regional palette
+    public static final int RIFT_SHEAR_ROCK = 214;   // G5.5 regional palette
+    public static final int BUTTRESS_CEDAR_ROOT = 215;   // G5.5 regional palette
+    public static final int IRON_PINE_TRUNK = 216;   // G5.5 regional palette
+    public static final int IRON_PINE_NEEDLE = 217;   // G5.5 regional palette
+    public static final int CABLE_KELP_STEM = 218;   // G5.5 regional palette
+    public static final int KELP_GLOW_TIP = 219;   // G5.5 regional palette
+    public static final int TUNING_FORK_VANE = 220;   // G5.5 regional palette
+    public static final int US_FLOOR_GRATE_DECK = 221;   // G5.5 regional palette
+    public static final int COPPER_BUSBAR_OUTCROP = 222;   // G5.5 regional palette
+    public static final int SLAG_CRYSTAL_SPIRE = 223;   // G5.5 regional palette
+    public static final int GLOOM_FRACTURE_BRAMBLE = 224;   // G5.5 regional palette
 
     /** Phase 7: cell-anchored machine/fixture renderType-3 id range. */
     public static boolean isPhase7Machine(int id) {

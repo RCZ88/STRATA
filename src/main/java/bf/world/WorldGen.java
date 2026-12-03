@@ -378,6 +378,13 @@ public final class WorldGen {
     }
 
     private void applySurface(Chunk c, int lx, int lz, int wx, int wz, int h, int biome) {
+        // ---- G5.5b: STRATUM-KEYED REGIONAL SURFACES ----
+        // S1-S5 paint their canon regional caps (moss concrete terraces,
+        // quarry basalt benches, abyssal seabed, spire ceramic, rift shear) in
+        // the interior of each stratum; a ~24 m soft ring near a stratum
+        // boundary keeps the natural biome surface so the border blends
+        // instead of hard-switching.
+        if (applyStratumSurface(c, lx, lz, wx, wz, h)) return;
         switch (biome) {
             case DEEP_OCEAN, OCEAN -> {
                 double cl = nClay.fbm2(wx / 50.0, wz / 50.0, 25, 2);
@@ -481,6 +488,165 @@ public final class WorldGen {
     // ------------------------------------------------------------------ decorate (stage 2: safe cross-chunk)
 
     /** Called once all 8 neighbors have TERRAIN. Trees/flora never overwrite blocks. */
+
+    // ------------------------------------------------------------------ G5.5b strata worldgen
+
+    /** True when the stratum painted this column (biome painting skipped). */
+    private boolean applyStratumSurface(Chunk c, int lx, int lz, int wx, int wz, int h) {
+        int st = getStratumAt(wx, wz);
+        if (st < 1 || st > 5) return false;
+        // soft border ring: within ~24 m of another stratum the natural biome
+        // surface stays (blend band instead of a hard seam)
+        int stE = getStratumAt(wx + 24, wz), stW = getStratumAt(wx - 24, wz);
+        int stN = getStratumAt(wx, wz + 24), stS = getStratumAt(wx, wz - 24);
+        if (stE != st || stW != st || stN != st || stS != st) return false;
+        int cap, sub;
+        switch (st) {
+            case 1 -> { cap = Blocks.MOSS_CONCRETE_DECK; sub = Blocks.MOSSED_CONCRETE; }
+            case 2 -> { cap = Blocks.QUARRY_BASALT_BENCH; sub = Blocks.SLAG_CRUST; }
+            case 3 -> { cap = Blocks.ABYSSAL_SEABED_ROCK; sub = Blocks.DEEPSLATE; }
+            case 4 -> { cap = Blocks.SPIRE_CERAMIC_SLAB; sub = Blocks.SPIRE_CERAMIC_TRIM; }
+            default -> { cap = Blocks.RIFT_SHEAR_ROCK; sub = Blocks.DEEPSLATE; }
+        }
+        if (h < 1 || h >= Chunk.SY) return false;
+        int capCur = c.getBlock(lx, h, lz);
+        // LIQUID surfaces (lava pools, water planes, sea floors already
+        // flooded) keep their liquid - the painter never overwrites them
+        if (Blocks.liquid(capCur)) return false;
+        c.setBlockRaw(lx, h, lz, cap);
+        for (int d = 1; d <= 3; d++) {
+            int y = h - d;
+            if (y < 1) break;
+            int cur = c.getBlock(lx, y, lz);
+            if (cur == Blocks.STONE || cur == Blocks.DEEPSLATE || cur == 0) c.setBlockRaw(lx, y, lz, sub);
+        }
+        return true;
+    }
+
+    /**
+     * G5.5b: the regional FLORA pass - Poisson-ish deterministic rates per
+     * stratum (spec: cedar 0.35/chunk, iron pine 0.28, kelp clusters 1.8,
+     * tuning tree 0.22) with ZERO-FLOAT grounding: every trunk/root column
+     * extrudes down until it meets solid terrain, so no flora ever floats.
+     */
+    private void strataFlora(Chunk c, Rng r) {
+        int st = getStratumAt(c.cx * 16 + 8, c.cz * 16 + 8);
+        if (c.noFeatureAt(8, 8)) return;   // structure reservation: stay clear
+        // (c.modified is set by even rubble scatter - the REAL protection is
+        // the insideAnyReservation distance check + setGen's air-only writes)
+        switch (st) {
+            case 1 -> { if (r.chance(0.35)) stampButtressCedar(c, r); }
+            case 2 -> { if (r.chance(0.28)) stampIronPine(c, r); }
+            case 3 -> { if (r.chance(0.60)) stampKelpCluster(c, r); }
+            case 4 -> { if (r.chance(0.22)) stampTuningTree(c, r); }
+            default -> { }
+        }
+    }
+
+    /** Deterministic in-chunk flora spot (2..13 keeps clear of chunk seams).
+     *  REFUSES spots inside any registered structure reservation (Stage 5
+     *  bitmask equivalent: foundries, forges, camps, arenas, landmarks). */
+    private int[] floraSpot(Chunk c, Rng r) {
+        for (int tries = 0; tries < 8; tries++) {
+            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
+            int wx = c.cx * 16 + lx, wz = c.cz * 16 + lz;
+            if (insideAnyReservation(wx, wz)) continue;
+            int h = c.heightAt(lx, lz);
+            if (h > 6 && h < Chunk.SY - 20) return new int[]{lx, h, lz};
+        }
+        return null;
+    }
+
+    /** The world this generator is wired to (via the structure loaders). */
+    private World wRef() { return landmarks != null ? landmarks.world() : null; }
+
+    /** True within 12 m of any registered structure center (flora stays out). */
+    private boolean insideAnyReservation(int wx, int wz) {
+        World w = wRef();
+        if (w == null) return false;
+        for (int[] fc : w.foundryCenters) if (Math.abs(fc[0] - wx) <= 12 && Math.abs(fc[2] - wz) <= 12) return true;
+        for (int[] fc : w.forgeCenters) if (Math.abs(fc[0] - wx) <= 12 && Math.abs(fc[2] - wz) <= 12) return true;
+        for (int[] cc : w.campCenters) if (Math.abs(cc[0] - wx) <= 12 && Math.abs(cc[2] - wz) <= 12) return true;
+        for (int[] ba : w.bossArenas) if (Math.abs(ba[1] - wx) <= 12 && Math.abs(ba[3] - wz) <= 12) return true;
+        // G5.5b: stamped landmark footprints + the 6 m margin (Stage-5 mask)
+        for (int[] lb : w.landmarkBoxes) if (wx >= lb[0] && wx <= lb[2] && wz >= lb[1] && wz <= lb[3]) return true;
+        return false;
+    }
+
+    /** Extrudes a root column down from LOCAL (lx, y, lz) until solid - zero float. */
+    private void rootDown(Chunk c, int lx, int y, int lz, int rootBlock, int maxDepth) {
+        for (int d = 0; d < maxDepth; d++) {
+            int yy = y - d;
+            if (yy <= 1) return;
+            int cur = c.getBlock(lx, yy, lz);
+            if (cur != 0 && cur != Blocks.WATER) return;   // met solid terrain
+            setGen(c, c.cx * 16 + lx, yy, c.cz * 16 + lz, rootBlock);
+        }
+    }
+
+    /** S1 flora_buttress_cable_cedar: trunk + canopy + splayed grounded roots. */
+    private void stampButtressCedar(Chunk c, Rng r) {
+        int[] at = floraSpot(c, r);
+        if (at == null) return;
+        int lx = at[0], h = at[1], lz = at[2];
+        int trunk = 5 + r.nextInt(3);
+        for (int i = 0; i < trunk; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.BUTTRESS_CEDAR_LOG);
+        // canopy plates
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) > 3) continue;
+            if (r.chance(0.75)) setGen(c, c.cx * 16 + lx + dx, h + trunk, c.cz * 16 + lz + dz, Blocks.CEDAR_CANOPY_PLATE);
+        }
+        // splayed diagonal roots - all four tips GROUND into the shelf
+        int[][] roots = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+        for (int[] d : roots) {
+            setGen(c, c.cx * 16 + lx + d[0], h - 1, c.cz * 16 + lz + d[1], Blocks.BUTTRESS_CEDAR_ROOT);
+            rootDown(c, lx + d[0], h - 2, lz + d[1], Blocks.BUTTRESS_CEDAR_ROOT, 4);
+        }
+        rootDown(c, lx, h - 1, lz, Blocks.BUTTRESS_CEDAR_LOG, 6);
+    }
+
+    /** S2 flora_wind_iron_pine: leaning trunk + needle fronds (zero green). */
+    private void stampIronPine(Chunk c, Rng r) {
+        int[] at = floraSpot(c, r);
+        if (at == null) return;
+        int lx = at[0], h = at[1], lz = at[2];
+        int trunk = 6 + r.nextInt(4);
+        // 20-deg wind lean along (+X, +Z)
+        for (int i = 0; i < trunk; i++) {
+            int ox = i / 5, oz = i / 5;
+            setGen(c, c.cx * 16 + lx + ox, h + i, c.cz * 16 + lz + oz, Blocks.IRON_PINE_TRUNK);
+            if (i > trunk - 3) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                if (r.chance(0.7)) setGen(c, c.cx * 16 + lx + ox + dx, h + i + 1, c.cz * 16 + lz + oz + dz, Blocks.IRON_PINE_NEEDLE);
+        }
+        rootDown(c, lx, h - 1, lz, Blocks.IRON_PINE_TRUNK, 6);
+    }
+
+    /** S3 flora_cable_kelp_stalk cluster: glowing kelp under the water cap. */
+    private void stampKelpCluster(Chunk c, Rng r) {
+        for (int n = 0; n < 3 + r.nextInt(4); n++) {
+            int[] at = floraSpot(c, r);
+            if (at == null) return;
+            int lx = at[0], h = at[1], lz = at[2];
+            int stalk = 4 + r.nextInt(6);
+            for (int i = 0; i < stalk; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.CABLE_KELP_STEM);
+            setGen(c, c.cx * 16 + lx, h + stalk, c.cz * 16 + lz, Blocks.KELP_GLOW_TIP);
+            rootDown(c, lx, h - 1, lz, Blocks.CABLE_KELP_STEM, 4);
+        }
+    }
+
+    /** S4 flora_resonant_tuning_tree: ceramic pedestal + tuning-fork vanes. */
+    private void stampTuningTree(Chunk c, Rng r) {
+        int[] at = floraSpot(c, r);
+        if (at == null) return;
+        int lx = at[0], h = at[1], lz = at[2];
+        setGen(c, c.cx * 16 + lx, h - 1, c.cz * 16 + lz, Blocks.SPIRE_CERAMIC_TRIM);   // flush pedestal
+        int pole = 5 + r.nextInt(3);
+        for (int i = 0; i < pole; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.IRON_PINE_TRUNK);
+        setGen(c, c.cx * 16 + lx, h + pole, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
+        setGen(c, c.cx * 16 + lx + 1, h + pole - 1, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
+        setGen(c, c.cx * 16 + lx - 1, h + pole - 1, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
+        rootDown(c, lx, h - 2, lz, Blocks.SPIRE_CARBON_TRUSS, 5);
+    }
     public void decorate(Chunk c) {
         Rng r = Rng.seed2(seed, 0xC0DEC, c.cx, c.cz);
         int biome = c.biomeAt(8, 8);
@@ -519,6 +685,10 @@ public final class WorldGen {
         // Stage C6: enemy camps at the camp sockets (turret + transformer +
         // tents + loot pod + world.campCenters registration)
         if (campSpawner != null) campSpawner.stampForChunk(c);
+        // G5.5b: the regional FLORA pass stamps LAST (the spec's Stage 5 ->
+        // Stage 6 order): every structure center is known by now, so the
+        // reservation check keeps trees out of footprints + boss pads.
+        strataFlora(c, r);
         c.modified = false;   // decoration is worldgen too: pristine, not a player edit
         c.stage = Chunk.Stage.DECORATED;
         c.markDirty();
@@ -540,7 +710,11 @@ public final class WorldGen {
     private boolean groundOk(Chunk c, int lx, int h, int lz) {
         int g = c.getBlock(lx, h, lz);
         return g == Blocks.GRASS || g == Blocks.DIRT || g == Blocks.PODZOL || g == Blocks.MUD
-                || g == Blocks.MYCELIUM || g == Blocks.MOSS_BLOCK;
+                || g == Blocks.MYCELIUM || g == Blocks.MOSS_BLOCK
+                // G5.5b: the regional stratum surfaces host the overgrown flora too
+                || g == Blocks.MOSS_CONCRETE_DECK || g == Blocks.QUARRY_BASALT_BENCH
+                || g == Blocks.SPIRE_CERAMIC_SLAB || g == Blocks.ABYSSAL_SEABED_ROCK
+                || g == Blocks.RIFT_SHEAR_ROCK;
     }
 
     private void tree(Chunk c, Rng r, int wx, int h, int wz, int log, int leaf, int trunkH, boolean conical, int canopyR, boolean vines) {

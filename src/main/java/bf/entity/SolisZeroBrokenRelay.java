@@ -33,6 +33,13 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
     @Override
     public float renderScale() { return RENDER_SCALE; }
 
+    /** G5.2b worldScale: the ~6.5 m anchor-boss proportion (the spec's
+     *  monumental target; authored AABB height is 0.6f x 10.0 = 6.0 m,
+     *  so the multiplier is the ratio). Scales AABB, hitbox, render + HUD gate. */
+    @Override
+    public float worldScale() { return 1.0833f; }
+
+
     @Override
     public float emisMult() { return attackState > 0 ? 4.0f : 1.1f; }
 

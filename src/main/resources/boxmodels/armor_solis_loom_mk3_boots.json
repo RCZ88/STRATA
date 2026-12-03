@@ -1,0 +1,349 @@
+{
+  "name": "armor_solis_loom_mk3_boots",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "feet_anchor",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "boot_l_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.0,
+            0.0,
+            -3.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            7.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            2.0,
+            1.0,
+            -3.5
+          ],
+          "size": [
+            4.0,
+            3.0,
+            5.5
+          ],
+          "color": "#20262b"
+        }
+      ]
+    },
+    {
+      "name": "winged_greave_l",
+      "parent": "boot_l_anchor",
+      "pivot": [
+        4.25,
+        5.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.25,
+            3.0,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            8.0,
+            3.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            2.75,
+            4.0,
+            -4.775
+          ],
+          "size": [
+            3.0,
+            5.0,
+            1.2500000000000004
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            4.975,
+            3.0,
+            3.0
+          ],
+          "size": [
+            1.25,
+            5.0,
+            2.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            3.9,
+            4.0,
+            3.5
+          ],
+          "size": [
+            1.0000000000000004,
+            4.0,
+            2.5
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "glide_slit_l",
+      "parent": "winged_greave_l",
+      "pivot": [
+        3.5,
+        5.0,
+        5.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            3.7,
+            5.0,
+            4.8
+          ],
+          "size": [
+            0.7999999999999998,
+            1.0,
+            0.7000000000000002
+          ],
+          "color": "#dfffff"
+        }
+      ]
+    },
+    {
+      "name": "boot_r_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            0.0,
+            -3.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            7.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            -6.0,
+            1.0,
+            -3.5
+          ],
+          "size": [
+            4.0,
+            3.0,
+            5.5
+          ],
+          "color": "#20262b"
+        }
+      ]
+    },
+    {
+      "name": "winged_greave_r",
+      "parent": "boot_r_anchor",
+      "pivot": [
+        -4.25,
+        5.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.25,
+            3.0,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            8.0,
+            3.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -5.75,
+            4.0,
+            -4.775
+          ],
+          "size": [
+            3.0,
+            5.0,
+            1.2500000000000004
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            -6.225,
+            3.0,
+            3.0
+          ],
+          "size": [
+            1.25,
+            5.0,
+            2.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -4.9,
+            4.0,
+            3.5
+          ],
+          "size": [
+            1.0000000000000004,
+            4.0,
+            2.5
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "glide_slit_r",
+      "parent": "winged_greave_r",
+      "pivot": [
+        -3.5,
+        5.0,
+        5.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.5,
+            5.0,
+            4.8
+          ],
+          "size": [
+            0.7999999999999998,
+            1.0,
+            0.7000000000000002
+          ],
+          "color": "#dfffff"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "Air_Dash_Burst": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "glide_slit_l",
+          "color": "#dfffff"
+        },
+        {
+          "t": 0.2,
+          "bone": "glide_slit_l",
+          "color": "#4cf2ff"
+        },
+        {
+          "t": 0.333,
+          "bone": "glide_slit_l",
+          "color": "#dfffff"
+        },
+        {
+          "t": 0.0,
+          "bone": "glide_slit_r",
+          "color": "#dfffff"
+        },
+        {
+          "t": 0.2,
+          "bone": "glide_slit_r",
+          "color": "#4cf2ff"
+        },
+        {
+          "t": 0.333,
+          "bone": "glide_slit_r",
+          "color": "#dfffff"
+        }
+      ],
+      "events": [
+        {
+          "t": 0.2,
+          "type": "fx",
+          "name": "left_heel_glide",
+          "bone": "glide_slit_l",
+          "socket": "vfx_glide_heel_l",
+          "params": {
+            "fx": "glide_burst"
+          }
+        },
+        {
+          "t": 0.2,
+          "type": "fx",
+          "name": "right_heel_glide",
+          "bone": "glide_slit_r",
+          "socket": "vfx_glide_heel_r",
+          "params": {
+            "fx": "glide_burst"
+          }
+        }
+      ],
+      "fps": 30.0
+    }
+  },
+  "sockets": {
+    "vfx_glide_heel_l": {
+      "bone": "glide_slit_l",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "vfx_glide_heel_r": {
+      "bone": "glide_slit_r",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "fx": {
+    "glide_burst": {
+      "kind": "flash",
+      "color": "#dfffff",
+      "count": 12
+    }
+  }
+}

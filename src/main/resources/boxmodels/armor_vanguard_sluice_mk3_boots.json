@@ -1,0 +1,527 @@
+{
+  "name": "armor_vanguard_sluice_mk3_boots",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "feet_anchor",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "wader_l_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            1.0,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            9.0,
+            6.5
+          ],
+          "color": "#344b50"
+        },
+        {
+          "origin": [
+            1.0,
+            9.0,
+            -4.5
+          ],
+          "size": [
+            4.0,
+            3.0,
+            7.5
+          ],
+          "color": "#536b51"
+        },
+        {
+          "origin": [
+            1.0,
+            0.0,
+            -5.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            9.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            1.0,
+            2.0,
+            -5.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            1.0
+          ],
+          "color": "#292f34"
+        },
+        {
+          "origin": [
+            1.0,
+            9.0,
+            2.5
+          ],
+          "size": [
+            4.0,
+            2.0,
+            1.5
+          ],
+          "color": "#89533a"
+        },
+        {
+          "origin": [
+            1.0,
+            2.0,
+            3.5
+          ],
+          "size": [
+            4.0,
+            1.0,
+            1.0
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "piston_ankle_l",
+      "parent": "wader_l_anchor",
+      "pivot": [
+        4.0,
+        3.0,
+        2.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.5,
+            1.0,
+            0.0
+          ],
+          "size": [
+            3.0,
+            6.0,
+            5.0
+          ],
+          "color": "#292f34"
+        },
+        {
+          "origin": [
+            3.0,
+            1.0,
+            0.5
+          ],
+          "size": [
+            0.7000000000000002,
+            6.0,
+            4.0
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            4.5,
+            1.0,
+            0.5
+          ],
+          "size": [
+            0.7000000000000002,
+            6.0,
+            4.0
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            3.0,
+            1.0,
+            4.5
+          ],
+          "size": [
+            2.0,
+            1.0,
+            0.5
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            3.0,
+            6.0,
+            4.5
+          ],
+          "size": [
+            2.0,
+            1.0,
+            0.5
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            3.7,
+            2.5,
+            0.1
+          ],
+          "size": [
+            0.7999999999999998,
+            0.7000000000000002,
+            0.4
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            3.7,
+            5.0,
+            0.1
+          ],
+          "size": [
+            0.7999999999999998,
+            0.7000000000000002,
+            0.4
+          ],
+          "color": "#1ce8ff"
+        }
+      ]
+    },
+    {
+      "name": "wader_r_anchor",
+      "parent": "feet_anchor",
+      "pivot": [
+        -3.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            1.0,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            9.0,
+            6.5
+          ],
+          "color": "#344b50"
+        },
+        {
+          "origin": [
+            -5.0,
+            9.0,
+            -4.5
+          ],
+          "size": [
+            4.0,
+            3.0,
+            7.5
+          ],
+          "color": "#536b51"
+        },
+        {
+          "origin": [
+            -5.0,
+            0.0,
+            -5.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            9.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            -5.0,
+            2.0,
+            -5.0
+          ],
+          "size": [
+            4.0,
+            2.0,
+            1.0
+          ],
+          "color": "#292f34"
+        },
+        {
+          "origin": [
+            -5.0,
+            9.0,
+            2.5
+          ],
+          "size": [
+            4.0,
+            2.0,
+            1.5
+          ],
+          "color": "#89533a"
+        },
+        {
+          "origin": [
+            -5.0,
+            2.0,
+            3.5
+          ],
+          "size": [
+            4.0,
+            1.0,
+            1.0
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "piston_ankle_r",
+      "parent": "wader_r_anchor",
+      "pivot": [
+        -4.0,
+        3.0,
+        2.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.5,
+            1.0,
+            0.0
+          ],
+          "size": [
+            3.0,
+            6.0,
+            5.0
+          ],
+          "color": "#292f34"
+        },
+        {
+          "origin": [
+            -3.7,
+            1.0,
+            0.5
+          ],
+          "size": [
+            0.7000000000000002,
+            6.0,
+            4.0
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            -5.2,
+            1.0,
+            0.5
+          ],
+          "size": [
+            0.7000000000000002,
+            6.0,
+            4.0
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            -5.0,
+            1.0,
+            4.5
+          ],
+          "size": [
+            2.0,
+            1.0,
+            0.5
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            -5.0,
+            6.0,
+            4.5
+          ],
+          "size": [
+            2.0,
+            1.0,
+            0.5
+          ],
+          "color": "#555b5d"
+        },
+        {
+          "origin": [
+            -4.5,
+            2.5,
+            0.1
+          ],
+          "size": [
+            0.7999999999999998,
+            0.7000000000000002,
+            0.4
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            -4.5,
+            5.0,
+            0.1
+          ],
+          "size": [
+            0.7999999999999998,
+            0.7000000000000002,
+            0.4
+          ],
+          "color": "#1ce8ff"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "Land_Compress": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "piston_ankle_l",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.2,
+          "bone": "piston_ankle_l",
+          "pos": [
+            0.0,
+            2.0,
+            0.0
+          ],
+          "ease": "out"
+        },
+        {
+          "t": 0.4,
+          "bone": "piston_ankle_l",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ease": "in"
+        },
+        {
+          "t": 0.0,
+          "bone": "piston_ankle_r",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.2,
+          "bone": "piston_ankle_r",
+          "pos": [
+            0.0,
+            2.0,
+            0.0
+          ],
+          "ease": "out"
+        },
+        {
+          "t": 0.4,
+          "bone": "piston_ankle_r",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ease": "in"
+        }
+      ],
+      "events": [
+        {
+          "t": 0.2,
+          "type": "fx",
+          "name": "left_piston_splash",
+          "bone": "piston_ankle_l",
+          "socket": "vfx_piston_splash_l",
+          "params": {
+            "fx": "piston_splash"
+          }
+        },
+        {
+          "t": 0.2,
+          "type": "fx",
+          "name": "right_piston_splash",
+          "bone": "piston_ankle_r",
+          "socket": "vfx_piston_splash_r",
+          "params": {
+            "fx": "piston_splash"
+          }
+        }
+      ],
+      "fps": 30.0
+    }
+  },
+  "sockets": {
+    "foot_step_l": {
+      "bone": "wader_l_anchor",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "foot_step_r": {
+      "bone": "wader_r_anchor",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "vfx_piston_splash_l": {
+      "bone": "piston_ankle_l",
+      "offset": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "vfx_piston_splash_r": {
+      "bone": "piston_ankle_r",
+      "offset": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    }
+  },
+  "fx": {
+    "piston_splash": {
+      "kind": "burst",
+      "color": "#4cf2ff",
+      "count": 8
+    }
+  }
+}

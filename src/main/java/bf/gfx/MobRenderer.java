@@ -97,6 +97,16 @@ public final class MobRenderer {
             } else if (m instanceof bf.entity.KilnWarden kw) {
                 owner.renderBoxmodelEntity(world, "kiln_warden", rx, ry, rz,
                         (float) Math.toDegrees(-ryaw), kw.pose(1f / 60f), kw.emisMult(), bf.entity.KilnWarden.RENDER_SCALE);
+            } else if (m instanceof bf.entity.BoxmodelMob bm) {
+                // G5.2 FIX (the "frozen custom models" defect): a GENERIC rigged-entity
+                // branch - the apex anchor bosses (valkor_iron_colossus, ophir,
+                // solis_zero) and the BrambleSentinel previously had NO render
+                // branch at all. Every BoxmodelMob now renders with its live bone
+                // pose every frame, scaled by renderScale x worldScale.
+                String key = bm.modelKey();
+                float scale = bm.renderScale() * bm.worldScale();
+                owner.renderBoxmodelEntity(world, key, rx, ry, rz,
+                        (float) Math.toDegrees(-ryaw), bm.pose(1f / 60f), bm.emisMult(), scale);
             }
         }
         owner.endEntityMesh();
@@ -225,10 +235,12 @@ public final class MobRenderer {
             // before the shadow pass and drawn by the scene pass through the
             // chunk shader (full PBR + CSM + GTAO + dynamic lights).
             case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
-                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN -> { }
+                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN,
+                    // G5.2: the apex anchor bosses + the BrambleSentinel ride the
+                    // entity accumulation path (posed boxmodels, not cube limbs)
+                    VALKOR_IRON_COLOSSUS, OPHIR_LEVIATHAN, SOLIS_ZERO, BRAMBLE_SENTINEL -> { }
         }
     }
-
     private void drawHusk(Mob m, float flash, float s, float alpha) {
         float swing = (float) Math.sin(m.walkAnim) * 0.55f;
         float[] skin = {0.38f, 0.50f, 0.34f};

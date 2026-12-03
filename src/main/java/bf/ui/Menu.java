@@ -592,7 +592,10 @@ public final class Menu {
 
     /** Builds the rows for the live tab - values read fresh each render/click. */
     private List<Entry> settingsEntries() {
-        Renderer.Rtx r = renderer.rtx;
+        // G5.1: renderer may be null in headless tests - the row set still builds
+        // (against a default Rtx) so the actual widget lambdas stay clickable+
+        // testable without a GPU. The live game always passes the real renderer.
+        Renderer.Rtx r = renderer != null ? renderer.rtx : new Renderer.Rtx();
         List<Entry> out = new ArrayList<>();
         switch (settingsTab) {
             case 0 -> {   // ---- GRAPHICS ----
@@ -601,10 +604,10 @@ public final class Menu {
                 // instead of the RTX" fix - OpenGL cannot hot-swap adapters, so
                 // the preference applies on the next launch).
                 out.add(new Entry(SettingsLayout.Row.info("ACTIVE GPU",
-                        renderer.gpuName + " | " + renderer.glVendor + " | " + renderer.glVersion
-                        + (bf.gfx.GpuPrefs.looksIntegrated(renderer.gpuName)
-                                ? " | [!] INTEGRATED ADAPTER - SWITCH BELOW OR USE THE STRATA LAUNCHER"
-                                : "")),
+                        (renderer != null ? renderer.gpuName + " | " + renderer.glVendor + " | " + renderer.glVersion
+                                + (bf.gfx.GpuPrefs.looksIntegrated(renderer.gpuName)
+                                ? " | [!] INTEGRATED ADAPTER - SWITCH BELOW OR USE THE STRATA LAUNCHER" : "")
+                                : "HEADLESS PANEL (no GPU)")),
                         null, null, null));
                 out.add(new Entry(SettingsLayout.Row.segment("PREFERRED GPU",
                         "Windows hybrid systems: which adapter the game gets on the NEXT launch. High Performance = the discrete RTX/AMD part.",
@@ -657,17 +660,17 @@ public final class Menu {
                 out.add(new Entry(SettingsLayout.Row.slider("FIELD OF VIEW",
                         "Camera FOV in degrees. 55 is narrow/tele, 110 is wide/fisheye.",
                         55, 110, r.fov, (int) r.fov + " DEG"),
-                        null, null, v -> { r.fov = (int) Math.round(Math.max(55f, Math.min(110f, (float) (double) v))); }));
+                        null, null, v -> bf.game.GameSettings.setAndApply("fov", v)));   // G5.1 choke point (live + persist + label)
                 out.add(new Entry(SettingsLayout.Row.slider("EXPOSURE",
                         "HDR exposure before tone mapping. Raise for gloomy depths.",
                         0.30f, 3.00f, r.exposure, String.format("%.2f EV", r.exposure)),
-                        null, null, v -> r.exposure = Math.round(Math.clamp(v, 0.30f, 3.00f) * 100f) / 100f));
+                        null, null, v -> bf.game.GameSettings.setAndApply("exposure", v)));
             }
             case 1 -> {   // ---- AUDIO ----
                 out.add(new Entry(SettingsLayout.Row.slider("MASTER VOLUME",
                         "Bus gain applied to every spatial sound event. 0 mutes the world.",
                         0, 1, audioBus().masterGain, (int) Math.round(audioBus().masterGain * 100) + "%"),
-                        null, null, v -> audioBus().masterGain = Math.clamp((float) v, 0f, 1f)));
+                        null, null, v -> bf.game.GameSettings.setAndApply("masterGain", v)));   // G5.1: persists now
                 out.add(new Entry(SettingsLayout.Row.toggle("AUDIO DEBUG",
                         "Print the ambient audio mix + listener state lines to the console.",
                         audioBus().debug), null, () -> audioBus().debug = !audioBus().debug, null));
@@ -676,39 +679,39 @@ public final class Menu {
                 out.add(new Entry(SettingsLayout.Row.slider("MOUSE SENSITIVITY",
                         "Look speed multiplier. 0.25 is precise, 3.0 is twitch.",
                         0.25f, 3.0f, r.sensMult, String.format("%.2fX", r.sensMult)),
-                        null, null, v -> r.sensMult = Math.round(Math.clamp((float) v, 0.25f, 3.0f) * 100f) / 100f));
+                        null, null, v -> bf.game.GameSettings.setAndApply("sens", v)));   // G5.1: persists now
                 out.add(new Entry(SettingsLayout.Row.toggle("INVERT Y",
                         "Flip the vertical look axis (flight-sim style).", host.invertY()),
-                        null, () -> host.setInvertY(!host.invertY()), null));
+                        null, () -> { host.setInvertY(!host.invertY()); bf.game.GameSettings.setAndApply("invertY", host.invertY()); }, null));
                 out.add(new Entry(SettingsLayout.Row.toggle("STEP ASSIST",
-                        "Climb 1/8-block terrain steps smoothly (the X key toggles this in game).",
+                        "Climb 1/8-block terrain steps smoothly (the O key toggles this in game).",
                         host.stepAssist()),
-                        null, () -> host.setStepAssist(!host.stepAssist()), null));
+                        null, () -> { host.setStepAssist(!host.stepAssist()); bf.game.GameSettings.setAndApply("stepAssist", host.stepAssist()); }, null));
                 out.add(new Entry(SettingsLayout.Row.slider("FIELD OF VIEW",
                         "Camera FOV in degrees (same slider as the GRAPHICS tab).",
                         55, 110, r.fov, (int) r.fov + " DEG"),
-                        null, null, v -> { r.fov = (int) Math.round(Math.max(55f, Math.min(110f, (float) (double) v))); }));
+                        null, null, v -> bf.game.GameSettings.setAndApply("fov", v)));   // G5.1 choke point
                 out.add(new Entry(SettingsLayout.Row.action("REBIND KEYS",
                         "Opens the full rebind page: click a badge, press a new key, ESC cancels."),
                         null, () -> { page = Page.REBIND; rebindScroll = 0; }, null));
             }
             default -> {   // ---- WORLD ----
                 out.add(new Entry(SettingsLayout.Row.segment("GAME MODE",
-                        "Survival: hearts, timed mining, no flight. Creative: fly (F) and instant break.",
+                        "Survival: hearts, timed mining, no flight. Creative: fly (F or double-tap SPACE) and instant break.",
                         new String[]{"SURVIVAL", "CREATIVE"}, host.creativeMode() ? 1 : 0),
-                        i -> host.setGameMode(i == 1), null, null));
+                        i -> { host.setGameMode(i == 1); bf.game.GameSettings.setAndApply("gamemode", i == 1); }, null, null));   // G5.1: same path as /gamemode
                 out.add(new Entry(SettingsLayout.Row.slider("VIEW DISTANCE",
                         "Chunk radius kept generated around the player. Each step costs mesh + VRAM.",
                         2, 16, host.radius(), host.radius() + " CH"),
-                        null, null, v -> host.setRadius((int) Math.round(Math.clamp(v, 2, 16)))));
+                        null, null, v -> bf.game.GameSettings.setAndApply("radius", v)));   // G5.1: live routes to host.setRadius
                 out.add(new Entry(SettingsLayout.Row.segment("TIME OF DAY",
                         "Sun position: drives light angle, color and the night spawns.",
                         new String[]{"DAWN", "NOON", "DUSK", "NIGHT"}, timeIdx),
-                        i -> { timeIdx = i; host.setTime(new double[]{0.0, 0.25, 0.5, 0.75}[i]); }, null, null));
+                        i -> { timeIdx = i; host.setTime(new double[]{0.0, 0.25, 0.5, 0.75}[i]); bf.game.GameSettings.setAndApply("timeOfDay", new double[]{0.0, 0.25, 0.5, 0.75}[i]); }, null, null));
                 out.add(new Entry(SettingsLayout.Row.segment("AUTOSAVE",
                         "How often edited chunks + your position snapshot to the background save thread.",
                         new String[]{"30S", "60S", "120S", "OFF"}, autosaveIdx()),
-                        i -> host.setAutosaveSec(new int[]{30, 60, 120, 0}[i]), null, null));
+                        i -> { host.setAutosaveSec(new int[]{30, 60, 120, 0}[i]); bf.game.GameSettings.setAndApply("autosave", new int[]{30, 60, 120, 0}[i]); }, null, null));
                 out.add(new Entry(SettingsLayout.Row.textApply("WORLD SEED",
                         "Type a seed then APPLY: empty means a random one. APPLY regenerates the world.",
                         seedInput), null, null, null));
@@ -943,13 +946,17 @@ public final class Menu {
 
         // clicks outside the scrolling viewport are ignored (the clip is the law)
         if (my < L.viewportTop() || my > L.viewportBottom()) { seedFocus = false; return; }
-        float cy = (float) my + settingsScroll;   // content-space y
+        // The row layouts live in CONTENT space (0 = top of the scroll content),
+        // while mx/my are SCREEN space. The renderer draws content at
+        // viewportTop() - settingsScroll, so use the SAME origin here - not
+        // my +/- scroll, which made every row test compare my against itself.
+        float oy = L.viewportTop() - settingsScroll;   // screen y of content origin
+        float cy = (float) my - oy;                    // content-space y under the cursor
 
         for (int i = 0; i < lastRowLayouts.size(); i++) {
             SettingsLayout.RowLayout r = lastRowLayouts.get(i);
             Entry e = lastEntries.get(i);
             if (cy < r.top || cy > r.top + r.h) continue;
-            float oy = cy - r.top;   // content->screen origin for the control rects
             switch (SettingsLayout.Kind.valueOf(e.row.kind)) {
                 case SEGMENT -> {
                     for (int k = 0; k < r.segX.length; k++)

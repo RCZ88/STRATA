@@ -33,6 +33,13 @@ public final class ValkorIronColossus extends BoxmodelMob {
     @Override
     public float renderScale() { return RENDER_SCALE; }
 
+    /** G5.2b worldScale: the ~14.0 m anchor-boss proportion (the spec's
+     *  monumental target; authored AABB height is 0.55f x 12.0 = 6.6 m,
+     *  so the multiplier is the ratio). Scales AABB, hitbox, render + HUD gate. */
+    @Override
+    public float worldScale() { return 2.1212f; }
+
+
     @Override
     public float emisMult() { return attackState > 0 ? 3.2f : 1.4f; }
 

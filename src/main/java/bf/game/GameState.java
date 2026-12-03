@@ -97,8 +97,12 @@ public final class GameState {
     // ---- Phase 9: shape-chisel placement state (R rotate / G cycle form) ----
     /** 0 = plain full cube; 1..12 = the authored non-cube form for the NEXT placement. */
     public int heldShapeForm;
+    /** G5.3: armed block height offset in quarter-steps (0..3 = 0.00/0.25/0.50/0.75). */
+    public int heldHeightSteps;
     /** 0..63 orientation bits for the held shape (yaw 0/90/180/270 + flip/vertical). */
     public int heldShapeOrient;
+    /** G5.5c: equipped armor item ids (the worn set feeds Player.armorDefense). */
+    public final java.util.List<Integer> equippedArmor = new java.util.ArrayList<>();
 
     // ---- GROUP 6: FORM LOCKED warning (material-to-shape eligibility) ----
     /** Muted HUD warning text while non-zero ticks remain (set by placement gates). */

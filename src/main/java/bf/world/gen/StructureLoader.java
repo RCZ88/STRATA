@@ -103,6 +103,9 @@ public final class StructureLoader {
 
     private final WorldGen gen;
     private final World world;
+
+    /** G5.5b: the world this loader stamps into (flora reservation checks). */
+    public World world() { return world; }
     private final List<Landmark> landmarks = new ArrayList<>();
     private long stampCount, foundationCells, carvedCells;
 
@@ -347,6 +350,14 @@ public final class StructureLoader {
     // ------------------------------------------------------------------ stamping
 
     private void stampIntersection(Landmark l, Chunk c, int ax, int ay, int az) {
+        // G5.5b: the Stage-5 reservation record - the flora pass refuses
+        // spots inside this box (+6 m margin), so trees never clip into
+        // landmarks, boss pads or doorways.
+        boolean known = false;
+        for (int[] b : world.landmarkBoxes)
+            if (b[0] == ax && b[1] == az) { known = true; break; }
+        if (!known)
+            world.landmarkBoxes.add(new int[]{ax - 6, az - 6, ax + l.w + 6, az + l.d + 6});
         Placement legacy = new Placement();
         legacy.landmark = l; legacy.ax = ax; legacy.ay = ay; legacy.az = az; legacy.medianY = ay - 1;
         stampIntersection(legacy, c);
@@ -656,6 +667,13 @@ public final class StructureLoader {
         stampCell(c, ax + 6, ay + 1, az + 6, Blocks.WATERWHEEL_GENERATOR);
         stampCell(c, ax + 2, ay + 1, az + 6, Blocks.CAPACITOR_BANK);
         stampCell(c, ax + 10, ay + 1, az + 6, Blocks.RELAY_PYLON);
+        // G5.2b: the four BOSS TETHER pylons on the pad corners - the Bramble
+        // Sentinel stays SHIELDED while any of them stands (destroy them to
+        // drop the invulnerability). Matches BrambleSentinel.TETHER_OFFSETS.
+        stampCell(c, ax + 1, ay + 1, az + 1, Blocks.FLOODLIGHT_TOWER);
+        stampCell(c, ax + 11, ay + 1, az + 1, Blocks.FLOODLIGHT_TOWER);
+        stampCell(c, ax + 1, ay + 1, az + 11, Blocks.FLOODLIGHT_TOWER);
+        stampCell(c, ax + 11, ay + 1, az + 11, Blocks.FLOODLIGHT_TOWER);
         // sealed water sources above the wheel (the live head-pressure column)
         for (int x = 5; x <= 7; x++)
             for (int z = 5; z <= 7; z++) {
@@ -668,6 +686,8 @@ public final class StructureLoader {
             }
         registerLoot(ax + 6, ay + 2, az + 8,
                 "HYDRO SUBSTATION: 'HEAD PRESSURE IS PATIENCE. THE VAULT LEARNS IT FASTER THAN WE DID.'");
+        // G5.2b: the S1 anchor-boss arena (the moss_stalker rig, worldScale ~9 m)
+        registerBossArena(c, "bramble_sentinel", ax + 6, ay + 1, az + 6);
     }
 
     // ------------------------------------------------------------------ pre-bake validation

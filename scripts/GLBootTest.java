@@ -635,9 +635,13 @@ public class GLBootTest {
                 w.setBlock(x, lY, z, Blocks.LAVA, false);
                 w.chunkAt(x, z).setFlow(x & 15, lY, z & 15, 8);
             }
-        p.setPosition(9.5, lY + 2.8, 20.5);
-        p.yaw = 0f;                              // look -Z into the lava basin
-        p.pitch = 0.40f;                         // engine pitch: + is down
+        p.setPosition(9.5, lY + 3.2, 22.5);
+        // G5.5 FIX: the basin is at +Z from the camera but yaw 0 looks -Z -
+        // the old gate "passed" off SUNLIT SAND in the background, not the
+        // lava (any regional-surface repaint broke it). Face the basin: yaw PI,
+        // steeper pitch so the pool fills the frame.
+        p.yaw = (float) Math.PI;                  // look +Z INTO the lava basin
+        p.pitch = 0.55f;                         // engine pitch: + is down
         w.dayTime = 0.28;
         for (int f = 0; f < 24; f++)
             r.render(w, p, 0f, w.dayTime, 640, 360, null, 3, 0, false, mr, mobList, null, java.util.List.of(), hand);

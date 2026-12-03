@@ -21,7 +21,9 @@ public class Mob extends Entity {
     public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
             MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN,
             // PART 1 (Design Bridge batch): the Act II-IV apex bosses
-            VALKOR_IRON_COLOSSUS, OPHIR_LEVIATHAN, SOLIS_ZERO }
+            VALKOR_IRON_COLOSSUS, OPHIR_LEVIATHAN, SOLIS_ZERO,
+            // G5.2: the S1 anchor boss (hydro_substation arena, moss_stalker rig)
+            BRAMBLE_SENTINEL }
 
     public final Kind kind;
     public float yaw;
@@ -113,6 +115,8 @@ public class Mob extends Entity {
             case CRITTER_45A1 -> { maxHealth = 6; moveSpeed = 0.10f; damage = 0; xpReward = 2; hostile = false; burnsInDay = false; knockbackResist = 0f; boss = false; maxPoise = 6f; }
             // Stage A (Sprint 2A): the four rigged v5 boxmodel mobs
             case MOSS_STALKER -> { maxHealth = 26; moveSpeed = 0.20f; damage = 4; xpReward = 30; hostile = true; burnsInDay = false; knockbackResist = 0.10f; boss = false; maxPoise = 20f; }
+            // G5.2: the S1 anchor boss - the moss_stalker rig at monumental scale
+            case BRAMBLE_SENTINEL -> { maxHealth = 200; moveSpeed = 0.13f; damage = 6; xpReward = 350; hostile = true; burnsInDay = false; knockbackResist = 0.80f; boss = true; maxPoise = 100f; }
             case GLOOM_LURKER -> { maxHealth = 30; moveSpeed = 0.17f; damage = 5; xpReward = 45; hostile = true; burnsInDay = false; knockbackResist = 0.05f; boss = false; maxPoise = 24f; }
             case SLAG_HOUND -> { maxHealth = 18; moveSpeed = 0.24f; damage = 3; xpReward = 22; hostile = true; burnsInDay = false; knockbackResist = 0.05f; boss = false; maxPoise = 14f; }
             case KILN_WARDEN -> { maxHealth = 160; moveSpeed = 0.085f; damage = 8; xpReward = 280; hostile = true; burnsInDay = false; knockbackResist = 0.85f; boss = true; maxPoise = 90f; }
@@ -165,8 +169,8 @@ public class Mob extends Entity {
         return pyaw + d * a;
     }
 
-    @Override
-    public Aabb aabb() {
+
+    private Aabb aabbBase() {
         return switch (kind) {
             case HUSK ->      new Aabb(x - 0.3,  y, z - 0.3,  x + 0.3,  y + 1.9,  z + 0.3);
             case GRAZER ->    new Aabb(x - 0.45, y, z - 0.45, x + 0.45, y + 1.35, z + 0.45);
@@ -201,7 +205,36 @@ public class Mob extends Entity {
                 double hw = SolisZeroBrokenRelay.RENDER_SCALE * 3.8, hh = SolisZeroBrokenRelay.RENDER_SCALE * 10.0;
                 yield new Aabb(x - hw, y, z - hw, x + hw, y + hh, z + hw);
             }
+            // G5.2: the moss-stalker rig; the worldScale wrapper below scales it
+            case BRAMBLE_SENTINEL -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 0.95, z + 0.55);
         };
+    }
+
+    /** G5.2: the in-world size multiplier for ANCHOR BOSSES (1 = authored
+     *  size). Scales the collision AABB + hitbox + the boss HUD gate
+     *  proportionally so bosses read as monumental structure-scale fights.
+     *  Overridden by the anchor boss classes. */
+    public float worldScale() { return 1f; }
+
+    /** The collision AABB; the authored kind box expanded by worldScale
+     *  (every consumer - physics, bolts, AOEs - sees the boss's true size). */
+    public Aabb aabb() {
+        Aabb b = aabbBase();
+        float ws = worldScale();
+        if (ws == 1f) return b;
+        // expand around the bottom-center anchor so giants stay grounded
+        double cx = (b.x1 + b.x2) / 2, cz = (b.z1 + b.z2) / 2;
+        return new Aabb(cx - (b.x2 - b.x1) / 2 * ws, y, cz - (b.z2 - b.z1) / 2 * ws,
+                cx + (b.x2 - b.x1) / 2 * ws, y + (b.y2 - b.y1) * ws, cz + (b.z2 - b.z1) / 2 * ws);
+    }
+
+    /** G5.2a: last-seen player position (fed by MobManager.update every tick)
+     *  so the render-side animator can drive a clamped head look-at. */
+    public double lookX, lookY, lookZ;
+    public boolean playerSeen;
+
+    public void seePlayer(double px, double py, double pz) {
+        lookX = px; lookY = py; lookZ = pz; playerSeen = true;
     }
 
     public boolean hostile() { return hostile; }

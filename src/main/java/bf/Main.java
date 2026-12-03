@@ -717,6 +717,36 @@ public final class Main {
         renderer.stressVeins = false;
 
         player = new Player(world);
+        // G5.1: bind the settings choke point to the LIVE object graph, then
+        // restore every persisted gameplay setting (fov, exposure, sensitivity,
+        // master volume, invert-Y, step-assist). A loaded SAVE still wins for
+        // game mode / radius / time - loadAndApply skips those by design.
+        bf.game.GameSettings.bind(new bf.game.GameSettings.Live() {
+            @Override public float fov() { return renderer.rtx.fov; }
+            @Override public void fov(float v) { renderer.rtx.fov = Math.round(v); }
+            @Override public float exposure() { return renderer.rtx.exposure; }
+            @Override public void exposure(float v) { renderer.rtx.exposure = v; }
+            @Override public float sensitivity() { return renderer.rtx.sensMult; }
+            @Override public void sensitivity(float v) { renderer.rtx.sensMult = v; }
+            @Override public float masterGain() { return state.audio.masterGain; }
+            @Override public void masterGain(float v) { state.audio.masterGain = v; }
+            @Override public int radius() { return manager.radius(); }
+            @Override public void radius(int v) { manager.setRadius(v); state.toast("Render distance " + v); }
+            @Override public boolean creative() { return player != null && player.isCreative(); }
+            @Override public void creative(boolean v) {
+                Player.Mode m = v ? Player.Mode.CREATIVE : Player.Mode.SURVIVAL;
+                player.setMode(m);   // the EXACT mutation the Settings UI + /gamemode use
+            }
+            @Override public boolean invertY() { return state.invertY; }
+            @Override public void invertY(boolean v) { state.invertY = v; }
+            @Override public boolean stepAssist() { return player.stepAssist; }
+            @Override public void stepAssist(boolean v) { player.stepAssist = v; }
+            @Override public int autosaveSec() { return state.autosaveSec; }
+            @Override public void autosaveSec(int v) { state.autosaveSec = v; }
+            @Override public double timeOfDay() { return world.dayTime; }
+            @Override public void timeOfDay(double v) { world.dayTime = v; }
+        });
+        try { bf.game.GameSettings.loadAndApply(); } catch (Exception e) { System.out.println("[settings] restore skipped: " + e); }
         // G1.5: every armed swing (hand, weapon, tool, placement) plays the whoosh
         player.onSwing = () -> state.audio.play(world, "swing", player.x, player.y + 1.4, player.z, 0.9f);
         // player poise break -> full stun sensory feedback (post.frag radial blur)
@@ -766,7 +796,7 @@ public final class Main {
                 + " items=" + (bf.game.Tools.all().size() + ItemRegistry.get().explicitItems().size())
                 + " recipes=" + Crafting.count()
                 + " | save db: " + (save.available() ? "ready (" + save.savedChunkCount(seed) + " stored chunks)" : "unavailable"));
-        System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_SHIFT sprint (ALT too) | C sneak | X step-assist");
+        System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_SHIFT sprint (SHIFT+W fly-sprint) | C sneak | ALT frees mouse | O step-assist");
         System.out.println("M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console");
         System.out.println("F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls");
         System.out.println("R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands");
@@ -1051,7 +1081,10 @@ public final class Main {
             double ez = player.pz + (player.z - player.pz) * alpha;
             double cp = Math.cos(player.pitch);
             input.hit = Raycast.cast(world, ex, ey, ez, Math.sin(player.yaw) * cp, -Math.sin(player.pitch),
-                    -Math.cos(player.yaw) * cp, 5.0);
+                    -Math.cos(player.yaw) * cp, 6.0);   // G5.3: 6.0 m placement reach (spec)
+            // G5.3: arm the live build ghost (validity-colored placement preview)
+            renderer.armBuildGhost(world, state.heldShapeForm, state.heldShapeOrient, state.heldHeightSteps,
+                    state.inventory.heldId(state.slot), input.hit, !inv.open && input.grabbed);
 
             // Phase 4: visor lens + damage numbers + machines feed the renderer
             renderer.visorLensMode = state.visorMode;
@@ -1267,6 +1300,7 @@ public final class Main {
             case "ophir" -> "OPHIR, THE ABYSSAL LEVIATHAN COILS IN THE VAULT";
             case "solis_zero" -> "SOLIS ZERO SPLITS THE DOME LIGHT";
             case "valkor_iron_colossus" -> "VALKOR, THE IRON COLOSSUS TAKES THE KILN FLOOR";
+            case "bramble_sentinel" -> "THE BRAMBLE SENTINEL RISES FROM THE SPILLWAY";   // G5.2b
             default -> "THE APEX STIRS";
         };
     }

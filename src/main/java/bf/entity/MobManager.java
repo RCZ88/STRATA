@@ -69,7 +69,7 @@ public final class MobManager {
     public static List<String> bossIds() {
         return List.of("husk_king", "valkor", "iron_colossus", "kiln_warden",
                 "valkor_iron_colossus", "valkor_boss", "ophir", "ophir_abyssal_leviathan",
-                "solis_zero", "solis_zero_broken_relay");
+                "solis_zero", "solis_zero_broken_relay", "bramble_sentinel");
     }
 
     /** Resolves a mob id (kind name or alias) to its Kind; null when unknown. */
@@ -99,6 +99,8 @@ public final class MobManager {
             case "valkor_iron_colossus", "valkor_boss", "valkor2" -> { return Mob.Kind.VALKOR_IRON_COLOSSUS; }
             case "ophir", "ophir_abyssal_leviathan" -> { return Mob.Kind.OPHIR_LEVIATHAN; }
             case "solis_zero", "solis_zero_broken_relay" -> { return Mob.Kind.SOLIS_ZERO; }
+            // G5.2b: the S1 anchor boss of the hydro_substation arena
+            case "bramble_sentinel", "spillway_warden" -> { return Mob.Kind.BRAMBLE_SENTINEL; }
             default -> { return null; }
         }
     }
@@ -112,6 +114,7 @@ public final class MobManager {
             case VALKOR_IRON_COLOSSUS -> "valkor_iron_colossus";
             case OPHIR_LEVIATHAN -> "ophir_abyssal_leviathan";
             case SOLIS_ZERO -> "solis_zero_broken_relay";
+            case BRAMBLE_SENTINEL -> "moss_stalker";
             default -> null;
         };
     }
@@ -152,6 +155,8 @@ public final class MobManager {
             case VALKOR_IRON_COLOSSUS -> new ValkorIronColossus(x, y, z, rng);
             case OPHIR_LEVIATHAN -> new OphirAbyssalLeviathan(x, y, z, rng);
             case SOLIS_ZERO -> new SolisZeroBrokenRelay(x, y, z, rng);
+            // G5.2b: the S1 anchor boss (hydro_substation arena)
+            case BRAMBLE_SENTINEL -> new BrambleSentinel(x, y, z, rng);
             default -> null;
         };
         if (m == null) {
@@ -182,6 +187,7 @@ public final class MobManager {
         for (Iterator<Mob> it = mobs.iterator(); it.hasNext(); ) {
             Mob m = it.next();
             m.playerVulnerable = vulnerable;
+            m.seePlayer(player.x, player.y, player.z);   // G5.2a: clamped head look-at feed
             m.mobTick(w, player.x, player.y, player.z, !night);
             // Stage D1 LIGHT LAW: the second threshold - powered light >= 12
             // (or an active tether-stake aura) strips Gloom-shroud armor and
@@ -363,8 +369,30 @@ public final class MobManager {
             double[] spot = findSpot(w, player, 10, 24);
             if (spot != null) {
                 int below = w.getBlock((int) Math.floor(spot[0]), (int) Math.floor(spot[1] - 0.5), (int) Math.floor(spot[2]));
-                if (below == Blocks.GRASS || below == Blocks.SNOW_GRASS || below == Blocks.SAND)
+                if (below == Blocks.GRASS || below == Blocks.SNOW_GRASS || below == Blocks.SAND
+                        // G5.5b: regional wildlife grazes the STRATUM surfaces too
+                        || below == Blocks.MOSS_CONCRETE_DECK || below == Blocks.QUARRY_BASALT_BENCH
+                        || below == Blocks.SPIRE_CERAMIC_SLAB || below == Blocks.ABYSSAL_SEABED_ROCK)
                     mobs.add(new Mob(Mob.Kind.GRAZER, spot[0], spot[1], spot[2], rng));
+            }
+        }
+        // ---- G5.5b: REGIONAL SQUADS - stratum-keyed ambient hostiles ----
+        // S1 spillway (moss stalker packs), S2 foundry (slag hounds), S3 trench
+        // (gloom lurkers), S4 spire (gloom stalkers), S5 rift (feral automatons).
+        if (night || w.gen.getStratumAt((int) player.x, (int) player.z) >= 2) {
+            double[] spot = findSpot(w, player, 12, 26);
+            if (spot != null) {
+                int st = w.gen.getStratumAt((int) spot[0], (int) spot[2]);
+                Mob.Kind k = switch (st) {
+                    case 1 -> Mob.Kind.MOSS_STALKER;
+                    case 2 -> Mob.Kind.SLAG_HOUND;
+                    case 3 -> Mob.Kind.GLOOM_LURKER;
+                    case 4 -> Mob.Kind.GLOOM_STALKER;
+                    default -> Mob.Kind.FERAL_AUTOMATON;
+                };
+                int same = 0;
+                for (Mob m : mobs) if (m.kind == k) same++;
+                if (same < 3) mobs.add(new Mob(k, spot[0], spot[1], spot[2], rng));
             }
         }
         // cinders: near lava at night, or in deep caves any time
@@ -700,6 +728,9 @@ public final class MobManager {
                     OphirAbyssalLeviathan.RENDER_SCALE * 8.5, OphirAbyssalLeviathan.RENDER_SCALE * 5.5};
             case SOLIS_ZERO -> new double[]{SolisZeroBrokenRelay.RENDER_SCALE * 3.8,
                     SolisZeroBrokenRelay.RENDER_SCALE * 10.0, SolisZeroBrokenRelay.RENDER_SCALE * 3.8};
+            // G5.2b: the BrambleSentinel hitbox scales by worldScale (aabb() applies it too)
+            case BRAMBLE_SENTINEL -> new double[]{0.55 * BrambleSentinel.WORLD_SCALE,
+                    0.95 * BrambleSentinel.WORLD_SCALE, 0.55 * BrambleSentinel.WORLD_SCALE};
         };
     }
 

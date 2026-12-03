@@ -145,4 +145,12 @@ public final class EggRegistry {
     static String bossColor(String boss) { return mobColor(boss); }
 
     private EggRegistry() { }
+
+    /** G5.5: an ItemRegistry reload (F6 / late tests) replaces the instance -
+     *  re-arm the runtime registration so the live maps repopulate. */
+    public static synchronized void resetForReload() {
+        registered = false;
+        BY_ITEM.clear();
+        BY_KEY.clear();
+    }
 }

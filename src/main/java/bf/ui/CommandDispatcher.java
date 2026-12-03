@@ -452,16 +452,120 @@ public final class CommandDispatcher {
                     for (bf.game.Tools.Def d : bf.game.Tools.all())
                         console.say(d.key + " - " + d.name + " (speed x" + (int) d.speed + ", atk +" + d.attack + ")");
                 }
-                case "time" -> {
-                    if (a.length < 2) { console.say(String.format("dayTime = %.3f", world.dayTime)); break; }
-                    switch (a[1].toLowerCase()) {
-                        case "dawn" -> world.dayTime = 0.00;
-                        case "noon", "day" -> world.dayTime = 0.25;
-                        case "dusk" -> world.dayTime = 0.50;
-                        case "night" -> world.dayTime = 0.75;
-                        default -> world.dayTime = Math.clamp(Double.parseDouble(a[1]), 0, 0.999);
+                case "canvas" -> {
+                    // G5.5c: the CREATIVE BUILDER CANVAS - a flattened 48x48 m
+                    // sandbox around the player with live stratum palette
+                    // switching + structure-stamp export.
+                    int R = 24;   // half-extent (48 m canvas)
+                    int pcx = (int) Math.floor(player.x), pcy = (int) Math.floor(player.y), pcz = (int) Math.floor(player.z);
+                    String sub = a.length >= 2 ? a[1].toLowerCase() : "";
+                    if (sub.equals("palette")) {
+                        int st = 1;
+                        if (a.length >= 3) {
+                            try { st = Integer.parseInt(a[2].replace("s", "").replace("S", "")); } catch (NumberFormatException e) { st = -1; }
+                        }
+                        if (st < 1 || st > 5) { console.say("/canvas palette <1|2|3|4|5>  (S1 moss, S2 basalt, S3 seabed, S4 ceramic, S5 rift)"); break; }
+                        int cap = switch (st) {
+                            case 1 -> Blocks.MOSS_CONCRETE_DECK;
+                            case 2 -> Blocks.QUARRY_BASALT_BENCH;
+                            case 3 -> Blocks.ABYSSAL_SEABED_ROCK;
+                            case 4 -> Blocks.SPIRE_CERAMIC_SLAB;
+                            default -> Blocks.RIFT_SHEAR_ROCK;
+                        };
+                        int painted = 0;
+                        int deckY = (int) Math.floor(player.y - 0.5);   // the block under the feet
+                        for (int x = pcx - R; x <= pcx + R; x++)
+                            for (int z = pcz - R; z <= pcz + R; z++) {
+                                if (world.getBlock(x, deckY, z) != 0 || world.getBlock(x, deckY - 1, z) != 0) {
+                                    world.setBlock(x, deckY, z, cap, false); painted++;
+                                }
+                            }
+                        console.say("canvas palette -> S" + st + " (" + painted + " deck cells repainted at y=" + deckY + ")");
+                        break;
                     }
-                    console.say(String.format("time -> %.3f", world.dayTime));
+                    if (sub.equals("export")) {
+                        String name = a.length >= 3 ? a[2].replaceAll("[^a-z0-9_-]", "") : "canvas_patch";
+                        int[][] cells = new int[(2 * R + 1) * (2 * R + 1)][3];
+                        int n = 0;
+                        for (int x = pcx - R; x <= pcx + R; x++)
+                            for (int z = pcz - R; z <= pcz + R; z++) {
+                                int id = world.getBlock(x, pcy, z);
+                                if (id > 0) cells[n++] = new int[]{x - pcx + R, 0, z - pcz + R, id};
+                            }
+                        try {
+                            StringBuilder sb = new StringBuilder("{\"format\":\"strata.canvas.v1\",\"origin\":["
+                                    + pcx + "," + pcy + "," + pcz + "],\"half\":" + R + ",\"cells\":[");
+                            for (int i = 0; i < n; i++) {
+                                if (i > 0) sb.append(',');
+                                sb.append('[').append(cells[i][0]).append(',').append(cells[i][1]).append(',')
+                                        .append(cells[i][2]).append(',').append(cells[i][3]).append(']');
+                            }
+                            sb.append("]}");
+                            java.nio.file.Path out = java.nio.file.Path.of("templates", name + ".json");
+                            java.nio.file.Files.createDirectories(out.getParent());
+                            java.nio.file.Files.writeString(out, sb.toString());
+                            console.say("canvas export -> templates/" + name + ".json (" + n + " cells, origin " + pcx + "," + pcy + "," + pcz + ")");
+                        } catch (Exception e) { console.say("export failed: " + e); }
+                        break;
+                    }
+                    // default: FLATTEN the canvas (creative sandbox deck at the
+                    // block under the player's feet, with support columns so the
+                    // deck never floats over a cliff)
+                    int cleared = 0;
+                    int deckY = (int) Math.floor(player.y - 0.5);
+                    for (int x = pcx - R; x <= pcx + R; x++)
+                        for (int z = pcz - R; z <= pcz + R; z++) {
+                            // clear the air above the deck (headroom 10)
+                            for (int y = deckY + 1; y <= Math.min(Chunk.SY - 2, deckY + 10); y++)
+                                if (world.getBlock(x, y, z) != 0) { world.setBlock(x, y, z, 0, false); cleared++; }
+                            // the deck cell + grounded support column down to terrain
+                            world.setBlock(x, deckY, z, Blocks.MOSS_CONCRETE_DECK, false);
+                            for (int y = deckY - 1; y >= 2; y--) {
+                                if (world.getBlock(x, y, z) != 0) break;   // met ground
+                                world.setBlock(x, y, z, Blocks.MOSS_CONCRETE_DECK, false);
+                            }
+                        }
+                    if (!player.isCreative()) { player.setMode(Player.Mode.CREATIVE); bf.game.GameSettings.setAndApply("gamemode", true); }
+                    console.say("canvas -> 49x49 m deck at y=" + deckY + " (" + cleared + " cells cleared) - /canvas palette <1-5>, /canvas export <name>");
+                }
+                case "time" -> {
+                    // G5.1: /time [set] <day|noon|dusk|night|midnight|0..24000> and
+                    // /time add <ticks>. Ticks map 24000 -> a full day cycle (dayTime 0..1).
+                    // Sun angle / sky / fog uniforms recompute every frame from
+                    // world.dayTime (live read in Renderer.render), so the change
+                    // is visible the SAME frame; the ambient skylight sweep is
+                    // queued under lightLock through World.enqueueRelight.
+                    if (a.length < 2) { console.say(String.format("dayTime = %.3f (tick %d)", world.dayTime, (int) Math.round(world.dayTime * 24000))); break; }
+                    java.util.function.Function<String, Double> parseTicksOrName = specIn -> {
+                        switch (specIn.toLowerCase()) {
+                            case "day", "dawn" -> { return Double.valueOf(0.00); }
+                            case "noon" -> { return Double.valueOf(0.25); }
+                            case "dusk" -> { return Double.valueOf(0.50); }
+                            case "night" -> { return Double.valueOf(0.75); }
+                            case "midnight" -> { return Double.valueOf(0.50); }   // midnight = half a cycle from dawn
+                            default -> {
+                                try {
+                                    double ticks = Double.parseDouble(specIn);
+                                    if (ticks >= 0 && ticks <= 24000) return Double.valueOf(ticks / 24000.0);
+                                } catch (NumberFormatException ignored) { }
+                                return null;
+                            }
+                        }
+                    };
+                    String spec = a[1];
+                    boolean add = a.length >= 2 && a[1].equalsIgnoreCase("add");
+                    if (add && a.length >= 3) spec = a[2];
+                    else if (a.length >= 3 && a[1].equalsIgnoreCase("set")) spec = a[2];
+                    else if (a.length >= 3) spec = a[2];   // "/time 1400"-style legacy stays
+                    double v = parseTicksOrName.apply(spec) == null ? Double.NaN : parseTicksOrName.apply(spec);
+                    if (Double.isNaN(v)) { console.say("/time set <day|noon|dusk|night|midnight|0..24000>   /time add <ticks>"); break; }
+                    world.dayTime = add ? ((world.dayTime + v) % 1.0) : v;
+                    // wake the sky-light sweep around the player (synchronized lightLock inside)
+                    int px = (int) Math.floor(player.x), pz = (int) Math.floor(player.z);
+                    for (int dx = -8; dx <= 8; dx += 4)
+                        for (int dz = -8; dz <= 8; dz += 4)
+                            world.enqueueRelight(px + dx, (int) Math.ceil(player.y) + 12, pz + dz);
+                    console.say(String.format("time -> %.3f (tick %d)", world.dayTime, (int) Math.round(world.dayTime * 24000)));
                 }
                 case "seed" -> {
                     if (a.length < 2) { console.say("seed = " + world.seed); break; }
@@ -475,6 +579,26 @@ public final class CommandDispatcher {
                     // ARRIVAL DECK: solid floor below, two air cells at the
                     // body, never liquid - even if that means carving a small
                     // landing pocket. No more teleporting into raw terrain.
+                    // G5.5c: /tp stratum <1|2|3|4> - rides the G4.5 ensureAreaLIT +
+                    // safeArrivalDeck pipeline so every region is reachable
+                    // immediately (no 900-2100 m foot trek).
+                    if (a.length >= 3 && a[1].equalsIgnoreCase("stratum")) {
+                        int want;
+                        try { want = Integer.parseInt(a[2]); } catch (NumberFormatException e) { want = -1; }
+                        if (want < 1 || want > 4) { console.say("/tp stratum <1|2|3|4>"); break; }
+                        // deterministic stratum sample point (the StrataLayout ring bands)
+                        int radius = want == 1 ? 200 : want == 2 ? 1100 : want == 3 ? 1500 : 2200;
+                        int tx = (int) (radius * 0.9), tz = (int) (radius * 0.44);
+                        manager.ensureAreaLIT(tx + 4, tz + 4);
+                        double[] deck = safeArrivalDeck(tx, tz, 90);
+                        player.setPosition(deck[0], deck[1], deck[2]);
+                        player.vx = player.vy = player.vz = 0;
+                        int got = world.gen.getStratumAt(tx, tz);
+                        console.say("tp -> STRATUM " + want + " (sample " + tx + "," + (int) deck[1] + "," + tz
+                                + ", region reads S" + got + (got == want ? "" : " - ring offset, walk outward")
+                                + ", arrival deck safe)");
+                        break;
+                    }
                     if (a.length >= 3 && a[1].equalsIgnoreCase("landmark")) {
                         bf.world.gen.StructureLoader sl = world.gen.landmarks;
                         if (sl == null) { console.say("structure loader not wired"); break; }
@@ -527,9 +651,14 @@ public final class CommandDispatcher {
                         case "creative", "c", "1" -> Player.Mode.CREATIVE;
                         default -> null;
                     };
-                    if (m == null) { console.say("/gamemode survival|creative"); break; }
+                    if (m == null) { console.say("/gamemode survival|creative|s|c|0|1"); break; }
+                    // G5.1: the command runs the EXACT same mutation the Settings
+                    // UI uses (player.setMode) and additionally funnels through
+                    // GameSettings.setAndApply so the mode persists across
+                    // restarts. Live wiring in Main re-asserts the same call.
                     player.setMode(m);
-                    console.say("mode -> " + m);
+                    bf.game.GameSettings.setAndApply("gamemode", m == Player.Mode.CREATIVE);
+                    console.say("mode -> " + m + " [applied+saved]");
                     state.toast(m == Player.Mode.CREATIVE ? "CREATIVE MODE" : "SURVIVAL MODE");
                 }
                 case "give" -> {

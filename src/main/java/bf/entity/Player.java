@@ -78,6 +78,8 @@ public final class Player extends Entity {
     // ---- survival ----
     public static final int MAX_HEALTH = 20;   // half-hearts
     public int health = MAX_HEALTH;
+    /** G5.5c: flat damage reduction from the equipped ARMOR set (ArmorRegistry). */
+    public int armorDefense;
     public int hurtFlash;                      // render flash ticks
     public int air = 200;                      // drowning air, ticks
 
@@ -177,7 +179,7 @@ public final class Player extends Entity {
     private int mx, my, mz;
 
     private static final int COYOTE = 6, JUMP_BUF = 7;
-    private static final double WALK = 0.19, SPRINT = 0.285, SNEAK = 0.07, FLY = 0.55, SWIM = 0.115;
+    private static final double WALK = 0.19, SPRINT = 0.285, SNEAK = 0.07, FLY = 0.55, FLY_SPRINT = 0.90, SWIM = 0.115;
 
     public Player(World world) { this.world = world; }
 
@@ -275,6 +277,8 @@ public final class Player extends Entity {
             }
             amount = Math.max(1, (int) Math.round(amount * 0.7));
         }
+        // G5.5c: the worn armor set shaves a flat slice off every incoming hit
+        if (armorDefense > 0) amount = Math.max(1, amount - armorDefense);
         health -= amount;
         noDamageCd = 10;
         hurtFlash = 14;
@@ -456,7 +460,10 @@ public final class Player extends Entity {
             stamina = Math.max(0, stamina - 0.3f);
             staminaDelay = Math.max(staminaDelay, 25);
         }
-        double speed = flying ? FLY : swimming ? SWIM : sneak ? SNEAK : sprinting ? SPRINT : WALK;
+        // Creative flight has its own sprint tier: Shift + W flies level and
+        // fast instead of only being the descend key.
+        double speed = flying ? (sprinting ? FLY_SPRINT : FLY)
+                : swimming ? SWIM : sneak ? SNEAK : sprinting ? SPRINT : WALK;
         if (staggerTicks > 0 && !flying) speed *= 0.35f;   // staggered: sluggish
 
         // jump buffering + coyote time
@@ -471,7 +478,9 @@ public final class Player extends Entity {
             // G2.4: creative flight DESCENDS on Shift (sprint key) as well as
             // on the sneak key - the muscle-memory MC contract. The directive
             // gate: holding Shift while flying MUST yield vy < 0.
-            double vTarget = jump ? 0.42 : (sneak || sprint) ? -0.42 : 0;
+            // Shift + W = fly sprint (level); Shift with no forward input (or
+            // sneak) still descends, so the old muscle memory keeps working.
+            double vTarget = jump ? 0.42 : (sneak || (sprint && !forward)) ? -0.42 : 0;
             vy += (vTarget - vy) * 0.3;
         } else if (swimming) {
             if (magBoots && seabedNear()) {
