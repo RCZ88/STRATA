@@ -1,225 +1,218 @@
 package bf.ui;
 
-import com.mojang.brigadier.CommandDispatcher;
+import bf.entity.MobManager;
+import bf.game.BlockRegistry;
+import bf.game.EggRegistry;
+import bf.game.RegionSectorState;
+import bf.world.TemplateManager;
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import com.mojang.brigadier.StringReader;
-
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
-import static com.mojang.brigadier.builder.LiteralArgumentBuilder.literal;
-import static com.mojang.brigadier.builder.RequiredArgumentBuilder.argument;
-
-/**
- * PHASE 4.1: the BRIGADIER COMMAND TREE - a true Minecraft-style command
- * console with live context-aware autocomplete.
- *
- * The tree carries the Phase 4 command surface:
- *   /spawn mob <mob_id> [count] [x y z]      /spawn boss <boss_id> [x y z]
- *   /place structure <structure_id> [rot] [x y z]   /place block <block_id> [x y z]
- *   /give egg <mob|boss|structure> <id>       /undo
- *   /boss locate <boss_id>  /boss tp <boss_id>
- *   /gpu info|default|power|performance       /perf overlay <on|off>
- *   /tp <x> <y> <z>                          /tp landmark <landmark_id>
- *
- * Every id argument is a {@link ValidIdArgument}: the PARSE itself rejects
- * unknown ids (the console input turns red the moment an id is wrong) and the
- * live suggestion window lists every legal value. Execution always flows the
- * raw command text through the console's exec hook into the legacy
- * {@link CommandDispatcher} - one implementation owns every behavior and the
- * whole existing catalog (/help, /preset, /template, /stamp, ...) keeps
- * working unchanged.
- */
 final class BrigadierCommands {
+   static final Object SOURCE = new Object();
 
-    /** The single source object (Brigadier wants one; the execution context
-     *  lives in the legacy dispatcher the console routes into). */
-    static final Object SOURCE = new Object();
+   private BrigadierCommands() {
+   }
 
-    private BrigadierCommands() { }
+   static com.mojang.brigadier.CommandDispatcher<Object> build() {
+      com.mojang.brigadier.CommandDispatcher var0 = new com.mojang.brigadier.CommandDispatcher();
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("spawn")
+               .then(
+                  LiteralArgumentBuilder.literal("mob")
+                     .then(
+                        arg("mob_id", () -> MobManager.mobIds())
+                           .executes(var0x -> 1)
+                           .then(
+                              ((RequiredArgumentBuilder)RequiredArgumentBuilder.argument("count", IntegerArgumentType.integer(1, 64)).executes(var0x -> 1))
+                                 .then(positionArgs())
+                           )
+                           .then(positionArgs())
+                     )
+               ))
+            .then(LiteralArgumentBuilder.literal("boss").then(arg("boss_id", () -> MobManager.bossIds()).executes(var0x -> 1).then(positionArgs())))
+      );
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("place")
+               .then(
+                  LiteralArgumentBuilder.literal("structure")
+                     .then(
+                        arg("structure_id", BrigadierCommands::structureIds)
+                           .executes(var0x -> 1)
+                           .then(arg("rotation", () -> List.of("0", "90", "180", "270")).executes(var0x -> 1).then(positionArgs()))
+                           .then(positionArgs())
+                     )
+               ))
+            .then(LiteralArgumentBuilder.literal("block").then(arg("block_id", BrigadierCommands::blockIds).executes(var0x -> 1).then(positionArgs())))
+      );
+      var0.register(
+         (LiteralArgumentBuilder)LiteralArgumentBuilder.literal("give")
+            .then(
+               ((LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("egg")
+                        .then(LiteralArgumentBuilder.literal("mob").then(arg("id", () -> MobManager.mobIds()).executes(var0x -> 1))))
+                     .then(LiteralArgumentBuilder.literal("boss").then(arg("id", () -> MobManager.bossIds()).executes(var0x -> 1))))
+                  .then(LiteralArgumentBuilder.literal("structure").then(arg("id", BrigadierCommands::structureIds).executes(var0x -> 1)))
+            )
+      );
+      var0.register((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("undo").executes(var0x -> 1));
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("boss")
+               .then(
+                  ((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("locate").executes(var0x -> 1))
+                     .then(arg("boss_id", () -> MobManager.bossIds()).executes(var0x -> 1))
+               ))
+            .then(LiteralArgumentBuilder.literal("tp").then(arg("boss_id", () -> MobManager.bossIds()).executes(var0x -> 1)))
+      );
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal(
+                           "gpu"
+                        )
+                        .then(LiteralArgumentBuilder.literal("info").executes(var0x -> 1)))
+                     .then(LiteralArgumentBuilder.literal("default").executes(var0x -> 1)))
+                  .then(LiteralArgumentBuilder.literal("power").executes(var0x -> 1)))
+               .then(LiteralArgumentBuilder.literal("performance").executes(var0x -> 1)))
+            .executes(var0x -> 1)
+      );
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("perf")
+               .then(
+                  ((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("overlay").then(LiteralArgumentBuilder.literal("on").executes(var0x -> 1)))
+                     .then(LiteralArgumentBuilder.literal("off").executes(var0x -> 1))
+               ))
+            .executes(var0x -> 1)
+      );
+      var0.register(
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("tp")
+                  .then(
+                     RequiredArgumentBuilder.argument("x", IntegerArgumentType.integer())
+                        .then(
+                           RequiredArgumentBuilder.argument("y", IntegerArgumentType.integer())
+                              .then(RequiredArgumentBuilder.argument("z", IntegerArgumentType.integer()).executes(var0x -> 1))
+                        )
+                  ))
+               .then(LiteralArgumentBuilder.literal("stratum").then(arg("stratum", () -> List.of("1", "2", "3", "4", "5")).executes(var0x -> 1))))
+            .then(LiteralArgumentBuilder.literal("region").then(arg("region_id", BrigadierCommands::regionIds).executes(var0x -> 1)))
+            .then(LiteralArgumentBuilder.literal("landmark").then(arg("landmark_id", BrigadierCommands::landmarkIds).executes(var0x -> 1)))
+      );
+      var0.register((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("regions").executes(var0x -> 1));
+      return var0;
+   }
 
-    /** Builds the command tree with live suggestion providers. */
-    static CommandDispatcher<Object> build() {
-        CommandDispatcher<Object> d = new CommandDispatcher<>();
+   private static ArgumentBuilder<Object, ?> arg(String var0, Supplier<List<String>> var1) {
+      return RequiredArgumentBuilder.argument(var0, ValidIdArgument.of(var1))
+         .suggests((var1x, var2) -> suggest(var2, (List<String>)var1.get()));
+   }
 
-        // ---- /spawn ----
-        d.register(literal("spawn")
-                .then(literal("mob")
-                        .then(arg("mob_id", () -> bf.entity.MobManager.mobIds())
-                                .executes(ctx -> 1)
-                                .then(argument("count", IntegerArgumentType.integer(1, 64))
-                                        .executes(ctx -> 1)
-                                        .then(positionArgs()))
-                                .then(positionArgs())))
-                .then(literal("boss")
-                        .then(arg("boss_id", () -> bf.entity.MobManager.bossIds())
-                                .executes(ctx -> 1)
-                                .then(positionArgs()))));
+   private static ArgumentBuilder<Object, ?> positionArgs() {
+      return RequiredArgumentBuilder.argument("x", IntegerArgumentType.integer())
+         .then(
+            RequiredArgumentBuilder.argument("y", IntegerArgumentType.integer())
+               .then(RequiredArgumentBuilder.argument("z", IntegerArgumentType.integer()).executes(var0 -> 1))
+         );
+   }
 
-        // ---- /place ----
-        d.register(literal("place")
-                .then(literal("structure")
-                        .then(arg("structure_id", BrigadierCommands::structureIds)
-                                .executes(ctx -> 1)
-                                .then(arg("rotation", () -> List.of("0", "90", "180", "270"))
-                                        .executes(ctx -> 1)
-                                        .then(positionArgs()))
-                                .then(positionArgs())))
-                .then(literal("block")
-                        .then(arg("block_id", BrigadierCommands::blockIds)
-                                .executes(ctx -> 1)
-                                .then(positionArgs()))));
+   static List<String> idListFor(String var0) {
+      return switch (var0) {
+         case "mob_id", "id" -> null;
+         case "boss_id" -> MobManager.bossIds();
+         case "structure_id" -> structureIds();
+         case "block_id" -> blockIds();
+         case "landmark_id" -> landmarkIds();
+         case "region_id" -> regionIds();
+         default -> null;
+      };
+   }
 
-        // ---- /give egg ----
-        d.register(literal("give")
-                .then(literal("egg")
-                        .then(literal("mob")
-                                .then(arg("id", () -> bf.entity.MobManager.mobIds())
-                                        .executes(ctx -> 1)))
-                        .then(literal("boss")
-                                .then(arg("id", () -> bf.entity.MobManager.bossIds())
-                                        .executes(ctx -> 1)))
-                        .then(literal("structure")
-                                .then(arg("id", BrigadierCommands::structureIds)
-                                        .executes(ctx -> 1)))));
+   static boolean isKnownId(String var0) {
+      return MobManager.mobIds().contains(var0) || MobManager.bossIds().contains(var0) || structureIds().contains(var0) || blockIds().contains(var0);
+   }
 
-        // ---- /undo ----
-        d.register(literal("undo").executes(ctx -> 1));
+   private static CompletableFuture<Suggestions> suggest(SuggestionsBuilder var0, List<String> var1) {
+      String var2 = var0.getRemaining().toLowerCase();
 
-        // ---- /boss ----
-        d.register(literal("boss")
-                .then(literal("locate")
-                        .executes(ctx -> 1)
-                        .then(arg("boss_id", () -> bf.entity.MobManager.bossIds())
-                                .executes(ctx -> 1)))
-                .then(literal("tp")
-                        .then(arg("boss_id", () -> bf.entity.MobManager.bossIds())
-                                .executes(ctx -> 1))));
+      for (String var4 : var1) {
+         if (var4.toLowerCase().startsWith(var2)) {
+            var0.suggest(var4);
+         }
+      }
 
-        // ---- /gpu ----
-        d.register(literal("gpu")
-                .then(literal("info").executes(ctx -> 1))
-                .then(literal("default").executes(ctx -> 1))
-                .then(literal("power").executes(ctx -> 1))
-                .then(literal("performance").executes(ctx -> 1))
-                .executes(ctx -> 1));
+      return var0.buildFuture();
+   }
 
-        // ---- /perf overlay ----
-        d.register(literal("perf")
-                .then(literal("overlay")
-                        .then(literal("on").executes(ctx -> 1))
-                        .then(literal("off").executes(ctx -> 1)))
-                .executes(ctx -> 1));
+   static List<String> regionIds() {
+      ArrayList var0 = new ArrayList();
 
-        // ---- /tp ----
-        d.register(literal("tp")
-                .then(argument("x", IntegerArgumentType.integer())
-                        .then(argument("y", IntegerArgumentType.integer())
-                                .then(argument("z", IntegerArgumentType.integer())
-                                        .executes(ctx -> 1))))
-                .then(literal("landmark")
-                        .then(arg("landmark_id", BrigadierCommands::landmarkIds)
-                                .executes(ctx -> 1))));
+      try {
+         for (RegionSectorState.Sector var2 : RegionSectorState.load().all()) {
+            var0.add(var2.id.toLowerCase());
+         }
+      } catch (Exception var3) {
+      }
 
-        return d;
-    }
+      return var0;
+   }
 
-    /** Builds an id argument WITH its suggestion provider (the one-stop path). */
-    private static ArgumentBuilder<Object, ?> arg(String name, java.util.function.Supplier<List<String>> ids) {
-        return argument(name, ValidIdArgument.of(ids))
-                .suggests((ctx, b) -> suggest(b, ids.get()));
-    }
+   static List<String> structureIds() {
+      ArrayList var0 = new ArrayList<>(EggRegistry.structureEggIds());
 
-    /** x y z positional arguments (defaults = the player position). */
-    private static ArgumentBuilder<Object, ?> positionArgs() {
-        return argument("x", IntegerArgumentType.integer())
-                .then(argument("y", IntegerArgumentType.integer())
-                        .then(argument("z", IntegerArgumentType.integer())
-                                .executes(ctx -> 1)));
-    }
+      try {
+         for (TemplateManager.Template var2 : TemplateManager.get().all()) {
+            var0.add(var2.key);
+         }
+      } catch (Exception var3) {
+      }
 
-    // ---------------------------------------------------------------- the validated id argument
+      return var0;
+   }
 
-    /**
-     * A word argument carrying its live id list: suggestions list every legal
-     * value; the Console cross-references the PARSED values against the list
-     * for its red/green feedback (an unknown id turns the input red the moment
-     * it is complete, without breaking partial-word completion).
-     */
-    static final class ValidIdArgument implements ArgumentType<String> {
-        final java.util.function.Supplier<List<String>> ids;
+   static List<String> blockIds() {
+      ArrayList var0 = new ArrayList();
 
-        private ValidIdArgument(java.util.function.Supplier<List<String>> ids) { this.ids = ids; }
+      for (BlockRegistry.Def var2 : BlockRegistry.get().all()) {
+         var0.add(var2.key);
+      }
 
-        static ValidIdArgument of(java.util.function.Supplier<List<String>> ids) {
-            return new ValidIdArgument(ids);
-        }
+      return var0;
+   }
 
-        @Override
-        public String parse(StringReader reader) {
-            return reader.readUnquotedString();
-        }
+   static List<String> landmarkIds() {
+      return Arrays.asList(EggRegistry.LANDMARK_KEYS);
+   }
 
-        @Override
-        public Collection<String> getExamples() { return Collections.emptyList(); }
+   static final class ValidIdArgument implements ArgumentType<String> {
+      final Supplier<List<String>> ids;
 
-        /** The legal values (live). */
-        List<String> values() { return ids.get(); }
-    }
+      private ValidIdArgument(Supplier<List<String>> var1) {
+         this.ids = var1;
+      }
 
-    /** The id list an argument name expects (for the console's red/green check). */
-    static List<String> idListFor(String argName) {
-        return switch (argName) {
-            case "mob_id", "id" -> null;   // ambiguous without the parent literal; checked by value union below
-            case "boss_id" -> bf.entity.MobManager.bossIds();
-            case "structure_id" -> structureIds();
-            case "block_id" -> blockIds();
-            case "landmark_id" -> landmarkIds();
-            default -> null;
-        };
-    }
+      static ValidIdArgument of(Supplier<List<String>> var0) {
+         return new ValidIdArgument(var0);
+      }
 
-    /** Every legal id across all id arguments (value-union check). */
-    static boolean isKnownId(String value) {
-        return bf.entity.MobManager.mobIds().contains(value)
-                || bf.entity.MobManager.bossIds().contains(value)
-                || structureIds().contains(value)
-                || blockIds().contains(value);
-    }
+      public String parse(StringReader var1) {
+         return var1.readUnquotedString();
+      }
 
-    /** Suggests a plain list of ids ( Brigadier wants a future - completed
-     *  immediately; the lists are tiny and already in memory). */
-    private static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(
-            com.mojang.brigadier.suggestion.SuggestionsBuilder b, List<String> ids) {
-        String remaining = b.getRemaining().toLowerCase();
-        for (String id : ids)
-            if (id.toLowerCase().startsWith(remaining)) b.suggest(id);
-        return b.buildFuture();
-    }
+      public Collection<String> getExamples() {
+         return Collections.emptyList();
+      }
 
-    static List<String> structureIds() {
-        List<String> out = new ArrayList<>(bf.game.EggRegistry.structureEggIds());
-        try {
-            for (var t : bf.world.TemplateManager.get().all())
-                out.add(t.key);
-        } catch (Exception ignored) { }
-        return out;
-    }
-
-    static List<String> blockIds() {
-        List<String> out = new ArrayList<>();
-        for (var d : bf.game.BlockRegistry.get().all())
-            out.add(d.key);
-        return out;
-    }
-
-    static List<String> landmarkIds() {
-        return java.util.Arrays.asList(bf.game.EggRegistry.LANDMARK_KEYS);
-    }
+      List<String> values() {
+         return this.ids.get();
+      }
+   }
 }

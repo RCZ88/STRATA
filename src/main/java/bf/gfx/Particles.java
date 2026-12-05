@@ -1,161 +1,211 @@
 package bf.gfx;
 
-import bf.game.Blocks;
+import bf.game.Tools;
 import bf.world.World;
-import org.lwjgl.opengl.GL45C;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL45C;
 
-import static org.lwjgl.opengl.GL45C.*;
-
-/** Point-sprite particles: mining bursts, dust, splash. Colors from atlas. */
 public final class Particles {
-    private static final int MAX = 2048;
-    private static final int FLOATS = 8; // x,y,z, r,g,b, size, life01
+   private static final int MAX = 2048;
+   private static final int FLOATS = 8;
+   private final List<P> live = new ArrayList<>();
+   private final Atlas atlas;
+   private int vao;
+   private int vbo;
+   private final ByteBuffer buf = ByteBuffer.allocateDirect(65536).order(ByteOrder.nativeOrder());
+   private int count;
 
-    private static final class P {
-        double x, y, z, vx, vy, vz;
-        float r, g, b, size;
-        double life, maxLife;
-    }
+   public Particles(Atlas var1) {
+      this.atlas = var1;
+   }
 
-    private final List<P> live = new ArrayList<>();
-    private final Atlas atlas;
-    private int vao, vbo;
-    private final ByteBuffer buf = ByteBuffer.allocateDirect(MAX * FLOATS * 4).order(ByteOrder.nativeOrder());
-    private int count;
+   public void init() {
+      this.vao = GL45C.glGenVertexArrays();
+      this.vbo = GL45C.glGenBuffers();
+      GL45C.glBindVertexArray(this.vao);
+      GL45C.glBindBuffer(34962, this.vbo);
+      GL45C.glBufferData(34962, 65536L, 35040);
+      GL45C.glEnableVertexAttribArray(0);
+      GL45C.glVertexAttribPointer(0, 3, 5126, false, 32, 0L);
+      GL45C.glEnableVertexAttribArray(1);
+      GL45C.glVertexAttribPointer(1, 3, 5126, false, 32, 12L);
+      GL45C.glEnableVertexAttribArray(2);
+      GL45C.glVertexAttribPointer(2, 1, 5126, false, 32, 24L);
+      GL45C.glBindBuffer(34962, 0);
+      GL45C.glBindVertexArray(0);
+   }
 
-    public Particles(Atlas atlas) { this.atlas = atlas; }
+   private float[] tileColor(int var1) {
+      int var2;
+      if (Tools.isTool(var1)) {
+         Tools.Def var3 = Tools.def(var1);
+         var2 = var3 != null ? var3.layer : -1;
+      } else {
+         var2 = Atlas.sideLayer(var1);
+      }
 
-    public void init() {
-        vao = glGenVertexArrays();
-        vbo = glGenBuffers();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, MAX * FLOATS * 4, GL_STREAM_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0);
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 3, GL_FLOAT, false, 32, 12);
-        glEnableVertexAttribArray(2);
-        glVertexAttribPointer(2, 1, GL_FLOAT, false, 32, 24);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
+      if (var2 < 0) {
+         return new float[]{0.6F, 0.6F, 0.6F};
+      } else {
+         int var4 = this.atlas.avgColor(var2);
+         return new float[]{(float)(var4 >> 16 & 0xFF) / 255.0F, (float)(var4 >> 8 & 0xFF) / 255.0F, (float)(var4 & 0xFF) / 255.0F};
+      }
+   }
 
-    private float[] tileColor(int id) {
-        int layer;
-        if (bf.game.Tools.isTool(id)) {
-            // tools live outside the block registry: use their own atlas sprite
-            bf.game.Tools.Def td = bf.game.Tools.def(id);
-            layer = td != null ? td.layer : -1;
-        } else {
-            layer = Atlas.sideLayer(id);
-        }
-        if (layer < 0) return new float[]{0.6f, 0.6f, 0.6f};
-        int c = atlas.avgColor(layer);
-        return new float[]{((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f};
-    }
+   public void burst(World var1, int var2, int var3, int var4, int var5, int var6) {
+      float[] var7 = this.tileColor(var5);
 
-    public void burst(World w, int x, int y, int z, int id, int n) {
-        float[] c = tileColor(id);
-        for (int i = 0; i < n && live.size() < MAX; i++) {
-            P p = new P();
-            p.x = x + 0.15 + Math.random() * 0.7;
-            p.y = y + 0.15 + Math.random() * 0.7;
-            p.z = z + 0.15 + Math.random() * 0.7;
-            p.vx = (Math.random() - 0.5) * 0.14;
-            p.vy = 0.06 + Math.random() * 0.12;
-            p.vz = (Math.random() - 0.5) * 0.14;
-            float v = 0.85f + (float) Math.random() * 0.3f;
-            p.r = c[0] * v; p.g = c[1] * v; p.b = c[2] * v;
-            p.size = 2.2f + (float) Math.random() * 2.4f;
-            p.maxLife = 0.7 + Math.random() * 0.5;
-            p.life = p.maxLife;
-            live.add(p);
-        }
-    }
+      for (int var8 = 0; var8 < var6 && this.live.size() < 2048; var8++) {
+         P var9 = new P();
+         var9.x = (double)var2 + 0.15 + Math.random() * 0.7;
+         var9.y = (double)var3 + 0.15 + Math.random() * 0.7;
+         var9.z = (double)var4 + 0.15 + Math.random() * 0.7;
+         var9.vx = (Math.random() - 0.5) * 0.14;
+         var9.vy = 0.06 + Math.random() * 0.12;
+         var9.vz = (Math.random() - 0.5) * 0.14;
+         float var10 = 0.85F + (float)Math.random() * 0.3F;
+         var9.r = var7[0] * var10;
+         var9.g = var7[1] * var10;
+         var9.b = var7[2] * var10;
+         var9.size = 2.2F + (float)Math.random() * 2.4F;
+         var9.maxLife = 0.7 + Math.random() * 0.5;
+         var9.life = var9.maxLife;
+         this.live.add(var9);
+      }
+   }
 
-    public void dust(World w, double x, double y, double z, int groundId) {
-        float[] c = tileColor(groundId > 0 ? groundId : Blocks.DIRT);
-        for (int i = 0; i < 2 && live.size() < MAX; i++) {
-            P p = new P();
-            p.x = x + (Math.random() - 0.5) * 0.7;
-            p.y = y + 0.03;
-            p.z = z + (Math.random() - 0.5) * 0.7;
-            p.vx = (Math.random() - 0.5) * 0.02;
-            p.vy = 0.02 + Math.random() * 0.03;
-            p.vz = (Math.random() - 0.5) * 0.02;
-            p.r = c[0]; p.g = c[1]; p.b = c[2];
-            p.size = 1.6f + (float) Math.random() * 1.4f;
-            p.maxLife = 0.45 + Math.random() * 0.25;
-            p.life = p.maxLife;
-            live.add(p);
-        }
-    }
+   public void dust(World var1, double var2, double var4, double var6, int var8) {
+      float[] var9 = this.tileColor(var8 > 0 ? var8 : 2);
 
-    public void splash(World w, double x, double y, double z, int n) {
-        for (int i = 0; i < n && live.size() < MAX; i++) {
-            P p = new P();
-            p.x = x + (Math.random() - 0.5) * 0.8;
-            p.y = y + 0.05;
-            p.z = z + (Math.random() - 0.5) * 0.8;
-            p.vx = (Math.random() - 0.5) * 0.08;
-            p.vy = 0.10 + Math.random() * 0.14;
-            p.vz = (Math.random() - 0.5) * 0.08;
-            p.r = 0.45f; p.g = 0.62f; p.b = 0.85f;
-            p.size = 1.6f + (float) Math.random() * 1.2f;
-            p.maxLife = 0.5 + Math.random() * 0.3;
-            p.life = p.maxLife;
-            live.add(p);
-        }
-    }
+      for (int var10 = 0; var10 < 2 && this.live.size() < 2048; var10++) {
+         P var11 = new P();
+         var11.x = var2 + (Math.random() - 0.5) * 0.7;
+         var11.y = var4 + 0.03;
+         var11.z = var6 + (Math.random() - 0.5) * 0.7;
+         var11.vx = (Math.random() - 0.5) * 0.02;
+         var11.vy = 0.02 + Math.random() * 0.03;
+         var11.vz = (Math.random() - 0.5) * 0.02;
+         var11.r = var9[0];
+         var11.g = var9[1];
+         var11.b = var9[2];
+         var11.size = 1.6F + (float)Math.random() * 1.4F;
+         var11.maxLife = 0.45 + Math.random() * 0.25;
+         var11.life = var11.maxLife;
+         this.live.add(var11);
+      }
+   }
 
-    public void update(World w, float dt) {
-        for (int i = live.size() - 1; i >= 0; i--) {
-            P p = live.get(i);
-            p.life -= dt;
-            if (p.life <= 0) { live.remove(i); continue; }
-            p.vy -= 0.35 * dt;
-            double nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, nz = p.z + p.vz * dt;
-            if (w.isSolidAt((int) Math.floor(nx), (int) Math.floor(p.y), (int) Math.floor(p.z))) { p.vx = 0; nx = p.x; }
-            if (w.isSolidAt((int) Math.floor(p.x), (int) Math.floor(ny), (int) Math.floor(p.z))) { p.vy = 0; p.vx *= 0.6; p.vz *= 0.6; ny = p.y; }
-            if (w.isSolidAt((int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(nz))) { p.vz = 0; nz = p.z; }
-            p.x = nx; p.y = ny; p.z = nz;
-        }
-    }
+   public void splash(World var1, double var2, double var4, double var6, int var8) {
+      for (int var9 = 0; var9 < var8 && this.live.size() < 2048; var9++) {
+         P var10 = new P();
+         var10.x = var2 + (Math.random() - 0.5) * 0.8;
+         var10.y = var4 + 0.05;
+         var10.z = var6 + (Math.random() - 0.5) * 0.8;
+         var10.vx = (Math.random() - 0.5) * 0.08;
+         var10.vy = 0.1 + Math.random() * 0.14;
+         var10.vz = (Math.random() - 0.5) * 0.08;
+         var10.r = 0.45F;
+         var10.g = 0.62F;
+         var10.b = 0.85F;
+         var10.size = 1.6F + (float)Math.random() * 1.2F;
+         var10.maxLife = 0.5 + Math.random() * 0.3;
+         var10.life = var10.maxLife;
+         this.live.add(var10);
+      }
+   }
 
-    public void render(org.joml.Matrix4f vp, float width, float height, double camX, double camY, double camZ) {
-        count = Math.min(live.size(), MAX);
-        if (count == 0) return;
-        buf.clear();
-        for (int i = 0; i < count; i++) {
-            P p = live.get(i);
-            buf.putFloat((float) p.x).putFloat((float) p.y).putFloat((float) p.z);
-            buf.putFloat(p.r).putFloat(p.g).putFloat(p.b);
-            buf.putFloat(p.size).putFloat((float) (p.life / p.maxLife));
-        }
-        buf.flip();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, buf);
-        glDepthMask(false);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDrawArrays(GL_POINTS, 0, count);
-        glDisable(GL_BLEND);
-        glDepthMask(true);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
+   public void update(World var1, float var2) {
+      for (int var3 = this.live.size() - 1; var3 >= 0; var3--) {
+         P var4 = this.live.get(var3);
+         var4.life -= (double)var2;
+         if (var4.life <= 0.0) {
+            this.live.remove(var3);
+         } else {
+            var4.vy -= 0.35 * (double)var2;
+            double var5 = var4.x + var4.vx * (double)var2;
+            double var7 = var4.y + var4.vy * (double)var2;
+            double var9 = var4.z + var4.vz * (double)var2;
+            if (var1.isSolidAt((int)Math.floor(var5), (int)Math.floor(var4.y), (int)Math.floor(var4.z))) {
+               var4.vx = 0.0;
+               var5 = var4.x;
+            }
 
-    public int live() { return live.size(); }
+            if (var1.isSolidAt((int)Math.floor(var4.x), (int)Math.floor(var7), (int)Math.floor(var4.z))) {
+               var4.vy = 0.0;
+               var4.vx *= 0.6;
+               var4.vz *= 0.6;
+               var7 = var4.y;
+            }
 
-    public void shutdown() {
-        if (vbo != 0) GL45C.glDeleteBuffers(vbo);
-        if (vao != 0) GL45C.glDeleteVertexArrays(vao);
-    }
+            if (var1.isSolidAt((int)Math.floor(var4.x), (int)Math.floor(var4.y), (int)Math.floor(var9))) {
+               var4.vz = 0.0;
+               var9 = var4.z;
+            }
+
+            var4.x = var5;
+            var4.y = var7;
+            var4.z = var9;
+         }
+      }
+   }
+
+   public void render(Matrix4f var1, float var2, float var3, double var4, double var6, double var8) {
+      this.count = Math.min(this.live.size(), 2048);
+      if (this.count != 0) {
+         this.buf.clear();
+
+         for (int var10 = 0; var10 < this.count; var10++) {
+            P var11 = this.live.get(var10);
+            this.buf.putFloat((float)var11.x).putFloat((float)var11.y).putFloat((float)var11.z);
+            this.buf.putFloat(var11.r).putFloat(var11.g).putFloat(var11.b);
+            this.buf.putFloat(var11.size).putFloat((float)(var11.life / var11.maxLife));
+         }
+
+         this.buf.flip();
+         GL45C.glBindVertexArray(this.vao);
+         GL45C.glBindBuffer(34962, this.vbo);
+         GL45C.glBufferSubData(34962, 0L, this.buf);
+         GL45C.glDepthMask(false);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         GL45C.glDrawArrays(0, 0, this.count);
+         GL45C.glDisable(3042);
+         GL45C.glDepthMask(true);
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+   }
+
+   public int live() {
+      return this.live.size();
+   }
+
+   public void shutdown() {
+      if (this.vbo != 0) {
+         GL45C.glDeleteBuffers(this.vbo);
+      }
+
+      if (this.vao != 0) {
+         GL45C.glDeleteVertexArrays(this.vao);
+      }
+   }
+
+   private static final class P {
+      double x;
+      double y;
+      double z;
+      double vx;
+      double vy;
+      double vz;
+      float r;
+      float g;
+      float b;
+      float size;
+      double life;
+      double maxLife;
+   }
 }

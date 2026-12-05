@@ -1,3152 +1,3805 @@
 package bf.gfx;
 
-import bf.game.Blocks;
+import bf.entity.FallingBlockEntity;
+import bf.entity.GloomLurker;
+import bf.entity.GloomStalker;
+import bf.entity.ItemEntity;
 import bf.entity.Mob;
 import bf.entity.Player;
+import bf.entity.Valkor;
+import bf.game.BlockRegistry;
+import bf.game.Blocks;
+import bf.game.CombatFx;
 import bf.phys.Raycast;
 import bf.world.Chunk;
+import bf.world.ElectricalSystem;
+import bf.world.Mesher;
+import bf.world.ShapeMesher;
+import bf.world.ShapeStitcher;
+import bf.world.TemplateManager;
 import bf.world.World;
-import bf.world.WorldGen;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.lwjgl.opengl.GL;
-
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import javax.imageio.ImageIO;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL45C;
+import org.lwjgl.opengl.GLCapabilities;
 
-import static org.lwjgl.opengl.GL45C.*;
-
-/**
- * STRATA Phase 1A pipeline (locked pass order):
- *  (1) Opaque Depth + World-Normal Pre-Pass (render res: terrain + mobs)
- *  (2) rt.comp RT compute (half res: current-frame depth/normals, prevVP
- *      motion-vector reprojection, 3x3 history variance clamp)
- *  (3) rt_denoise.comp (half res: 2-iteration edge-aware A-Trous filter)
- *  (4) Scene shading (render res: sky -> terrain/cutout/mobs with depthFunc
- *      GL_EQUAL -> translucent, dynamic crack overlay, particles, selection
- *      outline -> copy FBO -> water)
- *  (5) Bloom -> FSR1 EASU upscale (when render scale < 100%) -> ACES post
- *      -> FSR1 RCAS sharpening
- *  (6) Native-resolution UI pass (HUD/inventory/menu draw on the default FBO
- *      after render() returns - zero upscaling blur on the UI).
- *
- * The RT pass now unprojects CURRENT-frame geometry: the old pipeline executed
- * rt.comp BEFORE the scene pass and fed it the previous frame's depth with the
- * current inverse view-projection, which smeared shadows/GI one frame behind
- * the camera. Prepass + prevVp reprojection + history validation remove that.
- */
 public final class Renderer {
-    public final Atlas atlas = new Atlas();
-    public final Particles particles;
-    public final ShaderUniformManager ubo = new ShaderUniformManager();
-    public int debugChannel = 0;
-    public boolean cullEnabled = true;
-    public boolean softwareGL = false;   // llvmpipe/softpipe: degrade RT pipeline
-    /** Phase 3A: structural stress visor (0 = normal, 2 = stress heatmap). */
-    public int visorLensMode = 0;
-    /** Phase 9: POM parallax toggle (Settings presets + /pom). */
-    public boolean pom = true;
-    /** G1.2 (playtest lockdown): draw the structural stress hairline veins +
-     *  strain darkening? OPT-IN with the structural hazard system - Main sets
-     *  this false when autoCollapse is off so stamped buildings never wear
-     *  the dark "corruption" veins that read as black seepage. */
-    public boolean stressVeins = true;
+   public final Atlas atlas = new Atlas();
+   public final Particles particles;
+   public final ShaderUniformManager ubo = new ShaderUniformManager();
+   public int debugChannel = 0;
+   public boolean cullEnabled = true;
+   public boolean softwareGL = false;
+   public int visorLensMode = 0;
+   public boolean pom = true;
+   public boolean stressVeins = true;
+   public double gpuTerrainMs;
+   public double gpuWaterMs;
+   public double gpuPostMs;
+   public double gpuTotalMs;
+   public int drawCalls;
+   public int dynamicDraws;
+   public int vramUsedMb = -1;
+   public int vramTotalMb = -1;
+   public String gpuName = "";
+   public String glVendor = "";
+   public String glVersion = "";
+   private final List<Mesh> visibleList = new ArrayList<>(256);
+   private boolean anyVisibleGlass;
+   private boolean anyVisibleLiquid;
+   private static final Comparator<Mesh> FAR_FIRST = Comparator.<Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
+   public int toneMode = 0;
+   public final DesignBridge designBridge = new DesignBridge();
+   public List<int[]> machines;
+   private final Map<Long, List<int[]>> kitByChunk = new HashMap<>();
+   private final Map<Long, MachineAnim> machineAnims = new HashMap<>();
+   private FloatBuffer machineMeshBuf;
+   private FloatBuffer entityMeshBuf;
+   public List<int[]> ghostList = List.of();
+   public List<FallingBlockEntity> fallingBlocks = List.of();
+   public final Rtx rtx = new Rtx();
+   private Shader chunkShader;
+   private Shader waterShader;
+   private Shader skyShader;
+   private Shader postShader;
+   private Shader brightShader;
+   private Shader blurShader;
+   private Shader hudShader;
+   private Shader particleShader;
+   private Shader lineShader;
+   private Shader rtShader;
+   private Shader denoiseShader;
+   private Shader prepassShader;
+   private Shader boxPrepassShader;
+   private Shader easuShader;
+   private Shader rcasShader;
+   private Shader shadowProg;
+   private Shader gtaoProg;
+   private Shader gtaoBlurProg;
+   private Shader taaProg;
+   private Shader histProg;
+   private Shader adaptProg;
+   private final Map<Long, Mesh> meshes = new HashMap<>();
+   private int fsVao;
+   private int sceneFbo;
+   private int sceneColor;
+   private int sceneDepth;
+   private int gbufferFbo;
+   private int sceneNormal;
+   private int prevDepthFbo;
+   private int prevDepthTex;
+   private int copyFbo;
+   private int copyColor;
+   private int copyDepth;
+   private int rtFboA;
+   private int rtTexA;
+   private int rtFboB;
+   private int rtTexB;
+   private int denoiseTexA;
+   private int denoiseTexB;
+   private int bloomFboA;
+   private int bloomTexA;
+   private int bloomFboB;
+   private int bloomTexB;
+   private int upFbo;
+   private int upColor;
+   private int sharpFbo;
+   private int sharpColor;
+   private int postVao;
+   private int fboW;
+   private int fboH;
+   private int sceneW;
+   private int sceneH;
+   private int rtW;
+   private int rtH;
+   private int bloomW;
+   private int bloomH;
+   private int gtaoW;
+   private int gtaoH;
+   private boolean useRtA = false;
+   public final DynamicLights dynamicLights = new DynamicLights();
+   private final TimeOfDayPresets.Sample todSample = new TimeOfDayPresets.Sample();
+   private final Vector3f groundBounce = new Vector3f(0.24F, 0.21F, 0.17F);
+   private final CascadeShadowSystem csm = new CascadeShadowSystem();
+   private static final int CSM_CASCADES = 3;
+   private int shadowFbo;
+   private int shadowTexArray;
+   private int shadowSize;
+   private final Matrix4f[] csmMatrices = new Matrix4f[]{new Matrix4f(), new Matrix4f(), new Matrix4f()};
+   private final float[] csmTexelWorld = new float[3];
+   private int aoRawTex;
+   private int aoTempTex;
+   private int aoBlurTex;
+   private final int[] taaFbo = new int[2];
+   private final int[] taaColor = new int[2];
+   private int taaIndex = 0;
+   private int taaDepthFbo;
+   private int taaDepthTex;
+   private boolean taaHistoryValid = false;
+   private long frameIndex = 0L;
+   private final Matrix4f prevUnjitteredVP = new Matrix4f();
+   private final Matrix4f curUnjitteredVP = new Matrix4f();
+   private final Matrix4f jitterProj = new Matrix4f();
+   private final Matrix4f invProjJitter = new Matrix4f();
+   private int histSSBO;
+   private int expoSSBO;
+   private int exposureTex;
+   public float eyeExposure = 1.0F;
+   private int machineVao;
+   private int machineVbo;
+   private int machineVerts;
+   private int entityVao;
+   private int entityVbo;
+   private int entityVerts;
+   private FloatBuffer machineAccumBuf;
+   private final int[] crackVao = new int[16];
+   private final int[] crackIbo = new int[16];
+   private int crackIndexCount = 0;
+   private int colTex;
+   private final ByteBuffer colData = ByteBuffer.allocateDirect(16777216).order(ByteOrder.nativeOrder());
+   private static final int REGION_XZ = 128;
+   private static final int REGION_Y = 256;
+   private int voxTex;
+   private int litTex;
+   private int regionMinX = 0;
+   private int regionMinZ = 0;
+   private final ByteBuffer voxData = ByteBuffer.allocateDirect(4194304).order(ByteOrder.nativeOrder());
+   private final ByteBuffer litData = ByteBuffer.allocateDirect(8388608).order(ByteOrder.nativeOrder());
+   private long lastRegionCenter = Long.MIN_VALUE;
+   private long frame = 0L;
+   public double lastCamX = 0.0;
+   public double lastCamY = 0.0;
+   public double lastCamZ = 0.0;
+   private float timeOfDay = 0.25F;
+   private final Vector3f sunDir = new Vector3f(0.4F, 0.8F, 0.2F);
+   private final Vector3f sunColor = new Vector3f(1.0F, 0.95F, 0.85F);
+   private final Vector3f skyAmbient = new Vector3f(0.42F, 0.55F, 0.75F);
+   private final Vector3f fogColor = new Vector3f(0.62F, 0.74F, 0.88F);
+   private final Vector3f warmLight = new Vector3f(1.0F, 0.62F, 0.3F);
+   public int lastTriCount;
+   private int drawChunkCount;
+   private final Matrix4f proj = new Matrix4f();
+   private final Matrix4f view = new Matrix4f();
+   private final Matrix4f vp = new Matrix4f();
+   private final Matrix4f particleVp = new Matrix4f();
+   private final Matrix4f handVp = new Matrix4f();
+   private boolean handVpActive;
+   private final Matrix4f invVp = new Matrix4f();
+   private final Matrix4f prevVp = new Matrix4f();
+   private final float[][] frustum = new float[6][4];
+   private static final int GL_GPU_MEMORY_INFO_DEDICATED_VRAM_NVX = 36935;
+   private static final int GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VRAM_NVX = 36937;
+   private static final int GL_TEXTURE_FREE_MEMORY_ATI = 16320;
+   private int[] gpuQueries;
+   private int gpuQueryRing;
+   private final boolean[] gpuQStarted = new boolean[12];
+   private final IntBuffer gpuQReady = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+   private final IntBuffer gpuQValue = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+   private final Map<Integer, Integer> vboByVao = new HashMap<>();
+   private final Set<Long> regionDirty = new HashSet<>();
+   private final Set<Long> regionAll = new HashSet<>();
+   private final ArrayDeque<Long> rebuildBacklog = new ArrayDeque<>();
+   public float gloom;
+   @Deprecated
+   private float exposureCurve = 1.0F;
+   public final float[] shockwaveOriginTime = new float[4];
+   private long profT0;
+   private long profSky;
+   private long profTerrain;
+   private long profWater;
+   private long profPost;
+   private long profFrameMark;
+   private static final boolean GLPROBE = Boolean.getBoolean("strata.glprobe");
+   private static final boolean TRACE = Boolean.getBoolean("strata.trace");
+   private int blackTex = 0;
+   private float lastRtCamX = Float.NaN;
+   private float lastRtCamY;
+   private float lastRtCamZ;
+   private double lastTaaX = Double.NaN;
+   private double lastTaaY;
+   private double lastTaaZ;
+   private float curFogDensity = 2.6E-5F;
+   private int lastRtFrame = -100;
+   private float lastRtYaw = Float.NaN;
+   private float lastRtPitch;
+   private boolean regionTouched;
+   public int diagMeshed;
+   public int diagNonEmpty;
+   public int diagVisible;
+   private int dynVao;
+   private int dynVbo;
+   public int ghostForm;
+   public int ghostOrient;
+   public int ghostHeightSteps;
+   public int ghostHeldId;
+   public Raycast.Hit ghostHit;
+   public boolean ghostUiActive;
+   public World ghostWorld;
+   private static final float FRAME_DT = 0.016666668F;
+   private int whiteTex = 0;
+   public int bossArrowSegs;
+   private int selVao;
+   private int selVbo;
 
-    /** Phase 9 telemetry: GPU pass times (GL_TIME_ELAPSED ring, last-but-one). */
-    public double gpuTerrainMs, gpuWaterMs, gpuPostMs, gpuTotalMs;
-    /** Phase 9 telemetry: draw-call counter (reset per frame). */
-    public int drawCalls;
-    /** G2.3: dynamic-mesh draw calls (first-person hand, dropped items,
-     *  falling blocks) - the GLBootTest asserts non-zero hand draws. */
-    public int dynamicDraws;
-    /** Phase 9 telemetry: VRAM via GL_NVX_gpu_memory_info / GL_ATI_meminfo, or -1. */
-    public int vramUsedMb = -1, vramTotalMb = -1;
-    public String gpuName = "";
-    /** PART 1: GL vendor + version strings for the perf log header. */
-    public String glVendor = "", glVersion = "";
+   private static long animKey(int var0, int var1, int var2) {
+      return (long)(var0 & 4194303) << 42 | (long)(var1 & 0xFF) << 34 | (long)(var2 & 4194303) & 4294967295L;
+   }
 
-    // ---- Phase 9: zero-allocation frame paths ----
-    /** Reused visible-mesh list (cleared + refilled every frame). */
-    private final List<Mesh> visibleList = new ArrayList<>(256);
-    /** True when at least one frustum-visible chunk carries glass / liquid
-     *  geometry this frame (gates the two copyFbo blits). */
-    private boolean anyVisibleGlass, anyVisibleLiquid;
-    /** Far-to-near comparator reused across frames (no lambda allocation). */
-    private static final java.util.Comparator<Mesh> FAR_FIRST = java.util.Comparator.comparingDouble(
-            (Mesh m) -> m.sortDist).reversed();
-    /** Phase 4: 0 = PBR Neutral (hue-preserving), 1 = ACES. */
-    public int toneMode = 0;
-    /** Phase 4: DesignBridge boxmodels (machines) + live machine cell list. */
-    public final DesignBridge designBridge = new DesignBridge();
-    public List<int[]> machines;
-    /** Phase 6: ruin transition kit renderType-3 cells (rubble skirt family),
-     *  collected per chunk at mesh upload time - refreshed on every remesh. */
-    private final Map<Long, List<int[]>> kitByChunk = new HashMap<>();
-    /** Phase 6: per-machine keyframe playback state (packed cell key). */
-    private final Map<Long, MachineAnim> machineAnims = new HashMap<>();
-    /** Phase 6: per-machine clip playback (clip time + reusable pose map). */
-    private static final class MachineAnim {
-        float clipTime;
-        final Map<String, float[]> pose = new HashMap<>();
-    }
-    /** Phase 6: pooled 13-float dynamic mesh buffers (zero per-frame allocation). */
-    private FloatBuffer machineMeshBuf, entityMeshBuf;
+   public int kitCellCount() {
+      int var1 = 0;
 
-    /** Packs a world cell key for the machine anim cache. */
-    private static long animKey(int x, int y, int z) {
-        return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0xFF) << 34) | (long) (z & 0x3FFFFF) & 0xFFFFFFFFL;
-    }
+      for (List var3 : this.kitByChunk.values()) {
+         var1 += var3.size();
+      }
 
-    /** Phase 6 boot-gate telemetry: transition kit cells currently collected. */
-    public int kitCellCount() {
-        int n = 0;
-        for (List<int[]> l : kitByChunk.values()) n += l.size();
-        return n;
-    }
-    /** Phase 3A: reconstruction ghosts to draw this frame (world {x,y,z,blockId}). */
-    public List<int[]> ghostList = List.of();
-    /** Phase 3A: falling structural blocks to render this frame. */
-    public List<bf.entity.FallingBlockEntity> fallingBlocks = List.of();
+      return var1;
+   }
 
-    /** RTX settings - driven by the in-game settings menu + console. */
-    public static final class Rtx {
-        public boolean shadows = true;   // Phase 7: 3-cascade CSM shadow maps
-        public int gi = 0;               // 0 off, 1 low (1 ray), 2 high (2 rays) - voxel RT GI (optional)
-        public boolean ssr = true;
-        public boolean bloom = true;
-        public boolean fog = true;
-        public boolean vignette = true;
-        public boolean denoise = true;   // A-Trous spatial denoiser on the RT output
-        public boolean sharpen = true;   // linear-HDR contrast-adaptive sharpening
-        public boolean taa = true;       // Phase 7: temporal anti-aliasing
-        public boolean eyeAdapt = true; // Phase 7: GPU luminance-histogram eye adaptation
-        public boolean gtao = true;      // Phase 7: ground-truth ambient occlusion
-        public float exposure = 1.0f;
-        public int fov = 85;
-        public float sensMult = 1.0f;
-        public int renderScale = 100;    // internal render scale: 50 / 67 / 77 / 100 %
-        public boolean darkOut = false;  // accessibility: blind flash = dark dimming instead of white
-    }
-    public final Rtx rtx = new Rtx();
+   public int dynamicLightsCount() {
+      return this.dynamicLights.count;
+   }
 
-    // programs
-    private Shader chunkShader, waterShader, skyShader, postShader, brightShader, blurShader,
-            hudShader, particleShader, lineShader, rtShader, denoiseShader,
-            prepassShader, boxPrepassShader, easuShader, rcasShader,
-            shadowProg, gtaoProg, gtaoBlurProg, taaProg, histProg, adaptProg;
+   private static float halton(int var0, int var1) {
+      float var2 = 1.0F;
+      float var3 = 0.0F;
 
-    // chunk GPU meshes
-    private static final class Mesh {
-        int vaoO, vboO, iboO, countO;
-        int vaoC, vboC, iboC, countC;
-        int vaoT, vboT, iboT, countT;
-        int vaoL, vboL, iboL, countL;
-        float minY = 0, maxY = 255;
-        float minX, maxX, minZ, maxZ;
-        /** Phase 9: cached distance² to the camera (water sort key, no lambda). */
-        double sortDist;
-    }
-    private final Map<Long, Mesh> meshes = new HashMap<>();
+      while (var0 > 0) {
+         var2 /= (float)var1;
+         var3 += var2 * (float)(var0 % var1);
+         var0 /= var1;
+      }
 
-    // fullscreen quad
-    private int fsVao;
-    // scene FBO
-    private int sceneFbo, sceneColor, sceneDepth;
-    // g-buffer: world normals + shared scene depth (prepass -> rt.comp -> scene pass)
-    private int gbufferFbo, sceneNormal;
-    // previous-frame depth (RT history validation)
-    private int prevDepthFbo, prevDepthTex;
-    // copies of the opaque scene (water samples these - sampling the live
-    // attachments of the FBO being rendered to is a feedback loop and stalls)
-    private int copyFbo, copyColor, copyDepth;
-    private int rtFboA, rtTexA, rtFboB, rtTexB;      // RT temporal accumulation ping-pong
-    private int denoiseTexA, denoiseTexB;            // A-Trous denoiser ping-pong
-    private int bloomFboA, bloomTexA, bloomFboB, bloomTexB;
-    private int upFbo, upColor;                      // EASU upscale target (native res)
-    private int sharpFbo, sharpColor;                 // Phase 7: linear-HDR RCAS target (native res)
-    private int postVao;
-    private int fboW, fboH;
-    // resolution the scene pass actually renders at (window * render scale)
-    private int sceneW, sceneH;
-    private int rtW, rtH;
-    private int bloomW, bloomH;
-    private int gtaoW, gtaoH;                        // Phase 7: GTAO resolution
-    private boolean useRtA = false; // rtTexA = newest
+      return var3;
+   }
 
-    // ---- Phase 7: lighting overhaul resources ----
-    /** Socket-anchored dynamic light list (floodlights, braziers, machine glow). */
-    public final DynamicLights dynamicLights = new DynamicLights();
+   public Renderer() {
+      this.particles = new Particles(this.atlas);
+   }
 
-    /** Phase 9: live dynamic-light count for the F3 overlay. */
-    public int dynamicLightsCount() { return dynamicLights.count; }
-    private final TimeOfDayPresets.Sample todSample = new TimeOfDayPresets.Sample();
-    private final Vector3f groundBounce = new Vector3f(0.24f, 0.21f, 0.17f);
-    private final CascadeShadowSystem csm = new CascadeShadowSystem();
-    private static final int CSM_CASCADES = 3;
-    private int shadowFbo, shadowTexArray, shadowSize;
-    private final Matrix4f[] csmMatrices = {new Matrix4f(), new Matrix4f(), new Matrix4f()};
-    private final float[] csmTexelWorld = new float[CSM_CASCADES];
-    // GTAO (half res, quarter on software renderers)
-    private int aoRawTex, aoTempTex, aoBlurTex;
-    // TAA ping-pong + opaque depth snapshot for the resolve
-    private final int[] taaFbo = new int[2];
-    private final int[] taaColor = new int[2];
-    private int taaIndex = 0;
-    private int taaDepthFbo, taaDepthTex;
-    private boolean taaHistoryValid = false;
-    private long frameIndex = 0;
-    private final Matrix4f prevUnjitteredVP = new Matrix4f();
-    private final Matrix4f curUnjitteredVP = new Matrix4f();
-    private final Matrix4f jitterProj = new Matrix4f();
-    private final Matrix4f invProjJitter = new Matrix4f();
-    // GPU eye adaptation: 64-bin histogram SSBO + persistent 1x1 exposure
-    private int histSSBO;
-    private int expoSSBO;
-    private int exposureTex;
-    /** Telemetry mirror of the live eye-adaptation exposure. */
-    public float eyeExposure = 1.0f;
-    // per-frame dynamic meshes built once, drawn 3x (CSM + prepass + scene)
-    private int machineVao, machineVbo, machineVerts;
-    private int entityVao, entityVbo, entityVerts;
-    private FloatBuffer machineAccumBuf;
+   public void init() {
+      this.init(null);
+   }
 
-    private static float halton(int index, int base) {
-        float f = 1f, r = 0f;
-        while (index > 0) {
-            f /= base;
-            r += f * (index % base);
-            index /= base;
-        }
-        return r;
-    }
+   public void init(BootProgress var1) {
+      step(var1, "BLOCK ATLAS BAKE", 24);
+      this.atlas.bake(BlockRegistry.get());
+      this.atlas.upload();
+      this.chunkShader = new Shader("chunk");
+      step(var1, "SHADERS 1/20 - CHUNK", 24);
+      this.waterShader = new Shader("water");
+      step(var1, "SHADERS 2/20 - WATER", 24);
+      this.skyShader = new Shader("sky");
+      step(var1, "SHADERS 3/20 - SKY", 24);
+      this.postShader = new Shader("post");
+      step(var1, "SHADERS 4/20 - POST", 24);
+      this.brightShader = new Shader("bright");
+      step(var1, "SHADERS 5/20 - BRIGHT", 24);
+      this.blurShader = new Shader("blur");
+      step(var1, "SHADERS 6/20 - BLUR", 24);
+      this.hudShader = new Shader("hud");
+      step(var1, "SHADERS 7/20 - HUD", 24);
+      this.particleShader = new Shader("particle");
+      step(var1, "SHADERS 8/20 - PARTICLE", 24);
+      this.lineShader = new Shader("line");
+      step(var1, "SHADERS 9/20 - LINE", 24);
+      this.rtShader = new Shader("rt", 'c');
+      step(var1, "SHADERS 10/20 - RT (COMPUTE)", 24);
+      this.denoiseShader = new Shader("rt_denoise", 'c');
+      step(var1, "SHADERS 11/20 - DENOISE", 24);
+      this.prepassShader = new Shader("prepass");
+      step(var1, "SHADERS 12/20 - PREPASS", 24);
+      this.boxPrepassShader = new Shader("boxprepass");
+      step(var1, "SHADERS 13/20 - BOXPREPASS", 24);
+      this.easuShader = new Shader("easu");
+      step(var1, "SHADERS 14/20 - EASU", 24);
+      this.rcasShader = new Shader("rcas");
+      step(var1, "SHADERS 15/20 - RCAS", 24);
+      this.shadowProg = new Shader("shadow");
+      step(var1, "SHADERS 16/20 - SHADOW", 24);
+      this.gtaoProg = new Shader("gtao", 'c');
+      step(var1, "SHADERS 17/20 - GTAO", 24);
+      this.gtaoBlurProg = new Shader("gtao_blur", 'c');
+      step(var1, "SHADERS 18/20 - GTAO BLUR", 24);
+      this.taaProg = new Shader("taa");
+      step(var1, "SHADERS 19/20 - TAA", 24);
+      this.histProg = new Shader("eye_histogram", 'c');
+      step(var1, "SHADERS 20/20 - HISTOGRAM", 24);
+      this.adaptProg = new Shader("eye_adapt", 'c');
+      step(var1, "EYE ADAPTATION", 24);
+      step(var1, "FULLSCREEN QUAD + REGION TEXTURES", 24);
+      this.fsVao = GL45C.glGenVertexArrays();
+      int var2 = GL45C.glGenBuffers();
+      GL45C.glBindVertexArray(this.fsVao);
+      GL45C.glBindBuffer(34962, var2);
+      FloatBuffer var3 = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      var3.put(new float[]{-1.0F, -1.0F, 3.0F, -1.0F, -1.0F, 3.0F}).flip();
+      GL45C.glBufferData(34962, var3, 35044);
+      GL45C.glEnableVertexAttribArray(0);
+      GL45C.glVertexAttribPointer(0, 2, 5126, false, 8, 0L);
+      GL45C.glBindBuffer(34962, 0);
+      GL45C.glBindVertexArray(0);
+      this.voxTex = GL45C.glGenTextures();
+      GL45C.glBindTexture(32879, this.voxTex);
+      GL45C.glTexImage3D(32879, 0, 33330, 128, 256, 128, 0, 36244, 5121, (ByteBuffer)null);
+      GL45C.glTexParameteri(32879, 10241, 9728);
+      GL45C.glTexParameteri(32879, 10240, 9728);
+      this.litTex = GL45C.glGenTextures();
+      GL45C.glBindTexture(32879, this.litTex);
+      GL45C.glTexImage3D(32879, 0, 33323, 128, 256, 128, 0, 33319, 5121, (ByteBuffer)null);
+      GL45C.glTexParameteri(32879, 10241, 9729);
+      GL45C.glTexParameteri(32879, 10240, 9729);
+      GL45C.glTexParameteri(32879, 10242, 33071);
+      GL45C.glTexParameteri(32879, 10243, 33071);
+      GL45C.glTexParameteri(32879, 32882, 33071);
+      this.colTex = GL45C.glGenTextures();
+      GL45C.glBindTexture(32879, this.colTex);
+      GL45C.glTexImage3D(32879, 0, 32856, 128, 256, 128, 0, 6408, 5121, (ByteBuffer)null);
+      GL45C.glTexParameteri(32879, 10241, 9728);
+      GL45C.glTexParameteri(32879, 10240, 9728);
+      GL45C.glBindTexture(32879, 0);
+      step(var1, "CRACK MESHES + PARTICLES", 24);
+      this.buildCrackMeshes();
+      this.particles.init();
+      step(var1, "PHASE 7 GPU RESOURCES (CSM/GTAO/TAA)", 24);
+      this.initPhase7();
+      step(var1, "GPU TELEMETRY QUERIES", 24);
+      String var4 = GL45C.glGetString(7937);
+      this.gpuName = var4 == null ? "?" : var4;
+      String var5 = GL45C.glGetString(7936);
+      this.glVendor = var5 == null ? "?" : var5;
+      String var6 = GL45C.glGetString(7938);
+      this.glVersion = var6 == null ? "?" : var6;
 
-    // break-progress crack overlay: 10 prebuilt unit cubes, one per crack stage
-    private final int[] crackVao = new int[16];
-    private final int[] crackIbo = new int[16];
-    private int crackIndexCount = 0;
+      try {
+         GLCapabilities var7 = GL.getCapabilities();
+         if (var7.GL_NVX_gpu_memory_info) {
+            IntBuffer var8 = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
+            GL45C.glGetIntegerv(36935, var8);
+            this.vramTotalMb = var8.get(0) >> 20;
+            var8.clear();
+            GL45C.glGetIntegerv(36937, var8);
+            this.vramUsedMb = Math.max(0, this.vramTotalMb - (var8.get(0) >> 20));
+         } else if (var7.GL_ATI_meminfo) {
+            IntBuffer var10 = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
+            GL45C.glGetIntegerv(16320, var10);
+            this.vramUsedMb = -1;
+            this.vramTotalMb = -1;
+         }
+      } catch (Exception var9) {
+      }
 
-    // per-cell average albedo for COLORED one-bounce GI in the RT pass
-    private int colTex;
-    private final ByteBuffer colData = ByteBuffer.allocateDirect(REGION_XZ * REGION_Y * REGION_XZ * 4).order(ByteOrder.nativeOrder());
+      this.gpuQueries = new int[12];
+      GL45C.glGenQueries(this.gpuQueries);
+   }
 
-    // voxel region for RT
-    private static final int REGION_XZ = 128, REGION_Y = 256;
-    private int voxTex, litTex;
-    private int regionMinX = 0, regionMinZ = 0;
-    private final ByteBuffer voxData = ByteBuffer.allocateDirect(REGION_XZ * REGION_Y * REGION_XZ).order(ByteOrder.nativeOrder());
-    private final ByteBuffer litData = ByteBuffer.allocateDirect(REGION_XZ * REGION_Y * REGION_XZ * 2).order(ByteOrder.nativeOrder());
-    private long lastRegionCenter = Long.MIN_VALUE;
-    private long frame = 0;
-    public double lastCamX = 0, lastCamY = 0, lastCamZ = 0;
-    private float timeOfDay = 0.25f;
-    private final Vector3f sunDir = new Vector3f(0.4f, 0.8f, 0.2f);
-    private final Vector3f sunColor = new Vector3f(1.0f, 0.95f, 0.85f);
-    private final Vector3f skyAmbient = new Vector3f(0.42f, 0.55f, 0.75f);
-    private final Vector3f fogColor = new Vector3f(0.62f, 0.74f, 0.88f);
-    private final Vector3f warmLight = new Vector3f(1.0f, 0.62f, 0.30f);
-    public int lastTriCount;
-    private int drawChunkCount;
+   private static void step(BootProgress var0, String var1, int var2) {
+      if (var0 != null) {
+         var0.bootStep(var1, var2);
+      }
+   }
 
-    private final Matrix4f proj = new Matrix4f();
-    private final Matrix4f view = new Matrix4f();
-    private final Matrix4f vp = new Matrix4f();
-    private final Matrix4f particleVp = new Matrix4f();   // Phase 9: reused particle projection
-    /** Phase 9: dedicated 68-degree VIEWMODEL projection (the hand pass); when
-     *  set, drawDynamicChunkMesh uses this instead of the world VP so the
-     *  viewmodel never distorts with the gameplay FOV. */
-    private final Matrix4f handVp = new Matrix4f();
-    private boolean handVpActive;
-    private final Matrix4f invVp = new Matrix4f();
-    private final Matrix4f prevVp = new Matrix4f();
-    private final float[][] frustum = new float[6][4];
-
-    public Renderer() {
-        particles = new Particles(atlas);
-    }
-
-    // ------------------------------------------------------------------ init
-
-    /** PHASE 1.2: boot-progress-aware init - the old no-arg path. */
-    public void init() { init(null); }
-
-    /**
-     * PHASE 1.2: staged init. Every heavy stage reports through
-     * {@code progress} (the BootOverlay draws a live frame per step), so the
-     * window is never a stale "still compiling" plate - the indicator
-     * advances monotonically and is closed by the caller's finish().
-     */
-    public void init(BootProgress progress) {
-        step(progress, "BLOCK ATLAS BAKE", 24);
-        atlas.bake(bf.game.BlockRegistry.get());
-        atlas.upload();
-
-        chunkShader = new Shader("chunk"); step(progress, "SHADERS 1/20 - CHUNK", 24);
-        waterShader = new Shader("water"); step(progress, "SHADERS 2/20 - WATER", 24);
-        skyShader = new Shader("sky"); step(progress, "SHADERS 3/20 - SKY", 24);
-        postShader = new Shader("post"); step(progress, "SHADERS 4/20 - POST", 24);
-        brightShader = new Shader("bright"); step(progress, "SHADERS 5/20 - BRIGHT", 24);
-        blurShader = new Shader("blur"); step(progress, "SHADERS 6/20 - BLUR", 24);
-        hudShader = new Shader("hud"); step(progress, "SHADERS 7/20 - HUD", 24);
-        particleShader = new Shader("particle"); step(progress, "SHADERS 8/20 - PARTICLE", 24);
-        lineShader = new Shader("line"); step(progress, "SHADERS 9/20 - LINE", 24);
-        rtShader = new Shader("rt", 'c'); step(progress, "SHADERS 10/20 - RT (COMPUTE)", 24);
-        denoiseShader = new Shader("rt_denoise", 'c'); step(progress, "SHADERS 11/20 - DENOISE", 24);
-        prepassShader = new Shader("prepass"); step(progress, "SHADERS 12/20 - PREPASS", 24);
-        boxPrepassShader = new Shader("boxprepass"); step(progress, "SHADERS 13/20 - BOXPREPASS", 24);
-        easuShader = new Shader("easu"); step(progress, "SHADERS 14/20 - EASU", 24);
-        rcasShader = new Shader("rcas"); step(progress, "SHADERS 15/20 - RCAS", 24);
-        shadowProg = new Shader("shadow"); step(progress, "SHADERS 16/20 - SHADOW", 24);
-        gtaoProg = new Shader("gtao", 'c'); step(progress, "SHADERS 17/20 - GTAO", 24);
-        gtaoBlurProg = new Shader("gtao_blur", 'c'); step(progress, "SHADERS 18/20 - GTAO BLUR", 24);
-        taaProg = new Shader("taa"); step(progress, "SHADERS 19/20 - TAA", 24);
-        histProg = new Shader("eye_histogram", 'c'); step(progress, "SHADERS 20/20 - HISTOGRAM", 24);
-        adaptProg = new Shader("eye_adapt", 'c'); step(progress, "EYE ADAPTATION", 24);
-
-        step(progress, "FULLSCREEN QUAD + REGION TEXTURES", 24);
-        // fullscreen quad
-        fsVao = glGenVertexArrays();
-        int vbo = glGenBuffers();
-        glBindVertexArray(fsVao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        FloatBuffer fb = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        fb.put(new float[]{-1, -1, 3, -1, -1, 3}).flip();
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 2, GL_FLOAT, false, 8, 0);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-
-        // RT region textures
-        voxTex = glGenTextures();
-        glBindTexture(GL_TEXTURE_3D, voxTex);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_R8UI, REGION_XZ, REGION_Y, REGION_XZ, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        litTex = glGenTextures();
-        glBindTexture(GL_TEXTURE_3D, litTex);
-        // Phase 7 CRITICAL FIX: integer textures (GL_RG8UI) CANNOT be filtered -
-        // GL_LINEAR made the texture incomplete. GL_RG8 normalizes the raw
-        // 0..15 light bytes to [0, 15/255] and trilinear filtering gives the RT
-        // tracer smooth light lookups (shaders scale by 17.0 = 255/15).
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RG8, REGION_XZ, REGION_Y, REGION_XZ, 0, GL_RG, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-        colTex = glGenTextures();
-        glBindTexture(GL_TEXTURE_3D, colTex);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, REGION_XZ, REGION_Y, REGION_XZ, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glBindTexture(GL_TEXTURE_3D, 0);
-
-        step(progress, "CRACK MESHES + PARTICLES", 24);
-        buildCrackMeshes();
-        particles.init();
-        step(progress, "PHASE 7 GPU RESOURCES (CSM/GTAO/TAA)", 24);
-        initPhase7();
-        step(progress, "GPU TELEMETRY QUERIES", 24);
-
-        // ---- Phase 9: performance telemetry ----
-        // GPU name + VRAM via GL_NVX_gpu_memory_info (NVIDIA) / GL_ATI_meminfo
-        // (AMD); gracefully "N/A" when the driver exposes neither (llvmpipe).
-        // NOTE: capabilities flags only - glGetString(GL_EXTENSIONS) raises
-        // GL_INVALID_ENUM in a core-profile context.
-        String glr = glGetString(GL_RENDERER);
-        gpuName = glr == null ? "?" : glr;
-        String glv = glGetString(GL_VENDOR);
-        glVendor = glv == null ? "?" : glv;
-        String glvv = glGetString(GL_VERSION);
-        glVersion = glvv == null ? "?" : glvv;
-        try {
-            org.lwjgl.opengl.GLCapabilities caps = GL.getCapabilities();
-            if (caps.GL_NVX_gpu_memory_info) {
-                IntBuffer nv = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
-                glGetIntegerv(GL_GPU_MEMORY_INFO_DEDICATED_VRAM_NVX, nv);
-                vramTotalMb = nv.get(0) >> 20;
-                nv.clear();
-                glGetIntegerv(GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VRAM_NVX, nv);
-                vramUsedMb = Math.max(0, vramTotalMb - (nv.get(0) >> 20));
-            } else if (caps.GL_ATI_meminfo) {
-                // driver reports free-only VRAM; approximate used from the free pool
-                IntBuffer ati = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asIntBuffer();
-                glGetIntegerv(GL_TEXTURE_FREE_MEMORY_ATI, ati);
-                vramUsedMb = -1; vramTotalMb = -1;   // shown as N/A in the overlay
-            }
-        } catch (Exception ignored) { }
-        // GL_TIME_ELAPSED query ring: 3 double-buffered queries per tracked pass
-        // (terrain / water / post); results are read one frame late (non-blocking).
-        gpuQueries = new int[12];
-        glGenQueries(gpuQueries);
-    }
-
-    /** PHASE 1.2: null-safe boot-progress reporter. */
-    private static void step(BootProgress p, String label, int total) {
-        if (p != null) p.bootStep(label, total);
-    }
-
-    /** Phase 9: GL_GPU_MEMORY_INFO query constants (keep local - LWJGL's GL45C
-     *  core profile does not expose vendor extensions). */
-    private static final int GL_GPU_MEMORY_INFO_DEDICATED_VRAM_NVX = 0x9047;
-    private static final int GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VRAM_NVX = 0x9049;
-    private static final int GL_TEXTURE_FREE_MEMORY_ATI = 0x3FC0;
-    private int[] gpuQueries;
-    private int gpuQueryRing;
-    /** True once a ring slot has been begun+ended at least once (reading a
-     *  never-begun query object raises GL_INVALID_OPERATION on some drivers). */
-    private final boolean[] gpuQStarted = new boolean[12];
-    /** Cached query-result buffers (zero per-frame allocation). */
-    private final IntBuffer gpuQReady = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
-    private final IntBuffer gpuQValue = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
-
-    /** Phase 9: begins the GPU timing of a tracked pass (reads the
-     *  last-but-one ring result first - non-blocking). idx 0=terrain 1=water 2=post. */
-    private void gpuTimeBegin(int idx) {
-        if (gpuQueries == null || gpuQueries.length < 12) return;
-        int slot = idx * 3 + gpuQueryRing;
-        int prev = idx * 3 + (gpuQueryRing + 2) % 3;
-        if (gpuQStarted[prev]) {
+   private void gpuTimeBegin(int var1) {
+      if (this.gpuQueries != null && this.gpuQueries.length >= 12) {
+         int var2 = var1 * 3 + this.gpuQueryRing;
+         int var3 = var1 * 3 + (this.gpuQueryRing + 2) % 3;
+         if (this.gpuQStarted[var3]) {
             try {
-                gpuQReady.clear();
-                glGetQueryObjectiv(gpuQueries[prev], GL_QUERY_RESULT_AVAILABLE, gpuQReady);
-                if (gpuQReady.get(0) != 0) {
-                    gpuQValue.clear();
-                    glGetQueryObjectiv(gpuQueries[prev], GL_QUERY_RESULT, gpuQValue);
-                    double ms = gpuQValue.get(0) / 1e6;
-                    if (idx == 0) gpuTerrainMs = ms;
-                    else if (idx == 1) gpuWaterMs = ms;
-                    else gpuPostMs = ms;
-                }
-            } catch (Exception ignored) { }
-        }
-        gpuQStarted[slot] = true;
-        glBeginQuery(GL_TIME_ELAPSED, gpuQueries[slot]);
-    }
-
-    private void gpuTimeEnd() {
-        glEndQuery(GL_TIME_ELAPSED);
-    }
-
-    /** Rotates the query ring at the end of the frame. */
-    private void gpuRingNext() {
-        gpuQueryRing = (gpuQueryRing + 1) % 3;
-    }
-
-    /** Phase 7 boot resources: CSM shadow atlas, GTAO/TAA/eye-adaptation state.
-     *  Created ONCE (fixed sizes - the shadow atlas never depends on window size). */
-    private void initPhase7() {
-        // ---- CSM: 3-layer depth texture array, hardware compare ----
-        shadowSize = softwareGL ? 1024 : 2048;
-        shadowFbo = glGenFramebuffers();
-        shadowTexArray = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D_ARRAY, shadowTexArray);
-        glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_DEPTH_COMPONENT24, shadowSize, shadowSize, CSM_CASCADES);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        glTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BORDER_COLOR, new float[]{1f, 1f, 1f, 1f});
-        glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
-        // attach layer 0 NOW so the FBO is complete from the very first draw
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadowTexArray, 0, 0);
-        glDrawBuffer(GL_NONE);
-        glReadBuffer(GL_NONE);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-        // ---- eye adaptation: histogram SSBO + exposure mirror SSBO ----
-        expoSSBO = glGenBuffers();
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, expoSSBO);
-        glBufferData(GL_SHADER_STORAGE_BUFFER, (long) 4, GL_DYNAMIC_COPY);
-        ByteBuffer expoZero = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, expoZero);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-        histSSBO = glGenBuffers();
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, histSSBO);
-        glBufferData(GL_SHADER_STORAGE_BUFFER, (long) (64 * 4), GL_DYNAMIC_COPY);
-        // zero-initialize the histogram bins
-        ByteBuffer zero = ByteBuffer.allocateDirect(64 * 4).order(ByteOrder.nativeOrder());
-        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, zero);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-        // exposure starts at 1.0 (R32F: llvmpipe-safe image format)
-        exposureTex = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, exposureTex);
-        ByteBuffer one = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-        one.putFloat(1.0f).flip();
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, 1, 1, 0, GL_RED, GL_FLOAT, one);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-
-    /** Prebuilds one slightly-INFLATED unit cube per crack stage (13-float chunk layout,
-     *  layer = crack atlas tile). Inflation (not offset) keeps every face of the crack
-     *  cube just outside the block surface so all six faces survive the depth test. */
-    private void buildCrackMeshes() {
-        int base = bf.game.BlockRegistry.crackBase();
-        if (base < 0) return;
-        final float INFLATE = 0.002f;
-        // +Y, -Y, -Z, +Z, -X, +X (same convention as the mesher)
-        float[][] FV = {
-                {0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0},
-                {0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1},
-                {1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0},
-                {0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1},
-                {0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0},
-                {1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1}};
-        float[][] UV = {
-                {0, 0, 0, 1, 1, 1, 1, 0},
-                {0, 0, 1, 0, 1, 1, 0, 1},
-                {0, 0, 1, 0, 1, 1, 0, 1},
-                {0, 0, 1, 0, 1, 1, 0, 1},
-                {0, 0, 1, 0, 1, 1, 0, 1},
-                {0, 0, 1, 0, 1, 1, 0, 1}};
-        float[][] FN = {{0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
-        crackIndexCount = 36;
-        for (int stage = 0; stage < bf.game.BlockRegistry.CRACK_STAGES; stage++) {
-            float[] v = new float[13 * 24];
-            int vn = 0;
-            for (int f = 0; f < 6; f++) {
-                for (int k = 0; k < 4; k++) {
-                    float ox = FV[f][k * 3] * (1 + 2 * INFLATE) - INFLATE;
-                    float oy = FV[f][k * 3 + 1] * (1 + 2 * INFLATE) - INFLATE;
-                    float oz = FV[f][k * 3 + 2] * (1 + 2 * INFLATE) - INFLATE;
-                    v[vn++] = ox; v[vn++] = oy; v[vn++] = oz;
-                    v[vn++] = UV[f][k * 2]; v[vn++] = UV[f][k * 2 + 1];
-                    v[vn++] = base + stage;
-                    v[vn++] = FN[f][0]; v[vn++] = FN[f][1]; v[vn++] = FN[f][2];
-                    v[vn++] = 1f; v[vn++] = 0f; v[vn++] = 1f; v[vn++] = 0f;
-                }
+               this.gpuQReady.clear();
+               GL45C.glGetQueryObjectiv(this.gpuQueries[var3], 34919, this.gpuQReady);
+               if (this.gpuQReady.get(0) != 0) {
+                  this.gpuQValue.clear();
+                  GL45C.glGetQueryObjectiv(this.gpuQueries[var3], 34918, this.gpuQValue);
+                  double var4 = (double)this.gpuQValue.get(0) / 1000000.0;
+                  if (var1 == 0) {
+                     this.gpuTerrainMs = var4;
+                  } else if (var1 == 1) {
+                     this.gpuWaterMs = var4;
+                  } else {
+                     this.gpuPostMs = var4;
+                  }
+               }
+            } catch (Exception var6) {
             }
-            int[] idx = new int[36];
-            for (int f = 0; f < 6; f++) {
-                int vi = f * 4;
-                idx[f * 6] = vi; idx[f * 6 + 1] = vi + 1; idx[f * 6 + 2] = vi + 2;
-                idx[f * 6 + 3] = vi; idx[f * 6 + 4] = vi + 2; idx[f * 6 + 5] = vi + 3;
+         }
+
+         this.gpuQStarted[var2] = true;
+         GL45C.glBeginQuery(35007, this.gpuQueries[var2]);
+      }
+   }
+
+   private void gpuTimeEnd() {
+      GL45C.glEndQuery(35007);
+   }
+
+   private void gpuRingNext() {
+      this.gpuQueryRing = (this.gpuQueryRing + 1) % 3;
+   }
+
+   private void initPhase7() {
+      this.shadowSize = this.softwareGL ? 1024 : 2048;
+      this.shadowFbo = GL45C.glGenFramebuffers();
+      this.shadowTexArray = GL45C.glGenTextures();
+      GL45C.glBindTexture(35866, this.shadowTexArray);
+      GL45C.glTexStorage3D(35866, 1, 33190, this.shadowSize, this.shadowSize, 3);
+      GL45C.glTexParameteri(35866, 10241, 9729);
+      GL45C.glTexParameteri(35866, 10240, 9729);
+      GL45C.glTexParameteri(35866, 34892, 34894);
+      GL45C.glTexParameteri(35866, 34893, 515);
+      GL45C.glTexParameteri(35866, 10242, 33069);
+      GL45C.glTexParameteri(35866, 10243, 33069);
+      GL45C.glTexParameterfv(35866, 4100, new float[]{1.0F, 1.0F, 1.0F, 1.0F});
+      GL45C.glBindFramebuffer(36160, this.shadowFbo);
+      GL45C.glFramebufferTextureLayer(36160, 36096, this.shadowTexArray, 0, 0);
+      GL45C.glDrawBuffer(0);
+      GL45C.glReadBuffer(0);
+      GL45C.glBindFramebuffer(36160, 0);
+      this.expoSSBO = GL45C.glGenBuffers();
+      GL45C.glBindBuffer(37074, this.expoSSBO);
+      GL45C.glBufferData(37074, 4L, 35050);
+      ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+      GL45C.glBufferSubData(37074, 0L, var1);
+      GL45C.glBindBuffer(37074, 0);
+      this.histSSBO = GL45C.glGenBuffers();
+      GL45C.glBindBuffer(37074, this.histSSBO);
+      GL45C.glBufferData(37074, 256L, 35050);
+      ByteBuffer var2 = ByteBuffer.allocateDirect(256).order(ByteOrder.nativeOrder());
+      GL45C.glBufferSubData(37074, 0L, var2);
+      GL45C.glBindBuffer(37074, 0);
+      this.exposureTex = GL45C.glGenTextures();
+      GL45C.glBindTexture(3553, this.exposureTex);
+      ByteBuffer var3 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+      var3.putFloat(1.0F).flip();
+      GL45C.glTexImage2D(3553, 0, 33326, 1, 1, 0, 6403, 5126, var3);
+      GL45C.glTexParameteri(3553, 10241, 9728);
+      GL45C.glTexParameteri(3553, 10240, 9728);
+      GL45C.glTexParameteri(3553, 10242, 33071);
+      GL45C.glTexParameteri(3553, 10243, 33071);
+      GL45C.glBindTexture(3553, 0);
+   }
+
+   private void buildCrackMeshes() {
+      int var1 = BlockRegistry.crackBase();
+      if (var1 >= 0) {
+         float[][] var2 = new float[][]{
+            {0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F},
+            {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F},
+            {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F},
+            {0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F},
+            {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 0.0F},
+            {1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F, 1.0F}
+         };
+         float[][] var3 = new float[][]{
+            {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F},
+            {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+            {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+            {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+            {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+            {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F}
+         };
+         float[][] var4 = new float[][]{
+            {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}, {0.0F, 0.0F, 1.0F}, {-1.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}
+         };
+         this.crackIndexCount = 36;
+
+         for (int var5 = 0; var5 < 10; var5++) {
+            float[] var6 = new float[312];
+            int var7 = 0;
+
+            for (int var8 = 0; var8 < 6; var8++) {
+               for (int var9 = 0; var9 < 4; var9++) {
+                  float var10 = var2[var8][var9 * 3] * 1.004F - 0.002F;
+                  float var11 = var2[var8][var9 * 3 + 1] * 1.004F - 0.002F;
+                  float var12 = var2[var8][var9 * 3 + 2] * 1.004F - 0.002F;
+                  var6[var7++] = var10;
+                  var6[var7++] = var11;
+                  var6[var7++] = var12;
+                  var6[var7++] = var3[var8][var9 * 2];
+                  var6[var7++] = var3[var8][var9 * 2 + 1];
+                  var6[var7++] = (float)(var1 + var5);
+                  var6[var7++] = var4[var8][0];
+                  var6[var7++] = var4[var8][1];
+                  var6[var7++] = var4[var8][2];
+                  var6[var7++] = 1.0F;
+                  var6[var7++] = 0.0F;
+                  var6[var7++] = 1.0F;
+                  var6[var7++] = 0.0F;
+               }
             }
-            int vao = glGenVertexArrays();
-            int vbo = glGenBuffers();
-            glBindVertexArray(vao);
-            glBindBuffer(GL_ARRAY_BUFFER, vbo);
-            FloatBuffer fb = ByteBuffer.allocateDirect(vn * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            fb.put(v, 0, vn).flip();
-            glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
+
+            int[] var26 = new int[36];
+
+            for (int var27 = 0; var27 < 6; var27++) {
+               int var29 = var27 * 4;
+               var26[var27 * 6] = var29;
+               var26[var27 * 6 + 1] = var29 + 1;
+               var26[var27 * 6 + 2] = var29 + 2;
+               var26[var27 * 6 + 3] = var29;
+               var26[var27 * 6 + 4] = var29 + 2;
+               var26[var27 * 6 + 5] = var29 + 3;
+            }
+
+            int var28 = GL45C.glGenVertexArrays();
+            int var30 = GL45C.glGenBuffers();
+            GL45C.glBindVertexArray(var28);
+            GL45C.glBindBuffer(34962, var30);
+            FloatBuffer var31 = ByteBuffer.allocateDirect(var7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            var31.put(var6, 0, var7).flip();
+            GL45C.glBufferData(34962, var31, 35044);
             VertexFormat.applyChunkLayout();
-            int ibo = glGenBuffers();
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-            IntBuffer ib = ByteBuffer.allocateDirect(36 * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
-            ib.put(idx).flip();
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, ib, GL_STATIC_DRAW);
-            glBindVertexArray(0);
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-            vboByVao.put(vao, vbo);
-            crackVao[stage] = vao;
-            crackIbo[stage] = ibo;
-        }
-    }
+            int var32 = GL45C.glGenBuffers();
+            GL45C.glBindBuffer(34963, var32);
+            IntBuffer var13 = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder()).asIntBuffer();
+            var13.put(var26).flip();
+            GL45C.glBufferData(34963, var13, 35044);
+            GL45C.glBindVertexArray(0);
+            GL45C.glBindBuffer(34962, 0);
+            GL45C.glBindBuffer(34963, 0);
+            this.vboByVao.put(var28, var30);
+            this.crackVao[var5] = var28;
+            this.crackIbo[var5] = var32;
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ chunk meshes
+   private void collectKitCells(Chunk var1) {
+      ArrayList var2 = null;
+      byte[] var3 = var1.blocks;
+      int var4 = var1.cx * 16;
+      int var5 = var1.cz * 16;
+      int var6 = 0;
 
-    /** PART 1: scans the chunk for renderType-3 cells (the kit family + every
-     *  Design Bridge blockmodel block: coolant_pipe, grid_lamp, mirror_panel,
-     *  mag_rail_plate, ...). Runs only on remesh (piggybacks on the existing
-     *  dirty upload path - zero extra per-frame cost) and replaces the
-     *  previous cached list, so edits refresh it automatically. Cells carry
-     *  the per-cell ORIENTATION bits (yaw quarter) for the rotatable thin
-     *  blocks (mirror_panel_upright). */
-    private void collectKitCells(Chunk c) {
-        List<int[]> cells = null;
-        byte[] blocks = c.blocks;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (int i = 0, n = blocks.length; i < n; i++) {
-            int id = blocks[i] & 0xFF;
-            if (id == 0) continue;
-            // Stage A: the orbital loot pod rides the kit path too (cell-anchored
-            // prop, NOT a grid machine - it renders through appendKit)
-            if ((id < Blocks.RUBBLE_SKIRT || id > Blocks.EMBEDDED_FRAGMENT) && id != Blocks.ORBITAL_LOOT_POD) {
-                // PART 1: the generic renderType-3 rule (every Design Bridge
-                // blockmodel block)
-                bf.game.BlockRegistry.Def def = bf.game.BlockRegistry.get().def(id);
-                if (def == null || def.renderType != 3) continue;
+      for (int var7 = var3.length; var6 < var7; var6++) {
+         int var8 = var3[var6] & 255;
+         if (var8 != 0) {
+            if ((var8 < 126 || var8 > 129) && var8 != 169) {
+               BlockRegistry.Def var9 = BlockRegistry.get().def(var8);
+               if (var9 == null || var9.renderType != 3) {
+                  continue;
+               }
             }
-            int lx = i & 15, lz = (i >> 4) & 15, y = i >> 8;
-            if (cells == null) cells = new ArrayList<>();
-            int orient = (c.getShape(lx, y, lz) >> 6) & 0x3F;   // yaw quarter + flags
-            cells.add(new int[]{bx + lx, y, bz + lz, id, orient});
-        }
-        if (cells == null) kitByChunk.remove(Chunk.key(c.cx, c.cz));
-        else kitByChunk.put(Chunk.key(c.cx, c.cz), cells);
-    }
 
-    /** GPU half of meshing: takes finished CPU buffers (produced on this thread
-     *  or drained from the async pool) and builds/updates the chunk's VAOs. */
-    public void uploadBuffers(long key, Chunk c, bf.world.Mesher.Buf[] b) {
-        Mesh m = meshes.computeIfAbsent(key, k -> new Mesh());
-        deleteMeshParts(m);
-        m.minX = c.cx * 16; m.maxX = m.minX + 16;
-        m.minZ = c.cz * 16; m.maxZ = m.minZ + 16;
-        m.vaoO = makeVao(b[0], VertexFormat.CHUNK_FLOATS, m, 0); m.iboO = makeIbo(b[0]); m.countO = b[0].in;
-        m.vaoC = makeVao(b[1], VertexFormat.CHUNK_FLOATS, m, 1); m.iboC = makeIbo(b[1]); m.countC = b[1].in;
-        m.vaoT = makeVao(b[2], VertexFormat.CHUNK_FLOATS, m, 2); m.iboT = makeIbo(b[2]); m.countT = b[2].in;
-        m.vaoL = makeVao(b[3], VertexFormat.LIQUID_FLOATS, m, 3);  m.iboL = makeIbo(b[3]); m.countL = b[3].in;
-        // bounds for culling
-        float minY = 255, maxY = 0;
-        for (int i = 0; i < b[0].vn; i += VertexFormat.CHUNK_FLOATS) { float y = b[0].v[i + 1]; minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
-        if (b[0].vn == 0) { minY = 0; maxY = 0; }
-        m.minY = minY - 1; m.maxY = maxY + 1;
-        c.triCount = (b[0].in + b[1].in + b[2].in + b[3].in) / 3;
-        c.meshDirty = false;
-        c.stage = Chunk.Stage.MESHED;
-        // (moved from the deleted sync uploadChunk) keep the Phase 6 ruin-kit
-        // cell collection alive on the one surviving upload path
-        collectKitCells(c);
-    }
+            int var13 = var6 & 15;
+            int var10 = var6 >> 4 & 15;
+            int var11 = var6 >> 8;
+            if (var2 == null) {
+               var2 = new ArrayList();
+            }
 
-    private int makeVao(bf.world.Mesher.Buf b, int floats, Mesh m, int which) {
-        if (b.in == 0) { return 0; }
-        int vao = glGenVertexArrays();
-        int vbo = glGenBuffers();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        FloatBuffer fb = ByteBuffer.allocateDirect(b.vn * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        fb.put(b.v, 0, b.vn).flip();
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
-        // attribute layouts live in ONE place now (VertexFormat); the historic
-        // drift bug (attribute 0 declared with size 1 -> invisible world) cannot recur
-        if (floats == VertexFormat.CHUNK_FLOATS) {
+            int var12 = var1.getShape(var13, var11, var10) >> 6 & 63;
+            var2.add(new int[]{var4 + var13, var11, var5 + var10, var8, var12});
+         }
+      }
+
+      if (var2 == null) {
+         this.kitByChunk.remove(Chunk.key(var1.cx, var1.cz));
+      } else {
+         this.kitByChunk.put(Chunk.key(var1.cx, var1.cz), var2);
+      }
+   }
+
+   public void uploadBuffers(long var1, Chunk var3, Mesher.Buf[] var4) {
+      // v5.6.1: build the NEW GL objects first, swap, THEN delete the old ones.
+      // The old order (delete -> create) meant any exception between the two left
+      // the chunk with deleted VAOs and zero counts = permanently invisible chunk
+      // after a block break (reported on real hardware). Now a failure keeps the
+      // previous mesh on screen and the chunk stays queued for retry.
+      Mesh var5 = this.meshes.computeIfAbsent(var1, var0 -> new Mesh());
+      int nVaoO = 0;
+      int nIboO = 0;
+      int nVaoC = 0;
+      int nIboC = 0;
+      int nVaoT = 0;
+      int nIboT = 0;
+      int nVaoL = 0;
+      int nIboL = 0;
+      try {
+         nVaoO = this.makeVao(var4[0], 13, var5, 0);
+         nIboO = this.makeIbo(var4[0]);
+         nVaoC = this.makeVao(var4[1], 13, var5, 1);
+         nIboC = this.makeIbo(var4[1]);
+         nVaoT = this.makeVao(var4[2], 13, var5, 2);
+         nIboT = this.makeIbo(var4[2]);
+         nVaoL = this.makeVao(var4[3], 9, var5, 3);
+         nIboL = this.makeIbo(var4[3]);
+      } catch (Throwable var9) {
+         System.err.println("[render] mesh upload failed for chunk " + var3.cx + "," + var3.cz
+            + " - keeping previous mesh: " + var9);
+         var9.printStackTrace();
+         // release whatever partial objects were created before the failure
+         int[][] var10 = {{nVaoO, nIboO}, {nVaoC, nIboC}, {nVaoT, nIboT}, {nVaoL, nIboL}};
+         for (int[] var12 : var10) {
+            if (var12[0] != 0) {
+               GL45C.glDeleteVertexArrays(var12[0]);
+               Integer var13 = this.vboByVao.remove(var12[0]);
+               if (var13 != null) {
+                  GL45C.glDeleteBuffers(var13);
+               }
+            }
+            if (var12[1] != 0) {
+               GL45C.glDeleteBuffers(var12[1]);
+            }
+         }
+         var3.meshDirty = true; // retry next frame with the previous mesh still on screen
+         return;
+      }
+
+      this.deleteMeshParts(var5);
+      var5.vaoO = nVaoO;
+      var5.iboO = nIboO;
+      var5.countO = var4[0].in;
+      var5.vaoC = nVaoC;
+      var5.iboC = nIboC;
+      var5.countC = var4[1].in;
+      var5.vaoT = nVaoT;
+      var5.iboT = nIboT;
+      var5.countT = var4[2].in;
+      var5.vaoL = nVaoL;
+      var5.iboL = nIboL;
+      var5.countL = var4[3].in;
+      var5.minX = (float)(var3.cx * 16);
+      var5.maxX = var5.minX + 16.0F;
+      var5.minZ = (float)(var3.cz * 16);
+      var5.maxZ = var5.minZ + 16.0F;
+      float var6 = 255.0F;
+      float var7 = 0.0F;
+
+      for (int var8 = 0; var8 < var4[0].vn; var8 += 13) {
+         float var9 = var4[0].v[var8 + 1];
+         var6 = Math.min(var6, var9);
+         var7 = Math.max(var7, var9);
+      }
+
+      if (var4[0].vn == 0) {
+         var6 = 0.0F;
+         var7 = 0.0F;
+      }
+
+      var5.minY = var6 - 1.0F;
+      var5.maxY = var7 + 1.0F;
+      var3.triCount = (var4[0].in + var4[1].in + var4[2].in + var4[3].in) / 3;
+      var3.meshDirty = false;
+      var3.stage = Chunk.Stage.MESHED;
+      this.collectKitCells(var3);
+   }
+
+   private int makeVao(Mesher.Buf var1, int var2, Mesh var3, int var4) {
+      if (var1.in == 0) {
+         return 0;
+      } else {
+         int var5 = GL45C.glGenVertexArrays();
+         int var6 = GL45C.glGenBuffers();
+         GL45C.glBindVertexArray(var5);
+         GL45C.glBindBuffer(34962, var6);
+         FloatBuffer var7 = ByteBuffer.allocateDirect(var1.vn * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         var7.put(var1.v, 0, var1.vn).flip();
+         GL45C.glBufferData(34962, var7, 35044);
+         if (var2 == 13) {
             VertexFormat.applyChunkLayout();
-        } else if (floats == VertexFormat.LIQUID_FLOATS) {
+         } else if (var2 == 9) {
             VertexFormat.applyLiquidLayout();
-        } else {
+         } else {
             VertexFormat.applyPosLightLayout();
-        }
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-        // stash vbo for cleanup
-        vboByVao.put(vao, vbo);
-        return vao;
-    }
+         }
 
-    private final Map<Integer, Integer> vboByVao = new HashMap<>();
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+         this.vboByVao.put(var5, var6);
+         return var5;
+      }
+   }
 
-    private int makeIbo(bf.world.Mesher.Buf b) {
-        if (b.in == 0) return 0;
-        int ibo = glGenBuffers();
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-        IntBuffer ib = ByteBuffer.allocateDirect(b.in * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
-        ib.put(b.i, 0, b.in).flip();
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, ib, GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        return ibo;
-    }
+   private int makeIbo(Mesher.Buf var1) {
+      if (var1.in == 0) {
+         return 0;
+      } else {
+         int var2 = GL45C.glGenBuffers();
+         GL45C.glBindBuffer(34963, var2);
+         IntBuffer var3 = ByteBuffer.allocateDirect(var1.in * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
+         var3.put(var1.i, 0, var1.in).flip();
+         GL45C.glBufferData(34963, var3, 35044);
+         GL45C.glBindBuffer(34963, 0);
+         return var2;
+      }
+   }
 
-    private void deleteMeshParts(Mesh m) {
-        for (int[] parts : new int[][]{{m.vaoO, m.vboO, m.iboO}, {m.vaoC, m.vboC, m.iboC},
-                {m.vaoT, m.vboT, m.iboT}, {m.vaoL, m.vboL, m.iboL}}) {
-            if (parts[0] != 0) {
-                glDeleteVertexArrays(parts[0]);
-                Integer v = vboByVao.remove(parts[0]);
-                if (v != null) glDeleteBuffers(v);
+   private void deleteMeshParts(Mesh var1) {
+      for (int[] var5 : new int[][]{
+         {var1.vaoO, var1.vboO, var1.iboO}, {var1.vaoC, var1.vboC, var1.iboC}, {var1.vaoT, var1.vboT, var1.iboT}, {var1.vaoL, var1.vboL, var1.iboL}
+      }) {
+         if (var5[0] != 0) {
+            GL45C.glDeleteVertexArrays(var5[0]);
+            Integer var6 = this.vboByVao.remove(var5[0]);
+            if (var6 != null) {
+               GL45C.glDeleteBuffers(var6);
             }
-            if (parts[2] != 0) glDeleteBuffers(parts[2]);
-        }
-        m.vaoO = m.vboO = m.iboO = m.countO = 0;
-        m.vaoC = m.vboC = m.iboC = m.countC = 0;
-        m.vaoT = m.vboT = m.iboT = m.countT = 0;
-        m.vaoL = m.vboL = m.iboL = m.countL = 0;
-    }
+         }
 
-    public void deleteChunk(Chunk c) {
-        Mesh m = meshes.remove(Chunk.key(c.cx, c.cz));
-        if (m != null) deleteMeshParts(m);
-        regionDirty.add(Chunk.key(c.cx, c.cz));
-    }
+         if (var5[2] != 0) {
+            GL45C.glDeleteBuffers(var5[2]);
+         }
+      }
 
-    // ------------------------------------------------------------------ voxel region
+      var1.vaoO = var1.vboO = var1.iboO = var1.countO = 0;
+      var1.vaoC = var1.vboC = var1.iboC = var1.countC = 0;
+      var1.vaoT = var1.vboT = var1.iboT = var1.countT = 0;
+      var1.vaoL = var1.vboL = var1.iboL = var1.countL = 0;
+   }
 
-    private final java.util.Set<Long> regionDirty = new java.util.HashSet<>();
-    private final java.util.Set<Long> regionAll = new java.util.HashSet<>();
-    /** PHASE 1.2: amortized region rebuild backlog (chunk keys still to copy). */
-    private final java.util.ArrayDeque<Long> rebuildBacklog = new java.util.ArrayDeque<>();
+   public void deleteChunk(Chunk var1) {
+      Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
+      if (var2 != null) {
+         this.deleteMeshParts(var2);
+      }
 
-    private void updateRegion(World w, Player p) {
-        int pcx = Math.floorDiv((int) Math.floor(p.x), 16);
-        int pcz = Math.floorDiv((int) Math.floor(p.z), 16);
-        long center = ((long) pcx << 32) ^ (pcz & 0xFFFFFFFFL);
-        if (center != lastRegionCenter) {
-            lastRegionCenter = center;
-            regionTouched = true;
-            regionMinX = pcx * 16 - REGION_XZ / 2;
-            regionMinZ = pcz * 16 - REGION_XZ / 2;
-            regionAll.clear();
-            for (Long k : w.map.keySet()) regionAll.add(k);
-            rebuildRegion(w);
-        }
-        // PHASE 1.2 (fracture/edits freeze fix): the region copy is AMORTIZED -
-        // the old path recopied up to 81 chunks + uploaded 12.6 MB of 3D
-        // textures in ONE frame when the player crossed a chunk boundary (and
-        // block edits never refreshed the region at all - world.voxelDirty was
-        // write-only dead state). Now: <=16 chunks copied per frame + a single
-        // batched upload, and edited chunks stream in through the same pipe.
-        int copies = 16;
-        boolean touched = false;
-        while (copies-- > 0 && !rebuildBacklog.isEmpty()) {
-            Long k = rebuildBacklog.poll();
-            Chunk c = w.map.get(k);
-            if (c != null) { copyChunkInto(c); regionAll.add(k); touched = true; }
-        }
-        // live block edits: the (previously dead) world.voxelDirty set feeds
-        // the RT region so GI/voxel lighting follows edits (bounded per frame)
-        if (!w.voxelDirty.isEmpty()) {
-            java.util.Iterator<Long> it = w.voxelDirty.iterator();
-            while (copies-- > 0 && it.hasNext()) {
-                Long k = it.next();
-                it.remove();
-                if (rebuildBacklog.contains(k)) continue;
-                Chunk c = w.map.get(k);
-                if (c != null && regionContains(c.cx, c.cz)) { copyChunkInto(c); touched = true; }
+      this.regionDirty.add(Chunk.key(var1.cx, var1.cz));
+   }
+
+   private void updateRegion(World var1, Player var2) {
+      int var3 = Math.floorDiv((int)Math.floor(var2.x), 16);
+      int var4 = Math.floorDiv((int)Math.floor(var2.z), 16);
+      long var5 = (long)var3 << 32 ^ (long)var4 & 4294967295L;
+      if (var5 != this.lastRegionCenter) {
+         this.lastRegionCenter = var5;
+         this.regionTouched = true;
+         this.regionMinX = var3 * 16 - 64;
+         this.regionMinZ = var4 * 16 - 64;
+         this.regionAll.clear();
+
+         for (Long var8 : var1.map.keySet()) {
+            this.regionAll.add(var8);
+         }
+
+         this.rebuildRegion(var1);
+      }
+
+      int var13 = 16;
+      boolean var14 = false;
+
+      while (var13-- > 0 && !this.rebuildBacklog.isEmpty()) {
+         Long var9 = this.rebuildBacklog.poll();
+         Chunk var10 = var1.map.get(var9);
+         if (var10 != null) {
+            this.copyChunkInto(var10);
+            this.regionAll.add(var9);
+            var14 = true;
+         }
+      }
+
+      if (!var1.voxelDirty.isEmpty()) {
+         Iterator var15 = var1.voxelDirty.iterator();
+
+         while (var13-- > 0 && var15.hasNext()) {
+            Long var17 = (Long)var15.next();
+            var15.remove();
+            if (!this.rebuildBacklog.contains(var17)) {
+               Chunk var11 = var1.map.get(var17);
+               if (var11 != null && this.regionContains(var11.cx, var11.cz)) {
+                  this.copyChunkInto(var11);
+                  var14 = true;
+               }
             }
-        }
-        if (touched) { uploadVox(); regionTouched = true; }
-        int updated = 0;
-        for (Long k : regionDirty) {
-            if (updated >= 6) break;
-            Chunk c = w.map.get(k);
-            if (c != null) updateChunkRegion(w, c);
-            regionAll.add(k);
-            updated++;
-        }
-        if (updated > 0) { regionDirty.clear(); regionTouched = true; }
-    }
+         }
+      }
 
-    /** True when the chunk intersects the live RT region box. */
-    private boolean regionContains(int cx, int cz) {
-        return !(cx * 16 + 16 <= regionMinX || cx * 16 >= regionMinX + REGION_XZ
-                || cz * 16 + 16 <= regionMinZ || cz * 16 >= regionMinZ + REGION_XZ);
-    }
+      if (var14) {
+         this.uploadVox();
+         this.regionTouched = true;
+      }
 
-    public void markRegionDirty(long chunkKey) { regionDirty.add(chunkKey); }
+      int var16 = 0;
 
-    private void rebuildRegion(World w) {
-        // PHASE 1.2: amortized - enqueue every in-range chunk, then copy
-        // <=16/frame from updateRegion (the 12.6 MB upload no longer lands in
-        // a single frame when the player crosses a chunk boundary).
-        rebuildBacklog.clear();
-        int bx = regionMinX, bz = regionMinZ;
-        int cx0 = Math.floorDiv(bx, 16), cz0 = Math.floorDiv(bz, 16);
-        for (int cz = cz0; cz < cz0 + REGION_XZ / 16 + 1; cz++)
-            for (int cx = cx0; cx < cx0 + REGION_XZ / 16 + 1; cx++) {
-                Chunk c = w.chunk(cx, cz);
-                if (c == null) continue;
-                rebuildBacklog.add(Chunk.key(cx, cz));
+      for (Long var19 : this.regionDirty) {
+         if (var16 >= 6) {
+            break;
+         }
+
+         Chunk var12 = var1.map.get(var19);
+         if (var12 != null) {
+            this.updateChunkRegion(var1, var12);
+         }
+
+         this.regionAll.add(var19);
+         var16++;
+      }
+
+      if (var16 > 0) {
+         this.regionDirty.clear();
+         this.regionTouched = true;
+      }
+   }
+
+   private boolean regionContains(int var1, int var2) {
+      return var1 * 16 + 16 > this.regionMinX && var1 * 16 < this.regionMinX + 128 && var2 * 16 + 16 > this.regionMinZ && var2 * 16 < this.regionMinZ + 128;
+   }
+
+   public void markRegionDirty(long var1) {
+      this.regionDirty.add(var1);
+   }
+
+   private void rebuildRegion(World var1) {
+      this.rebuildBacklog.clear();
+      int var2 = this.regionMinX;
+      int var3 = this.regionMinZ;
+      int var4 = Math.floorDiv(var2, 16);
+      int var5 = Math.floorDiv(var3, 16);
+
+      for (int var6 = var5; var6 < var5 + 8 + 1; var6++) {
+         for (int var7 = var4; var7 < var4 + 8 + 1; var7++) {
+            Chunk var8 = var1.chunk(var7, var6);
+            if (var8 != null) {
+               this.rebuildBacklog.add(Chunk.key(var7, var6));
             }
-    }
+         }
+      }
+   }
 
-    private void updateChunkRegion(World w, Chunk c) {
-        if (c.cx * 16 + 16 <= regionMinX || c.cx * 16 >= regionMinX + REGION_XZ
-                || c.cz * 16 + 16 <= regionMinZ || c.cz * 16 >= regionMinZ + REGION_XZ) return;
-        copyChunkInto(c);
-        uploadVox();
-    }
+   private void updateChunkRegion(World var1, Chunk var2) {
+      if (var2.cx * 16 + 16 > this.regionMinX
+         && var2.cx * 16 < this.regionMinX + 128
+         && var2.cz * 16 + 16 > this.regionMinZ
+         && var2.cz * 16 < this.regionMinZ + 128) {
+         this.copyChunkInto(var2);
+         this.uploadVox();
+      }
+   }
 
-    private void copyChunkInto(Chunk c) {
-        int baseVoxX = c.cx * 16 - regionMinX, baseVoxZ = c.cz * 16 - regionMinZ;
-        if (baseVoxX < -16 || baseVoxX >= REGION_XZ || baseVoxZ < -16 || baseVoxZ >= REGION_XZ) return;
-        for (int y = 0; y < Chunk.SY; y++) {
-            int rowVox = y * REGION_XZ;
-            for (int lz = 0; lz < 16; lz++) {
-                int vz = baseVoxZ + lz;
-                if (vz < 0 || vz >= REGION_XZ) continue;
-                int cell = (rowVox + vz) * REGION_XZ + baseVoxX;
-                int chunkRow = y * 16 + lz;
-                for (int lx = 0; lx < 16; lx++) {
-                    int vx = baseVoxX + lx;
-                    if (vx < 0 || vx >= REGION_XZ) continue;
-                    int id = c.blocks[(chunkRow << 4) | lx] & 0xFF;
-                    byte v = 0;
-                    if (id != 0) {
-                        if (Blocks.liquid(id)) v = 3;
-                        else if (Blocks.cutout(id)) v = 2;
-                        else if (Blocks.opaque(id)) v = 1;
-                        else v = 2;
-                    }
-                    voxData.put(cell + lx, v);
-                    int i2 = (cell + lx) * 2;
-                    litData.put(i2, (byte) c.skyLight[(chunkRow << 4) | lx]);
-                    litData.put(i2 + 1, (byte) c.blockLight[(chunkRow << 4) | lx]);
-                    int ic4 = (cell + lx) * 4;
-                    if (id == 0) {
-                        colData.put(ic4, (byte) 0).put(ic4 + 1, (byte) 0).put(ic4 + 2, (byte) 0).put(ic4 + 3, (byte) 0);
-                    } else {
-                        int avgc = atlas.avgColor(Blocks.tiles(id)[2]);
-                        colData.put(ic4, (byte) ((avgc >> 16) & 255)).put(ic4 + 1, (byte) ((avgc >> 8) & 255))
-                                .put(ic4 + 2, (byte) (avgc & 255)).put(ic4 + 3, (byte) 255);
-                    }
-                }
+   private void copyChunkInto(Chunk var1) {
+      int var2 = var1.cx * 16 - this.regionMinX;
+      int var3 = var1.cz * 16 - this.regionMinZ;
+      if (var2 >= -16 && var2 < 128 && var3 >= -16 && var3 < 128) {
+         for (int var4 = 0; var4 < 256; var4++) {
+            int var5 = var4 * 128;
+
+            for (int var6 = 0; var6 < 16; var6++) {
+               int var7 = var3 + var6;
+               if (var7 >= 0 && var7 < 128) {
+                  int var8 = (var5 + var7) * 128 + var2;
+                  int var9 = var4 * 16 + var6;
+
+                  for (int var10 = 0; var10 < 16; var10++) {
+                     int var11 = var2 + var10;
+                     if (var11 >= 0 && var11 < 128) {
+                        int var12 = var1.blocks[var9 << 4 | var10] & 255;
+                        byte var13 = 0;
+                        if (var12 != 0) {
+                           if (Blocks.liquid(var12)) {
+                              var13 = 3;
+                           } else if (Blocks.cutout(var12)) {
+                              var13 = 2;
+                           } else if (Blocks.opaque(var12)) {
+                              var13 = 1;
+                           } else {
+                              var13 = 2;
+                           }
+                        }
+
+                        this.voxData.put(var8 + var10, var13);
+                        int var14 = (var8 + var10) * 2;
+                        this.litData.put(var14, var1.skyLight[var9 << 4 | var10]);
+                        this.litData.put(var14 + 1, var1.blockLight[var9 << 4 | var10]);
+                        int var15 = (var8 + var10) * 4;
+                        if (var12 == 0) {
+                           this.colData.put(var15, (byte)0).put(var15 + 1, (byte)0).put(var15 + 2, (byte)0).put(var15 + 3, (byte)0);
+                        } else {
+                           int var16 = this.atlas.avgColor(Blocks.tiles(var12)[2]);
+                           this.colData
+                              .put(var15, (byte)(var16 >> 16 & 0xFF))
+                              .put(var15 + 1, (byte)(var16 >> 8 & 0xFF))
+                              .put(var15 + 2, (byte)(var16 & 0xFF))
+                              .put(var15 + 3, (byte)-1);
+                        }
+                     }
+                  }
+               }
             }
-        }
-    }
+         }
+      }
+   }
 
-    private void uploadVox() {
-        voxData.clear();
-        glBindTexture(GL_TEXTURE_3D, voxTex);
-        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, REGION_XZ, REGION_Y, REGION_XZ, GL_RED_INTEGER, GL_UNSIGNED_BYTE, voxData);
-        litData.clear();
-        glBindTexture(GL_TEXTURE_3D, litTex);
-        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, REGION_XZ, REGION_Y, REGION_XZ, GL_RG_INTEGER, GL_UNSIGNED_BYTE, litData);
-        colData.clear();
-        glBindTexture(GL_TEXTURE_3D, colTex);
-        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, REGION_XZ, REGION_Y, REGION_XZ, GL_RGBA, GL_UNSIGNED_BYTE, colData);
-        glBindTexture(GL_TEXTURE_3D, 0);
-    }
+   private void uploadVox() {
+      this.voxData.clear();
+      GL45C.glBindTexture(32879, this.voxTex);
+      GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 36244, 5121, this.voxData);
+      this.litData.clear();
+      GL45C.glBindTexture(32879, this.litTex);
+      GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 33320, 5121, this.litData);
+      this.colData.clear();
+      GL45C.glBindTexture(32879, this.colTex);
+      GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 6408, 5121, this.colData);
+      GL45C.glBindTexture(32879, 0);
+   }
 
-    // ------------------------------------------------------------------ sky/lighting state
+   private void computeSky(double var1, boolean var3, int var4) {
+      this.timeOfDay = (float)var1;
+      double var5 = var1 * Math.PI * 2.0;
+      double var7 = Math.sin(var5);
+      float var9 = (float)var7;
+      float var10 = (float)Math.cos(var5);
+      float var11 = Math.abs(var9);
+      this.sunDir.set(var10 * 0.7F, var11, 0.35F);
+      this.sunDir.normalize();
+      boolean var12 = (double)var9 < -0.06;
+      TimeOfDayPresets.sample(this.timeOfDay, this.todSample);
+      this.sunColor.set(this.todSample.sunColor);
+      this.skyAmbient.set(this.todSample.skyAmbient);
+      this.groundBounce.set(this.todSample.groundBounce);
+      this.fogColor.set(this.todSample.fogColor);
+      if (!this.rtx.fog) {
+         this.fogColor.set(this.skyAmbient);
+      }
 
-    /** Stage C2: GLOOM ambient clarity - 0 = clean air, 1 = full gloom. Set
-     *  per frame by Main from the player's sector state (unreclaimed deep
-     *  strata haze; reclaiming a sector raises the clarity). Applied only to
-     *  the fog color + density here, so the AgX day/night luminance bands and
-     *  every bounded-energy PBR contract stay untouched. */
-    public float gloom;
+      if (var3 && var4 == 1) {
+         this.fogColor.set(0.035F, 0.13F, 0.18F);
+      } else if (var3 && var4 == 2) {
+         this.fogColor.set(0.42F, 0.1F, 0.02F);
+      }
 
-    private void computeSky(double dayTime, boolean under, int underType) {
-        timeOfDay = (float) dayTime;
-        // dayTime: 0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight
-        double ang = dayTime * Math.PI * 2.0;
-        double elev = Math.sin(ang);          // 0.25 (noon) -> +1 zenith
-        float sy = (float) elev;
-        float sx = (float) Math.cos(ang);
-        sunDir.set(sx * 0.7f, sy, 0.35f);
-        sunDir.normalize();
-        boolean night = sy < -0.06;
-        if (night) sunDir.set(-sunDir.x, -sunDir.y, -sunDir.z);
+      if (this.gloom > 0.001F && !var3) {
+         this.fogColor.x = this.fogColor.x + (0.048F - this.fogColor.x) * 0.72F * this.gloom;
+         this.fogColor.y = this.fogColor.y + (0.062F - this.fogColor.y) * 0.72F * this.gloom;
+         this.fogColor.z = this.fogColor.z + (0.075F - this.fogColor.z) * 0.72F * this.gloom;
+         this.skyAmbient.mul(1.0F - 0.2F * this.gloom);
+      }
+   }
 
-        // ---- Phase 7: authored 8-keyframe time-of-day table ----
-        // (replaces the ad-hoc lerp: physically calibrated sun/sky/ground/fog
-        //  values + eye-adaptation clamps per keyframe; smoothstep-blended)
-        TimeOfDayPresets.sample(timeOfDay, todSample);
-        sunColor.set(todSample.sunColor);
-        skyAmbient.set(todSample.skyAmbient);
-        groundBounce.set(todSample.groundBounce);
-        fogColor.set(todSample.fogColor);
-        if (!rtx.fog) fogColor.set(skyAmbient);
-        if (under && underType == 1) {
-            fogColor.set(0.035f, 0.13f, 0.18f);
-        } else if (under && underType == 2) {
-            fogColor.set(0.42f, 0.1f, 0.02f);
-        }
-        // Stage C2: the gloom haze - unreclaimed strata read as a cold
-        // low-contrast murk (dark blue-grey tint + raised fog density);
-        // reclaimed sectors keep the clean authored TOD air.
-        if (gloom > 0.001f && !under) {
-            fogColor.x += (0.048f - fogColor.x) * 0.72f * gloom;
-            fogColor.y += (0.062f - fogColor.y) * 0.72f * gloom;
-            fogColor.z += (0.075f - fogColor.z) * 0.72f * gloom;
-            skyAmbient.mul(1f - 0.28f * gloom);
-        }
-    }
+   private void updateFrustum(Matrix4f var1) {
+      FloatBuffer var2 = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      var1.get(var2);
+      float[] var3 = new float[16];
 
-    // ------------------------------------------------------------------ frustum
+      for (int var4 = 0; var4 < 16; var4++) {
+         var3[var4] = var2.get(var4);
+      }
 
-    private void updateFrustum(Matrix4f m) {
-        FloatBuffer fb = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        m.get(fb); // JOML fills indices 0..15 via absolute puts; do NOT flip (position stays 0)
-        float[] e = new float[16];
-        for (int i = 0; i < 16; i++) e[i] = fb.get(i);
-        // rows: r0=(e0,e4,e8,e12) etc (column-major -> transpose)
-        float[][] rows = new float[4][4];
-        for (int r = 0; r < 4; r++)
-            for (int c = 0; c < 4; c++) rows[r][c] = e[c * 4 + r];
-        int[][] planes = {{0, 1}, {0, -1}, {1, 1}, {1, -1}, {2, 1}, {2, -1}};
-        for (int i = 0; i < 6; i++) {
-            int r = planes[i][0], s = planes[i][1];
-            frustum[i][0] = rows[3][0] + s * rows[r][0];
-            frustum[i][1] = rows[3][1] + s * rows[r][1];
-            frustum[i][2] = rows[3][2] + s * rows[r][2];
-            frustum[i][3] = rows[3][3] + s * rows[r][3];
-            float len = (float) Math.sqrt(frustum[i][0] * frustum[i][0] + frustum[i][1] * frustum[i][1] + frustum[i][2] * frustum[i][2]);
-            if (len > 1e-6) { frustum[i][0] /= len; frustum[i][1] /= len; frustum[i][2] /= len; frustum[i][3] /= len; }
-        }
-    }
+      float[][] var10 = new float[4][4];
 
-    private boolean chunkVisible(Mesh m) {
-        for (int i = 0; i < 6; i++) {
-            float[] pl = frustum[i];
-            float px = pl[0] > 0 ? m.maxX : m.minX;
-            float py = pl[1] > 0 ? m.maxY : m.minY;
-            float pz = pl[2] > 0 ? m.maxZ : m.minZ;
-            if (pl[0] * px + pl[1] * py + pl[2] * pz + pl[3] < 0) return false;
-        }
-        return true;
-    }
+      for (int var5 = 0; var5 < 4; var5++) {
+         for (int var6 = 0; var6 < 4; var6++) {
+            var10[var5][var6] = var3[var6 * 4 + var5];
+         }
+      }
 
-    // ------------------------------------------------------------------ render
+      int[][] var11 = new int[][]{{0, 1}, {0, -1}, {1, 1}, {1, -1}, {2, 1}, {2, -1}};
 
-    /** Phase 4 eye-adaptation multiplier (night 1.75x -> noon 1.0x).
-     *  Phase 7: RETIRED - the GPU eye-adaptation system with authored
-     *  TimeOfDayPresets clamps supersedes the CPU curve (kept only as a
-     *  compatibility field; nothing reads it). */
-    @Deprecated
-    private float exposureCurve = 1.0f;
+      for (int var12 = 0; var12 < 6; var12++) {
+         int var7 = var11[var12][0];
+         int var8 = var11[var12][1];
+         this.frustum[var12][0] = var10[3][0] + (float)var8 * var10[var7][0];
+         this.frustum[var12][1] = var10[3][1] + (float)var8 * var10[var7][1];
+         this.frustum[var12][2] = var10[3][2] + (float)var8 * var10[var7][2];
+         this.frustum[var12][3] = var10[3][3] + (float)var8 * var10[var7][3];
+         float var9 = (float)Math.sqrt(
+            (double)(
+               this.frustum[var12][0] * this.frustum[var12][0]
+                  + this.frustum[var12][1] * this.frustum[var12][1]
+                  + this.frustum[var12][2] * this.frustum[var12][2]
+            )
+         );
+         if ((double)var9 > 1.0E-6) {
+            this.frustum[var12][0] = this.frustum[var12][0] / var9;
+            this.frustum[var12][1] = this.frustum[var12][1] / var9;
+            this.frustum[var12][2] = this.frustum[var12][2] / var9;
+            this.frustum[var12][3] = this.frustum[var12][3] / var9;
+         }
+      }
+   }
 
-    /** Phase 5: live shockwave origin + start time (seconds), fed by Main from
-     *  the boss state machine; copies into the reserved UBO vec4 each frame. */
-    public final float[] shockwaveOriginTime = new float[4];
+   private boolean chunkVisible(Mesh var1) {
+      for (int var2 = 0; var2 < 6; var2++) {
+         float[] var3 = this.frustum[var2];
+         float var4 = var3[0] > 0.0F ? var1.maxX : var1.minX;
+         float var5 = var3[1] > 0.0F ? var1.maxY : var1.minY;
+         float var6 = var3[2] > 0.0F ? var1.maxZ : var1.minZ;
+         if (var3[0] * var4 + var3[1] * var5 + var3[2] * var6 + var3[3] < 0.0F) {
+            return false;
+         }
+      }
 
-    /** Phase 5: arm the radial ground shockwave at a world position. Uses the
-     *  same clock the shaders see (ubo.time = frame * 0.016) so chunk.vert's
-     *  ring age math is exact. The ring self-expires after 1.1 s in-shader. */
-    public void triggerShockwave(float x, float y, float z) {
-        shockwaveOriginTime[0] = x;
-        shockwaveOriginTime[1] = y;
-        shockwaveOriginTime[2] = z;
-        shockwaveOriginTime[3] = frame * 0.016f + 0.066f;
-    }
+      return true;
+   }
 
-    /** Phase 6: Valkor's slam now originates from his transformed vfx_slam_origin
-     *  SOCKET (bone hierarchy + entity yaw + render scale) instead of the mob
-     *  center - the shockwave ring breaks exactly where the plow hits the ground.
-     *  Called by Main on the slamSeq edge. */
-    public void triggerValkorShockwave(bf.entity.Valkor v) {
-        if (v == null) return;
-        double[] o = designBridge.socketWorld("valkor", "vfx_slam_origin",
-                v.x, v.y, v.z, (float) Math.toDegrees(-v.yaw), v.livePose, bf.entity.Valkor.RENDER_SCALE);
-        if (o == null) {                       // model unbound: mob-center fallback
-            triggerShockwave((float) v.x, (float) v.y, (float) v.z);
-            return;
-        }
-        triggerShockwave((float) o[0], (float) o[1], (float) o[2]);
-    }
+   public void triggerShockwave(float var1, float var2, float var3) {
+      this.shockwaveOriginTime[0] = var1;
+      this.shockwaveOriginTime[1] = var2;
+      this.shockwaveOriginTime[2] = var3;
+      this.shockwaveOriginTime[3] = (float)this.frame * 0.016F + 0.066F;
+   }
 
-    // lightweight frame profiler (prints a few lines then stops - safe to keep)
-    private long profT0, profSky, profTerrain, profWater, profPost, profFrameMark;
+   public void triggerValkorShockwave(Valkor var1) {
+      if (var1 != null) {
+         double[] var2 = this.designBridge
+            .socketWorld("valkor", "vfx_slam_origin", var1.x, var1.y, var1.z, (float)Math.toDegrees((double)(-var1.yaw)), var1.livePose, 0.5F);
+         if (var2 == null) {
+            this.triggerShockwave((float)var1.x, (float)var1.y, (float)var1.z);
+         } else {
+            this.triggerShockwave((float)var2[0], (float)var2[1], (float)var2[2]);
+         }
+      }
+   }
 
-    private static final boolean GLPROBE = Boolean.getBoolean("strata.glprobe");
-    private static final boolean TRACE = Boolean.getBoolean("strata.trace");
-    private static void trace(String t) { if (TRACE) System.err.println("[trace] " + t); }
-    /** Debug probe: first GL error after a pass boundary (opt-in). */
-    private void probe(String tag) {
-        if (!GLPROBE) return;
-        int e = glGetError();
-        if (e != 0) System.err.println("[probe] " + tag + " -> GL error 0x" + Integer.toHexString(e));
-    }
+   private static void trace(String var0) {
+      if (TRACE) {
+         System.err.println("[trace] " + var0);
+      }
+   }
 
-    public void render(World world, Player player, float alpha, double dayTime,
-                       int width, int height, Raycast.Hit hit, int rd, int heldId, boolean hudVisible,
-                       MobRenderer mobRenderer, List<Mob> mobs, bf.game.CombatFx fx,
-                       List<bf.entity.ItemEntity> itemDrops, HandRenderer handRenderer) {
-        frame++;
-        trace("F0-render-start");
-        profT0 = System.nanoTime();
-        boolean under = player.headUnder();
-        int underType = player.headInLava() ? 2 : under ? 1 : 0;
+   private void probe(String var1) {
+      if (GLPROBE) {
+         int var2 = GL45C.glGetError();
+         if (var2 != 0) {
+            System.err.println("[probe] " + var1 + " -> GL error 0x" + Integer.toHexString(var2));
+         }
+      }
+   }
 
-        computeSky(dayTime, under, underType);
+   public void render(
+      World var1,
+      Player var2,
+      float var3,
+      double var4,
+      int var6,
+      int var7,
+      Raycast.Hit var8,
+      int var9,
+      int var10,
+      boolean var11,
+      MobRenderer var12,
+      List<Mob> var13,
+      CombatFx var14,
+      List<ItemEntity> var15,
+      HandRenderer var16
+   ) {
+      this.frame++;
+      trace("F0-render-start");
+      this.profT0 = System.nanoTime();
+      boolean var17 = var2.headUnder();
+      int var18 = var2.headInLava() ? 2 : (var17 ? 1 : 0);
+      this.computeSky(var4, var17, var18);
+      double var19 = var2.px + (var2.x - var2.px) * (double)var3;
+      double var21 = var2.py + (var2.y - var2.py) * (double)var3 + var2.eyeH() + (double)var2.eyeOffsetY;
+      double var23 = var2.pz + (var2.z - var2.pz) * (double)var3;
+      float var25 = (float)Math.sin((double)var2.bob * 1.35) * 0.045F;
+      float var26 = (float)Math.cos((double)var2.bob * 0.675) * 0.03F;
+      double var27 = var2.onGround ? (double)var25 : 0.0;
+      float var29 = var14 != null ? var14.recoilPitch : 0.0F;
+      float var30 = var14 != null ? var14.swayYaw : 0.0F;
+      float var31 = var14 != null ? var14.swayPitch : 0.0F;
+      float var32 = var14 != null ? var14.shakeYaw : 0.0F;
+      float var33 = var14 != null ? var14.shakePitch : 0.0F;
+      float var34 = var2.yaw + var30 + var32;
+      float var35 = (float)Math.clamp((double)(var2.pitch + var29 + var31 + var33), -1.55, 1.55);
+      float var36 = (float)this.rtx.fov + (var2.sprinting() ? 5.0F : 0.0F);
+      double var37 = Math.cos((double)var35);
+      double var39 = Math.sin((double)var34) * var37;
+      double var41 = -Math.sin((double)var35);
+      double var43 = -Math.cos((double)var34) * var37;
+      this.resize(var6, var7);
+      this.proj.identity().perspective((float)Math.toRadians((double)var36), (float)var6 / (float)var7, 0.06F, 640.0F);
+      this.view
+         .setLookAt(
+            (float)var19,
+            (float)(var21 + var27),
+            (float)var23,
+            (float)(var19 + var39),
+            (float)(var21 + var27 + var41),
+            (float)(var23 + var43),
+            0.0F,
+            1.0F,
+            0.0F
+         );
+      this.curUnjitteredVP.set(this.proj).mul(this.view);
+      this.frameIndex++;
+      float var45 = 0.0F;
+      float var46 = 0.0F;
+      if (this.rtx.taa) {
+         int var47 = (int)(this.frameIndex % 16L + 1L);
+         var45 = (halton(var47, 2) - 0.5F) * (2.0F / (float)Math.max(1, this.sceneW));
+         var46 = (halton(var47, 3) - 0.5F) * (2.0F / (float)Math.max(1, this.sceneH));
+      }
 
-        double cx = player.px + (player.x - player.px) * alpha;
-        double cy = player.py + (player.y - player.py) * alpha + player.eyeH()
-                + player.eyeOffsetY;   // Wave 3: smoothed step-up/down camera
-        double cz = player.pz + (player.z - player.pz) * alpha;
-        // camera bob
-        float bobAmt = (float) Math.sin(player.bob * 1.35) * 0.045f;
-        float bobSide = (float) Math.cos(player.bob * 0.675) * 0.03f;
-        double bobY = player.onGround ? bobAmt : 0;
+      this.jitterProj.set(this.proj);
+      if (var45 != 0.0F) {
+         this.jitterProj.m20(this.jitterProj.m20() + var45);
+      }
 
-        // Phase 2A sensory FX: damped recoil kick + stun sway on top of the look angles
-        float recoil = fx != null ? fx.recoilPitch : 0f;
-        float swayYaw = fx != null ? fx.swayYaw : 0f;
-        float swayPitch = fx != null ? fx.swayPitch : 0f;
-        float viewYaw = player.yaw + swayYaw;
-        float viewPitch = (float) Math.clamp(player.pitch + recoil + swayPitch, -1.55, 1.55);
+      if (var46 != 0.0F) {
+         this.jitterProj.m21(this.jitterProj.m21() + var46);
+      }
 
-        float fovDeg = rtx.fov + (player.sprinting() ? 5.0f : 0.0f);
-        double cp = Math.cos(viewPitch);
-        double fx2 = Math.sin(viewYaw) * cp, fy = -Math.sin(viewPitch), fz = -Math.cos(viewYaw) * cp;
+      this.vp.set(this.jitterProj).mul(this.view);
+      this.invVp.set(this.vp).invert();
+      this.invProjJitter.set(this.jitterProj).invert();
+      this.updateFrustum(this.vp);
+      if (Math.abs(var19 - this.lastTaaX) + Math.abs(var21 - this.lastTaaY) + Math.abs(var23 - this.lastTaaZ) > 4.0) {
+         this.taaHistoryValid = false;
+      }
 
-        // NOTE: resize before matrices so aspect matches the current framebuffer
-        resize(width, height);
+      this.lastTaaX = var19;
+      this.lastTaaY = var21;
+      this.lastTaaZ = var23;
+      this.lastCamX = var19;
+      this.lastCamY = var21;
+      this.lastCamZ = var23;
+      double var53 = Math.cos((double)var34);
+      double var55 = 0.0;
+      double var57 = Math.sin((double)var34);
+      double var59 = var55 * var43 - var57 * var41;
+      double var61 = var57 * var39 - var53 * var43;
+      double var63 = var53 * var41 - var55 * var39;
+      double var65 = Math.sqrt(var59 * var59 + var61 * var61 + var63 * var63);
+      if (var65 > 1.0E-6) {
+         var59 /= var65;
+         var61 /= var65;
+         var63 /= var65;
+      }
 
-        proj.identity().perspective((float) Math.toRadians(fovDeg), (float) width / (float) height, 0.06f, 640f);
-        // CRITICAL: setLookAt RESETS the matrix. Plain lookAt() POST-MULTIPLIES (this = this * L),
-        // so on this reused field the camera transform accumulated every frame: after N frames
-        // the view translation was N * camera position -> frustum planes far from the camera ->
-        // every chunk culled -> white screen with no terrain.
-        view.setLookAt((float) cx, (float) (cy + bobY), (float) cz,
-                (float) (cx + fx2), (float) (cy + bobY + fy), (float) (cz + fz),
-                0, 1, 0);
-        // ---- Phase 7: Halton(2,3) sub-pixel jitter (TAA). The prepass AND the
-        // scene pass use the SAME jittered VP so the GL_EQUAL depth contract
-        // holds exactly; CSM cascades are fitted from the UNJITTERED camera
-        // (shadow maps do not care about sub-pixel jitter). ----
-        curUnjitteredVP.set(proj).mul(view);
-        frameIndex++;
-        float jitterX = 0f, jitterY = 0f;
-        if (rtx.taa) {
-            int hIdx = (int) ((frameIndex % 16) + 1);
-            jitterX = (halton(hIdx, 2) - 0.5f) * (2.0f / Math.max(1, sceneW));
-            jitterY = (halton(hIdx, 3) - 0.5f) * (2.0f / Math.max(1, sceneH));
-        }
-        jitterProj.set(proj);
-        if (jitterX != 0f) jitterProj.m20(jitterProj.m20() + jitterX);
-        if (jitterY != 0f) jitterProj.m21(jitterProj.m21() + jitterY);
-        vp.set(jitterProj).mul(view);
-        invVp.set(vp).invert();
-        invProjJitter.set(jitterProj).invert();
-        updateFrustum(vp);
-        // camera teleport (or first frames) invalidates the TAA history
-        if (Math.abs(cx - lastTaaX) + Math.abs(cy - lastTaaY) + Math.abs(cz - lastTaaZ) > 4.0) taaHistoryValid = false;
-        lastTaaX = cx; lastTaaY = cy; lastTaaZ = cz;
-        lastCamX = cx; lastCamY = cy; lastCamZ = cz;
+      if (var14 != null) {
+         int var67 = (int)Math.floor(var2.x);
+         int var68 = (int)Math.floor(var2.y + var2.eyeH());
+         int var69 = (int)Math.floor(var2.z);
+         int var70 = var1.getSky(var67, var68, var69);
+         int var71 = var1.getBlk(var67, var68, var69);
+         float var72 = (float)Math.clamp((Math.sin(var4 * Math.PI * 2.0) + 0.18) / 0.36, 0.14, 1.0);
+         float var73 = Math.max((float)var70 / 15.0F * var72, (float)var71 / 15.0F);
+         float var74 = Math.clamp(1.0F - var73 * 1.5F, 0.0F, 1.0F);
+         var14.gloom = var14.gloom + (var74 - var14.gloom) * 0.055F;
+      }
 
-        // camera basis for the first-person viewmodel (same basis as the view matrix)
-        double fwdX = fx2, fwdY = fy, fwdZ = fz;
-        double rgtX = Math.cos(viewYaw), rgtY = 0, rgtZ = Math.sin(viewYaw);
-        double upX = rgtY * fwdZ - rgtZ * fwdY, upY = rgtZ * fwdX - rgtX * fwdZ, upZ = rgtX * fwdY - rgtY * fwdX;
-        double upLen = Math.sqrt(upX * upX + upY * upY + upZ * upZ);
-        if (upLen > 1e-6) { upX /= upLen; upY /= upLen; upZ /= upLen; }
+      float var85 = this.rtx.fog ? (var17 ? 0.016F : 2.6E-5F * (1.0F + 9.0F * this.gloom)) : 0.0F;
+      this.curFogDensity = var85;
+      if (this.rtx.shadows) {
+         this.csm
+            .updateCascades(
+               this.view,
+               (float)Math.toRadians((double)var36),
+               (float)var6 / (float)var7,
+               0.06F,
+               this.sunDir,
+               this.shadowSize,
+               this.csmMatrices,
+               this.csmTexelWorld
+            );
+      }
 
-        // ---- Phase 2A: gloom target from the player's local light (smoothed) ----
-        if (fx != null) {
-            int lx = (int) Math.floor(player.x), ly = (int) Math.floor(player.y + player.eyeH()), lz = (int) Math.floor(player.z);
-            int skyL = world.getSky(lx, ly, lz), blkL = world.getBlk(lx, ly, lz);
-            float dayF = (float) Math.clamp((Math.sin(dayTime * Math.PI * 2.0) + 0.18) / 0.36, 0.14, 1.0);
-            float lux = Math.max((skyL / 15f) * dayF, blkL / 15f);
-            float gloomTarget = Math.clamp(1f - lux * 1.5f, 0f, 1f);
-            fx.gloom += (gloomTarget - fx.gloom) * 0.055f;
-        }
+      Settings.get().poll(this);
+      boolean var86 = this.rtx.gi > 0;
+      if (var86) {
+         this.updateRegion(var1, var2);
+      }
 
-        // Stage C2: the gloom recession reads as reach - up to ~9x surface
-        // fog density at full gloom (visibility collapses in unreclaimed deep
-        // strata; reclaimed sectors keep the authored clear air)
-        float fogDensity = rtx.fog ? (under ? 0.016f : 2.6e-5f * (1f + 9f * gloom)) : 0.0f;
-        curFogDensity = fogDensity;
+      this.ubo.time = (float)this.frame * 0.016F;
+      this.ubo.worldGravity = 0.08F;
+      if (var14 != null) {
+         this.ubo.gloomDensity = var14.gloom;
+         this.ubo.combatFeedback[0] = var14.damage;
+         this.ubo.combatFeedback[1] = var14.stun;
+         this.ubo.combatFeedback[2] = var14.blind;
+         this.ubo.combatFeedback[3] = var14.damageAngle;
+      } else {
+         this.ubo.gloomDensity = 0.0F;
+         Arrays.fill(this.ubo.combatFeedback, 0.0F);
+      }
 
-        // ---- Phase 7: fit the CSM cascades from the UNJITTERED camera ----
-        if (rtx.shadows) {
-            csm.updateCascades(view, (float) Math.toRadians(fovDeg), (float) width / (float) height, 0.06f,
-                    sunDir, shadowSize, csmMatrices, csmTexelWorld);
-        }
-        // Phase 9: quality settings poll (presets apply instantly + persist)
-        Settings.get().poll(this);
+      Arrays.fill(this.ubo.shockwaveOriginTime, 0.0F);
+      if (this.shockwaveOriginTime[3] > 0.0F) {
+         System.arraycopy(this.shockwaveOriginTime, 0, this.ubo.shockwaveOriginTime, 0, 4);
+      }
 
-        // the voxel upload feeds ONLY the RT compute pass - skip it entirely
-        // (4-12 MB of texture traffic per frame) when GI is off. Phase 7: sun
-        // shadows moved to CSM, so the region upload rides on /gi only.
-        boolean rtOn = rtx.gi > 0;
-        if (rtOn) updateRegion(world, player);
+      this.ubo.visorLensMode = this.visorLensMode;
+      trace("A-buildmachines");
+      this.buildMachineMesh(var1, this.machines);
+      this.probe("A-machines-built");
+      trace("B-buildentities");
+      if (var12 != null && var13 != null && !var13.isEmpty()) {
+         var12.buildEntityMeshes(var13, var1, this, var3);
+      }
 
-        // shared GameplayStateUBO: one upload feeds chunk/box/water/rt.comp/post
-        ubo.time = frame * 0.016f;
-        ubo.worldGravity = (float) bf.phys.Physics.GRAVITY;
-        if (fx != null) {
-            ubo.gloomDensity = fx.gloom;
-            ubo.combatFeedback[0] = fx.damage;
-            ubo.combatFeedback[1] = fx.stun;
-            ubo.combatFeedback[2] = fx.blind;
-            ubo.combatFeedback[3] = fx.damageAngle;
-        } else {
-            ubo.gloomDensity = 0f;
-            java.util.Arrays.fill(ubo.combatFeedback, 0f);
-        }
-        java.util.Arrays.fill(ubo.shockwaveOriginTime, 0f);
-        // Phase 5: Valkor's heavy slams drive the radial floor shockwave
-        // through the reserved u_shockwaveOriginTime UBO slot (x,y,z,time);
-        // Main copies the live boss value in here every frame.
-        if (shockwaveOriginTime[3] > 0f) {
-            System.arraycopy(shockwaveOriginTime, 0, ubo.shockwaveOriginTime, 0, 4);
-        }
-        ubo.visorLensMode = visorLensMode;   // Phase 3A: V-key stress visor
+      this.probe("B-entities-built");
+      this.probe("C-before-lights");
+      this.collectDynamicLights(var1, var2);
+      if (var13 != null) {
+         float var87 = (float)Math.clamp((Math.sin(var4 * Math.PI * 2.0) + 0.18) / 0.36, 0.0, 1.0);
 
-        // ---- Phase 7: per-frame dynamic meshes + socket-anchored lights ----
-        // Machines + kit build FIRST (clips advance, poses land in machineAnims),
-        // then entity boxmodels (Valkor + Wave-2 mobs) build through the same
-        // path, then the floodlight/brazier sockets are read out of the fresh
-        // poses to push live lights into the binding-1 UBO.
-        trace("A-buildmachines");
-        buildMachineMesh(world, machines);
-        probe("A-machines-built");
-        trace("B-buildentities");
-        if (mobRenderer != null && mobs != null && !mobs.isEmpty())
-            mobRenderer.buildEntityMeshes(mobs, world, this, alpha);   // Sprint 1: interpolated pose
-        probe("B-entities-built");
-        probe("C-before-lights");
-        collectDynamicLights(world, player);
-        // ---- Phase 7 gameplay-lighting coupling: gloom stalkers read the live
-        // dynamic light list every frame - stepping into a lit floodlight cone
-        // (or bright open sky) arms light_flinch + a retreat.
-        if (mobs != null) {
-            float dayFactor = (float) Math.clamp((Math.sin(dayTime * Math.PI * 2.0) + 0.18) / 0.36, 0.0, 1.0);
-            for (Mob mob : mobs) {
-                if (mob instanceof bf.entity.GloomStalker gs && !mob.dead) {
-                    float ill = dynamicLights.illuminationAt((float) gs.x, (float) (gs.y + 0.8), (float) gs.z);
-                    int sky = world.getSky((int) Math.floor(gs.x), (int) Math.floor(gs.y + 1), (int) Math.floor(gs.z));
-                    float skyTerm = (sky / 15f) * dayFactor;
-                    float[] strong = dynamicLights.strongestLightAt((float) gs.x, (float) (gs.y + 0.8), (float) gs.z);
-                    gs.updateLightExposure(ill + skyTerm, strong[0], strong[1]);
-                }
-                // Sprint 2A: the GloomLurker reads the same live light list -
-                // crossing a lit cone (or bright open sky) flinches it (spec
-                // threshold 10 on the illumination level).
-                if (mob instanceof bf.entity.GloomLurker gl2 && !mob.dead) {
-                    float ill = dynamicLights.illuminationAt((float) gl2.x, (float) (gl2.y + 0.8), (float) gl2.z);
-                    int sky = world.getSky((int) Math.floor(gl2.x), (int) Math.floor(gl2.y + 1), (int) Math.floor(gl2.z));
-                    float skyLevel = (sky / 15f) * dayFactor * 15f;
-                    float[] strong = dynamicLights.strongestLightAt((float) gl2.x, (float) (gl2.y + 0.8), (float) gl2.z);
-                    gl2.updateLightExposure(Math.max(ill, skyLevel), strong[0], strong[1]);
-                }
+         for (Mob var91 : var13) {
+            if (var91 instanceof GloomStalker var93 && !var91.dead) {
+               float var101 = this.dynamicLights.illuminationAt((float)var93.x, (float)(var93.y + 0.8), (float)var93.z);
+               int var109 = var1.getSky((int)Math.floor(var93.x), (int)Math.floor(var93.y + 1.0), (int)Math.floor(var93.z));
+               float var75 = (float)var109 / 15.0F * var87;
+               float[] var76 = this.dynamicLights.strongestLightAt((float)var93.x, (float)(var93.y + 0.8), (float)var93.z);
+               var93.updateLightExposure(var101 + var75, (double)var76[0], (double)var76[1]);
             }
-        }
-        ubo.activePointLights = dynamicLights.count;
-        ubo.update();
-        ubo.updateLights(dynamicLights);
-        probe("D-ubo-done");
 
-        // gather visible chunks ONCE - the prepass, shadow and scene passes walk this list
-        // Phase 9: REUSED list + static comparator (zero per-frame allocation);
-        // glass/water visibility flags gate the expensive copyFbo blits.
-        List<Mesh> visible = visibleList;
-        visible.clear();
-        anyVisibleGlass = false;
-        anyVisibleLiquid = false;
-        lastTriCount = 0;
-        drawChunkCount = 0;
-        drawCalls = 0;
-        int meshed = 0, nonEmpty = 0;
-        for (Chunk c : world.map.values()) {
-            if (c.stage.ordinal() < Chunk.Stage.MESHED.ordinal()) continue;
-            meshed++;
-            Mesh m = meshes.get(Chunk.key(c.cx, c.cz));
-            if (m == null || (m.countO == 0 && m.countC == 0 && m.countT == 0 && m.countL == 0)) continue;
-            nonEmpty++;
-            if (!chunkVisible(m)) continue;
-            visible.add(m);
-            if (m.countT != 0) anyVisibleGlass = true;
-            if (m.countL != 0) anyVisibleLiquid = true;
-            lastTriCount += c.triCount;
-            drawChunkCount++;
-        }
-        diagMeshed = meshed;
-        diagNonEmpty = nonEmpty;
-        diagVisible = visible.size();
-        if (frame == 10) {
-            System.out.println("[diag] meshed=" + meshed + " nonEmpty=" + nonEmpty
-                    + " visible=" + visible.size() + " tris=" + lastTriCount);
-        }
-
-        trace("C-vislist");
-        // ============ (0.5) CSM SHADOW PASS (3 cascades, texel-snapped) ============
-        // Terrain + machines + entity boxmodels + mob limbs + cutout foliage all
-        // render into the depth atlas. Opaque draws carry no alpha test; the
-        // foliage pass tests the atlas alpha so leaf shadows follow the canopy.
-        if (rtx.shadows) {
-            glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
-            glViewport(0, 0, shadowSize, shadowSize);
-            glEnable(GL_DEPTH_TEST);           // the pass WRITES depth (no color)
-            glDepthFunc(GL_LEQUAL);
-            glColorMask(false, false, false, false);
-            glDepthMask(true);
-            glDepthFunc(GL_LEQUAL);
-            glEnable(GL_DEPTH_CLAMP);           // tall cliffs behind the light near plane still cast
-            glEnable(GL_POLYGON_OFFSET_FILL);
-            glPolygonOffset(1.5f, 2.0f);
-            glDisable(GL_CULL_FACE);
-            shadowProg.bind();
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.albedoTexture());
-            shadowProg.set("uAtlas", 0);
-            shadowProg.set("uOffset", 0f, 0f, 0f);
-            shadowProg.set("uAlphaTest", 0);
-            for (int c = 0; c < CSM_CASCADES; c++) {
-                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadowTexArray, 0, c);
-                glClear(GL_DEPTH_BUFFER_BIT);
-                probe("csm-c" + c + "-clear");
-                shadowProg.set("uLightVP", csmMatrices[c]);
-                probe("csm-c" + c + "-uniform");
-                int drawn = 0;
-                for (Mesh m : visible) {
-                    if (m.countO != 0) {
-                        glBindVertexArray(m.vaoO);
-                        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboO);
-                        glDrawElements(GL_TRIANGLES, m.countO, GL_UNSIGNED_INT, 0);
-                        drawn++;
-                        if (drawn == 1) probe("csm-c" + c + "-firstdraw");
-                    }
-                }
-                probe("csm-c" + c + "-terrain");
-                // posed machines + entity boxmodels (chunk 13-float layout)
-                if (machineVerts > 0) {
-                    glBindVertexArray(machineVao);
-                    glDrawArrays(GL_TRIANGLES, 0, machineVerts);
-                }
-                if (entityVerts > 0) {
-                    glBindVertexArray(entityVao);
-                    glDrawArrays(GL_TRIANGLES, 0, entityVerts);
-                }
-                probe("csm-c" + c + "-accum");
-                // mob cube limbs (10-float layout, aPos at location 0)
-                if (mobRenderer != null && mobs != null && !mobs.isEmpty())
-                    mobRenderer.renderShadow(mobs, csmMatrices[c], shadowProg, alpha);
-                probe("csm-c" + c + "-mobs");
-                // cutout foliage (alpha-tested)
-                shadowProg.set("uAlphaTest", 1);
-                for (Mesh m : visible) {
-                    if (m.countC != 0) {
-                        glBindVertexArray(m.vaoC);
-                        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboC);
-                        glDrawElements(GL_TRIANGLES, m.countC, GL_UNSIGNED_INT, 0);
-                    }
-                }
-                shadowProg.set("uAlphaTest", 0);
+            if (var91 instanceof GloomLurker var94 && !var91.dead) {
+               float var102 = this.dynamicLights.illuminationAt((float)var94.x, (float)(var94.y + 0.8), (float)var94.z);
+               int var110 = var1.getSky((int)Math.floor(var94.x), (int)Math.floor(var94.y + 1.0), (int)Math.floor(var94.z));
+               float var115 = (float)var110 / 15.0F * var87 * 15.0F;
+               float[] var119 = this.dynamicLights.strongestLightAt((float)var94.x, (float)(var94.y + 0.8), (float)var94.z);
+               var94.updateLightExposure(Math.max(var102, var115), (double)var119[0], (double)var119[1]);
             }
-            glBindVertexArray(0);
-            glColorMask(true, true, true, true);
-            glDisable(GL_POLYGON_OFFSET_FILL);
-            glDisable(GL_DEPTH_CLAMP);
-            glEnable(GL_DEPTH_TEST);
-            if (cullEnabled) glEnable(GL_CULL_FACE);
-        }
-        probe("csm-pass");
+         }
+      }
 
-        trace("D-csm-done");
-        // ============ (1) OPAQUE DEPTH + WORLD-NORMAL PRE-PASS (render res) ============
-        // Phase 7: ALWAYS runs - the GTAO compute and the TAA resolve read it
-        // even with the voxel RT GI off. Depth stays shared with the scene pass
-        // (GL_EQUAL re-draw contract).
-        {
-            glBindFramebuffer(GL_FRAMEBUFFER, gbufferFbo);
-            glViewport(0, 0, sceneW, sceneH);
-            glClearColor(0f, 0f, 0f, 1f);
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-            glEnable(GL_DEPTH_TEST);
-            glDepthFunc(GL_LEQUAL);
-            glDepthMask(true);
-            if (cullEnabled) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
-            glCullFace(GL_BACK);
+      this.ubo.activePointLights = this.dynamicLights.count;
+      this.ubo.update();
+      this.ubo.updateLights(this.dynamicLights);
+      this.probe("D-ubo-done");
+      List<Mesh> var88 = this.visibleList;
+      var88.clear();
+      this.anyVisibleGlass = false;
+      this.anyVisibleLiquid = false;
+      this.lastTriCount = 0;
+      this.drawChunkCount = 0;
+      this.drawCalls = 0;
+      int var90 = 0;
+      int var92 = 0;
 
-            prepassShader.bind();
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.albedoTexture());
-            prepassShader.set("uAlbedo", 0);
-            prepassShader.set("uVP", vp);
-            for (Mesh m : visible) {
-                if (m.countO == 0) continue;
-                glBindVertexArray(m.vaoO);
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboO);
-                glDrawElements(GL_TRIANGLES, m.countO, GL_UNSIGNED_INT, 0);
+      for (Chunk var103 : var1.map.values()) {
+         if (var103.stage.ordinal() >= Chunk.Stage.MESHED.ordinal()) {
+            var90++;
+            Mesh var111 = this.meshes.get(Chunk.key(var103.cx, var103.cz));
+            if (var111 != null && (var111.countO != 0 || var111.countC != 0 || var111.countT != 0 || var111.countL != 0)) {
+               var92++;
+               if (this.chunkVisible(var111)) {
+                  var88.add(var111);
+                  if (var111.countT != 0) {
+                     this.anyVisibleGlass = true;
+                  }
+
+                  if (var111.countL != 0) {
+                     this.anyVisibleLiquid = true;
+                  }
+
+                  this.lastTriCount = this.lastTriCount + var103.triCount;
+                  this.drawChunkCount++;
+               }
             }
-            // cutout: the scene pass discards on the same per-UV albedo
-            // alpha, so depth matches exactly (GL_EQUAL re-draw).
+         }
+      }
+
+      this.diagMeshed = var90;
+      this.diagNonEmpty = var92;
+      this.diagVisible = var88.size();
+      if (this.frame == 10L) {
+         System.out.println("[diag] meshed=" + var90 + " nonEmpty=" + var92 + " visible=" + var88.size() + " tris=" + this.lastTriCount);
+      }
+
+      trace("C-vislist");
+      if (this.rtx.shadows) {
+         GL45C.glBindFramebuffer(36160, this.shadowFbo);
+         GL45C.glViewport(0, 0, this.shadowSize, this.shadowSize);
+         GL45C.glEnable(2929);
+         GL45C.glDepthFunc(515);
+         GL45C.glColorMask(false, false, false, false);
+         GL45C.glDepthMask(true);
+         GL45C.glDepthFunc(515);
+         GL45C.glEnable(34383);
+         GL45C.glEnable(32823);
+         GL45C.glPolygonOffset(1.5F, 2.0F);
+         GL45C.glDisable(2884);
+         this.shadowProg.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+         this.shadowProg.set("uAtlas", 0);
+         this.shadowProg.set("uOffset", 0.0F, 0.0F, 0.0F);
+         this.shadowProg.set("uAlphaTest", 0);
+
+         for (int var96 = 0; var96 < 3; var96++) {
+            GL45C.glFramebufferTextureLayer(36160, 36096, this.shadowTexArray, 0, var96);
+            GL45C.glClear(256);
+            this.probe("csm-c" + var96 + "-clear");
+            this.shadowProg.set("uLightVP", this.csmMatrices[var96]);
+            this.probe("csm-c" + var96 + "-uniform");
+            int var104 = 0;
+
+            for (Mesh var116 : var88) {
+               if (var116.countO != 0) {
+                  GL45C.glBindVertexArray(var116.vaoO);
+                  GL45C.glBindBuffer(34963, var116.iboO);
+                  GL45C.glDrawElements(4, var116.countO, 5125, 0L);
+                  if (++var104 == 1) {
+                     this.probe("csm-c" + var96 + "-firstdraw");
+                  }
+               }
+            }
+
+            this.probe("csm-c" + var96 + "-terrain");
+            if (this.machineVerts > 0) {
+               GL45C.glBindVertexArray(this.machineVao);
+               GL45C.glDrawArrays(4, 0, this.machineVerts);
+            }
+
+            if (this.entityVerts > 0) {
+               GL45C.glBindVertexArray(this.entityVao);
+               GL45C.glDrawArrays(4, 0, this.entityVerts);
+            }
+
+            this.probe("csm-c" + var96 + "-accum");
+            if (var12 != null && var13 != null && !var13.isEmpty()) {
+               var12.renderShadow(var13, this.csmMatrices[var96], this.shadowProg, var3);
+            }
+
+            this.probe("csm-c" + var96 + "-mobs");
+            this.shadowProg.set("uAlphaTest", 1);
+
+            for (Mesh var117 : var88) {
+               if (var117.countC != 0) {
+                  GL45C.glBindVertexArray(var117.vaoC);
+                  GL45C.glBindBuffer(34963, var117.iboC);
+                  GL45C.glDrawElements(4, var117.countC, 5125, 0L);
+               }
+            }
+
+            this.shadowProg.set("uAlphaTest", 0);
+         }
+
+         GL45C.glBindVertexArray(0);
+         GL45C.glColorMask(true, true, true, true);
+         GL45C.glDisable(32823);
+         GL45C.glDisable(34383);
+         GL45C.glEnable(2929);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+
+      this.probe("csm-pass");
+      trace("D-csm-done");
+      GL45C.glBindFramebuffer(36160, this.gbufferFbo);
+      GL45C.glViewport(0, 0, this.sceneW, this.sceneH);
+      GL45C.glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+      GL45C.glClear(16640);
+      GL45C.glEnable(2929);
+      GL45C.glDepthFunc(515);
+      GL45C.glDepthMask(true);
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      } else {
+         GL45C.glDisable(2884);
+      }
+
+      GL45C.glCullFace(1029);
+      this.prepassShader.bind();
+      GL45C.glActiveTexture(33984);
+      GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+      this.prepassShader.set("uAlbedo", 0);
+      this.prepassShader.set("uVP", this.vp);
+
+      for (Mesh var105 : var88) {
+         if (var105.countO != 0) {
+            GL45C.glBindVertexArray(var105.vaoO);
+            GL45C.glBindBuffer(34963, var105.iboO);
+            GL45C.glDrawElements(4, var105.countO, 5125, 0L);
+         }
+      }
+
+      GL45C.glDisable(2884);
+
+      for (Mesh var106 : var88) {
+         if (var106.countC != 0) {
+            GL45C.glBindVertexArray(var106.vaoC);
+            GL45C.glBindBuffer(34963, var106.iboC);
+            GL45C.glDrawElements(4, var106.countC, 5125, 0L);
+         }
+      }
+
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      GL45C.glDisable(2884);
+      if (this.machineVerts > 0) {
+         GL45C.glBindVertexArray(this.machineVao);
+         GL45C.glDrawArrays(4, 0, this.machineVerts);
+      }
+
+      if (this.entityVerts > 0) {
+         GL45C.glBindVertexArray(this.entityVao);
+         GL45C.glDrawArrays(4, 0, this.entityVerts);
+      }
+
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      if (var12 != null && var13 != null && !var13.isEmpty()) {
+         var12.renderPrepass(var13, this.vp, var3);
+      }
+
+      GL45C.glBindFramebuffer(36008, this.gbufferFbo);
+      GL45C.glBindFramebuffer(36009, this.taaDepthFbo);
+      GL45C.glBlitFramebuffer(0, 0, this.sceneW, this.sceneH, 0, 0, this.sceneW, this.sceneH, 256, 9728);
+      if (var86) {
+         GL45C.glBindFramebuffer(36008, this.gbufferFbo);
+         GL45C.glBindFramebuffer(36009, this.prevDepthFbo);
+         GL45C.glBlitFramebuffer(0, 0, this.sceneW, this.sceneH, 0, 0, this.sceneW, this.sceneH, 256, 9728);
+      }
+
+      trace("E-prepass-done");
+      if (this.rtx.gtao) {
+         GL45C.glDisable(2929);
+         this.gtaoProg.bind();
+         GL45C.glBindImageTexture(0, this.aoRawTex, 0, false, 0, 35001, 33321);
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.sceneDepth);
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(3553, this.sceneNormal);
+         this.gtaoProg.set("uDepth", 0);
+         this.gtaoProg.set("uNormal", 1);
+         this.gtaoProg.set("uInvProj", this.invProjJitter);
+         this.gtaoProg.set("uView", this.view);
+         this.gtaoProg.set("uFullSize", (float)this.sceneW, (float)this.sceneH);
+         this.gtaoProg.set("uFrameIndex", (int)(this.frame % 65536L));
+         this.gtaoProg.set("uSlices", this.softwareGL ? 1 : 2);
+         this.gtaoProg.set("uSteps", this.softwareGL ? 2 : 4);
+         GL45C.glDispatchCompute((this.gtaoW + 7) / 8, (this.gtaoH + 7) / 8, 1);
+         GL45C.glMemoryBarrier(40);
+
+         for (int var99 = 0; var99 < 2; var99++) {
+            this.gtaoBlurProg.bind();
+            int var107 = var99 == 0 ? this.aoTempTex : this.aoBlurTex;
+            int var114 = var99 == 0 ? this.aoRawTex : this.aoTempTex;
+            GL45C.glBindImageTexture(0, var107, 0, false, 0, 35001, 33321);
+            GL45C.glActiveTexture(33984);
+            GL45C.glBindTexture(3553, var114);
+            GL45C.glActiveTexture(33985);
+            GL45C.glBindTexture(3553, this.sceneDepth);
+            this.gtaoBlurProg.set("uInAO", 0);
+            this.gtaoBlurProg.set("uDepth", 1);
+            this.gtaoBlurProg.set("uDir", var99 == 0 ? 1 : 0, var99 == 0 ? 0 : 1);
+            GL45C.glDispatchCompute((this.gtaoW + 7) / 8, (this.gtaoH + 7) / 8, 1);
+            GL45C.glMemoryBarrier(40);
+         }
+      }
+
+      this.probe("prepass-gtao");
+      trace("F-gtao-done");
+      float var100 = 0.14F;
+      double var108 = Math.abs(var19 - (double)this.lastRtCamX) + Math.abs(var21 - (double)this.lastRtCamY) + Math.abs(var23 - (double)this.lastRtCamZ);
+      this.lastRtCamX = (float)var19;
+      this.lastRtCamY = (float)var21;
+      this.lastRtCamZ = (float)var23;
+      if (var108 > 0.01) {
+         var100 = 0.35F;
+      }
+
+      boolean var118 = var108 <= 0.002
+         && (double)Math.abs(var34 - this.lastRtYaw) < 0.001
+         && (double)Math.abs(var35 - this.lastRtPitch) < 0.001
+         && !this.regionTouched
+         && this.frame - (long)this.lastRtFrame < 20L;
+      this.regionTouched = false;
+      int var120 = this.useRtA ? this.rtTexA : this.rtTexB;
+      if (var86 && !var118) {
+         this.lastRtFrame = (int)this.frame;
+         this.lastRtYaw = var34;
+         this.lastRtPitch = var35;
+         GL45C.glDisable(2929);
+         int var77 = this.useRtA ? this.rtTexA : this.rtTexB;
+         int var78 = this.useRtA ? this.rtTexB : this.rtTexA;
+         this.rtShader.bind();
+         GL45C.glBindImageTexture(0, var78, 0, false, 0, 35001, 34842);
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.sceneDepth);
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(3553, var77);
+         GL45C.glActiveTexture(33986);
+         GL45C.glBindTexture(32879, this.voxTex);
+         GL45C.glActiveTexture(33987);
+         GL45C.glBindTexture(32879, this.litTex);
+         GL45C.glActiveTexture(33989);
+         GL45C.glBindTexture(32879, this.colTex);
+         GL45C.glActiveTexture(33990);
+         GL45C.glBindTexture(3553, this.sceneNormal);
+         GL45C.glActiveTexture(33991);
+         GL45C.glBindTexture(3553, this.prevDepthTex);
+         this.rtShader.set("uDepth", 0);
+         this.rtShader.set("uHistory", 1);
+         this.rtShader.set("uVox", 2);
+         this.rtShader.set("uLit", 3);
+         this.rtShader.set("uCol", 5);
+         this.rtShader.set("uNormal", 6);
+         this.rtShader.set("uPrevDepth", 7);
+         this.rtShader.set("uRegionMin", this.regionMinX, 0, this.regionMinZ);
+         this.rtShader.set("uRegionXZ", 128);
+         this.rtShader.set("uRegionY", 256);
+         this.rtShader.set("uInvVP", this.invVp);
+         this.rtShader.set("uPrevVP", this.prevVp);
+         this.rtShader.set("uCam", (float)var19, (float)var21, (float)var23);
+         this.rtShader.set("uSunColor", this.sunColor);
+         this.rtShader.set("uSkyAmbient", this.skyAmbient);
+         this.rtShader.set("uFogColor", this.fogColor);
+         this.rtShader.set("uWarmLight", this.warmLight);
+         this.rtShader.set("uDim", this.rtW, this.rtH);
+         this.rtShader.set("uFrame", (int)(this.frame % 65536L));
+         this.rtShader.set("uShadowOn", this.rtx.shadows ? 1.0F : 0.0F);
+         this.rtShader.set("uGIOn", this.rtx.gi > 0 ? 1.0F : 0.0F);
+         this.rtShader.set("uBlend", var100);
+         this.rtShader.set("uQuality", (float)this.rtx.gi);
+         GL45C.glDispatchCompute((this.rtW + 7) / 8, (this.rtH + 7) / 8, 1);
+         GL45C.glMemoryBarrier(40);
+         this.useRtA = !this.useRtA;
+         var120 = var78;
+      }
+
+      int var121 = var120;
+      if (var86 && this.rtx.denoise && !var118) {
+         GL45C.glDisable(2929);
+         this.denoiseShader.bind();
+         int[] var122 = new int[]{1, 2, 4};
+         float[] var79 = new float[]{0.006F, 0.012F, 0.02F};
+         int var80 = var120;
+
+         for (int var81 = 0; var81 < 3; var81++) {
+            int var82 = var81 % 2 == 0 ? this.denoiseTexA : this.denoiseTexB;
+            GL45C.glBindImageTexture(0, var82, 0, false, 0, 35001, 34842);
+            GL45C.glActiveTexture(33984);
+            GL45C.glBindTexture(3553, var80);
+            GL45C.glActiveTexture(33985);
+            GL45C.glBindTexture(3553, this.sceneNormal);
+            GL45C.glActiveTexture(33986);
+            GL45C.glBindTexture(3553, this.sceneDepth);
+            this.denoiseShader.set("uIn", 0);
+            this.denoiseShader.set("uNormal", 1);
+            this.denoiseShader.set("uDepth", 2);
+            this.denoiseShader.set("uDim", this.rtW, this.rtH);
+            this.denoiseShader.set("uStep", var122[var81]);
+            this.denoiseShader.set("uSigmaZ", var79[var81]);
+            this.denoiseShader.set("uSigmaN", 32.0F);
+            GL45C.glDispatchCompute((this.rtW + 7) / 8, (this.rtH + 7) / 8, 1);
+            GL45C.glMemoryBarrier(40);
+            var80 = var82;
+         }
+
+         var121 = this.denoiseTexA;
+      } else if (var86 && this.rtx.denoise && var118) {
+         var121 = this.denoiseTexA;
+      }
+
+      if (!var86) {
+         var121 = this.blackTex();
+      }
+
+      this.probe("rt-denoise");
+      trace("G-rt-done");
+      this.profFrameMark = System.nanoTime();
+      this.profSky = this.profFrameMark - this.profT0;
+      GL45C.glBindFramebuffer(36160, this.sceneFbo);
+      GL45C.glViewport(0, 0, this.sceneW, this.sceneH);
+      GL45C.glClearColor(this.fogColor.x, this.fogColor.y, this.fogColor.z, 1.0F);
+      GL45C.glClear(16384);
+      GL45C.glEnable(2929);
+      GL45C.glDepthFunc(515);
+      GL45C.glDepthMask(true);
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      } else {
+         GL45C.glDisable(2884);
+      }
+
+      GL45C.glCullFace(1029);
+      GL45C.glDisable(2929);
+      GL45C.glDepthMask(false);
+      this.skyShader.bind();
+      GL45C.glActiveTexture(33984);
+      this.skyShader.set("uCamPos", (float)var19, (float)(var21 + var27), (float)var23);
+      this.skyShader.set("uInvVP", this.invVp);
+      this.skyShader.set("uSunDir", this.sunDir);
+      this.skyShader.set("uSunColor", this.sunColor);
+      this.skyShader.set("uSkyAmbient", this.skyAmbient);
+      this.skyShader.set("uFogColor", this.fogColor);
+      this.skyShader.set("uTime", (float)((double)this.frame * 0.016));
+      this.skyShader.set("uNight", Math.clamp(-this.sunDir.y * 6.0F + 0.4F, 0.0F, 1.0F));
+      this.skyShader.set("uUnder", var18);
+      GL45C.glBindVertexArray(this.fsVao);
+      GL45C.glDrawArrays(4, 0, 3);
+      GL45C.glEnable(2929);
+      GL45C.glDepthMask(true);
+      this.profTerrain = System.nanoTime() - this.profFrameMark;
+      this.profFrameMark = System.nanoTime();
+      this.gpuTimeBegin(0);
+      GL45C.glDepthFunc(Boolean.getBoolean("strata.equal") ? 514 : 515);
+      this.chunkShader.bind();
+      GL45C.glActiveTexture(33984);
+      GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+      GL45C.glActiveTexture(33985);
+      GL45C.glBindTexture(35866, this.atlas.matTexture());
+      GL45C.glActiveTexture(33986);
+      GL45C.glBindTexture(3553, var121);
+      this.chunkShader.set("uAlbedo", 0);
+      this.chunkShader.set("uMat", 1);
+      this.chunkShader.set("uRT", 2);
+      this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+      this.chunkShader.set("uVP", this.vp);
+      this.chunkShader.set("uCamPos", (float)var19, (float)var21, (float)var23);
+      this.chunkShader.set("uSunColor", this.sunColor);
+      this.chunkShader.set("uSkyAmbient", this.skyAmbient);
+      this.chunkShader.set("uFogColor", this.fogColor);
+      this.chunkShader.set("uFogDensity", this.curFogDensity);
+      this.chunkShader.set("uDebug", this.debugChannel);
+      this.chunkShader.set("uCheap", this.softwareGL ? 1 : 0);
+      this.chunkShader.set("uGI", this.rtx.gi > 0 ? 0.5F : 0.0F);
+      this.chunkShader.set("uShadow", this.rtx.gi > 0 ? 1.0F : 0.0F);
+      this.chunkShader.set("uGroundBounce", this.groundBounce);
+      this.bindChunkPhase7Textures(this.chunkShader, 4, 5);
+      this.chunkShader.set("uUnder", var18);
+      this.chunkShader.set("uUnderDepth", var17 ? 6.0F : 0.0F);
+      this.chunkShader.set("uStressVis", this.stressVeins ? 1 : 0);
+
+      for (Mesh var127 : var88) {
+         if (var127.countO != 0) {
+            GL45C.glBindVertexArray(var127.vaoO);
+            GL45C.glBindBuffer(34963, var127.iboO);
+            GL45C.glDrawElements(4, var127.countO, 5125, 0L);
+         }
+      }
+
+      GL45C.glDisable(2884);
+
+      for (Mesh var128 : var88) {
+         if (var128.countC != 0) {
+            GL45C.glBindVertexArray(var128.vaoC);
+            GL45C.glBindBuffer(34963, var128.iboC);
+            GL45C.glDrawElements(4, var128.countC, 5125, 0L);
+         }
+      }
+
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      GL45C.glDepthFunc(515);
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      GL45C.glDisable(2884);
+      GL45C.glEnable(3042);
+      GL45C.glBlendFunc(770, 771);
+      GL45C.glDepthMask(false);
+      if (this.anyVisibleGlass) {
+         GL45C.glBindFramebuffer(36008, this.sceneFbo);
+         GL45C.glBindFramebuffer(36009, this.copyFbo);
+         GL45C.glBlitFramebuffer(0, 0, this.sceneW, this.sceneH, 0, 0, this.sceneW, this.sceneH, 16384, 9728);
+         GL45C.glBindFramebuffer(36160, this.sceneFbo);
+         GL45C.glViewport(0, 0, this.sceneW, this.sceneH);
+      }
+
+      this.chunkShader.bind();
+      GL45C.glActiveTexture(33991);
+      GL45C.glBindTexture(3553, this.copyColor);
+      this.chunkShader.set("uSceneTex", 7);
+      this.chunkShader.set("uGlass", 1.0F);
+
+      for (Mesh var129 : var88) {
+         if (var129.countT != 0) {
+            GL45C.glBindVertexArray(var129.vaoT);
+            GL45C.glBindBuffer(34963, var129.iboT);
+            GL45C.glDrawElements(4, var129.countT, 5125, 0L);
+         }
+      }
+
+      this.chunkShader.set("uGlass", 0.0F);
+      GL45C.glDepthMask(true);
+      GL45C.glDisable(3042);
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      this.drawBreakOverlay(var2);
+      if (var15 != null && !var15.isEmpty() && var16 != null) {
+         GL45C.glDisable(2884);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         GL45C.glDepthMask(false);
+         var16.renderDrops(var1, var15, var3);
+         GL45C.glDepthMask(true);
+         GL45C.glDisable(3042);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+
+      if (this.fallingBlocks != null && !this.fallingBlocks.isEmpty() && var16 != null) {
+         GL45C.glDisable(2884);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         var16.renderFalling(var1, this.fallingBlocks, var3);
+         GL45C.glDisable(3042);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+
+      this.drawAccum(this.machineVao, this.machineVerts);
+      if (this.ghostList != null && !this.ghostList.isEmpty()) {
+         this.drawGhostPass();
+      }
+
+      this.drawBuildGhost();
+      if (var12 != null && var13 != null && !var13.isEmpty()) {
+         var12.setSoftwareTaps(this.softwareGL);
+         GL45C.glActiveTexture(33987);
+         GL45C.glBindTexture(3553, var121);
+         GL45C.glActiveTexture(33988);
+         GL45C.glBindTexture(3553, this.rtx.gtao ? this.aoBlurTex : this.whiteTex());
+         GL45C.glActiveTexture(33989);
+         GL45C.glBindTexture(35866, this.shadowTexArray);
+         var12.render(
+            var13,
+            this.vp,
+            this.sunColor,
+            this.skyAmbient,
+            this.fogColor,
+            var85,
+            var19,
+            var21,
+            var23,
+            var121,
+            this.sceneW,
+            this.sceneH,
+            this.rtx.gi > 0 ? 1.0F : 0.0F,
+            this.rtx.gi > 0 ? 1.0F : 0.0F,
+            this.csmMatrices,
+            this.csmTexelWorld,
+            this.rtx.shadows ? 1.0F : 0.0F,
+            this.rtx.gtao ? 1.0F : 0.0F,
+            var3
+         );
+      }
+
+      this.drawAccum(this.entityVao, this.entityVerts);
+      this.probe("scene-terrain");
+      this.probe("Z0-pre-particles");
+      GL45C.glDisable(2884);
+      Matrix4f var126 = this.particleVp;
+      var126.set(this.vp);
+      this.particleShader.bind();
+      this.particleShader.set("uVP", var126);
+      this.particleShader.set("uRes", (float)this.sceneW, (float)this.sceneH);
+      this.particleShader.set("uCamPos", (float)var19, (float)var21, (float)var23);
+      this.particles.render(var126, (float)this.sceneW, (float)this.sceneH, var19, var21, var23);
+      this.probe("Z1-post-particles");
+      if (var8 != null && var11) {
+         this.drawSelection(var8);
+      }
+
+      if (var8 != null && var11) {
+         this.drawTemplateGhost(var8);
+      }
+
+      if (var11) {
+         this.drawBossCompassArrow(var2, var13, var19, var21 + var27, var23, var39, var41, var43, var53, var55, var57);
+      }
+
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
+      }
+
+      this.profTerrain = this.profTerrain + (System.nanoTime() - this.profFrameMark);
+      this.profFrameMark = System.nanoTime();
+      this.gpuTimeEnd();
+      if (this.anyVisibleLiquid) {
+         GL45C.glBindFramebuffer(36008, this.sceneFbo);
+         GL45C.glBindFramebuffer(36009, this.copyFbo);
+         GL45C.glBlitFramebuffer(0, 0, this.sceneW, this.sceneH, 0, 0, this.sceneW, this.sceneH, 16640, 9728);
+         GL45C.glBindFramebuffer(36160, this.sceneFbo);
+         GL45C.glViewport(0, 0, this.sceneW, this.sceneH);
+      }
+
+      this.gpuTimeBegin(1);
+      if (this.anyVisibleLiquid) {
+         GL45C.glDisable(2884);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         this.waterShader.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.copyColor);
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(3553, this.copyDepth);
+         GL45C.glActiveTexture(33986);
+         GL45C.glBindTexture(3553, var121);
+         this.waterShader.set("uScene", 0);
+         this.waterShader.set("uDepth", 1);
+         this.waterShader.set("uRT", 2);
+         this.waterShader.set("uRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+         this.waterShader.set("uVP", this.vp);
+         this.waterShader.set("uInvVP", this.invVp);
+         this.waterShader.set("uCamPos", (float)var19, (float)(var21 + var27), (float)var23);
+         this.waterShader.set("uSunColor", this.sunColor);
+         this.waterShader.set("uSkyAmbient", this.skyAmbient);
+         this.waterShader.set("uFogColor", this.fogColor);
+         this.waterShader.set("uFogDensity", var85);
+         this.waterShader.set("uSSR", this.rtx.ssr ? 1 : 0);
+         this.waterShader.set("uShadow", this.rtx.gi > 0 ? 1.0F : 0.0F);
+         this.waterShader.set("uCheap", this.softwareGL ? 1 : 0);
+         GL45C.glActiveTexture(33989);
+         GL45C.glBindTexture(35866, this.shadowTexArray);
+         this.waterShader.set("uShadowMap", 5);
+
+         for (int var130 = 0; var130 < 3; var130++) {
+            this.waterShader.set("uLightVP[" + var130 + "]", this.csmMatrices[var130]);
+         }
+
+         this.waterShader.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
+         this.waterShader.set("uCascadeSplits[1]", CascadeShadowSystem.SPLITS[1]);
+         this.waterShader.set("uCascadeSplits[2]", CascadeShadowSystem.SPLITS[2]);
+         this.waterShader.set("uCascadeTexel[0]", this.csmTexelWorld[0]);
+         this.waterShader.set("uCascadeTexel[1]", this.csmTexelWorld[1]);
+         this.waterShader.set("uCascadeTexel[2]", this.csmTexelWorld[2]);
+         this.waterShader.set("uShadowTaps", this.softwareGL ? 8 : 16);
+         this.waterShader.set("uCSM", this.rtx.shadows ? 1.0F : 0.0F);
+         this.probe("Z2-post-blit");
+         double var131 = var19;
+         double var137 = var23;
+
+         for (Mesh var84 : var88) {
+            var84.sortDist = (double)this.dist2(var84, var131, var137);
+         }
+
+         var88.sort(FAR_FIRST);
+         GL45C.glDepthMask(true);
+
+         for (Mesh var143 : var88) {
+            if (var143.countL != 0) {
+               GL45C.glBindVertexArray(var143.vaoL);
+               GL45C.glBindBuffer(34963, var143.iboL);
+               GL45C.glDrawElements(4, var143.countL, 5125, 0L);
+               this.drawCalls++;
+            }
+         }
+
+         GL45C.glDepthMask(true);
+         GL45C.glDisable(3042);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+
+         GL45C.glDepthFunc(515);
+      }
+
+      this.gpuTimeEnd();
+      trace("H-water-done");
+      if (var16 != null) {
+         GL45C.glClear(256);
+         GL45C.glEnable(2929);
+         GL45C.glDepthFunc(515);
+         GL45C.glDisable(2884);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         this.handVp.identity().perspective((float)Math.toRadians(68.0), (float)var6 / (float)var7, 0.06F, 8.0F).mul(this.view);
+         this.handVpActive = true;
+         int var132 = (int)Math.floor(var2.x);
+         int var134 = (int)Math.floor(var2.y + var2.eyeH());
+         int var138 = (int)Math.floor(var2.z);
+         var16.setCamera(
+            var19,
+            var21 + var27,
+            var23,
+            var53,
+            var55,
+            var57,
+            var59,
+            var61,
+            var63,
+            var39,
+            var41,
+            var43,
+            var1.getSky(var132, var134, var138),
+            var1.getBlk(var132, var134, var138)
+         );
+         var16.renderHand(var1, var2, var10);
+         this.handVpActive = false;
+         GL45C.glDisable(3042);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+
+      this.probe("scene-late");
+      this.profWater = System.nanoTime() - this.profFrameMark;
+      this.profFrameMark = System.nanoTime();
+      this.gpuTimeBegin(2);
+      GL45C.glDisable(2929);
+      GL45C.glDisable(3042);
+      trace("I-hand-done");
+      int var133 = this.sceneColor;
+      if (this.rtx.taa) {
+         int var135 = this.taaColor[this.taaIndex];
+         int var139 = this.taaColor[this.taaIndex ^ 1];
+         GL45C.glBindFramebuffer(36160, this.taaFbo[this.taaIndex]);
+         GL45C.glViewport(0, 0, this.sceneW, this.sceneH);
+         this.taaProg.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.sceneColor);
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(3553, var139);
+         GL45C.glActiveTexture(33986);
+         GL45C.glBindTexture(3553, this.taaDepthTex);
+         this.taaProg.set("uCurrentColor", 0);
+         this.taaProg.set("uHistoryColor", 1);
+         this.taaProg.set("uCurrentDepth", 2);
+         this.taaProg.set("uInvCurVP", this.invVp);
+         this.taaProg.set("uPrevVP", this.prevUnjitteredVP);
+         this.taaProg.set("uHistoryValid", this.taaHistoryValid ? 1 : 0);
+         GL45C.glBindVertexArray(this.fsVao);
+         GL45C.glDrawArrays(4, 0, 3);
+         var133 = var135;
+         this.taaIndex ^= 1;
+         this.taaHistoryValid = true;
+      }
+
+      trace("J-taa-done");
+      boolean var136 = this.sceneW < this.fboW || this.sceneH < this.fboH;
+      int var140 = var133;
+      if (var136) {
+         GL45C.glBindFramebuffer(36160, this.upFbo);
+         GL45C.glViewport(0, 0, this.fboW, this.fboH);
+         this.easuShader.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, var133);
+         this.easuShader.set("uTex", 0);
+         this.easuShader.set("uSrcSize", (float)this.sceneW, (float)this.sceneH);
+         this.easuShader.set("uDstSize", (float)this.fboW, (float)this.fboH);
+         GL45C.glBindVertexArray(this.fsVao);
+         GL45C.glDrawArrays(4, 0, 3);
+         var140 = this.upColor;
+      }
+
+      trace("K-easu-done");
+      int var141 = var140;
+      if (this.rtx.sharpen) {
+         GL45C.glBindFramebuffer(36160, this.sharpFbo);
+         GL45C.glViewport(0, 0, this.fboW, this.fboH);
+         this.rcasShader.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, var140);
+         this.rcasShader.set("uTex", 0);
+         this.rcasShader.set("uSharpness", var136 ? 0.3F : 0.12F);
+         GL45C.glBindVertexArray(this.fsVao);
+         GL45C.glDrawArrays(4, 0, 3);
+         var141 = this.sharpColor;
+      }
+
+      trace("L-rcas-done");
+      if (this.rtx.eyeAdapt) {
+         this.runEyeAdaptation(var141);
+      }
+
+      trace("M-adapt-done");
+      if (this.rtx.bloom) {
+         this.doBloom(var141);
+      }
+
+      trace("N-bloom-done");
+      GL45C.glBindFramebuffer(36160, 0);
+      GL45C.glViewport(0, 0, this.fboW, this.fboH);
+      this.postShader.bind();
+      GL45C.glActiveTexture(33984);
+      GL45C.glBindTexture(3553, var141);
+      GL45C.glActiveTexture(33985);
+      GL45C.glBindTexture(3553, this.rtx.bloom ? this.bloomTexA : this.blackTex());
+      GL45C.glActiveTexture(33986);
+      GL45C.glBindTexture(3553, this.exposureTex);
+      this.postShader.set("uScene", 0);
+      this.postShader.set("uBloom", 1);
+      this.postShader.set("uExposureTex", 2);
+      this.postShader.set("uManualEV", this.rtx.exposure);
+      this.postShader.set("uToneMode", this.toneMode);
+      this.postShader.set("uUnder", var18);
+      // v5.6.1: bloom now has LOW (0.06) and HIGH (0.14) levels instead of a fixed 0.1
+      this.postShader.set("uBloomAmt", this.rtx.bloom ? (this.rtx.bloomHigh ? 0.14F : 0.06F) : 0.0F);
+      this.postShader.set("uVignette", this.rtx.vignette ? 1.0F : 0.0F);
+      this.postShader.set("uAdaptOn", this.rtx.eyeAdapt ? 1 : 0);
+      this.setPostFxUniforms(var14, var2);
+      GL45C.glBindVertexArray(this.fsVao);
+      GL45C.glDrawArrays(4, 0, 3);
+      GL45C.glEnable(2929);
+      this.probe("post");
+      this.prevVp.set(this.vp);
+      this.prevUnjitteredVP.set(this.curUnjitteredVP);
+      this.gpuTimeEnd();
+      this.gpuRingNext();
+      this.profPost = System.nanoTime() - this.profFrameMark;
+      if (this.frame == 120L) {
+         System.out
+            .println(
+               String.format(
+                  "[prof] ms sky=%.0f terrain=%.0f water=%.0f post=%.0f total=%.0f (scene %dx%d scale=%d%% rt %dx%d exposure=%.2f)",
+                  (double)this.profSky / 1000000.0,
+                  (double)this.profTerrain / 1000000.0,
+                  (double)this.profWater / 1000000.0,
+                  (double)this.profPost / 1000000.0,
+                  (double)(System.nanoTime() - this.profT0) / 1000000.0,
+                  this.sceneW,
+                  this.sceneH,
+                  this.effectiveScale(),
+                  this.rtW,
+                  this.rtH,
+                  this.eyeExposure
+               )
+            );
+      }
+   }
+
+   public int effectiveScale() {
+      return this.softwareGL ? 50 : Math.max(25, Math.min(100, this.rtx.renderScale));
+   }
+
+   private void setPostFxUniforms(CombatFx var1, Player var2) {
+      this.postShader.set("uAberrPulse", var1 != null ? var1.aberrPulse() : 0.0F);
+      this.postShader.set("uDarkOut", this.rtx.darkOut ? 1 : 0);
+      this.postShader.set("uPlayerYaw", var2.yaw);
+      this.postShader.set("uStunBlur", var1 != null ? var1.stun : 0.0F);
+      this.postShader.set("uBlind", var1 != null ? var1.blind : 0.0F);
+   }
+
+   public void requestResize() {
+      this.fboW = 0;
+   }
+
+   private int blackTex() {
+      if (this.blackTex == 0) {
+         this.blackTex = GL45C.glGenTextures();
+         GL45C.glBindTexture(3553, this.blackTex);
+         ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+         var1.put((byte)0).put((byte)0).put((byte)0).put((byte)-1).flip();
+         GL45C.glTexImage2D(3553, 0, 32856, 1, 1, 0, 6408, 5121, var1);
+         GL45C.glTexParameteri(3553, 10241, 9728);
+         GL45C.glTexParameteri(3553, 10240, 9728);
+      }
+
+      return this.blackTex;
+   }
+
+   private float dist2(Mesh var1, double var2, double var4) {
+      float var6 = (float)((double)(var1.minX + 8.0F) - var2);
+      float var7 = (float)((double)(var1.minZ + 8.0F) - var4);
+      return var6 * var6 + var7 * var7;
+   }
+
+   public void drawDynamicChunkMesh(FloatBuffer var1, int var2) {
+      this.drawDynamicChunkMesh(var1, var2, 0);
+   }
+
+   public void drawDynamicChunkMesh(FloatBuffer var1, int var2, int var3) {
+      this.dynamicDraws++;
+      if (this.dynVao == 0) {
+         this.dynVao = GL45C.glGenVertexArrays();
+         this.dynVbo = GL45C.glGenBuffers();
+         GL45C.glBindVertexArray(this.dynVao);
+         GL45C.glBindBuffer(34962, this.dynVbo);
+         VertexFormat.applyChunkLayout();
+         GL45C.glBindVertexArray(0);
+         GL45C.glBindBuffer(34962, 0);
+         this.vboByVao.put(this.dynVao, this.dynVbo);
+      }
+
+      this.chunkShader.bind();
+      GL45C.glActiveTexture(33984);
+      GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+      GL45C.glActiveTexture(33985);
+      GL45C.glBindTexture(35866, this.atlas.matTexture());
+      GL45C.glActiveTexture(33986);
+      GL45C.glBindTexture(3553, this.blackTex());
+      this.chunkShader.set("uAlbedo", 0);
+      this.chunkShader.set("uMat", 1);
+      this.chunkShader.set("uRT", 2);
+      this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+      this.chunkShader.set("uVP", this.handVpActive ? this.handVp : this.vp);
+      this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
+      this.chunkShader.set("uSunColor", this.sunColor);
+      this.chunkShader.set("uSkyAmbient", this.skyAmbient);
+      this.chunkShader.set("uFogColor", this.fogColor);
+      this.chunkShader.set("uFogDensity", 0.0F);
+      this.chunkShader.set("uDebug", 0);
+      this.chunkShader.set("uCheap", this.softwareGL ? 1 : 0);
+      this.chunkShader.set("uGI", 0.0F);
+      this.chunkShader.set("uShadow", this.rtx.shadows ? 1.0F : 0.0F);
+      this.chunkShader.set("uUnder", 0);
+      this.chunkShader.set("uUnderDepth", 0.0F);
+      this.chunkShader.set("uGhost", var3);
+      this.chunkShader.set("uOffset", 0.0F, 0.0F, 0.0F);
+      this.chunkShader.set("uGroundBounce", this.groundBounce);
+      this.chunkShader.set("uStressVis", this.stressVeins ? 1 : 0);
+      this.bindChunkPhase7Textures(this.chunkShader, 4, 5);
+      GL45C.glBindVertexArray(this.dynVao);
+      GL45C.glBindBuffer(34962, this.dynVbo);
+      GL45C.glBufferData(34962, var1, 35040);
+      GL45C.glDrawArrays(4, 0, var2);
+      GL45C.glBindBuffer(34962, 0);
+      GL45C.glBindVertexArray(0);
+      this.chunkShader.set("uGhost", 0);
+   }
+
+   public void armBuildGhost(World var1, int var2, int var3, int var4, int var5, Raycast.Hit var6, boolean var7) {
+      this.ghostWorld = var1;
+      this.ghostForm = var2;
+      this.ghostOrient = var3;
+      this.ghostHeightSteps = var4;
+      this.ghostHeldId = var5;
+      this.ghostHit = var6;
+      this.ghostUiActive = var7;
+   }
+
+   private void drawBuildGhost() {
+      if (this.ghostHit != null && this.ghostForm != 0 && this.ghostHeldId > 0 && this.ghostUiActive && this.ghostWorld != null) {
+         if (this.grabbedLike()) {
+            int var1 = this.ghostHit.x() + (int)Math.signum((float)this.ghostHit.nx());
+            int var2 = this.ghostHit.y() + (int)Math.signum((float)this.ghostHit.ny());
+            int var3 = this.ghostHit.z() + (int)Math.signum((float)this.ghostHit.nz());
+            int var4 = this.ghostWorld.getBlock(var1, var2, var3);
+            boolean var5 = var4 == 0 || Blocks.replaceable(var4);
+            boolean var6 = Blocks.canShape(this.ghostHeldId);
+            int var7 = ShapeStitcher.resolveCornerWord(this.ghostWorld, var1, var2, var3, this.ghostForm, this.ghostOrient, this.ghostHeightSteps * 2);
+            List<ShapeMesher.Box> var8 = ShapeMesher.renderBoxes(var7 & 63, var7 >> 6 & 63);
+            if (!var8.isEmpty()) {
+               float var9 = (float)this.ghostHeightSteps * 0.25F;
+               int var10 = !var6 ? 3 : (var5 ? 1 : 2);
+               FloatBuffer var11 = ByteBuffer.allocateDirect(var8.size() * 6 * 6 * 13 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+               int var12 = 0;
+
+               for (ShapeMesher.Box var14 : var8) {
+                  for (int var15 = 0; var15 < 6; var15++) {
+                     int[] var16 = Mesher.FACE_N[var15];
+                     float[] var17 = Mesher.FACE_V[var15];
+                     int[] var18 = new int[]{0, 1, 2, 0, 2, 3};
+
+                     for (int var22 : var18) {
+                        var11.put((float)var1 + (float)(var14.x0 + (double)var17[var22 * 3] * (var14.x1 - var14.x0)))
+                           .put((float)var2 + var9 + (float)(var14.y0 + (double)var17[var22 * 3 + 1] * (var14.y1 - var14.y0)))
+                           .put((float)var3 + (float)(var14.z0 + (double)var17[var22 * 3 + 2] * (var14.z1 - var14.z0)));
+                        var11.put(0.0F).put(0.0F);
+                        var11.put(0.0F);
+                        var11.put((float)var16[0]).put((float)var16[1]).put((float)var16[2]);
+                        var11.put(1.0F).put(0.6F).put(1.0F).put(0.0F);
+                        var12++;
+                     }
+                  }
+               }
+
+               if (var12 != 0) {
+                  var11.flip();
+                  GL45C.glDepthMask(false);
+                  GL45C.glDisable(2884);
+                  this.drawDynamicChunkMesh(var11, var12, var10);
+                  GL45C.glDepthMask(true);
+                  if (this.cullEnabled) {
+                     GL45C.glEnable(2884);
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   private boolean grabbedLike() {
+      return this.ghostUiActive;
+   }
+
+   private void drawGhostPass() {
+      double var1 = this.lastCamX;
+      double var3 = this.lastCamZ;
+      List<int[]> var5 = this.ghostList;
+      if (var5.size() > 96) {
+         var5 = var5.subList(0, 96);
+      }
+
+      FloatBuffer var6 = ByteBuffer.allocateDirect(179712).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      byte var7 = 0;
+
+      for (int[] var9 : var5) {
+         if (var9.length >= 4) {
+            int var10 = var9[3];
+            if (var10 > 0 && var10 < 225) {
+               int[] var11 = Blocks.tiles(var10);
+               float var12 = (float)var9[0];
+               float var13 = (float)var9[1];
+               float var14 = (float)var9[2];
+
+               for (int var15 = 0; var15 < 6 && var7 + 6 <= 3456; var15++) {
+                  int[] var16 = Mesher.FACE_N[var15];
+                  float[] var17 = Mesher.FACE_V[var15];
+                  float[] var18 = Mesher.FACE_UV[var15];
+                  int var19 = var15 == 0 ? var11[0] : (var15 == 1 ? var11[1] : var11[2]);
+                  int[] var20 = new int[]{0, 1, 2, 0, 2, 3};
+
+                  for (int var24 : var20) {
+                     var6.put(var12 + var17[var24 * 3]).put(var13 + var17[var24 * 3 + 1]).put(var14 + var17[var24 * 3 + 2]);
+                     var6.put(var18[var24 * 2]).put(var18[var24 * 2 + 1]).put((float)var19);
+                     var6.put((float)var16[0]).put((float)var16[1]).put((float)var16[2]);
+                     var6.put(1.0F).put(0.6F).put(1.0F).put(0.0F);
+                  }
+
+                  var7 += 6;
+               }
+            }
+         }
+      }
+
+      if (var7 != 0) {
+         var6.flip();
+         GL45C.glDepthMask(false);
+         GL45C.glDisable(2884);
+         this.drawDynamicChunkMesh(var6, var7, 1);
+         GL45C.glDepthMask(true);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+   }
+
+   private void buildMachineMesh(World var1, List<int[]> var2) {
+      this.machineVerts = 0;
+      this.machineMeshBuf = this.ensureBuffer(this.machineMeshBuf, 524288);
+      FloatBuffer var3 = this.machineMeshBuf;
+      var3.clear();
+      boolean var4 = var1.electrical != null && var1.electrical.brownout;
+      int var5 = 0;
+      Object var6 = null;
+      Map var7 = null;
+      if (var2 != null && !var2.isEmpty()) {
+         for (int[] var9 : var2) {
+            int var10 = var9[0];
+            int var11 = var9[1];
+            int var12 = var9[2];
+            int var13 = var1.getBlock(var10, var11, var12);
+            if (var13 > 0) {
+               String var14 = Blocks.key(var13);
+               boolean varIsMachine = false;
+               if (var1.electrical != null) {
+                  ElectricalSystem.MachineDef var15 = var1.electrical.machineDef(var13);
+                  if (var15 != null) {
+                     varIsMachine = true;
+                     this.designBridge.applyInstanceScale(var14, var15.visualScale);
+                  }
+               }
+
+               float var30 = var1.powerAt(var10, var11, var12);
+               float var16 = var30 > 0.0F ? 8.0F + (float)Math.round(var30 * 15.0F) : 1.0F;
+               // v5.6.1: machine ambient floor raised 0.06 -> 0.34 (darkness parity with mobs)
+               float var17 = Math.min(1.0F, (float)var1.getSky(var10, var11 + 1, var12) / 15.0F + 0.34F);
+               float var18 = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var10, var11 + 1, var12) / 15.0F));
+               float var19 = 1.0F;
+               var6 = null;
+               var7 = null;
+               MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new MachineAnim());
+               var20.pose.clear();
+               switch (var13) {
+                  case 118:
+                     int var35 = var1.fluid.getHeadPressure(var10, var11 + 1, var12);
+                     float var39 = (float)this.frame * (0.9F + Math.min(7.0F, (float)var35 * 0.5F)) % 360.0F;
+                     float[] var42 = var20.pose.computeIfAbsent("rotor_wheel", var0 -> new float[6]);
+                     var42[0] = var42[1] = var42[2] = var42[3] = var42[4] = var42[5] = 0.0F;
+                     var42[0] = -var39;
+                     var6 = var20.pose;
+                     var19 = var35 > 0 ? 1.5F + Math.min(1.5F, (float)var35 / 20.0F) : 0.5F;
+                     if (var4) {
+                        var19 *= 0.55F + 0.45F * (0.5F + 0.5F * (float)Math.sin((double)this.frame * 1.9));
+                     }
+                     break;
+                  case 119:
+                     var19 = 0.4F + var30 * 2.2F;
+                     if (var4) {
+                        var19 *= 0.45F + 0.55F * Math.abs((float)Math.sin((double)this.frame * 1.3));
+                     }
+                     break;
+                  case 120:
+                     if (var30 > 0.02F) {
+                        var20.clipTime = (var20.clipTime + (0.3F + var30 * 1.4F) * 0.016666668F) % 1.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "crush_cycle", var20.clipTime, var20.pose);
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = null;
+                     }
+
+                     var19 = 0.6F + var30 * 1.6F;
+                     if (var4) {
+                        var19 *= 0.7F;
+                     }
+                     break;
+                  case 121:
+                     boolean var34 = machineActive(var1, var10, var11, var12);
+                     if (var34) {
+                        var20.clipTime = (var20.clipTime + (0.35F + var30 * 1.15F) * 0.016666668F) % 2.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "smelt_cycle", var20.clipTime, var20.pose);
+                        var19 = 0.9F + var30 * 1.7F + 0.35F * (0.5F + 0.5F * (float)Math.sin((double)(var20.clipTime * (float) Math.PI)));
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = null;
+                        var19 = 0.45F;
+                     }
+                  case 122:
+                  case 123:
+                  case 124:
+                  case 125:
+                  case 126:
+                  case 127:
+                  case 128:
+                  case 129:
+                  case 130:
+                  case 138:
+                  case 139:
+                  case 140:
+                  case 141:
+                  case 142:
+                  case 143:
+                  case 144:
+                  case 145:
+                  case 146:
+                  case 147:
+                  case 148:
+                  case 149:
+                  default:
+                     break;
+                  case 131:
+                     if (var30 > 0.01F) {
+                        var20.clipTime = (var20.clipTime + (0.25F + var30 * 1.75F) * 0.016666668F) % 4.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "sweep_scan", var20.clipTime, var20.pose);
+                        var19 = 0.8F + var30 * 1.8F;
+                        if (var4) {
+                           var19 *= 0.5F + 0.5F * Math.abs((float)Math.sin((double)((float)this.frame * 2.3F)));
+                        }
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = null;
+                        var19 = 0.15F;
+                     }
+                     break;
+                  case 132:
+                     var20.clipTime = (var20.clipTime + 0.016666668F) % 1.6F;
+                     var6 = this.designBridge.evaluatePose(var14, "ember_pulse", var20.clipTime, var20.pose);
+                     var19 = 1.3F + 0.8F * (0.5F + 0.5F * (float)Math.sin((double)(var20.clipTime * (float) Math.PI / 0.8F)));
+                     if (var4) {
+                        var19 *= 0.8F;
+                     }
+                     break;
+                  case 133:
+                     if (var30 > 0.01F) {
+                        var20.clipTime = (var20.clipTime + (0.2F + var30 * 2.3F) * 0.016666668F) % 1.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "belt_drive", var20.clipTime, var20.pose);
+                        var19 = 0.7F + var30 * 1.1F;
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = null;
+                        var19 = 0.25F;
+                     }
+
+                     if (var4) {
+                        var19 *= 0.7F;
+                     }
+                     break;
+                  case 134:
+                     var20.clipTime = (var20.clipTime + (0.3F + var30 * 0.9F) * 0.016666668F) % 2.0F;
+                     var6 = this.designBridge.evaluatePose(var14, "charge_pulse", var20.clipTime, var20.pose);
+                     float var33 = gridChargeRatio(var1);
+                     var7 = new HashMap();
+
+                     for (int var38 = 1; var38 <= 4; var38++) {
+                        float var41 = Math.max(0.0F, Math.min(1.0F, var33 * 4.0F - (float)(var38 - 1)));
+                        float var24 = 1.0F;
+                        if (var4 && this.frame % 13L < 2L) {
+                           var24 = 0.35F;
+                        }
+
+                        var7.put("charge_bar_" + var38, 0.25F + var41 * 2.4F * var24);
+                     }
+
+                     var19 = 0.5F + var30 * 1.2F;
+                     break;
+                  case 135:
+                     boolean var32 = machineActive(var1, var10, var11, var12);
+                     if (var32) {
+                        var20.clipTime = (var20.clipTime + (0.3F + var30 * 1.2F) * 0.016666668F) % 1.5F;
+                        var6 = this.designBridge.evaluatePose(var14, "smelt_pump", var20.clipTime, var20.pose);
+                        var19 = 1.4F + var30 * 1.6F;
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = null;
+                        var19 = 0.55F;
+                     }
+
+                     if (var4) {
+                        var19 *= 0.75F;
+                     }
+                     break;
+                  case 136:
+                     var19 = 0.35F + var30 * 1.9F;
+                     if (var4) {
+                        var19 *= 0.5F + 0.5F * Math.abs((float)Math.sin((double)((float)this.frame * 3.1F)));
+                     }
+                     break;
+                  case 137:
+                     int var31 = var1.fluid.getHeadPressure(var10, var11 + 1, var12);
+                     float var22 = (float)this.frame * (0.7F + Math.min(5.0F, (float)var31 * 0.4F)) % 360.0F;
+                     float[] var23 = var20.pose.computeIfAbsent("axle_wheel", var0 -> new float[6]);
+                     var23[0] = var23[1] = var23[2] = var23[3] = var23[4] = var23[5] = 0.0F;
+                     var23[2] = -var22;
+                     var6 = var20.pose;
+                     var19 = var31 > 0 ? 1.2F + Math.min(1.4F, (float)var31 / 24.0F) : 0.4F;
+                     if (var4) {
+                        var19 *= 0.8F;
+                     }
+                     break;
+                  case 150:
+                     int var21 = var1.fluid.getHeadPressure(var10, var11 + 1, var12);
+                     if (var21 > 0) {
+                        var20.clipTime = var20.clipTime + 0.02F + Math.min(0.1F, (float)var21 * 0.004F);
+                        var6 = this.designBridge.evaluatePose("waterwheel_generator", "spin_generate", var20.clipTime, var20.pose);
+                     } else {
+                        var6 = this.designBridge.evaluatePose("waterwheel_generator", "idle_dry", 0.0F, var20.pose);
+                     }
+
+                     var19 = var21 > 0 ? 1.2F + Math.min(1.4F, (float)var21 / 24.0F) : 0.4F;
+                     if (var4) {
+                        var19 *= 0.8F;
+                     }
+               }
+
+               switch (var13) {
+                  case 164:
+                     var19 = var30 > 0.01F ? 1.0F + var30 * 1.3F : 0.25F;
+                     if (var4) {
+                        var19 *= 0.7F;
+                     }
+                     break;
+                  case 165:
+                     var19 = var30 > 0.01F ? 0.5F + var30 * 2.0F : 0.2F;
+                     if (var4) {
+                        var19 *= 0.6F;
+                     }
+                     break;
+                  case 166:
+                     var19 = var30 > 0.01F ? 1.4F : 0.3F;
+                     if (var4) {
+                        var19 *= 0.55F + 0.45F * Math.abs((float)Math.sin((double)this.frame * 2.4));
+                     }
+
+                     if (var1.nightDebt != null) {
+                        float var36 = var1.nightDebt.residualNormalized();
+                        float var40 = 0.9F + var36 * 4.2F;
+                        float var43 = (float)this.frame * var40 * 0.02F % (float) (Math.PI * 2);
+                        float var44 = 0.55F + 0.45F * (float)Math.sin((double)var43);
+                        float var25 = (0.5F + 2.6F * var36) * (var30 > 0.01F ? 1.0F : 0.45F);
+                        var7 = new HashMap();
+                        var7.put("oscilloscope", Math.max(0.12F, var25 * var44));
+                     }
+                     break;
+                  case 167:
+                     if (var30 > 0.01F) {
+                        var20.clipTime = (var20.clipTime + (0.25F + var30 * 0.9F) * 0.016666668F) % 4.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "idle_scan", var20.clipTime, var20.pose);
+                        var19 = 0.9F + var30 * 1.5F;
+                     } else {
+                        var20.clipTime = 0.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "disabled_powered_down", 0.0F, var20.pose);
+                        var19 = 0.25F;
+                     }
+                     break;
+                  case 168:
+                     if (var4 && this.frame % 90L < 20L) {
+                        var6 = this.designBridge.evaluatePose(var14, "damaged_spark", var20.clipTime = (var20.clipTime + 0.016666668F) % 1.2F, var20.pose);
+                        var19 = 2.6F;
+                     } else if (var30 > 0.01F) {
+                        var20.clipTime = (var20.clipTime + 0.016666668F) % 3.0F;
+                        var6 = this.designBridge.evaluatePose(var14, "idle_hum", var20.clipTime, var20.pose);
+                        var19 = 0.8F + var30 * 1.2F;
+                     } else {
+                        var6 = this.designBridge.evaluatePose(var14, "destroyed_collapsed", 0.0F, var20.pose);
+                        var19 = 0.2F;
+                     }
+               }
+
+               // v5.6.1: data-driven animation fallback. Machines whose boxmodel
+               // ships a looping clip but whose block id has no hardcoded case
+               // (floodlight_tower sweep_scan, arc_brazier ember_pulse,
+               // conveyor_belt belt_drive, ...) were rendering frozen. Now every
+               // powered machine plays its authored loop; unpowered ones idle it.
+               if (var6 == null && varIsMachine) {
+                  String varLoopClip = this.designBridge.firstLoopingClip(var14);
+                  if (varLoopClip != null) {
+                     float varAnimSpeed = var30 > 0.01F ? 0.4F + var30 * 0.9F : 0.12F;
+                     var20.clipTime = (var20.clipTime + varAnimSpeed * 0.016666668F) % 64.0F;
+                     var6 = this.designBridge.evaluatePose(var14, varLoopClip, var20.clipTime, var20.pose);
+                  }
+               }
+
+               if (var5 * 13 + this.modelFloatNeed(var14) > var3.capacity()) {
+                  break;
+               }
+
+               int var37 = this.designBridge
+                  .appendModel(var3, var14, (float)var10, (float)var11, (float)var12, var16, var17, var18, 0.0F, (Map<String, float[]>)var6, var19, var7);
+               var5 += var37;
+            }
+         }
+
+         var5 = this.appendKit(var1, var3, var5);
+         var3.flip();
+         this.machineVerts = var3.remaining() / 13;
+         this.uploadAccum(true, var3, this.machineVerts);
+      } else {
+         var5 = this.appendKit(var1, var3, var5);
+         var3.flip();
+         this.machineVerts = var3.remaining() / 13;
+         this.uploadAccum(true, var3, this.machineVerts);
+      }
+   }
+
+   private int appendKit(World var1, FloatBuffer var2, int var3) {
+      if (this.kitByChunk.isEmpty()) {
+         return var3;
+      } else {
+         this.kitByChunk.keySet().retainAll(var1.map.keySet());
+
+         for (List<int[]> var5 : this.kitByChunk.values()) {
+            for (int[] var7 : var5) {
+               String var8 = kitModelKey(var7[3]);
+               if (var3 * 13 + this.modelFloatNeed(var8) > var2.capacity()) {
+                  break;
+               }
+
+               int var9 = var7[0];
+               int var10 = var7[1];
+               int var11 = var7[2];
+               int var12 = var7[3];
+               if (var1.getBlock(var9, var10, var11) == var12) {
+                  float var13 = Math.min(1.0F, (float)var1.getSky(var9, var10 + 1, var11) / 15.0F + 0.06F);
+                  float var14 = Math.min(1.0F, (float)var1.getBlk(var9, var10 + 1, var11) / 15.0F);
+                  float var15 = this.kitYaw(var1, var9, var10, var11, var12, var7.length > 4 ? var7[4] : 0);
+                  var3 += this.designBridge.appendModel(var2, var8, (float)var9, (float)var10, (float)var11, 1.0F, var13, var14, var15, null, 1.0F);
+               }
+            }
+         }
+
+         return var3;
+      }
+   }
+
+   private static String kitModelKey(int var0) {
+      String var1 = Blocks.key(var0);
+      String var2 = DesignBridge.BLOCKMODEL_KEYS.get(var1);
+      return var2 != null ? var2 : var1;
+   }
+
+   private static float gridChargeRatio(World var0) {
+      if (var0.electrical == null) {
+         return 0.0F;
+      } else {
+         float var1 = var0.electrical.totalSupply;
+         float var2 = var0.electrical.totalDemand;
+         if (var2 <= 0.001F) {
+            return var1 > 0.001F ? 1.0F : 0.0F;
+         } else {
+            return Math.max(0.0F, Math.min(1.0F, var1 / var2));
+         }
+      }
+   }
+
+   private static boolean machineActive(World var0, int var1, int var2, int var3) {
+      if (var0.electrical == null) {
+         return false;
+      } else {
+         ElectricalSystem.MachineState var4 = var0.electrical.machineState.get(ElectricalSystem.key(var1, var2, var3));
+         return var4 != null && (var4.active != null || !var4.inKey.isEmpty());
+      }
+   }
+
+   private void uploadAccum(boolean var1, FloatBuffer var2, int var3) {
+      if (var3 != 0) {
+         if (var1) {
+            if (this.machineVao == 0) {
+               this.machineVao = GL45C.glGenVertexArrays();
+               this.machineVbo = GL45C.glGenBuffers();
+            }
+
+            GL45C.glBindVertexArray(this.machineVao);
+            GL45C.glBindBuffer(34962, this.machineVbo);
+         } else {
+            if (this.entityVao == 0) {
+               this.entityVao = GL45C.glGenVertexArrays();
+               this.entityVbo = GL45C.glGenBuffers();
+            }
+
+            GL45C.glBindVertexArray(this.entityVao);
+            GL45C.glBindBuffer(34962, this.entityVbo);
+         }
+
+         VertexFormat.applyChunkLayout();
+         GL45C.glBufferData(34962, var2, 35040);
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+   }
+
+   void collectDynamicLights(World var1, Player var2) {
+      float var3 = var2 != null ? (float)var2.x : 0.0F;
+      float var4 = var2 != null ? (float)(var2.y + (var2.eyeH() != 0.0 ? var2.eyeH() : 1.62)) : 0.0F;
+      float var5 = var2 != null ? (float)var2.z : 0.0F;
+      this.dynamicLights.beginFrame(var3, var4, var5);
+      if (var2 != null && var2.lanternOn) {
+         float var6 = 0.92F + 0.08F * (float)Math.sin((double)this.frame * 2.3);
+         float var7 = 11.0F;
+         if (var2.dimmedTicks > 0) {
+            var7 *= 0.5F;
+         }
+
+         if (var2.rig <= 0.0F) {
+            var7 = 4.0F;
+         }
+
+         this.dynamicLights.addLantern((float)var2.x, (float)var2.y + 1.15F, (float)var2.z, 1.0F, 0.72F, 0.42F, 1.7F * var6, var7);
+      }
+
+      List<int[]> var28 = this.machines;
+      boolean var29 = var1.electrical != null && var1.electrical.brownout;
+      if (var28 != null) {
+         for (int[] var9 : var28) {
+            int var10 = var9[0];
+            int var11 = var9[1];
+            int var12 = var9[2];
+            int var13 = var1.getBlock(var10, var11, var12);
+            if (var13 > 0) {
+               float var14 = var1.powerAt(var10, var11, var12);
+               MachineAnim var15 = this.machineAnims.get(animKey(var10, var11, var12));
+               Map var16 = var15 != null ? var15.pose : null;
+               switch (var13) {
+                  case 118:
+                  case 137:
+                  case 150:
+                     if (!(var14 <= 0.01F)) {
+                        this.dynamicLights
+                           .add(
+                              (float)var10 + 0.5F,
+                              (float)var11 + 0.9F,
+                              (float)var12 + 0.5F,
+                              DynamicLights.VOLTAGE[0],
+                              DynamicLights.VOLTAGE[1],
+                              DynamicLights.VOLTAGE[2],
+                              0.4F + var14 * 0.9F,
+                              5.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                     break;
+                  case 119:
+                     if (!(var14 <= 0.01F)) {
+                        float var35 = var29 ? 0.5F + 0.5F * Math.abs((float)Math.sin((double)((float)this.frame * 1.7F))) : 1.0F;
+                        this.dynamicLights
+                           .add(
+                              (float)var10 + 0.5F,
+                              (float)var11 + 2.3F,
+                              (float)var12 + 0.5F,
+                              DynamicLights.VOLTAGE[0],
+                              DynamicLights.VOLTAGE[1],
+                              DynamicLights.VOLTAGE[2],
+                              (0.3F + var14 * 1.6F) * var35,
+                              4.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                  case 120:
+                  case 122:
+                  case 123:
+                  case 124:
+                  case 125:
+                  case 126:
+                  case 127:
+                  case 128:
+                  case 129:
+                  case 130:
+                  case 133:
+                  case 138:
+                  case 139:
+                  case 140:
+                  case 141:
+                  case 142:
+                  case 143:
+                  case 144:
+                  case 145:
+                  case 146:
+                  case 147:
+                  case 148:
+                  case 149:
+                  case 151:
+                  case 152:
+                  case 153:
+                  case 154:
+                  case 155:
+                  case 156:
+                  case 157:
+                  case 158:
+                  case 159:
+                  case 160:
+                  case 161:
+                  case 162:
+                  case 163:
+                  case 165:
+                  case 166:
+                  default:
+                     break;
+                  case 121:
+                  case 135:
+                     if (machineActive(var1, var10, var11, var12)) {
+                        double var34 = var13 == 135 ? 1.8 : 1.0;
+                        this.dynamicLights
+                           .add(
+                              (float)var10 + 0.5F,
+                              (float)var11 + (float)var34,
+                              (float)var12 + 0.5F,
+                              DynamicLights.THERMAL[0],
+                              DynamicLights.THERMAL[1],
+                              DynamicLights.THERMAL[2],
+                              1.4F + var14,
+                              7.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                     break;
+                  case 131:
+                     if (!(var14 <= 0.01F)) {
+                        double[] var33 = this.designBridge
+                           .socketWorld("floodlight_tower", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                        double[] var38 = this.designBridge
+                           .socketWorld("floodlight_tower", "light_target", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                        if (var33 != null && var38 != null) {
+                           double var39 = var38[0] - var33[0];
+                           double var21 = var38[1] - var33[1];
+                           double var23 = var38[2] - var33[2];
+                           double var25 = Math.sqrt(var39 * var39 + var21 * var21 + var23 * var23);
+                           if (!(var25 < 0.001)) {
+                              float var27 = 1.0F;
+                              if (var29) {
+                                 var27 = 0.45F + 0.55F * Math.abs((float)Math.sin((double)((float)this.frame * 2.1F)));
+                              }
+
+                              this.dynamicLights
+                                 .add(
+                                    (float)var33[0],
+                                    (float)var33[1],
+                                    (float)var33[2],
+                                    1.0F,
+                                    0.97F,
+                                    0.9F,
+                                    (1.3F + var14 * 1.9F) * var27,
+                                    26.0F,
+                                    (float)(var39 / var25),
+                                    (float)(var21 / var25),
+                                    (float)(var23 / var25),
+                                    0.88F
+                                 );
+                           }
+                        }
+                     }
+                     break;
+                  case 132:
+                     double[] var32 = this.designBridge
+                        .socketWorld("arc_brazier", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                     if (var32 == null) {
+                        var32 = new double[]{(double)var10 + 0.5, (double)var11 + 1.6, (double)var12 + 0.5};
+                     }
+
+                     float var37 = 1.0F + 0.25F * (0.5F + 0.5F * (float)Math.sin((double)((float)this.frame * 0.062F)));
+                     float var19 = Math.max(0.25F, var14 * 2.2F);
+                     this.dynamicLights
+                        .add(
+                           (float)var32[0],
+                           (float)var32[1],
+                           (float)var32[2],
+                           DynamicLights.THERMAL[0],
+                           DynamicLights.THERMAL[1],
+                           DynamicLights.THERMAL[2],
+                           1.5F * var19 * var37,
+                           9.0F,
+                           0.0F,
+                           0.0F,
+                           0.0F,
+                           -1.0F
+                        );
+                     break;
+                  case 134:
+                     double[] var31 = this.designBridge
+                        .socketWorld("capacitor_bank", "vfx_arc", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                     if (var31 == null) {
+                        var31 = new double[]{(double)var10 + 0.5, (double)var11 + 1.9, (double)var12 + 0.5};
+                     }
+
+                     boolean var36 = this.frame % 160L < 14L && var14 > 0.02F;
+                     if (var36) {
+                        this.dynamicLights
+                           .add(
+                              (float)var31[0],
+                              (float)var31[1],
+                              (float)var31[2],
+                              DynamicLights.VOLTAGE[0],
+                              DynamicLights.VOLTAGE[1],
+                              DynamicLights.VOLTAGE[2],
+                              2.6F,
+                              5.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                     break;
+                  case 136:
+                     if (!(var14 <= 0.01F)) {
+                        this.dynamicLights
+                           .add(
+                              (float)var10 + 0.5F,
+                              (float)var11 + 0.45F,
+                              (float)var12 + 0.5F,
+                              DynamicLights.OPTIC[0],
+                              DynamicLights.OPTIC[1],
+                              DynamicLights.OPTIC[2],
+                              0.5F + var14 * 1.2F,
+                              5.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                     break;
+                  case 164:
+                     if (!(var14 <= 0.01F)) {
+                        double[] var30 = this.designBridge
+                           .socketWorld("field_tether_stake", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                        if (var30 == null) {
+                           var30 = new double[]{(double)var10 + 0.5, (double)var11 + 1.8, (double)var12 + 0.5};
+                        }
+
+                        this.dynamicLights
+                           .add(
+                              (float)var30[0],
+                              (float)var30[1],
+                              (float)var30[2],
+                              DynamicLights.VOLTAGE[0],
+                              DynamicLights.VOLTAGE[1],
+                              DynamicLights.VOLTAGE[2],
+                              0.9F + var14 * 1.1F,
+                              6.0F,
+                              0.0F,
+                              0.0F,
+                              0.0F,
+                              -1.0F
+                           );
+                     }
+                     break;
+                  case 167:
+                     if (!(var14 <= 0.01F)) {
+                        boolean var17 = this.frame % 40L < 3L;
+                        if (var17) {
+                           double[] var18 = this.designBridge
+                              .socketWorld("camp_sentry_turret", "muzzle", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                           if (var18 == null) {
+                              var18 = new double[]{(double)var10 + 0.5, (double)var11 + 1.1, (double)var12 + 0.5};
+                           }
+
+                           this.dynamicLights
+                              .add(
+                                 (float)var18[0],
+                                 (float)var18[1],
+                                 (float)var18[2],
+                                 DynamicLights.VOLTAGE[0],
+                                 DynamicLights.VOLTAGE[1],
+                                 DynamicLights.VOLTAGE[2],
+                                 3.2F,
+                                 4.5F,
+                                 0.0F,
+                                 0.0F,
+                                 0.0F,
+                                 -1.0F
+                              );
+                        }
+                     }
+               }
+            }
+         }
+      }
+
+      this.dynamicLights.commitBudget();
+   }
+
+   private int modelFloatNeed(String var1) {
+      DesignBridge.Model var2 = this.designBridge.model(var1);
+      return var2 == null ? 0 : var2.cuboids.size() * 36 * 13;
+   }
+
+   private float kitYaw(World var1, int var2, int var3, int var4, int var5, int var6) {
+      if (var6 > 0) {
+         return (float)(var6 & 3) * 90.0F;
+      } else {
+         if (var5 == 128) {
+            if (isMasonry(var1.getBlock(var2 - 1, var3, var4))) {
+               return 0.0F;
+            }
+
+            if (isMasonry(var1.getBlock(var2 + 1, var3, var4))) {
+               return 180.0F;
+            }
+
+            if (isMasonry(var1.getBlock(var2, var3, var4 - 1))) {
+               return 270.0F;
+            }
+
+            if (isMasonry(var1.getBlock(var2, var3, var4 + 1))) {
+               return 90.0F;
+            }
+         }
+
+         long var7 = (long)var2 * -7046029254386353131L ^ (long)var4 * -4417276706812531889L;
+         var7 ^= var7 >>> 33;
+         return (float)Math.floorMod(var7, 4) * 90.0F;
+      }
+   }
+
+   private static boolean isMasonry(int var0) {
+      return var0 == 35 || var0 == 106 || var0 == 107 || var0 == 109;
+   }
+
+   private FloatBuffer ensureBuffer(FloatBuffer var1, int var2) {
+      if (var1 != null && var1.capacity() >= var2) {
+         return var1;
+      } else {
+         int var3 = Math.max(var2, var1 == null ? 0 : var1.capacity() * 2);
+         FloatBuffer var4 = ByteBuffer.allocateDirect(var3 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         if (var1 != null) {
+            int var5 = var1.position();
+
+            for (int var6 = 0; var6 < var5; var6++) {
+               var4.put(var6, var1.get(var6));
+            }
+
+            var4.position(var5);
+         }
+
+         return var4;
+      }
+   }
+
+   public void renderBoxmodelEntity(
+      World var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11, float var12
+   ) {
+      DesignBridge.Model var13 = this.designBridge.model(var2);
+      if (var13 != null) {
+         this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
+         FloatBuffer var14 = this.entityMeshBuf;
+         int var15 = (int)Math.floor(var3);
+         int var16 = (int)Math.floor(var5 + 1.5);
+         int var17 = (int)Math.floor(var7);
+         // v5.6.1: entity ambient floor raised 0.06 -> 0.34 - bosses/mobs in shade,
+         // caves or at night were rendering essentially black ("invisible boss")
+         float var18 = Math.min(1.0F, (float)var1.getSky(var15, var16, var17) / 15.0F + 0.34F);
+         float var19 = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var15, var16, var17) / 15.0F));
+         float var20 = (float)var3;
+         float var21 = (float)var5;
+         float var22 = (float)var7;
+         int var23 = var14.position();
+         int var24 = this.designBridge.appendModel(var14, var2, var20, var21, var22, 0.0F, var18, var19, var9, var10, var11);
+         if (var24 != 0) {
+            if ((double)Math.abs(var12 - 1.0F) > 0.001) {
+               for (int var25 = var23; var25 < var14.position(); var25 += 13) {
+                  var14.put(var25, var20 + (var14.get(var25) - var20) * var12);
+                  var14.put(var25 + 1, var21 + (var14.get(var25 + 1) - var21) * var12);
+                  var14.put(var25 + 2, var22 + (var14.get(var25 + 2) - var22) * var12);
+               }
+            }
+         }
+      }
+   }
+
+   public int entityVerts() {
+      return this.entityVerts;
+   }
+
+   public int machineVerts() {
+      return this.machineVerts;
+   }
+
+   public int lastFrameWidth() {
+      return Math.max(1, this.sceneW);
+   }
+
+   public int lastFrameHeight() {
+      return Math.max(1, this.sceneH);
+   }
+
+   /** World-space height (blocks) a machine model renders at, including its machines.json visualScale. */
+   public float machineWorldHeight(World world, String modelKey) {
+      DesignBridge.Model m = this.designBridge.model(modelKey);
+      if (m == null || m.cuboids.isEmpty()) {
+         return -1.0F;
+      }
+      float scale = 1.0F;
+      if (world != null && world.electrical != null) {
+         int blockId = BlockRegistry.get().id(modelKey);
+         ElectricalSystem.MachineDef def = blockId > 0 ? world.electrical.machineDef(blockId) : null;
+         if (def != null) {
+            scale = def.visualScale;
+         }
+      }
+      double minY = Double.MAX_VALUE;
+      double maxY = -Double.MAX_VALUE;
+      for (DesignBridge.Cuboid c : m.cuboids) {
+        if (c.rFrom == null || c.rTo == null) continue;
+        for (DesignBridge.Cuboid cc : new DesignBridge.Cuboid[]{c}) {
+           minY = Math.min(minY, Math.min(cc.rFrom[1], cc.rTo[1]));
+           maxY = Math.max(maxY, Math.max(cc.rFrom[1], cc.rTo[1]));
+        }
+      }
+      if (minY > maxY) {
+         return -1.0F;
+      }
+      return (float)((maxY - minY) * (double)scale);
+   }
+
+   public void beginEntityMesh() {
+      this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, 131072);
+      this.entityMeshBuf.clear();
+   }
+
+   public void endEntityMesh() {
+      this.entityMeshBuf.flip();
+      this.entityVerts = this.entityMeshBuf.remaining() / 13;
+      this.uploadAccum(false, this.entityMeshBuf, this.entityVerts);
+   }
+
+   private void bindChunkPhase7Textures(Shader var1, int var2, int var3) {
+      GL45C.glActiveTexture(33984 + var2);
+      GL45C.glBindTexture(3553, this.rtx.gtao ? this.aoBlurTex : this.whiteTex());
+      GL45C.glActiveTexture(33984 + var3);
+      GL45C.glBindTexture(35866, this.shadowTexArray);
+      var1.set("uGTAO", var2);
+      var1.set("uShadowMap", var3);
+      GL45C.glActiveTexture(33990);
+      GL45C.glBindTexture(35866, this.atlas.heightTexture());
+      var1.set("uHeight", 6);
+      var1.set("uPom", this.pom ? 1.0F : 0.0F);
+      GL45C.glActiveTexture(33991);
+      GL45C.glBindTexture(3553, this.whiteTex());
+      var1.set("uSceneTex", 7);
+
+      for (int var4 = 0; var4 < 3; var4++) {
+         var1.set("uLightVP[" + var4 + "]", this.csmMatrices[var4]);
+      }
+
+      var1.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
+      var1.set("uCascadeSplits[1]", CascadeShadowSystem.SPLITS[1]);
+      var1.set("uCascadeSplits[2]", CascadeShadowSystem.SPLITS[2]);
+      var1.set("uCascadeTexel[0]", this.csmTexelWorld[0]);
+      var1.set("uCascadeTexel[1]", this.csmTexelWorld[1]);
+      var1.set("uCascadeTexel[2]", this.csmTexelWorld[2]);
+      var1.set("uShadowTaps", this.softwareGL ? 8 : 16);
+      var1.set("uCSM", this.rtx.shadows ? 1.0F : 0.0F);
+   }
+
+   private void drawAccum(int var1, int var2) {
+      if (var2 != 0 && var1 != 0) {
+         this.chunkShader.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(35866, this.atlas.matTexture());
+         GL45C.glActiveTexture(33986);
+         GL45C.glBindTexture(3553, this.blackTex());
+         this.chunkShader.set("uAlbedo", 0);
+         this.chunkShader.set("uMat", 1);
+         this.chunkShader.set("uRT", 2);
+         this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+         this.chunkShader.set("uVP", this.vp);
+         this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
+         this.chunkShader.set("uSunColor", this.sunColor);
+         this.chunkShader.set("uSkyAmbient", this.skyAmbient);
+         this.chunkShader.set("uGroundBounce", this.groundBounce);
+         this.chunkShader.set("uFogColor", this.fogColor);
+         this.chunkShader.set("uFogDensity", this.curFogDensity);
+         this.chunkShader.set("uDebug", 0);
+         this.chunkShader.set("uCheap", this.softwareGL ? 1 : 0);
+         this.chunkShader.set("uGI", 0.0F);
+         this.chunkShader.set("uShadow", 0.0F);
+         this.chunkShader.set("uUnder", 0);
+         this.chunkShader.set("uUnderDepth", 0.0F);
+         this.chunkShader.set("uGhost", 0);
+         this.chunkShader.set("uOffset", 0.0F, 0.0F, 0.0F);
+         this.bindChunkPhase7Textures(this.chunkShader, 4, 5);
+         GL45C.glDisable(2884);
+         GL45C.glBindVertexArray(var1);
+         GL45C.glDrawArrays(4, 0, var2);
+         GL45C.glBindVertexArray(0);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+      }
+   }
+
+   private int whiteTex() {
+      if (this.whiteTex == 0) {
+         this.whiteTex = GL45C.glGenTextures();
+         GL45C.glBindTexture(3553, this.whiteTex);
+         ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+         var1.put((byte)-1).put((byte)-1).put((byte)-1).put((byte)-1).flip();
+         GL45C.glTexImage2D(3553, 0, 32856, 1, 1, 0, 6408, 5121, var1);
+         GL45C.glTexParameteri(3553, 10241, 9728);
+         GL45C.glTexParameteri(3553, 10240, 9728);
+      }
+
+      return this.whiteTex;
+   }
+
+   private void runEyeAdaptation(int var1) {
+      if (!Boolean.getBoolean("strata.nohist")) {
+         this.histProg.bind();
+         GL45C.glBindBufferBase(37074, 0, this.histSSBO);
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, var1);
+         this.histProg.set("uHDR", 0);
+         int var2 = this.fboW;
+         int var3 = this.fboH;
+         GL45C.glDispatchCompute((var2 / 2 + 15) / 16, (var3 / 2 + 15) / 16, 1);
+         GL45C.glMemoryBarrier(8192);
+         if (!Boolean.getBoolean("strata.noadapt2")) {
+            this.adaptProg.bind();
+            GL45C.glBindBufferBase(37074, 1, this.expoSSBO);
+            GL45C.glBindImageTexture(0, this.exposureTex, 0, false, 0, 35002, 33326);
+            this.adaptProg.set("uDt", Math.max(0.001F, Math.min(0.1F, 0.016666668F)));
+            this.adaptProg.set("uMinExposure", this.todSample.minExposure);
+            this.adaptProg.set("uMaxExposure", this.todSample.maxExposure);
+            this.adaptProg.set("uKeyValue", 0.26F);
+            GL45C.glDispatchCompute(1, 1, 1);
+            GL45C.glMemoryBarrier(8232);
+            ByteBuffer var4 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+            GL45C.glBindBuffer(37074, this.expoSSBO);
+            GL45C.glGetBufferSubData(37074, 0L, var4);
+            GL45C.glBindBuffer(37074, 0);
+            this.eyeExposure = var4.getFloat(0);
+         }
+      }
+   }
+
+   private void doBloom(int var1) {
+      GL45C.glBindFramebuffer(36160, this.bloomFboA);
+      GL45C.glViewport(0, 0, this.bloomW, this.bloomH);
+      GL45C.glDisable(2929);
+      this.brightShader.bind();
+      GL45C.glActiveTexture(33984);
+      GL45C.glBindTexture(3553, var1);
+      this.brightShader.set("uScene", 0);
+      this.brightShader.set("uThreshold", 1.6F);
+      GL45C.glBindVertexArray(this.fsVao);
+      GL45C.glDrawArrays(4, 0, 3);
+      this.blurShader.bind();
+
+      for (int var2 = 0; var2 < 2; var2++) {
+         GL45C.glBindFramebuffer(36160, this.bloomFboB);
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.bloomTexA);
+         this.blurShader.set("uTex", 0);
+         this.blurShader.set("uDir", 1.0F / (float)this.bloomW, 0.0F);
+         GL45C.glDrawArrays(4, 0, 3);
+         GL45C.glBindFramebuffer(36160, this.bloomFboA);
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(3553, this.bloomTexB);
+         this.blurShader.set("uTex", 0);
+         this.blurShader.set("uDir", 0.0F, 1.0F / (float)this.bloomH);
+         GL45C.glDrawArrays(4, 0, 3);
+      }
+   }
+
+   private void drawTemplateGhost(Raycast.Hit var1) {
+      TemplateManager var2 = TemplateManager.get();
+      TemplateManager.Template var3 = var2.selected;
+      if (var3 != null) {
+         int var4 = var2.ghostRot & 3;
+         int var5 = Integer.MAX_VALUE;
+         int var6 = Integer.MAX_VALUE;
+         int var7 = Integer.MIN_VALUE;
+         int var8 = Integer.MIN_VALUE;
+
+         for (int[] var10 : var3.cells) {
+            int var11 = var10[0];
+            int var12 = var10[2];
+
+            for (int var13 = 0; var13 < var4; var13++) {
+               int var15 = var3.w - 1 - var11;
+               var11 = var12;
+               var12 = var15;
+            }
+
+            var5 = Math.min(var5, var11);
+            var7 = Math.max(var7, var11);
+            var6 = Math.min(var6, var12);
+            var8 = Math.max(var8, var12);
+         }
+
+         if (var5 == Integer.MAX_VALUE) {
+            var5 = 0;
+            var7 = Math.max(0, var3.w - 1);
+            var6 = 0;
+            var8 = Math.max(0, var3.d - 1);
+         }
+
+         float var30 = (float)(var1.x() + 1);
+         float var31 = (float)(var1.y() + 1 + var2.ghostYOffset);
+         float var32 = (float)(var1.z() + 1);
+         float var33 = 0.004F;
+         float var34 = var30 + (float)var5 - var33;
+         float var14 = var31 - var33;
+         float var35 = var32 + (float)var6 - var33;
+         float var16 = var30 + (float)var7 + 1.0F + var33;
+         float var17 = var14 + (float)var3.h + 1.0F + var33;
+         float var18 = var32 + (float)var8 + 1.0F + var33;
+         float var19 = (var34 + var16) * 0.5F;
+         float var20 = (var35 + var18) * 0.5F;
+         float var21 = (var4 & 1) == 0 ? (float)(var4 == 0 ? 0 : -1) : (float)(var4 == 1 ? 1 : 0);
+         float var22 = (var4 & 1) == 0 ? (float)(var4 == 0 ? 1 : 0) : (float)(var4 == 1 ? 0 : -1);
+         float[][] var23 = new float[][]{
+            {var34, var14, var35, var16, var14, var35},
+            {var16, var14, var35, var16, var14, var18},
+            {var16, var14, var18, var34, var14, var18},
+            {var34, var14, var18, var34, var14, var35},
+            {var34, var17, var35, var16, var17, var35},
+            {var16, var17, var35, var16, var17, var18},
+            {var16, var17, var18, var34, var17, var18},
+            {var34, var17, var18, var34, var17, var35},
+            {var34, var14, var35, var34, var17, var35},
+            {var16, var14, var35, var16, var17, var35},
+            {var16, var14, var18, var16, var17, var18},
+            {var34, var14, var18, var34, var17, var18},
+            {var19, var31 + 0.1F, var20, var19 + var21 * 1.2F, var31 + 0.1F, var20 + var22 * 1.2F},
             {
-                glDisable(GL_CULL_FACE);
-                for (Mesh m : visible) {
-                    if (m.countC == 0) continue;
-                    glBindVertexArray(m.vaoC);
-                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboC);
-                    glDrawElements(GL_TRIANGLES, m.countC, GL_UNSIGNED_INT, 0);
-                }
-                if (cullEnabled) glEnable(GL_CULL_FACE);
+                  var19 + var21 * 1.2F,
+                  var31 + 0.1F,
+                  var20 + var22 * 1.2F,
+                  var19 + var21 * 0.7F - var22 * 0.35F,
+                  var31 + 0.45F,
+                  var20 + var22 * 0.7F + var21 * 0.35F
+            },
+            {
+                  var19 + var21 * 1.2F,
+                  var31 + 0.1F,
+                  var20 + var22 * 1.2F,
+                  var19 + var21 * 0.7F - var22 * 0.35F,
+                  var31 - 0.25F,
+                  var20 + var22 * 0.7F + var21 * 0.35F
             }
-            // Phase 7: machines + entity boxmodels write depth + world normals
-            // too (GTAO grounds them; the RT tracer sees them when GI is on)
-            glDisable(GL_CULL_FACE);
-            if (machineVerts > 0) {
-                glBindVertexArray(machineVao);
-                glDrawArrays(GL_TRIANGLES, 0, machineVerts);
+         };
+         FloatBuffer var24 = ByteBuffer.allocateDirect(var23.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+
+         for (int var25 = 0; var25 < var23.length; var25++) {
+            float var26 = var25 < 12 ? 0.36F : 1.0F;
+            float var27 = var25 < 12 ? 0.78F : 0.72F;
+            float var28 = var25 < 12 ? 0.9F : 0.29F;
+            float[] var29 = var23[var25];
+            var24.put(var29[0]).put(var29[1]).put(var29[2]).put(0.0F).put(0.0F).put(0.0F).put(1.0F);
+            var24.put(var29[3]).put(var29[4]).put(var29[5]).put(var26).put(var27).put(var28).put(1.0F);
+         }
+
+         var24.flip();
+         this.lineShader.bind();
+         this.lineShader.set("uVP", this.lastVp());
+         int var36 = this.selVao();
+         int var37 = this.selVbo();
+         GL45C.glBindVertexArray(var36);
+         GL45C.glBindBuffer(34962, var37);
+         GL45C.glBufferData(34962, var24, 35040);
+         GL45C.glEnable(3042);
+         GL45C.glBlendFunc(770, 771);
+         GL45C.glLineWidth(1.0F);
+         GL45C.glDrawArrays(1, 0, var23.length * 2);
+         GL45C.glDisable(3042);
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+   }
+
+   private void drawBossCompassArrow(
+      Player var1, List<Mob> var2, double var3, double var5, double var7, double var9, double var11, double var13, double var15, double var17, double var19
+   ) {
+      this.bossArrowSegs = 0;
+      if (var1 != null && var2 != null) {
+         Mob var21 = null;
+         double var22 = Double.MAX_VALUE;
+
+         for (Mob var25 : var2) {
+            if (var25 != null && !var25.dead && var25.boss) {
+               double var26 = var25.x - var1.x;
+               double var28 = var25.y - var1.y;
+               double var30 = var25.z - var1.z;
+               double var32 = var26 * var26 + var28 * var28 + var30 * var30;
+               if (var32 < var22) {
+                  var22 = var32;
+                  var21 = var25;
+               }
             }
-            if (entityVerts > 0) {
-                glBindVertexArray(entityVao);
-                glDrawArrays(GL_TRIANGLES, 0, entityVerts);
+         }
+
+         if (var21 != null) {
+            double var62 = Math.sqrt(var22);
+            if (!(var62 > 96.0 * (double)var21.worldScale())) {
+               double var63 = var3 + var9 * 2.4;
+               double var64 = var5 + var11 * 2.4 - 0.55;
+               double var65 = var7 + var13 * 2.4;
+               double var66 = var21.x - var63;
+               double var34 = var21.y + 1.6 - var64;
+               double var36 = var21.z - var65;
+               double var38 = Math.sqrt(var66 * var66 + var34 * var34 + var36 * var36);
+               if (!(var38 < 1.0E-4)) {
+                  var66 /= var38;
+                  var34 /= var38;
+                  var36 /= var38;
+                  double var40 = -var36;
+                  double var42 = 0.0;
+                  double var44 = var66;
+                  double var46 = Math.sqrt(var40 * var40 + var42 * var42 + var66 * var66);
+                  if (var46 < 1.0E-6) {
+                     var40 = 1.0;
+                     var44 = 0.0;
+                     var46 = 1.0;
+                  }
+
+                  var40 /= var46;
+                  var44 /= var46;
+                  double var48 = var42 * var36 - var44 * var34;
+                  double var50 = var44 * var66 - var40 * var36;
+                  double var52 = var40 * var34 - var42 * var66;
+                  float var54 = 0.9F;
+                  float var55 = 0.34F;
+                  float[][] var56 = new float[][]{
+                     {
+                           (float)var63,
+                           (float)var64,
+                           (float)var65,
+                           (float)(var63 + var66 * (double)var54),
+                           (float)(var64 + var34 * (double)var54),
+                           (float)(var65 + var36 * (double)var54)
+                     },
+                     {
+                           (float)(var63 + var66 * (double)var54),
+                           (float)(var64 + var34 * (double)var54),
+                           (float)(var65 + var36 * (double)var54),
+                           (float)(var63 + var66 * (double)(var54 - var55) + var40 * (double)var55 * 0.5),
+                           (float)(var64 + var34 * (double)(var54 - var55) + var50 * (double)var55 * 0.5),
+                           (float)(var65 + var36 * (double)(var54 - var55) + var52 * (double)var55 * 0.5)
+                     },
+                     {
+                           (float)(var63 + var66 * (double)var54),
+                           (float)(var64 + var34 * (double)var54),
+                           (float)(var65 + var36 * (double)var54),
+                           (float)(var63 + var66 * (double)(var54 - var55) - var40 * (double)var55 * 0.5),
+                           (float)(var64 + var34 * (double)(var54 - var55) - var50 * (double)var55 * 0.5),
+                           (float)(var65 + var36 * (double)(var54 - var55) - var52 * (double)var55 * 0.5)
+                     }
+                  };
+                  FloatBuffer var57 = ByteBuffer.allocateDirect(var56.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+
+                  for (float[] var61 : var56) {
+                     var57.put(var61[0]).put(var61[1]).put(var61[2]).put(1.0F).put(0.72F).put(0.29F).put(0.95F);
+                     var57.put(var61[3]).put(var61[4]).put(var61[5]).put(1.0F).put(0.85F).put(0.4F).put(0.95F);
+                  }
+
+                  var57.flip();
+                  this.lineShader.bind();
+                  this.lineShader.set("uVP", this.vp);
+                  int var72 = this.selVao();
+                  int var73 = this.selVbo();
+                  GL45C.glBindVertexArray(var72);
+                  GL45C.glBindBuffer(34962, var73);
+                  GL45C.glBufferData(34962, var57, 35040);
+                  GL45C.glEnable(3042);
+                  GL45C.glBlendFunc(770, 771);
+                  GL45C.glDepthMask(false);
+                  GL45C.glDrawArrays(1, 0, var56.length * 2);
+                  GL45C.glDepthMask(true);
+                  GL45C.glDisable(3042);
+                  GL45C.glBindBuffer(34962, 0);
+                  GL45C.glBindVertexArray(0);
+                  this.bossArrowSegs = var56.length;
+               }
             }
-            if (cullEnabled) glEnable(GL_CULL_FACE);
+         }
+      }
+   }
 
-            // mobs write depth + normals too (rt.comp then shades them like terrain)
-            if (mobRenderer != null && mobs != null && !mobs.isEmpty()) {
-                mobRenderer.renderPrepass(mobs, vp, alpha);
+   private void drawSelection(Raycast.Hit var1) {
+      float var2 = 0.003F;
+      float var3 = (float)var1.x() - var2;
+      float var4 = (float)var1.y() - var2;
+      float var5 = (float)var1.z() - var2;
+      float var6 = (float)(var1.x() + 1) + var2;
+      float var7 = (float)(var1.y() + 1) + var2;
+      float var8 = (float)(var1.z() + 1) + var2;
+      float[][] var9 = new float[][]{
+         {var3, var4, var5, var6, var4, var5},
+         {var6, var4, var5, var6, var4, var8},
+         {var6, var4, var8, var3, var4, var8},
+         {var3, var4, var8, var3, var4, var5},
+         {var3, var7, var5, var6, var7, var5},
+         {var6, var7, var5, var6, var7, var8},
+         {var6, var7, var8, var3, var7, var8},
+         {var3, var7, var8, var3, var7, var5},
+         {var3, var4, var5, var3, var7, var5},
+         {var6, var4, var5, var6, var7, var5},
+         {var6, var4, var8, var6, var7, var8},
+         {var3, var4, var8, var3, var7, var8}
+      };
+      FloatBuffer var10 = ByteBuffer.allocateDirect(var9.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+
+      for (float[] var14 : var9) {
+         var10.put(var14[0]).put(var14[1]).put(var14[2]).put(0.05F).put(0.07F).put(0.11F).put(0.62F);
+         var10.put(var14[3]).put(var14[4]).put(var14[5]).put(0.05F).put(0.07F).put(0.11F).put(0.62F);
+      }
+
+      var10.flip();
+      this.lineShader.bind();
+      this.lineShader.set("uVP", this.vp);
+      int var15 = this.selVao();
+      int var16 = this.selVbo();
+      GL45C.glBindVertexArray(var15);
+      GL45C.glBindBuffer(34962, var16);
+      GL45C.glBufferData(34962, var10, 35040);
+      GL45C.glEnable(3042);
+      GL45C.glBlendFunc(770, 771);
+      GL45C.glDrawArrays(1, 0, var9.length * 2);
+      GL45C.glDisable(3042);
+      GL45C.glBindBuffer(34962, 0);
+      GL45C.glBindVertexArray(0);
+   }
+
+   private void drawBreakOverlay(Player var1) {
+      if (var1.breaking && !(var1.breakProgress <= 0.0)) {
+         int var2 = (int)Math.clamp(var1.breakProgress * 10.0, 0.0, 9.0);
+         if (this.crackVao[var2] != 0) {
+            this.chunkShader.set("uOffset", var1.breakX, var1.breakY, var1.breakZ);
+            GL45C.glDisable(2884);
+            GL45C.glEnable(3042);
+            GL45C.glBlendFunc(770, 771);
+            GL45C.glDepthMask(false);
+            GL45C.glBindVertexArray(this.crackVao[var2]);
+            GL45C.glBindBuffer(34963, this.crackIbo[var2]);
+            GL45C.glDrawElements(4, this.crackIndexCount, 5125, 0L);
+            GL45C.glBindVertexArray(0);
+            GL45C.glDepthMask(true);
+            GL45C.glDisable(3042);
+            if (this.cullEnabled) {
+               GL45C.glEnable(2884);
             }
 
-            // snapshot THIS frame's opaque depth for the TAA resolve (BEFORE
-            // water/particles/hand write their own depth into the attachment)
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, gbufferFbo);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, taaDepthFbo);
-            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-            if (rtOn) {
-                // RT history validation depth for NEXT frame
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, gbufferFbo);
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDepthFbo);
-                glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            this.chunkShader.set("uOffset", 0.0F, 0.0F, 0.0F);
+         }
+      }
+   }
+
+   private int selVao() {
+      if (this.selVao == 0) {
+         this.selVao = GL45C.glGenVertexArrays();
+         this.selVbo = GL45C.glGenBuffers();
+         GL45C.glBindVertexArray(this.selVao);
+         GL45C.glBindBuffer(34962, this.selVbo);
+         VertexFormat.applyLineLayout();
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+
+      return this.selVao;
+   }
+
+   private int selVbo() {
+      this.selVao();
+      return this.selVbo;
+   }
+
+   private void resize(int var1, int var2) {
+      trace("R0-enter");
+      if (var1 != this.fboW || var2 != this.fboH) {
+         this.fboW = var1;
+         this.fboH = var2;
+         this.taaHistoryValid = false;
+         int var3 = this.effectiveScale();
+         this.sceneW = Math.max(1, Math.round((float)(var1 * var3) / 100.0F));
+         this.sceneH = Math.max(1, Math.round((float)(var2 * var3) / 100.0F));
+         int var4 = this.softwareGL ? 4 : 2;
+         this.rtW = Math.max(1, this.sceneW / var4);
+         this.rtH = Math.max(1, this.sceneH / var4);
+         this.bloomW = Math.max(1, this.sceneW / 2);
+         this.bloomH = Math.max(1, this.sceneH / 2);
+         int var5 = this.softwareGL ? 4 : 2;
+         this.gtaoW = Math.max(1, this.sceneW / var5);
+         this.gtaoH = Math.max(1, this.sceneH / var5);
+         if (this.sceneFbo == 0) {
+            this.sceneFbo = GL45C.glGenFramebuffers();
+            this.gbufferFbo = GL45C.glGenFramebuffers();
+            this.prevDepthFbo = GL45C.glGenFramebuffers();
+            this.rtFboA = GL45C.glGenFramebuffers();
+            this.rtFboB = GL45C.glGenFramebuffers();
+            this.bloomFboA = GL45C.glGenFramebuffers();
+            this.bloomFboB = GL45C.glGenFramebuffers();
+            this.copyFbo = GL45C.glGenFramebuffers();
+            this.upFbo = GL45C.glGenFramebuffers();
+            this.sharpFbo = GL45C.glGenFramebuffers();
+            this.taaFbo[0] = GL45C.glGenFramebuffers();
+            this.taaFbo[1] = GL45C.glGenFramebuffers();
+            this.taaDepthFbo = GL45C.glGenFramebuffers();
+         }
+
+         for (int var9 : new int[]{
+            this.sceneColor,
+            this.sceneDepth,
+            this.sceneNormal,
+            this.prevDepthTex,
+            this.copyColor,
+            this.copyDepth,
+            this.rtTexA,
+            this.rtTexB,
+            this.denoiseTexA,
+            this.denoiseTexB,
+            this.bloomTexA,
+            this.bloomTexB,
+            this.upColor,
+            this.sharpColor,
+            this.taaColor[0],
+            this.taaColor[1],
+            this.taaDepthTex,
+            this.aoRawTex,
+            this.aoTempTex,
+            this.aoBlurTex
+         }) {
+            if (var9 != 0) {
+               GL45C.glDeleteTextures(var9);
             }
-        }
+         }
 
-        trace("E-prepass-done");
-        // ============ (1.5) GTAO COMPUTE + BILATERAL BLUR (half res / quarter on software) ============
-        if (rtx.gtao) {
-            glDisable(GL_DEPTH_TEST);
-            gtaoProg.bind();
-            glBindImageTexture(0, aoRawTex, 0, false, 0, GL_WRITE_ONLY, GL_R8);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneDepth);
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sceneNormal);
-            gtaoProg.set("uDepth", 0);
-            gtaoProg.set("uNormal", 1);
-            gtaoProg.set("uInvProj", invProjJitter);
-            gtaoProg.set("uView", view);
-            gtaoProg.set("uFullSize", (float) sceneW, (float) sceneH);
-            gtaoProg.set("uFrameIndex", (int) (frame % 65536));
-            gtaoProg.set("uSlices", softwareGL ? 1 : 2);
-            gtaoProg.set("uSteps", softwareGL ? 2 : 4);
-            glDispatchCompute((gtaoW + 7) / 8, (gtaoH + 7) / 8, 1);
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-            // separable bilateral blur: horizontal then vertical
-            for (int pass = 0; pass < 2; pass++) {
-                gtaoBlurProg.bind();
-                int dst = pass == 0 ? aoTempTex : aoBlurTex;
-                int src = pass == 0 ? aoRawTex : aoTempTex;
-                glBindImageTexture(0, dst, 0, false, 0, GL_WRITE_ONLY, GL_R8);
-                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, src);
-                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sceneDepth);
-                gtaoBlurProg.set("uInAO", 0);
-                gtaoBlurProg.set("uDepth", 1);
-                gtaoBlurProg.set("uDir", pass == 0 ? 1 : 0, pass == 0 ? 0 : 1);
-                glDispatchCompute((gtaoW + 7) / 8, (gtaoH + 7) / 8, 1);
-                glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+         this.sceneColor = this.newTex(this.sceneW, this.sceneH, 34842, 6408, 5131, 9729);
+         this.sceneDepth = this.newTexDepth(this.sceneW, this.sceneH);
+         this.sceneNormal = this.newTex(this.sceneW, this.sceneH, 34843, 6407, 5131, 9728);
+         this.prevDepthTex = this.newTexDepth(this.sceneW, this.sceneH);
+         this.copyColor = this.newTex(this.sceneW, this.sceneH, 34842, 6408, 5131, 9729);
+         this.copyDepth = this.newTexDepth(this.sceneW, this.sceneH);
+         this.rtTexA = this.newTex(this.rtW, this.rtH, 34842, 6408, 5131, 9729);
+         this.rtTexB = this.newTex(this.rtW, this.rtH, 34842, 6408, 5131, 9729);
+         this.denoiseTexA = this.newTex(this.rtW, this.rtH, 34842, 6408, 5131, 9729);
+         this.denoiseTexB = this.newTex(this.rtW, this.rtH, 34842, 6408, 5131, 9729);
+         this.bloomTexA = this.newTex(this.bloomW, this.bloomH, 34842, 6408, 5131, 9729);
+         this.bloomTexB = this.newTex(this.bloomW, this.bloomH, 34842, 6408, 5131, 9729);
+         this.upColor = this.newTex(this.fboW, this.fboH, 34842, 6408, 5131, 9729);
+         this.sharpColor = this.newTex(this.fboW, this.fboH, 34842, 6408, 5131, 9729);
+         this.taaColor[0] = this.newTex(this.sceneW, this.sceneH, 34842, 6408, 5131, 9728);
+         this.taaColor[1] = this.newTex(this.sceneW, this.sceneH, 34842, 6408, 5131, 9728);
+         this.taaDepthTex = this.newTexDepth(this.sceneW, this.sceneH);
+         this.aoRawTex = this.newTex(this.gtaoW, this.gtaoH, 33321, 6403, 5121, 9729);
+         this.aoTempTex = this.newTex(this.gtaoW, this.gtaoH, 33321, 6403, 5121, 9729);
+         this.aoBlurTex = this.newTex(this.gtaoW, this.gtaoH, 33321, 6403, 5121, 9729);
+         trace("R1-tex-created");
+         this.probe("R1a-tex");
+         this.clearR8ToOne(this.aoBlurTex);
+         this.probe("R1b-clear");
+         trace("R2-clear-done");
+         GL45C.glBindFramebuffer(36160, this.sceneFbo);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.sceneColor, 0);
+         GL45C.glFramebufferTexture2D(36160, 36096, 3553, this.sceneDepth, 0);
+         GL45C.glBindFramebuffer(36160, this.gbufferFbo);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.sceneNormal, 0);
+         GL45C.glFramebufferTexture2D(36160, 36096, 3553, this.sceneDepth, 0);
+         GL45C.glBindFramebuffer(36160, this.prevDepthFbo);
+         GL45C.glFramebufferTexture2D(36160, 36096, 3553, this.prevDepthTex, 0);
+         GL45C.glBindFramebuffer(36160, this.taaDepthFbo);
+         GL45C.glFramebufferTexture2D(36160, 36096, 3553, this.taaDepthTex, 0);
+         GL45C.glBindFramebuffer(36160, this.copyFbo);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.copyColor, 0);
+         GL45C.glFramebufferTexture2D(36160, 36096, 3553, this.copyDepth, 0);
+         GL45C.glBindFramebuffer(36160, this.rtFboA);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.rtTexA, 0);
+         GL45C.glBindFramebuffer(36160, this.rtFboB);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.rtTexB, 0);
+         GL45C.glBindFramebuffer(36160, this.bloomFboA);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.bloomTexA, 0);
+         GL45C.glBindFramebuffer(36160, this.bloomFboB);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.bloomTexB, 0);
+         GL45C.glBindFramebuffer(36160, this.upFbo);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.upColor, 0);
+         GL45C.glBindFramebuffer(36160, this.sharpFbo);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.sharpColor, 0);
+         GL45C.glBindFramebuffer(36160, this.taaFbo[0]);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.taaColor[0], 0);
+         GL45C.glBindFramebuffer(36160, this.taaFbo[1]);
+         GL45C.glFramebufferTexture2D(36160, 36064, 3553, this.taaColor[1], 0);
+
+         for (int var13 : new int[]{this.rtFboA, this.rtFboB, this.taaFbo[0], this.taaFbo[1]}) {
+            GL45C.glBindFramebuffer(36160, var13);
+            GL45C.glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+            GL45C.glClear(16384);
+         }
+
+         GL45C.glBindFramebuffer(36160, this.prevDepthFbo);
+         GL45C.glClear(256);
+         GL45C.glBindFramebuffer(36160, 0);
+         this.probe("R2b-fbos");
+         trace("R3-fbos-attached");
+         this.postVao = this.fsVao;
+      }
+   }
+
+   private void clearR8ToOne(int var1) {
+      ByteBuffer var2 = ByteBuffer.allocateDirect(1).order(ByteOrder.nativeOrder());
+      var2.put((byte)-1).flip();
+      GL45C.glClearTexImage(var1, 0, 6403, 5121, var2);
+   }
+
+   private int newTex(int var1, int var2, int var3, int var4, int var5, int var6) {
+      int var7 = GL45C.glGenTextures();
+      GL45C.glBindTexture(3553, var7);
+      GL45C.glTexImage2D(3553, 0, var3, var1, var2, 0, var4, var5, (ByteBuffer)null);
+      GL45C.glTexParameteri(3553, 10241, var6);
+      GL45C.glTexParameteri(3553, 10240, var6);
+      GL45C.glTexParameteri(3553, 10242, 33071);
+      GL45C.glTexParameteri(3553, 10243, 33071);
+      return var7;
+   }
+
+   private int newTexDepth(int var1, int var2) {
+      int var3 = GL45C.glGenTextures();
+      GL45C.glBindTexture(3553, var3);
+      GL45C.glTexImage2D(3553, 0, 33190, var1, var2, 0, 6402, 5126, (ByteBuffer)null);
+      GL45C.glTexParameteri(3553, 10241, 9728);
+      GL45C.glTexParameteri(3553, 10240, 9728);
+      GL45C.glTexParameteri(3553, 10242, 33071);
+      GL45C.glTexParameteri(3553, 10243, 33071);
+      return var3;
+   }
+
+   public int sceneWidth() {
+      return this.fboW;
+   }
+
+   public int sceneHeight() {
+      return this.fboH;
+   }
+
+   public int sceneColorTex() {
+      return this.sceneColor;
+   }
+
+   public int chunksDrawn() {
+      return this.drawChunkCount;
+   }
+
+   public float gpuSkyMs() {
+      return (float)this.profSky / 1000000.0F;
+   }
+
+   public Matrix4f lastVp() {
+      return this.vp;
+   }
+
+   public void dumpScene(String var1) {
+      GL45C.glBindFramebuffer(36160, this.sceneFbo);
+      ByteBuffer var2 = ByteBuffer.allocateDirect(this.sceneW * this.sceneH * 4).order(ByteOrder.nativeOrder());
+      GL45C.glReadPixels(0, 0, this.sceneW, this.sceneH, 6408, 5121, var2);
+      GL45C.glBindFramebuffer(36160, 0);
+
+      try {
+         BufferedImage var3 = new BufferedImage(this.sceneW, this.sceneH, 1);
+
+         for (int var4 = 0; var4 < this.sceneH; var4++) {
+            for (int var5 = 0; var5 < this.sceneW; var5++) {
+               int var6 = ((this.sceneH - 1 - var4) * this.sceneW + var5) * 4;
+               int var7 = var2.get(var6) & 255;
+               int var8 = var2.get(var6 + 1) & 255;
+               int var9 = var2.get(var6 + 2) & 255;
+               var3.setRGB(var5, var4, var7 << 16 | var8 << 8 | var9);
             }
-        }
-
-        probe("prepass-gtao");
-        trace("F-gtao-done");
-        // ============ (2) RT COMPUTE (half res, same-frame depth) ============
-        // Round 5: static-scene blend 0.22 -> 0.14 - deeper temporal
-        // accumulation when converged (reprojection + variance clamp keeps
-        // motion valid at 0.35); the 1-ray/pixel estimate converges ~2x
-        // faster and the grain complaint goes with it.
-        float blend = 0.14f;
-        double camMove = Math.abs(cx - lastRtCamX) + Math.abs(cy - lastRtCamY) + Math.abs(cz - lastRtCamZ);
-        lastRtCamX = (float) cx; lastRtCamY = (float) cy; lastRtCamZ = (float) cz;
-        if (camMove > 0.01) blend = 0.35f;   // reprojection keeps history valid while moving
-        // skip the expensive dispatch when camera, scene and sun are basically static:
-        // reuse the accumulated history texture instead (refresh at least every 20 frames).
-        boolean rtStatic = camMove <= 0.002
-                && Math.abs(viewYaw - lastRtYaw) < 1e-3 && Math.abs(viewPitch - lastRtPitch) < 1e-3
-                && !regionTouched && frame - lastRtFrame < 20;
-        regionTouched = false;
-        int accumNew = useRtA ? rtTexA : rtTexB;
-        if (rtOn && !rtStatic) {
-            lastRtFrame = (int) frame; lastRtYaw = viewYaw; lastRtPitch = viewPitch;
-            glDisable(GL_DEPTH_TEST);
-            int src = useRtA ? rtTexA : rtTexB;
-            int dst = useRtA ? rtTexB : rtTexA;
-            rtShader.bind();
-            glBindImageTexture(0, dst, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneDepth);
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, src);
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_3D, voxTex);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_3D, litTex);
-            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_3D, colTex);
-            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, sceneNormal);
-            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, prevDepthTex);
-            rtShader.set("uDepth", 0);
-            rtShader.set("uHistory", 1);
-            rtShader.set("uVox", 2);
-            rtShader.set("uLit", 3);
-            rtShader.set("uCol", 5);
-            rtShader.set("uNormal", 6);
-            rtShader.set("uPrevDepth", 7);
-            rtShader.set("uRegionMin", regionMinX, 0, regionMinZ);
-            rtShader.set("uRegionXZ", REGION_XZ);
-            rtShader.set("uRegionY", REGION_Y);
-            rtShader.set("uInvVP", invVp);
-            rtShader.set("uPrevVP", prevVp);
-            rtShader.set("uCam", (float) cx, (float) cy, (float) cz);
-            rtShader.set("uSunColor", sunColor);
-            rtShader.set("uSkyAmbient", skyAmbient);
-            rtShader.set("uFogColor", fogColor);
-            rtShader.set("uWarmLight", warmLight);
-            rtShader.set("uDim", rtW, rtH);
-            rtShader.set("uFrame", (int) (frame % 65536));
-            rtShader.set("uShadowOn", rtx.shadows ? 1f : 0f);
-            rtShader.set("uGIOn", rtx.gi > 0 ? 1f : 0f);
-            rtShader.set("uBlend", blend);
-            rtShader.set("uQuality", (float) rtx.gi);
-            glDispatchCompute((rtW + 7) / 8, (rtH + 7) / 8, 1);
-            glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
-            useRtA = !useRtA;
-            accumNew = dst;
-        }
-
-        // ============ (3) A-TROUS SPATIAL DENOISER (half res, 3 iterations) ============
-        // Round 5: 2 -> 3 iterations (steps 1/2/4 -> effective 16-tap reach):
-        // the old 5-pixel reach left 1-ray GI noise visible as sparkle on
-        // large flat walls. Ping-pong A/B/A across the two scratch textures.
-        int rtFinal = accumNew;        if (rtOn && rtx.denoise && !rtStatic) {
-            glDisable(GL_DEPTH_TEST);
-            denoiseShader.bind();
-            int[] step = {1, 2, 4};
-            float[] sigmaZ = {0.006f, 0.012f, 0.02f};
-            int srcTex = accumNew;
-            for (int it = 0; it < 3; it++) {
-                int dstTex = (it % 2 == 0) ? denoiseTexA : denoiseTexB;
-                glBindImageTexture(0, dstTex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA16F);
-                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, srcTex);
-                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sceneNormal);
-                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, sceneDepth);
-                denoiseShader.set("uIn", 0);
-                denoiseShader.set("uNormal", 1);
-                denoiseShader.set("uDepth", 2);
-                denoiseShader.set("uDim", rtW, rtH);
-                denoiseShader.set("uStep", step[it]);
-                denoiseShader.set("uSigmaZ", sigmaZ[it]);
-                denoiseShader.set("uSigmaN", 32.0f);
-                glDispatchCompute((rtW + 7) / 8, (rtH + 7) / 8, 1);
-                glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
-                srcTex = dstTex;
-            }
-            rtFinal = denoiseTexA;   // iteration 2 (even) wrote into A
-        } else if (rtOn && rtx.denoise && rtStatic) {
-            rtFinal = denoiseTexA;   // reuse the last denoised frame while static
-        }
-        if (!rtOn) rtFinal = blackTex();   // no voxel GI: black RT = zero additive GI
-
-        probe("rt-denoise");
-        trace("G-rt-done");
-        // ============ (4) SCENE SHADING PASS (render res) ============
-        profFrameMark = System.nanoTime(); profSky = profFrameMark - profT0;
-        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-        glViewport(0, 0, sceneW, sceneH);
-        glClearColor(fogColor.x, fogColor.y, fogColor.z, 1);
-        // Phase 7: the prepass ALWAYS writes this frame's terrain depth, so the
-        // scene pass always keeps it (GL_EQUAL re-draw over the sky)
-        glClear(GL_COLOR_BUFFER_BIT);
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LEQUAL);
-        glDepthMask(true);
-        if (cullEnabled) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
-        glCullFace(GL_BACK);
-
-        // sky
-        glDisable(GL_DEPTH_TEST);
-        glDepthMask(false);   // the fullscreen sky quad must NOT write depth (z=0.5 would occlude all terrain)
-        skyShader.bind();
-        glActiveTexture(GL_TEXTURE0);
-        skyShader.set("uCamPos", (float) cx, (float) (cy + bobY), (float) cz);
-        skyShader.set("uInvVP", invVp);
-        skyShader.set("uSunDir", sunDir);
-        skyShader.set("uSunColor", sunColor);
-        skyShader.set("uSkyAmbient", skyAmbient);
-        skyShader.set("uFogColor", fogColor);
-        skyShader.set("uTime", (float) (frame * 0.016));
-        skyShader.set("uNight", Math.clamp(-sunDir.y * 6.0f + 0.4f, 0.0f, 1.0f));
-        skyShader.set("uUnder", underType);
-        glBindVertexArray(fsVao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        glEnable(GL_DEPTH_TEST);
-        glDepthMask(true);
-
-        profTerrain = System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
-        gpuTimeBegin(0);   // Phase 9: GPU terrain pass timing
-        // terrain re-draw with depthFunc GL_EQUAL: the g-buffer depth IS this frame's
-        // terrain depth, so only the exact same fragments survive -> correct compositing
-        // over the sky at zero extra depth cost
-        // G1.2: LEQUAL is the DEFAULT now. GL_EQUAL's "zero overdraw" trick
-        // vanishes whole terrain fragments whenever the prepass and scene
-        // depths differ by a single ULP (driver rasterization differences,
-        // multi-GPU, driver updates) - the hole shows the sky at day / pure
-        // black at night and reads as "black renders bleeding across the
-        // world". LEQUAL admits the exact-equal re-draw (which is the intent)
-        // and survives any depth divergence; strict GL_EQUAL stays available
-        // behind -Dstrata.lequal=false for QA.
-        glDepthFunc(Boolean.getBoolean("strata.equal") ? GL_EQUAL : GL_LEQUAL);
-        chunkShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.albedoTexture());
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.matTexture());
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, rtFinal);
-        chunkShader.set("uAlbedo", 0);
-        chunkShader.set("uMat", 1);
-        chunkShader.set("uRT", 2);
-        chunkShader.set("uSceneRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        chunkShader.set("uVP", vp);
-        chunkShader.set("uCamPos", (float) cx, (float) cy, (float) cz);
-        chunkShader.set("uSunColor", sunColor);
-        chunkShader.set("uSkyAmbient", skyAmbient);
-        chunkShader.set("uFogColor", fogColor);
-        chunkShader.set("uFogDensity", curFogDensity);
-        chunkShader.set("uDebug", debugChannel);
-        chunkShader.set("uCheap", softwareGL ? 1 : 0);
-        chunkShader.set("uGI", rtx.gi > 0 ? 0.5f : 0.0f);
-        chunkShader.set("uShadow", rtx.gi > 0 ? 1.0f : 0.0f);   // legacy voxel shadows (CSM off + GI on)
-        // ---- Phase 7: ground bounce + CSM + GTAO uniforms on the chunk shader ----
-        chunkShader.set("uGroundBounce", groundBounce);
-        bindChunkPhase7Textures(chunkShader, 4, 5);
-        chunkShader.set("uUnder", underType);
-        chunkShader.set("uUnderDepth", under ? 6.0f : 0.0f);
-        chunkShader.set("uStressVis", stressVeins ? 1 : 0);   // G1.2: veins opt-in with the structural hazard
-        for (Mesh m : visible) {
-            if (m.countO == 0) continue;
-            glBindVertexArray(m.vaoO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboO);
-            glDrawElements(GL_TRIANGLES, m.countO, GL_UNSIGNED_INT, 0);
-        }
-
-        // cutout (no cull for cross quads)
-        glDisable(GL_CULL_FACE);
-        for (Mesh m : visible) {
-            if (m.countC == 0) continue;
-            glBindVertexArray(m.vaoC);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboC);
-            glDrawElements(GL_TRIANGLES, m.countC, GL_UNSIGNED_INT, 0);
-        }
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-
-        // translucent cubes (glass/ice) - SAME 13-float vertex vertex layout and chunk
-        // shader as opaque, drawn with blending over the resolved scene
-        glDepthFunc(GL_LEQUAL);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-        glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(false);
-        // Phase 8 REALISTIC GLASS + Phase 9 FRUSTUM GATE: snapshot the OPAQUE
-        // scene into copyFbo so the glass pass can refract it (uSceneTex) - but
-        // ONLY when at least one frustum-visible chunk actually carries glass.
-        // The unconditional full-screen blit was a pure per-frame cost with no
-        // glass in view (a major Phase 8 FPS regression).
-        if (anyVisibleGlass) {
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
-            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
-                    GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-            glViewport(0, 0, sceneW, sceneH);
-        }
-        chunkShader.bind();   // still the active program for this pass
-        glActiveTexture(GL_TEXTURE7);
-        glBindTexture(GL_TEXTURE_2D, copyColor);
-        chunkShader.set("uSceneTex", 7);
-        chunkShader.set("uGlass", 1.0f);
-        for (Mesh m : visible) {
-            if (m.countT == 0) continue;
-            glBindVertexArray(m.vaoT);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboT);
-            glDrawElements(GL_TRIANGLES, m.countT, GL_UNSIGNED_INT, 0);
-        }
-        chunkShader.set("uGlass", 0.0f);
-        glDepthMask(true);
-        glDisable(GL_BLEND);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-
-        // break-progress crack overlay: chunk shader is still bound here, with
-        // uAlbedo/uMat/uRT on units 0/1/2 - draw the staged crack cube over the block
-        drawBreakOverlay(player);
-
-        // Phase 2B: physically dropped item entities (mini cubes + sprite items)
-        if (itemDrops != null && !itemDrops.isEmpty() && handRenderer != null) {
-            glDisable(GL_CULL_FACE);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glDepthMask(false);
-            handRenderer.renderDrops(world, itemDrops, alpha);
-            glDepthMask(true);
-            glDisable(GL_BLEND);
-            if (cullEnabled) glEnable(GL_CULL_FACE);
-        }
-
-        // ---- Phase 3A: falling structural blocks (full-size world cubes) ----
-        if (fallingBlocks != null && !fallingBlocks.isEmpty() && handRenderer != null) {
-            glDisable(GL_CULL_FACE);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            handRenderer.renderFalling(world, fallingBlocks, alpha);
-            glDisable(GL_BLEND);
-            if (cullEnabled) glEnable(GL_CULL_FACE);
-        }
-
-        // ---- Phase 4/7: machine boxmodels (renderType 3 cells render ONLY this).
-        // Built once per frame (buildMachineMesh) - drawn here with the full
-        // PBR + CSM + GTAO + dynamic-light stack through the chunk shader. ----
-        drawAccum(machineVao, machineVerts);
-
-        // ---- Phase 3A: blueprint reconstruction ghosts (translucent cyan shells) ----
-        if (ghostList != null && !ghostList.isEmpty()) drawGhostPass();
-
-        // ---- G5.3: the live BUILD GHOST (Fortnite-style placement preview) ----
-        // the exact ShapeMesher geometry of the armed form + orientation + height
-        // offset at the aimed cell: cyan when it lands clean, crimson when the
-        // cell is obstructed, amber when the material locks to cube. Corner
-        // stitching resolves the SAME word the placement will write.
-        drawBuildGhost();
-
-        // mobs INSIDE the scene pass, depth-equal against their prepass depth:
-        // correct depth vs terrain, fog, sun lighting, CSM shadows + GI and water
-        // refraction see them (the old draw-after-post path hit the default
-        // framebuffer's never-cleared depth buffer -> mobs were invisible)
-        if (mobRenderer != null && mobs != null && !mobs.isEmpty()) {
-            mobRenderer.setSoftwareTaps(softwareGL);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, rtFinal);
-            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, rtx.gtao ? aoBlurTex : whiteTex());
-            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D_ARRAY, shadowTexArray);
-            mobRenderer.render(mobs, vp, sunColor, skyAmbient, fogColor, fogDensity,
-                    cx, cy, cz, rtFinal, sceneW, sceneH, rtx.gi > 0 ? 1.0f : 0.0f, rtx.gi > 0 ? 1.0f : 0.0f,
-                    csmMatrices, csmTexelWorld, rtx.shadows ? 1.0f : 0.0f, rtx.gtao ? 1.0f : 0.0f, alpha);
-        }
-
-        // ---- Phase 7: posed entity boxmodels (Valkor + Wave-2 mobs) through the
-        // SAME chunk-shader path as the machines: full PBR + CSM shadow + GTAO ----
-        drawAccum(entityVao, entityVerts);
-
-        probe("scene-terrain");
-        probe("Z0-pre-particles");
-        // particles
-        glDisable(GL_CULL_FACE);
-        Matrix4f pvp = particleVp;   // Phase 9: reused (was: new Matrix4f(vp) per frame)
-        pvp.set(vp);
-        particleShader.bind();
-        particleShader.set("uVP", pvp);
-        // point size scales with the viewport the particles rasterize into
-        // (scene res, not window res, so sizes stay correct under render scaling)
-        particleShader.set("uRes", (float) sceneW, (float) sceneH);
-        particleShader.set("uCamPos", (float) cx, (float) cy, (float) cz);
-        particles.render(pvp, sceneW, sceneH, cx, cy, cz);
-        probe("Z1-post-particles");
-
-        // selection outline
-        if (hit != null && hudVisible) drawSelection(hit);
-        // PHASE 4.2: the live structure-blueprint GHOST - translucent
-        // wireframe bounding box + facing arrow on the targeted terrain
-        // (the held blueprint/template egg arms it; R rotates, RMB stamps).
-        if (hit != null && hudVisible) drawTemplateGhost(hit);
-        // G4.3: the 3D WORLD-SPACE boss compass arrow - inside the 96 m
-        // envelope a floating amber arrow hangs in the player's frontal arc,
-        // rotating in 3D to point at the boss's true position (with
-        // elevation), so "where is he" never needs a 2D widget.
-        if (hudVisible) drawBossCompassArrow(player, mobs, cx, cy + bobY, cz, fwdX, fwdY, fwdZ, rgtX, rgtY, rgtZ);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-        // water + liquid (sorted far -> near)
-        profTerrain += System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
-        gpuTimeEnd();     // Phase 9: close the terrain GPU timing
-        // First copy the opaque scene to a separate FBO: the water shader samples
-        // scene color + depth, and reading the attachments of the framebuffer we
-        // are still drawing into is a feedback loop (undefined + driver stall).
-        // Phase 9 FRUSTUM GATE: the blit runs ONLY when at least one frustum-visible
-        // chunk carries liquid geometry - dry views (desert, caves, interiors)
-        // skip the full-screen color+depth copy entirely.
-        if (anyVisibleLiquid) {
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
-            glBlitFramebuffer(0, 0, sceneW, sceneH, 0, 0, sceneW, sceneH,
-                    GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-            glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-            glViewport(0, 0, sceneW, sceneH);
-        }
-        gpuTimeBegin(1);   // Phase 9: GPU water pass timing (ALWAYS paired below)
-        if (anyVisibleLiquid) {
-        glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        waterShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, copyColor);
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, copyDepth);
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, rtFinal);
-        waterShader.set("uScene", 0);
-        waterShader.set("uDepth", 1);
-        waterShader.set("uRT", 2);
-        // uRT is sampled with NORMALIZED uv (gl_FragCoord/uRes), so it works at
-        // any RT resolution - no uRTres uniform needed (was set-but-unused)
-        waterShader.set("uRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        waterShader.set("uVP", vp);
-        waterShader.set("uInvVP", invVp);
-        waterShader.set("uCamPos", (float) cx, (float) (cy + bobY), (float) cz);
-        waterShader.set("uSunColor", sunColor);
-        waterShader.set("uSkyAmbient", skyAmbient);
-        waterShader.set("uFogColor", fogColor);
-        waterShader.set("uFogDensity", fogDensity);
-        waterShader.set("uSSR", rtx.ssr ? 1 : 0);
-        waterShader.set("uShadow", rtx.gi > 0 ? 1.0f : 0.0f);   // legacy voxel-RT shadow term
-        waterShader.set("uCheap", softwareGL ? 1 : 0);
-        // ---- Phase 7: CSM shadow sampling on water ----
-        glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D_ARRAY, shadowTexArray);
-        waterShader.set("uShadowMap", 5);
-        for (int c = 0; c < CSM_CASCADES; c++) waterShader.set("uLightVP[" + c + "]", csmMatrices[c]);
-        waterShader.set("uCascadeSplits[" + 0 + "]", CascadeShadowSystem.SPLITS[0]);
-        waterShader.set("uCascadeSplits[" + 1 + "]", CascadeShadowSystem.SPLITS[1]);
-        waterShader.set("uCascadeSplits[" + 2 + "]", CascadeShadowSystem.SPLITS[2]);
-        waterShader.set("uCascadeTexel[" + 0 + "]", csmTexelWorld[0]);
-        waterShader.set("uCascadeTexel[" + 1 + "]", csmTexelWorld[1]);
-        waterShader.set("uCascadeTexel[" + 2 + "]", csmTexelWorld[2]);
-        waterShader.set("uShadowTaps", softwareGL ? 8 : 16);
-        waterShader.set("uCSM", rtx.shadows ? 1.0f : 0.0f);
-        probe("Z2-post-blit");
-        final double scx = cx, scz = cz;
-        // Phase 9: cached sort key + reused comparator (was: allocating lambda per frame)
-        for (Mesh m : visible) m.sortDist = dist2(m, scx, scz);
-        visible.sort(FAR_FIRST);
-        // liquid surfaces (water/lava, 6-float water layout)
-        glDepthMask(true);
-        for (Mesh m : visible) {
-            if (m.countL != 0) {
-                glBindVertexArray(m.vaoL);
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.iboL);
-                glDrawElements(GL_TRIANGLES, m.countL, GL_UNSIGNED_INT, 0);
-                drawCalls++;
-            }
-        }
-        glDepthMask(true);
-        glDisable(GL_BLEND);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-        glDepthFunc(GL_LEQUAL);
-        }   // end anyVisibleLiquid water pass
-        gpuTimeEnd();   // Phase 9: always paired begin/end (see note above)
-
-        trace("H-water-done");
-        // ---- Phase 2A: first-person viewmodel pass (depth-cleared overlay) ----
-        if (handRenderer != null) {
-            glClear(GL_DEPTH_BUFFER_BIT);
-            glEnable(GL_DEPTH_TEST);
-            glDepthFunc(GL_LEQUAL);
-            glDisable(GL_CULL_FACE);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            // Phase 9: dedicated 68deg viewmodel projection + its own cleared
-            // depth range: the hand NEVER clips into blocks and keeps a stable
-            // viewmodel FOV regardless of the gameplay FOV setting.
-            handVp.identity().perspective((float) Math.toRadians(68.0f),
-                    (float) width / (float) height, 0.06f, 8.0f).mul(view);
-            handVpActive = true;
-            int ex = (int) Math.floor(player.x), ey = (int) Math.floor(player.y + player.eyeH()), ez = (int) Math.floor(player.z);
-            // The viewmodel is authored in a basis where NEGATIVE C is in front
-            // (see HandRenderer: az = -0.64, "in front of the camera"). Pass the
-            // camera's BACKWARD vector so that convention maps to the real look
-            // direction. Passing fwd here put the whole hand/weapon/lantern
-            // behind the near plane, which is why nothing rendered in first person.
-            handRenderer.setCamera(cx, cy + bobY, cz, rgtX, rgtY, rgtZ, upX, upY, upZ,
-                    -fwdX, -fwdY, -fwdZ, world.getSky(ex, ey, ez), world.getBlk(ex, ey, ez));
-            handRenderer.renderHand(world, player, heldId);
-            handVpActive = false;
-            glDisable(GL_BLEND);
-            if (cullEnabled) glEnable(GL_CULL_FACE);
-        }
-
-        probe("scene-late");
-        // ============ (5) TAA RESOLVE -> EASU UPSCALE -> LINEAR RCAS -> EYE ADAPT
-        //                -> BLOOM -> AGX POST (default framebuffer) ============
-        profWater = System.nanoTime() - profFrameMark; profFrameMark = System.nanoTime();
-        gpuTimeBegin(2);   // Phase 9: GPU post chain timing
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
-        trace("I-hand-done");
-        // ---- TAA: 3x3 closest-depth reprojection + YCoCg variance clamp ----
-        int taaOut = sceneColor;
-        if (rtx.taa) {
-            int cur = taaColor[taaIndex], prev = taaColor[taaIndex ^ 1];
-            glBindFramebuffer(GL_FRAMEBUFFER, taaFbo[taaIndex]);
-            glViewport(0, 0, sceneW, sceneH);
-            taaProg.bind();
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sceneColor);
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, prev);
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, taaDepthTex);
-            taaProg.set("uCurrentColor", 0);
-            taaProg.set("uHistoryColor", 1);
-            taaProg.set("uCurrentDepth", 2);
-            taaProg.set("uInvCurVP", invVp);              // exact inverse of THIS frame's jittered VP
-            taaProg.set("uPrevVP", prevUnjitteredVP);     // unjittered previous frame
-            taaProg.set("uHistoryValid", taaHistoryValid ? 1 : 0);
-            glBindVertexArray(fsVao);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            taaOut = cur;
-            taaIndex ^= 1;
-            taaHistoryValid = true;
-        }
-
-        trace("J-taa-done");
-        // ---- FSR1 EASU upscale (render res -> native) when scaling ----
-        boolean upscale = sceneW < fboW || sceneH < fboH;
-        int sharpenInput = taaOut;
-        if (upscale) {
-            glBindFramebuffer(GL_FRAMEBUFFER, upFbo);
-            glViewport(0, 0, fboW, fboH);
-            easuShader.bind();
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, taaOut);
-            easuShader.set("uTex", 0);
-            easuShader.set("uSrcSize", (float) sceneW, (float) sceneH);
-            easuShader.set("uDstSize", (float) fboW, (float) fboH);
-            glBindVertexArray(fsVao);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            sharpenInput = upColor;
-        }
-        trace("K-easu-done");
-        // ---- linear-HDR RCAS sharpening BEFORE the tone mapper (clamped weights) ----
-        int postInput = sharpenInput;
-        if (rtx.sharpen) {
-            glBindFramebuffer(GL_FRAMEBUFFER, sharpFbo);
-            glViewport(0, 0, fboW, fboH);
-            rcasShader.bind();
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sharpenInput);
-            rcasShader.set("uTex", 0);
-            rcasShader.set("uSharpness", upscale ? 0.30f : 0.12f);
-            glBindVertexArray(fsVao);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            postInput = sharpColor;
-        }
-        trace("L-rcas-done");
-        // ---- GPU eye adaptation: luminance histogram + asymmetric response ----
-        if (rtx.eyeAdapt) runEyeAdaptation(postInput);
-        trace("M-adapt-done");
-        // ---- bloom over the TAA-stabilized HDR image ----
-        if (rtx.bloom) doBloom(postInput);
-        trace("N-bloom-done");
-        // ---- final post (AgX filmic default) straight to the default framebuffer ----
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, fboW, fboH);
-        postShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, postInput);
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, rtx.bloom ? bloomTexA : blackTex());
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, exposureTex);
-        postShader.set("uScene", 0);
-        postShader.set("uBloom", 1);
-        postShader.set("uExposureTex", 2);
-        postShader.set("uManualEV", rtx.exposure);
-        postShader.set("uToneMode", toneMode);
-        postShader.set("uUnder", underType);
-        postShader.set("uBloomAmt", rtx.bloom ? 0.10f : 0.0f);
-        postShader.set("uVignette", rtx.vignette ? 1.0f : 0.0f);
-        postShader.set("uAdaptOn", rtx.eyeAdapt ? 1 : 0);
-        setPostFxUniforms(fx, player);
-        glBindVertexArray(fsVao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        glEnable(GL_DEPTH_TEST);
-        probe("post");
-        // remember this frame's matrices for next frame's reprojections
-        prevVp.set(vp);
-        prevUnjitteredVP.set(curUnjitteredVP);
-        gpuTimeEnd();
-        gpuRingNext();
-        profPost = System.nanoTime() - profFrameMark;
-        if (frame == 120) System.out.println(String.format(
-                "[prof] ms sky=%.0f terrain=%.0f water=%.0f post=%.0f total=%.0f (scene %dx%d scale=%d%% rt %dx%d exposure=%.2f)",
-                profSky / 1e6, profTerrain / 1e6, profWater / 1e6, profPost / 1e6,
-                (System.nanoTime() - profT0) / 1e6, sceneW, sceneH, effectiveScale(), rtW, rtH, eyeExposure));
-    }
-
-    /** Effective internal render scale percent (software renderers are pinned to 50). */
-    public int effectiveScale() { return softwareGL ? 50 : Math.max(25, Math.min(100, rtx.renderScale)); }
-
-    /** Phase 2A sensory uniforms (post.frag): damage pulse, dark-out toggle, view yaw. */
-    private void setPostFxUniforms(bf.game.CombatFx fx, Player player) {
-        postShader.set("uAberrPulse", fx != null ? fx.aberrPulse() : 0f);
-        postShader.set("uDarkOut", rtx.darkOut ? 1 : 0);
-        postShader.set("uPlayerYaw", player.yaw);
-        postShader.set("uStunBlur", fx != null ? fx.stun : 0f);
-        postShader.set("uBlind", fx != null ? fx.blind : 0f);
-    }
-
-    /** Forces the FBO set to rebuild on the next frame (render scale changed via
-     *  the settings menu or /scale). resize() normally only runs when the window
-     *  size changes, so a scale change must invalidate the cached dimensions. */
-    public void requestResize() { fboW = 0; }
-
-    private int blackTex = 0;
-    private int blackTex() {
-        if (blackTex == 0) {
-            blackTex = glGenTextures();
-            glBindTexture(GL_TEXTURE_2D, blackTex);
-            ByteBuffer one = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-            one.put((byte) 0).put((byte) 0).put((byte) 0).put((byte) 255).flip();
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, one);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        }
-        return blackTex;
-    }
-
-    private float lastRtCamX = Float.NaN, lastRtCamY, lastRtCamZ;
-    private double lastTaaX = Double.NaN, lastTaaY, lastTaaZ;
-    /** Phase 7: this frame's fog density (drawAccum reads it). */
-    private float curFogDensity = 2.6e-5f;
-    private int lastRtFrame = -100;
-    private float lastRtYaw = Float.NaN, lastRtPitch;
-    private boolean regionTouched;
-    public int diagMeshed, diagNonEmpty, diagVisible;
-    private float dist2(Mesh m, double cx, double cz) {
-        float dx = (float) (m.minX + 8 - cx), dz = (float) (m.minZ + 8 - cz);
-        return dx * dx + dz * dz;
-    }
-
-    // ------------------------------------------------------------------ dynamic 13-float mesh (hand + item drops)
-
-    private int dynVao, dynVbo;
-
-    /** Draws a transient 13-float terrain-layout mesh (world space) with the
-     *  chunk shader: first-person viewmodel + dropped item entities. */
-    public void drawDynamicChunkMesh(FloatBuffer fb, int vertexCount) {
-        drawDynamicChunkMesh(fb, vertexCount, 0);
-    }
-
-    /** Variant with the Phase 3 ghost overlay flag (uGhost in chunk.frag). */
-    public void drawDynamicChunkMesh(FloatBuffer fb, int vertexCount, int ghost) {
-        dynamicDraws++;   // G2.3: hand/drop/falling draw telemetry (GLBootTest gate)
-        if (dynVao == 0) {
-            dynVao = glGenVertexArrays();
-            dynVbo = glGenBuffers();
-            glBindVertexArray(dynVao);
-            glBindBuffer(GL_ARRAY_BUFFER, dynVbo);
-            VertexFormat.applyChunkLayout();
-            glBindVertexArray(0);
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-            vboByVao.put(dynVao, dynVbo);
-        }
-        chunkShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.albedoTexture());
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.matTexture());
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, blackTex());   // no GI on dynamic props
-        chunkShader.set("uAlbedo", 0);
-        chunkShader.set("uMat", 1);
-        chunkShader.set("uRT", 2);
-        chunkShader.set("uSceneRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        chunkShader.set("uVP", handVpActive ? handVp : vp);   // Phase 9: dedicated viewmodel FOV when active
-        chunkShader.set("uCamPos", (float) lastCamX, (float) lastCamY, (float) lastCamZ);
-        chunkShader.set("uSunColor", sunColor);
-        chunkShader.set("uSkyAmbient", skyAmbient);
-        chunkShader.set("uFogColor", fogColor);
-        chunkShader.set("uFogDensity", 0.0f);
-        chunkShader.set("uDebug", 0);
-        chunkShader.set("uCheap", softwareGL ? 1 : 0);
-        chunkShader.set("uGI", 0.0f);
-        chunkShader.set("uShadow", rtx.shadows ? 1.0f : 0.0f);
-        chunkShader.set("uUnder", 0);
-        chunkShader.set("uUnderDepth", 0.0f);
-        chunkShader.set("uGhost", ghost);           // uniforms persist per program: ALWAYS set
-        chunkShader.set("uOffset", 0f, 0f, 0f);
-        chunkShader.set("uGroundBounce", groundBounce);
-        chunkShader.set("uStressVis", stressVeins ? 1 : 0);   // G1.2: stress veins are opt-in with the structural hazard
-        bindChunkPhase7Textures(chunkShader, 4, 5);
-        glBindVertexArray(dynVao);
-        glBindBuffer(GL_ARRAY_BUFFER, dynVbo);
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
-        glDrawArrays(GL_TRIANGLES, 0, vertexCount);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-        chunkShader.set("uGhost", 0);               // never leak the ghost mode into terrain
-    }
-
-    /** Phase 3A: translucent cyan blueprint shells at every active reconstruction
-     *  ghost. Full cubes, depth-tested against the (deeper) terrain behind the
-     *  empty cell, no depth writes, capped at 96 nearest ghosts. */
-    // ---- G5.3: the live BUILD GHOST state (armed by Main each frame) ----
-    public int ghostForm, ghostOrient, ghostHeightSteps, ghostHeldId;
-    public Raycast.Hit ghostHit;
-    public boolean ghostUiActive;
-    /** The world the ghost validity probe reads (set by Main every frame). */
-    public World ghostWorld;
-
-    /** Arms the build ghost with the live selection + aim (Main, per frame). */
-    public void armBuildGhost(World w, int form, int orient, int heightSteps, int heldId,
-                              Raycast.Hit hit, boolean uiActive) {
-        ghostWorld = w; ghostForm = form; ghostOrient = orient; ghostHeightSteps = heightSteps;
-        ghostHeldId = heldId; ghostHit = hit; ghostUiActive = uiActive;
-    }
-
-    /** G5.3: translucent 3D placement preview at the aimed cell. */
-    private void drawBuildGhost() {
-        if (ghostHit == null || ghostForm == 0 || ghostHeldId <= 0 || !ghostUiActive || ghostWorld == null) return;
-        if (!grabbedLike()) return;   // only while playing (not in menus)
-        int tx = ghostHit.x() + (int) Math.signum(ghostHit.nx());
-        int ty = ghostHit.y() + (int) Math.signum(ghostHit.ny());
-        int tz = ghostHit.z() + (int) Math.signum(ghostHit.nz());
-        int cur = ghostWorld.getBlock(tx, ty, tz);
-        boolean fits = cur == 0 || Blocks.replaceable(cur);
-        boolean materialOk = Blocks.canShape(ghostHeldId);
-        // the resolved corner-stitched word (the exact word the RMB will write)
-        int shapeWord = bf.world.ShapeStitcher.resolveCornerWord(ghostWorld, tx, ty, tz,
-                ghostForm, ghostOrient, ghostHeightSteps * 2);
-        List<bf.world.ShapeMesher.Box> boxes = bf.world.ShapeMesher.renderBoxes(shapeWord & 0x3F, (shapeWord >> 6) & 0x3F);
-        if (boxes.isEmpty()) return;
-        float yo = ghostHeightSteps * 0.25f;   // armed height offset rides the preview
-        // validity colors: cyan = lands clean; crimson = obstructed; amber = FORM LOCKED
-        int ghostKind = !materialOk ? 3 : (fits ? 1 : 2);
-        FloatBuffer fb = ByteBuffer.allocateDirect(boxes.size() * 6 * 6 * VertexFormat.CHUNK_FLOATS * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer();
-        int verts = 0;
-        for (bf.world.ShapeMesher.Box b : boxes) {
-            for (int f = 0; f < 6; f++) {
-                int[] n = bf.world.Mesher.FACE_N[f];
-                float[] fv = bf.world.Mesher.FACE_V[f];
-                int[] order = {0, 1, 2, 0, 2, 3};
-                for (int k : order) {
-                    // lerp the face corner inside the box (fv values are 0/1 unit-cube corners)
-                    fb.put(tx + (float) (b.x0 + fv[k * 3] * (b.x1 - b.x0)))
-                      .put(ty + yo + (float) (b.y0 + fv[k * 3 + 1] * (b.y1 - b.y0)))
-                      .put(tz + (float) (b.z0 + fv[k * 3 + 2] * (b.z1 - b.z0)));
-                    fb.put(0).put(0);   // uv
-                    fb.put(0);           // layer
-                    fb.put(n[0]).put(n[1]).put(n[2]);
-                    fb.put(1f).put(0.6f).put(1f).put(0f);
-                    verts++;
-                }
-            }
-        }
-        if (verts == 0) return;
-        fb.flip();
-        glDepthMask(false);
-        glDisable(GL_CULL_FACE);
-        drawDynamicChunkMesh(fb, verts, ghostKind);
-        glDepthMask(true);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-    }
-
-    /** True while gameplay input is grabbed (menus closed). */
-    private boolean grabbedLike() { return ghostUiActive; }
-
-    private void drawGhostPass() {
-        double px = lastCamX, pz = lastCamZ;
-        List<int[]> g = ghostList;
-        if (g.size() > 96) g = g.subList(0, 96);
-        FloatBuffer fb = ByteBuffer.allocateDirect(96 * 36 * VertexFormat.CHUNK_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        int verts = 0;
-        for (int[] e : g) {
-            if (e.length < 4) continue;
-            int id = e[3];
-            if (id <= 0 || id >= Blocks.COUNT) continue;
-            int[] tiles = Blocks.tiles(id);
-            float x = e[0], y = e[1], z = e[2];
-            for (int f = 0; f < 6 && verts + 6 <= 96 * 36; f++) {
-                int[] n = bf.world.Mesher.FACE_N[f];
-                float[] v = bf.world.Mesher.FACE_V[f];
-                float[] uv = bf.world.Mesher.FACE_UV[f];
-                int layer = f == 0 ? tiles[0] : f == 1 ? tiles[1] : tiles[2];
-                // two triangles directly (glDrawArrays, no index buffer)
-                int[] order = {0, 1, 2, 0, 2, 3};
-                for (int k : order) {
-                    fb.put(x + v[k * 3]).put(y + v[k * 3 + 1]).put(z + v[k * 3 + 2]);
-                    fb.put(uv[k * 2]).put(uv[k * 2 + 1]).put(layer);
-                    fb.put(n[0]).put(n[1]).put(n[2]);
-                    fb.put(1f).put(0.6f).put(1f).put(0f);
-                }
-                verts += 6;
-            }
-        }
-        if (verts == 0) return;
-        fb.flip();
-        glDepthMask(false);
-        glDisable(GL_CULL_FACE);
-        drawDynamicChunkMesh(fb, verts, 1);
-        glDepthMask(true);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-    }
-
-    // ------------------------------------------------------------------ Phase 4/6 machines + transition kit
-
-    /**
-     * Phase 7: BUILDS every visible machine's boxmodel AND the ruin transition
-     * kit pieces into ONE 13-float dynamic mesh (single buffer upload, drawn
-     * three times: CSM shadow pass + prepass + scene pass; pooled buffer,
-     * zero per-frame allocation). Power band rides the ao slot (8..23) exactly
-     * like the structural stress visor - zero new vertex floats.
-     *
-     * Phase 6 live simulation drive (unchanged) + Phase 7 wave:
-     *  - hydro_turbine: rotor_wheel spins with the live water head (0 when
-     *    dry); voltage emissive scales with wattage and STUTTERS on brownout;
-     *  - relay_pylon: voltage beacon emissive scales with the live grid load
-     *    and flickers on brownout;
-     *  - thermal_smelter: smelt_cycle (bellows + flue damper) while smelting,
-     *    thermal hearth emissive pulses, playback throttles under brownout;
-     *  - ore_crusher: crush_cycle (opposing jaws) scaled by the power ratio;
-     *  - floodlight_tower: sweep_scan pans the lamp housing (speed by power
-     *    ratio, stall at 0 W, flicker on brownout) - the light_origin /
-     *    light_target SOCKETS drive the live dynamic beam;
-     *  - arc_brazier: ember_pulse + warm thermal local light;
-     *  - conveyor_belt: belt_drive scaled by power ratio;
-     *  - capacitor_bank: charge_pulse + per-bar charge_bar_1..4 emissive
-     *    modulation against the live grid charge ratio;
-     *  - blast_furnace: smelt_pump while smelting + hearth thermal pulse;
-     *  - dynamo_core: optic ring emissive by power;
-     *  - waterwheel_gen: spin_loop + procedural axle spin by water head;
-     *  - transition kit: deterministic 90-degree yaw variants.
-     */
-    private void buildMachineMesh(World world, List<int[]> cells) {
-        machineVerts = 0;
-        machineMeshBuf = ensureBuffer(machineMeshBuf, 1 << 19);   // PART 1: + the 15 Design Bridge blockmodels
-        FloatBuffer fb = machineMeshBuf;
-        fb.clear();
-        boolean brownout = world.electrical != null && world.electrical.brownout;
-        int verts = 0;
-        Map<String, float[]> poses = null;
-        Map<String, Float> boneEmis = null;
-        if (cells == null || cells.isEmpty()) {
-            verts = appendKit(world, fb, verts);
-            fb.flip();
-            machineVerts = fb.remaining() / 13;
-            uploadAccum(true, fb, machineVerts);
-            return;
-        }
-        for (int[] m : cells) {
-            int x = m[0], y = m[1], z = m[2];
-            int id = world.getBlock(x, y, z);
-            if (id <= 0) continue;
-            String key = Blocks.key(id);
-            float band = world.powerAt(x, y, z);           // 0..1 electrical load
-            float aoSlot = band > 0f ? 8f + Math.round(band * 15f) : 1.0f;
-            float sky = Math.min(1f, world.getSky(x, y + 1, z) / 15f + 0.06f);
-            float blk = Math.min(1f, world.getBlk(x, y + 1, z) / 15f);
-            float emisMult = 1f;
-            poses = null;
-            boneEmis = null;
-            MachineAnim anim = machineAnims.computeIfAbsent(animKey(x, y, z), k -> new MachineAnim());
-            anim.pose.clear();
-            switch (id) {
-                case Blocks.HYDRO_TURBINE -> {
-                    // procedural override: rotor spin proportional to live head
-                    int head = world.fluid.getHeadPressure(x, y + 1, z);
-                    float spin = (frame * (0.9f + Math.min(7f, head * 0.5f))) % 360f;
-                    float[] rotor = anim.pose.computeIfAbsent("rotor_wheel", b -> new float[6]);
-                    rotor[0] = rotor[1] = rotor[2] = rotor[3] = rotor[4] = rotor[5] = 0f;
-                    rotor[0] = -spin;                       // spin_generate axis: X
-                    poses = anim.pose;
-                    // voltage emissive: wattage-scaled, brownout stutter
-                    emisMult = head > 0 ? 1.5f + Math.min(1.5f, head / 20f) : 0.5f;
-                    if (brownout) emisMult *= 0.55f + 0.45f * (0.5f + 0.5f * (float) Math.sin(frame * 1.9));
-                }
-                case Blocks.RELAY_PYLON -> {
-                    // voltage beacon: scales with the live grid load, flickers on brownout
-                    emisMult = 0.4f + band * 2.2f;
-                    if (brownout) emisMult *= 0.45f + 0.55f * Math.abs((float) Math.sin(frame * 1.3));
-                }
-                case Blocks.ORE_CRUSHER -> {
-                    if (band > 0.02f) {
-                        // crush_cycle: opposing jaws, playback scaled by power ratio
-                        anim.clipTime = (anim.clipTime + (0.3f + band * 1.4f) * FRAME_DT) % 1.0f;
-                        poses = designBridge.evaluatePose(key, "crush_cycle", anim.clipTime, anim.pose);
-                    } else {
-                        anim.clipTime = 0f;                 // idle_off (static)
-                        poses = null;
-                    }
-                    emisMult = 0.6f + band * 1.6f;
-                    if (brownout) emisMult *= 0.7f;
-                }
-                case Blocks.THERMAL_SMELTER -> {
-                    // actively smelting? (live buffer with an armed recipe)
-                    boolean smelting = machineActive(world, x, y, z);
-                    if (smelting) {
-                        // smelt_cycle playback; brownout throttles the speed
-                        anim.clipTime = (anim.clipTime + (0.35f + band * 1.15f) * FRAME_DT) % 2.0f;
-                        poses = designBridge.evaluatePose(key, "smelt_cycle", anim.clipTime, anim.pose);
-                        // thermal hearth pulses with the cycle
-                        emisMult = 0.9f + band * 1.7f + 0.35f * (0.5f + 0.5f * (float) Math.sin(anim.clipTime * (float) Math.PI));
-                    } else {
-                        anim.clipTime = 0f;                 // idle_cold (static)
-                        poses = null;
-                        emisMult = 0.45f;
-                    }
-                }
-                case Blocks.FLOODLIGHT_TOWER -> {
-                    // sweep_scan pans the lamp housing; speed scales with the power
-                    // ratio, stalls at 0 W, flickers under brownout
-                    if (band > 0.01f) {
-                        anim.clipTime = (anim.clipTime + (0.25f + band * 1.75f) * FRAME_DT) % 4.0f;
-                        poses = designBridge.evaluatePose(key, "sweep_scan", anim.clipTime, anim.pose);
-                        emisMult = 0.8f + band * 1.8f;
-                        if (brownout) emisMult *= 0.5f + 0.5f * Math.abs((float) Math.sin(frame * 2.3f));
-                    } else {
-                        anim.clipTime = 0f;                 // stall unpowered
-                        poses = null;
-                        emisMult = 0.15f;                    // dark lens
-                    }
-                }
-                case Blocks.ARC_BRAZIER -> {
-                    // ember_pulse breathing of the fire basket + ember core
-                    anim.clipTime = (anim.clipTime + FRAME_DT) % 1.6f;
-                    poses = designBridge.evaluatePose(key, "ember_pulse", anim.clipTime, anim.pose);
-                    emisMult = 1.3f + 0.8f * (0.5f + 0.5f * (float) Math.sin(anim.clipTime * (float) Math.PI / 0.8f));
-                    if (brownout) emisMult *= 0.8f;
-                }
-                case Blocks.CONVEYOR_BELT -> {
-                    // belt_drive: rollers + slats crawl, scaled by the power ratio
-                    if (band > 0.01f) {
-                        anim.clipTime = (anim.clipTime + (0.2f + band * 2.3f) * FRAME_DT) % 1.0f;
-                        poses = designBridge.evaluatePose(key, "belt_drive", anim.clipTime, anim.pose);
-                        emisMult = 0.7f + band * 1.1f;
-                    } else {
-                        anim.clipTime = 0f;
-                        poses = null;
-                        emisMult = 0.25f;
-                    }
-                    if (brownout) emisMult *= 0.7f;
-                }
-                case Blocks.CAPACITOR_BANK -> {
-                    // charge_pulse playback + per-bar emissive ladder against the
-                    // live grid charge/load ratio (bar N lights at ratio > N/4)
-                    anim.clipTime = (anim.clipTime + (0.3f + band * 0.9f) * FRAME_DT) % 2.0f;
-                    poses = designBridge.evaluatePose(key, "charge_pulse", anim.clipTime, anim.pose);
-                    float charge = gridChargeRatio(world);
-                    boneEmis = new HashMap<>();
-                    for (int bar = 1; bar <= 4; bar++) {
-                        float lit = Math.max(0f, Math.min(1f, (charge * 4f) - (bar - 1)));
-                        float flick = 1f;
-                        if (brownout && frame % 13 < 2) flick = 0.35f;
-                        boneEmis.put("charge_bar_" + bar, 0.25f + lit * 2.4f * flick);
-                    }
-                    emisMult = 0.5f + band * 1.2f;
-                }
-                case Blocks.BLAST_FURNACE -> {
-                    boolean smelting = machineActive(world, x, y, z);
-                    if (smelting) {
-                        anim.clipTime = (anim.clipTime + (0.3f + band * 1.2f) * FRAME_DT) % 1.5f;
-                        poses = designBridge.evaluatePose(key, "smelt_pump", anim.clipTime, anim.pose);
-                        emisMult = 1.4f + band * 1.6f;
-                    } else {
-                        anim.clipTime = 0f;
-                        poses = null;
-                        emisMult = 0.55f;                   // banked coals
-                    }
-                    if (brownout) emisMult *= 0.75f;
-                }
-                case Blocks.DYNAMO_CORE -> {
-                    // optic ring emissive tracks the live power
-                    emisMult = 0.35f + band * 1.9f;
-                    if (brownout) emisMult *= 0.5f + 0.5f * Math.abs((float) Math.sin(frame * 3.1f));
-                }
-                case Blocks.WATERWHEEL_GEN -> {
-                    // procedural axle spin by water head (like the turbine rotor)
-                    int head = world.fluid.getHeadPressure(x, y + 1, z);
-                    float spin = (frame * (0.7f + Math.min(5f, head * 0.4f))) % 360f;
-                    float[] axle = anim.pose.computeIfAbsent("axle_wheel", b -> new float[6]);
-                    axle[0] = axle[1] = axle[2] = axle[3] = axle[4] = axle[5] = 0f;
-                    axle[2] = -spin;                       // wheel plane: XY, roll about Z
-                    poses = anim.pose;
-                    emisMult = head > 0 ? 1.2f + Math.min(1.4f, head / 24f) : 0.4f;
-                    if (brownout) emisMult *= 0.8f;
-                }
-                case Blocks.WATERWHEEL_GENERATOR -> {
-                    // Phase 8: the 2-bone landmark waterwheel_generator - the
-                    // shipped clips idle_dry / spin_generate drive rotor_wheel;
-                    // head pressure scales the spin rate (0 head = idle_dry)
-                    int head = world.fluid.getHeadPressure(x, y + 1, z);
-                    if (head > 0) {
-                        anim.clipTime += (0.02f + Math.min(0.10f, head * 0.004f));
-                        poses = designBridge.evaluatePose("waterwheel_generator", "spin_generate", anim.clipTime, anim.pose);
-                    } else {
-                        poses = designBridge.evaluatePose("waterwheel_generator", "idle_dry", 0f, anim.pose);
-                    }
-                    emisMult = head > 0 ? 1.2f + Math.min(1.4f, head / 24f) : 0.4f;
-                    if (brownout) emisMult *= 0.8f;
-                }
-                default -> { }                              // kit pieces below handle their own yaw
-            }
-            // ---- Stage A (Sprint 2A): the v5 static-layout machines + fixtures ----
-            switch (id) {
-                case Blocks.FIELD_TETHER_STAKE -> {
-                    // powered tether hum: capacitor glow breathes with the live band
-                    emisMult = band > 0.01f ? 1.0f + band * 1.3f : 0.25f;
-                    if (brownout) emisMult *= 0.7f;
-                }
-                case Blocks.CATENARY_POWER_PYLON -> {
-                    // load_indicator emissive rides the grid band
-                    emisMult = band > 0.01f ? 0.5f + band * 2.0f : 0.2f;
-                    if (brownout) emisMult *= 0.6f;
-                }
-                case Blocks.OSCILLOSCOPE_FIELD_CONSOLE -> {
-                    // screen glow: live while powered, flickers under brownout
-                    emisMult = band > 0.01f ? 1.4f : 0.3f;
-                    if (brownout) emisMult *= 0.55f + 0.45f * Math.abs((float) Math.sin(frame * 2.4));
-                    // Stage D1: the UNLABELLED RESIDUAL waveform - from minute 1
-                    // the amber screen strip pulses with the live Night Debt score
-                    // (amplitude + frequency both grow with the debt; the signal
-                    // is live even unpowered, it only dims). Okafor names it in
-                    // Act III. It was never noise.
-                    if (world.nightDebt != null) {
-                        float res = world.nightDebt.residualNormalized();
-                        float freq = 0.9f + res * 4.2f;                       // the trace accelerates with debt
-                        float phase = (frame * freq * 0.02f) % (float) (Math.PI * 2);
-                        float wave = 0.55f + 0.45f * (float) Math.sin(phase);  // the sawtooth pulse
-                        float amp = (0.5f + 2.6f * res) * (band > 0.01f ? 1f : 0.45f);
-                        boneEmis = new HashMap<>();
-                        boneEmis.put("oscilloscope", Math.max(0.12f, amp * wave));
-                    }
-                }
-                case Blocks.CAMP_SENTRY_TURRET -> {
-                    // idle_scan pans the turret head while powered; stalls dark
-                    if (band > 0.01f) {
-                        anim.clipTime = (anim.clipTime + (0.25f + band * 0.9f) * FRAME_DT) % 4.0f;
-                        poses = designBridge.evaluatePose(key, "idle_scan", anim.clipTime, anim.pose);
-                        emisMult = 0.9f + band * 1.5f;
-                    } else {
-                        anim.clipTime = 0f;
-                        poses = designBridge.evaluatePose(key, "disabled_powered_down", 0f, anim.pose);
-                        emisMult = 0.25f;
-                    }
-                }
-                case Blocks.CAMP_TRANSFORMER_BOX -> {
-                    // idle_hum while energized; damaged_spark on brownout
-                    if (brownout && (frame % 90) < 20) {
-                        poses = designBridge.evaluatePose(key, "damaged_spark",
-                                (anim.clipTime = (anim.clipTime + FRAME_DT) % 1.2f), anim.pose);
-                        emisMult = 2.6f;
-                    } else if (band > 0.01f) {
-                        anim.clipTime = (anim.clipTime + FRAME_DT) % 3.0f;
-                        poses = designBridge.evaluatePose(key, "idle_hum", anim.clipTime, anim.pose);
-                        emisMult = 0.8f + band * 1.2f;
-                    } else {
-                        poses = designBridge.evaluatePose(key, "destroyed_collapsed", 0f, anim.pose);
-                        emisMult = 0.2f;
-                    }
-                }
-                default -> { }
-            }
-            if (verts * 13 + modelFloatNeed(key) > fb.capacity()) break;   // hard buffer bound
-            int v = designBridge.appendModel(fb, key, x, y, z, aoSlot, sky, blk, 0f, poses, emisMult, boneEmis);
-            verts += v;
-        }
-        // ---- Phase 6: ruin transition kit (rubble skirt family) ----
-        verts = appendKit(world, fb, verts);
-        fb.flip();
-        machineVerts = fb.remaining() / 13;
-        uploadAccum(true, fb, machineVerts);
-    }
-
-    /** Kit pieces appended into the shared machine mesh. Returns the new vertex count. */
-    private int appendKit(World world, FloatBuffer fb, int verts) {
-        if (kitByChunk.isEmpty()) return verts;
-        kitByChunk.keySet().retainAll(world.map.keySet());  // drop unloaded chunks
-        for (List<int[]> list : kitByChunk.values()) {
-            for (int[] k : list) {
-                String modelKey = kitModelKey(k[3]);
-                if (verts * 13 + modelFloatNeed(modelKey) > fb.capacity()) break;
-                int x = k[0], y = k[1], z = k[2], id = k[3];
-                if (world.getBlock(x, y, z) != id) continue; // stale until remesh
-                float sky = Math.min(1f, world.getSky(x, y + 1, z) / 15f + 0.06f);
-                float blk = Math.min(1f, world.getBlk(x, y + 1, z) / 15f);
-                float yaw = kitYaw(world, x, y, z, id, k.length > 4 ? k[4] : 0);
-                verts += designBridge.appendModel(fb, modelKey, x, y, z, 1.0f, sky, blk, yaw, null, 1f);
-            }
-        }
-        return verts;
-    }
-
-    /** PART 1: block key -> boxmodel stem (mirror_panel renders the
-     *  mirror_panel_floor export; every other renderType-3 block shares its
-     *  block key with its model stem). */
-    private static String kitModelKey(int id) {
-        String key = Blocks.key(id);
-        String mapped = DesignBridge.BLOCKMODEL_KEYS.get(key);
-        return mapped != null ? mapped : key;
-    }
-
-    /** Live grid charge ratio (0..1): how close the delivered supply is to demand. */
-    private static float gridChargeRatio(World world) {
-        if (world.electrical == null) return 0f;
-        float s = world.electrical.totalSupply, d = world.electrical.totalDemand;
-        if (d <= 1e-3f) return s > 1e-3f ? 1f : 0f;
-        return Math.max(0f, Math.min(1f, s / d));
-    }
-
-    /** True when the machine cell at (x,y,z) holds an actively processing buffer. */
-    private static boolean machineActive(World world, int x, int y, int z) {
-        if (world.electrical == null) return false;
-        bf.world.ElectricalSystem.MachineState st =
-                world.electrical.machineState.get(bf.world.ElectricalSystem.key(x, y, z));
-        return st != null && (st.active != null || !st.inKey.isEmpty());
-    }
-
-    /** Uploads a finished dynamic chunk-layout mesh into a dedicated VAO/VBO pair. */
-    private void uploadAccum(boolean machine, FloatBuffer fb, int verts) {
-        if (verts == 0) return;
-        if (machine) {
-            if (machineVao == 0) { machineVao = glGenVertexArrays(); machineVbo = glGenBuffers(); }
-            glBindVertexArray(machineVao);
-            glBindBuffer(GL_ARRAY_BUFFER, machineVbo);
-        } else {
-            if (entityVao == 0) { entityVao = glGenVertexArrays(); entityVbo = glGenBuffers(); }
-            glBindVertexArray(entityVao);
-            glBindBuffer(GL_ARRAY_BUFFER, entityVbo);
-        }
-        VertexFormat.applyChunkLayout();
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
-
-    // ------------------------------------------------------------------ Phase 7: dynamic socket lights
-
-    /**
-     * Collects the live dynamic light list from machine/fixture cells:
-     *  - floodlight_tower: light_origin + light_target SOCKETS (rotating with
-     *    the live sweep_scan pose) push a SPOT light, intensity by power ratio,
-     *    flicker on brownout, off when unpowered;
-     *  - arc_brazier: warm thermal light at light_origin (ember_pulse modulated);
-     *  - capacitor_bank: intermittent vfx_arc spark light;
-     *  - blast_furnace / thermal_smelter: warm thermal hearth glow when active;
-     *  - dynamo_core: optic cyan glow; turbines/pylons: small voltage glows.
-     * Bounded at 16 lights (the machine list is already distance-sorted by
-     * visibleMachines, so nearest lights claim the budget first).
-     */
-    void collectDynamicLights(World world, Player player) {
-        // Sprint 2B: staging frame begins with the player EYE position - the
-        // eviction sort key for the 16-light Binding-1 budget.
-        float eyeX = player != null ? (float) player.x : 0f;
-        float eyeY = player != null ? (float) (player.y + (player.eyeH() != 0 ? player.eyeH() : 1.62)) : 0f;
-        float eyeZ = player != null ? (float) player.z : 0f;
-        dynamicLights.beginFrame(eyeX, eyeY, eyeZ);
-        // Phase 8 / Sprint 2B: the player lantern claims SLOT 0 unconditionally
-        // (priority over every machine light) - a warm point light with window
-        // falloff at the held position, feeding chunk.frag / box.frag /
-        // water.frag AND DynamicLights.illuminationAt for the mob flinch coupling
-        if (player != null && player.lanternOn) {
-            float flick = 0.92f + 0.08f * (float) Math.sin(frame * 2.3);
-            // PHASE 10: the lantern draws from the rig - Dimmed halves its
-            // reach for 6 s, and an empty rig drops it to the canon light-4
-            // dying glow until the grid refills you
-            float lanternRadius = 11f;
-            if (player.dimmedTicks > 0) lanternRadius *= 0.5f;
-            if (player.rig <= 0) lanternRadius = 4f;
-            dynamicLights.addLantern((float) player.x, (float) player.y + 1.15f, (float) player.z,
-                    1.0f, 0.72f, 0.42f,   // warm lantern glow
-                    1.7f * flick, lanternRadius);
-        }
-        List<int[]> cells = machines;
-        boolean brownout = world.electrical != null && world.electrical.brownout;
-        if (cells != null) {
-            for (int[] m : cells) {
-                int x = m[0], y = m[1], z = m[2];
-                int id = world.getBlock(x, y, z);
-                if (id <= 0) continue;
-                float band = world.powerAt(x, y, z);
-                MachineAnim anim = machineAnims.get(animKey(x, y, z));
-                Map<String, float[]> poses = anim != null ? anim.pose : null;
-                switch (id) {
-                    // Sprint 2B: a POWERED field tether stake activates its
-                    // light_origin socket point light (warm voltage glow).
-                    case Blocks.FIELD_TETHER_STAKE -> {
-                        if (band <= 0.01f) continue;          // unpowered: dark
-                        double[] org = designBridge.socketWorld("field_tether_stake", "light_origin",
-                                x, y, z, 0f, poses, 1f);
-                        if (org == null) org = new double[]{x + 0.5, y + 1.8, z + 0.5};
-                        dynamicLights.add((float) org[0], (float) org[1], (float) org[2],
-                                DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
-                                0.9f + band * 1.1f, DynamicLights.RADIUS_MACHINE * 1.2f, 0, 0, 0, -1f);
-                    }
-                    // Sprint 2B: turret muzzle flash on the muzzle socket (flash
-                    // frames driven by Main's live turret state, approximated here
-                    // by the power band pulse).
-                    case Blocks.CAMP_SENTRY_TURRET -> {
-                        if (band <= 0.01f) continue;
-                        boolean firing = (frame % 40) < 3;
-                        if (!firing) continue;
-                        double[] org = designBridge.socketWorld("camp_sentry_turret", "muzzle",
-                                x, y, z, 0f, poses, 1f);
-                        if (org == null) org = new double[]{x + 0.5, y + 1.1, z + 0.5};
-                        dynamicLights.add((float) org[0], (float) org[1], (float) org[2],
-                                DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
-                                3.2f, DynamicLights.RADIUS_MACHINE * 0.9f, 0, 0, 0, -1f);
-                    }
-                    case Blocks.FLOODLIGHT_TOWER -> {
-                        if (band <= 0.01f) continue;          // unpowered: dark
-                        double[] org = designBridge.socketWorld("floodlight_tower", "light_origin",
-                                x, y, z, 0f, poses, 1f);
-                        double[] tgt = designBridge.socketWorld("floodlight_tower", "light_target",
-                                x, y, z, 0f, poses, 1f);
-                        if (org == null || tgt == null) continue;
-                        double dx = tgt[0] - org[0], dy = tgt[1] - org[1], dz = tgt[2] - org[2];
-                        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                        if (len < 1e-3) continue;
-                        float flick = 1f;
-                        if (brownout) flick = 0.45f + 0.55f * Math.abs((float) Math.sin(frame * 2.1f));
-                        dynamicLights.add((float) org[0], (float) org[1], (float) org[2],
-                                1.00f, 0.97f, 0.90f,                        // warm white beam
-                                (1.3f + band * 1.9f) * flick, DynamicLights.RADIUS_FLOODLIGHT,
-                                (float) (dx / len), (float) (dy / len), (float) (dz / len),
-                                0.88f);                                       // ~28 deg half-angle
-                    }
-                    case Blocks.ARC_BRAZIER -> {
-                        double[] org = designBridge.socketWorld("arc_brazier", "light_origin",
-                                x, y, z, 0f, poses, 1f);
-                        if (org == null) org = new double[]{x + 0.5, y + 1.6, z + 0.5};
-                        float pulse = 1.0f + 0.25f * (0.5f + 0.5f * (float) Math.sin(frame * 0.062f));
-                        float dim = Math.max(0.25f, band * 2.2f);
-                        dynamicLights.add((float) org[0], (float) org[1], (float) org[2],
-                                DynamicLights.THERMAL[0], DynamicLights.THERMAL[1], DynamicLights.THERMAL[2],
-                                1.5f * dim * pulse, DynamicLights.RADIUS_BRAZIER, 0, 0, 0, -1f);
-                    }
-                    case Blocks.CAPACITOR_BANK -> {
-                        double[] org = designBridge.socketWorld("capacitor_bank", "vfx_arc",
-                                x, y, z, 0f, poses, 1f);
-                        if (org == null) org = new double[]{x + 0.5, y + 1.9, z + 0.5};
-                        // intermittent arc flicker: sharp spikes every few seconds
-                        boolean arcing = (frame % 160) < 14 && band > 0.02f;
-                        if (arcing) dynamicLights.add((float) org[0], (float) org[1], (float) org[2],
-                                DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
-                                2.6f, DynamicLights.RADIUS_MACHINE, 0, 0, 0, -1f);
-                    }
-                    case Blocks.BLAST_FURNACE, Blocks.THERMAL_SMELTER -> {
-                        if (!machineActive(world, x, y, z)) continue;
-                        double h = id == Blocks.BLAST_FURNACE ? 1.8 : 1.0;
-                        dynamicLights.add(x + 0.5f, y + (float) h, z + 0.5f,
-                                DynamicLights.THERMAL[0], DynamicLights.THERMAL[1], DynamicLights.THERMAL[2],
-                                1.4f + band, DynamicLights.RADIUS_MACHINE * 1.4f, 0, 0, 0, -1f);
-                    }
-                    case Blocks.DYNAMO_CORE -> {
-                        if (band <= 0.01f) continue;
-                        dynamicLights.add(x + 0.5f, y + 0.45f, z + 0.5f,
-                                DynamicLights.OPTIC[0], DynamicLights.OPTIC[1], DynamicLights.OPTIC[2],
-                                0.5f + band * 1.2f, DynamicLights.RADIUS_MACHINE, 0, 0, 0, -1f);
-                    }
-                    case Blocks.HYDRO_TURBINE, Blocks.WATERWHEEL_GEN, Blocks.WATERWHEEL_GENERATOR -> {
-                        if (band <= 0.01f) continue;
-                        dynamicLights.add(x + 0.5f, y + 0.9f, z + 0.5f,
-                                DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
-                                0.4f + band * 0.9f, DynamicLights.RADIUS_MACHINE, 0, 0, 0, -1f);
-                    }
-                    case Blocks.RELAY_PYLON -> {
-                        if (band <= 0.01f) continue;
-                        float flick = brownout ? 0.5f + 0.5f * Math.abs((float) Math.sin(frame * 1.7f)) : 1f;
-                        dynamicLights.add(x + 0.5f, y + 2.3f, z + 0.5f,
-                                DynamicLights.VOLTAGE[0], DynamicLights.VOLTAGE[1], DynamicLights.VOLTAGE[2],
-                                (0.3f + band * 1.6f) * flick, DynamicLights.RADIUS_MACHINE * 0.8f, 0, 0, 0, -1f);
-                    }
-                    default -> { }
-                }
-            }
-        }
-        // Sprint 2B: commit the 16-light budget - slot 0 lantern, slots 1..15
-        // nearest staged emitters by squared distance to the player eye.
-        dynamicLights.commitBudget();
-    }
-
-    /** Render-frame time step the machine clips advance by (matches the render
-     *  loop cadence; animation-only, gameplay keeps its own tick clocks). */
-    private static final float FRAME_DT = 1f / 60f;
-
-    /** Worst-case float need for one model instance (all faces emitted). */
-    private int modelFloatNeed(String key) {
-        DesignBridge.Model mdl = designBridge.model(key);
-        return mdl == null ? 0 : mdl.cuboids.size() * 36 * 13;
-    }
-
-    /** PART 1: kit yaw - the PLACED orientation quarter wins (the thin
-     *  rotatable blocks: mirror_panel_upright); broken_edge keeps its
-     *  contextual face logic; everyone else deterministic. */
-    private float kitYaw(World w, int x, int y, int z, int id, int orient) {
-        if (orient > 0) return (orient & 0x3) * 90f;
-        if (id == Blocks.BROKEN_EDGE_BLOCK) {
-            if (isMasonry(w.getBlock(x - 1, y, z))) return 0f;      // wall -X: intact side faces it
-            if (isMasonry(w.getBlock(x + 1, y, z))) return 180f;
-            if (isMasonry(w.getBlock(x, y, z - 1))) return 270f;
-            if (isMasonry(w.getBlock(x, y, z + 1))) return 90f;
-        }
-        long h = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
-        h ^= h >>> 33;
-        return (Math.floorMod(h, 4)) * 90f;
-    }
-
-    private static boolean isMasonry(int id) {
-        return id == Blocks.STONE_BRICKS || id == Blocks.MOSSY_STONE_BRICKS
-                || id == Blocks.CRACKED_STONE_BRICKS || id == Blocks.MONOLITH_PLATING;
-    }
-
-    /** Grows a pooled direct FloatBuffer (rare - only when the scene
-     *  overflows). Accumulated content [0..position) is PRESERVED - the
-     *  entity accumulator grows mid-frame when a big model lands. */
-    private FloatBuffer ensureBuffer(FloatBuffer buf, int minFloats) {
-        if (buf != null && buf.capacity() >= minFloats) return buf;
-        int cap = Math.max(minFloats, buf == null ? 0 : buf.capacity() * 2);
-        FloatBuffer nb = ByteBuffer.allocateDirect(cap * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        if (buf != null) {
-            int keep = buf.position();
-            for (int i = 0; i < keep; i++) nb.put(i, buf.get(i));
-            nb.position(keep);
-        }
-        return nb;
-    }
-
-    /** Phase 5/6: renders one posed boxmodel ENTITY (Valkor) through the same
-     *  dynamic 13-float mesh path as machines - full PBR, sun + fog + visor
-     *  heatmaps, live bone pose + dynamic emissive multiplier each frame.
-     *  Called by MobRenderer inside the scene pass (depth-tested, LEQUAL).
-     *  Phase 6: pooled buffer (no per-frame allocation). */
-    /** Phase 5/6/7: builds one posed boxmodel ENTITY (Valkor + Wave-2 mobs)
-     *  into the pooled ENTITY ACCUMULATION buffer - the buffer is built once
-     *  per frame (before the shadow pass) and drawn three times (CSM shadow +
-     *  prepass + scene) through the chunk shader path: full PBR, CSM sun
-     *  shadows, GTAO, dynamic lights, fog + visor heatmaps, live bone pose +
-     *  dynamic emissive multiplier each frame. Called by MobRenderer during
-     *  buildEntityMeshes. Zero per-frame allocation (pooled buffer). */
-    public void renderBoxmodelEntity(World world, String modelKey, double x, double y, double z,
-                                     float yawDeg, Map<String, float[]> poses,
-                                     float emisMult, float scale) {
-        DesignBridge.Model model = designBridge.model(modelKey);
-        if (model == null) return;
-        // worst case: every face emitted (posed models never cull interior
-        // faces); capacity check includes the ALREADY appended entities
-        entityMeshBuf = ensureBuffer(entityMeshBuf, entityMeshBuf.position() + model.cuboids.size() * 36 * 13);
-        FloatBuffer fb = entityMeshBuf;
-        int ex = (int) Math.floor(x), ey = (int) Math.floor(y + 1.5), ez = (int) Math.floor(z);
-        float sky = Math.min(1f, world.getSky(ex, ey, ez) / 15f + 0.06f);
-        float blk = Math.min(1f, world.getBlk(ex, ey, ez) / 15f);
-        // scale: bosses author their model in block units; scale < 1 shrinks
-        // the pose around the entity's anchor (feet at x,y,z)
-        float fx = (float) x, fy = (float) y, fz = (float) z;
-        int base = fb.position();
-        int verts = designBridge.appendModel(fb, modelKey, fx, fy, fz, 0f, sky, blk, yawDeg, poses, emisMult);
-        if (verts == 0) return;
-        if (Math.abs(scale - 1f) > 1e-3) {
-            // uniform scale around the anchor: rewrite positions (stride 13 floats)
-            for (int i = base; i < fb.position(); i += 13) {
-                fb.put(i, fx + (fb.get(i) - fx) * scale);
-                fb.put(i + 1, fy + (fb.get(i + 1) - fy) * scale);
-                fb.put(i + 2, fz + (fb.get(i + 2) - fz) * scale);
-            }
-        }
-    }
-
-    /** Phase 7: clears the entity accumulation buffer (start of frame). */
-    public void beginEntityMesh() {
-        entityMeshBuf = ensureBuffer(entityMeshBuf, 1 << 17);
-        entityMeshBuf.clear();
-    }
-
-    /** Phase 7: uploads the finished entity accumulation buffer (end of build). */
-    public void endEntityMesh() {
-        entityMeshBuf.flip();
-        entityVerts = entityMeshBuf.remaining() / 13;
-        uploadAccum(false, entityMeshBuf, entityVerts);
-    }
-
-    // ---- Phase 7: chunk-shader draw of a pre-built accumulation mesh ----
-
-    /** Binds the Phase 7 lighting textures (GTAO + CSM shadow atlas) onto the
-     *  given texture units and sets all cascade/tap uniforms on the CURRENTLY
-     *  BOUND chunk-family program. Shared by the terrain path, the accumulation
-     *  draws and the dynamic hand/item path. */
-    private void bindChunkPhase7Textures(Shader prog, int gtaoUnit, int shadowUnit) {
-        glActiveTexture(GL_TEXTURE0 + gtaoUnit); glBindTexture(GL_TEXTURE_2D, rtx.gtao ? aoBlurTex : whiteTex());
-        glActiveTexture(GL_TEXTURE0 + shadowUnit); glBindTexture(GL_TEXTURE_2D_ARRAY, shadowTexArray);
-        prog.set("uGTAO", gtaoUnit);
-        prog.set("uShadowMap", shadowUnit);
-        // Phase 8: relief/height atlas (POM source) on the next free unit, and
-        // the glass-refraction scene sampler pinned to unit 7 with a plain 2D
-        // placeholder - an UNSET sampler would default to unit 0 where the
-        // 2D-ARRAY albedo atlas lives, and the type mismatch raises
-        // GL_INVALID_OPERATION on every chunk draw (llvmpipe enforces it).
-        glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.heightTexture());
-        prog.set("uHeight", 6);
-        prog.set("uPom", pom ? 1.0f : 0.0f);   // Phase 9: Settings presets toggle POM
-        glActiveTexture(GL_TEXTURE0 + 7); glBindTexture(GL_TEXTURE_2D, whiteTex());
-        prog.set("uSceneTex", 7);
-        for (int c = 0; c < CSM_CASCADES; c++) prog.set("uLightVP[" + c + "]", csmMatrices[c]);
-        prog.set("uCascadeSplits[" + 0 + "]", CascadeShadowSystem.SPLITS[0]);
-        prog.set("uCascadeSplits[" + 1 + "]", CascadeShadowSystem.SPLITS[1]);
-        prog.set("uCascadeSplits[" + 2 + "]", CascadeShadowSystem.SPLITS[2]);
-        prog.set("uCascadeTexel[" + 0 + "]", csmTexelWorld[0]);
-        prog.set("uCascadeTexel[" + 1 + "]", csmTexelWorld[1]);
-        prog.set("uCascadeTexel[" + 2 + "]", csmTexelWorld[2]);
-        prog.set("uShadowTaps", softwareGL ? 8 : 16);
-        prog.set("uCSM", rtx.shadows ? 1.0f : 0.0f);
-    }
-
-    /** Draws one uploaded accumulation mesh (machines or posed entities)
-     *  through the chunk shader with the full Phase 7 lighting stack. */
-    private void drawAccum(int vao, int verts) {
-        if (verts == 0 || vao == 0) return;
-        chunkShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.albedoTexture());
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, atlas.matTexture());
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, blackTex());   // no GI on dynamic props
-        chunkShader.set("uAlbedo", 0);
-        chunkShader.set("uMat", 1);
-        chunkShader.set("uRT", 2);
-        chunkShader.set("uSceneRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        chunkShader.set("uVP", vp);
-        chunkShader.set("uCamPos", (float) lastCamX, (float) lastCamY, (float) lastCamZ);
-        chunkShader.set("uSunColor", sunColor);
-        chunkShader.set("uSkyAmbient", skyAmbient);
-        chunkShader.set("uGroundBounce", groundBounce);
-        chunkShader.set("uFogColor", fogColor);
-        chunkShader.set("uFogDensity", curFogDensity);
-        chunkShader.set("uDebug", 0);
-        chunkShader.set("uCheap", softwareGL ? 1 : 0);
-        chunkShader.set("uGI", 0.0f);
-        chunkShader.set("uShadow", 0.0f);
-        chunkShader.set("uUnder", 0);
-        chunkShader.set("uUnderDepth", 0.0f);
-        chunkShader.set("uGhost", 0);
-        chunkShader.set("uOffset", 0f, 0f, 0f);
-        bindChunkPhase7Textures(chunkShader, 4, 5);
-        glDisable(GL_CULL_FACE);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES, 0, verts);
-        glBindVertexArray(0);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-    }
-
-    private int whiteTex = 0;
-    /** 1x1 white texture (neutral AO when GTAO is toggled off). */
-    private int whiteTex() {
-        if (whiteTex == 0) {
-            whiteTex = glGenTextures();
-            glBindTexture(GL_TEXTURE_2D, whiteTex);
-            ByteBuffer w = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-            w.put((byte) 255).put((byte) 255).put((byte) 255).put((byte) 255).flip();
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, w);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        }
-        return whiteTex;
-    }
-
-    // ---- Phase 7: GPU eye adaptation ----
-
-    /** Histogram + asymmetric adaptation over the final HDR image.
-     *  uDt is the FIXED render cadence (1/60) so the adaptation is
-     *  framerate-independent AND deterministic for the boot gates. */
-    private void runEyeAdaptation(int srcTex) {
-        // stage 1: 64-bin log-luminance histogram (every 2nd pixel)
-        if (Boolean.getBoolean("strata.nohist")) return;
-        histProg.bind();
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, histSSBO);
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, srcTex);
-        histProg.set("uHDR", 0);
-        int w = fboW, h = fboH;
-        glDispatchCompute((w / 2 + 15) / 16, (h / 2 + 15) / 16, 1);
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-        // stage 2: trimmed mean + asymmetric response + bin reset
-        if (Boolean.getBoolean("strata.noadapt2")) return;
-        adaptProg.bind();
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, expoSSBO);
-        glBindImageTexture(0, exposureTex, 0, false, 0, GL_READ_WRITE, GL_R32F);
-        adaptProg.set("uDt", Math.max(0.001f, Math.min(0.1f, FRAME_DT)));
-        adaptProg.set("uMinExposure", todSample.minExposure);
-        adaptProg.set("uMaxExposure", todSample.maxExposure);
-        adaptProg.set("uKeyValue", 0.26f);
-        glDispatchCompute(1, 1, 1);
-        glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT
-                | GL_SHADER_STORAGE_BARRIER_BIT);
-        // CPU telemetry mirror through the SSBO side channel (glGetTexImage on a
-        // compute-written R32F texture corrupts Mesa's staging heap)
-        ByteBuffer b = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, expoSSBO);
-        glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, b);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-        eyeExposure = b.getFloat(0);
-    }
-
-    private void doBloom(int srcTex) {
-        // bright pass at half of the render resolution, reading the
-        // TAA-stabilized + sharpened HDR image (zero specular shimmer in bloom)
-        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
-        glViewport(0, 0, bloomW, bloomH);
-        glDisable(GL_DEPTH_TEST);
-        brightShader.bind();
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, srcTex);
-        brightShader.set("uScene", 0);
-        // Round 5: bloom threshold 1.35 -> 1.6 and amount 0.22 -> 0.16 -
-        // only true HDR emitters ride the halo now; the threshold at 1.35
-        // wrapped every hot specular into a screen-wide "SO BRIGHT" wash
-        brightShader.set("uThreshold", 1.6f);
-        glBindVertexArray(fsVao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        // blur H+V twice
-        blurShader.bind();
-        for (int i = 0; i < 2; i++) {
-            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboB);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexA);
-            blurShader.set("uTex", 0);
-            blurShader.set("uDir", 1.0f / bloomW, 0.0f);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomTexB);
-            blurShader.set("uTex", 0);
-            blurShader.set("uDir", 0.0f, 1.0f / bloomH);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-        }
-    }
-
-    /**
-     * PHASE 4.2: the armed structure ghost. When a template (or blueprint egg)
-     * is selected, a translucent WIREFRAME BOUNDING BOX + a FACING ARROW track
-     * the aimed block so footprint/ground alignment reads before the stamp.
-     */
-    private void drawTemplateGhost(Raycast.Hit hit) {
-        bf.world.TemplateManager tm = bf.world.TemplateManager.get();
-        var t = tm.selected;
-        if (t == null) return;
-        int rot = tm.ghostRot & 3;
-        // rotated AABB of the template at the aim anchor
-        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
-        for (int[] c : t.cells) {
-            int rx = c[0], rz = c[2];
-            for (int q = 0; q < rot; q++) { int nx = rz, nz = t.w - 1 - rx; rx = nx; rz = nz; }
-            x0 = Math.min(x0, rx); x1 = Math.max(x1, rx);
-            z0 = Math.min(z0, rz); z1 = Math.max(z1, rz);
-        }
-        if (x0 == Integer.MAX_VALUE) { x0 = 0; x1 = Math.max(0, t.w - 1); z0 = 0; z1 = Math.max(0, t.d - 1); }
-        float ax = hit.x() + 1, ay = hit.y() + 1 + tm.ghostYOffset, az = hit.z() + 1;
-        float e = 0.004f;
-        float gx1 = ax + x0 - e, gy1 = ay - e, gz1 = az + z0 - e;
-        float gx2 = ax + x1 + 1 + e, gy2 = gy1 + t.h + 1 + e, gz2 = az + z1 + 1 + e;
-        // 12 box edges + facing arrow (3 segments at the front-face center,
-        // rotated by the template yaw quarter)
-        float cxA = (gx1 + gx2) * 0.5f, czA = (gz1 + gz2) * 0.5f;
-        float dx = (rot & 1) == 0 ? (rot == 0 ? 0 : -1) : (rot == 1 ? 1 : 0);
-        float dz = (rot & 1) == 0 ? (rot == 0 ? 1 : 0) : (rot == 1 ? 0 : -1);
-        float[][] edges = {
-                {gx1, gy1, gz1, gx2, gy1, gz1}, {gx2, gy1, gz1, gx2, gy1, gz2}, {gx2, gy1, gz2, gx1, gy1, gz2}, {gx1, gy1, gz2, gx1, gy1, gz1},
-                {gx1, gy2, gz1, gx2, gy2, gz1}, {gx2, gy2, gz1, gx2, gy2, gz2}, {gx2, gy2, gz2, gx1, gy2, gz2}, {gx1, gy2, gz2, gx1, gy2, gz1},
-                {gx1, gy1, gz1, gx1, gy2, gz1}, {gx2, gy1, gz1, gx2, gy2, gz1}, {gx2, gy1, gz2, gx2, gy2, gz2}, {gx1, gy1, gz2, gx1, gy2, gz2},
-                // facing arrow: tail -> tip + two barbs (voltage amber)
-                {cxA, ay + 0.1f, czA, cxA + dx * 1.2f, ay + 0.1f, czA + dz * 1.2f},
-                {cxA + dx * 1.2f, ay + 0.1f, czA + dz * 1.2f, cxA + dx * 0.7f - dz * 0.35f, ay + 0.45f, czA + dz * 0.7f + dx * 0.35f},
-                {cxA + dx * 1.2f, ay + 0.1f, czA + dz * 1.2f, cxA + dx * 0.7f - dz * 0.35f, ay - 0.25f, czA + dz * 0.7f + dx * 0.35f}};
-        FloatBuffer fb = ByteBuffer.allocateDirect(edges.length * 2 * VertexFormat.LINE_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        for (int i = 0; i < edges.length; i++) {
-            float r = i < 12 ? 0.36f : 1f, g = i < 12 ? 0.78f : 0.72f, b = i < 12 ? 0.90f : 0.29f;
-            float[] ed = edges[i];
-            fb.put(ed[0]).put(ed[1]).put(ed[2]).put(0f).put(0f).put(0f).put(1f);
-            fb.put(ed[3]).put(ed[4]).put(ed[5]).put(r).put(g).put(b).put(1f);
-        }
-        fb.flip();
-        lineShader.bind();
-        lineShader.set("uVP", lastVp());
-        int vao = selVao(), vbo = selVbo();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glLineWidth(1f);
-        glDrawArrays(GL_LINES, 0, edges.length * 2);
-        glDisable(GL_BLEND);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
-
-    // ---- G4.3: the 3D world-space boss compass arrow ----
-
-    /** Segment count emitted by the last drawBossCompassArrow (GLBootTest +
-     *  headless gate: > 0 means the arrow path really drew this frame). */
-    public int bossArrowSegs;
-
-    /**
-     * A floating voltage-amber arrow in the player's frontal arc (about 2.4 m
-     * ahead, slightly below eye height) that rotates IN 3D to point at the
-     * live boss's true position - including elevation. Only inside the same
-     * 96 m envelope the HUD boss bar uses; dead or distant bosses draw nothing.
-     */
-    private void drawBossCompassArrow(Player player, List<Mob> mobs,
-                                      double camX, double camY, double camZ,
-                                      double fwdX, double fwdY, double fwdZ,
-                                      double rgtX, double rgtY, double rgtZ) {
-        bossArrowSegs = 0;
-        if (player == null || mobs == null) return;
-        Mob boss = null;
-        double best = Double.MAX_VALUE;
-        for (Mob m : mobs) {
-            if (m == null || m.dead || !m.boss) continue;
-            double dx = m.x - player.x, dy = m.y - player.y, dz = m.z - player.z;
-            double d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 < best) { best = d2; boss = m; }
-        }
-        if (boss == null) return;
-        double dist = Math.sqrt(best);
-        if (dist > Hud.BOSS_HUD_RANGE * boss.worldScale()) return;   // G5.2b: gate scales with the anchor boss
-
-        // arrow anchor: in front of the camera, a little below the eye line
-        double ax = camX + fwdX * 2.4, ay = camY + fwdY * 2.4 - 0.55, az = camZ + fwdZ * 2.4;
-        // true direction to the boss (world space, elevation included)
-        double tx = boss.x - ax, ty = (boss.y + 1.6) - ay, tz = boss.z - az;
-        double len = Math.sqrt(tx * tx + ty * ty + tz * tz);
-        if (len < 1e-4) return;
-        tx /= len; ty /= len; tz /= len;
-        // orthonormal in-plane axes for the arrow head barbs
-        double ux0 = -tz, uy0 = 0, uz0 = tx;                 // horizontal perp
-        double ulen = Math.sqrt(ux0 * ux0 + uy0 * uy0 + uz0 * uz0);
-        if (ulen < 1e-6) { ux0 = 1; uz0 = 0; ulen = 1; }
-        ux0 /= ulen; uz0 /= ulen;
-        double px0 = uy0 * tz - uz0 * ty, py0 = uz0 * tx - ux0 * tz, pz0 = ux0 * ty - uy0 * tx;   // perp x dir
-
-        float shaft = 0.9f, head = 0.34f;
-        float[][] segs = {
-                // shaft
-                {(float) ax, (float) ay, (float) az, (float) (ax + tx * shaft), (float) (ay + ty * shaft), (float) (az + tz * shaft)},
-                // head barbs
-                {(float) (ax + tx * shaft), (float) (ay + ty * shaft), (float) (az + tz * shaft),
-                        (float) (ax + tx * (shaft - head) + ux0 * head * 0.5f), (float) (ay + ty * (shaft - head) + py0 * head * 0.5f), (float) (az + tz * (shaft - head) + pz0 * head * 0.5f)},
-                {(float) (ax + tx * shaft), (float) (ay + ty * shaft), (float) (az + tz * shaft),
-                        (float) (ax + tx * (shaft - head) - ux0 * head * 0.5f), (float) (ay + ty * (shaft - head) - py0 * head * 0.5f), (float) (az + tz * (shaft - head) - pz0 * head * 0.5f)}};
-        FloatBuffer fb = ByteBuffer.allocateDirect(segs.length * 2 * VertexFormat.LINE_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        for (float[] s : segs) {
-            fb.put(s[0]).put(s[1]).put(s[2]).put(1f).put(0.72f).put(0.29f).put(0.95f);
-            fb.put(s[3]).put(s[4]).put(s[5]).put(1f).put(0.85f).put(0.4f).put(0.95f);
-        }
-        fb.flip();
-        lineShader.bind();
-        lineShader.set("uVP", vp);
-        int vao = selVao(), vbo = selVbo();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(false);
-        glDrawArrays(GL_LINES, 0, segs.length * 2);
-        glDepthMask(true);
-        glDisable(GL_BLEND);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-        bossArrowSegs = segs.length;
-    }
-
-    private void drawSelection(Raycast.Hit hit) {
-        float e = 0.003f;
-        float x1 = hit.x() - e, y1 = hit.y() - e, z1 = hit.z() - e;
-        float x2 = hit.x() + 1 + e, y2 = hit.y() + 1 + e, z2 = hit.z() + 1 + e;
-        float[][] edges = {
-                {x1, y1, z1, x2, y1, z1}, {x2, y1, z1, x2, y1, z2}, {x2, y1, z2, x1, y1, z2}, {x1, y1, z2, x1, y1, z1},
-                {x1, y2, z1, x2, y2, z1}, {x2, y2, z1, x2, y2, z2}, {x2, y2, z2, x1, y2, z2}, {x1, y2, z2, x1, y2, z1},
-                {x1, y1, z1, x1, y2, z1}, {x2, y1, z1, x2, y2, z1}, {x2, y1, z2, x2, y2, z2}, {x1, y1, z2, x1, y2, z2}};
-        // G1.2: the outline is a TRANSLUCENT cool outline, never opaque
-        // black - the old 0,0,0,alpha=1 lines fully replaced the pixels they
-        // touched, which read as "black renders seeping through the world"
-        // wherever the wireframe crossed geometry.
-        FloatBuffer fb = ByteBuffer.allocateDirect(edges.length * 2 * VertexFormat.LINE_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        for (float[] ed : edges) {
-            fb.put(ed[0]).put(ed[1]).put(ed[2]).put(0.05f).put(0.07f).put(0.11f).put(0.62f);
-            fb.put(ed[3]).put(ed[4]).put(ed[5]).put(0.05f).put(0.07f).put(0.11f).put(0.62f);
-        }
-        fb.flip();
-        lineShader.bind();
-        lineShader.set("uVP", vp);
-        int vao = selVao(), vbo = selVbo();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, fb, GL_STREAM_DRAW);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        // core/forward-compat profiles only allow width 1.0 (anything else raises
-        // GL_INVALID_VALUE every frame); the outline stays visible via alpha
-        glDrawArrays(GL_LINES, 0, edges.length * 2);
-        glDisable(GL_BLEND);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
-
-    private int selVao, selVbo;
-
-    /** Staged crack overlay over the block being mined (drives the "breaking
-     *  animation": the block visibly cracks stage by stage as you hold LMB). */
-    private void drawBreakOverlay(Player player) {
-        if (!player.breaking || player.breakProgress <= 0.0) return;
-        int stage = (int) Math.clamp(player.breakProgress * bf.game.BlockRegistry.CRACK_STAGES,
-                0, bf.game.BlockRegistry.CRACK_STAGES - 1);
-        if (crackVao[stage] == 0) return;
-        chunkShader.set("uOffset", player.breakX, player.breakY, player.breakZ);
-        glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(false);
-        glBindVertexArray(crackVao[stage]);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, crackIbo[stage]);
-        glDrawElements(GL_TRIANGLES, crackIndexCount, GL_UNSIGNED_INT, 0);
-        glBindVertexArray(0);
-        glDepthMask(true);
-        glDisable(GL_BLEND);
-        if (cullEnabled) glEnable(GL_CULL_FACE);
-        chunkShader.set("uOffset", 0f, 0f, 0f);
-    }
-    private int selVao() {
-        if (selVao == 0) {
-            selVao = glGenVertexArrays();
-            selVbo = glGenBuffers();
-            glBindVertexArray(selVao);
-            glBindBuffer(GL_ARRAY_BUFFER, selVbo);
-            VertexFormat.applyLineLayout();
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-            glBindVertexArray(0);
-        }
-        return selVao;
-    }
-    private int selVbo() { selVao(); return selVbo; }
-
-    // ------------------------------------------------------------------ FBOs
-
-    private void resize(int w, int h) {
-        trace("R0-enter");
-        if (w == fboW && h == fboH) return;
-        fboW = w; fboH = h;
-        taaHistoryValid = false;   // history does not survive a resolution change
-        // internal render scale (FSR1 EASU upscales back to native below);
-        // software renderers are pinned to 50% for playability
-        int scalePct = effectiveScale();
-        sceneW = Math.max(1, Math.round(w * scalePct / 100.0f));
-        sceneH = Math.max(1, Math.round(h * scalePct / 100.0f));
-        int rtDiv = softwareGL ? 4 : 2;
-        rtW = Math.max(1, sceneW / rtDiv);
-        rtH = Math.max(1, sceneH / rtDiv);
-        bloomW = Math.max(1, sceneW / 2);
-        bloomH = Math.max(1, sceneH / 2);
-        // Phase 7: GTAO at half res (quarter on software renderers)
-        int gtaoDiv = softwareGL ? 4 : 2;
-        gtaoW = Math.max(1, sceneW / gtaoDiv);
-        gtaoH = Math.max(1, sceneH / gtaoDiv);
-        if (sceneFbo == 0) {
-            sceneFbo = glGenFramebuffers();
-            gbufferFbo = glGenFramebuffers();
-            prevDepthFbo = glGenFramebuffers();
-            rtFboA = glGenFramebuffers(); rtFboB = glGenFramebuffers();
-            bloomFboA = glGenFramebuffers(); bloomFboB = glGenFramebuffers();
-            copyFbo = glGenFramebuffers();
-            upFbo = glGenFramebuffers();
-            sharpFbo = glGenFramebuffers();
-            taaFbo[0] = glGenFramebuffers(); taaFbo[1] = glGenFramebuffers();
-            taaDepthFbo = glGenFramebuffers();
-        }
-        for (int tex : new int[]{sceneColor, sceneDepth, sceneNormal, prevDepthTex, copyColor, copyDepth,
-                rtTexA, rtTexB, denoiseTexA, denoiseTexB, bloomTexA, bloomTexB, upColor, sharpColor,
-                taaColor[0], taaColor[1], taaDepthTex, aoRawTex, aoTempTex, aoBlurTex})
-            if (tex != 0) glDeleteTextures(tex);
-
-        sceneColor = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        sceneDepth = newTexDepth(sceneW, sceneH);
-        sceneNormal = newTex(sceneW, sceneH, GL_RGB16F, GL_RGB, GL_HALF_FLOAT, GL_NEAREST);
-        prevDepthTex = newTexDepth(sceneW, sceneH);
-        copyColor = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        copyDepth = newTexDepth(sceneW, sceneH);
-        rtTexA = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        rtTexB = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        denoiseTexA = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        denoiseTexB = newTex(rtW, rtH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        bloomTexA = newTex(bloomW, bloomH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        bloomTexB = newTex(bloomW, bloomH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        upColor = newTex(fboW, fboH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        sharpColor = newTex(fboW, fboH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
-        // Phase 7: TAA ping-pong (render res) + opaque depth snapshot
-        taaColor[0] = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_NEAREST);
-        taaColor[1] = newTex(sceneW, sceneH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_NEAREST);
-        taaDepthTex = newTexDepth(sceneW, sceneH);
-        // Phase 7: GTAO raw/temp/blur (R8)
-        aoRawTex = newTex(gtaoW, gtaoH, GL_R8, GL_RED, GL_UNSIGNED_BYTE, GL_LINEAR);
-        aoTempTex = newTex(gtaoW, gtaoH, GL_R8, GL_RED, GL_UNSIGNED_BYTE, GL_LINEAR);
-        aoBlurTex = newTex(gtaoW, gtaoH, GL_R8, GL_RED, GL_UNSIGNED_BYTE, GL_LINEAR);
-        trace("R1-tex-created");
-        // neutral white AO (toggling GTAO off must never darken the world)
-        probe("R1a-tex");
-        clearR8ToOne(aoBlurTex);
-        probe("R1b-clear");
-        trace("R2-clear-done");
-
-        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneColor, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
-        // g-buffer shares the scene depth: prepass writes it, rt.comp reads it,
-        // the scene pass re-draws against it with depthFunc GL_EQUAL
-        glBindFramebuffer(GL_FRAMEBUFFER, gbufferFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneNormal, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, prevDepthFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, prevDepthTex, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, taaDepthFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, taaDepthTex, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, copyFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, copyColor, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, copyDepth, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, rtFboA);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rtTexA, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, rtFboB);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rtTexB, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboA);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexA, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, bloomFboB);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexB, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, upFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, upColor, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, sharpFbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sharpColor, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, taaFbo[0]);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, taaColor[0], 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, taaFbo[1]);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, taaColor[1], 0);
-        // clear RT history + prev depth (depth clear default is 1.0 = open sky)
-        for (int f : new int[]{rtFboA, rtFboB, taaFbo[0], taaFbo[1]}) {
-            glBindFramebuffer(GL_FRAMEBUFFER, f);
-            glClearColor(0, 0, 0, 0);
-            glClear(GL_COLOR_BUFFER_BIT);
-        }
-        glBindFramebuffer(GL_FRAMEBUFFER, prevDepthFbo);
-        glClear(GL_DEPTH_BUFFER_BIT);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        probe("R2b-fbos");
-        // post VAO reuses fsVao
-        trace("R3-fbos-attached");
-        postVao = fsVao;
-    }
-
-    /** Fills an R8 texture with 1.0 (neutral AO / unused-light sentinel). */
-    private void clearR8ToOne(int tex) {
-        ByteBuffer one = ByteBuffer.allocateDirect(1).order(ByteOrder.nativeOrder());
-        one.put((byte) 255).flip();
-        glClearTexImage(tex, 0, GL_RED, GL_UNSIGNED_BYTE, one);
-    }
-
-    private int newTex(int w, int h, int internal, int format, int type, int filter) {
-        int t = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, t);
-        glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, type, (ByteBuffer) null);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        return t;
-    }
-
-    private int newTexDepth(int w, int h) {
-        int t = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, t);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer) null);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        return t;
-    }
-
-    public int sceneWidth() { return fboW; }
-    public int sceneHeight() { return fboH; }
-    public int sceneColorTex() { return sceneColor; }
-    public int chunksDrawn() { return drawChunkCount; }
-    /** PART 1: CPU-side pre-terrain interval of the frame (the [prof] "sky"
-     *  number) - supplied to the perf trace as the sky-pass approximation. */
-    public float gpuSkyMs() { return profSky / 1e6f; }
-
-    /** Current view-projection (for mob rendering after the scene pass). */
-    public Matrix4f lastVp() { return vp; }
-
-    /** Debug: dump the scene color FBO to a PNG (called from Main screenshot). */
-    public void dumpScene(String path) {
-        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-        ByteBuffer buf = ByteBuffer.allocateDirect(sceneW * sceneH * 4).order(ByteOrder.nativeOrder());
-        glReadPixels(0, 0, sceneW, sceneH, GL_RGBA, GL_UNSIGNED_BYTE, buf);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        try {
-            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(sceneW, sceneH, java.awt.image.BufferedImage.TYPE_INT_RGB);
-            for (int y = 0; y < sceneH; y++) {
-                for (int x = 0; x < sceneW; x++) {
-                    int i = ((sceneH - 1 - y) * sceneW + x) * 4;
-                    int ri = buf.get(i) & 255, gi = buf.get(i + 1) & 255, bi = buf.get(i + 2) & 255;
-                    img.setRGB(x, y, (ri << 16) | (gi << 8) | bi);
-                }
-            }
-            javax.imageio.ImageIO.write(img, "png", new java.io.File(path));
-        } catch (Exception e) { System.err.println("dumpScene failed: " + e); }
-    }
-
-    public void shutdown() {
-        for (Mesh m : meshes.values()) deleteMeshParts(m);
-        meshes.clear();
-        ubo.shutdown();
-    }
+         }
+
+         ImageIO.write(var3, "png", new File(var1));
+      } catch (Exception var10) {
+         System.err.println("dumpScene failed: " + var10);
+      }
+   }
+
+   public void shutdown() {
+      for (Mesh var2 : this.meshes.values()) {
+         this.deleteMeshParts(var2);
+      }
+
+      this.meshes.clear();
+      this.ubo.shutdown();
+   }
+
+   private static final class MachineAnim {
+      float clipTime;
+      final Map<String, float[]> pose = new HashMap<>();
+   }
+
+   private static final class Mesh {
+      int vaoO;
+      int vboO;
+      int iboO;
+      int countO;
+      int vaoC;
+      int vboC;
+      int iboC;
+      int countC;
+      int vaoT;
+      int vboT;
+      int iboT;
+      int countT;
+      int vaoL;
+      int vboL;
+      int iboL;
+      int countL;
+      float minY = 0.0F;
+      float maxY = 255.0F;
+      float minX;
+      float maxX;
+      float minZ;
+      float maxZ;
+      double sortDist;
+   }
+
+   public static final class Rtx {
+      public boolean shadows = true;
+      public int gi = 0;
+      public boolean ssr = true;
+      public boolean bloom = true;
+      public boolean bloomHigh = false; // v5.6.1: bloom LOW/HIGH level
+      public boolean fog = true;
+      public boolean vignette = true;
+      public boolean denoise = true;
+      public boolean sharpen = true;
+      public boolean taa = true;
+      public boolean eyeAdapt = true;
+      public boolean gtao = true;
+      public float exposure = 1.0F;
+      public int fov = 85;
+      public float sensMult = 1.0F;
+      public int renderScale = 100;
+      public boolean darkOut = false;
+   }
 }

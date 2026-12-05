@@ -1,395 +1,639 @@
 package bf.entity;
 
-import bf.game.Blocks;
+import bf.game.Combat;
+import bf.game.LightLaw;
 import bf.phys.Aabb;
 import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * Blocky creature: HUSK (hostile night stalker, burns in daylight),
- * GRAZER (passive herd animal), CINDER (fast lava imp), STALKER (tall
- * cave horror) and HUSK_KING (boss). 20 TPS physics via the shared solver.
- * Phase 5: VALKOR, the Cold Forge (heavy thermal quadruped boss) lives in
- * his own subclass with a full state machine - see bf/entity/Valkor.java.
- *
- * Phase 2B: extends the Entity base, carries Poise (breaks -> stagger +
- * riposte window) and ALL randomness flows through the shared seeded Rng
- * (deterministic mob behavior - Audit Risk #7 resolved).
- */
 public class Mob extends Entity {
-    public enum Kind { HUSK, GRAZER, CINDER, STALKER, HUSK_KING, VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
-            MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN,
-            // PART 1 (Design Bridge batch): the Act II-IV apex bosses
-            VALKOR_IRON_COLOSSUS, OPHIR_LEVIATHAN, SOLIS_ZERO,
-            // G5.2: the S1 anchor boss (hydro_substation arena, moss_stalker rig)
-            BRAMBLE_SENTINEL }
+   public final Kind kind;
+   public float yaw;
+   public long arenaKey = -1L;
+   public boolean lootDropped;
+   public float pyaw;
+   public float health;
+   public float maxHealth;
+   public float poise;
+   public float maxPoise;
+   public int staggerTicks;
+   public int hurtFlash;
+   public int attackCd;
+   public int wanderCd;
+   public int burnCd;
+   public int hitCd;
+   public boolean dead;
+   public double walkAnim;
+   public double wanderYaw;
+   public double fallSpeedPeak;
+   public float armor;
+   public boolean armorStripped;
+   public int gloomBurnCd;
+   public boolean gloomTagged;
+   public boolean tideSpawned;
+   public boolean playerVulnerable = true;
+   public int wetTicks;
+   public int burningTicks;
+   public int shockedTicks;
+   public float overload;
+   public int overloadShutdownTicks;
+   public final float moveSpeed;
+   public int damage;
+   public final int xpReward;
+   public final boolean hostile;
+   public final boolean burnsInDay;
+   public float knockbackResist;
+   public final boolean boss;
+   private double fallStart;
+   private final Rng rng;
+   public double lookX;
+   public double lookY;
+   public double lookZ;
+   public boolean playerSeen;
 
-    public final Kind kind;
-    public float yaw;
-    /** PART 1: packed arena key when this boss rose from a registered arena
-     *  (defeat clears it through world.defeatedArenas); -1 = none. */
-    public long arenaKey = -1;
-    /** PART 1: one-shot death-loot guard for the generic apex hook. */
-    public boolean lootDropped;
-    /** Sprint 1: previous-tick yaw (render interpolation - snapped "if yaw
-     *  snaps" shortest-angle lerp). Snapshot at the top of every mobTick. */
-    public float pyaw;
-    public float health, maxHealth;
-    public float poise, maxPoise;
-    public int staggerTicks;
-    public int hurtFlash, attackCd, wanderCd, burnCd, hitCd;
-    public boolean dead;
-    public double walkAnim;
-    public double wanderYaw;
-    public double fallSpeedPeak;
+   public Mob(Kind var1, double var2, double var4, double var6) {
+      this(var1, var2, var4, var6, new Rng((long)(19723 ^ Double.hashCode(var2) ^ Double.hashCode(var6))));
+   }
 
-    /** Stage D1 LIGHT LAW: flat damage reduction of Gloom-shroud armor. The
-     *  second light threshold (powered light >= 12 or an active tether-stake
-     *  aura) STRIPS it and applies periodic burn damage - placing a
-     *  floodlight mid-fight is an attack, not a toggle. Default 0 = unchanged
-     *  baseline for every non-gloom mob. */
-    public float armor;
-    /** True once the shroud was burned off (it never grows back). */
-    public boolean armorStripped;
-    /** Cooldown between Gloom burn ticks (Stage D1 LIGHT LAW). */
-    public int gloomBurnCd;
-    /** Stage D1 LIGHT LAW: true for Gloom-tagged entities (the lurker and the
-     *  stalker) - the burn/armor-strip threshold applies to these only. */
-    public boolean gloomTagged;
-    /** Stage D1 NIGHT DEBT: true while this mob belongs to the live Gloom Tide
-     *  wave - its death drops gloom_tendril residue (gloom_vein_stone). */
-    public boolean tideSpawned;
-    /** G2.4 CREATIVE IMMUNITY: set by MobManager every tick from the player's
-     *  game mode. FALSE (Creative) means hostile AI NEVER locks onto, chases,
-     *  or attacks the player - mobs keep their wander behavior only. */
-    public boolean playerVulnerable = true;
+   public Mob(Kind var1, double var2, double var4, double var6, Rng var8) {
+      this.kind = var1;
+      this.rng = var8;
+      this.x = this.px = var2;
+      this.y = this.py = var4;
+      this.z = this.pz = var6;
+      this.pyaw = this.yaw;
+      switch (var1) {
+         case HUSK:
+            this.maxHealth = 20.0F;
+            this.moveSpeed = 0.155F;
+            this.damage = 2;
+            this.xpReward = 12;
+            this.hostile = true;
+            this.burnsInDay = true;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 20.0F;
+            break;
+         case GRAZER:
+            this.maxHealth = 10.0F;
+            this.moveSpeed = 0.045F;
+            this.damage = 0;
+            this.xpReward = 5;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 10.0F;
+            break;
+         case CINDER:
+            this.maxHealth = 12.0F;
+            this.moveSpeed = 0.21F;
+            this.damage = 3;
+            this.xpReward = 18;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.2F;
+            this.boss = false;
+            this.maxPoise = 16.0F;
+            break;
+         case STALKER:
+            this.maxHealth = 16.0F;
+            this.moveSpeed = 0.19F;
+            this.damage = 3;
+            this.xpReward = 25;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.1F;
+            this.boss = false;
+            this.maxPoise = 26.0F;
+            break;
+         case HUSK_KING:
+            this.maxHealth = 120.0F;
+            this.moveSpeed = 0.11F;
+            this.damage = 5;
+            this.xpReward = 250;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.75F;
+            this.boss = true;
+            this.maxPoise = 80.0F;
+            break;
+         case VALKOR:
+            this.maxHealth = 240.0F;
+            this.moveSpeed = 0.1F;
+            this.damage = 7;
+            this.xpReward = 400;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.85F;
+            this.boss = true;
+            this.maxPoise = 120.0F;
+            break;
+         case GLOOM_STALKER:
+            this.maxHealth = 34.0F;
+            this.moveSpeed = 0.165F;
+            this.damage = 4;
+            this.xpReward = 40;
+            this.hostile = true;
+            this.burnsInDay = true;
+            this.knockbackResist = 0.05F;
+            this.boss = false;
+            this.maxPoise = 30.0F;
+            break;
+         case IRON_COLOSSUS:
+            this.maxHealth = 200.0F;
+            this.moveSpeed = 0.085F;
+            this.damage = 9;
+            this.xpReward = 320;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.9F;
+            this.boss = true;
+            this.maxPoise = 100.0F;
+            break;
+         case FERAL_AUTOMATON:
+            this.maxHealth = 26.0F;
+            this.moveSpeed = 0.14F;
+            this.damage = 3;
+            this.xpReward = 28;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.15F;
+            this.boss = false;
+            this.maxPoise = 22.0F;
+            break;
+         case CRITTER_45A1:
+            this.maxHealth = 6.0F;
+            this.moveSpeed = 0.1F;
+            this.damage = 0;
+            this.xpReward = 2;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 6.0F;
+            break;
+         case MOSS_STALKER:
+            this.maxHealth = 26.0F;
+            this.moveSpeed = 0.2F;
+            this.damage = 4;
+            this.xpReward = 30;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.1F;
+            this.boss = false;
+            this.maxPoise = 20.0F;
+            break;
+         case GLOOM_LURKER:
+            this.maxHealth = 30.0F;
+            this.moveSpeed = 0.17F;
+            this.damage = 5;
+            this.xpReward = 45;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.05F;
+            this.boss = false;
+            this.maxPoise = 24.0F;
+            break;
+         case SLAG_HOUND:
+            this.maxHealth = 18.0F;
+            this.moveSpeed = 0.24F;
+            this.damage = 3;
+            this.xpReward = 22;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.05F;
+            this.boss = false;
+            this.maxPoise = 14.0F;
+            break;
+         case KILN_WARDEN:
+            this.maxHealth = 160.0F;
+            this.moveSpeed = 0.085F;
+            this.damage = 8;
+            this.xpReward = 280;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.85F;
+            this.boss = true;
+            this.maxPoise = 90.0F;
+            break;
+         case VALKOR_IRON_COLOSSUS:
+            this.maxHealth = 320.0F;
+            this.moveSpeed = 0.082F;
+            this.damage = 9;
+            this.xpReward = 500;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.9F;
+            this.boss = true;
+            this.maxPoise = 130.0F;
+            break;
+         case OPHIR_LEVIATHAN:
+            this.maxHealth = 420.0F;
+            this.moveSpeed = 0.11F;
+            this.damage = 10;
+            this.xpReward = 650;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.92F;
+            this.boss = true;
+            this.maxPoise = 150.0F;
+            break;
+         case SOLIS_ZERO:
+            this.maxHealth = 520.0F;
+            this.moveSpeed = 0.1F;
+            this.damage = 11;
+            this.xpReward = 800;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.95F;
+            this.boss = true;
+            this.maxPoise = 170.0F;
+            break;
+         case BRAMBLE_SENTINEL:
+            this.maxHealth = 200.0F;
+            this.moveSpeed = 0.13F;
+            this.damage = 6;
+            this.xpReward = 350;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.8F;
+            this.boss = true;
+            this.maxPoise = 100.0F;
+            break;
+         default:
+            this.maxHealth = 20.0F;
+            this.moveSpeed = 0.15F;
+            this.damage = 2;
+            this.xpReward = 10;
+            this.hostile = true;
+            this.burnsInDay = true;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 20.0F;
+      }
 
-    // ---- PHASE 10: the elemental status layer (Combat.java drives these) ----
-    /** Wet: enables the Arc chain and the Thermal steam burst; dries in 8 s. */
-    public int wetTicks;
-    /** Burning: 5 dmg/s for 4 s; doused instantly by water. */
-    public int burningTicks;
-    /** Shocked: cannot act for 1.5 s; the next Kinetic hit deals x2 poise. */
-    public int shockedTicks;
-    /** Machine Overload bar (Arc damage fills it; capacity = 50% max poise). */
-    public float overload;
-    /** Overload shutdown: the machine is dead in the water for 3 s. */
-    public int overloadShutdownTicks;
+      this.health = this.maxHealth;
+      if (var1 == Kind.GLOOM_LURKER || var1 == Kind.GLOOM_STALKER) {
+         LightLaw.tag(this);
+      }
 
-    // per-kind combat/behavior stats (set in constructor)
-    public final float moveSpeed;
-    public final int damage;
-    public final int xpReward;
-    public final boolean hostile;
-    public final boolean burnsInDay;
-    public final float knockbackResist;   // 0 = full knockback, 1 = immovable
-    public final boolean boss;
+      this.poise = this.maxPoise;
+      this.wanderYaw = var8.nextDouble() * Math.PI * 2.0;
+   }
 
-    private double fallStart;
-    private final Rng rng;
+   public boolean staggered() {
+      return this.staggerTicks > 0;
+   }
 
-    public Mob(Kind kind, double x, double y, double z) {
-        this(kind, x, y, z, new Rng(0x4D0B ^ Double.hashCode(x) ^ Double.hashCode(z)));
-    }
+   public void addPoise(double var1) {
+      if (!(var1 <= 0.0)) {
+         this.poise = (float)((double)this.poise - var1);
+         if (this.poise <= 0.0F) {
+            this.poise = this.maxPoise * 0.5F;
+            this.staggerTicks = this.boss ? 80 : 50;
+            this.vy = Math.max(this.vy, 0.1);
+         }
+      }
+   }
 
-    public Mob(Kind kind, double x, double y, double z, Rng rng) {
-        this.kind = kind;
-        this.rng = rng;
-        this.x = px = x;
-        this.y = py = y;
-        this.z = pz = z;
-        this.pyaw = yaw;   // Sprint 1: first-tick guard - no yaw streak either
-        switch (kind) {
-            case HUSK ->      { maxHealth = 20;  moveSpeed = 0.155f; damage = 2; xpReward = 12;  hostile = true;  burnsInDay = true;  knockbackResist = 0f;   boss = false; maxPoise = 20f; }
-            case GRAZER ->    { maxHealth = 10;  moveSpeed = 0.045f; damage = 0; xpReward = 5;   hostile = false; burnsInDay = false; knockbackResist = 0f;   boss = false; maxPoise = 10f; }
-            case CINDER ->    { maxHealth = 12;  moveSpeed = 0.21f;  damage = 3; xpReward = 18;  hostile = true;  burnsInDay = false; knockbackResist = 0.2f; boss = false; maxPoise = 16f; }
-            case STALKER ->   { maxHealth = 16;  moveSpeed = 0.19f;  damage = 3; xpReward = 25;  hostile = true;  burnsInDay = false; knockbackResist = 0.1f; boss = false; maxPoise = 26f; }
-            case HUSK_KING -> { maxHealth = 120; moveSpeed = 0.11f;  damage = 5; xpReward = 250; hostile = true;  burnsInDay = false; knockbackResist = 0.75f; boss = true; maxPoise = 80f; }
-            case VALKOR ->    { maxHealth = 240; moveSpeed = 0.10f;  damage = 7; xpReward = 400; hostile = true;  burnsInDay = false; knockbackResist = 0.85f; boss = true; maxPoise = 120f; }
-            // Phase 7: Wave-2 boxmodel mobs (rendered as posed DesignBridge models)
-            case GLOOM_STALKER -> { maxHealth = 34; moveSpeed = 0.165f; damage = 4; xpReward = 40; hostile = true; burnsInDay = true; knockbackResist = 0.05f; boss = false; maxPoise = 30f; }
-            case IRON_COLOSSUS -> { maxHealth = 200; moveSpeed = 0.085f; damage = 9; xpReward = 320; hostile = true; burnsInDay = false; knockbackResist = 0.9f; boss = true; maxPoise = 100f; }
-            // Phase 8: Wave 3 boxmodel mobs
-            case FERAL_AUTOMATON -> { maxHealth = 26; moveSpeed = 0.14f; damage = 3; xpReward = 28; hostile = true; burnsInDay = false; knockbackResist = 0.15f; boss = false; maxPoise = 22f; }
-            case CRITTER_45A1 -> { maxHealth = 6; moveSpeed = 0.10f; damage = 0; xpReward = 2; hostile = false; burnsInDay = false; knockbackResist = 0f; boss = false; maxPoise = 6f; }
-            // Stage A (Sprint 2A): the four rigged v5 boxmodel mobs
-            case MOSS_STALKER -> { maxHealth = 26; moveSpeed = 0.20f; damage = 4; xpReward = 30; hostile = true; burnsInDay = false; knockbackResist = 0.10f; boss = false; maxPoise = 20f; }
-            // G5.2: the S1 anchor boss - the moss_stalker rig at monumental scale
-            case BRAMBLE_SENTINEL -> { maxHealth = 200; moveSpeed = 0.13f; damage = 6; xpReward = 350; hostile = true; burnsInDay = false; knockbackResist = 0.80f; boss = true; maxPoise = 100f; }
-            case GLOOM_LURKER -> { maxHealth = 30; moveSpeed = 0.17f; damage = 5; xpReward = 45; hostile = true; burnsInDay = false; knockbackResist = 0.05f; boss = false; maxPoise = 24f; }
-            case SLAG_HOUND -> { maxHealth = 18; moveSpeed = 0.24f; damage = 3; xpReward = 22; hostile = true; burnsInDay = false; knockbackResist = 0.05f; boss = false; maxPoise = 14f; }
-            case KILN_WARDEN -> { maxHealth = 160; moveSpeed = 0.085f; damage = 8; xpReward = 280; hostile = true; burnsInDay = false; knockbackResist = 0.85f; boss = true; maxPoise = 90f; }
-            // PART 1 (Design Bridge batch): the Act II-IV apex bosses
-            case VALKOR_IRON_COLOSSUS -> { maxHealth = 320; moveSpeed = 0.082f; damage = 9;  xpReward = 500; hostile = true; burnsInDay = false; knockbackResist = 0.9f;  boss = true; maxPoise = 130f; }
-            case OPHIR_LEVIATHAN    -> { maxHealth = 420; moveSpeed = 0.11f;  damage = 10; xpReward = 650; hostile = true; burnsInDay = false; knockbackResist = 0.92f; boss = true; maxPoise = 150f; }
-            case SOLIS_ZERO         -> { maxHealth = 520; moveSpeed = 0.10f;  damage = 11; xpReward = 800; hostile = true; burnsInDay = false; knockbackResist = 0.95f; boss = true; maxPoise = 170f; }
-            default ->        { maxHealth = 20;  moveSpeed = 0.15f;  damage = 2; xpReward = 10;  hostile = true;  burnsInDay = true;  knockbackResist = 0f;   boss = false; maxPoise = 20f; }
-        }
-        this.health = maxHealth;
-        // Stage D1 LIGHT LAW: the Gloom family carries Gloom-shroud armor
-        // (burned off permanently by powered light >= 12 / a tether aura).
-        if (kind == Kind.GLOOM_LURKER || kind == Kind.GLOOM_STALKER)
-            bf.game.LightLaw.tag(this);
-        this.poise = maxPoise;
-        this.wanderYaw = rng.nextDouble() * Math.PI * 2;
-    }
+   protected final void snapshotPose() {
+      this.px = this.x;
+      this.py = this.y;
+      this.pz = this.z;
+      this.pyaw = this.yaw;
+   }
 
-    public boolean staggered() { return staggerTicks > 0; }
+   public double ix(float var1) {
+      return this.px + (this.x - this.px) * (double)var1;
+   }
 
-    /** PHASE 10: poise damage without the hitCd gate - the elemental combo
-     *  layer (Kinetic on Shocked x2) applies its share between hits. */
-    public void addPoise(double p) {
-        if (p <= 0) return;
-        poise -= p;
-        if (poise <= 0) {
-            poise = maxPoise * 0.5f;
-            staggerTicks = boss ? bf.game.Combat.STAGGER_TICKS_BOSS : bf.game.Combat.STAGGER_TICKS;
-            vy = Math.max(vy, 0.1);
-        }
-    }
+   public double iy(float var1) {
+      return this.py + (this.y - this.py) * (double)var1;
+   }
 
-    /** Sprint 1: snapshots the previous-tick pose (position AND yaw) for
-     *  render interpolation. MUST be the first statement of every mobTick so
-     *  pyaw captures the last tick's final heading; subclasses call this
-     *  instead of hand-writing {@code px = x; py = y; pz = z;}. */
-    protected final void snapshotPose() { px = x; py = y; pz = z; pyaw = yaw; }
+   public double iz(float var1) {
+      return this.pz + (this.z - this.pz) * (double)var1;
+   }
 
-    /** Sprint 1: interpolated render position at fixed-step fraction alpha. */
-    public double ix(float a) { return px + (x - px) * a; }
-    public double iy(float a) { return py + (y - py) * a; }
-    public double iz(float a) { return pz + (z - pz) * a; }
+   public float yawAt(float var1) {
+      float var2 = this.yaw - this.pyaw;
 
-    /** Sprint 1: shortest-angle yaw interpolation (never spins the long way
-     *  around when a heading snaps across the +/-PI seam). */
-    public float yawAt(float a) {
-        float d = yaw - pyaw;
-        while (d > (float) Math.PI) d -= (float) (2 * Math.PI);
-        while (d < (float) -Math.PI) d += (float) (2 * Math.PI);
-        return pyaw + d * a;
-    }
+      while (var2 > (float) Math.PI) {
+         var2 -= (float) (Math.PI * 2);
+      }
 
+      while (var2 < (float) -Math.PI) {
+         var2 += (float) (Math.PI * 2);
+      }
 
-    private Aabb aabbBase() {
-        return switch (kind) {
-            case HUSK ->      new Aabb(x - 0.3,  y, z - 0.3,  x + 0.3,  y + 1.9,  z + 0.3);
-            case GRAZER ->    new Aabb(x - 0.45, y, z - 0.45, x + 0.45, y + 1.35, z + 0.45);
-            case CINDER ->    new Aabb(x - 0.28, y, z - 0.28, x + 0.28, y + 1.05, z + 0.28);
-            case STALKER ->   new Aabb(x - 0.3,  y, z - 0.3,  x + 0.3,  y + 2.25, z + 0.3);
-            case HUSK_KING -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 3.4,  z + 0.55);
-            case VALKOR ->    new Aabb(x - 0.8,  y, z - 0.8,  x + 0.8,  y + 2.6,  z + 0.8);
-            // Phase 7: Wave-2 boxmodel mobs (match the rendered silhouettes)
-            case GLOOM_STALKER -> new Aabb(x - 0.45, y, z - 0.55, x + 0.45, y + GloomStalker.RENDER_SCALE * 1.62, z + 0.55);
-            case IRON_COLOSSUS -> new Aabb(x - IronColossus.RENDER_SCALE * 3.56, y, z - IronColossus.RENDER_SCALE * 2.5,
-                    x + IronColossus.RENDER_SCALE * 3.56, y + IronColossus.RENDER_SCALE * 14.0, z + IronColossus.RENDER_SCALE * 2.5);
-            // Phase 8: Wave 3 boxmodel mobs (authored 8x23x8 units -> ~0.5x1.45 blocks,
-            // critter 8x14x8 -> ~0.5x0.9)
-            case FERAL_AUTOMATON -> new Aabb(x - 0.3, y, z - 0.3, x + 0.3, y + 1.45, z + 0.3);
-            case CRITTER_45A1 -> new Aabb(x - 0.28, y, z - 0.28, x + 0.28, y + 0.9, z + 0.28);
-            // Stage A: v5 rigged mobs (hitboxes match the rendered boxmodel silhouettes)
-            case MOSS_STALKER -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 0.95, z + 0.55);
-            case GLOOM_LURKER -> new Aabb(x - 0.40, y, z - 0.40, x + 0.40, y + 1.90, z + 0.40);
-            case SLAG_HOUND -> new Aabb(x - 0.45, y, z - 0.55, x + 0.45, y + 1.0, z + 0.55);
-            case KILN_WARDEN -> new Aabb(x - 0.90, y, z - 0.90, x + 0.90, y + 2.30, z + 0.90);
-            // PART 1 (Design Bridge batch): the Act II-IV apex hitboxes
-            // (authored voxel bounds x render scale, same rule as the rigs)
-            case VALKOR_IRON_COLOSSUS -> {
-                double hw = ValkorIronColossus.RENDER_SCALE * 3.6, hh = ValkorIronColossus.RENDER_SCALE * 12.0;
-                yield new Aabb(x - hw, y, z - hw, x + hw, y + hh, z + hw);
+      return this.pyaw + var2 * var1;
+   }
+
+   private Aabb aabbBase() {
+      return switch (this.kind) {
+         case HUSK -> new Aabb(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 1.9, this.z + 0.3);
+         case GRAZER -> new Aabb(this.x - 0.45, this.y, this.z - 0.45, this.x + 0.45, this.y + 1.35, this.z + 0.45);
+         case CINDER -> new Aabb(this.x - 0.28, this.y, this.z - 0.28, this.x + 0.28, this.y + 1.05, this.z + 0.28);
+         case STALKER -> new Aabb(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 2.25, this.z + 0.3);
+         case HUSK_KING -> new Aabb(this.x - 0.55, this.y, this.z - 0.55, this.x + 0.55, this.y + 3.4, this.z + 0.55);
+         case VALKOR -> new Aabb(this.x - 0.8, this.y, this.z - 0.8, this.x + 0.8, this.y + 2.6, this.z + 0.8);
+         case GLOOM_STALKER -> new Aabb(this.x - 0.45, this.y, this.z - 0.55, this.x + 0.45, this.y + 1.62, this.z + 0.55);
+         case IRON_COLOSSUS -> new Aabb(
+         this.x - 1.1391999745368957, this.y, this.z - 0.7999999821186066, this.x + 1.1391999745368957, this.y + 4.479999899864197, this.z + 0.7999999821186066
+      );
+         case FERAL_AUTOMATON -> new Aabb(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 1.45, this.z + 0.3);
+         case CRITTER_45A1 -> new Aabb(this.x - 0.28, this.y, this.z - 0.28, this.x + 0.28, this.y + 0.9, this.z + 0.28);
+         case MOSS_STALKER -> new Aabb(this.x - 0.55, this.y, this.z - 0.55, this.x + 0.55, this.y + 0.95, this.z + 0.55);
+         case GLOOM_LURKER -> new Aabb(this.x - 0.4, this.y, this.z - 0.4, this.x + 0.4, this.y + 1.9, this.z + 0.4);
+         case SLAG_HOUND -> new Aabb(this.x - 0.45, this.y, this.z - 0.55, this.x + 0.45, this.y + 1.0, this.z + 0.55);
+         case KILN_WARDEN -> new Aabb(this.x - 0.9, this.y, this.z - 0.9, this.x + 0.9, this.y + 2.3, this.z + 0.9);
+         case VALKOR_IRON_COLOSSUS -> {
+            double var6 = 1.9800000429153444;
+            double var8 = 6.6000001430511475;
+            yield new Aabb(this.x - var6, this.y, this.z - var6, this.x + var6, this.y + var8, this.z + var6);
+         }
+         case OPHIR_LEVIATHAN -> {
+            double var5 = 2.604000020027161;
+            double var7 = 5.2700000405311584;
+            yield new Aabb(this.x - var5, this.y, this.z - var5, this.x + var5, this.y + var7, this.z + var5);
+         }
+         case SOLIS_ZERO -> {
+            double var1 = 2.28000009059906;
+            double var3 = 6.000000238418579;
+            yield new Aabb(this.x - var1, this.y, this.z - var1, this.x + var1, this.y + var3, this.z + var1);
+         }
+         case BRAMBLE_SENTINEL -> new Aabb(this.x - 0.55, this.y, this.z - 0.55, this.x + 0.55, this.y + 0.95, this.z + 0.55);
+      };
+   }
+
+   public float worldScale() {
+      return 1.0F;
+   }
+
+   @Override
+   public Aabb aabb() {
+      Aabb var1 = this.aabbBase();
+      float var2 = this.worldScale();
+      if (var2 == 1.0F) {
+         return var1;
+      } else {
+         double var3 = (var1.x1 + var1.x2) / 2.0;
+         double var5 = (var1.z1 + var1.z2) / 2.0;
+         return new Aabb(
+            var3 - (var1.x2 - var1.x1) / 2.0 * (double)var2,
+            this.y,
+            var5 - (var1.z2 - var1.z1) / 2.0 * (double)var2,
+            var3 + (var1.x2 - var1.x1) / 2.0 * (double)var2,
+            this.y + (var1.y2 - var1.y1) * (double)var2,
+            var5 + (var1.z2 - var1.z1) / 2.0 * (double)var2
+         );
+      }
+   }
+
+   public void seePlayer(double var1, double var3, double var5) {
+      this.lookX = var1;
+      this.lookY = var3;
+      this.lookZ = var5;
+      this.playerSeen = true;
+   }
+
+   public boolean hostile() {
+      return this.hostile;
+   }
+
+   public boolean stealthyBoss() {
+      return this.boss && this.kind == Kind.IRON_COLOSSUS;
+   }
+
+   public void hurt(double var1, double var3, double var5) {
+      this.hurt(var1, var3, var5, var1 * 1.6);
+   }
+
+   public void hurt(double var1, double var3, double var5, double var7) {
+      if (!this.dead && this.hitCd <= 0) {
+         if (this.armor > 0.0F) {
+            var1 = Math.max(0.5, var1 - (double)this.armor);
+         }
+
+         this.health = (float)((double)this.health - var1);
+         this.hurtFlash = 12;
+         this.hitCd = this.boss ? 3 : 6;
+         double var9 = this.x - var3;
+         double var11 = this.z - var5;
+         double var13 = Math.max(0.01, Math.sqrt(var9 * var9 + var11 * var11));
+         double var15 = 0.34 * (double)(1.0F - this.knockbackResist);
+         this.vx += var9 / var13 * var15;
+         this.vz += var11 / var13 * var15;
+         if (this.onGround) {
+            this.vy = 0.21 * (1.0 - (double)this.knockbackResist * 0.8);
+         }
+
+         this.addPoise(var7);
+         if (this.health <= 0.0F) {
+            this.dead = true;
+            this.alive = false;
+         }
+      }
+   }
+
+   @Override
+   public void tick() {
+   }
+
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.age++;
+      this.alive = !this.dead;
+      this.snapshotPose();
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
+
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
+
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
+
+      Combat.tickStatuses(var1, this);
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+         this.wanderCd = Math.max(this.wanderCd, 4);
+      }
+
+      if (this.wanderCd > 0) {
+         this.wanderCd--;
+      }
+
+      if (this.poise < this.maxPoise) {
+         this.poise = Math.min(this.maxPoise, this.poise + 0.25F);
+      }
+
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      double var15 = 0.0;
+      boolean var17 = false;
+      if (this.hostile() && this.playerVulnerable && this.staggerTicks <= 0 && this.shockedTicks <= 0 && this.overloadShutdownTicks <= 0) {
+         double var18 = this.boss ? 40.0 : 18.0;
+         if (var13 < var18 * var18) {
+            var17 = true;
+            this.yaw = (float)Math.atan2(var9, -var11);
+            var15 = var13 > 2.2 ? (double)this.moveSpeed : 0.0;
+         }
+
+         if (this.burnsInDay
+            && var8
+            && var1.getSky((int)Math.floor(this.x), (int)Math.floor(this.y + 1.5), (int)Math.floor(this.z)) >= 14
+            && --this.burnCd <= 0) {
+            this.burnCd = 20;
+            this.hurt(1.0, this.x + 0.01, this.z);
+            this.hurtFlash = 8;
+         }
+      }
+
+      if (!var17) {
+         if (this.wanderCd <= 0) {
+            this.wanderCd = 60 + this.rng.nextInt(120);
+            this.wanderYaw = this.rng.nextDouble() * Math.PI * 2.0;
+            if (this.rng.chance(0.35)) {
+               this.wanderCd = 30;
             }
-            case OPHIR_LEVIATHAN -> {
-                double hw = OphirAbyssalLeviathan.RENDER_SCALE * 4.2, hh = OphirAbyssalLeviathan.RENDER_SCALE * 8.5;
-                yield new Aabb(x - hw, y, z - hw, x + hw, y + hh, z + hw);
+         }
+
+         boolean var32 = this.hurtFlash > 0 && !this.hostile();
+         if (var32) {
+            this.yaw = (float)Math.atan2(-var9, var11);
+            var15 = 0.21;
+         } else if (this.wanderCd > 30) {
+            this.yaw = (float)this.wanderYaw;
+            var15 = this.hostile() ? 0.055 : 0.045;
+         }
+      }
+
+      double var33 = Math.sin((double)this.yaw);
+      double var20 = Math.cos((double)this.yaw);
+      this.vx = this.vx + (var33 * var15 - this.vx) * 0.25;
+      this.vz = this.vz + (-var20 * var15 - this.vz) * 0.25;
+      boolean var22 = var1.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + 0.3), (int)Math.floor(this.z)) == 9;
+      if (var22) {
+         this.vy += 0.055;
+         this.vy = Math.clamp(this.vy, -0.12, 0.12);
+         this.vx *= 0.8;
+         this.vz *= 0.8;
+      } else {
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+      }
+
+      boolean var23 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+      if (var23 && this.onGround && this.staggerTicks <= 0) {
+         int var24 = (int)Math.floor(this.x + Math.signum(this.vx) * 0.5);
+         int var25 = (int)Math.floor(this.z + Math.signum(this.vz) * 0.5);
+         int var26 = (int)Math.floor(this.y);
+         double var27 = Physics.topAt(var1, var24, var26, var25);
+         if (var27 < 0.0) {
+            var27 = Physics.topAt(var1, (int)Math.floor(this.x + Math.signum(this.vx) * 0.6), var26, (int)Math.floor(this.z + Math.signum(this.vz) * 0.6));
+         }
+
+         boolean var29 = var27 >= 0.0;
+         if (var29 && !var1.isSolidAt(var24, var26 + 1, var25)) {
+            double var30 = var27 - this.y;
+            if (var30 > 0.5 && var30 <= 1.25) {
+               this.vy = 0.42;
             }
-            case SOLIS_ZERO -> {
-                double hw = SolisZeroBrokenRelay.RENDER_SCALE * 3.8, hh = SolisZeroBrokenRelay.RENDER_SCALE * 10.0;
-                yield new Aabb(x - hw, y, z - hw, x + hw, y + hh, z + hw);
+         }
+      }
+
+      Physics.MoveResult var34 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, this.onGround);
+      this.x = var34.x;
+      this.y = var34.y;
+      this.z = var34.z;
+      if (var34.hitX) {
+         this.vx = 0.0;
+      }
+
+      if (var34.hitZ) {
+         this.vz = 0.0;
+      }
+
+      if (var34.hitY) {
+         if (this.vy < 0.0) {
+            double var35 = this.fallStart - this.y;
+            if (var35 > 4.0) {
+               this.hurt(Math.floor(var35 - 3.0), this.x, this.z + 0.01);
             }
-            // G5.2: the moss-stalker rig; the worldScale wrapper below scales it
-            case BRAMBLE_SENTINEL -> new Aabb(x - 0.55, y, z - 0.55, x + 0.55, y + 0.95, z + 0.55);
-        };
-    }
 
-    /** G5.2: the in-world size multiplier for ANCHOR BOSSES (1 = authored
-     *  size). Scales the collision AABB + hitbox + the boss HUD gate
-     *  proportionally so bosses read as monumental structure-scale fights.
-     *  Overridden by the anchor boss classes. */
-    public float worldScale() { return 1f; }
+            this.fallStart = this.y;
+         }
 
-    /** The collision AABB; the authored kind box expanded by worldScale
-     *  (every consumer - physics, bolts, AOEs - sees the boss's true size). */
-    public Aabb aabb() {
-        Aabb b = aabbBase();
-        float ws = worldScale();
-        if (ws == 1f) return b;
-        // expand around the bottom-center anchor so giants stay grounded
-        double cx = (b.x1 + b.x2) / 2, cz = (b.z1 + b.z2) / 2;
-        return new Aabb(cx - (b.x2 - b.x1) / 2 * ws, y, cz - (b.z2 - b.z1) / 2 * ws,
-                cx + (b.x2 - b.x1) / 2 * ws, y + (b.y2 - b.y1) * ws, cz + (b.z2 - b.z1) / 2 * ws);
-    }
+         this.vy = 0.0;
+      }
 
-    /** G5.2a: last-seen player position (fed by MobManager.update every tick)
-     *  so the render-side animator can drive a clamped head look-at. */
-    public double lookX, lookY, lookZ;
-    public boolean playerSeen;
+      if (var34.onGround || this.vy > 0.0) {
+         this.fallStart = this.y;
+      }
 
-    public void seePlayer(double px, double py, double pz) {
-        lookX = px; lookY = py; lookZ = pz; playerSeen = true;
-    }
+      this.onGround = var34.onGround;
+      double var36 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var36 > 0.005) {
+         this.walkAnim += var36 * 5.0;
+      }
 
-    public boolean hostile() { return hostile; }
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
 
-    /** Phase 8 boss-locator TRAIT gate: stealthy bosses (the Iron Colossus
-     *  lurking in dark blast halls) suppress the locator even on CALM. */
-    public boolean stealthyBoss() { return boss && kind == Kind.IRON_COLOSSUS; }
+      // v5.6.1: bosses no longer despawn by player distance - walking away made the
+      // active boss silently vanish ("the boss dies by itself"). Regular mobs keep
+      // the 72 m despawn. Bosses persist until killed (or the world is left).
+      if (!this.boss) {
+         double var37 = 72.0;
+         if (var13 > var37 * var37) {
+            this.dead = true;
+         }
+      }
 
-    /** Melee hit from the player. poiseDamage drains the stagger bar; a break
-     *  staggers the mob for 40 ticks (bonus riposte damage lands meanwhile). */
-    public void hurt(double dmg, double fromX, double fromZ) {
-        hurt(dmg, fromX, fromZ, dmg * 1.6);
-    }
+      this.alive = !this.dead;
+   }
 
-    public void hurt(double dmg, double fromX, double fromZ, double poiseDmg) {
-        if (dead || hitCd > 0) return;
-        // Stage D1 LIGHT LAW: Gloom-shroud armor absorbs a flat slice of every
-        // incoming hit until the light strips it (armor > 0 only on gloom mobs).
-        if (armor > 0) dmg = Math.max(0.5, dmg - armor);
-        health -= dmg;
-        hurtFlash = 12;
-        hitCd = boss ? 3 : 6;
-        double dx = x - fromX, dz = z - fromZ;
-        double len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
-        double kb = 0.34 * (1 - knockbackResist);
-        vx += dx / len * kb;
-        vz += dz / len * kb;
-        if (onGround) vy = 0.21 * (1 - knockbackResist * 0.8);
-        // poise
-        addPoise(poiseDmg);
-        if (health <= 0) { dead = true; alive = false; }
-    }
+   public int tryAttack(double var1, double var3, double var5) {
+      if (this.hostile() && this.playerVulnerable && this.attackCd <= 0 && this.staggerTicks <= 0) {
+         double var7 = var1 - this.x;
+         double var9 = var3 + 0.9 - (this.y + 1.0);
+         double var11 = var5 - this.z;
+         double var13 = this.boss ? 5.5 : 2.6;
+         if (var7 * var7 + var11 * var11 < var13 && Math.abs(var9) < (this.boss ? 2.6 : 1.8)) {
+            this.attackCd = this.boss ? 22 : 16;
+            return this.damage;
+         } else {
+            return 0;
+         }
+      } else {
+         return 0;
+      }
+   }
 
-    /** The no-arg Entity hook: mobs are driven by MobManager via {@link #mobTick},
-     *  which carries the world/player context a bare Entity does not hold. */
-    @Override
-    public void tick() { }
-
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        age++;
-        alive = !dead;
-        snapshotPose();   // Sprint 1: previous-tick pose for render interpolation
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        // PHASE 10: the elemental status layer (wet / burning / shocked /
-        // overload) ticks BEFORE behavior so burning can kill and statuses
-        // decay even while staggered.
-        bf.game.Combat.tickStatuses(w, this);
-        if (staggerTicks > 0) {
-            staggerTicks--;
-            wanderCd = Math.max(wanderCd, 4);
-        }
-        if (wanderCd > 0) wanderCd--;
-        // poise slowly recovers
-        if (poise < maxPoise) poise = Math.min(maxPoise, poise + 0.25f);
-
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
-
-        double speed = 0;
-        boolean chasing = false;
-        if (hostile() && playerVulnerable && staggerTicks <= 0 && shockedTicks <= 0 && overloadShutdownTicks <= 0) {
-            double aggroR = boss ? 40 : 18;
-            if (distSq < aggroR * aggroR) {
-                chasing = true;
-                yaw = (float) Math.atan2(dx, -dz);
-                speed = distSq > 2.2 ? moveSpeed : 0;
-            }
-            // daylight burn (only when directly exposed to the sky)
-            if (burnsInDay && day && w.getSky((int) Math.floor(x), (int) Math.floor(y + 1.5), (int) Math.floor(z)) >= 14) {
-                if (--burnCd <= 0) { burnCd = 20; hurt(1.0, x + 0.01, z); hurtFlash = 8; }
-            }
-        }
-        if (!chasing) {
-            if (wanderCd <= 0) {
-                wanderCd = 60 + rng.nextInt(120);
-                wanderYaw = rng.nextDouble() * Math.PI * 2;
-                if (rng.chance(0.35)) wanderCd = 30; // idle pause
-            }
-            boolean fleeing = hurtFlash > 0 && !hostile();
-            if (fleeing) {
-                yaw = (float) Math.atan2(-dx, dz);
-                speed = 0.21;
-            } else if (wanderCd > 30) {
-                yaw = (float) wanderYaw;
-                speed = hostile() ? 0.055 : 0.045;
-            }
-        }
-
-        double sy = Math.sin(yaw), cy = Math.cos(yaw);
-        vx += (sy * speed - vx) * 0.25;
-        vz += (-cy * speed - vz) * 0.25;
-
-        boolean inWater = w.getBlock((int) Math.floor(x), (int) Math.floor(y + 0.3), (int) Math.floor(z)) == Blocks.WATER;
-        if (inWater) {
-            vy += 0.055;            // float up
-            vy = Math.clamp(vy, -0.12, 0.12);
-            vx *= 0.8;
-            vz *= 0.8;
-        } else {
-            vy = Math.max(vy - Physics.GRAVITY, -Physics.TERMINAL);
-        }
-
-        // hop over 1-block obstacles while moving (2 blocks for the king - he strides).
-        // Wave 3: fractional ledges no longer trigger the jump - the exact top of
-        // the front cell decides: <= 0.5 m is handled by step-assist, only a
-        // 0.5..1.25 m step gets a real jump.
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        if (moving && onGround && staggerTicks <= 0) {
-            int fx = (int) Math.floor(x + Math.signum(vx) * 0.5), fz = (int) Math.floor(z + Math.signum(vz) * 0.5);
-            int fy = (int) Math.floor(y);
-            double frontTop = Physics.topAt(w, fx, fy, fz);
-            if (frontTop < 0) frontTop = Physics.topAt(w, (int) Math.floor(x + Math.signum(vx) * 0.6), fy, (int) Math.floor(z + Math.signum(vz) * 0.6));
-            boolean blocked = frontTop >= 0;
-            if (blocked && !w.isSolidAt(fx, fy + 1, fz)) {
-                double step = frontTop - y;
-                if (step > 0.5 && step <= 1.25) vy = Physics.JUMP_V;   // Wave 3: only a real ledge jumps
-            }
-        }
-
-        // Wave 3: mobs climb 1/8-block terrain with step assist (no hop-spam)
-        Physics.MoveResult r = Physics.move(w, aabb(), vx, vy, vz, false, onGround);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) {
-            if (vy < 0) { // landed
-                double fall = fallStart - y;
-                if (fall > 4) hurt(Math.floor(fall - 3), x, z + 0.01);
-                fallStart = y;
-            }
-            vy = 0;
-        }
-        if (r.onGround || vy > 0) fallStart = y;
-        onGround = r.onGround;
-
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 5.0;
-        if (y < -4) dead = true;              // fell out of the world
-        double despawnR = boss ? 110 : 72;
-        if (distSq > despawnR * despawnR) dead = true;    // despawn far from player
-        alive = !dead;
-    }
-
-    /** Melee damage this mob deals to the player this tick (0 = none).
-     *  G2.4: a creative player is never attacked (AI never locks on). */
-    public int tryAttack(double plX, double plY, double plZ) {
-        if (!hostile() || !playerVulnerable || attackCd > 0 || staggerTicks > 0) return 0;
-        double dx = plX - x, dy = plY + 0.9 - (y + 1.0), dz = plZ - z;
-        double reach = boss ? 5.5 : 2.6;
-        if (dx * dx + dz * dz < reach && Math.abs(dy) < (boss ? 2.6 : 1.8)) {
-            attackCd = boss ? 22 : 16;
-            return damage;
-        }
-        return 0;
-    }
+   public static enum Kind {
+      HUSK,
+      GRAZER,
+      CINDER,
+      STALKER,
+      HUSK_KING,
+      VALKOR,
+      GLOOM_STALKER,
+      IRON_COLOSSUS,
+      FERAL_AUTOMATON,
+      CRITTER_45A1,
+      MOSS_STALKER,
+      GLOOM_LURKER,
+      SLAG_HOUND,
+      KILN_WARDEN,
+      VALKOR_IRON_COLOSSUS,
+      OPHIR_LEVIATHAN,
+      SOLIS_ZERO,
+      BRAMBLE_SENTINEL;
+   }
 }

@@ -3,184 +3,169 @@ package bf.game;
 import bf.world.ElectricalSystem;
 import bf.world.World;
 import bf.world.save.WorldStateLedger;
-
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * STRATA Stage D1: THE TWO TERRITORY TIERS (docs/STRATA_V5_2_CONTRACT.md §3.3).
- *
- * <b>frontier</b> - unreclaimed country with active player power / Tether
- * Stakes: Night Debt pressure applies, and if grid power is lost a
- * <b>90-second flickering grace countdown</b> runs before gloom_lurker spawns
- * resume (the frontier's lights keep the dark at bay for one last minute).
- *
- * <b>secured</b> - a reclaimed sector: <b>never decays</b>, camps stay safe
- * build zones, lurkers never spawn, and only its border edges feel Gloom
- * Tides.
- *
- * The authority key is {@code sector.<id>.tier} ("frontier" | "secured"),
- * derived-on-write from the existing persistence substrate
- * ({@code sector.<id>.reclaimed} / {@code sector.<id>.powered}). The 90 s
- * blackout grace persists as {@code sector.<id>.blackout_remaining} (int
- * ticks) + the event key {@code sector.<id>.event.blackout} (bool) so
- * save/load mid-grace restores exactly. Spawning, gloom haze, build rights
- * and Tide targeting read the LEDGER through this class - no duplicate
- * state caches.
- */
 public final class TerritorySystem {
+   public static final int BLACKOUT_GRACE_TICKS = 1800;
+   private final World world;
+   private RegionSectorState sectors;
+   private WorldStateLedger ledger;
+   private final Map<String, Boolean> powered = new HashMap<>();
+   private final Map<String, Boolean> hadPower = new HashMap<>();
 
-    /** The 90 s flickering grace after a frontier sector loses grid power. */
-    public static final int BLACKOUT_GRACE_TICKS = 90 * 20;
+   public TerritorySystem(World var1) {
+      this.world = var1;
+   }
 
-    private final World world;
-    private RegionSectorState sectors;
-    private WorldStateLedger ledger;
-    /** Per-sector "has live player grid power" scan cache (rebuilt each tick
-     *  from ElectricalSystem.knownCells - a derived view, never authority). */
-    private final Map<String, Boolean> powered = new HashMap<>();
-    /** Per-sector grid-power edge detector (power lost -> grace countdown). */
-    private final Map<String, Boolean> hadPower = new HashMap<>();
-
-    public TerritorySystem(World world) { this.world = world; }
-
-    /** Stage D1 wiring: sector state + ledger + the reclaim listener. */
-    public void configure(RegionSectorState sectors, WorldStateLedger ledger) {
-        this.sectors = sectors;
-        this.ledger = ledger;
-        if (ledger == null) return;
-        // a sector reclaiming mid-game writes its secured tier instantly (and
-        // permanently - secured never decays)
-        ledger.addListener((k, t, v, s) -> {
-            if (k.startsWith("sector.") && k.endsWith(".reclaimed") && v != 0) {
-                String id = k.substring("sector.".length(), k.length() - ".reclaimed".length());
-                writeTier(id, "secured");
+   public void configure(RegionSectorState var1, WorldStateLedger var2) {
+      this.sectors = var1;
+      this.ledger = var2;
+      if (var2 != null) {
+         var2.addListener((var1x, var2x, var3, var5x) -> {
+            if (var1x.startsWith("sector.") && var1x.endsWith(".reclaimed") && var3 != 0.0) {
+               String var6 = var1x.substring("sector.".length(), var1x.length() - ".reclaimed".length());
+               this.writeTier(var6, "secured");
             }
-        });
-        // boot: derive tiers for every sector from the persisted substrate
-        for (RegionSectorState.Sector sec : sectors.all()) {
-            String existing = tierOf(sec.id);
-            if (existing == null) {
-                if (sectors.reclaimed(ledger, sec.id)) writeTier(sec.id, "secured");
+         });
+
+         for (RegionSectorState.Sector var4 : var1.all()) {
+            String var5 = this.tierOf(var4.id);
+            if (var5 == null && var1.reclaimed(var2, var4.id)) {
+               this.writeTier(var4.id, "secured");
             }
-        }
-    }
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ tier authority
+   public String tierOf(String var1) {
+      return this.ledger == null ? null : this.ledger.getString("sector." + var1 + ".tier", null);
+   }
 
-    /** The tier key for a sector id, or null when unset. */
-    public String tierOf(String sectorId) {
-        return ledger == null ? null : ledger.getString("sector." + sectorId + ".tier", null);
-    }
-
-    /** The effective territory tier at a world position: "secured" (reclaimed),
-     *  "frontier" (unreclaimed with live player grid power), or "wild" (no
-     *  player presence yet). Reads the ledger first, derives otherwise. */
-    public String tierAt(int x, int z) {
-        if (sectors == null || ledger == null) return "wild";
-        RegionSectorState.Sector s = sectors.sectorAt(world.gen.strata, x, z);
-        if (s == null) return "wild";
-        String t = tierOf(s.id);
-        if (t != null) return t;
-        if (sectors.reclaimed(ledger, s.id)) return "secured";
-        return "wild";
-    }
-
-    private void writeTier(String sectorId, String tier) {
-        ledger.setString("sector." + sectorId + ".tier", tier);
-    }
-
-    // ------------------------------------------------------------------ blackout grace
-
-    /** True while the 90 s flickering grace countdown runs for the sector at
-     *  this position (frontier power just lost - lurkers still suppressed). */
-    public boolean graceActiveAt(int x, int z) {
-        if (sectors == null || ledger == null) return false;
-        RegionSectorState.Sector s = sectors.sectorAt(world.gen.strata, x, z);
-        if (s == null) return false;
-        return ledger.getInt(blackoutKey(s.id), 0) > 0;
-    }
-
-    private static String blackoutKey(String sectorId) { return "sector." + sectorId + ".blackout_remaining"; }
-    public static String blackoutEventKey(String sectorId) { return "sector." + sectorId + ".event.blackout"; }
-
-    // ------------------------------------------------------------------ tick
-
-    /** Runs once per game tick: scans the live grid for player power per
-     *  sector, writes frontier/secured tier keys, and drives the 90 s
-     *  blackout-grace countdowns (persisted in the ledger). */
-    public void tick() {
-        if (sectors == null || ledger == null) return;
-        // ---- 1. per-sector live player grid power (derived view, rebuilt
-        //          every tick from the electrical knownCells)
-        powered.clear();
-        ElectricalSystem es = world.electrical;
-        for (int[] c : es.knownCells.values()) {
-            if (!es.isCellEnergized(c[0], c[1], c[2])) continue;
-            RegionSectorState.Sector s = sectors.sectorAt(world.gen.strata, c[0], c[2]);
-            if (s == null) continue;
-            powered.put(s.id, true);
-        }
-
-        // ---- 2. tier writes + the power-loss edge detector per sector
-        for (RegionSectorState.Sector s : sectors.all()) {
-            boolean hasPower = Boolean.TRUE.equals(powered.get(s.id));
-            boolean had = Boolean.TRUE.equals(hadPower.get(s.id));
-            if (sectors.reclaimed(ledger, s.id)) {
-                writeTier(s.id, "secured");                       // never decays
-                hadPower.put(s.id, false);
-                // a secured sector's grace state (if any) is void
-                if (ledger.getInt(blackoutKey(s.id), 0) > 0) {
-                    ledger.setInt(blackoutKey(s.id), 0);
-                    ledger.setBool(blackoutEventKey(s.id), false);
-                }
-                continue;
+   public String tierAt(int var1, int var2) {
+      if (this.sectors != null && this.ledger != null) {
+         RegionSectorState.Sector var3 = this.sectors.sectorAt(this.world.gen.strata, var1, var2);
+         if (var3 == null) {
+            return "wild";
+         } else {
+            String var4 = this.tierOf(var3.id);
+            if (var4 != null) {
+               return var4;
+            } else {
+               return this.sectors.reclaimed(this.ledger, var3.id) ? "secured" : "wild";
             }
-            if (hasPower) {
-                if (!"frontier".equals(tierOf(s.id))) writeTier(s.id, "frontier");
-                // power returned: the grace countdown dies (lights back on)
-                if (ledger.getInt(blackoutKey(s.id), 0) > 0) {
-                    ledger.setInt(blackoutKey(s.id), 0);
-                    ledger.setBool(blackoutEventKey(s.id), false);
-                }
-                hadPower.put(s.id, true);
-            } else if (had) {
-                // the frontier just lost its grid: 90 s of flickering grace
-                if (ledger.getInt(blackoutKey(s.id), 0) <= 0) {
-                    ledger.setInt(blackoutKey(s.id), BLACKOUT_GRACE_TICKS);
-                    ledger.setBool(blackoutEventKey(s.id), true);
-                }
-                hadPower.put(s.id, false);
+         }
+      } else {
+         return "wild";
+      }
+   }
+
+   private void writeTier(String var1, String var2) {
+      this.ledger.setString("sector." + var1 + ".tier", var2);
+   }
+
+   public boolean graceActiveAt(int var1, int var2) {
+      if (this.sectors != null && this.ledger != null) {
+         RegionSectorState.Sector var3 = this.sectors.sectorAt(this.world.gen.strata, var1, var2);
+         return var3 == null ? false : this.ledger.getInt(blackoutKey(var3.id), 0) > 0;
+      } else {
+         return false;
+      }
+   }
+
+   private static String blackoutKey(String var0) {
+      return "sector." + var0 + ".blackout_remaining";
+   }
+
+   public static String blackoutEventKey(String var0) {
+      return "sector." + var0 + ".event.blackout";
+   }
+
+   public void tick() {
+      if (this.sectors != null && this.ledger != null) {
+         this.powered.clear();
+         ElectricalSystem var1 = this.world.electrical;
+
+         for (int[] var3 : var1.knownCells.values()) {
+            if (var1.isCellEnergized(var3[0], var3[1], var3[2])) {
+               RegionSectorState.Sector var4 = this.sectors.sectorAt(this.world.gen.strata, var3[0], var3[2]);
+               if (var4 != null) {
+                  this.powered.put(var4.id, true);
+               }
             }
-        }
+         }
 
-        // ---- 3. run every active grace countdown down (persisted per tick)
-        for (RegionSectorState.Sector s : sectors.all()) {
-            int left = ledger.getInt(blackoutKey(s.id), 0);
-            if (left <= 0) continue;
-            ledger.setInt(blackoutKey(s.id), left - 1);
-            if (left - 1 == 0) ledger.setBool(blackoutEventKey(s.id), false);
-        }
-    }
+         for (RegionSectorState.Sector var8 : this.sectors.all()) {
+            boolean var10 = Boolean.TRUE.equals(this.powered.get(var8.id));
+            boolean var5 = Boolean.TRUE.equals(this.hadPower.get(var8.id));
+            if (this.sectors.reclaimed(this.ledger, var8.id)) {
+               this.writeTier(var8.id, "secured");
+               this.hadPower.put(var8.id, false);
+               if (this.ledger.getInt(blackoutKey(var8.id), 0) > 0) {
+                  this.ledger.setInt(blackoutKey(var8.id), 0);
+                  this.ledger.setBool(blackoutEventKey(var8.id), false);
+               }
+            } else if (var10) {
+               if (!"frontier".equals(this.tierOf(var8.id))) {
+                  this.writeTier(var8.id, "frontier");
+               }
 
-    /** True while any frontier sector's grace countdown is running (the HUD
-     *  flicker hook + tests). */
-    public boolean anyGraceActive() {
-        for (RegionSectorState.Sector s : sectors.all())
-            if (ledger.getInt(blackoutKey(s.id), 0) > 0) return true;
-        return false;
-    }
+               if (this.ledger.getInt(blackoutKey(var8.id), 0) > 0) {
+                  this.ledger.setInt(blackoutKey(var8.id), 0);
+                  this.ledger.setBool(blackoutEventKey(var8.id), false);
+               }
 
-    /** Telemetry for the HUD/F3 + tests. */
-    public String telemetry() {
-        int secured = 0, frontier = 0, grace = 0;
-        for (RegionSectorState.Sector s : sectors.all()) {
-            String t = tierOf(s.id);
-            if ("secured".equals(t)) secured++;
-            else if ("frontier".equals(t)) frontier++;
-            if (ledger.getInt(blackoutKey(s.id), 0) > 0) grace++;
-        }
-        return "territory " + secured + " secured / " + frontier + " frontier"
-                + (grace > 0 ? " / " + grace + " BLACKOUT GRACE" : "");
-    }
+               this.hadPower.put(var8.id, true);
+            } else if (var5) {
+               if (this.ledger.getInt(blackoutKey(var8.id), 0) <= 0) {
+                  this.ledger.setInt(blackoutKey(var8.id), 1800);
+                  this.ledger.setBool(blackoutEventKey(var8.id), true);
+               }
+
+               this.hadPower.put(var8.id, false);
+            }
+         }
+
+         for (RegionSectorState.Sector var9 : this.sectors.all()) {
+            int var11 = this.ledger.getInt(blackoutKey(var9.id), 0);
+            if (var11 > 0) {
+               this.ledger.setInt(blackoutKey(var9.id), var11 - 1);
+               if (var11 - 1 == 0) {
+                  this.ledger.setBool(blackoutEventKey(var9.id), false);
+               }
+            }
+         }
+      }
+   }
+
+   public boolean anyGraceActive() {
+      for (RegionSectorState.Sector var2 : this.sectors.all()) {
+         if (this.ledger.getInt(blackoutKey(var2.id), 0) > 0) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   public String telemetry() {
+      int var1 = 0;
+      int var2 = 0;
+      int var3 = 0;
+
+      for (RegionSectorState.Sector var5 : this.sectors.all()) {
+         String var6 = this.tierOf(var5.id);
+         if ("secured".equals(var6)) {
+            var1++;
+         } else if ("frontier".equals(var6)) {
+            var2++;
+         }
+
+         if (this.ledger.getInt(blackoutKey(var5.id), 0) > 0) {
+            var3++;
+         }
+      }
+
+      return "territory " + var1 + " secured / " + var2 + " frontier" + (var3 > 0 ? " / " + var3 + " BLACKOUT GRACE" : "");
+   }
 }

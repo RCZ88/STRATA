@@ -6,197 +6,191 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * PHASE 1.1: GPU PREFERENCE (the "game launches on the Intel Arc iGPU instead
- * of the RTX" fix).
- *
- * OpenGL binds its context to ONE adapter for the whole process lifetime - a
- * live adapter switch is impossible. The only correct levers on hybrid Windows
- * systems are:
- *
- *  1. the process-level export tables (NvOptimusEnablement /
- *     AmdPowerXpressRequestHighPerformance) read by the driver when the
- *     process STARTS - exported by the native launcher stub (packaging/) and
- *     documented on the Graphics tab;
- *  2. HKCU\Software\Microsoft\DirectX\UserGpuPreferences - the per-executable
- *     GpuPreference=2 (High Performance / discrete) | 1 (Power Saving /
- *     integrated) | 0 (System Default) key Windows honors for the NEXT launch;
- *  3. picking the discrete context up front: GLFW honors the
- *     GLFW_ANGLE_PLATFORM_TYPE hints but on Windows hybrid systems the
- *     practical route is the registry key + restart.
- *
- * This class is PURE where it matters (encoding, command generation, banner
- * decision) so HeadlessTest verifies it without a GPU; the registry write +
- * relaunch only ever run on Windows.
- */
 public final class GpuPrefs {
+   public static final String REG_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
+   private static final Path FILE = Path.of("gpu_prefs.json");
+   private static volatile Pref cached;
 
-    /** User-facing preference tiers (Settings -> Graphics). */
-    public enum Pref { SYSTEM_DEFAULT, POWER_SAVING, HIGH_PERFORMANCE }
+   public static int gpuPreference(Pref var0) {
+      return switch (var0) {
+         case SYSTEM_DEFAULT -> 0;
+         case POWER_SAVING -> 1;
+         case HIGH_PERFORMANCE -> 2;
+      };
+   }
 
-    /** GpuPreference DWORD per tier (Windows semantics). */
-    public static int gpuPreference(Pref p) {
-        return switch (p) {
-            case SYSTEM_DEFAULT -> 0;
-            case POWER_SAVING -> 1;
-            case HIGH_PERFORMANCE -> 2;
-        };
-    }
+   public static String label(Pref var0) {
+      return switch (var0) {
+         case SYSTEM_DEFAULT -> "SYSTEM DEFAULT";
+         case POWER_SAVING -> "POWER SAVING (INTEGRATED)";
+         case HIGH_PERFORMANCE -> "HIGH PERFORMANCE (DEDICATED / RTX)";
+      };
+   }
 
-    public static String label(Pref p) {
-        return switch (p) {
-            case SYSTEM_DEFAULT -> "SYSTEM DEFAULT";
-            case POWER_SAVING -> "POWER SAVING (INTEGRATED)";
-            case HIGH_PERFORMANCE -> "HIGH PERFORMANCE (DEDICATED / RTX)";
-        };
-    }
+   public static boolean looksIntegrated(String var0) {
+      if (var0 == null) {
+         return false;
+      } else {
+         String var1 = var0.toLowerCase();
+         return var1.contains("intel")
+            && (var1.contains("iris") || var1.contains("uhd") || var1.contains("arc") || var1.contains("hd graphics") || var1.contains("graphics"));
+      }
+   }
 
-    // ------------------------------------------------------------------ detection
+   public static boolean looksDiscrete(String var0) {
+      if (var0 == null) {
+         return false;
+      } else {
+         String var1 = var0.toLowerCase();
+         return var1.contains("nvidia")
+            || var1.contains("geforce")
+            || var1.contains("rtx")
+            || var1.contains("quadro")
+            || var1.contains("radeon rx")
+            || var1.contains("amd radeon")
+            || var1.contains("rx ");
+      }
+   }
 
-    /**
-     * True when the ACTIVE renderer string looks like an Intel integrated GPU.
-     * Drivers report "Intel(R) Arc/Iris/UHD Graphics" for iGPU contexts.
-     */
-    public static boolean looksIntegrated(String renderer) {
-        if (renderer == null) return false;
-        String r = renderer.toLowerCase();
-        return r.contains("intel") && (r.contains("iris") || r.contains("uhd")
-                || r.contains("arc") || r.contains("hd graphics") || r.contains("graphics"));
-    }
+   public static boolean showIntegratedBanner(String var0, Pref var1) {
+      return looksIntegrated(var0) && var1 != Pref.HIGH_PERFORMANCE;
+   }
 
-    /** True when the active renderer is a discrete NVIDIA/AMD part. */
-    public static boolean looksDiscrete(String renderer) {
-        if (renderer == null) return false;
-        String r = renderer.toLowerCase();
-        return r.contains("nvidia") || r.contains("geforce") || r.contains("rtx")
-                || r.contains("quadro") || r.contains("radeon rx") || r.contains("amd radeon")
-                || r.contains("rx ");
-    }
+   public static String bannerText(String var0) {
+      return "GPU CHECK: THE GAME IS RUNNING ON "
+         + (var0 == null ? "AN UNKNOWN" : var0.toUpperCase())
+         + " - AN INTEGRATED ADAPTER. SET PREFERRED GPU = HIGH PERFORMANCE AND PRESS SAVE + RESTART TO APPLY, OR USE THE STRATA LAUNCHER (NVIDIA/AMD EXPORT STUB).";
+   }
 
-    /**
-     * Non-blocking banner decision: show it when the game runs on what looks
-     * like an Intel iGPU (the classic hybrid-laptop mis-pick) while a discrete
-     * preference has not been applied yet.
-     */
-    public static boolean showIntegratedBanner(String renderer, Pref applied) {
-        return looksIntegrated(renderer) && applied != Pref.HIGH_PERFORMANCE;
-    }
+   public static List<String> registryCommand(String var0, Pref var1) {
+      ArrayList var2 = new ArrayList();
+      var2.add("reg");
+      var2.add("add");
+      var2.add("HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences");
+      var2.add("/v");
+      var2.add(var0 != null && !var0.isEmpty() ? var0 : "<java.exe>");
+      var2.add("/t");
+      var2.add("REG_SZ");
+      var2.add("/d");
+      var2.add("GpuPreference=" + gpuPreference(var1) + ";");
+      var2.add("/f");
+      return var2;
+   }
 
-    /**
-     * The exact banner the Graphics tab renders (plain text so the wording is
-     * testable + translatable once the font grows lowercase).
-     */
-    public static String bannerText(String renderer) {
-        return "GPU CHECK: THE GAME IS RUNNING ON " + (renderer == null ? "AN UNKNOWN" : renderer.toUpperCase())
-                + " - AN INTEGRATED ADAPTER. SET PREFERRED GPU = HIGH PERFORMANCE AND PRESS "
-                + "SAVE + RESTART TO APPLY, OR USE THE STRATA LAUNCHER (NVIDIA/AMD EXPORT STUB).";
-    }
+   public static boolean isWindows() {
+      return System.getProperty("os.name", "").toLowerCase().contains("win");
+   }
 
-    // ------------------------------------------------------------------ registry mapping (Windows)
+   /** Reads back the UserGpuPreferences registry value for the given exe (Windows only). */
+   public static String queryRegistry(String var0) {
+      if (!isWindows() || var0 == null || var0.isEmpty()) {
+         return null;
+      }
+      try {
+         List<String> var1 = List.of("reg", "query", REG_KEY, "/v", var0);
+         Process var2 = new ProcessBuilder(var1).redirectErrorStream(true).start();
+         byte[] var3 = var2.getInputStream().readAllBytes();
+         int var4 = var2.waitFor();
+         String var5 = new String(var3).trim();
+         if (var4 == 0 && var5.contains("GpuPreference=")) {
+            int var6 = var5.indexOf("GpuPreference=");
+            int var7 = Math.min(var5.length(), var5.indexOf(';', var6) > 0 ? var5.indexOf(';', var6) : var5.length());
+            return var5.substring(var6, var7) + " (set for " + var0 + ")";
+         }
+         return null;
+      } catch (Exception var8) {
+         return null;
+      }
+   }
 
-    /** Registry root the UserGpuPreferences keys live under. */
-    public static final String REG_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
+   public static String applyToRegistry(String var0, Pref var1) {
+      if (!isWindows()) {
+         return "GPU preference is a Windows feature - this machine (" + System.getProperty("os.name") + ") keeps the system default.";
+      } else {
+         List var2 = registryCommand(var0, var1);
 
-    /**
-     * The exact `reg add` command that writes this executable's preference
-     * (the value carries a trailing ';' exactly like Windows writes it).
-     * Returned as an argument list for ProcessBuilder (no shell string).
-     */
-    public static List<String> registryCommand(String exePath, Pref pref) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add("reg");
-        cmd.add("add");
-        cmd.add(REG_KEY);
-        cmd.add("/v");
-        cmd.add(exePath == null || exePath.isEmpty() ? "<java.exe>" : exePath);
-        cmd.add("/t");
-        cmd.add("REG_SZ");
-        cmd.add("/d");
-        cmd.add("GpuPreference=" + gpuPreference(pref) + ";");
-        cmd.add("/f");
-        return cmd;
-    }
-
-    /** True only on Windows (the reg.exe write is guarded by this). */
-    public static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase().contains("win");
-    }
-
-    /**
-     * Writes the preference for the CURRENT JVM executable into
-     * UserGpuPreferences. Returns a human-readable result line; never throws
-     * (a failed write must never take the game down). No-ops off-Windows
-     * with a clear message.
-     */
-    public static String applyToRegistry(String exePath, Pref pref) {
-        if (!isWindows())
-            return "GPU preference is a Windows feature - this machine (" + System.getProperty("os.name") + ") keeps the system default.";
-        List<String> cmd = registryCommand(exePath, pref);
-        try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            byte[] out = p.getInputStream().readAllBytes();
-            int rc = p.waitFor();
-            return rc == 0 ? "GPU preference saved: " + label(pref) + " for " + exePath
-                    : "reg.exe refused the write (exit " + rc + "): " + new String(out).trim();
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            return "GPU preference write failed: " + e.getMessage();
-        }
-    }
-
-    /** Path of the currently running JVM executable (null when not exposed). */
-    public static String currentJavaExe() {
-        try {
-            return ProcessHandle.current().info().command().orElse(null);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * Relaunches the game in a NEW process with the same main class + args and
-     * terminates this one. Guarded by Main's shutdown path (save -> relaunch),
-     * so nothing is lost. Returns false when the command line cannot be
-     * reconstructed (callers tell the user to restart manually).
-     */
-    public static boolean restartProcess(List<String> mainArgs) {
-        String exe = currentJavaExe();
-        if (exe == null) return false;
-        List<String> cmd = new ArrayList<>();
-        cmd.add(exe);
-        cmd.addAll(mainArgs);
-        try {
-            new ProcessBuilder(cmd).inheritIO().start();
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
-    // ------------------------------------------------------------------ persistence (settings.json sidecar)
-
-    private static final Path FILE = Path.of("gpu_prefs.json");
-    private static volatile Pref cached;
-
-    /** Loads (and caches) the persisted preference; SYSTEM_DEFAULT when absent. */
-    public static Pref load() {
-        if (cached != null) return cached;
-        Pref p = Pref.SYSTEM_DEFAULT;
-        try {
-            if (Files.exists(FILE)) {
-                String s = Files.readString(FILE).trim();
-                for (Pref v : Pref.values())
-                    if (v.name().equalsIgnoreCase(s)) p = v;
+         try {
+            Process var3 = new ProcessBuilder(var2).redirectErrorStream(true).start();
+            byte[] var4 = var3.getInputStream().readAllBytes();
+            int var5 = var3.waitFor();
+            return var5 == 0
+               ? "GPU preference saved: " + label(var1) + " for " + var0
+               : "reg.exe refused the write (exit " + var5 + "): " + new String(var4).trim();
+         } catch (InterruptedException | IOException var6) {
+            if (var6 instanceof InterruptedException) {
+               Thread.currentThread().interrupt();
             }
-        } catch (Exception ignored) { }
-        cached = p;
-        return p;
-    }
 
-    public static void save(Pref p) {
-        cached = p;
-        try { Files.writeString(FILE, p.name()); } catch (Exception ignored) { }
-    }
+            return "GPU preference write failed: " + var6.getMessage();
+         }
+      }
+   }
 
-    private GpuPrefs() { }
+   public static String currentJavaExe() {
+      try {
+         return ProcessHandle.current().info().command().orElse(null);
+      } catch (Exception var1) {
+         return null;
+      }
+   }
+
+   public static boolean restartProcess(List<String> var0) {
+      String var1 = currentJavaExe();
+      if (var1 == null) {
+         return false;
+      } else {
+         ArrayList var2 = new ArrayList();
+         var2.add(var1);
+         var2.addAll(var0);
+
+         try {
+            new ProcessBuilder(var2).inheritIO().start();
+            return true;
+         } catch (IOException var4) {
+            return false;
+         }
+      }
+   }
+
+   public static Pref load() {
+      if (cached != null) {
+         return cached;
+      } else {
+         Pref var0 = Pref.SYSTEM_DEFAULT;
+
+         try {
+            if (Files.exists(FILE)) {
+               String var1 = Files.readString(FILE).trim();
+
+               for (Pref var5 : Pref.values()) {
+                  if (var5.name().equalsIgnoreCase(var1)) {
+                     var0 = var5;
+                  }
+               }
+            }
+         } catch (Exception var6) {
+         }
+
+         cached = var0;
+         return var0;
+      }
+   }
+
+   public static void save(Pref var0) {
+      cached = var0;
+
+      try {
+         Files.writeString(FILE, var0.name());
+      } catch (Exception var2) {
+      }
+   }
+
+   private GpuPrefs() {
+   }
+
+   public static enum Pref {
+      SYSTEM_DEFAULT,
+      POWER_SAVING,
+      HIGH_PERFORMANCE;
+   }
 }

@@ -1,123 +1,165 @@
 package bf.game;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-/**
- * G5.5a: the UNIFIED ASSET MANIFEST + boot-time validator.
- *
- * assets/strata_manifest.json is the single source of truth for the ingested
- * Strata asset tracks (regional blocks, boxmodel props, structures). At boot
- * (BlockRegistry.load) the validator checks the manifest against the live
- * registries and FAILS FAST with a concise missing/duplicate report instead
- * of silently skipping assets:
- *   - every manifest block key must exist in blocks.json (no dup ids/keys);
- *   - every renderType-3 block must have a boxmodels/&lt;key&gt;.json (or the
- *     listed model stem) the DesignBridge can parse;
- *   - every "png"-painted texture stem must resolve to textures/&lt;stem&gt;.png.
- *
- * The validator never throws into the game boot: it logs the diagnostics and
- * the HeadlessTest gate fails if ANY entry is broken (the report is public).
- */
 public final class AssetManifest {
-    private AssetManifest() { }
+   public static final List<Entry> ENTRIES = new ArrayList<>();
+   public static final List<String> DIAGNOSTICS = new ArrayList<>();
+   public static boolean valid;
 
-    /** One manifest entry. */
-    public static final class Entry {
-        public String key, track, stratum, model;
-        public int id = -1;
-        public boolean renderType3;
-    }
+   private AssetManifest() {
+   }
 
-    /** Parsed entries (empty when no manifest ships). */
-    public static final List<Entry> ENTRIES = new ArrayList<>();
+   public static synchronized void loadAndValidate() {
+      ENTRIES.clear();
+      DIAGNOSTICS.clear();
 
-    /** Last validation diagnostics (empty when clean; tests assert). */
-    public static final List<String> DIAGNOSTICS = new ArrayList<>();
-
-    /** True when the last validation found zero problems. */
-    public static boolean valid;
-
-    /** Loads + validates. Called once at BlockRegistry.load. */
-    public static synchronized void loadAndValidate() {
-        ENTRIES.clear();
-        DIAGNOSTICS.clear();
-        try {
-            String json;
-            Path local = Path.of("assets/strata_manifest.json");
-            if (Files.exists(local)) json = Files.readString(local);
-            else {
-                try (InputStream in = AssetManifest.class.getResourceAsStream("/assets/strata_manifest.json")) {
-                    json = in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                }
+      try {
+         Path var1 = Path.of("assets/strata_manifest.json");
+         String var0;
+         if (Files.exists(var1)) {
+            var0 = Files.readString(var1);
+         } else {
+            try (InputStream var2 = AssetManifest.class.getResourceAsStream("/assets/strata_manifest.json")) {
+               var0 = var2 == null ? null : new String(var2.readAllBytes(), StandardCharsets.UTF_8);
             }
-            if (json == null) { DIAGNOSTICS.add("manifest: no assets/strata_manifest.json (optional)"); valid = true; return; }
-            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-            for (var el : root.getAsJsonArray("blocks")) {
-                com.google.gson.JsonObject b = el.getAsJsonObject();
-                Entry e = new Entry();
-                e.key = b.has("key") ? b.get("key").getAsString() : "";
-                e.track = b.has("track") ? b.get("track").getAsString() : "block";
-                e.stratum = b.has("stratum") ? b.get("stratum").getAsString() : "ALL";
-                e.model = b.has("model") && !b.get("model").isJsonNull() ? b.get("model").getAsString() : null;
-                e.renderType3 = b.has("renderType") && b.get("renderType").getAsInt() == 3;
-                if (b.has("id")) e.id = b.get("id").getAsInt();
-                ENTRIES.add(e);
+         }
+
+         if (var0 == null) {
+            DIAGNOSTICS.add("manifest: no assets/strata_manifest.json (optional)");
+            valid = true;
+            return;
+         }
+
+         JsonObject var10 = JsonParser.parseString(var0).getAsJsonObject();
+
+         for (JsonElement var4 : var10.getAsJsonArray("blocks")) {
+            JsonObject var5 = var4.getAsJsonObject();
+            Entry var6 = new Entry();
+            var6.key = var5.has("key") ? var5.get("key").getAsString() : "";
+            var6.track = var5.has("track") ? var5.get("track").getAsString() : "block";
+            var6.stratum = var5.has("stratum") ? var5.get("stratum").getAsString() : "ALL";
+            var6.model = var5.has("model") && !var5.get("model").isJsonNull() ? var5.get("model").getAsString() : null;
+            var6.renderType3 = var5.has("renderType") && var5.get("renderType").getAsInt() == 3;
+            if (var5.has("id")) {
+               var6.id = var5.get("id").getAsInt();
             }
-            validate();
-        } catch (Exception e) {
-            DIAGNOSTICS.add("manifest: parse failed - " + e);
-            valid = false;
-        }
-    }
 
-    private static void validate() {
-        Set<String> seenKeys = new HashSet<>();
-        Set<Integer> seenIds = new HashSet<>();
-        for (Entry e : ENTRIES) {
-            if (e.key == null || e.key.isBlank()) { DIAGNOSTICS.add("manifest: blank key entry"); continue; }
-            if (!seenKeys.add(e.key)) DIAGNOSTICS.add("manifest: DUPLICATE key " + e.key);
-            int id = BlockRegistry.get().id(e.key);
-            if (id <= 0) { DIAGNOSTICS.add("manifest: block NOT REGISTERED in blocks.json - " + e.key); continue; }
-            if (e.id > 0 && e.id != id) DIAGNOSTICS.add("manifest: ID DRIFT - " + e.key + " manifest=" + e.id + " actual=" + id);
-            if (!seenIds.add(id)) DIAGNOSTICS.add("manifest: DUPLICATE id " + id + " (" + e.key + ")");
-            if (e.id > 255) DIAGNOSTICS.add("manifest: id > 255 hard ceiling - " + e.key);
-            // renderType-3 entries need a parseable boxmodel
-            if (e.renderType3) {
-                String stem = e.model != null ? e.model : e.key;
-                if (!boxmodelExists(stem)) DIAGNOSTICS.add("manifest: renderType-3 block MISSING boxmodel - " + stem);
+            ENTRIES.add(var6);
+         }
+
+         validate();
+      } catch (Exception var9) {
+         DIAGNOSTICS.add("manifest: parse failed - " + var9);
+         valid = false;
+      }
+   }
+
+   private static void validate() {
+      HashSet var0 = new HashSet();
+      HashSet var1 = new HashSet();
+
+      for (Entry var3 : ENTRIES) {
+         if (var3.key != null && !var3.key.isBlank()) {
+            if (!var0.add(var3.key)) {
+               DIAGNOSTICS.add("manifest: DUPLICATE key " + var3.key);
             }
-            // png-painted textures must resolve
-            try {
-                var def = BlockRegistry.get().def(id);
-                if (def != null && def.top != null) {
-                    for (BlockRegistry.Tex t : new BlockRegistry.Tex[]{def.top, def.bottom, def.side}) {
-                        if (t == null || t.png == null) continue;   // png paint fills t.png
-                        if (!textureExists(t.png)) DIAGNOSTICS.add("manifest: texture NOT FOUND - textures/" + t.png + ".png (block " + e.key + ")");
-                    }
-                }
-            } catch (Exception ignored) { }
-        }
-        valid = DIAGNOSTICS.stream().noneMatch(d -> !d.startsWith("manifest: no"));
-        if (!DIAGNOSTICS.isEmpty()) System.out.println("[manifest] " + DIAGNOSTICS.size() + " diagnostic(s):\n  " + String.join("\n  ", DIAGNOSTICS));
-    }
 
-    private static boolean boxmodelExists(String stem) {
-        if (Files.exists(Path.of("boxmodels/" + stem + ".json"))) return true;
-        try (InputStream in = AssetManifest.class.getResourceAsStream("/boxmodels/" + stem + ".json")) {
-            return in != null;
-        } catch (Exception e) { return false; }
-    }
+            int var4 = BlockRegistry.get().id(var3.key);
+            if (var4 <= 0) {
+               DIAGNOSTICS.add("manifest: block NOT REGISTERED in blocks.json - " + var3.key);
+            } else {
+               if (var3.id > 0 && var3.id != var4) {
+                  DIAGNOSTICS.add("manifest: ID DRIFT - " + var3.key + " manifest=" + var3.id + " actual=" + var4);
+               }
 
-    private static boolean textureExists(String stem) {
-        if (Files.exists(Path.of("textures/" + stem + ".png"))) return true;
-        try (InputStream in = AssetManifest.class.getResourceAsStream("/textures/" + stem + ".png")) {
-            return in != null;
-        } catch (Exception e) { return false; }
-    }
+               if (!var1.add(var4)) {
+                  DIAGNOSTICS.add("manifest: DUPLICATE id " + var4 + " (" + var3.key + ")");
+               }
+
+               if (var3.id > 255) {
+                  DIAGNOSTICS.add("manifest: id > 255 hard ceiling - " + var3.key);
+               }
+
+               if (var3.renderType3) {
+                  String var5 = var3.model != null ? var3.model : var3.key;
+                  if (!boxmodelExists(var5)) {
+                     DIAGNOSTICS.add("manifest: renderType-3 block MISSING boxmodel - " + var5);
+                  }
+               }
+
+               try {
+                  BlockRegistry.Def var11 = BlockRegistry.get().def(var4);
+                  if (var11 != null && var11.top != null) {
+                     for (BlockRegistry.Tex var9 : new BlockRegistry.Tex[]{var11.top, var11.bottom, var11.side}) {
+                        if (var9 != null && var9.png != null && !textureExists(var9.png)) {
+                           DIAGNOSTICS.add("manifest: texture NOT FOUND - textures/" + var9.png + ".png (block " + var3.key + ")");
+                        }
+                     }
+                  }
+               } catch (Exception var10) {
+               }
+            }
+         } else {
+            DIAGNOSTICS.add("manifest: blank key entry");
+         }
+      }
+
+      valid = DIAGNOSTICS.stream().noneMatch(var0x -> !var0x.startsWith("manifest: no"));
+      if (!DIAGNOSTICS.isEmpty()) {
+         System.out.println("[manifest] " + DIAGNOSTICS.size() + " diagnostic(s):\n  " + String.join("\n  ", DIAGNOSTICS));
+      }
+   }
+
+   private static boolean boxmodelExists(String var0) {
+      if (Files.exists(Path.of("boxmodels/" + var0 + ".json"))) {
+         return true;
+      } else {
+         try {
+            boolean var2;
+            try (InputStream var1 = AssetManifest.class.getResourceAsStream("/boxmodels/" + var0 + ".json")) {
+               var2 = var1 != null;
+            }
+
+            return var2;
+         } catch (Exception var6) {
+            return false;
+         }
+      }
+   }
+
+   private static boolean textureExists(String var0) {
+      if (Files.exists(Path.of("textures/" + var0 + ".png"))) {
+         return true;
+      } else {
+         try {
+            boolean var2;
+            try (InputStream var1 = AssetManifest.class.getResourceAsStream("/textures/" + var0 + ".png")) {
+               var2 = var1 != null;
+            }
+
+            return var2;
+         } catch (Exception var6) {
+            return false;
+         }
+      }
+   }
+
+   public static final class Entry {
+      public String key;
+      public String track;
+      public String stratum;
+      public String model;
+      public int id = -1;
+      public boolean renderType3;
+   }
 }

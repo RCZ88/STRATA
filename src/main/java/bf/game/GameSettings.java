@@ -2,145 +2,288 @@ package bf.game;
 
 import bf.gfx.Settings;
 
-/**
- * GROUP 5 (G5.1) — the single settings choke point.
- *
- * Every settings widget click, every /gamemode command and every boot-time
- * restore funnels through {@link #setAndApply}, which does the three things
- * the playtest demanded in ONE call, in the SAME frame:
- *
- *   1. mutates the backing value (the live session objects, via {@link Live});
- *   2. persists it to settings.json (typed keys, survives restart);
- *   3. refreshes the widget's on-screen display label (the Settings panel
- *      rebuilds its rows from live state every frame, so the label follows
- *      the moment the live value flips).
- *
- * Before G5.1 FOV / exposure / sensitivity / master volume / view distance /
- * game mode / time / autosave / invert-Y / step-assist were SESSION-ONLY —
- * a restart threw every "applied" setting away. They all persist now.
- */
 public final class GameSettings {
-    private GameSettings() { }
+   private static volatile Live live = new SimpleLive();
 
-    /** The live-session mutation surface (Main wires the real objects at boot). */
-    public interface Live {
-        float fov();                 void fov(float v);
-        float exposure();            void exposure(float v);
-        float sensitivity();         void sensitivity(float v);
-        float masterGain();          void masterGain(float v);
-        int radius();                void radius(int v);
-        boolean creative();          void creative(boolean v);
-        boolean invertY();           void invertY(boolean v);
-        boolean stepAssist();        void stepAssist(boolean v);
-        int autosaveSec();           void autosaveSec(int v);
-        double timeOfDay();          void timeOfDay(double v);
-    }
+   private GameSettings() {
+   }
 
-    /** Default live target: a plain POJO (used by headless tests and as a boot fallback). */
-    public static final class SimpleLive implements Live {
-        public float fov = 70, exposure = 1.0f, sensitivity = 1.0f, masterGain = 1.0f;
-        public int radius = 8, autosaveSec = 60;
-        public boolean creative, invertY, stepAssist = true;
-        public double timeOfDay;
-        @Override public float fov() { return fov; }                 @Override public void fov(float v) { fov = v; }
-        @Override public float exposure() { return exposure; }        @Override public void exposure(float v) { exposure = v; }
-        @Override public float sensitivity() { return sensitivity; }  @Override public void sensitivity(float v) { sensitivity = v; }
-        @Override public float masterGain() { return masterGain; }   @Override public void masterGain(float v) { masterGain = v; }
-        @Override public int radius() { return radius; }              @Override public void radius(int v) { radius = v; }
-        @Override public boolean creative() { return creative; }     @Override public void creative(boolean v) { creative = v; }
-        @Override public boolean invertY() { return invertY; }        @Override public void invertY(boolean v) { invertY = v; }
-        @Override public boolean stepAssist() { return stepAssist; } @Override public void stepAssist(boolean v) { stepAssist = v; }
-        @Override public int autosaveSec() { return autosaveSec; }   @Override public void autosaveSec(int v) { autosaveSec = v; }
-        @Override public double timeOfDay() { return timeOfDay; }    @Override public void timeOfDay(double v) { timeOfDay = v; }
-    }
+   public static void bind(Live var0) {
+      live = (Live)(var0 == null ? new SimpleLive() : var0);
+   }
 
-    private static volatile Live live = new SimpleLive();
+   public static Live live() {
+      return live;
+   }
 
-    /** Main binds the real object graph once at boot (before the first frame). */
-    public static void bind(Live l) { live = l == null ? new SimpleLive() : l; }
+   public static boolean setAndApply(String var0, Object var1) {
+      switch (var0) {
+         case "fov":
+            float var14 = clampf(toDouble(var1), 55.0F, 110.0F);
+            live.fov(var14);
+            Settings.get().setNum("fov", (double)var14);
+            break;
+         case "exposure":
+            float var13 = (float)Math.round(clampf(toDouble(var1), 0.3F, 3.0F) * 100.0F) / 100.0F;
+            live.exposure(var13);
+            Settings.get().setNum("exposure", (double)var13);
+            break;
+         case "sens":
+            float var12 = (float)Math.round(clampf(toDouble(var1), 0.25F, 3.0F) * 100.0F) / 100.0F;
+            live.sensitivity(var12);
+            Settings.get().setNum("sens", (double)var12);
+            break;
+         case "masterGain":
+            float var11 = clampf(toDouble(var1), 0.0F, 1.0F);
+            live.masterGain(var11);
+            Settings.get().setNum("masterGain", (double)var11);
+            break;
+         case "radius":
+            int var10 = Math.round(clampf(toDouble(var1), 2.0F, 16.0F));
+            live.radius(var10);
+            Settings.get().setNum("radius", (double)var10);
+            break;
+         case "gamemode":
+            boolean var9 = toBoolean(var1);
+            live.creative(var9);
+            Settings.get().setBool("gamemode", var9);
+            break;
+         case "invertY":
+            boolean var8 = toBoolean(var1);
+            live.invertY(var8);
+            Settings.get().setBool("invertY", var8);
+            break;
+         case "stepAssist":
+            boolean var7 = toBoolean(var1);
+            live.stepAssist(var7);
+            Settings.get().setBool("stepAssist", var7);
+            break;
+         case "autosave":
+            int var6 = (int)Math.round(toDouble(var1));
+            live.autosaveSec(var6);
+            Settings.get().setNum("autosave", (double)var6);
+            break;
+         case "timeOfDay":
+            double var4 = clampd(toDouble(var1), 0.0, 1.0);
+            live.timeOfDay(var4);
+            Settings.get().setNum("timeOfDay", var4);
+            break;
+         default:
+            return false;
+      }
 
-    public static Live live() { return live; }
+      return true;
+   }
 
-    // -------------------------------------------------------------- the choke point
+   public static void loadAndApply() {
+      Settings var0 = Settings.get();
+      if (var0.hasNum("fov")) {
+         setAndApply("fov", var0.num("fov", 70.0));
+      }
 
-    /**
-     * Applies + persists one typed setting. Returns true when the key is known.
-     * Values are clamped to the same ranges the UI sliders enforce.
-     */
-    public static boolean setAndApply(String key, Object value) {
-        switch (key) {
-            case "fov" -> {
-                float v = clampf(toDouble(value), 55, 110);
-                live.fov(v); Settings.get().setNum("fov", v);
-            }
-            case "exposure" -> {
-                float v = (float) Math.round(clampf(toDouble(value), 0.30f, 3.00f) * 100) / 100f;
-                live.exposure(v); Settings.get().setNum("exposure", v);
-            }
-            case "sens" -> {
-                float v = (float) Math.round(clampf(toDouble(value), 0.25f, 3.00f) * 100) / 100f;
-                live.sensitivity(v); Settings.get().setNum("sens", v);
-            }
-            case "masterGain" -> {
-                float v = clampf(toDouble(value), 0, 1);
-                live.masterGain(v); Settings.get().setNum("masterGain", v);
-            }
-            case "radius" -> {
-                int v = (int) Math.round(clampf(toDouble(value), 2, 16));
-                live.radius(v); Settings.get().setNum("radius", v);
-            }
-            case "gamemode" -> {
-                boolean v = toBoolean(value);
-                live.creative(v); Settings.get().setBool("gamemode", v);
-            }
-            case "invertY" -> {
-                boolean v = toBoolean(value);
-                live.invertY(v); Settings.get().setBool("invertY", v);
-            }
-            case "stepAssist" -> {
-                boolean v = toBoolean(value);
-                live.stepAssist(v); Settings.get().setBool("stepAssist", v);
-            }
-            case "autosave" -> {
-                int v = (int) Math.round(toDouble(value));
-                live.autosaveSec(v); Settings.get().setNum("autosave", v);
-            }
-            case "timeOfDay" -> {
-                double v = clampd(toDouble(value), 0, 1);
-                live.timeOfDay(v); Settings.get().setNum("timeOfDay", v);
-            }
-            default -> { return false; }
-        }
-        return true;
-    }
+      if (var0.hasNum("exposure")) {
+         setAndApply("exposure", var0.num("exposure", 1.0));
+      }
 
-    /** Boot restore: pushes every persisted value through the live surface. */
-    public static void loadAndApply() {
-        Settings s = Settings.get();
-        if (s.hasNum("fov")) setAndApply("fov", s.num("fov", 70));
-        if (s.hasNum("exposure")) setAndApply("exposure", s.num("exposure", 1));
-        if (s.hasNum("sens")) setAndApply("sens", s.num("sens", 1));
-        if (s.hasNum("masterGain")) setAndApply("masterGain", s.num("masterGain", 1));
-        // radius/gamemode/autosave restore WITHOUT forcing them over a loaded
-        // save (a save's world radius + mode win); timeOfDay restores only if no save.
-        if (s.hasBool("invertY")) setAndApply("invertY", s.bool("invertY") ? Boolean.TRUE : Boolean.FALSE);
-        if (s.hasBool("stepAssist")) setAndApply("stepAssist", s.bool("stepAssist") ? Boolean.TRUE : Boolean.FALSE);
-    }
+      if (var0.hasNum("sens")) {
+         setAndApply("sens", var0.num("sens", 1.0));
+      }
 
-    // ------------------------------------------------------------------ helpers
+      if (var0.hasNum("masterGain")) {
+         setAndApply("masterGain", var0.num("masterGain", 1.0));
+      }
 
-    private static double toDouble(Object v) {
-        if (v instanceof Number n) return n.doubleValue();
-        if (v instanceof Boolean b) return b ? 1 : 0;
-        try { return Double.parseDouble(String.valueOf(v)); } catch (Exception e) { return 0; }
-    }
+      if (var0.hasBool("invertY")) {
+         setAndApply("invertY", var0.bool("invertY") ? Boolean.TRUE : Boolean.FALSE);
+      }
 
-    private static boolean toBoolean(Object v) {
-        if (v instanceof Boolean b) return b;
-        if (v instanceof Number n) return n.doubleValue() != 0;
-        return Boolean.parseBoolean(String.valueOf(v));
-    }
+      if (var0.hasBool("stepAssist")) {
+         setAndApply("stepAssist", var0.bool("stepAssist") ? Boolean.TRUE : Boolean.FALSE);
+      }
+   }
 
-    private static float clampf(double v, float lo, float hi) { return Math.max(lo, Math.min(hi, (float) v)); }
-    private static double clampd(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }
+   private static double toDouble(Object var0) {
+      if (var0 instanceof Number var3) {
+         return var3.doubleValue();
+      } else if (var0 instanceof Boolean var1) {
+         return var1 ? 1.0 : 0.0;
+      } else {
+         try {
+            return Double.parseDouble(String.valueOf(var0));
+         } catch (Exception var2) {
+            return 0.0;
+         }
+      }
+   }
+
+   private static boolean toBoolean(Object var0) {
+      if (var0 instanceof Boolean var2) {
+         return var2;
+      } else {
+         return var0 instanceof Number var1 ? var1.doubleValue() != 0.0 : Boolean.parseBoolean(String.valueOf(var0));
+      }
+   }
+
+   private static float clampf(double var0, float var2, float var3) {
+      return Math.max(var2, Math.min(var3, (float)var0));
+   }
+
+   private static double clampd(double var0, double var2, double var4) {
+      return Math.max(var2, Math.min(var4, var0));
+   }
+
+   public interface Live {
+      float fov();
+
+      void fov(float var1);
+
+      float exposure();
+
+      void exposure(float var1);
+
+      float sensitivity();
+
+      void sensitivity(float var1);
+
+      float masterGain();
+
+      void masterGain(float var1);
+
+      int radius();
+
+      void radius(int var1);
+
+      boolean creative();
+
+      void creative(boolean var1);
+
+      boolean invertY();
+
+      void invertY(boolean var1);
+
+      boolean stepAssist();
+
+      void stepAssist(boolean var1);
+
+      int autosaveSec();
+
+      void autosaveSec(int var1);
+
+      double timeOfDay();
+
+      void timeOfDay(double var1);
+   }
+
+   public static final class SimpleLive implements Live {
+      public float fov = 70.0F;
+      public float exposure = 1.0F;
+      public float sensitivity = 1.0F;
+      public float masterGain = 1.0F;
+      public int radius = 8;
+      public int autosaveSec = 60;
+      public boolean creative;
+      public boolean invertY;
+      public boolean stepAssist = true;
+      public double timeOfDay;
+
+      @Override
+      public float fov() {
+         return this.fov;
+      }
+
+      @Override
+      public void fov(float var1) {
+         this.fov = var1;
+      }
+
+      @Override
+      public float exposure() {
+         return this.exposure;
+      }
+
+      @Override
+      public void exposure(float var1) {
+         this.exposure = var1;
+      }
+
+      @Override
+      public float sensitivity() {
+         return this.sensitivity;
+      }
+
+      @Override
+      public void sensitivity(float var1) {
+         this.sensitivity = var1;
+      }
+
+      @Override
+      public float masterGain() {
+         return this.masterGain;
+      }
+
+      @Override
+      public void masterGain(float var1) {
+         this.masterGain = var1;
+      }
+
+      @Override
+      public int radius() {
+         return this.radius;
+      }
+
+      @Override
+      public void radius(int var1) {
+         this.radius = var1;
+      }
+
+      @Override
+      public boolean creative() {
+         return this.creative;
+      }
+
+      @Override
+      public void creative(boolean var1) {
+         this.creative = var1;
+      }
+
+      @Override
+      public boolean invertY() {
+         return this.invertY;
+      }
+
+      @Override
+      public void invertY(boolean var1) {
+         this.invertY = var1;
+      }
+
+      @Override
+      public boolean stepAssist() {
+         return this.stepAssist;
+      }
+
+      @Override
+      public void stepAssist(boolean var1) {
+         this.stepAssist = var1;
+      }
+
+      @Override
+      public int autosaveSec() {
+         return this.autosaveSec;
+      }
+
+      @Override
+      public void autosaveSec(int var1) {
+         this.autosaveSec = var1;
+      }
+
+      @Override
+      public double timeOfDay() {
+         return this.timeOfDay;
+      }
+
+      @Override
+      public void timeOfDay(double var1) {
+         this.timeOfDay = var1;
+      }
+   }
 }

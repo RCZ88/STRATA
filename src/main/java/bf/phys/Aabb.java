@@ -1,30 +1,47 @@
 package bf.phys;
 
-/** Axis-aligned box in world space. */
 public final class Aabb {
-    public final double x1, y1, z1, x2, y2, z2;
+   public final double x1;
+   public final double y1;
+   public final double z1;
+   public final double x2;
+   public final double y2;
+   public final double z2;
 
-    public Aabb(double x1, double y1, double z1, double x2, double y2, double z2) {
-        this.x1 = Math.min(x1, x2); this.y1 = Math.min(y1, y2);
-        this.z1 = Math.min(z1, z2); this.x2 = Math.max(x1, x2);
-        this.y2 = Math.max(y1, y2); this.z2 = Math.max(z1, z2);
-    }
+   public Aabb(double var1, double var3, double var5, double var7, double var9, double var11) {
+      this.x1 = Math.min(var1, var7);
+      this.y1 = Math.min(var3, var9);
+      this.z1 = Math.min(var5, var11);
+      this.x2 = Math.max(var1, var7);
+      this.y2 = Math.max(var3, var9);
+      this.z2 = Math.max(var5, var11);
+   }
 
-    public static Aabb block(int x, int y, int z) { return new Aabb(x, y, z, x + 1, y + 1, z + 1); }
+   public static Aabb block(int var0, int var1, int var2) {
+      return new Aabb((double)var0, (double)var1, (double)var2, (double)(var0 + 1), (double)(var1 + 1), (double)(var2 + 1));
+   }
 
-    public Aabb offset(double dx, double dy, double dz) {
-        return new Aabb(x1 + dx, y1 + dy, z1 + dz, x2 + dx, y2 + dy, z2 + dz);
-    }
+   public Aabb offset(double var1, double var3, double var5) {
+      return new Aabb(this.x1 + var1, this.y1 + var3, this.z1 + var5, this.x2 + var1, this.y2 + var3, this.z2 + var5);
+   }
 
-    public Aabb grow(double gx, double gy, double gz) {
-        return new Aabb(x1 - gx, y1 - gy, z1 - gz, x2 + gx, y2 + gy, z2 + gz);
-    }
+   public Aabb grow(double var1, double var3, double var5) {
+      return new Aabb(this.x1 - var1, this.y1 - var3, this.z1 - var5, this.x2 + var1, this.y2 + var3, this.z2 + var5);
+   }
 
-    public boolean intersects(Aabb o) {
-        return x1 < o.x2 && x2 > o.x1 && y1 < o.y2 && y2 > o.y1 && z1 < o.z2 && z2 > o.z1;
-    }
+   public boolean intersects(Aabb var1) {
+      return this.x1 < var1.x2 && this.x2 > var1.x1 && this.y1 < var1.y2 && this.y2 > var1.y1 && this.z1 < var1.z2 && this.z2 > var1.z1;
+   }
 
-    public double centerX() { return (x1 + x2) * 0.5; }
-    public double centerY() { return (y1 + y2) * 0.5; }
-    public double centerZ() { return (z1 + z2) * 0.5; }
+   public double centerX() {
+      return (this.x1 + this.x2) * 0.5;
+   }
+
+   public double centerY() {
+      return (this.y1 + this.y2) * 0.5;
+   }
+
+   public double centerZ() {
+      return (this.z1 + this.z2) * 0.5;
+   }
 }

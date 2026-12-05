@@ -1,1052 +1,1660 @@
 package bf.ui;
 
+import bf.audio.AudioBus;
+import bf.game.GameSettings;
+import bf.game.Keybinds;
+import bf.gfx.GpuPrefs;
 import bf.gfx.Hud;
 import bf.gfx.Renderer;
+import bf.gfx.Settings;
 import bf.gfx.SettingsLayout;
+import bf.gfx.Ui2D;
 import bf.ui.layout.FlexLayout;
 import bf.ui.layout.FlexNode;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Random;
+import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
+import org.lwjgl.opengl.GL45C;
 
-/**
- * STRATA PHASE 2: the LAYOUT-DRIVEN menu stack.
- *
- * Every screen except the (already contract-tested) tabbed settings panel is
- * a {@link FlexNode} tree laid out by {@link FlexLayout} (the CSS-Flexbox
- * engine; the lwjgl-yoga backend computes it when natives are present):
- *
- *  - MAIN / CONTROLS / GUIDE / REBIND: NO hardcoded pixel positions - rows
- *    and columns with gap/padding/grow; every TEXT node WORD-WRAPS into its
- *    measured width (nothing can overflow horizontally anymore);
- *  - GUIDE + REBIND + the console history scroll inside GL-scissor-clipped
- *    viewports (clips exactly what draws outside the container);
- *  - ONE GEOMETRY, TWO CONSUMERS: the same laid-out tree feeds the renderer
- *    (drawNode walks it) and the click handler (hitTest) - the DPI-aware
- *    coordinate space and the scroll offset are identical by construction,
- *    so a widget drawn at X always clicks at X.
- *
- * The tabbed settings panel keeps its SettingsLayout contract (the
- * HeadlessTest layout gates at 1280x720 / 1600x900 / 1920x1080) - PART 3
- * delivered it and it is the reference implementation for the same
- * invariants.
- */
 public final class Menu {
-    public boolean open;
-    public enum Page { MAIN, SETTINGS, CONTROLS, GUIDE, REBIND, GRAPHICS }
-    private Page page = Page.MAIN;
-    private final Hud hud;
-    private final Renderer renderer;
-    private final Host host;
-    private double mx, my;
-    private int w, h;
-    private String seedInput = "";
-    private boolean seedFocus = false;
-    private final Runnable onClose;
+   public boolean open;
+   private Page page = Page.MAIN;
+   private final Hud hud;
+   private final Renderer renderer;
+   private final Host host;
+   private double mx;
+   private double my;
+   private int w;
+   private int h;
+   private String seedInput = "";
+   private boolean seedFocus = false;
+   private final Runnable onClose;
+   public int codexScroll = 0;
+   public int rebindScroll = 0;
+   public int guideTopic = 0;
+   public int settingsTab = 0;
+   public int settingsScroll = 0;
+   private boolean thumbDrag = false;
+   private boolean sliderDrag = false;
+   private int sliderDragIdx = -1;
+   private SettingsLayout lastLayout;
+   private List<SettingsLayout.RowLayout> lastRowLayouts;
+   private List<Entry> lastEntries;
+   private float lastSc = 1.0F;
+   private float lastMaxScroll = 0.0F;
+   private FlexNode tree;
+   private static final String[] GUIDE_TOPICS = new String[]{
+      "GETTING STARTED",
+      "CONTROLS",
+      "CURRENT REGION + STRATA",
+      "STRATA GUIDE",
+      "ENEMIES + BOSSES",
+      "MACHINES + POWER",
+      "NON-CUBE SHAPES",
+      "LIGHT + DARK",
+      "TEMPLATES",
+      "COMMANDS"
+   };
+   public static String[][] liveRegionBody = null;
+   private static final String[] TABS = new String[]{"GRAPHICS", "AUDIO", "CONTROLS", "WORLD"};
+   private static final String[] ASPECTS = new String[]{"MONITOR", "16:9", "16:10", "21:9", "4:3"};
+   private static final int[][] RES_W = new int[][]{{-1}, {1280, 1600, 1920, 2560}, {1280, 1680, 1920}, {2560, 3440}, {1280, 1600}};
+   private static final int[][] RES_H = new int[][]{{-1}, {720, 900, 1080, 1440}, {800, 1050, 1200}, {1080, 1440}, {960, 1200}};
+   private int timeIdx = 1;
+   public String rebindAction = null;
 
-    /** Phase 9: scrolling support for the Codex + rebind list. */
-    public int codexScroll = 0;
-    public int rebindScroll = 0;
-    /** PHASE 2: guide topic index (left tree -> right reading pane). */
-    public int guideTopic = 0;
+   public boolean settingsPanelOpen() {
+      return this.open && (this.page == Page.SETTINGS || this.page == Page.GRAPHICS);
+   }
 
-    // ------------------------------------------------------------------ PART 3: settings panel state
-    /** 0 GRAPHICS / 1 AUDIO / 2 CONTROLS / 3 WORLD. */
-    public int settingsTab = 0;
-    /** Viewport scroll offset (px, content space). */
-    public int settingsScroll = 0;
-    private boolean thumbDrag = false, sliderDrag = false;
-    private int sliderDragIdx = -1;
-    /** Geometry as last RENDERED - the click handler hit-tests the same rects. */
-    private SettingsLayout lastLayout;
-    private List<SettingsLayout.RowLayout> lastRowLayouts;
-    private List<Entry> lastEntries;
-    private float lastSc = 1;
-    private float lastMaxScroll = 0;
+   public Menu(Hud var1, Renderer var2, Host var3, Runnable var4) {
+      this.hud = var1;
+      this.renderer = var2;
+      this.host = var3;
+      this.onClose = var4;
+   }
 
-    /** True while the tabbed settings panel is the active menu page. */
-    public boolean settingsPanelOpen() {
-        return open && (page == Page.SETTINGS || page == Page.GRAPHICS);
-    }
+   public void toggle() {
+      this.open = !this.open;
+      this.page = Page.MAIN;
+      this.seedFocus = false;
+      if (!this.open) {
+         this.onClose.run();
+      }
+   }
 
-    /** PHASE 2: the flex tree as last laid out (draw + hit share it). */
-    private FlexNode tree;
+   public void close() {
+      this.open = false;
+      this.seedFocus = false;
+      this.onClose.run();
+   }
 
-    // ------------------------------------------------------------------ Host (orchestration)
+   public Page page() {
+      return this.page;
+   }
 
-    public interface Host {
-        int radius();
-        void setRadius(int r);
-        void setTime(double t);
-        void regenerate(long s);
-        void quit();
-        boolean creativeMode();
-        void setGameMode(boolean creative);
-        void setVsync(boolean on);
-        boolean invertY();
-        void setInvertY(boolean v);
-        boolean stepAssist();
-        void setStepAssist(boolean v);
-        int autosaveSec();
-        void setAutosaveSec(int sec);
-        bf.audio.AudioBus audioBus();
-        void toastMsg(String msg);
-        /** PHASE 1.1: persist the GPU preference (UserGpuPreferences on Windows). */
-        void setGpuPref(bf.gfx.GpuPrefs.Pref pref);
-        /** PHASE 1.1: save + relaunch to apply the GPU preference. */
-        boolean gpuRestart();
-    }
+   public void gotoPage(Page var1) {
+      this.page = var1;
+   }
 
-    public Menu(Hud hud, Renderer renderer, Host host, Runnable onClose) {
-        this.hud = hud;
-        this.renderer = renderer;
-        this.host = host;
-        this.onClose = onClose;
-    }
+   public void mouseMove(double var1, double var3, int var5, int var6) {
+      this.mouseMove(var1, var3, var5, var6, false);
+   }
 
-    public void toggle() { open = !open; page = Page.MAIN; seedFocus = false; if (!open) onClose.run(); }
-    public void close() { open = false; seedFocus = false; onClose.run(); }
+   public void mouseMove(double var1, double var3, int var5, int var6, boolean var7) {
+      this.mx = var1;
+      this.my = var3;
+      this.w = var5;
+      this.h = var6;
+      if (!var7) {
+         this.thumbDrag = false;
+         this.sliderDrag = false;
+         this.sliderDragIdx = -1;
+      } else {
+         if (this.thumbDrag && this.lastLayout != null) {
+            this.dragThumbTo(this.my);
+         }
 
-    /** PHASE 2 test/diagnostic accessors (the click-driven pages also change
-     *  through the real click() path - see menuFlexHitTestChecks). */
-    public Page page() { return page; }
-    public void gotoPage(Page p) { page = p; }
+         if (this.sliderDrag && this.lastEntries != null && this.sliderDragIdx >= 0 && this.sliderDragIdx < this.lastEntries.size()) {
+            this.slideTo(this.sliderDragIdx, (float)this.mx);
+         }
+      }
+   }
 
-    public void mouseMove(double x, double y, int w, int h) { mouseMove(x, y, w, h, false); }
-
-    /** PART 3: cursor move with the mouse-button state, for thumb + slider drags. */
-    public void mouseMove(double x, double y, int w, int h, boolean leftDown) {
-        mx = x; my = y; this.w = w; this.h = h;
-        if (!leftDown) { thumbDrag = false; sliderDrag = false; sliderDragIdx = -1; return; }
-        if (thumbDrag && lastLayout != null) dragThumbTo(my);
-        if (sliderDrag && lastEntries != null && sliderDragIdx >= 0 && sliderDragIdx < lastEntries.size())
-            slideTo(sliderDragIdx, (float) mx);
-    }
-    public void type(int cp) {
-        if (!seedFocus) return;
-        if (cp == 8) { if (!seedInput.isEmpty()) seedInput = seedInput.substring(0, seedInput.length() - 1); }
-        else if ((cp >= '0' && cp <= '9') || cp == '-' || (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z')) {
-            if (seedInput.length() < 18) seedInput += (char) cp;
-        }
-    }
-
-    private boolean in(float x, float y, float bw, float bh) { return mx >= x && mx <= x + bw && my >= y && my <= y + bh; }
-
-    public void click(double x, double y, int w, int h) {
-        this.w = w; this.h = h;
-        mx = x; my = y;
-        if (page == Page.MAIN) {
-            // PHASE 2: the flex tree's own geometry decides (no hardcoded rects)
-            FlexNode hit = hitTestFlex((float) x, (float) y);
-            if (hit == null) return;
-            switch (hit.id) {
-                case "main.resume" -> close();
-                case "main.settings" -> { page = Page.SETTINGS; settingsTab = 0; settingsScroll = 0; }
-                case "main.graphics" -> { page = Page.SETTINGS; settingsTab = 0; settingsScroll = 0; }
-                case "main.controls" -> page = Page.CONTROLS;
-                case "main.guide" -> { page = Page.GUIDE; codexScroll = 0; }
-                case "main.quit" -> host.quit();
+   public void type(int var1) {
+      if (this.seedFocus) {
+         if (var1 == 8) {
+            if (!this.seedInput.isEmpty()) {
+               this.seedInput = this.seedInput.substring(0, this.seedInput.length() - 1);
             }
-        } else if (page == Page.CONTROLS) {
-            FlexNode hit = hitTestFlex((float) x, (float) y);
-            if (hit == null) return;
-            if ("controls.rebind".equals(hit.id)) page = Page.REBIND;
-            else if ("controls.back".equals(hit.id)) page = Page.MAIN;
-        } else if (page == Page.GUIDE) {
-            FlexNode hit = hitTestFlex((float) x, (float) y);
-            if (hit == null) return;
-            if (hit.id.startsWith("guide.topic.")) {
-                guideTopic = Integer.parseInt(hit.id.substring("guide.topic.".length()));
-                codexScroll = 0;
-            } else if ("guide.back".equals(hit.id)) page = Page.MAIN;
-        } else if (page == Page.REBIND) {
-            FlexNode hit = hitTestFlex((float) x, (float) y);
-            if (hit == null) return;
-            // the row, its label and its key badge all arm the same action
-            String action = null;
-            if (hit.id.startsWith("rebind.row.")) action = hit.id.substring("rebind.row.".length());
-            else if (hit.id.startsWith("rebind.key.")) action = hit.id.substring("rebind.key.".length());
-            else if (hit.id.startsWith("rebind.label.")) action = hit.id.substring("rebind.label.".length());
-            if (action != null) {
-                rebindAction = action;
-            } else if ("rebind.reset".equals(hit.id)) {
-                bf.game.Keybinds.resetDefaults();
-                host.toastMsg("CONTROLS RESET TO DEFAULTS");
-            } else if ("rebind.back".equals(hit.id)) {
-                page = Page.CONTROLS;
-            }
-        } else if (page == Page.GRAPHICS) {
-            page = Page.SETTINGS; settingsTab = 0; settingsScroll = 0;   // PART 3: merged into the panel
-        } else {
-            clickSettingsPanel();
-        }
-    }
+         } else if ((var1 >= 48 && var1 <= 57 || var1 == 45 || var1 >= 97 && var1 <= 122 || var1 >= 65 && var1 <= 90) && this.seedInput.length() < 18) {
+            this.seedInput = this.seedInput + (char)var1;
+         }
+      }
+   }
 
-    /**
-     * PHASE 2 hit-test against the LAST RENDERED tree, applying each
-     * scrollable viewport's offset exactly like the renderer - the drawn rect
-     * and the clickable rect are the same rect by construction.
-     */
-    private FlexNode hitTestFlex(float x, float y) {
-        if (tree == null) return null;
-        return hitScrolled(tree, x, y);
-    }
+   private boolean in(float var1, float var2, float var3, float var4) {
+      return this.mx >= (double)var1 && this.mx <= (double)(var1 + var3) && this.my >= (double)var2 && this.my <= (double)(var2 + var4);
+   }
 
-    private FlexNode hitScrolled(FlexNode n, float x, float y) {
-        if (n.scrollable) {
-            float oy = scrollOffset(n);
-            FlexNode best = null;
-            for (int i = n.children.size() - 1; i >= 0; i--) {
-                FlexNode c = n.children.get(i);
-                c.y += oy;
-                FlexNode hit = hitScrolled(c, x, y);
-                c.y -= oy;
-                if (hit != null) best = hit;
-            }
-            if (best == null && !n.id.isEmpty() && n.hits(x, y)) best = n;
-            return best;
-        }
-        return n.hitTest(x, y);
-    }
-
-    // ------------------------------------------------------------------ PHASE 2: the flex tree per page
-
-    /** PHASE 2 headless-test hook: builds + lays out a page's tree WITHOUT GL
-     *  (no hud/renderer access) so the exact click() path the game drives is
-     *  testable headlessly. */
-    public FlexNode layoutPage(Page p, int w, int h) {
-        this.w = w; this.h = h;
-        tree = buildTree(w, h, p);
-        FlexLayout.layoutPure(tree, w, h);
-        return tree;
-    }
-
-    /** Guide topics (left tree) - content lives in {@link #guideBody(int)}. */
-    private static final String[] GUIDE_TOPICS = {
-            "GETTING STARTED", "CONTROLS", "CURRENT REGION + STRATA", "STRATA GUIDE", "ENEMIES + BOSSES",
-            "MACHINES + POWER", "NON-CUBE SHAPES", "LIGHT + DARK", "TEMPLATES", "COMMANDS"
-    };
-
-    // ---- G4.4: the LIVE REGION topic (Main feeds it every frame) ----
-    /** {style, text} rows describing the player's CURRENT stratum/region:
-     *  stratum badge, landform character, hazards, landmarks nearby. Set by
-     *  Main; empty (or null) renders the fallback explainer. */
-    public static String[][] liveRegionBody = null;
-
-    private float uiScale() { return Math.max(1.2f, h / 620f); }
-
-    /** Builds this page's FlexNode tree (pure - no GL; tests drive it too). */
-    FlexNode buildTree(int width, int height, Page p) {
-        this.w = width; this.h = height;
-        if (p == Page.MAIN) return buildMain();
-        if (p == Page.CONTROLS) return buildControls();
-        if (p == Page.GUIDE) return buildGuide();
-        if (p == Page.REBIND) return buildRebind();
-        return FlexNode.column("settings");
-    }
-
-    private FlexNode buildMain() {
-        FlexNode root = FlexNode.column("main").pad(24).center();
-        FlexNode mast = FlexNode.column("main.mast").cross(460).center().gap(4);
-        FlexNode title = FlexNode.text("main.title", "STRATA", uiScale() * 1.95f);
-        title.style = "title";
-        mast.add(title);
-        FlexNode sub = FlexNode.text("main.subtitle", "ENGINE DEV - PHASE UI", uiScale() * 0.9f);
-        sub.style = "hint";
-        mast.add(sub);
-        root.add(mast);
-        root.add(FlexNode.spacer("main.spacer", 26));
-        String[] items = {"RESUME", "SETTINGS", "CONTROLS", "GUIDE / CODEX", "QUIT"};
-        String[] ids = {"main.resume", "main.settings", "main.controls", "main.guide", "main.quit"};
-        for (int i = 0; i < items.length; i++)
-            root.add(buttonNode(ids[i], items[i], uiScale()));
-        root.add(FlexNode.spacer("main.spacer2", 14));
-        FlexNode foot = FlexNode.text("main.foot", "SETTINGS HOLDS THE GRAPHICS/AUDIO/CONTROLS/WORLD TABS", uiScale() * 0.62f);
-        foot.style = "hint";
-        root.add(foot);
-        return root;
-    }
-
-    private FlexNode buttonNode(String id, String label, float sc) {
-        FlexNode b = FlexNode.text(id, label, sc).cross(240).pad(0, 8);
-        b.style = "button";
-        b.justify = FlexNode.Justify.CENTER;
-        return b;
-    }
-
-    /** A button inside a ROW container: fixed main-axis (width) size instead
-     *  of the cross size a column parent would read. */
-    private FlexNode rowButtonNode(String id, String label, float sc, float width) {
-        FlexNode b = FlexNode.text(id, label, sc).basis(width).pad(0, 8);
-        b.style = "button";
-        b.justify = FlexNode.Justify.CENTER;
-        return b;
-    }
-
-    private FlexNode buildControls() {
-        FlexNode root = FlexNode.column("controls").pad(24).gap(10);
-        FlexNode t = FlexNode.text("controls.title", "CONTROLS", uiScale() * 1.3f);
-        t.style = "title";
-        root.add(t);
-        // two-column cheat sheet: labels column + key column (aligned rows),
-        // everything word-wrapped so narrow windows can never collide.
-        FlexNode sheet = FlexNode.column("controls.sheet").gap(6).setGrow(1);
-        sheet.style = "panel";
-        sheet.scrollable = true;
-        for (String[] row : controlsSheet()) {
-            FlexNode r = FlexNode.row("controls.row." + row[0]).gap(10);
-            FlexNode label = FlexNode.text("controls.label." + row[0], row[0], uiScale()).setGrow(1);
-            FlexNode key = FlexNode.text("controls.key." + row[0], row[1], uiScale() * 0.85f).basis(150);
-            key.style = "key";
-            r.add(label);
-            r.add(key);
-            sheet.add(r);
-        }
-        root.add(sheet);
-        root.add(buttonNode("controls.rebind", "REBIND KEYS", uiScale()));
-        root.add(buttonNode("controls.back", "BACK", uiScale()));
-        return root;
-    }
-
-    private String[][] controlsSheet() {
-        bf.game.Keybinds.InputAction[] keys = {
-                bf.game.Keybinds.InputAction.FORWARD, bf.game.Keybinds.InputAction.BACK,
-                bf.game.Keybinds.InputAction.LEFT, bf.game.Keybinds.InputAction.RIGHT,
-                bf.game.Keybinds.InputAction.JUMP, bf.game.Keybinds.InputAction.SPRINT,
-                bf.game.Keybinds.InputAction.SNEAK, bf.game.Keybinds.InputAction.DODGE,
-                bf.game.Keybinds.InputAction.STEP_ASSIST, bf.game.Keybinds.InputAction.ATTACK,
-                bf.game.Keybinds.InputAction.USE, bf.game.Keybinds.InputAction.PICK,
-                bf.game.Keybinds.InputAction.INVENTORY, bf.game.Keybinds.InputAction.CONSOLE,
-                bf.game.Keybinds.InputAction.PAUSE, bf.game.Keybinds.InputAction.LANTERN,
-                bf.game.Keybinds.InputAction.ROTATE, bf.game.Keybinds.InputAction.SHAPE,
-                bf.game.Keybinds.InputAction.FLY, bf.game.Keybinds.InputAction.GAMEMODE,
-                bf.game.Keybinds.InputAction.VISOR, bf.game.Keybinds.InputAction.REWIND,
-                bf.game.Keybinds.InputAction.DEBUG_OVERLAY, bf.game.Keybinds.InputAction.SCREENSHOT,
-        };
-        String[][] out = new String[keys.length][];
-        for (int i = 0; i < keys.length; i++)
-            out[i] = new String[]{keys[i].display,
-                    bf.game.Keybinds.keyName(bf.game.Keybinds.key(keys[i]))};
-        return out;
-    }
-
-    private FlexNode buildGuide() {
-        FlexNode root = FlexNode.row("guide").pad(16).gap(14);
-        root.align = FlexNode.Align.STRETCH;   // both panes fill the full height
-        // LEFT: scrollable topic tree
-        FlexNode left = FlexNode.column("guide.tree").basis(280).pad(10).gap(6);   // fixed main-axis (width) under the row parent
-        left.style = "panel";
-        for (int i = 0; i < GUIDE_TOPICS.length; i++) {
-            FlexNode topic = FlexNode.text("guide.topic." + i, GUIDE_TOPICS[i], uiScale() * 0.72f).cross(-1);
-            topic.style = i == guideTopic ? "button" : "text";
-            left.add(topic);
-        }
-        // RIGHT: reading pane with wrapped paragraphs (scrollable viewport)
-        FlexNode right = FlexNode.column("guide.pane").setGrow(1).pad(14).gap(8);
-        right.style = "panel";
-        right.scrollable = true;
-        for (String[] para : guideBody(guideTopic)) {
-            FlexNode p = FlexNode.text("guide.para", para[1], uiScale() * (para[0].equals("h") ? 1.1f : 0.85f));
-            p.style = para[0].equals("h") ? "title" : "text";
-            right.add(p);
-        }
-        root.add(left);
-        root.add(right);
-        root.add(rowButtonNode("guide.back", "BACK", uiScale(), 120));
-        return root;
-    }
-
-    private FlexNode buildRebind() {
-        FlexNode root = FlexNode.column("rebind").pad(18).gap(8);
-        FlexNode t = FlexNode.text("rebind.title", "REBIND KEYS", uiScale() * 1.25f);
-        t.style = "title";
-        root.add(t);
-        FlexNode hint = FlexNode.text("rebind.hint", "CLICK A KEY BADGE, THEN PRESS A NEW KEY. ESC CANCELS. DUPLICATE KEYS ARE FLAGGED.", uiScale() * 0.7f);
-        hint.style = "hint";
-        root.add(hint);
-        FlexNode list = FlexNode.column("rebind.list").gap(5).setGrow(1);
-        list.style = "panel";
-        list.scrollable = true;
-        List<String> conflicts = new ArrayList<>();
-        for (var a : bf.game.Keybinds.conflicts()) conflicts.add(a.name());
-        for (bf.game.Keybinds.InputAction a : bf.game.Keybinds.InputAction.values()) {
-            FlexNode r = FlexNode.row("rebind.row." + a.name()).gap(10);
-            FlexNode label = FlexNode.text("rebind.label." + a.name(), a.display, uiScale() * 0.8f).setGrow(1);
-            r.add(label);
-            String keyText = bf.game.Keybinds.keyName(bf.game.Keybinds.key(a));
-            FlexNode key = FlexNode.text("rebind.key." + a.name(),
-                    (rebindAction != null && rebindAction.equals(a.name()) ? "PRESS KEY" : keyText), uiScale() * 0.8f).basis(110);
-            key.style = conflicts.contains(a.name()) ? "conflict" : "key";
-            r.add(key);
-            list.add(r);
-        }
-        root.add(list);
-        FlexNode footer = FlexNode.row("rebind.footer").gap(10);
-        footer.add(rowButtonNode("rebind.reset", "RESET TO DEFAULTS", uiScale(), 260));
-        footer.add(rowButtonNode("rebind.back", "BACK", uiScale(), 140));
-        root.add(footer);
-        return root;
-    }
-
-    /** Guide article bodies: {style, text} rows - h = heading, p = paragraph. */
-    private String[][] guideBody(int topic) {
-        return switch (Math.floorMod(topic, GUIDE_TOPICS.length)) {
-            case 2 -> {   // G4.4: CURRENT REGION + STRATA (live world state)
-                if (liveRegionBody != null && liveRegionBody.length > 0) yield liveRegionBody;
-                yield new String[][]{
-                        {"h", "CURRENT REGION + STRATA"},
-                        {"p", "THE HUD TOP-RIGHT BADGE SHOWS THE STRATUM YOU ARE STANDING IN: S1 SPILLWAY SHELF, S2 SLAG FOUNDRY + BASALT QUARRY, S3 ABYSSAL TRENCH, S4 CLOUD SPIRE, S5 RIFT STRATA."},
-                        {"p", "EACH STRATUM HAS ITS OWN LANDFORM CHARACTER, FAUNA AND LANDMARKS - CROSS THE TRANSITION BELTS TO SEE THE WORLD CHANGE."},
-                };
-            }
-            case 0 -> new String[][]{
-                    {"h", "HOW TO SURVIVE THE STRATA"},
-                    {"p", "MINE ORE, CRUSH IT, SMELT IT, FORGE TOOLS. NIGHTS SPAWN HUSKS - SLAY THEM FOR XP. QUESTS ON THE TOP RIGHT LEVEL YOU UP AND LEVELS HEAL YOU."},
-                    {"h", "MOVEMENT"},
-                    {"p", "FORWARD/BACK/LEFT/RIGHT MOVE. JUMP JUMPS (1.27 BLOCKS). SPRINT HOLDS LEFT_SHIFT (RIGHT_SHIFT ALSO WORKS). SNEAK CROUCHES. DODGE GIVES I-FRAMES. FLY IS CREATIVE-ONLY (SHIFT DESCENDS WHILE FLYING)."},
-                    {"h", "COMBAT"},
-                    {"p", "ATTACK (LEFT MOUSE) MINES AND FIGHTS. USE (RIGHT MOUSE) PLACES AND OPERATES MACHINES. CRITS: FALLING STRIKES OR SPRINT STRIKES DEAL 1.75X. STAGGERED MOBS TAKE 1.5X RIPOSTE DAMAGE."},
-            };
-            case 1 -> new String[][]{
-                    {"h", "EVERY CONTROL, ONE PLACE"},
-                    {"p", "THE CONTROLS SCREEN LISTS EVERY LIVE BIND. PRESS ESC TO OPEN THE MENU, CHOOSE CONTROLS, THEN REBIND KEYS TO REMAP ANYTHING - THE SAME TABLE PERSISTS TO CONTROLS.JSON."},
-                    {"p", "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE, SO IBUS/FCTITX IME USERS NEVER LOSE A KEY."},
-                    {"p", "DEBUG: F3 PERF OVERLAY, F4 PROFILER GRAPHS, F9 PERF DUMP, F10 DEBUG VIEW, F2 SCREENSHOT, F11 FULLSCREEN, F1 HIDE HUD."},
-            };
-            case 3 -> new String[][]{   // was 2: STRATA GUIDE
-                    {"h", "THE STRATA"},
-                    {"p", "THE WORLD IS FOUR STRATA STACKED DOWNWARD: THE OVERGROWN SHELF, THE SLAG FOUNDRY BASIN, THE ABYSSAL TRENCH AND THE CLOUDED SPIRE CROWN. EACH HOLDS A HERO LANDMARK, MEDIUM POIS AND RUIN SCATTER."},
-                    {"p", "TERRAIN IS FRACTIONAL: BLOCKS SIT AT EIGHTH-BLOCK HEIGHTS. STEP ASSIST CLIMBS THE FINE STEPS."},
-                    {"p", "STRUCTURAL PHYSICS ARE REAL: LONG CANTILEVERS STRAIN, WARN AND COLLAPSE. BUILD WITH PILLARS."},
-            };
-            case 4 -> new String[][]{   // was 3: ENEMIES + BOSSES
-                    {"h", "ENEMIES"},
-                    {"p", "HUSKS PROWL AT NIGHT. CINDERS CRAWL FROM LAVA. STALKERS AND GLOOM STALKERS HAUNT TRUE DARK. SLAG HOUNDS RUN THE FORGE COUNTRY IN PACKS. KILN WARDENS GUARD THE DEEP KILNS."},
-                    {"h", "BOSSES"},
-                    {"p", "THE HUSK KING RISES WHEN THE QUESTS SUMMON HIM. VALKOR AWAKENS AT THE COLD FORGE FOUNDRY. THE IRON COLOSSUS GUARDS THE BLAST HALL. THE HUD BOSS LOCATOR POINTS THE TRUE BEARING + DISTANCE + ELEVATION."},
-            };
-            case 5 -> new String[][]{   // was 4: MACHINES + POWER
-                    {"h", "THE PRODUCTION LINE"},
-                    {"p", "MINE ORE, FEED THE ORE CRUSHER, THEN THE THERMAL SMELTER, THEN THE BLAST FURNACE. FORGE TOOLS AND WEAPONS AT THE WORKBENCH."},
-                    {"h", "POWER"},
-                    {"p", "WATERWHEEL GENERATORS NEED A WATER HEAD ABOVE. DYNAMO CORES BURN FUEL. CAPACITOR BANKS BUFFER. RELAY PYLONS CARRY POWER ACROSS DISTANCE. MACHINES LINK BY PROXIMITY."},
-                    {"h", "MACHINE STATES"},
-                    {"p", "HOLLOW SQUARE = EMPTY FEED. FILLED SQUARE = CLOG. SAGGING WAVE = LOW VOLTAGE. RED BURST = OVERHEAT."},
-            };
-            case 6 -> new String[][]{   // was 5: NON-CUBE SHAPES
-                    {"h", "NON-CUBE SHAPES"},
-                    {"p", "HOLD A BUILDING BLOCK AND CYCLE ITS FORM: FULL CUBE, HALF SLAB, QUARTER PLATE, STAIR, SLOPE 45, SLOPE CORNER, CHAMFER, COLUMN, GIRDER, CORBEL ARCH, CHANNEL, TRIM EDGE. ROTATE TURNS THE HELD SHAPE."},
-                    {"p", "SHAPED CELLS NEVER CULL NEIGHBOR FACES, SUPPORT WALK-UP COLLISION AND FIT THE RAYCAST SELECTION BOX."},
-            };
-            case 7 -> new String[][]{   // was 6: LIGHT + DARK
-                    {"h", "THE LIGHT LAW"},
-                    {"p", "FIRE LETS YOU SEE. CURRENT KEEPS YOU SAFE. EVERY WATT YOU DRAW IS BORROWED FROM THE DARK."},
-                    {"p", "UNPOWERED PLAYER LIGHT (TORCH, LANTERN, SCONCE) ONLY ILLUMINATES. GRID-FED LAMPS AT LIGHT 12+ UNSUPPRESS GLOOM SPAWNS, STRIP GLOOM ARMOR AND BURN GLOOM MOBS."},
-                    {"p", "NIGHT DEBT RISES WITH DELIVERED WATTS; THE OSCILLOSCOPE'S RESIDUAL TRACE TRACKS IT. GLOOM TIDES GATHER ON THE FRONTIER."},
-            };
-            case 8 -> new String[][]{   // was 7: TEMPLATES
-                    {"h", "TEMPLATES"},
-                    {"p", "THE TEMPLATE MANAGER SAVES AND REPLAYS REGIONS WITH SHAPES AND MACHINES. LOAD A TEMPLATE, A GHOST FOLLOWS THE CURSOR, ROTATE SPINS IT, RIGHT-CLICK STAMPS, UNDO REVERTS."},
-                    {"p", "BUILT-INS: HYDRO POWER STATION, FOUNDRY SMELTER BAY, PERIMETER FLOODLIGHT TOWER, STARTER WORKSHOP."},
-            };
-            case 9 -> new String[][]{   // COMMANDS
-                    {"h", "COMMAND CATALOG"},
-                    {"p", "THE CONSOLE OPENS WITH T OR /. TYPE / AND THE LIVE AUTOCOMPLETE LISTS EVERY SUBCOMMAND, MOB, BOSS, STRUCTURE AND BLOCK ID. TAB COMPLETES. UP/DOWN WALK HISTORY."},
-                    {"p", "CORE: SPAWN, PLACE, GIVE, UNDO, BOSS, GPU, PERF, TP. LEGACY: STAMP, LOCATE, PRESET, TEMPLATE, KEYBIND, DIFFICULTY, TONE, POWER, MACHINE, BREAKER."},
-            };
-            default -> new String[][]{   // defensive: falls through to COMMANDS for any index
-                    {"h", "COMMAND CATALOG"},
-                    {"p", "THE CONSOLE OPENS WITH T OR /. TYPE / AND THE LIVE AUTOCOMPLETE LISTS EVERY SUBCOMMAND, MOB, BOSS, STRUCTURE AND BLOCK ID. TAB COMPLETES. UP/DOWN WALK HISTORY."},
-            };
-        };
-    }
-
-    // ------------------------------------------------------------------ PHASE 2: render (walk the tree)
-
-    public void key(int key) {
-        if (key == 259) type(8); // backspace
-    }
-
-    public void render(int width, int height) {
-        this.w = width; this.h = height;
-        Hud hud = this.hud;
-        hud.ui.begin(width, height);
-        float sc = uiScale();
-        hud.ui.rect(0, 0, width, height, 0.02f, 0.03f, 0.06f, 0.62f);
-
-        if (page == Page.GUIDE || page == Page.REBIND || page == Page.CONTROLS || page == Page.MAIN) {
-            // PHASE 2: build + lay out the tree, then draw it. The tree is
-            // kept for the click handler - ONE geometry for draw + hit-test.
-            tree = buildTree(width, height, page);
-            FlexLayout.layout(tree, width, height);
-            drawNode(tree, hud, sc);
-        } else if (page == Page.GRAPHICS) {
-            renderSettingsPanel(sc);   // PART 3: old GRAPHICS page merged into the tabbed panel
-        } else {
-            renderSettingsPanel(sc);
-        }
-        hud.ui.end();
-    }
-
-    /** Depth-first renderer for the flex tree (word-wrapped text, plates, buttons). */
-    private void drawNode(FlexNode n, Hud hud, float sc) {
-        boolean hover = !n.id.isEmpty() && n.hits((float) mx, (float) my);
-        switch (n.style) {
-            case "button" -> {
-                boolean danger = "main.quit".equals(n.id);
-                float bh = Math.max(n.h, 26 * Math.max(1f, sc * 0.9f));
-                hud.ui.plate(n.x, n.y, n.w, bh, 4);
-                if (danger) hud.ui.hazardStripes(n.x + n.w - 40, n.y + bh - 5, 34, 4);
-                if (hover) hud.ui.voltageRail(n.x + 3, n.y + 3, Math.min(20, bh - 6));
-                float[] c = danger ? bf.gfx.Ui2D.HAZARD : (hover ? bf.gfx.Ui2D.VOLTAGE : bf.gfx.Ui2D.CERAMIC);
-                if (n.text)
-                    for (int i = 0; i < n.lines.size(); i++)
-                        hud.ui.textC(n.x + n.w / 2, n.y + i * FlexLayout.lineHeight(n.scale) + 3,
-                                n.lines.get(i), c[0], c[1], c[2], 1, n.scale);
-                return;
-            }
-            case "title" -> {
-                for (int i = 0; i < n.lines.size(); i++)
-                    hud.ui.text(n.x, n.y + i * FlexLayout.lineHeight(n.scale) + 2, n.lines.get(i),
-                            bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, n.scale);
-                return;
-            }
-            case "hint" -> {
-                for (int i = 0; i < n.lines.size(); i++)
-                    hud.ui.text(n.x, n.y + i * FlexLayout.lineHeight(n.scale) + 2, n.lines.get(i),
-                            0.55f, 0.62f, 0.74f, 0.95f, n.scale);
-                return;
-            }
-            case "key", "conflict" -> {
-                boolean armed = n.id.contains(".key.") && rebindAction != null
-                        && n.id.endsWith(rebindAction);
-                float[] bc = n.style.equals("conflict") ? bf.gfx.Ui2D.HAZARD
-                        : armed ? new float[]{0.5f, 0.4f, 0.2f} : new float[]{0.16f, 0.20f, 0.26f};
-                hud.ui.rect(n.x - 3, n.y - 1, n.w + 6, n.h, bc[0], bc[1], bc[2], 0.95f);
-                hud.ui.rect(n.x - 3, n.y - 1, n.w + 6, 1, 0.28f, 0.30f, 0.34f, 0.9f);
-                for (int i = 0; i < n.lines.size(); i++)
-                    hud.ui.textC(n.x + n.w / 2, n.y + i * FlexLayout.lineHeight(n.scale) + 2, n.lines.get(i),
-                            n.style.equals("conflict") ? 1f : 0.9f, n.style.equals("conflict") ? 0.85f : 0.94f,
-                            n.style.equals("conflict") ? 0.4f : 1f, 1, n.scale);
-                return;
-            }
-            default -> { /* plain text + containers */ }
-        }
-        if (n.text) {
-            for (int i = 0; i < n.lines.size(); i++)
-                hud.ui.text(n.x, n.y + i * FlexLayout.lineHeight(n.scale) + 2, n.lines.get(i),
-                        0.86f, 0.90f, 0.96f, 0.96f, n.scale);
+   public void click(double var1, double var3, int var5, int var6) {
+      this.w = var5;
+      this.h = var6;
+      this.mx = var1;
+      this.my = var3;
+      if (this.page == Page.MAIN) {
+         FlexNode var7 = this.hitTestFlex((float)var1, (float)var3);
+         if (var7 == null) {
             return;
-        }
-        // panel containers
-        if ("panel".equals(n.style)) {
-            hud.ui.plate(n.x, n.y, n.w, n.h, 6);
-            if (n.scrollable) {
-                hud.ui.flush();
-                org.lwjgl.opengl.GL45C.glEnable(org.lwjgl.opengl.GL45C.GL_SCISSOR_TEST);
-                org.lwjgl.opengl.GL45C.glScissor((int) n.x, (int) (h - n.y - n.h), (int) n.w, (int) n.h);
-            }
-        }
-        float oy = n.scrollable ? scrollOffset(n) : 0;
-        for (FlexNode c : n.children) {
-            if (n.scrollable) drawScrolled(c, hud, oy);
-            else drawNode(c, hud, sc);
-        }
-        if ("panel".equals(n.style) && n.scrollable) {
-            hud.ui.flush();
-            org.lwjgl.opengl.GL45C.glDisable(org.lwjgl.opengl.GL45C.GL_SCISSOR_TEST);
-        }
-    }
+         }
 
-    /** Per-page scroll offset for the flex viewports. */
-    private float scrollOffset(FlexNode container) {
-        if (page == Page.REBIND && "rebind.list".equals(container.id)) return -rebindScroll;
-        return -codexScroll;
-    }
-
-    /** Scrollable subtree draw (children shifted by the scroll offset). */
-    private void drawScrolled(FlexNode c, Hud hud, float oy) {
-        float savedY = c.y;
-        c.y += oy;
-        if (c.y + c.h < 0 || c.y > h) { c.y = savedY; return; }   // outside the viewport
-        drawNode(c, hud, 1);
-        c.y = savedY;
-    }
-
-    // ------------------------------------------------------------------ PART 3: tabbed settings panel
-
-    private static final String[] TABS = {"GRAPHICS", "AUDIO", "CONTROLS", "WORLD"};
-
-    /** One settings row + the action wiring (which of the three is set depends on the kind). */
-    private static final class Entry {
-        final SettingsLayout.Row row;
-        final java.util.function.IntConsumer segment;      // set segmented index
-        final Runnable toggle;                              // flip a boolean
-        final java.util.function.DoubleConsumer slider;    // set a raw value
-        Entry(SettingsLayout.Row row, java.util.function.IntConsumer segment,
-              Runnable toggle, java.util.function.DoubleConsumer slider) {
-            this.row = row; this.segment = segment; this.toggle = toggle; this.slider = slider;
-        }
-    }
-
-    /** Builds the rows for the live tab - values read fresh each render/click. */
-    private List<Entry> settingsEntries() {
-        // G5.1: renderer may be null in headless tests - the row set still builds
-        // (against a default Rtx) so the actual widget lambdas stay clickable+
-        // testable without a GPU. The live game always passes the real renderer.
-        Renderer.Rtx r = renderer != null ? renderer.rtx : new Renderer.Rtx();
-        List<Entry> out = new ArrayList<>();
-        switch (settingsTab) {
-            case 0 -> {   // ---- GRAPHICS ----
-                // PHASE 1.1: adapter diagnostics + the GPU preference lever at
-                // the top of the Graphics tab (the "runs on the Intel Arc
-                // instead of the RTX" fix - OpenGL cannot hot-swap adapters, so
-                // the preference applies on the next launch).
-                out.add(new Entry(SettingsLayout.Row.info("ACTIVE GPU",
-                        (renderer != null ? renderer.gpuName + " | " + renderer.glVendor + " | " + renderer.glVersion
-                                + (bf.gfx.GpuPrefs.looksIntegrated(renderer.gpuName)
-                                ? " | [!] INTEGRATED ADAPTER - SWITCH BELOW OR USE THE STRATA LAUNCHER" : "")
-                                : "HEADLESS PANEL (no GPU)")),
-                        null, null, null));
-                out.add(new Entry(SettingsLayout.Row.segment("PREFERRED GPU",
-                        "Windows hybrid systems: which adapter the game gets on the NEXT launch. High Performance = the discrete RTX/AMD part.",
-                        new String[]{"DEFAULT", "POWER SAVE", "HIGH PERF"}, gpuPrefIdx()),
-                        i -> host.setGpuPref(gpuPrefValues()[i]), null, null));
-                out.add(new Entry(SettingsLayout.Row.action("APPLY GPU PREFERENCE",
-                        "Saves the preference and relaunches the game (the session saves first)."),
-                        null, () -> {
-                            if (!host.gpuRestart())
-                                host.toastMsg("GPU PREFERENCE SAVED - RESTART THE GAME TO APPLY");
-                        }, null));
-                out.add(new Entry(SettingsLayout.Row.segment("QUALITY PRESET",
-                        "Overall graphics tier. Stepping down sheds RTGI, POM and SSR before resolution and distance.",
-                        new String[]{"LOW", "MEDIUM", "HIGH", "ULTRA"}, bf.gfx.Settings.get().presetIdx()),
-                        i -> {
-                            bf.gfx.Settings.get().applyPreset(bf.gfx.Settings.PRESETS[i]);
-                            bf.gfx.Settings.get().poll(renderer);
-                        }, null, null));
-                out.add(new Entry(SettingsLayout.Row.segment("RENDER SCALE",
-                        "Internal resolution, FSR1-upscaled to the window. 77% is the sweet spot on weak GPUs.",
-                        new String[]{"50%", "67%", "77%", "100%"}, renderScaleIdx(r.renderScale)),
-                        i -> { int[] scaleOpts = {50, 67, 77, 100}; r.renderScale = scaleOpts[i]; renderer.requestResize(); }, null, null));
-                out.add(new Entry(SettingsLayout.Row.segment("GLOBAL ILLUM",
-                        "One-bounce voxel global illumination (indirect light) plus its edge-aware denoiser.",
-                        new String[]{"OFF", "LOW", "HIGH"}, r.gi), i -> r.gi = i, null, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("RT SHADOWS",
-                        "Ray-traced soft sun shadows (voxel DDA rays through the cascades).", r.shadows),
-                        null, () -> r.shadows = !r.shadows, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("SSR",
-                        "Screen-space reflections on water and glass.", r.ssr), null, () -> r.ssr = !r.ssr, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("DENOISER",
-                        "Edge-aware spatial filter smoothing the GI; costs a post pass.", r.denoise),
-                        null, () -> r.denoise = !r.denoise, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("SHARPEN",
-                        "Contrast-adaptive sharpening after the upscale.", r.sharpen),
-                        null, () -> r.sharpen = !r.sharpen, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("BLOOM",
-                        "Glow around emissive and strongly lit surfaces.", r.bloom), null, () -> r.bloom = !r.bloom, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("FOG",
-                        "Distance and underwater fog.", r.fog), null, () -> r.fog = !r.fog, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("VIGNETTE",
-                        "Subtle screen edge darkening.", r.vignette), null, () -> r.vignette = !r.vignette, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("DARK-OUT BLIND",
-                        "Accessibility: the blind flash dims the screen instead of a white flash.", r.darkOut),
-                        null, () -> r.darkOut = !r.darkOut, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("VSYNC",
-                        "Cap frames to the monitor refresh (latency rises, power drops).",
-                        bf.gfx.Settings.get().bool("vsync")),
-                        null, () -> host.setVsync(!bf.gfx.Settings.get().bool("vsync")), null));
-                out.add(new Entry(SettingsLayout.Row.slider("FIELD OF VIEW",
-                        "Camera FOV in degrees. 55 is narrow/tele, 110 is wide/fisheye.",
-                        55, 110, r.fov, (int) r.fov + " DEG"),
-                        null, null, v -> bf.game.GameSettings.setAndApply("fov", v)));   // G5.1 choke point (live + persist + label)
-                out.add(new Entry(SettingsLayout.Row.slider("EXPOSURE",
-                        "HDR exposure before tone mapping. Raise for gloomy depths.",
-                        0.30f, 3.00f, r.exposure, String.format("%.2f EV", r.exposure)),
-                        null, null, v -> bf.game.GameSettings.setAndApply("exposure", v)));
-            }
-            case 1 -> {   // ---- AUDIO ----
-                out.add(new Entry(SettingsLayout.Row.slider("MASTER VOLUME",
-                        "Bus gain applied to every spatial sound event. 0 mutes the world.",
-                        0, 1, audioBus().masterGain, (int) Math.round(audioBus().masterGain * 100) + "%"),
-                        null, null, v -> bf.game.GameSettings.setAndApply("masterGain", v)));   // G5.1: persists now
-                out.add(new Entry(SettingsLayout.Row.toggle("AUDIO DEBUG",
-                        "Print the ambient audio mix + listener state lines to the console.",
-                        audioBus().debug), null, () -> audioBus().debug = !audioBus().debug, null));
-            }
-            case 2 -> {   // ---- CONTROLS ----
-                out.add(new Entry(SettingsLayout.Row.slider("MOUSE SENSITIVITY",
-                        "Look speed multiplier. 0.25 is precise, 3.0 is twitch.",
-                        0.25f, 3.0f, r.sensMult, String.format("%.2fX", r.sensMult)),
-                        null, null, v -> bf.game.GameSettings.setAndApply("sens", v)));   // G5.1: persists now
-                out.add(new Entry(SettingsLayout.Row.toggle("INVERT Y",
-                        "Flip the vertical look axis (flight-sim style).", host.invertY()),
-                        null, () -> { host.setInvertY(!host.invertY()); bf.game.GameSettings.setAndApply("invertY", host.invertY()); }, null));
-                out.add(new Entry(SettingsLayout.Row.toggle("STEP ASSIST",
-                        "Climb 1/8-block terrain steps smoothly (the O key toggles this in game).",
-                        host.stepAssist()),
-                        null, () -> { host.setStepAssist(!host.stepAssist()); bf.game.GameSettings.setAndApply("stepAssist", host.stepAssist()); }, null));
-                out.add(new Entry(SettingsLayout.Row.slider("FIELD OF VIEW",
-                        "Camera FOV in degrees (same slider as the GRAPHICS tab).",
-                        55, 110, r.fov, (int) r.fov + " DEG"),
-                        null, null, v -> bf.game.GameSettings.setAndApply("fov", v)));   // G5.1 choke point
-                out.add(new Entry(SettingsLayout.Row.action("REBIND KEYS",
-                        "Opens the full rebind page: click a badge, press a new key, ESC cancels."),
-                        null, () -> { page = Page.REBIND; rebindScroll = 0; }, null));
-            }
-            default -> {   // ---- WORLD ----
-                out.add(new Entry(SettingsLayout.Row.segment("GAME MODE",
-                        "Survival: hearts, timed mining, no flight. Creative: fly (F or double-tap SPACE) and instant break.",
-                        new String[]{"SURVIVAL", "CREATIVE"}, host.creativeMode() ? 1 : 0),
-                        i -> { host.setGameMode(i == 1); bf.game.GameSettings.setAndApply("gamemode", i == 1); }, null, null));   // G5.1: same path as /gamemode
-                out.add(new Entry(SettingsLayout.Row.slider("VIEW DISTANCE",
-                        "Chunk radius kept generated around the player. Each step costs mesh + VRAM.",
-                        2, 16, host.radius(), host.radius() + " CH"),
-                        null, null, v -> bf.game.GameSettings.setAndApply("radius", v)));   // G5.1: live routes to host.setRadius
-                out.add(new Entry(SettingsLayout.Row.segment("TIME OF DAY",
-                        "Sun position: drives light angle, color and the night spawns.",
-                        new String[]{"DAWN", "NOON", "DUSK", "NIGHT"}, timeIdx),
-                        i -> { timeIdx = i; host.setTime(new double[]{0.0, 0.25, 0.5, 0.75}[i]); bf.game.GameSettings.setAndApply("timeOfDay", new double[]{0.0, 0.25, 0.5, 0.75}[i]); }, null, null));
-                out.add(new Entry(SettingsLayout.Row.segment("AUTOSAVE",
-                        "How often edited chunks + your position snapshot to the background save thread.",
-                        new String[]{"30S", "60S", "120S", "OFF"}, autosaveIdx()),
-                        i -> { host.setAutosaveSec(new int[]{30, 60, 120, 0}[i]); bf.game.GameSettings.setAndApply("autosave", new int[]{30, 60, 120, 0}[i]); }, null, null));
-                out.add(new Entry(SettingsLayout.Row.textApply("WORLD SEED",
-                        "Type a seed then APPLY: empty means a random one. APPLY regenerates the world.",
-                        seedInput), null, null, null));
-            }
-        }
-        return out;
-    }
-
-    private int autosaveIdx() {
-        int s = host.autosaveSec();
-        if (s == 30) return 0; if (s == 60) return 1; if (s == 120) return 2; return 3;
-    }
-
-    /** PHASE 1.1: the GPU preference segment index. */
-    private static int gpuPrefIdx() {
-        return switch (bf.gfx.GpuPrefs.load()) {
-            case POWER_SAVING -> 1;
-            case HIGH_PERFORMANCE -> 2;
-            default -> 0;
-        };
-    }
-
-    /** Render-scale percent -> segment index (50/67/77/100). */
-    private static int renderScaleIdx(int scale) {
-        int[] scales = {50, 67, 77, 100};
-        for (int i = 0; i < scales.length; i++) if (scales[i] == scale) return i;
-        return 3;
-    }
-
-    private static bf.gfx.GpuPrefs.Pref[] gpuPrefValues() {
-        return new bf.gfx.GpuPrefs.Pref[]{bf.gfx.GpuPrefs.Pref.SYSTEM_DEFAULT,
-                bf.gfx.GpuPrefs.Pref.POWER_SAVING, bf.gfx.GpuPrefs.Pref.HIGH_PERFORMANCE};
-    }
-
-    private bf.audio.AudioBus audioBus() { return host.audioBus(); }
-
-    // ------------------------------------------------------------------ render
-
-    private void renderSettingsPanel(float sc) {
-        SettingsLayout L = SettingsLayout.of(w, h);
-        lastLayout = L; lastSc = sc;
-        List<Entry> entries = settingsEntries();
-        lastEntries = entries;
-        List<SettingsLayout.Row> pure = new ArrayList<>(entries.size());
-        for (Entry e : entries) pure.add(e.row);
-        List<SettingsLayout.RowLayout> rl = SettingsLayout.layoutRows(L, pure, sc);
-        lastRowLayouts = rl;
-
-        // panel plate + masthead
-        hud.ui.plate(L.panelX, L.panelY, L.panelW, L.panelH, 6);
-        hud.ui.text(L.contentLeft, L.tabY + 2, "SETTINGS", bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, sc * 0.9f);
-        hud.ui.rect(L.contentLeft + 100 * sc, L.tabY + 14, 60 * sc, 1,
-                bf.gfx.Ui2D.BRASS[0] * 0.6f, bf.gfx.Ui2D.BRASS[1] * 0.6f, bf.gfx.Ui2D.BRASS[2] * 0.6f, 0.8f);
-        hud.ui.hazardStripes(L.contentRight - 92 * sc, L.tabY + 10, 88 * sc, 4);
-
-        // tab strip (outside the scissor)
-        float tabW = (L.contentW - (TABS.length - 1) * 8f * sc) / TABS.length;
-        for (int i = 0; i < TABS.length; i++) {
-            float tx = L.contentLeft + i * (tabW + 8f * sc);
-            boolean sel = i == settingsTab;
-            float ty = L.tabY + 18;
-            hud.ui.plate(tx, ty, tabW, SettingsLayout.TAB_H * 0.5f, 3);
-            if (sel) hud.ui.voltageRail(tx + 2, ty + 2, 14);
-            hud.ui.textC(tx + tabW / 2, ty + 6, TABS[i], sel ? 1f : 0.62f, sel ? 1f : 0.66f, sel ? 1f : 0.72f, 1, sc * 0.7f);
-        }
-
-        // footer (outside the scissor): APPLY / RESET / BACK
-        float fw = 110f * sc, fh = 26f * sc, fGap = 12f * sc;
-        float f1 = L.contentLeft, f2 = f1 + fw + fGap, f3 = L.contentRight - fw;
-        float fy = L.footerY + (SettingsLayout.FOOTER_H - 26f * sc) / 2f;
-        footerButton(f1, fy, fw, fh, "APPLY", sc);
-        footerButton(f2, fy, fw, fh, "RESET", sc);
-        footerButton(f3, fy, fw, fh, "BACK", sc);
-
-        // ---- scrolling viewport (scissor-clipped between tabs and footer) ----
-        // Ui2D batches everything; flush the panel + tabs + footer BEFORE the
-        // scissor goes up, or they would be drawn inside the clip and vanish.
-        hud.ui.flush();
-        org.lwjgl.opengl.GL45C.glEnable(org.lwjgl.opengl.GL45C.GL_SCISSOR_TEST);
-        org.lwjgl.opengl.GL45C.glScissor((int) L.scissorX, (int) L.scissorY, (int) L.scissorW, (int) L.scissorH);
-        try {
-            float viewportH = L.viewportBottom() - L.viewportTop();
-            float contentH = SettingsLayout.contentHeight(rl);
-            lastMaxScroll = Math.max(0, contentH - viewportH);
-            settingsScroll = (int) Math.clamp(settingsScroll, 0, lastMaxScroll);
-            float viewTop = L.viewportTop() - settingsScroll;
-
-            for (int i = 0; i < rl.size(); i++) {
-                SettingsLayout.RowLayout r = rl.get(i);
-                float rowScreenY = viewTop + r.top;
-                if (rowScreenY + r.h < L.viewportTop() - 4) continue;   // scrolled out the top
-                if (rowScreenY > L.viewportBottom() + 4) break;          // below the clip
-                drawRow(L, r, rowScreenY, entries.get(i), sc);
-            }
-
-            // scrollbar in the right padding gutter
-            if (lastMaxScroll > 0) {
-                float trackX = L.contentRight + (SettingsLayout.PAD_X - SettingsLayout.SCROLLBAR_W) / 2f;
-                float trackY = L.viewportTop(), trackH = viewportH;
-                hud.ui.rect(trackX, trackY, SettingsLayout.SCROLLBAR_W, trackH, 0.08f, 0.1f, 0.14f, 0.8f);
-                float thumbH = Math.max(24f, viewportH * viewportH / Math.max(1, contentH));
-                float thumbY = trackY + (viewportH - thumbH) * (settingsScroll / lastMaxScroll);
-                hud.ui.rect(trackX, thumbY, SettingsLayout.SCROLLBAR_W, thumbH, 0.5f, 0.55f, 0.62f, 0.9f);
-            }
-            // Ui2D batches quads - the clip only bites if the buffered rows are
-            // SUBMITTED while the scissor is live, so flush before releasing it.
-            hud.ui.flush();
-        } finally {
-            org.lwjgl.opengl.GL45C.glDisable(org.lwjgl.opengl.GL45C.GL_SCISSOR_TEST);
-        }
-    }
-
-    private void drawRow(SettingsLayout L, SettingsLayout.RowLayout r, float y, Entry e, float sc) {
-        // y is the row's SCREEN top (viewTop - scroll + r.top); the control rects
-        // are content-space, so shift them by the same origin (y - r.top)
-        float oy = y - r.top;
-        // title + wrapped description in the LEFT column (hard-bounded to leftColW)
-        hud.ui.text(L.contentLeft, y + 2, e.row.title, 0.92f, 0.94f, 1f, 1, SettingsLayout.TITLE_SC * sc);
-        float dy = y + 2 + SettingsLayout.LINE_H * sc;
-        for (String line : r.descLines) {
-            hud.ui.text(L.contentLeft, dy, line, 0.56f, 0.60f, 0.66f, 0.95f, SettingsLayout.DESC_SC * sc);
-            dy += SettingsLayout.LINE_H * sc;
-        }
-        // control in the RIGHT column
-        switch (SettingsLayout.Kind.valueOf(e.row.kind)) {
-            case SEGMENT -> {
-                for (int i = 0; i < e.row.options.length; i++) {
-                    float bx = r.segX[i], by = oy + r.segY, bw = r.segW, bh = r.segH;
-                    boolean sel = i == e.row.selected;
-                    boolean hov = !thumbDrag && in(bx, by, bw, bh);
-                    hud.ui.plate(bx, by, bw, bh, 3);
-                    if (sel) hud.ui.voltageRail(bx + 2, by + 2, Math.min(14, bw * 0.2f));
-                    hud.ui.textC(bx + bw / 2, by + bh / 2 - 4 * sc, e.row.options[i],
-                            sel ? 1f : hov ? 0.85f : 0.6f, sel ? 1f : hov ? 0.88f : 0.64f, sel ? 1f : hov ? 0.95f : 0.72f,
-                            1, sc * 0.62f);
-                }
-            }
-            case TOGGLE -> {
-                boolean on = e.row.on;
-                float px = r.pillX, py = oy + r.pillY, pw = r.pillW, ph = r.pillH;
-                hud.ui.plate(px, py, pw, ph, 12);
-                hud.ui.rect(px + 2, py + 2, pw - 4, ph - 4,
-                        on ? 0.16f : 0.1f, on ? 0.42f : 0.13f, on ? 0.3f : 0.16f, 0.9f);
-                float knobX = on ? px + pw - pw * 0.42f : px + 2;
-                hud.ui.rect(knobX, py + 2, pw * 0.4f - 4, ph - 4, 0.9f, 0.92f, 0.95f, 1f);
-                hud.ui.textC(px + pw / 2, py + ph / 2 - 4 * sc, on ? "ON" : "OFF",
-                        on ? 0.2f : 0.5f, on ? 0.6f : 0.55f, on ? 0.25f : 0.6f, 1, sc * 0.62f);
-            }
-            case SLIDER -> {
-                float tx = r.trackX, ty = oy + r.trackY;
-                hud.ui.rect(tx, ty, r.trackW, r.trackH, 0.08f, 0.1f, 0.14f, 0.95f);
-                float frac = e.row.sliderMax > e.row.sliderMin
-                        ? Math.clamp((e.row.sliderValue - e.row.sliderMin) / (e.row.sliderMax - e.row.sliderMin), 0, 1) : 0;
-                hud.ui.rect(tx, ty, r.trackW * frac, r.trackH, 0.42f, 0.66f, 0.86f, 0.95f);
-                hud.ui.rect(r.knobX, ty - 2 * sc, 14f * sc, r.trackH + 4 * sc, 0.92f, 0.94f, 0.98f, 1f);
-                hud.ui.text(r.valueX, oy + r.valueY, e.row.valueText, 0.85f, 0.9f, 0.95f, 1, sc * 0.7f);
-            }
-            case TEXT_APPLY -> {
-                boolean focus = seedFocus;
-                float fy = oy + r.fieldY, ay = oy + r.applyY;
-                hud.ui.screenPanel(r.fieldX, fy, r.fieldW, r.fieldH);
-                hud.ui.text(r.fieldX + 6 * sc, fy + 8 * sc, "SEED:",
-                        bf.gfx.Ui2D.BRASS[0], bf.gfx.Ui2D.BRASS[1], bf.gfx.Ui2D.BRASS[2], 1, sc * 0.7f);
-                hud.ui.text(r.fieldX + 40 * sc, fy + 8 * sc, e.row.text + (focus ? "_" : ""),
-                        bf.gfx.Ui2D.CYAN[0], bf.gfx.Ui2D.CYAN[1], bf.gfx.Ui2D.CYAN[2], 1, sc * 0.7f);
-                hud.ui.plate(r.applyX, ay, r.applyW, r.applyH, 4);
-                hud.ui.voltageRail(r.applyX + 3, ay + 3, 16);
-                hud.ui.textC(r.applyX + r.applyW / 2, ay + 8 * sc, "APPLY",
-                        bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, sc * 0.7f);
-            }
-            case ACTION -> {
-                float ax = r.pillX, ay = oy + r.pillY, aw = r.pillW, ah = r.pillH;
-                boolean hov = !thumbDrag && in(ax, ay, aw, ah);
-                float[] tc = hov ? bf.gfx.Ui2D.VOLTAGE : bf.gfx.Ui2D.CERAMIC;
-                hud.ui.plate(ax, ay, aw, ah, 4);
-                hud.ui.voltageRail(ax + 3, ay + 3, 16);
-                hud.ui.textC(ax + aw / 2, ay + ah / 2 - 4 * sc, e.row.title,
-                        tc[0], tc[1], tc[2], 1, sc * 0.62f);
-            }
-            case INFO -> {
-                // label-only diagnostics row: title ceramic + wrapped text in
-                // the left column (same wrap contract as every description)
-            }
-        }
-    }
-
-    private void footerButton(float x, float y, float w, float h, String label, float sc) {
-        boolean hov = in(x, y, w, h);
-        hud.ui.plate(x, y, w, h, 4);
-        if (hov) hud.ui.voltageRail(x + 3, y + 3, 18);
-        if (label.equals("BACK")) hud.ui.hazardStripes(x + w - 40, y + h - 6, 34, 3);
-        hud.ui.textC(x + w / 2, y + h / 2 - 4 * sc, label, hov ? 1f : 0.86f, hov ? 1f : 0.9f, hov ? 1f : 0.96f, 1, sc * 0.72f);
-    }
-
-    // ------------------------------------------------------------------ click + drag
-
-    private void clickSettingsPanel() {
-        SettingsLayout L = lastLayout;
-        if (L == null || lastEntries == null || lastRowLayouts == null) return;   // not rendered yet
-
-        // tab strip
-        float sc = lastSc;
-        float tabW = (L.contentW - (TABS.length - 1) * 8f * sc) / TABS.length;
-        for (int i = 0; i < TABS.length; i++) {
-            float tx = L.contentLeft + i * (tabW + 8f * sc);
-            if (in(tx, L.tabY + 18, tabW, SettingsLayout.TAB_H * 0.5f)) {
-                settingsTab = i; settingsScroll = 0; seedFocus = false; return;
-            }
-        }
-
-        // footer: APPLY (re-assert) / RESET (defaults) / BACK
-        float fw = 110f * sc, fh = 26f * sc, fGap = 12f * sc;
-        float f1 = L.contentLeft, f2 = f1 + fw + fGap, f3 = L.contentRight - fw;
-        float fy = L.footerY + (SettingsLayout.FOOTER_H - 26f * sc) / 2f;
-        if (in(f1, fy, fw, fh)) {
-            bf.gfx.Settings.get().poll(renderer);
-            host.toastMsg("SETTINGS APPLIED");
+         String var8 = var7.id;
+         switch (var8) {
+            case "main.resume":
+               this.close();
+               break;
+            case "main.settings":
+               this.page = Page.SETTINGS;
+               this.settingsTab = 0;
+               this.settingsScroll = 0;
+               break;
+            case "main.graphics":
+               this.page = Page.SETTINGS;
+               this.settingsTab = 0;
+               this.settingsScroll = 0;
+               break;
+            case "main.controls":
+               this.page = Page.CONTROLS;
+               break;
+            case "main.guide":
+               this.page = Page.GUIDE;
+               this.codexScroll = 0;
+               break;
+            case "main.quit":
+               this.host.quit();
+         }
+      } else if (this.page == Page.CONTROLS) {
+         FlexNode var11 = this.hitTestFlex((float)var1, (float)var3);
+         if (var11 == null) {
             return;
-        }
-        if (in(f2, fy, fw, fh)) { resetTab(); return; }
-        if (in(f3, fy, fw, fh)) { page = Page.MAIN; seedFocus = false; return; }
+         }
 
-        // scrollbar thumb: start a drag
-        if (lastMaxScroll > 0) {
-            float trackX = L.contentRight + (SettingsLayout.PAD_X - SettingsLayout.SCROLLBAR_W) / 2f;
-            if (in(trackX, L.viewportTop(), SettingsLayout.SCROLLBAR_W, L.viewportBottom() - L.viewportTop())) {
-                thumbDrag = true;
-                dragThumbTo(my);
-                return;
+         if ("controls.rebind".equals(var11.id)) {
+            this.page = Page.REBIND;
+         } else if ("controls.back".equals(var11.id)) {
+            this.page = Page.MAIN;
+         }
+      } else if (this.page == Page.GUIDE) {
+         FlexNode var12 = this.hitTestFlex((float)var1, (float)var3);
+         if (var12 == null) {
+            return;
+         }
+
+         if (var12.id.startsWith("guide.topic.")) {
+            this.guideTopic = Integer.parseInt(var12.id.substring("guide.topic.".length()));
+            this.codexScroll = 0;
+         } else if ("guide.back".equals(var12.id)) {
+            this.page = Page.MAIN;
+         }
+      } else if (this.page == Page.REBIND) {
+         FlexNode var13 = this.hitTestFlex((float)var1, (float)var3);
+         if (var13 == null) {
+            return;
+         }
+
+         String var14 = null;
+         if (var13.id.startsWith("rebind.row.")) {
+            var14 = var13.id.substring("rebind.row.".length());
+         } else if (var13.id.startsWith("rebind.key.")) {
+            var14 = var13.id.substring("rebind.key.".length());
+         } else if (var13.id.startsWith("rebind.label.")) {
+            var14 = var13.id.substring("rebind.label.".length());
+         }
+
+         if (var14 != null) {
+            this.rebindAction = var14;
+         } else if ("rebind.reset".equals(var13.id)) {
+            Keybinds.resetDefaults();
+            this.host.toastMsg("CONTROLS RESET TO DEFAULTS");
+         } else if ("rebind.back".equals(var13.id)) {
+            this.page = Page.CONTROLS;
+         }
+      } else if (this.page == Page.GRAPHICS) {
+         this.page = Page.SETTINGS;
+         this.settingsTab = 0;
+         this.settingsScroll = 0;
+      } else {
+         this.clickSettingsPanel();
+      }
+   }
+
+   private FlexNode hitTestFlex(float var1, float var2) {
+      return this.tree == null ? null : this.hitScrolled(this.tree, var1, var2);
+   }
+
+   private FlexNode hitScrolled(FlexNode var1, float var2, float var3) {
+      if (var1.scrollable) {
+         float var4 = this.scrollOffset(var1);
+         FlexNode var5 = null;
+
+         for (int var6 = var1.children.size() - 1; var6 >= 0; var6--) {
+            FlexNode var7 = var1.children.get(var6);
+            var7.y += var4;
+            FlexNode var8 = this.hitScrolled(var7, var2, var3);
+            var7.y -= var4;
+            if (var8 != null) {
+               var5 = var8;
             }
-        }
+         }
 
-        // clicks outside the scrolling viewport are ignored (the clip is the law)
-        if (my < L.viewportTop() || my > L.viewportBottom()) { seedFocus = false; return; }
-        // The row layouts live in CONTENT space (0 = top of the scroll content),
-        // while mx/my are SCREEN space. The renderer draws content at
-        // viewportTop() - settingsScroll, so use the SAME origin here - not
-        // my +/- scroll, which made every row test compare my against itself.
-        float oy = L.viewportTop() - settingsScroll;   // screen y of content origin
-        float cy = (float) my - oy;                    // content-space y under the cursor
+         if (var5 == null && !var1.id.isEmpty() && var1.hits(var2, var3)) {
+            var5 = var1;
+         }
 
-        for (int i = 0; i < lastRowLayouts.size(); i++) {
-            SettingsLayout.RowLayout r = lastRowLayouts.get(i);
-            Entry e = lastEntries.get(i);
-            if (cy < r.top || cy > r.top + r.h) continue;
-            switch (SettingsLayout.Kind.valueOf(e.row.kind)) {
-                case SEGMENT -> {
-                    for (int k = 0; k < r.segX.length; k++)
-                        if (in(r.segX[k], oy + r.segY, r.segW, r.segH)) {
-                            if (e.segment != null) e.segment.accept(k);
-                            return;
-                        }
-                }
-                case TOGGLE -> {
-                    if (in(r.pillX, oy + r.pillY, r.pillW, r.pillH)) {
-                        if (e.toggle != null) e.toggle.run();
-                        return;
-                    }
-                }
-                case SLIDER -> {
-                    if (in(r.trackX - 4, oy + r.trackY - 6, r.trackW + 8, r.trackH + 12)) {
-                        sliderDrag = true; sliderDragIdx = i;
-                        slideTo(i, (float) mx);
-                        return;
-                    }
-                }
-                case TEXT_APPLY -> {
-                    if (in(r.fieldX, oy + r.fieldY, r.fieldW, r.fieldH)) { seedFocus = true; return; }
-                    if (in(r.applyX, oy + r.applyY, r.applyW, r.applyH)) { applySeed(); return; }
-                }
-                case ACTION -> {
-                    if (in(r.pillX, oy + r.pillY, r.pillW, r.pillH)) {
-                        if (e.toggle != null) e.toggle.run();
-                        return;
-                    }
-                }
-                case INFO -> { /* label-only row */ }
+         return var5;
+      } else {
+         return var1.hitTest(var2, var3);
+      }
+   }
+
+   public FlexNode layoutPage(Page var1, int var2, int var3) {
+      this.w = var2;
+      this.h = var3;
+      this.tree = this.buildTree(var2, var3, var1);
+      FlexLayout.layoutPure(this.tree, (float)var2, (float)var3);
+      return this.tree;
+   }
+
+   private float uiScale() {
+      return Math.max(1.2F, (float)this.h / 620.0F);
+   }
+
+   FlexNode buildTree(int var1, int var2, Page var3) {
+      this.w = var1;
+      this.h = var2;
+      if (var3 == Page.MAIN) {
+         return this.buildMain();
+      } else if (var3 == Page.CONTROLS) {
+         return this.buildControls();
+      } else if (var3 == Page.GUIDE) {
+         return this.buildGuide();
+      } else {
+         return var3 == Page.REBIND ? this.buildRebind() : FlexNode.column("settings");
+      }
+   }
+
+   private FlexNode buildMain() {
+      FlexNode var1 = FlexNode.column("main").pad(24.0F).center();
+      FlexNode var2 = FlexNode.column("main.mast").cross(460.0F).center().gap(4.0F);
+      FlexNode var3 = FlexNode.text("main.title", "STRATA", this.uiScale() * 1.95F);
+      var3.style = "title";
+      var2.add(var3);
+      FlexNode var4 = FlexNode.text("main.subtitle", "ENGINE DEV - PHASE UI", this.uiScale() * 0.9F);
+      var4.style = "hint";
+      var2.add(var4);
+      var1.add(var2);
+      var1.add(FlexNode.spacer("main.spacer", 26.0F));
+      String[] var5 = new String[]{"RESUME", "SETTINGS", "CONTROLS", "GUIDE / CODEX", "QUIT"};
+      String[] var6 = new String[]{"main.resume", "main.settings", "main.controls", "main.guide", "main.quit"};
+
+      for (int var7 = 0; var7 < var5.length; var7++) {
+         var1.add(this.buttonNode(var6[var7], var5[var7], this.uiScale()));
+      }
+
+      var1.add(FlexNode.spacer("main.spacer2", 14.0F));
+      FlexNode var8 = FlexNode.text("main.foot", "SETTINGS HOLDS THE GRAPHICS/AUDIO/CONTROLS/WORLD TABS", this.uiScale() * 0.62F);
+      var8.style = "hint";
+      var1.add(var8);
+      return var1;
+   }
+
+   private FlexNode buttonNode(String var1, String var2, float var3) {
+      FlexNode var4 = FlexNode.text(var1, var2, var3).cross(240.0F).pad(0.0F, 8.0F);
+      var4.style = "button";
+      var4.justify = FlexNode.Justify.CENTER;
+      return var4;
+   }
+
+   private FlexNode rowButtonNode(String var1, String var2, float var3, float var4) {
+      FlexNode var5 = FlexNode.text(var1, var2, var3).basis(var4).pad(0.0F, 8.0F);
+      var5.style = "button";
+      var5.justify = FlexNode.Justify.CENTER;
+      return var5;
+   }
+
+   private FlexNode buildControls() {
+      FlexNode var1 = FlexNode.column("controls").pad(24.0F).gap(10.0F);
+      FlexNode var2 = FlexNode.text("controls.title", "CONTROLS", this.uiScale() * 1.3F);
+      var2.style = "title";
+      var1.add(var2);
+      FlexNode var3 = FlexNode.column("controls.sheet").gap(6.0F).setGrow(1.0F);
+      var3.style = "panel";
+      var3.scrollable = true;
+
+      for (String[] var7 : this.controlsSheet()) {
+         FlexNode var8 = FlexNode.row("controls.row." + var7[0]).gap(10.0F);
+         FlexNode var9 = FlexNode.text("controls.label." + var7[0], var7[0], this.uiScale()).setGrow(1.0F);
+         FlexNode var10 = FlexNode.text("controls.key." + var7[0], var7[1], this.uiScale() * 0.85F).basis(150.0F);
+         var10.style = "key";
+         var8.add(var9);
+         var8.add(var10);
+         var3.add(var8);
+      }
+
+      var1.add(var3);
+      var1.add(this.buttonNode("controls.rebind", "REBIND KEYS", this.uiScale()));
+      var1.add(this.buttonNode("controls.back", "BACK", this.uiScale()));
+      return var1;
+   }
+
+   private String[][] controlsSheet() {
+      Keybinds.InputAction[] var1 = new Keybinds.InputAction[]{
+         Keybinds.InputAction.FORWARD,
+         Keybinds.InputAction.BACK,
+         Keybinds.InputAction.LEFT,
+         Keybinds.InputAction.RIGHT,
+         Keybinds.InputAction.JUMP,
+         Keybinds.InputAction.SPRINT,
+         Keybinds.InputAction.SNEAK,
+         Keybinds.InputAction.DODGE,
+         Keybinds.InputAction.STEP_ASSIST,
+         Keybinds.InputAction.ATTACK,
+         Keybinds.InputAction.USE,
+         Keybinds.InputAction.PICK,
+         Keybinds.InputAction.INVENTORY,
+         Keybinds.InputAction.CONSOLE,
+         Keybinds.InputAction.PAUSE,
+         Keybinds.InputAction.LANTERN,
+         Keybinds.InputAction.ROTATE,
+         Keybinds.InputAction.SHAPE,
+         Keybinds.InputAction.FLY,
+         Keybinds.InputAction.GAMEMODE,
+         Keybinds.InputAction.VISOR,
+         Keybinds.InputAction.REWIND,
+         Keybinds.InputAction.DEBUG_OVERLAY,
+         Keybinds.InputAction.SCREENSHOT
+      };
+      String[][] var2 = new String[var1.length][];
+
+      for (int var3 = 0; var3 < var1.length; var3++) {
+         var2[var3] = new String[]{var1[var3].display, Keybinds.keyName(Keybinds.key(var1[var3]))};
+      }
+
+      return var2;
+   }
+
+   private FlexNode buildGuide() {
+      FlexNode var1 = FlexNode.row("guide").pad(16.0F).gap(14.0F);
+      var1.align = FlexNode.Align.STRETCH;
+      FlexNode var2 = FlexNode.column("guide.tree").basis(280.0F).pad(10.0F).gap(6.0F);
+      var2.style = "panel";
+
+      for (int var3 = 0; var3 < GUIDE_TOPICS.length; var3++) {
+         FlexNode var4 = FlexNode.text("guide.topic." + var3, GUIDE_TOPICS[var3], this.uiScale() * 0.72F).cross(-1.0F);
+         var4.style = var3 == this.guideTopic ? "button" : "text";
+         var2.add(var4);
+      }
+
+      FlexNode var9 = FlexNode.column("guide.pane").setGrow(1.0F).pad(14.0F).gap(8.0F);
+      var9.style = "panel";
+      var9.scrollable = true;
+
+      for (String[] var7 : this.guideBody(this.guideTopic)) {
+         FlexNode var8 = FlexNode.text("guide.para", var7[1], this.uiScale() * (var7[0].equals("h") ? 1.1F : 0.85F));
+         var8.style = var7[0].equals("h") ? "title" : "text";
+         var9.add(var8);
+      }
+
+      var1.add(var2);
+      var1.add(var9);
+      var1.add(this.rowButtonNode("guide.back", "BACK", this.uiScale(), 120.0F));
+      return var1;
+   }
+
+   private FlexNode buildRebind() {
+      FlexNode var1 = FlexNode.column("rebind").pad(18.0F).gap(8.0F);
+      FlexNode var2 = FlexNode.text("rebind.title", "REBIND KEYS", this.uiScale() * 1.25F);
+      var2.style = "title";
+      var1.add(var2);
+      FlexNode var3 = FlexNode.text("rebind.hint", "CLICK A KEY BADGE, THEN PRESS A NEW KEY. ESC CANCELS. DUPLICATE KEYS ARE FLAGGED.", this.uiScale() * 0.7F);
+      var3.style = "hint";
+      var1.add(var3);
+      FlexNode var4 = FlexNode.column("rebind.list").gap(5.0F).setGrow(1.0F);
+      var4.style = "panel";
+      var4.scrollable = true;
+      ArrayList var5 = new ArrayList();
+
+      for (Keybinds.InputAction var7 : Keybinds.conflicts()) {
+         var5.add(var7.name());
+      }
+
+      for (Keybinds.InputAction var9 : Keybinds.InputAction.values()) {
+         FlexNode var10 = FlexNode.row("rebind.row." + var9.name()).gap(10.0F);
+         FlexNode var11 = FlexNode.text("rebind.label." + var9.name(), var9.display, this.uiScale() * 0.8F).setGrow(1.0F);
+         var10.add(var11);
+         String var12 = Keybinds.keyName(Keybinds.key(var9));
+         FlexNode var13 = FlexNode.text(
+               "rebind.key." + var9.name(), this.rebindAction != null && this.rebindAction.equals(var9.name()) ? "PRESS KEY" : var12, this.uiScale() * 0.8F
+            )
+            .basis(110.0F);
+         var13.style = var5.contains(var9.name()) ? "conflict" : "key";
+         var10.add(var13);
+         var4.add(var10);
+      }
+
+      var1.add(var4);
+      FlexNode var15 = FlexNode.row("rebind.footer").gap(10.0F);
+      var15.add(this.rowButtonNode("rebind.reset", "RESET TO DEFAULTS", this.uiScale(), 260.0F));
+      var15.add(this.rowButtonNode("rebind.back", "BACK", this.uiScale(), 140.0F));
+      var1.add(var15);
+      return var1;
+   }
+
+   private String[][] guideBody(int var1) {
+      return switch (Math.floorMod(var1, GUIDE_TOPICS.length)) {
+         case 0 -> new String[][]{
+         {"h", "HOW TO SURVIVE THE STRATA"},
+         {"p", "MINE ORE, CRUSH IT, SMELT IT, FORGE TOOLS. NIGHTS SPAWN HUSKS - SLAY THEM FOR XP. QUESTS ON THE TOP RIGHT LEVEL YOU UP AND LEVELS HEAL YOU."},
+         {"h", "MOVEMENT"},
+         {
+               "p",
+               "FORWARD/BACK/LEFT/RIGHT MOVE. JUMP JUMPS (1.27 BLOCKS). SPRINT HOLDS LEFT_SHIFT (RIGHT_SHIFT ALSO WORKS). SNEAK CROUCHES. DODGE GIVES I-FRAMES. FLY IS CREATIVE-ONLY (SHIFT DESCENDS WHILE FLYING)."
+         },
+         {"h", "COMBAT"},
+         {
+               "p",
+               "ATTACK (LEFT MOUSE) MINES AND FIGHTS. USE (RIGHT MOUSE) PLACES AND OPERATES MACHINES. CRITS: FALLING STRIKES OR SPRINT STRIKES DEAL 1.75X. STAGGERED MOBS TAKE 1.5X RIPOSTE DAMAGE."
+         }
+      };
+         case 1 -> new String[][]{
+         {"h", "EVERY CONTROL, ONE PLACE"},
+         {
+               "p",
+               "THE CONTROLS SCREEN LISTS EVERY LIVE BIND. PRESS ESC TO OPEN THE MENU, CHOOSE CONTROLS, THEN REBIND KEYS TO REMAP ANYTHING - THE SAME TABLE PERSISTS TO CONTROLS.JSON."
+         },
+         {"p", "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE, SO IBUS/FCTITX IME USERS NEVER LOSE A KEY."},
+         {"p", "DEBUG: F3 PERF OVERLAY, F4 PROFILER GRAPHS, F9 PERF DUMP, F10 DEBUG VIEW, F2 SCREENSHOT, F11 FULLSCREEN, F1 HIDE HUD."}
+      };
+         case 2 -> liveRegionBody != null && liveRegionBody.length > 0
+         ? liveRegionBody
+         : new String[][]{
+            {"h", "CURRENT REGION + STRATA"},
+            {
+                  "p",
+                  "THE HUD TOP-RIGHT BADGE SHOWS THE STRATUM YOU ARE STANDING IN: S1 SPILLWAY SHELF, S2 SLAG FOUNDRY + BASALT QUARRY, S3 ABYSSAL TRENCH, S4 CLOUD SPIRE, S5 RIFT STRATA."
+            },
+            {"p", "EACH STRATUM HAS ITS OWN LANDFORM CHARACTER, FAUNA AND LANDMARKS - CROSS THE TRANSITION BELTS TO SEE THE WORLD CHANGE."}
+         };
+         case 3 -> new String[][]{
+         {"h", "THE STRATA"},
+         {
+               "p",
+               "THE WORLD IS FOUR STRATA STACKED DOWNWARD: THE OVERGROWN SHELF, THE SLAG FOUNDRY BASIN, THE ABYSSAL TRENCH AND THE CLOUDED SPIRE CROWN. EACH HOLDS A HERO LANDMARK, MEDIUM POIS AND RUIN SCATTER."
+         },
+         {"p", "TERRAIN IS FRACTIONAL: BLOCKS SIT AT EIGHTH-BLOCK HEIGHTS. STEP ASSIST CLIMBS THE FINE STEPS."},
+         {"p", "STRUCTURAL PHYSICS ARE REAL: LONG CANTILEVERS STRAIN, WARN AND COLLAPSE. BUILD WITH PILLARS."}
+      };
+         case 4 -> new String[][]{
+         {"h", "ENEMIES"},
+         {
+               "p",
+               "HUSKS PROWL AT NIGHT. CINDERS CRAWL FROM LAVA. STALKERS AND GLOOM STALKERS HAUNT TRUE DARK. SLAG HOUNDS RUN THE FORGE COUNTRY IN PACKS. KILN WARDENS GUARD THE DEEP KILNS."
+         },
+         {"h", "BOSSES"},
+         {
+               "p",
+               "THE HUSK KING RISES WHEN THE QUESTS SUMMON HIM. VALKOR AWAKENS AT THE COLD FORGE FOUNDRY. THE IRON COLOSSUS GUARDS THE BLAST HALL. THE HUD BOSS LOCATOR POINTS THE TRUE BEARING + DISTANCE + ELEVATION."
+         }
+      };
+         case 5 -> new String[][]{
+         {"h", "THE PRODUCTION LINE"},
+         {"p", "MINE ORE, FEED THE ORE CRUSHER, THEN THE THERMAL SMELTER, THEN THE BLAST FURNACE. FORGE TOOLS AND WEAPONS AT THE WORKBENCH."},
+         {"h", "POWER"},
+         {
+               "p",
+               "WATERWHEEL GENERATORS NEED A WATER HEAD ABOVE. DYNAMO CORES BURN FUEL. CAPACITOR BANKS BUFFER. RELAY PYLONS CARRY POWER ACROSS DISTANCE. MACHINES LINK BY PROXIMITY."
+         },
+         {"h", "THE MACHINE PANEL (G7)"},
+         {
+               "p",
+               "RIGHT-CLICK ANY GRID MACHINE TO OPEN ITS SERVICE PANEL: LIVE POWER STATUS, INPUT + OUTPUT BUFFERS, RECIPE PROGRESS AND THE MACHINE'S OWN OPERATING INSTRUCTIONS. KEY 1 LOADS THE HELD ITEM, KEY 2 EXTRACTS THE OUTPUT, E OR ESC CLOSES."
+         },
+         {"p", "MACHINE STATES: HOLLOW SQUARE = EMPTY FEED. FILLED SQUARE = CLOG. SAGGING WAVE = LOW VOLTAGE. RED BURST = OVERHEAT."}
+      };
+         case 6 -> new String[][]{
+         {"h", "NON-CUBE SHAPES"},
+         {
+               "p",
+               "HOLD A BUILDING BLOCK AND CYCLE ITS FORM: FULL CUBE, HALF SLAB, QUARTER PLATE, STAIR, SLOPE 45, SLOPE CORNER, CHAMFER, COLUMN, GIRDER, CORBEL ARCH, CHANNEL, TRIM EDGE. ROTATE TURNS THE HELD SHAPE."
+         },
+         {"p", "SHAPED CELLS NEVER CULL NEIGHBOR FACES, SUPPORT WALK-UP COLLISION AND FIT THE RAYCAST SELECTION BOX."}
+      };
+         case 7 -> new String[][]{
+         {"h", "THE LIGHT LAW"},
+         {"p", "FIRE LETS YOU SEE. CURRENT KEEPS YOU SAFE. EVERY WATT YOU DRAW IS BORROWED FROM THE DARK."},
+         {
+               "p",
+               "UNPOWERED PLAYER LIGHT (TORCH, LANTERN, SCONCE) ONLY ILLUMINATES. GRID-FED LAMPS AT LIGHT 12+ UNSUPPRESS GLOOM SPAWNS, STRIP GLOOM ARMOR AND BURN GLOOM MOBS."
+         },
+         {"p", "NIGHT DEBT RISES WITH DELIVERED WATTS; THE OSCILLOSCOPE'S RESIDUAL TRACE TRACKS IT. GLOOM TIDES GATHER ON THE FRONTIER."}
+      };
+         case 8 -> new String[][]{
+         {"h", "TEMPLATES"},
+         {
+               "p",
+               "THE TEMPLATE MANAGER SAVES AND REPLAYS REGIONS WITH SHAPES AND MACHINES. LOAD A TEMPLATE, A GHOST FOLLOWS THE CURSOR, ROTATE SPINS IT, RIGHT-CLICK STAMPS, UNDO REVERTS."
+         },
+         {"p", "BUILT-INS: HYDRO POWER STATION, FOUNDRY SMELTER BAY, PERIMETER FLOODLIGHT TOWER, STARTER WORKSHOP."}
+      };
+         case 9 -> new String[][]{
+         {"h", "COMMAND CATALOG"},
+         {
+               "p",
+               "THE CONSOLE OPENS WITH T OR /. TYPE / AND THE LIVE AUTOCOMPLETE LISTS EVERY SUBCOMMAND, MOB, BOSS, STRUCTURE AND BLOCK ID. TAB COMPLETES. UP/DOWN WALK HISTORY."
+         },
+         {
+               "p",
+               "CORE: SPAWN, PLACE, GIVE, UNDO, BOSS, GPU, PERF, TP. LEGACY: STAMP, LOCATE, PRESET, TEMPLATE, KEYBIND, DIFFICULTY, TONE, POWER, MACHINE, BREAKER."
+         }
+      };
+         default -> new String[][]{
+         {"h", "COMMAND CATALOG"},
+         {
+               "p",
+               "THE CONSOLE OPENS WITH T OR /. TYPE / AND THE LIVE AUTOCOMPLETE LISTS EVERY SUBCOMMAND, MOB, BOSS, STRUCTURE AND BLOCK ID. TAB COMPLETES. UP/DOWN WALK HISTORY."
+         }
+      };
+      };
+   }
+
+   public void key(int var1) {
+      if (var1 == 259) {
+         this.type(8);
+      }
+   }
+
+   public void render(int var1, int var2) {
+      this.w = var1;
+      this.h = var2;
+      Hud var3 = this.hud;
+      var3.ui.begin(var1, var2);
+      float var4 = this.uiScale();
+      var3.ui.rect(0.0F, 0.0F, (float)var1, (float)var2, 0.02F, 0.03F, 0.06F, 0.62F);
+      if (this.page == Page.GUIDE || this.page == Page.REBIND || this.page == Page.CONTROLS || this.page == Page.MAIN) {
+         this.tree = this.buildTree(var1, var2, this.page);
+         FlexLayout.layout(this.tree, (float)var1, (float)var2);
+         this.drawNode(this.tree, var3, var4);
+      } else if (this.page == Page.GRAPHICS) {
+         this.renderSettingsPanel(var4);
+      } else {
+         this.renderSettingsPanel(var4);
+      }
+
+      var3.ui.end();
+   }
+
+   private void drawNode(FlexNode var1, Hud var2, float var3) {
+      boolean var4 = !var1.id.isEmpty() && var1.hits((float)this.mx, (float)this.my);
+      String var5 = var1.style;
+      switch (var5) {
+         case "button":
+            boolean var8 = "main.quit".equals(var1.id);
+            float var9 = Math.max(var1.h, 26.0F * Math.max(1.0F, var3 * 0.9F));
+            var2.ui.plate(var1.x, var1.y, var1.w, var9, 4.0F);
+            if (var8) {
+               var2.ui.hazardStripes(var1.x + var1.w - 40.0F, var1.y + var9 - 5.0F, 34.0F, 4.0F);
             }
-        }
-        seedFocus = false;
-    }
 
-    /** Slider drag: pointer x -> raw value. */
-    private void slideTo(int idx, float px) {
-        SettingsLayout L = lastLayout;
-        if (L == null) return;
-        SettingsLayout.RowLayout r = lastRowLayouts.get(idx);
-        Entry e = lastEntries.get(idx);
-        if (e.slider == null) return;
-        float frac = Math.clamp((px - r.trackX) / Math.max(1, r.trackW), 0, 1);
-        e.slider.accept(e.row.sliderMin + frac * (e.row.sliderMax - e.row.sliderMin));
-    }
-
-    /** Thumb drag: pointer y -> scroll offset. */
-    private void dragThumbTo(double py) {
-        SettingsLayout L = lastLayout;
-        if (L == null || lastMaxScroll <= 0) return;
-        float viewportH = L.viewportBottom() - L.viewportTop();
-        float contentH = viewportH + lastMaxScroll;
-        float thumbH = Math.max(24f, viewportH * viewportH / Math.max(1, contentH));
-        float frac = (float) Math.clamp((py - L.viewportTop() - thumbH / 2) / Math.max(1, viewportH - thumbH), 0, 1);
-        settingsScroll = (int) Math.round(frac * lastMaxScroll);
-    }
-
-    private void applySeed() {
-        try {
-            long sd = seedInput.isEmpty() ? new java.util.Random().nextLong() : Long.parseLong(seedInput, 36);
-            seedInput = "";
-            host.regenerate(sd);
-        } catch (NumberFormatException ignored) { }
-    }
-
-    private void resetTab() {
-        Renderer.Rtx r = renderer.rtx;
-        switch (settingsTab) {
-            case 0 -> {
-                bf.gfx.Settings.get().applyPreset("medium");
-                bf.gfx.Settings.get().poll(renderer);
-                r.fov = 70; r.exposure = 1f;
+            if (var4) {
+               var2.ui.voltageRail(var1.x + 3.0F, var1.y + 3.0F, Math.min(20.0F, var9 - 6.0F));
             }
-            case 1 -> audioBus().masterGain = 1f;
-            case 2 -> { r.sensMult = 1f; host.setInvertY(false); host.setStepAssist(true); }
-            default -> { host.setRadius(8); host.setAutosaveSec(60); }
-        }
-        host.toastMsg("TAB RESET TO DEFAULTS");
-    }
 
-    private int timeIdx = 1;
+            float[] var10 = var8 ? Ui2D.HAZARD : (var4 ? Ui2D.VOLTAGE : Ui2D.CERAMIC);
+            if (var1.text) {
+               for (int var18 = 0; var18 < var1.lines.size(); var18++) {
+                  var2.ui
+                     .textC(
+                        var1.x + var1.w / 2.0F,
+                        var1.y + (float)var18 * FlexLayout.lineHeight(var1.scale) + 3.0F,
+                        var1.lines.get(var18),
+                        var10[0],
+                        var10[1],
+                        var10[2],
+                        1.0F,
+                        var1.scale
+                     );
+               }
+            }
 
-    /** PHASE 2: the rebind capture state (InputController captures the next key). */
-    public String rebindAction = null;
+            return;
+         case "title":
+            for (int var17 = 0; var17 < var1.lines.size(); var17++) {
+               var2.ui
+                  .text(
+                     var1.x,
+                     var1.y + (float)var17 * FlexLayout.lineHeight(var1.scale) + 2.0F,
+                     var1.lines.get(var17),
+                     Ui2D.VOLTAGE[0],
+                     Ui2D.VOLTAGE[1],
+                     Ui2D.VOLTAGE[2],
+                     1.0F,
+                     var1.scale
+                  );
+            }
 
-    /** Scissor-clipped scroll advance for the guide + rebind viewports. */
-    public void scroll(int dir) {
-        if (page == Page.GUIDE) codexScroll = Math.max(0, codexScroll - dir * 12);
-        else if (page == Page.REBIND) rebindScroll = Math.max(0, rebindScroll - dir * 12);
-    }
+            return;
+         case "hint":
+            for (int var16 = 0; var16 < var1.lines.size(); var16++) {
+               var2.ui
+                  .text(var1.x, var1.y + (float)var16 * FlexLayout.lineHeight(var1.scale) + 2.0F, var1.lines.get(var16), 0.55F, 0.62F, 0.74F, 0.95F, var1.scale);
+            }
+
+            return;
+         case "key":
+         case "conflict":
+            boolean var11 = var1.id.contains(".key.") && this.rebindAction != null && var1.id.endsWith(this.rebindAction);
+            float[] var12 = var1.style.equals("conflict") ? Ui2D.HAZARD : (var11 ? new float[]{0.5F, 0.4F, 0.2F} : new float[]{0.16F, 0.2F, 0.26F});
+            var2.ui.rect(var1.x - 3.0F, var1.y - 1.0F, var1.w + 6.0F, var1.h, var12[0], var12[1], var12[2], 0.95F);
+            var2.ui.rect(var1.x - 3.0F, var1.y - 1.0F, var1.w + 6.0F, 1.0F, 0.28F, 0.3F, 0.34F, 0.9F);
+
+            for (int var20 = 0; var20 < var1.lines.size(); var20++) {
+               var2.ui
+                  .textC(
+                     var1.x + var1.w / 2.0F,
+                     var1.y + (float)var20 * FlexLayout.lineHeight(var1.scale) + 2.0F,
+                     var1.lines.get(var20),
+                     var1.style.equals("conflict") ? 1.0F : 0.9F,
+                     var1.style.equals("conflict") ? 0.85F : 0.94F,
+                     var1.style.equals("conflict") ? 0.4F : 1.0F,
+                     1.0F,
+                     var1.scale
+                  );
+            }
+
+            return;
+         default:
+            if (!var1.text) {
+               if ("panel".equals(var1.style)) {
+                  var2.ui.plate(var1.x, var1.y, var1.w, var1.h, 6.0F);
+                  if (var1.scrollable) {
+                     var2.ui.flush();
+                     GL45C.glEnable(3089);
+                     GL45C.glScissor((int)var1.x, (int)((float)this.h - var1.y - var1.h), (int)var1.w, (int)var1.h);
+                  }
+               }
+
+               float var13 = var1.scrollable ? this.scrollOffset(var1) : 0.0F;
+
+               for (FlexNode var15 : var1.children) {
+                  if (var1.scrollable) {
+                     this.drawScrolled(var15, var2, var13);
+                  } else {
+                     this.drawNode(var15, var2, var3);
+                  }
+               }
+
+               if ("panel".equals(var1.style) && var1.scrollable) {
+                  var2.ui.flush();
+                  GL45C.glDisable(3089);
+               }
+            } else {
+               for (int var19 = 0; var19 < var1.lines.size(); var19++) {
+                  var2.ui
+                     .text(
+                        var1.x, var1.y + (float)var19 * FlexLayout.lineHeight(var1.scale) + 2.0F, var1.lines.get(var19), 0.86F, 0.9F, 0.96F, 0.96F, var1.scale
+                     );
+               }
+            }
+      }
+   }
+
+   private float scrollOffset(FlexNode var1) {
+      return this.page == Page.REBIND && "rebind.list".equals(var1.id) ? (float)(-this.rebindScroll) : (float)(-this.codexScroll);
+   }
+
+   private void drawScrolled(FlexNode var1, Hud var2, float var3) {
+      float var4 = var1.y;
+      var1.y += var3;
+      if (!(var1.y + var1.h < 0.0F) && !(var1.y > (float)this.h)) {
+         this.drawNode(var1, var2, 1.0F);
+         var1.y = var4;
+      } else {
+         var1.y = var4;
+      }
+   }
+
+   private List<Entry> settingsEntries() {
+      Renderer.Rtx var1 = this.renderer != null ? this.renderer.rtx : new Renderer.Rtx();
+      ArrayList var2 = new ArrayList();
+      switch (this.settingsTab) {
+         case 0:
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.info(
+                     "ACTIVE GPU",
+                     this.renderer != null
+                        ? this.renderer.gpuName
+                           + " | "
+                           + this.renderer.glVendor
+                           + " | "
+                           + this.renderer.glVersion
+                           + (GpuPrefs.looksIntegrated(this.renderer.gpuName) ? " | [!] INTEGRATED ADAPTER - SWITCH BELOW OR USE THE STRATA LAUNCHER" : "")
+                        : "HEADLESS PANEL (no GPU)"
+                  ),
+                  null,
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "PREFERRED GPU",
+                     "Windows hybrid systems: which adapter the game gets on the NEXT launch. High Performance = the discrete RTX/AMD part.",
+                     new String[]{"DEFAULT", "POWER SAVE", "HIGH PERF"},
+                     gpuPrefIdx()
+                  ),
+                  var1x -> this.host.setGpuPref(gpuPrefValues()[var1x]),
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.action("APPLY GPU PREFERENCE", "Saves the preference and relaunches the game (the session saves first)."), null, () -> {
+                     if (!this.host.gpuRestart()) {
+                        this.host.toastMsg("GPU PREFERENCE SAVED - RESTART THE GAME TO APPLY");
+                     }
+                  }, null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "QUALITY PRESET",
+                     "Overall graphics tier. Stepping down sheds RTGI, POM and SSR before resolution and distance. Your manual choice is never auto-lowered.",
+                     new String[]{"LOW", "MEDIUM", "HIGH", "ULTRA"},
+                     Settings.get().presetIdx()
+                  ),
+                  var1x -> {
+                     Settings.get().applyPreset(Settings.PRESETS[var1x]);
+                     Settings.get().markUserPreset();
+                     Settings.get().poll(this.renderer);
+                  },
+                  null,
+                  null
+               )
+            );
+            int var3 = (int)Settings.get().num("aspectIdx", 0.0);
+            int var4 = Math.clamp((long)var3, 0, ASPECTS.length - 1);
+            String[] var5 = resOptions(var4);
+            int var6 = (int)Settings.get().num("winW", (double)this.w);
+            int var7 = (int)Settings.get().num("winH", (double)this.h);
+            int var8 = -1;
+
+            for (int var9 = 0; var9 < RES_W[var4].length; var9++) {
+               if (RES_W[var4][var9] == var6 && RES_H[var4][var9] == var7) {
+                  var8 = var9;
+                  break;
+               }
+            }
+
+            int var10 = var8 < 0 ? 0 : var8;
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "WINDOW ASPECT", "Monitor-native, or letter the window to a fixed ratio (16:9, 16:10, 21:9 ultrawide, 4:3 retro).", ASPECTS, var4
+                  ),
+                  var0 -> Settings.get().setNum("aspectIdx", (double)var0),
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "RESOLUTION",
+                     "Window size in pixels (at least Full HD 1920x1080 when the monitor allows it). Applies immediately + persists.",
+                     var5,
+                     var10
+                  ),
+                  var2x -> {
+                     if (var2x < RES_W[var4].length) {
+                        this.host.applyWindowMode(RES_W[var4][var2x], RES_H[var4][var2x]);
+                     }
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "RENDER SCALE",
+                     "Internal resolution, FSR1-upscaled to the window. 77% is the sweet spot on weak GPUs.",
+                     new String[]{"50%", "67%", "77%", "100%"},
+                     renderScaleIdx(var1.renderScale)
+                  ),
+                  var2x -> {
+                     int[] var3x = new int[]{50, 67, 77, 100};
+                     var1.renderScale = var3x[var2x];
+                     Settings.get().setScalePct(var3x[var2x]);
+                     this.renderer.requestResize();
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "GLOBAL ILLUM",
+                     "One-bounce voxel global illumination (indirect light) plus its edge-aware denoiser.",
+                     new String[]{"OFF", "LOW", "HIGH"},
+                     var1.gi
+                  ),
+                  var1x -> var1.gi = var1x,
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("RT SHADOWS", "Ray-traced soft sun shadows (voxel DDA rays through the cascades).", var1.shadows),
+                  null,
+                  () -> var1.shadows = !var1.shadows,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("SSR", "Screen-space reflections on water and glass.", var1.ssr), null, () -> var1.ssr = !var1.ssr, null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("DENOISER", "Edge-aware spatial filter smoothing the GI; costs a post pass.", var1.denoise),
+                  null,
+                  () -> var1.denoise = !var1.denoise,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("SHARPEN", "Contrast-adaptive sharpening after the upscale.", var1.sharpen),
+                  null,
+                  () -> var1.sharpen = !var1.sharpen,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "BLOOM",
+                     "Glow around emissive and strongly lit surfaces. OFF / LOW / HIGH glow strength.",
+                     new String[]{"OFF", "LOW", "HIGH"},
+                     !var1.bloom ? 0 : (var1.bloomHigh ? 2 : 1)
+                  ),
+                  var2x -> {
+                     var1.bloom = var2x > 0;
+                     var1.bloomHigh = var2x == 2;
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(new Entry(SettingsLayout.Row.toggle("FOG", "Distance and underwater fog.", var1.fog), null, () -> var1.fog = !var1.fog, null));
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("VIGNETTE", "Subtle screen edge darkening.", var1.vignette), null, () -> var1.vignette = !var1.vignette, null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("DARK-OUT BLIND", "Accessibility: the blind flash dims the screen instead of a white flash.", var1.darkOut),
+                  null,
+                  () -> var1.darkOut = !var1.darkOut,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("VSYNC", "Cap frames to the monitor refresh (latency rises, power drops).", Settings.get().bool("vsync")),
+                  null,
+                  () -> this.host.setVsync(!Settings.get().bool("vsync")),
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "FIELD OF VIEW", "Camera FOV in degrees. 55 is narrow/tele, 110 is wide/fisheye.", 55.0F, 110.0F, (float)var1.fov, var1.fov + " DEG"
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("fov", var0)
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "EXPOSURE",
+                     "HDR exposure before tone mapping. Raise for gloomy depths.",
+                     0.3F,
+                     3.0F,
+                     var1.exposure,
+                     String.format("%.2f EV", var1.exposure)
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("exposure", var0)
+               )
+            );
+            break;
+         case 1:
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "MASTER VOLUME",
+                     "Bus gain applied to every spatial sound event. 0 mutes the world.",
+                     0.0F,
+                     1.0F,
+                     this.audioBus().masterGain,
+                     Math.round(this.audioBus().masterGain * 100.0F) + "%"
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("masterGain", var0)
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("AUDIO DEBUG", "Print the ambient audio mix + listener state lines to the console.", this.audioBus().debug),
+                  null,
+                  () -> this.audioBus().debug = !this.audioBus().debug,
+                  null
+               )
+            );
+            break;
+         case 2:
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "MOUSE SENSITIVITY",
+                     "Look speed multiplier. 0.25 is precise, 3.0 is twitch.",
+                     0.25F,
+                     3.0F,
+                     var1.sensMult,
+                     String.format("%.2fX", var1.sensMult)
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("sens", var0)
+               )
+            );
+            var2.add(
+               new Entry(SettingsLayout.Row.toggle("INVERT Y", "Flip the vertical look axis (flight-sim style).", this.host.invertY()), null, () -> {
+                  this.host.setInvertY(!this.host.invertY());
+                  GameSettings.setAndApply("invertY", this.host.invertY());
+               }, null)
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("STEP ASSIST", "Climb 1/8-block terrain steps smoothly (the O key toggles this in game).", this.host.stepAssist()),
+                  null,
+                  () -> {
+                     this.host.setStepAssist(!this.host.stepAssist());
+                     GameSettings.setAndApply("stepAssist", this.host.stepAssist());
+                  },
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "FIELD OF VIEW", "Camera FOV in degrees (same slider as the GRAPHICS tab).", 55.0F, 110.0F, (float)var1.fov, var1.fov + " DEG"
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("fov", var0)
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.action("REBIND KEYS", "Opens the full rebind page: click a badge, press a new key, ESC cancels."), null, () -> {
+                     this.page = Page.REBIND;
+                     this.rebindScroll = 0;
+                  }, null
+               )
+            );
+            break;
+         default:
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "GAME MODE",
+                     "Survival: hearts, timed mining, no flight. Creative: fly (F or double-tap SPACE) and instant break.",
+                     new String[]{"SURVIVAL", "CREATIVE"},
+                     this.host.creativeMode() ? 1 : 0
+                  ),
+                  var1x -> {
+                     this.host.setGameMode(var1x == 1);
+                     GameSettings.setAndApply("gamemode", var1x == 1);
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.slider(
+                     "VIEW DISTANCE",
+                     "Chunk radius kept generated around the player. Each step costs mesh + VRAM.",
+                     2.0F,
+                     16.0F,
+                     (float)this.host.radius(),
+                     this.host.radius() + " CH"
+                  ),
+                  null,
+                  null,
+                  var0 -> GameSettings.setAndApply("radius", var0)
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "TIME OF DAY",
+                     "Sun position: drives light angle, color and the night spawns.",
+                     new String[]{"DAWN", "NOON", "DUSK", "NIGHT"},
+                     this.timeIdx
+                  ),
+                  var1x -> {
+                     this.timeIdx = var1x;
+                     this.host.setTime(new double[]{0.0, 0.25, 0.5, 0.75}[var1x]);
+                     GameSettings.setAndApply("timeOfDay", new double[]{0.0, 0.25, 0.5, 0.75}[var1x]);
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.segment(
+                     "AUTOSAVE",
+                     "How often edited chunks + your position snapshot to the background save thread.",
+                     new String[]{"30S", "60S", "120S", "OFF"},
+                     this.autosaveIdx()
+                  ),
+                  var1x -> {
+                     this.host.setAutosaveSec(new int[]{30, 60, 120, 0}[var1x]);
+                     GameSettings.setAndApply("autosave", new int[]{30, 60, 120, 0}[var1x]);
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.textApply("WORLD SEED", "Type a seed then APPLY: empty means a random one. APPLY regenerates the world.", this.seedInput),
+                  null,
+                  null,
+                  null
+               )
+            );
+      }
+
+      return var2;
+   }
+
+   private int autosaveIdx() {
+      int var1 = this.host.autosaveSec();
+      if (var1 == 30) {
+         return 0;
+      } else if (var1 == 60) {
+         return 1;
+      } else {
+         return var1 == 120 ? 2 : 3;
+      }
+   }
+
+   private static int gpuPrefIdx() {
+      return switch (GpuPrefs.load()) {
+         case POWER_SAVING -> 1;
+         case HIGH_PERFORMANCE -> 2;
+         default -> 0;
+      };
+   }
+
+   private static int renderScaleIdx(int var0) {
+      int[] var1 = new int[]{50, 67, 77, 100};
+
+      for (int var2 = 0; var2 < var1.length; var2++) {
+         if (var1[var2] == var0) {
+            return var2;
+         }
+      }
+
+      return 3;
+   }
+
+   private static GpuPrefs.Pref[] gpuPrefValues() {
+      return new GpuPrefs.Pref[]{GpuPrefs.Pref.SYSTEM_DEFAULT, GpuPrefs.Pref.POWER_SAVING, GpuPrefs.Pref.HIGH_PERFORMANCE};
+   }
+
+   private AudioBus audioBus() {
+      return this.host.audioBus();
+   }
+
+   private void renderSettingsPanel(float var1) {
+      SettingsLayout var2 = SettingsLayout.of((float)this.w, (float)this.h);
+      this.lastLayout = var2;
+      this.lastSc = var1;
+      List<Entry> var3 = this.settingsEntries();
+      this.lastEntries = var3;
+      ArrayList var4 = new ArrayList(var3.size());
+
+      for (Entry var6 : var3) {
+         var4.add(var6.row);
+      }
+
+      List var24 = SettingsLayout.layoutRows(var2, var4, var1);
+      this.lastRowLayouts = var24;
+      this.hud.ui.plate(var2.panelX, var2.panelY, var2.panelW, var2.panelH, 6.0F);
+      this.hud.ui.text(var2.contentLeft, var2.tabY + 2.0F, "SETTINGS", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var1 * 0.9F);
+      this.hud
+         .ui
+         .rect(var2.contentLeft + 100.0F * var1, var2.tabY + 14.0F, 60.0F * var1, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      this.hud.ui.hazardStripes(var2.contentRight - 92.0F * var1, var2.tabY + 10.0F, 88.0F * var1, 4.0F);
+      float var25 = (var2.contentW - (float)(TABS.length - 1) * 8.0F * var1) / (float)TABS.length;
+
+      for (int var7 = 0; var7 < TABS.length; var7++) {
+         float var8 = var2.contentLeft + (float)var7 * (var25 + 8.0F * var1);
+         boolean var9 = var7 == this.settingsTab;
+         float var10 = var2.tabY + 18.0F;
+         this.hud.ui.plate(var8, var10, var25, 18.0F, 3.0F);
+         if (var9) {
+            this.hud.ui.voltageRail(var8 + 2.0F, var10 + 2.0F, 14.0F);
+         }
+
+         this.hud.ui.textC(var8 + var25 / 2.0F, var10 + 6.0F, TABS[var7], var9 ? 1.0F : 0.62F, var9 ? 1.0F : 0.66F, var9 ? 1.0F : 0.72F, 1.0F, var1 * 0.7F);
+      }
+
+      float var26 = 110.0F * var1;
+      float var27 = 26.0F * var1;
+      float var28 = 12.0F * var1;
+      float var29 = var2.contentLeft;
+      float var11 = var29 + var26 + var28;
+      float var12 = var2.contentRight - var26;
+      float var13 = var2.footerY + (46.0F - 26.0F * var1) / 2.0F;
+      this.footerButton(var29, var13, var26, var27, "APPLY", var1);
+      this.footerButton(var11, var13, var26, var27, "RESET", var1);
+      this.footerButton(var12, var13, var26, var27, "BACK", var1);
+      this.hud.ui.flush();
+      GL45C.glEnable(3089);
+      GL45C.glScissor((int)var2.scissorX, (int)var2.scissorY, (int)var2.scissorW, (int)var2.scissorH);
+
+      try {
+         float var14 = var2.viewportBottom() - var2.viewportTop();
+         float var15 = SettingsLayout.contentHeight(var24);
+         this.lastMaxScroll = Math.max(0.0F, var15 - var14);
+         this.settingsScroll = (int)Math.clamp((float)this.settingsScroll, 0.0F, this.lastMaxScroll);
+         float var16 = var2.viewportTop() - (float)this.settingsScroll;
+
+         for (int var17 = 0; var17 < var24.size(); var17++) {
+            SettingsLayout.RowLayout var18 = (SettingsLayout.RowLayout)var24.get(var17);
+            float var19 = var16 + var18.top;
+            if (!(var19 + var18.h < var2.viewportTop() - 4.0F)) {
+               if (var19 > var2.viewportBottom() + 4.0F) {
+                  break;
+               }
+
+               this.drawRow(var2, var18, var19, (Entry)var3.get(var17), var1);
+            }
+         }
+
+         if (this.lastMaxScroll > 0.0F) {
+            float var30 = var2.contentRight + 7.0F;
+            float var31 = var2.viewportTop();
+            this.hud.ui.rect(var30, var31, 10.0F, var14, 0.08F, 0.1F, 0.14F, 0.8F);
+            float var32 = Math.max(24.0F, var14 * var14 / Math.max(1.0F, var15));
+            float var20 = var31 + (var14 - var32) * ((float)this.settingsScroll / this.lastMaxScroll);
+            this.hud.ui.rect(var30, var20, 10.0F, var32, 0.5F, 0.55F, 0.62F, 0.9F);
+         }
+
+         this.hud.ui.flush();
+      } finally {
+         GL45C.glDisable(3089);
+      }
+   }
+
+   private void drawRow(SettingsLayout var1, SettingsLayout.RowLayout var2, float var3, Entry var4, float var5) {
+      float var6 = var3 - var2.top;
+      this.hud.ui.text(var1.contentLeft, var3 + 2.0F, var4.row.title, 0.92F, 0.94F, 1.0F, 1.0F, 0.78F * var5);
+      float var7 = var3 + 2.0F + 10.0F * var5;
+
+      for (String var11 : var2.descLines) {
+         this.hud.ui.text(var1.contentLeft, var7, var11, 0.56F, 0.6F, 0.66F, 0.95F, 0.66F * var5);
+         var7 += 10.0F * var5;
+      }
+
+      switch (SettingsLayout.Kind.valueOf(var4.row.kind)) {
+         case SEGMENT:
+            for (int var27 = 0; var27 < var4.row.options.length; var27++) {
+               float var29 = var2.segX[var27];
+               float var31 = var6 + var2.segY;
+               float var33 = var2.segW;
+               float var34 = var2.segH;
+               boolean var35 = var27 == var4.row.selected;
+               boolean var36 = !this.thumbDrag && this.in(var29, var31, var33, var34);
+               this.hud.ui.plate(var29, var31, var33, var34, 3.0F);
+               if (var35) {
+                  this.hud.ui.voltageRail(var29 + 2.0F, var31 + 2.0F, Math.min(14.0F, var33 * 0.2F));
+               }
+
+               this.hud
+                  .ui
+                  .textC(
+                     var29 + var33 / 2.0F,
+                     var31 + var34 / 2.0F - 4.0F * var5,
+                     var4.row.options[var27],
+                     var35 ? 1.0F : (var36 ? 0.85F : 0.6F),
+                     var35 ? 1.0F : (var36 ? 0.88F : 0.64F),
+                     var35 ? 1.0F : (var36 ? 0.95F : 0.72F),
+                     1.0F,
+                     var5 * 0.62F
+                  );
+            }
+            break;
+         case TOGGLE:
+            boolean var26 = var4.row.on;
+            float var28 = var2.pillX;
+            float var30 = var6 + var2.pillY;
+            float var32 = var2.pillW;
+            float var12 = var2.pillH;
+            this.hud.ui.plate(var28, var30, var32, var12, 12.0F);
+            this.hud.ui.rect(var28 + 2.0F, var30 + 2.0F, var32 - 4.0F, var12 - 4.0F, var26 ? 0.16F : 0.1F, var26 ? 0.42F : 0.13F, var26 ? 0.3F : 0.16F, 0.9F);
+            float var13 = var26 ? var28 + var32 - var32 * 0.42F : var28 + 2.0F;
+            this.hud.ui.rect(var13, var30 + 2.0F, var32 * 0.4F - 4.0F, var12 - 4.0F, 0.9F, 0.92F, 0.95F, 1.0F);
+            this.hud
+               .ui
+               .textC(
+                  var28 + var32 / 2.0F,
+                  var30 + var12 / 2.0F - 4.0F * var5,
+                  var26 ? "ON" : "OFF",
+                  var26 ? 0.2F : 0.5F,
+                  var26 ? 0.6F : 0.55F,
+                  var26 ? 0.25F : 0.6F,
+                  1.0F,
+                  var5 * 0.62F
+               );
+            break;
+         case SLIDER:
+            float var14 = var2.trackX;
+            float var15 = var6 + var2.trackY;
+            this.hud.ui.rect(var14, var15, var2.trackW, var2.trackH, 0.08F, 0.1F, 0.14F, 0.95F);
+            float var16 = var4.row.sliderMax > var4.row.sliderMin
+               ? Math.clamp((var4.row.sliderValue - var4.row.sliderMin) / (var4.row.sliderMax - var4.row.sliderMin), 0.0F, 1.0F)
+               : 0.0F;
+            this.hud.ui.rect(var14, var15, var2.trackW * var16, var2.trackH, 0.42F, 0.66F, 0.86F, 0.95F);
+            this.hud.ui.rect(var2.knobX, var15 - 2.0F * var5, 14.0F * var5, var2.trackH + 4.0F * var5, 0.92F, 0.94F, 0.98F, 1.0F);
+            this.hud.ui.text(var2.valueX, var6 + var2.valueY, var4.row.valueText, 0.85F, 0.9F, 0.95F, 1.0F, var5 * 0.7F);
+            break;
+         case TEXT_APPLY:
+            boolean var17 = this.seedFocus;
+            float var18 = var6 + var2.fieldY;
+            float var19 = var6 + var2.applyY;
+            this.hud.ui.screenPanel(var2.fieldX, var18, var2.fieldW, var2.fieldH);
+            this.hud.ui.text(var2.fieldX + 6.0F * var5, var18 + 8.0F * var5, "SEED:", Ui2D.BRASS[0], Ui2D.BRASS[1], Ui2D.BRASS[2], 1.0F, var5 * 0.7F);
+            this.hud
+               .ui
+               .text(
+                  var2.fieldX + 40.0F * var5,
+                  var18 + 8.0F * var5,
+                  var4.row.text + (var17 ? "_" : ""),
+                  Ui2D.CYAN[0],
+                  Ui2D.CYAN[1],
+                  Ui2D.CYAN[2],
+                  1.0F,
+                  var5 * 0.7F
+               );
+            this.hud.ui.plate(var2.applyX, var19, var2.applyW, var2.applyH, 4.0F);
+            this.hud.ui.voltageRail(var2.applyX + 3.0F, var19 + 3.0F, 16.0F);
+            this.hud
+               .ui
+               .textC(var2.applyX + var2.applyW / 2.0F, var19 + 8.0F * var5, "APPLY", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var5 * 0.7F);
+            break;
+         case ACTION:
+            float var20 = var2.pillX;
+            float var21 = var6 + var2.pillY;
+            float var22 = var2.pillW;
+            float var23 = var2.pillH;
+            boolean var24 = !this.thumbDrag && this.in(var20, var21, var22, var23);
+            float[] var25 = var24 ? Ui2D.VOLTAGE : Ui2D.CERAMIC;
+            this.hud.ui.plate(var20, var21, var22, var23, 4.0F);
+            this.hud.ui.voltageRail(var20 + 3.0F, var21 + 3.0F, 16.0F);
+            this.hud.ui.textC(var20 + var22 / 2.0F, var21 + var23 / 2.0F - 4.0F * var5, var4.row.title, var25[0], var25[1], var25[2], 1.0F, var5 * 0.62F);
+         case INFO:
+      }
+   }
+
+   private void footerButton(float var1, float var2, float var3, float var4, String var5, float var6) {
+      boolean var7 = this.in(var1, var2, var3, var4);
+      this.hud.ui.plate(var1, var2, var3, var4, 4.0F);
+      if (var7) {
+         this.hud.ui.voltageRail(var1 + 3.0F, var2 + 3.0F, 18.0F);
+      }
+
+      if (var5.equals("BACK")) {
+         this.hud.ui.hazardStripes(var1 + var3 - 40.0F, var2 + var4 - 6.0F, 34.0F, 3.0F);
+      }
+
+      this.hud
+         .ui
+         .textC(var1 + var3 / 2.0F, var2 + var4 / 2.0F - 4.0F * var6, var5, var7 ? 1.0F : 0.86F, var7 ? 1.0F : 0.9F, var7 ? 1.0F : 0.96F, 1.0F, var6 * 0.72F);
+   }
+
+   private void clickSettingsPanel() {
+      SettingsLayout var1 = this.lastLayout;
+      if (var1 != null && this.lastEntries != null && this.lastRowLayouts != null) {
+         float var2 = this.lastSc;
+         float var3 = (var1.contentW - (float)(TABS.length - 1) * 8.0F * var2) / (float)TABS.length;
+
+         for (int var4 = 0; var4 < TABS.length; var4++) {
+            float var5 = var1.contentLeft + (float)var4 * (var3 + 8.0F * var2);
+            if (this.in(var5, var1.tabY + 18.0F, var3, 18.0F)) {
+               this.settingsTab = var4;
+               this.settingsScroll = 0;
+               this.seedFocus = false;
+               return;
+            }
+         }
+
+         float var17 = 110.0F * var2;
+         float var18 = 26.0F * var2;
+         float var6 = 12.0F * var2;
+         float var7 = var1.contentLeft;
+         float var8 = var7 + var17 + var6;
+         float var9 = var1.contentRight - var17;
+         float var10 = var1.footerY + (46.0F - 26.0F * var2) / 2.0F;
+         if (this.in(var7, var10, var17, var18)) {
+            Settings.get().poll(this.renderer);
+            this.host.toastMsg("SETTINGS APPLIED");
+         } else if (this.in(var8, var10, var17, var18)) {
+            this.resetTab();
+         } else if (this.in(var9, var10, var17, var18)) {
+            this.page = Page.MAIN;
+            this.seedFocus = false;
+         } else {
+            if (this.lastMaxScroll > 0.0F) {
+               float var11 = var1.contentRight + 7.0F;
+               if (this.in(var11, var1.viewportTop(), 10.0F, var1.viewportBottom() - var1.viewportTop())) {
+                  this.thumbDrag = true;
+                  this.dragThumbTo(this.my);
+                  return;
+               }
+            }
+
+            if (!(this.my < (double)var1.viewportTop()) && !(this.my > (double)var1.viewportBottom())) {
+               float var19 = var1.viewportTop() - (float)this.settingsScroll;
+               float var12 = (float)this.my - var19;
+
+               for (int var13 = 0; var13 < this.lastRowLayouts.size(); var13++) {
+                  SettingsLayout.RowLayout var14 = this.lastRowLayouts.get(var13);
+                  Entry var15 = this.lastEntries.get(var13);
+                  if (!(var12 < var14.top) && !(var12 > var14.top + var14.h)) {
+                     switch (SettingsLayout.Kind.valueOf(var15.row.kind)) {
+                        case SEGMENT:
+                           for (int var16 = 0; var16 < var14.segX.length; var16++) {
+                              if (this.in(var14.segX[var16], var19 + var14.segY, var14.segW, var14.segH)) {
+                                 if (var15.segment != null) {
+                                    var15.segment.accept(var16);
+                                 }
+
+                                 return;
+                              }
+                           }
+                           break;
+                        case TOGGLE:
+                           if (this.in(var14.pillX, var19 + var14.pillY, var14.pillW, var14.pillH)) {
+                              if (var15.toggle != null) {
+                                 var15.toggle.run();
+                              }
+
+                              return;
+                           }
+                           break;
+                        case SLIDER:
+                           if (this.in(var14.trackX - 4.0F, var19 + var14.trackY - 6.0F, var14.trackW + 8.0F, var14.trackH + 12.0F)) {
+                              this.sliderDrag = true;
+                              this.sliderDragIdx = var13;
+                              this.slideTo(var13, (float)this.mx);
+                              return;
+                           }
+                           break;
+                        case TEXT_APPLY:
+                           if (this.in(var14.fieldX, var19 + var14.fieldY, var14.fieldW, var14.fieldH)) {
+                              this.seedFocus = true;
+                              return;
+                           }
+
+                           if (this.in(var14.applyX, var19 + var14.applyY, var14.applyW, var14.applyH)) {
+                              this.applySeed();
+                              return;
+                           }
+                           break;
+                        case ACTION:
+                           if (this.in(var14.pillX, var19 + var14.pillY, var14.pillW, var14.pillH)) {
+                              if (var15.toggle != null) {
+                                 var15.toggle.run();
+                              }
+
+                              return;
+                           }
+                        case INFO:
+                     }
+                  }
+               }
+
+               this.seedFocus = false;
+            } else {
+               this.seedFocus = false;
+            }
+         }
+      }
+   }
+
+   /**
+    * GLGate test hook: drives the REAL user path (mouseMove -> click -> slideTo) against the
+    * FIELD OF VIEW slider on the currently open settings tab, targeting a specific value.
+    * Scrolls the row into view first if it sits below the fold. Returns false if no FOV row found.
+    */
+   public boolean glgateClickFovSlider(float targetValue) {
+      SettingsLayout layout = this.lastLayout;
+      if (layout == null || this.lastEntries == null || this.lastRowLayouts == null) {
+         return false;
+      }
+      int idx = -1;
+      for (int i = 0; i < this.lastEntries.size(); i++) {
+         Entry e = this.lastEntries.get(i);
+         if (e != null && e.row != null && "FIELD OF VIEW".equals(e.row.title)) {
+            idx = i;
+            break;
+         }
+      }
+      if (idx < 0) {
+         return false;
+      }
+      Entry entry = this.lastEntries.get(idx);
+      SettingsLayout.RowLayout row = this.lastRowLayouts.get(idx);
+      if (entry.slider == null || row == null) {
+         return false;
+      }
+      // scroll so the row is fully inside the viewport (like a user would)
+      float viewportTop = layout.viewportTop();
+      float viewportBottom = layout.viewportBottom();
+      float rowY = row.top - (float)this.settingsScroll + viewportTop;
+      if (rowY < viewportTop + 4.0F || rowY + row.h > viewportBottom - 4.0F) {
+         float target = row.top + row.h / 2.0F - (viewportBottom - viewportTop) / 2.0F;
+         this.settingsScroll = Math.round(Math.max(0.0F, Math.min(this.lastMaxScroll, target)));
+      }
+      float y = row.top - (float)this.settingsScroll + viewportTop + row.h / 2.0F;
+      float t = Math.clamp((targetValue - entry.row.sliderMin) / Math.max(0.001F, entry.row.sliderMax - entry.row.sliderMin), 0.0F, 1.0F);
+      float x = row.trackX + t * row.trackW;
+      // exact user path: hover, press, drag-release
+      this.mouseMove((double)x, (double)y, this.w, this.h);
+      this.click((double)x, (double)y, this.w, this.h);
+      // while sliderDrag is latched, move the mouse like a drag then release via mouseMove(leftDown=false)
+      this.mouseMove((double)(x + 2.0F), (double)y, this.w, this.h, true);
+      this.mouseMove((double)x, (double)y, this.w, this.h, false);
+      return true;
+   }
+
+   private void slideTo(int var1, float var2) {
+      SettingsLayout var3 = this.lastLayout;
+      if (var3 != null) {
+         SettingsLayout.RowLayout var4 = this.lastRowLayouts.get(var1);
+         Entry var5 = this.lastEntries.get(var1);
+         if (var5.slider != null) {
+            float var6 = Math.clamp((var2 - var4.trackX) / Math.max(1.0F, var4.trackW), 0.0F, 1.0F);
+            var5.slider.accept((double)(var5.row.sliderMin + var6 * (var5.row.sliderMax - var5.row.sliderMin)));
+         }
+      }
+   }
+
+   private void dragThumbTo(double var1) {
+      SettingsLayout var3 = this.lastLayout;
+      if (var3 != null && !(this.lastMaxScroll <= 0.0F)) {
+         float var4 = var3.viewportBottom() - var3.viewportTop();
+         float var5 = var4 + this.lastMaxScroll;
+         float var6 = Math.max(24.0F, var4 * var4 / Math.max(1.0F, var5));
+         float var7 = (float)Math.clamp((var1 - (double)var3.viewportTop() - (double)(var6 / 2.0F)) / (double)Math.max(1.0F, var4 - var6), 0.0, 1.0);
+         this.settingsScroll = Math.round(var7 * this.lastMaxScroll);
+      }
+   }
+
+   private void applySeed() {
+      try {
+         long var1 = this.seedInput.isEmpty() ? new Random().nextLong() : Long.parseLong(this.seedInput, 36);
+         this.seedInput = "";
+         this.host.regenerate(var1);
+      } catch (NumberFormatException var3) {
+      }
+   }
+
+   private void resetTab() {
+      Renderer.Rtx var1 = this.renderer.rtx;
+      switch (this.settingsTab) {
+         case 0:
+            Settings.get().applyPreset("medium");
+            Settings.get().setScalePct(67);
+            Settings.get().poll(this.renderer);
+            GameSettings.setAndApply("fov", 85);
+            GameSettings.setAndApply("exposure", 1.0F);
+            break;
+         case 1:
+            GameSettings.setAndApply("masterGain", 1.0F);
+            break;
+         case 2:
+            GameSettings.setAndApply("sens", 1.0F);
+            GameSettings.setAndApply("invertY", false);
+            GameSettings.setAndApply("stepAssist", true);
+            break;
+         default:
+            GameSettings.setAndApply("radius", 8);
+            GameSettings.setAndApply("autosave", 60);
+      }
+
+      this.host.toastMsg("TAB RESET TO DEFAULTS");
+   }
+
+   private static String[] resOptions(int var0) {
+      String[] var1 = new String[RES_W[var0].length];
+
+      for (int var2 = 0; var2 < var1.length; var2++) {
+         var1[var2] = RES_W[var0][var2] < 0 ? "NATIVE" : RES_W[var0][var2] + "X" + RES_H[var0][var2];
+      }
+
+      return var1;
+   }
+
+   public static String[] aspectsForTest() {
+      return ASPECTS;
+   }
+
+   public static String[] resForTest(int var0) {
+      return resOptions(Math.clamp((long)var0, 0, ASPECTS.length - 1));
+   }
+
+   public void scroll(int var1) {
+      if (this.page == Page.GUIDE) {
+         this.codexScroll = Math.max(0, this.codexScroll - var1 * 12);
+      } else if (this.page == Page.REBIND) {
+         this.rebindScroll = Math.max(0, this.rebindScroll - var1 * 12);
+      }
+   }
+
+   private static final class Entry {
+      final SettingsLayout.Row row;
+      final IntConsumer segment;
+      final Runnable toggle;
+      final DoubleConsumer slider;
+
+      Entry(SettingsLayout.Row var1, IntConsumer var2, Runnable var3, DoubleConsumer var4) {
+         this.row = var1;
+         this.segment = var2;
+         this.toggle = var3;
+         this.slider = var4;
+      }
+   }
+
+   public interface Host {
+      int radius();
+
+      void setRadius(int var1);
+
+      void setTime(double var1);
+
+      void regenerate(long var1);
+
+      void quit();
+
+      boolean creativeMode();
+
+      void setGameMode(boolean var1);
+
+      void setVsync(boolean var1);
+
+      boolean invertY();
+
+      void setInvertY(boolean var1);
+
+      boolean stepAssist();
+
+      void setStepAssist(boolean var1);
+
+      int autosaveSec();
+
+      void setAutosaveSec(int var1);
+
+      AudioBus audioBus();
+
+      void toastMsg(String var1);
+
+      void setGpuPref(GpuPrefs.Pref var1);
+
+      boolean gpuRestart();
+
+      void applyWindowMode(int var1, int var2);
+   }
+
+   public static enum Page {
+      MAIN,
+      SETTINGS,
+      CONTROLS,
+      GUIDE,
+      REBIND,
+      GRAPHICS;
+   }
 }

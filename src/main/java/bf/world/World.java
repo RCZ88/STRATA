@@ -1,9 +1,14 @@
 package bf.world;
 
 import bf.game.Blocks;
-import bf.util.Noise;
-import bf.world.Chunk.Stage;
-
+import bf.phys.Aabb;
+import bf.phys.StructuralSystem;
+import bf.world.gen.CampSpawner;
+import bf.world.gen.MacroPrefabStamper;
+import bf.world.gen.RuinGenerator;
+import bf.world.gen.StarterMachineSpawner;
+import bf.world.gen.StructureLoader;
+import bf.world.save.SaveManager;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,941 +17,977 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-/** World state: chunk map, lighting engine, fluid simulation. */
 public final class World implements BlockView {
-    public final Map<Long, Chunk> map = new ConcurrentHashMap<>();
-    public long seed;
-    public WorldGen gen;
-    public double dayTime = 0.25;
+   public final Map<Long, Chunk> map = new ConcurrentHashMap<>();
+   public long seed;
+   public WorldGen gen;
+   public double dayTime = 0.25;
 
-    /** Chunk keys whose voxel data changed since the last RT-region upload. */
-    public final Set<Long> voxelDirty = ConcurrentHashMap.newKeySet();
+   // v5.6.1: difficulty now lives in GameState (CALM/STANDARD/HARSH) and also
+   // drives hostile spawns + damage. Bridge kept here for engine-side checks.
+   public float hostileDamageMult() {
+      return switch (bf.game.GameState.difficulty) {
+         case 0 -> 0.7F;
+         case 2 -> 1.4F;
+         default -> 1.0F;
+      };
+   }
+   public final Set<Long> voxelDirty = ConcurrentHashMap.newKeySet();
+   private final ArrayDeque<Long> relightQ = new ArrayDeque<>();
+   public final FluidSystem fluid = new FluidSystem(this);
+   public final StructuralSystem structural = new StructuralSystem(this);
+   public final ElectricalSystem electrical = new ElectricalSystem(this);
+   public BlueprintGhostManager ghosts = new BlueprintGhostManager(this);
+   public final List<long[]> pendingLoot = new CopyOnWriteArrayList<>();
+   public final List<int[]> foundryCenters = new CopyOnWriteArrayList<>();
+   public final List<int[]> forgeCenters = new CopyOnWriteArrayList<>();
+   public final Map<String, String> pendingLootLore = new ConcurrentHashMap<>();
+   public final List<int[]> macroTurbines = new CopyOnWriteArrayList<>();
+   public final List<int[]> campCenters = new CopyOnWriteArrayList<>();
+   public final List<int[]> campTurrets = new CopyOnWriteArrayList<>();
+   public final List<int[]> bossArenas = new CopyOnWriteArrayList<>();
+   public final List<int[]> landmarkBoxes = new CopyOnWriteArrayList<>();
+   public final Map<Integer, String> bossArenaIds = new ConcurrentHashMap<>();
+   public final Set<Long> defeatedArenas = ConcurrentHashMap.newKeySet();
+   public final SectorDrawdownSystem drawdown = new SectorDrawdownSystem(this);
+   public final NightDebtSystem nightDebt = new NightDebtSystem(this);
+   public final Object genLock = new Object();
+   public final Object lightLock = new Object();
+   public final Object fluidLock = new Object();
+   public Map<Long, byte[]> savedChunks;
+   public Map<Long, SaveManager.ChunkExtras> savedExtras;
+   private static final Aabb[] EMPTY_BOXES = new Aabb[0];
+   private static final int[][] DIRS6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   public final ArrayDeque<int[]> events = new ArrayDeque<>();
+   private final PriorityQueue<long[]> gravQ = new PriorityQueue<>((var0, var1x) -> Long.compare(var0[0], var1x[0]));
+   private final Set<Long> gravScheduled = new HashSet<>();
+   private long gravTick;
 
-    private final ArrayDeque<Long> relightQ = new ArrayDeque<>();
-    // ---- Phase 3B: fluid simulation now lives in FluidSystem (deterministic,
-    //  same queue semantics); World keeps thin delegates for compatibility ----
-    public final FluidSystem fluid = new FluidSystem(this);
-    // ---- Phase 3A: event-driven structural integrity (always present; Main attaches the listener) ----
-    public final bf.phys.StructuralSystem structural = new bf.phys.StructuralSystem(this);
-    // ---- Phase 4: hydroelectric + electrical grid (event-driven, zero idle CPU) ----
-    public final ElectricalSystem electrical = new ElectricalSystem(this);
-    // ---- Phase 3A: blueprint reconstruction ghosts (listener wired by Main) ----
-    public BlueprintGhostManager ghosts = new BlueprintGhostManager(this);
-    // ---- Phase 3C: ruin loot pending first player proximity: {x, y, z, itemId, count, claimed} ----
-    // G1.3 CONCURRENCY: generation workers append while Main iterates -> COW.
-    public final List<long[]> pendingLoot = new java.util.concurrent.CopyOnWriteArrayList<>();
-    // ---- Phase 5: Cold Forge Foundry arenas stamped by RuinGenerator:
-    //      {centerX, padY, centerZ} - Main raises Valkor when the player closes in ----
-    public final List<int[]> foundryCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
+   public List<int[]> getFoundryCenters() {
+      return this.foundryCenters;
+   }
 
-    /** Phase 5: live foundry arena centers {centerX, padY, centerZ}. */
-    public List<int[]> getFoundryCenters() { return foundryCenters; }
+   public List<int[]> getForgeCenters() {
+      return this.forgeCenters;
+   }
 
-    // ---- Phase 8: Iron Colossus forge arenas (blast_hall_04 landmarks) +
-    //      per-lore-tablet text keyed by the pendingLoot drop position ----
-    public final List<int[]> forgeCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
-    public final Map<String, String> pendingLootLore = new ConcurrentHashMap<>();
+   public World(long var1) {
+      this.seed = var1;
+      this.gen = new WorldGen(var1);
+      this.rewireGen();
+   }
 
-    /** Phase 8: live colossus forge arena centers {centerX, padY, centerZ}. */
-    public List<int[]> getForgeCenters() { return forgeCenters; }
+   public void rewireGen() {
+      this.gen.ruins = new RuinGenerator(this, this.gen);
+      this.gen.landmarks = new StructureLoader(this, this.gen);
+      this.gen.macroPrefabs = new MacroPrefabStamper(this, this.gen);
+      this.gen.campSpawner = new CampSpawner(this, this.gen);
+      this.gen.starterMachines = new StarterMachineSpawner(this, this.gen);
+   }
 
-    // ---- Stage C: macro-prefab anchors + camp sockets ----
-    // G1.3 CONCURRENCY: the generation workers (strata-gen threads) append to
-    // these lists while the main thread iterates them every tick - the plain
-    // ArrayLists would throw ConcurrentModificationException mid-gameplay.
-    // CopyOnWriteArrayList keeps every existing read/add compatible.
-    /** Stage C3: the 3 Great Sluice Dam turbine machine cells {x, y, z} -
-     *  repair gameplay increments poi.turbines_repaired through the ledger. */
-    public final List<int[]> macroTurbines = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** Stage C6: stamped enemy-camp centers {x, y, z, stratum, socketIdx} -
-     *  the runtime CampSystem spawns/clears guards per entry. */
-    public final List<int[]> campCenters = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** G3.4: stamped camp sentry turret cells {x, y, z, stratum, idx} - the
-     *  CampSystem arms/fires them through the electrical grid. */
-    public final List<int[]> campTurrets = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** PART 1: apex-boss arenas stamped by landmarks: {bossIdHash, x, y, z}.
-     *  Main rises the named boss when the player closes within 26 blocks of
-     *  an UNDEFEATED arena. */
-    public final List<int[]> bossArenas = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** G5.5b: stamped landmark AABBs (x0, z0, x1, z1) + the spec's 6 m
-     *  reservation margin - the flora pass refuses spots inside them. */
-    public final List<int[]> landmarkBoxes = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** PART 1: bossIdHash -> boss id string ("ophir", "solis_zero", "valkor_iron_colossus"). */
-    public final Map<Integer, String> bossArenaIds = new ConcurrentHashMap<>();
-    /** PART 1: defeated arena keys (session-scoped; rides the ledger later). */
-    public final Set<Long> defeatedArenas = ConcurrentHashMap.newKeySet();
-    // ---- Stage C1: animated sector water drawdown (powered Valve-Station pumps) ----
-    public final SectorDrawdownSystem drawdown = new SectorDrawdownSystem(this);
-    /** Stage D1: the Night Debt engine + Gloom Tide scheduler (score tiers,
-     *  frontier spawn weighting, tide telegraph/wave, the RESIDUAL console
-     *  signal). Main wires it in wireStageD(); the ledger is the authority. */
-    public final NightDebtSystem nightDebt = new NightDebtSystem(this);
+   public Chunk chunk(int var1, int var2) {
+      return this.map.get(Chunk.key(var1, var2));
+   }
 
-    // ---- G1.3: cross-system locks for the off-thread chunk generation pool.
-    //  Workers append camp/foundry/boss sockets (genLock), run initLight
-    //  (lightLock, also taken by the main thread's processRelights), wake
-    //  generated water (fluidLock, also taken by tickFluid) and consume the
-    //  saved-chunk image map (savedChunks monitor). ----
-    public final Object genLock = new Object();
-    public final Object lightLock = new Object();
-    public final Object fluidLock = new Object();
+   public Chunk chunkAt(int var1, int var2) {
+      return this.map.get(Chunk.key(Math.floorDiv(var1, 16), Math.floorDiv(var2, 16)));
+   }
 
-    public World(long seed) {
-        this.seed = seed;
-        this.gen = new WorldGen(seed);
-        rewireGen();
-    }
+   @Override
+   public int getBlock(int var1, int var2, int var3) {
+      if (var2 < 0) {
+         return 11;
+      } else if (var2 >= 256) {
+         return 0;
+      } else {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 != null && var4.stage != Chunk.Stage.EMPTY ? var4.getBlock(var1 & 15, var2, var3 & 15) : -1;
+      }
+   }
 
-    /** Wires the generator's sub-loaders (ruins, landmarks, macro prefabs,
-     *  camp spawner) to this world - constructor, /seed regenerate AND /load
-     *  all land here, so a world switch can never silently drop the structure
-     *  pipeline (the old regenerate() left ruins/landmarks null: latent bug). */
-    public void rewireGen() {
-        this.gen.ruins = new bf.world.gen.RuinGenerator(this, this.gen);
-        this.gen.landmarks = new bf.world.gen.StructureLoader(this, this.gen);
-        this.gen.macroPrefabs = new bf.world.gen.MacroPrefabStamper(this, this.gen);
-        this.gen.campSpawner = new bf.world.gen.CampSpawner(this, this.gen);
-    }
+   @Override
+   public boolean isSolidAt(int var1, int var2, int var3) {
+      if (var2 < 0) {
+         return true;
+      } else if (var2 >= 256) {
+         return false;
+      } else {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 != null && var4.stage != Chunk.Stage.EMPTY ? Blocks.solid(var4.getBlock(var1 & 15, var2, var3 & 15)) : true;
+      }
+   }
 
-    // ------------------------------------------------------------------ chunks
+   @Override
+   public int getSky(int var1, int var2, int var3) {
+      if (var2 < 0) {
+         return 0;
+      } else if (var2 >= 256) {
+         return 15;
+      } else {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 15 : var4.getSky(var1 & 15, var2, var3 & 15);
+      }
+   }
 
-    public Chunk chunk(int cx, int cz) { return map.get(Chunk.key(cx, cz)); }
+   @Override
+   public int getBlk(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 0 : var4.getBlk(var1 & 15, var2, var3 & 15);
+      } else {
+         return 0;
+      }
+   }
 
-    public Chunk chunkAt(int x, int z) { return map.get(Chunk.key(Math.floorDiv(x, 16), Math.floorDiv(z, 16))); }
+   @Override
+   public float stressAt(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 0.0F : (float)(var4.stress[Chunk.idx(var1 & 15, var2, var3 & 15)] & 255) / 255.0F;
+      } else {
+         return 0.0F;
+      }
+   }
 
-    public int getBlock(int x, int y, int z) {
-        if (y < 0) return Blocks.BEDROCK;
-        if (y >= Chunk.SY) return 0;
-        Chunk c = chunkAt(x, z);
-        if (c == null || c.stage == Stage.EMPTY) return -1;
-        return c.getBlock(x & 15, y, z & 15);
-    }
+   @Override
+   public float powerAt(int var1, int var2, int var3) {
+      return this.electrical.powerAt(var1, var2, var3);
+   }
 
-    /** For physics: unloaded space is treated as solid so nothing falls into voids. */
-    public boolean isSolidAt(int x, int y, int z) {
-        if (y < 0) return true;
-        if (y >= Chunk.SY) return false;
-        Chunk c = chunkAt(x, z);
-        if (c == null || c.stage == Stage.EMPTY) return true;
-        return Blocks.solid(c.getBlock(x & 15, y, z & 15));
-    }
+   public boolean isLoaded(int var1, int var2) {
+      Chunk var3 = this.chunkAt(var1, var2);
+      return var3 != null && var3.stage != Chunk.Stage.EMPTY;
+   }
 
-    public int getSky(int x, int y, int z) {
-        if (y < 0) return 0;
-        if (y >= Chunk.SY) return 15;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 15;
-        return c.getSky(x & 15, y, z & 15);
-    }
+   public void setBlock(int var1, int var2, int var3, int var4, boolean var5) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var6 = this.chunkAt(var1, var3);
+         if (var6 != null) {
+            int var7 = var1 & 15;
+            int var8 = var3 & 15;
+            int var9 = var6.getBlock(var7, var2, var8);
+            if (var9 != var4) {
+               var6.setBlockRaw(var7, var2, var8, var4);
+               if (Blocks.liquid(var4)) {
+                  var6.setFlow(var7, var2, var8, 8);
+               }
 
-    public int getBlk(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY) return 0;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 0;
-        return c.getBlk(x & 15, y, z & 15);
-    }
+               if (var4 == 0 || var6.shapeData != null) {
+                  var6.setShape(var7, var2, var8, 0);
+               }
 
-    /** Phase 3A: cached structural stress ratio for the mesher + visor shader. */
-    @Override
-    public float stressAt(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY) return 0f;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 0f;
-        return (c.stress[Chunk.idx(x & 15, y, z & 15)] & 0xFF) / 255f;
-    }
+               if (var4 == 0) {
+                  var6.setShape(var7, var2, var8, 0);
+                  var6.setFracRaw(var7, var2, var8, (byte)0);
+               } else if (Blocks.solid(var4) && Blocks.isRigid(var4)) {
+                  var6.setFracRaw(var7, var2, var8, (byte)0);
+                  if (var2 > 0) {
+                     this.promoteBelow(var6, var1, var2, var3, var7, var8, var5);
+                  }
+               }
 
-    /** Phase 4: cached electrical load ratio for the current visor + machine glow. */
-    @Override
-    public float powerAt(int x, int y, int z) {
-        return electrical.powerAt(x, y, z);
-    }
+               int var10 = var8 << 4 | var7;
+               if (var4 != 0 && var2 + 1 > var6.height[var10]) {
+                  var6.height[var10] = var2 + 1;
+               } else if (var4 == 0 && var6.height[var10] == var2 + 1) {
+                  var6.computeHeight(var7, var8);
+               }
 
-    /** Loaded and staged (not EMPTY)? */
-    public boolean isLoaded(int x, int z) {
-        Chunk c = chunkAt(x, z);
-        return c != null && c.stage != Stage.EMPTY;
-    }
+               var6.markDirty();
+               if (var5) {
+                  this.voxelDirty.add(Chunk.key(var6.cx, var6.cz));
+               }
 
-    public void setBlock(int x, int y, int z, int id, boolean markGpu) {
-        if (y < 0 || y >= Chunk.SY) return;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return;
-        int lx = x & 15, lz = z & 15;
-        int prev = c.getBlock(lx, y, lz);
-        if (prev == id) return;
-        c.setBlockRaw(lx, y, lz, id);
-        // freshly placed liquid is a full source (flow 8). Without this the
-        // fluid sim sees level 0, concludes it is un-fed and deletes the
-        // block on its next tick - "placed water instantly vanishes"
-        if (Blocks.liquid(id)) c.setFlow(lx, y, lz, 8);
-        // Phase 9: replacing a cell clears its non-cube shape word (the new
-        // block starts as a plain cube; the chisel re-shapes it on demand)
-        if (id == 0 || c.shapeData != null) c.setShape(lx, y, lz, 0);
+               for (int var11 = -1; var11 <= 1; var11++) {
+                  for (int var12 = -1; var12 <= 1; var12++) {
+                     if (var11 != 0 || var12 != 0) {
+                        boolean var13 = var7 <= 1 && var11 == -1 || var7 >= 14 && var11 == 1 || var8 <= 1 && var12 == -1 || var8 >= 14 && var12 == 1;
+                        if (var13) {
+                           Chunk var14 = this.chunk(var6.cx + var11, var6.cz + var12);
+                           if (var14 != null) {
+                              var14.markDirty();
+                              if (var5) {
+                                 this.voxelDirty.add(Chunk.key(var6.cx + var11, var6.cz + var12));
+                              }
+                           }
+                        }
+                     }
+                  }
+               }
 
-        // ---- Wave 1 (nonflat terrain) Two-World mutation rules ----
-        // Air: clear both sidecars at the cell so a mined fractional column
-        // leaves no stale shape/height word behind.
-        if (id == 0) {
-            c.setShape(lx, y, lz, 0);
-            c.setFracRaw(lx, y, lz, (byte) 0);
-        }
-        // Rigid solid: the cell itself is a full cube (clear its height word)
-        // and any fractional Class N column below is promoted + pinned to
-        // 8/8 so the two worlds can never disagree under a rigid block.
-        // Liquids are excluded - water must be free to sit OVER fractional
-        // cells (shoreline coupling) instead of flattening them.
-        else if (Blocks.solid(id) && Blocks.isRigid(id)) {
-            c.setFracRaw(lx, y, lz, (byte) 0);
-            if (y > 0) promoteBelow(c, x, y, z, lx, lz, markGpu);
-        }
-        // Class S (surface-attached flora/decor): no promotion, no height
-        // write - flora floats at the fractional surface by design.
+               this.enqueueRelight(var1, var2, var3);
+               this.enqueueRelight(var1 + 1, var2, var3);
+               this.enqueueRelight(var1 - 1, var2, var3);
+               this.enqueueRelight(var1, var2 + 1, var3);
+               this.enqueueRelight(var1, var2 - 1, var3);
+               this.enqueueRelight(var1, var2, var3 + 1);
+               this.enqueueRelight(var1, var2, var3 - 1);
+               this.fluid.wake(var1, var2, var3);
+               this.enqueueStructural(var1, var2, var3);
+               this.enqueueStructural(var1 + 1, var2, var3);
+               this.enqueueStructural(var1 - 1, var2, var3);
+               this.enqueueStructural(var1, var2 + 1, var3);
+               this.enqueueStructural(var1, var2 - 1, var3);
+               this.enqueueStructural(var1, var2, var3 + 1);
+               this.enqueueStructural(var1, var2, var3 - 1);
+               this.enqueueStructural(var1, var2 + 2, var3);
+               if (!this.electrical.isGridBlock(var4) && !this.electrical.isGridBlock(var9)) {
+                  for (int[] var21 : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) {
+                     if (this.electrical.isGridBlock(this.getBlock(var1 + var21[0], var2 + var21[1], var3 + var21[2]))) {
+                        this.electrical.enqueueSeed(var1 + var21[0], var2 + var21[1], var3 + var21[2]);
+                        break;
+                     }
+                  }
+               } else {
+                  this.electrical.enqueueSeed(var1, var2, var3);
+                  this.electrical.enqueueSeed(var1, var2 + 1, var3);
+               }
 
-        // heightmap
-        int hIdx = (lz << 4) | lx;
-        if (id != 0 && y + 1 > c.height[hIdx]) c.height[hIdx] = y + 1;
-        else if (id == 0 && c.height[hIdx] == y + 1) c.computeHeight(lx, lz);
+               this.scheduleSupportCheck(var1, var2 + 1, var3, 2);
+               this.scheduleSupportCheck(var1, var2 - 1, var3, 2);
+               this.scheduleSupportCheck(var1 + 1, var2, var3, 2);
+               this.scheduleSupportCheck(var1 - 1, var2, var3, 2);
+               this.scheduleSupportCheck(var1, var2, var3 + 1, 3);
+               this.scheduleSupportCheck(var1, var2, var3 - 1, 3);
 
-        // remesh this chunk + neighbors near borders
-        c.markDirty();
-        if (markGpu) voxelDirty.add(Chunk.key(c.cx, c.cz));
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                boolean border = (lx <= 1 && dx == -1) || (lx >= 14 && dx == 1)
-                        || (lz <= 1 && dz == -1) || (lz >= 14 && dz == 1);
-                if (!border) continue;
-                Chunk n = chunk(c.cx + dx, c.cz + dz);
-                if (n != null) {
-                    n.markDirty();
-                    if (markGpu) voxelDirty.add(Chunk.key(c.cx + dx, c.cz + dz));
-                }
+               for (byte var16 = -2; var16 <= 2; var16 = (byte)(var16 + 2)) {
+                  for (int var18 = -1; var18 <= 2; var18++) {
+                     for (byte var20 = -2; var20 <= 2; var20 = (byte)(var20 + 2)) {
+                        if ((var16 != 0 || var18 != 0 || var20 != 0) && isLeaf(this.getBlock(var1 + var16, var2 + var18, var3 + var20))) {
+                           this.scheduleSupportCheck(var1 + var16, var2 + var18, var3 + var20, 25 + (int)(Math.abs(hash2(var1 + var16, var3 + var20)) * 40.0));
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   private boolean promoteBelow(Chunk var1, int var2, int var3, int var4, int var5, int var6, boolean var7) {
+      if (var3 <= 0) {
+         return false;
+      } else {
+         int var8 = var1.getBlock(var5, var3 - 1, var6);
+         if (var8 > 0 && Blocks.isNatural(var8)) {
+            if (var1.getFracSteps(var5, var3 - 1, var6) >= 8) {
+               return false;
+            } else {
+               var1.setFracSteps(var5, var3 - 1, var6, 8, true);
+               var1.markDirty();
+               if (var7) {
+                  this.voxelDirty.add(Chunk.key(var1.cx, var1.cz));
+               }
+
+               for (int var9 = -1; var9 <= 1; var9++) {
+                  for (int var10 = -1; var10 <= 1; var10++) {
+                     if (var9 != 0 || var10 != 0) {
+                        boolean var11 = var5 <= 1 && var9 == -1 || var5 >= 14 && var9 == 1 || var6 <= 1 && var10 == -1 || var6 >= 14 && var10 == 1;
+                        if (var11) {
+                           Chunk var12 = this.chunk(var1.cx + var9, var1.cz + var10);
+                           if (var12 != null) {
+                              var12.markDirty();
+                              if (var7) {
+                                 this.voxelDirty.add(Chunk.key(var1.cx + var9, var1.cz + var10));
+                              }
+                           }
+                        }
+                     }
+                  }
+               }
+
+               return true;
+            }
+         } else {
+            return false;
+         }
+      }
+   }
+
+   public void regenerate(long var1) {
+      this.map.clear();
+      this.seed = var1;
+      this.gen = new WorldGen(var1);
+      this.rewireGen();
+      this.relightQ.clear();
+      this.fluid.reset();
+      this.voxelDirty.clear();
+      this.gravQ.clear();
+      this.gravScheduled.clear();
+      this.events.clear();
+      this.foundryCenters.clear();
+      this.forgeCenters.clear();
+      this.macroTurbines.clear();
+      this.campCenters.clear();
+      this.campTurrets.clear();
+      this.pendingLoot.clear();
+      this.pendingLootLore.clear();
+      this.savedChunks = null;
+      this.savedExtras = null;
+   }
+
+   public void applySavedImage(Chunk var1, byte[] var2) {
+      if (var2 != null && var2.length == 131328) {
+         int var3 = 65536;
+         System.arraycopy(var2, 0, var1.blocks, 0, var3);
+         System.arraycopy(var2, var3, var1.flow, 0, var3);
+         System.arraycopy(var2, var3 * 2, var1.biome, 0, 256);
+         var1.fracHeight = null;
+
+         for (int var4 = 0; var4 < 16; var4++) {
+            for (int var5 = 0; var5 < 16; var5++) {
+               var1.computeHeight(var4, var5);
+            }
+         }
+
+         var1.stage = Chunk.Stage.DECORATED;
+         var1.modified = true;
+         this.wakeGeneratedWater(var1, true);
+      }
+   }
+
+   public void enqueueRelight(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256 && this.isLoaded(var1, var3)) {
+         synchronized (this.lightLock) {
+            this.relightQ.add(pack(var1, var2, var3));
+            if (this.relightQ.size() > 500000) {
+               // v5.6: never silently drop lighting updates - shed the oldest half and log loudly
+               int var8 = this.relightQ.size() / 2;
+               for (int var9 = 0; var9 < var8; var9++) {
+                  this.relightQ.poll();
+               }
+               System.err.println("[light] relight queue overflow guard: shed " + var8 + " oldest jobs (still processing the rest)");
+            }
+         }
+      }
+   }
+
+   public int emission(int var1, int var2, int var3, int var4) {
+      int var5 = Blocks.light(var1);
+      if (var5 >= 12 && this.electrical.isGridLamp(var1)) {
+         return this.electrical.isCellEnergized(var2, var3, var4) ? var5 : 0;
+      } else {
+         return var5;
+      }
+   }
+
+   private void enqueueRelightIfLit(int var1, int var2, int var3, Chunk var4, int var5, int var6, int var7) {
+      if (var2 >= 0 && var2 < 256) {
+         int var8 = Chunk.idx(var5, var7, var6);
+         int var9 = var4.skyLight[var8] & 255;
+         int var10 = var4.blockLight[var8] & 255;
+         if (var9 < 15 || var10 > 0) {
+            this.enqueueRelight(var1, var2, var3);
+         } else if (var9 == 15 && var2 % 4 == 0) {
+            this.enqueueRelight(var1, var2, var3);
+         }
+      }
+   }
+
+   public static long pack(int var0, int var1, int var2) {
+      return (long)(var0 & 67108863) << 38 | (long)(var2 & 67108863) << 12 | (long)(var1 & 4095);
+   }
+
+   public static int unpackX(long var0) {
+      return (int)(var0 >> 38);
+   }
+
+   public static int unpackY(long var0) {
+      return (int)(var0 & 4095L);
+   }
+
+   public static int unpackZ(long var0) {
+      return (int)(var0 << 26 >> 38);
+   }
+
+   public void initLight(Chunk var1) {
+      for (int var2 = 0; var2 < 16; var2++) {
+         for (int var3 = 0; var3 < 16; var3++) {
+            int var4 = 15;
+
+            for (int var5 = 255; var5 >= 0; var5--) {
+               int var6 = var1.getBlock(var2, var5, var3);
+               int var7 = Blocks.opacity(var6);
+               int var8 = var4;
+               if (var7 >= 15) {
+                  var4 = 0;
+               } else if (var4 != 15 || var7 != 0) {
+                  var4 = Math.max(0, var4 - Math.max(1, var7));
+               }
+
+               boolean var9 = var6 > 0 && Blocks.isNatural(var6) && var1.getFracSteps(var2, var5, var3) < 8;
+               var1.setSky(var2, var5, var3, var9 && var8 == 15 ? 15 : var4);
+               if (var4 == 0 && Blocks.opaque(var6)) {
+               }
+            }
+         }
+      }
+
+      ArrayList var10 = new ArrayList();
+
+      for (int var11 = 0; var11 < 16; var11++) {
+         for (int var13 = 0; var13 < 16; var13++) {
+            for (int var16 = 0; var16 < 256; var16++) {
+               int var19 = Chunk.idx(var11, var16, var13);
+               int var22 = this.emission(var1.blocks[var19] & 255, var1.cx * 16 + var11, var16, var1.cz * 16 + var13);
+               if (var22 > 0) {
+                  var1.setBlk(var11, var16, var13, var22);
+               }
+
+               if (var1.skyLight[var19] != 0) {
+                  var10.add(new long[]{pack(var1.cx * 16 + var11, var16, var1.cz * 16 + var13)});
+               }
+            }
+         }
+      }
+
+      this.bfsSpread(var1, true, var10);
+      ArrayList var12 = new ArrayList();
+
+      for (int var14 = 0; var14 < 16; var14++) {
+         for (int var17 = 0; var17 < 16; var17++) {
+            for (int var20 = 0; var20 < 256; var20++) {
+               if ((var1.blockLight[Chunk.idx(var14, var20, var17)] & 255) > 0) {
+                  var12.add(new long[]{pack(var1.cx * 16 + var14, var20, var1.cz * 16 + var17)});
+               }
+            }
+         }
+      }
+
+      this.bfsSpread(var1, false, var12);
+      int var15 = var1.cx * 16;
+      int var18 = var1.cz * 16;
+
+      for (int var21 = 0; var21 < 16; var21++) {
+         for (int var23 = 0; var23 < 256; var23 += 2) {
+            this.enqueueRelightIfLit(var15, var23, var18 + var21, var1, 0, var21, var23);
+            this.enqueueRelightIfLit(var15 + 15, var23, var18 + var21, var1, 15, var21, var23);
+            this.enqueueRelightIfLit(var15 + var21, var23, var18, var1, var21, 0, var23);
+            this.enqueueRelightIfLit(var15 + var21, var23, var18 + 15, var1, var21, 15, var23);
+         }
+      }
+
+      var1.lightDirty = false;
+      var1.stage = Chunk.Stage.LIT;
+      var1.markDirty();
+   }
+
+   private void bfsSpread(Chunk var1, boolean var2, List<long[]> var3) {
+      ArrayDeque var4 = new ArrayDeque(var3);
+
+      while (!var4.isEmpty()) {
+         long[] var5 = (long[])var4.poll();
+         int var6 = unpackX(var5[0]);
+         int var7 = unpackY(var5[0]);
+         int var8 = unpackZ(var5[0]);
+         int var9 = var6 - var1.cx * 16;
+         int var10 = var8 - var1.cz * 16;
+         if (var9 >= 0 && var9 <= 15 && var10 >= 0 && var10 <= 15) {
+            int var11 = var2 ? var1.getSky(var9, var7, var10) : var1.getBlk(var9, var7, var10);
+            if (var11 > 0) {
+               for (int var12 = 0; var12 < 6; var12++) {
+                  int var13 = var9 + (var12 == 0 ? 1 : (var12 == 1 ? -1 : 0));
+                  int var14 = var7 + (var12 == 2 ? 1 : (var12 == 3 ? -1 : 0));
+                  int var15 = var10 + (var12 == 4 ? 1 : (var12 == 5 ? -1 : 0));
+                  if (var13 >= 0 && var13 <= 15 && var15 >= 0 && var15 <= 15 && var14 >= 0 && var14 < 256) {
+                     int var16 = var1.blocks[Chunk.idx(var13, var14, var15)] & 255;
+                     if (!Blocks.opaque(var16)) {
+                        int var17 = Math.max(1, Blocks.opacity(var16));
+                        boolean var18 = var2 && var12 == 3 && var11 == 15 && var17 == 1;
+                        int var19 = var18 ? 15 : var11 - var17;
+                        int var20 = var2 ? var1.getSky(var13, var14, var15) : var1.getBlk(var13, var14, var15);
+                        if (var19 > var20) {
+                           if (var2) {
+                              var1.setSky(var13, var14, var15, var19);
+                           } else {
+                              var1.setBlk(var13, var14, var15, var19);
+                           }
+
+                           var4.add(new long[]{pack(var1.cx * 16 + var13, var14, var1.cz * 16 + var15)});
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   public int relightQueueSize() {
+      synchronized (this.lightLock) {
+         return this.relightQ.size();
+      }
+   }
+
+   public void processRelights(int var1) {
+      synchronized (this.lightLock) {
+         int var3 = this.relightQ.size();
+         if (var3 != 0) {
+            // v5.6 budgeted relight: bigger backlog gets a bigger (but still capped) time slice so
+            // lighting drains continuously instead of waiting and popping in batches.
+            long var5 = System.nanoTime() + (var3 > 8000 ? 6000000L : (var3 > 2000 ? 4000000L : 2000000L));
+            int var4 = Math.max(var1 * 512, var3 / 3);
+            int var7 = 0;
+
+            while (var7 < var4 && !this.relightQ.isEmpty()) {
+               Long var8 = this.relightQ.poll();
+               if (var8 == null) {
+                  break;
+               }
+
+               long var9 = var8;
+               int var11 = unpackX(var9);
+               int var12 = unpackY(var9);
+               int var13 = unpackZ(var9);
+               if (var12 >= 0 && var12 < 256 && this.isLoaded(var11, var13)) {
+                  this.relightCell(var11, var12, var13);
+               }
+
+               if ((++var7 & 127) == 0 && System.nanoTime() > var5) {
+                  break;
+               }
+            }
+         }
+      }
+   }
+
+   private void relightCell(int var1, int var2, int var3) {
+      this.relightChannel(var1, var2, var3, true);
+      this.relightChannel(var1, var2, var3, false);
+   }
+
+   private void relightChannel(int var1, int var2, int var3, boolean var4) {
+      Chunk var5 = this.chunkAt(var1, var3);
+      if (var5 != null) {
+         int var6 = var1 & 15;
+         int var7 = var3 & 15;
+         int var8 = var4 ? var5.getSky(var6, var2, var7) : var5.getBlk(var6, var2, var7);
+         int var9 = var5.getBlock(var6, var2, var7);
+         int var10 = Math.max(1, Blocks.opacity(var9));
+         int var11 = var4 ? 0 : this.emission(var9, var1, var2, var3);
+         if (var2 + 1 < 256) {
+            int var12 = var4 ? this.getSky(var1, var2 + 1, var3) : 0;
+            var11 = Math.max(var11, var4 && var12 == 15 && var10 == 1 ? 15 : var12 - var10);
+         }
+
+         if (var2 - 1 >= 0) {
+            var11 = Math.max(var11, (var4 ? this.getSky(var1, var2 - 1, var3) : this.getBlk(var1, var2 - 1, var3)) - var10);
+         }
+
+         if (this.isLoaded(var1 + 1, var3)) {
+            var11 = Math.max(var11, (var4 ? this.getSky(var1 + 1, var2, var3) : this.getBlk(var1 + 1, var2, var3)) - var10);
+         }
+
+         if (this.isLoaded(var1 - 1, var3)) {
+            var11 = Math.max(var11, (var4 ? this.getSky(var1 - 1, var2, var3) : this.getBlk(var1 - 1, var2, var3)) - var10);
+         }
+
+         if (this.isLoaded(var1, var3 + 1)) {
+            var11 = Math.max(var11, (var4 ? this.getSky(var1, var2, var3 + 1) : this.getBlk(var1, var2, var3 + 1)) - var10);
+         }
+
+         if (this.isLoaded(var1, var3 - 1)) {
+            var11 = Math.max(var11, (var4 ? this.getSky(var1, var2, var3 - 1) : this.getBlk(var1, var2, var3 - 1)) - var10);
+         }
+
+         var11 = Math.clamp((long)var11, 0, 15);
+         if (var11 != var8) {
+            ArrayDeque var36 = new ArrayDeque();
+            ArrayDeque var13 = new ArrayDeque();
+            var36.add(new long[]{pack(var1, var2, var3), (long)var8});
+            if (var4) {
+               var5.setSky(var6, var2, var7, 0);
+            } else {
+               var5.setBlk(var6, var2, var7, 0);
             }
 
-        // relight locally (this cell + its 6 neighbors as seeds)
-        enqueueRelight(x, y, z);
-        enqueueRelight(x + 1, y, z); enqueueRelight(x - 1, y, z);
-        enqueueRelight(x, y + 1, z); enqueueRelight(x, y - 1, z);
-        enqueueRelight(x, y, z + 1); enqueueRelight(x, y, z - 1);
+            while (!var36.isEmpty()) {
+               long[] var14 = (long[])var36.poll();
+               int var15 = unpackX(var14[0]);
+               int var16 = unpackY(var14[0]);
+               int var17 = unpackZ(var14[0]);
+               int var18 = (int)var14[1];
 
-        // wake up fluids around the change (Phase 9: 6 orthogonal + 4 diagonal
-        // through FluidSystem.wake - the old 6-only wake missed diagonal paths)
-        fluid.wake(x, y, z);
+               for (int var19 = 0; var19 < 6; var19++) {
+                  int var20 = var15 + (var19 == 0 ? 1 : (var19 == 1 ? -1 : 0));
+                  int var21 = var16 + (var19 == 2 ? 1 : (var19 == 3 ? -1 : 0));
+                  int var22 = var17 + (var19 == 4 ? 1 : (var19 == 5 ? -1 : 0));
+                  Chunk var23 = this.chunkAt(var20, var22);
+                  if (var23 != null && var21 >= 0 && var21 < 256) {
+                     int var24 = var20 & 15;
+                     int var25 = var22 & 15;
+                     int var26 = var4 ? var23.getSky(var24, var21, var25) : var23.getBlk(var24, var21, var25);
+                     if (var26 != 0) {
+                        boolean var27 = var4 && var19 == 3 && var18 == 15 && var26 == 15;
+                        if (var26 >= var18 && !var27) {
+                           var13.add(new long[]{pack(var20, var21, var22)});
+                        } else {
+                           if (var4) {
+                              var23.setSky(var24, var21, var25, 0);
+                           } else {
+                              var23.setBlk(var24, var21, var25, 0);
+                           }
 
-        // Phase 3A: the edit changes structural support around this cell - the
-        // StructuralSystem revalidates the bounded subgraph on its next tick
-        enqueueStructural(x, y, z);
-        enqueueStructural(x + 1, y, z); enqueueStructural(x - 1, y, z);
-        enqueueStructural(x, y + 1, z); enqueueStructural(x, y - 1, z);
-        enqueueStructural(x, y, z + 1); enqueueStructural(x, y, z - 1);
-        enqueueStructural(x, y + 2, z);
-
-        // Phase 4: a machine/conduit change re-solves the local grid; a fluid
-        // change adjacent to a grid cell wakes the turbine head column too
-        if (electrical.isGridBlock(id) || electrical.isGridBlock(prev)) {
-            electrical.enqueueSeed(x, y, z);
-            electrical.enqueueSeed(x, y + 1, z);   // the column above feeds turbines
-        } else {
-            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) {
-                if (electrical.isGridBlock(getBlock(x + d[0], y + d[1], z + d[2]))) {
-                    electrical.enqueueSeed(x + d[0], y + d[1], z + d[2]);
-                    break;
-                }
+                           var36.add(new long[]{pack(var20, var21, var22), (long)var26});
+                           var23.markDirty();
+                        }
+                     }
+                  }
+               }
             }
-        }
 
-        // gravity: the blocks around a change may have lost their support
-        // (sand columns, tree trunks, torches, leaves). Sand/logs use short
-        // delays, leaves a long staggered one so decay feels organic.
-        scheduleSupportCheck(x, y + 1, z, 2);
-        scheduleSupportCheck(x, y - 1, z, 2);
-        scheduleSupportCheck(x + 1, y, z, 2);
-        scheduleSupportCheck(x - 1, y, z, 2);
-        scheduleSupportCheck(x, y, z + 1, 3);
-        scheduleSupportCheck(x, y, z - 1, 3);
-        for (int dx = -2; dx <= 2; dx += 2)
-            for (int dy = -1; dy <= 2; dy += 1)
-                for (int dz = -2; dz <= 2; dz += 2) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    if (isLeaf(getBlock(x + dx, y + dy, z + dz)))
-                        scheduleSupportCheck(x + dx, y + dy, z + dz, 25 + (int) (Math.abs(hash2(x + dx, z + dz)) * 40));
-                }
-    }
+            int var37 = var4 ? 0 : this.emission(var9, var1, var2, var3);
+            if (var37 > 0) {
+               if (var4) {
+                  var5.setSky(var6, var2, var7, var37);
+               } else {
+                  var5.setBlk(var6, var2, var7, var37);
+               }
 
-    /** Wave 1 Two-World rule: promotes the fractional Class N cell at
-     *  (x, y-1, z) to a pinned full 8/8 column. Returns true when a
-     *  promotion actually happened (chunk + border neighbors remeshed). */
-    private boolean promoteBelow(Chunk c, int x, int y, int z, int lx, int lz, boolean markGpu) {
-        if (y <= 0) return false;
-        int below = c.getBlock(lx, y - 1, lz);
-        if (below <= 0 || !Blocks.isNatural(below)) return false;
-        if (c.getFracSteps(lx, y - 1, lz) >= 8) return false;
-        c.setFracSteps(lx, y - 1, lz, 8, true);
-        c.markDirty();
-        if (markGpu) voxelDirty.add(Chunk.key(c.cx, c.cz));
-        // the promoted column may sit on a chunk border: its new full height
-        // changes the neighbor chunk's face culling, so wake the borders
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                boolean border = (lx <= 1 && dx == -1) || (lx >= 14 && dx == 1)
-                        || (lz <= 1 && dz == -1) || (lz >= 14 && dz == 1);
-                if (!border) continue;
-                Chunk n = chunk(c.cx + dx, c.cz + dz);
-                if (n != null) {
-                    n.markDirty();
-                    if (markGpu) voxelDirty.add(Chunk.key(c.cx + dx, c.cz + dz));
-                }
+               var13.add(new long[]{pack(var1, var2, var3)});
             }
-        return true;
-    }
 
-    public void regenerate(long ns) {
-        map.clear();
-        seed = ns;
-        gen = new WorldGen(ns);
-        rewireGen();
-        relightQ.clear();
-        fluid.reset();
-        voxelDirty.clear();
-        gravQ.clear();
-        gravScheduled.clear();
-        events.clear();
-        foundryCenters.clear();
-        forgeCenters.clear();
-        macroTurbines.clear();
-        campCenters.clear();
-        campTurrets.clear();
-        pendingLoot.clear();
-        pendingLootLore.clear();
-        savedChunks = null;
-        savedExtras = null;
-    }
+            while (!var13.isEmpty()) {
+               long[] var38 = (long[])var13.poll();
+               int var39 = unpackX(var38[0]);
+               int var40 = unpackY(var38[0]);
+               int var41 = unpackZ(var38[0]);
+               Chunk var42 = this.chunkAt(var39, var41);
+               if (var42 != null && var40 >= 0 && var40 < 256) {
+                  int var43 = var39 & 15;
+                  int var44 = var41 & 15;
+                  int var45 = var4 ? var42.getSky(var43, var40, var44) : var42.getBlk(var43, var40, var44);
+                  if (var45 > 0) {
+                     for (int var46 = 0; var46 < 6; var46++) {
+                        int var47 = var39 + (var46 == 0 ? 1 : (var46 == 1 ? -1 : 0));
+                        int var48 = var40 + (var46 == 2 ? 1 : (var46 == 3 ? -1 : 0));
+                        int var49 = var41 + (var46 == 4 ? 1 : (var46 == 5 ? -1 : 0));
+                        Chunk var50 = this.chunkAt(var47, var49);
+                        if (var50 != null && var48 >= 0 && var48 < 256) {
+                           int var28 = var50.getBlock(var47 & 15, var48, var49 & 15);
+                           if (!Blocks.opaque(var28)) {
+                              int var29 = Math.max(1, Blocks.opacity(var28));
+                              boolean var30 = var4 && var46 == 3 && var45 == 15 && var29 == 1;
+                              int var31 = var30 ? 15 : var45 - var29;
+                              int var32 = var47 & 15;
+                              int var33 = var49 & 15;
+                              int var34 = var4 ? var50.getSky(var32, var48, var33) : var50.getBlk(var32, var48, var33);
+                              if (var31 > var34) {
+                                 if (var4) {
+                                    var50.setSky(var32, var48, var33, var31);
+                                 } else {
+                                    var50.setBlk(var32, var48, var33, var31);
+                                 }
 
-    // ------------------------------------------------------------------ save-database restore
-
-    /**
-     * STRATA save system: chunk images loaded from the local SQLite database,
-     * keyed by Chunk.key(cx,cz) -> raw payload (blocks, flow, biome).
-     * Main fills this once at startup (after loadChunks(seed)); ChunkManager
-     * consumes entries as chunks stream in. Null = no save to restore.
-     */
-    public Map<Long, byte[]> savedChunks;
-
-    /** Phase 3D: per-chunk playerPlaced + ghost records restored from the v3 DB.
-     *  ChunkManager consumes entries as chunks stream in. Null = none. */
-    public Map<Long, bf.world.save.SaveManager.ChunkExtras> savedExtras;
-
-    /**
-     * Overlays a saved chunk image onto a freshly terrain-generated chunk:
-     * player/physics edits (blocks + liquid flow levels + biomes) replace the
-     * generated terrain, and the chunk skips decorate() (decoration is worldgen;
-     * the saved image is already the final block state). Lighting is recomputed
-     * from the restored blocks by the normal LIT stage.
-     */
-    public void applySavedImage(Chunk c, byte[] raw) {
-        if (raw == null || raw.length != Chunk.SX * Chunk.SY * Chunk.SZ * 2 + Chunk.SX * Chunk.SZ) return;
-        int blocksBytes = Chunk.SX * Chunk.SY * Chunk.SZ;
-        System.arraycopy(raw, 0, c.blocks, 0, blocksBytes);
-        System.arraycopy(raw, blocksBytes, c.flow, 0, blocksBytes);
-        System.arraycopy(raw, blocksBytes * 2, c.biome, 0, Chunk.SX * Chunk.SZ);
-        // Wave 1: the saved image REPLACES the generated terrain - any
-        // fractional heights generateTerrain stamped are stale. The v7 extras
-        // restore (createChunk) re-applies the authoritative height word
-        // right after this call.
-        c.fracHeight = null;
-        // heightmap + light recompute from the restored blocks
-        for (int lx = 0; lx < 16; lx++)
-            for (int lz = 0; lz < 16; lz++)
-                c.computeHeight(lx, lz);
-        c.stage = Stage.DECORATED;   // skip decorate(): the save IS the decorated state
-        c.modified = true;           // keep tracking edits on top of the restored state
-        // border-active restored water resumes flowing (same rule as fresh generation)
-        wakeGeneratedWater(c, true);
-    }
-
-    public void enqueueRelight(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) return;
-        // G2 FIX (live-run finding): the async gen workers enqueue relights
-        // while the render thread drains the queue in processRelights - an
-        // unsynchronized ArrayDeque add/clear racing poll() corrupts the
-        // circular buffer and delivers null mid-loop (frame-crash NPE spam).
-        synchronized (lightLock) {
-            relightQ.add(pack(x, y, z));
-            if (relightQ.size() > 200_000) relightQ.clear();
-        }
-    }
-
-    /** Stage D1 LIGHT LAW: the effective blocklight emission of a cell.
-     *  Static {@code Blocks.light(id)} for every block EXCEPT grid-fed lamps
-     *  (floodlight_tower / arc_brazier, identified by ElectricalSystem's
-     *  12-15 band): those emit their full authored 12-15 only while the grid
-     *  energizes the cell, and 0 while dark (unpowered grid lamps drop to 0).
-     *  Unpowered player lights are authored <= 7 in blocks.json - they see,
-     *  they never suppress gloom_lurker spawns. Structure emitters (IDs
-     *  153-163) are untouched by decree. All light-BFS paths (initLight +
-     *  the incremental relight) resolve emission through this single method. */
-    public int emission(int id, int x, int y, int z) {
-        int em = Blocks.light(id);
-        if (em >= 12 && electrical.isGridLamp(id))
-            return electrical.isCellEnergized(x, y, z) ? em : 0;
-        return em;
-    }
-
-    /** Border-seam relight: gradient cells always; open-sky (15) cells every 4th row
-     *  just to reconcile seams - enqueuing every row flooded the relight queue. */
-    private void enqueueRelightIfLit(int wx, int y, int wz, Chunk c, int lx, int lz, int ly) {
-        if (y < 0 || y >= Chunk.SY) return;
-        int idx = Chunk.idx(lx, ly, lz);
-        int sky = c.skyLight[idx] & 0xFF, blk = c.blockLight[idx] & 0xFF;
-        if (sky < 15 || blk > 0) { enqueueRelight(wx, y, wz); return; }
-        if (sky == 15 && y % 4 == 0) enqueueRelight(wx, y, wz);
-    }
-
-    public static long pack(int x, int y, int z) {
-        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
-    }
-
-    public static int unpackX(long p) { return (int) (p >> 38); }
-    // Phase 9 ROOT-CAUSE FIX: the old `<< 26 >> 26` chain extracted a 6-BIT
-    // signed field, so ANY coordinate with |x| >= 32 decoded to garbage
-    // (x=51 -> -13). Every queued fluid wake / gravity check / relight seed
-    // outside a 32-block strip was delivered to the WRONG CELL - the live
-    // "water never flows" + unreliable distant block-light bugs. The plain
-    // cast already sign-extends the 26-bit field through the arithmetic >>.
-    public static int unpackY(long p) { return (int) (p & 0xFFF); }
-    public static int unpackZ(long p) { return (int) (p << 26 >> 38); }
-
-    // ------------------------------------------------------------------ lighting
-
-    /** One-time light bake for a freshly generated chunk. G1.3: may run on a
-     *  strata-gen worker - the caller must hold {@link #lightLock} (the BFS
-     * itself writes only this chunk; the seam-reconcile seeds push the shared
-     * relight queue which the main thread also drains under the same lock). */
-    public void initLight(Chunk c) {
-        // vertical sky beams
-        for (int lx = 0; lx < 16; lx++) {
-            for (int lz = 0; lz < 16; lz++) {
-                int cur = 15;
-                for (int y = Chunk.SY - 1; y >= 0; y--) {
-                    int id = c.getBlock(lx, y, lz);
-                    int op = Blocks.opacity(id);
-                    int beam = cur;
-                    if (op >= 15) cur = 0;
-                    else if (!(cur == 15 && op == 0)) cur = Math.max(0, cur - Math.max(1, op));
-                    // Wave 3: a fractional natural surface does not block sky
-                    // light for ITSELF - the cell carrying the 1/8..7/8 terrain
-                    // top stays fully sky-lit so the mesher lights the visible
-                    // top face at 15 (the cells below attenuate as usual).
-                    boolean fracSurface = id > 0 && Blocks.isNatural(id) && c.getFracSteps(lx, y, lz) < 8;
-                    c.setSky(lx, y, lz, fracSurface && beam == 15 ? 15 : cur);
-                    if (cur == 0 && Blocks.opaque(id)) {
-                        // everything below stays 0 until BFS reaches it
-                    }
-                }
+                                 var50.markDirty();
+                                 var13.add(new long[]{pack(var47, var48, var49)});
+                              }
+                           }
+                        }
+                     }
+                  }
+               }
             }
-        }
-        // block light sources
-        List<long[]> skySeeds = new ArrayList<>();
-        for (int lx = 0; lx < 16; lx++)
-            for (int lz = 0; lz < 16; lz++)
-                for (int y = 0; y < Chunk.SY; y++) {
-                    int idx = Chunk.idx(lx, y, lz);
-                    int em = emission(c.blocks[idx] & 0xFF, c.cx * 16 + lx, y, c.cz * 16 + lz);
-                    if (em > 0) c.setBlk(lx, y, lz, em);
-                    if (c.skyLight[idx] != 0) skySeeds.add(new long[]{pack(c.cx * 16 + lx, y, c.cz * 16 + lz)});
-                }
-        // in-chunk BFS for both channels
-        bfsSpread(c, true, skySeeds);
-        List<long[]> blkSeeds = new ArrayList<>();
-        for (int lx = 0; lx < 16; lx++)
-            for (int lz = 0; lz < 16; lz++)
-                for (int y = 0; y < Chunk.SY; y++)
-                    if ((c.blockLight[Chunk.idx(lx, y, lz)] & 0xFF) > 0)
-                        blkSeeds.add(new long[]{pack(c.cx * 16 + lx, y, c.cz * 16 + lz)});
-        bfsSpread(c, false, blkSeeds);
+         }
+      }
+   }
 
-        // cross-chunk continuity: enqueue both border planes, but ONLY cells that
-        // actually carry a light gradient. For open-sky borders (sky=15 everywhere,
-        // no block light) there is nothing to reconcile - enqueueing them flooded
-        // the relight queue (2000+ per chunk), which then cascaded markDirty into
-        // constant chunk remeshing and tanked the FPS.
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (int i = 0; i < 16; i++) {
-            for (int y = 0; y < Chunk.SY; y += 2) {
-                enqueueRelightIfLit(bx, y, bz + i, c, 0, i, y);
-                enqueueRelightIfLit(bx + 15, y, bz + i, c, 15, i, y);
-                enqueueRelightIfLit(bx + i, y, bz, c, i, 0, y);
-                enqueueRelightIfLit(bx + i, y, bz + 15, c, i, 15, y);
+   public void scheduleFluid(int var1, int var2, int var3, int var4) {
+      this.fluid.scheduleFluid(var1, var2, var3, var4);
+   }
+
+   public void tickFluid() {
+      synchronized (this.fluidLock) {
+         this.fluid.tick();
+      }
+   }
+
+   public int getHeadPressure(int var1, int var2, int var3) {
+      return this.fluid.getHeadPressure(var1, var2, var3);
+   }
+
+   public void enqueueStructural(int var1, int var2, int var3) {
+      this.structural.enqueue(var1, var2, var3);
+   }
+
+   @Override
+   public int getFlowAt(int var1, int var2, int var3) {
+      Chunk var4 = this.chunkAt(var1, var3);
+      return var4 == null ? 0 : var4.getFlow(var1 & 15, var2, var3 & 15);
+   }
+
+   @Override
+   public int shapeAt(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 0 : var4.getShape(var1 & 15, var2, var3 & 15);
+      } else {
+         return 0;
+      }
+   }
+
+   @Override
+   public int fracStepsAt(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 8 : var4.getFracSteps(var1 & 15, var2, var3 & 15);
+      } else {
+         return 8;
+      }
+   }
+
+   @Override
+   public float surfaceTopAt(int var1, int var2, int var3) {
+      return (float)var2 + (float)this.fracStepsAt(var1, var2, var3) / 8.0F;
+   }
+
+   public byte fracRawAt(int var1, int var2, int var3) {
+      if (var2 >= 0 && var2 < 256) {
+         Chunk var4 = this.chunkAt(var1, var3);
+         return var4 == null ? 0 : var4.getFracRaw(var1 & 15, var2, var3 & 15);
+      } else {
+         return 0;
+      }
+   }
+
+   public Aabb[] cellBoxes(int var1, int var2, int var3) {
+      int var4 = this.getBlock(var1, var2, var3);
+      if (var4 > 0 && Blocks.solid(var4)) {
+         int var5 = this.shapeAt(var1, var2, var3);
+         if (var5 != 0) {
+            List<Aabb> var8 = ShapeMesher.worldBoxes(var1, var2, var3, var5);
+            return var8.toArray(new Aabb[0]);
+         } else {
+            int var6 = this.fracStepsAt(var1, var2, var3);
+            if (var6 < 8 && Blocks.isNatural(var4)) {
+               float var7 = (float)var6 / 8.0F;
+               return new Aabb[]{new Aabb((double)var1, (double)var2, (double)var3, (double)(var1 + 1), (double)((float)var2 + var7), (double)(var3 + 1))};
+            } else {
+               return new Aabb[]{Aabb.block(var1, var2, var3)};
             }
-        }
-        c.lightDirty = false;
-        c.stage = Stage.LIT;
-        c.markDirty();
-    }
+         }
+      } else {
+         return EMPTY_BOXES;
+      }
+   }
 
-    /** BFS spread inside one chunk from seed positions (used by initLight). */
-    private void bfsSpread(Chunk c, boolean sky, List<long[]> seeds) {
-        ArrayDeque<long[]> q = new ArrayDeque<>(seeds);
-        while (!q.isEmpty()) {
-            long[] e = q.poll();
-            int x = World.unpackX(e[0]), y = World.unpackY(e[0]), z = World.unpackZ(e[0]);
-            int lx = x - c.cx * 16, lz = z - c.cz * 16;
-            if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-            int cur = sky ? c.getSky(lx, y, lz) : c.getBlk(lx, y, lz);
-            if (cur <= 0) continue;
-            for (int d = 0; d < 6; d++) {
-                int nx = lx + (d == 0 ? 1 : d == 1 ? -1 : 0);
-                int ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
-                int nz = lz + (d == 4 ? 1 : d == 5 ? -1 : 0);
-                if (nx < 0 || nx > 15 || nz < 0 || nz > 15 || ny < 0 || ny >= Chunk.SY) continue;
-                int nb = c.blocks[Chunk.idx(nx, ny, nz)] & 0xFF;
-                if (Blocks.opaque(nb)) continue;
-                int step = Math.max(1, Blocks.opacity(nb));
-                boolean beamDown = sky && d == 3 && cur == 15 && step == 1;
-                int nv = beamDown ? 15 : cur - step;
-                int old = sky ? c.getSky(nx, ny, nz) : c.getBlk(nx, ny, nz);
-                if (nv > old) {
-                    if (sky) c.setSky(nx, ny, nz, nv); else c.setBlk(nx, ny, nz, nv);
-                    q.add(new long[]{pack(c.cx * 16 + nx, ny, c.cz * 16 + nz)});
-                }
+   public void setFrac(int var1, int var2, int var3, int var4, boolean var5) {
+      Chunk var6 = this.chunkAt(var1, var3);
+      if (var6 != null) {
+         var6.setFracSteps(var1 & 15, var2, var3 & 15, var4, var5);
+         var6.markDirty();
+         this.voxelDirty.add(Chunk.key(var6.cx, var6.cz));
+      }
+   }
+
+   public void setShape(int var1, int var2, int var3, int var4) {
+      Chunk var5 = this.chunkAt(var1, var3);
+      if (var5 != null) {
+         var5.setShape(var1 & 15, var2, var3 & 15, var4);
+         var5.markDirty();
+         this.voxelDirty.add(Chunk.key(var5.cx, var5.cz));
+      }
+   }
+
+   public void wakeGeneratedWater(Chunk var1, boolean var2) {
+      synchronized (this.fluidLock) {
+         this.fluid.wakeGeneratedWater(var1, var2);
+      }
+   }
+
+   public static boolean isSand(int var0) {
+      return var0 == 5 || var0 == 29 || var0 == 20;
+   }
+
+   public static boolean isLog(int var0) {
+      return var0 == 6 || var0 == 76 || var0 == 45 || var0 == 48 || var0 == 79;
+   }
+
+   public static boolean isLeaf(int var0) {
+      return var0 == 7 || var0 == 77 || var0 == 46 || var0 == 49 || var0 == 80;
+   }
+
+   private static boolean popsOff(int var0) {
+      return var0 == 103
+         || var0 == 40
+         || var0 == 41
+         || var0 == 42
+         || var0 == 43
+         || var0 == 74
+         || var0 == 73
+         || var0 == 98
+         || var0 == 101
+         || var0 == 102
+         || var0 == 58;
+   }
+
+   static double hash2(int var0, int var1) {
+      long var2 = (long)var0 * -7046029254386353131L ^ (long)var1 * -4417276706812531889L;
+      var2 ^= var2 >>> 33;
+      var2 *= -49064778989728563L;
+      var2 ^= var2 >>> 33;
+      return (double)(var2 >>> 40 & 16777215L) / 1.6777215E7;
+   }
+
+   public void scheduleSupportCheck(int var1, int var2, int var3, int var4) {
+      if (var2 >= 0 && var2 < 256 && this.isLoaded(var1, var3)) {
+         long var5 = pack(var1, var2, var3);
+         if (!this.gravScheduled.contains(var5)) {
+            this.gravScheduled.add(var5);
+            this.gravQ.add(new long[]{this.gravTick + (long)var4, var5});
+         }
+      }
+   }
+
+   public void tickGravity() {
+      this.gravTick++;
+      int var1 = 400;
+
+      while (var1-- > 0 && !this.gravQ.isEmpty() && ((long[])this.gravQ.peek())[0] <= this.gravTick) {
+         long[] var2 = this.gravQ.poll();
+         this.gravScheduled.remove(var2[1]);
+         this.updateSupport(unpackX(var2[1]), unpackY(var2[1]), unpackZ(var2[1]));
+      }
+   }
+
+   private void updateSupport(int var1, int var2, int var3) {
+      int var4 = this.getBlock(var1, var2, var3);
+      if (var4 > 0) {
+         if (isSand(var4)) {
+            this.tryFall(var1, var2, var3, var4);
+         } else if (isLog(var4)) {
+            if (!this.logSupported(var1, var2, var3)) {
+               this.crumbleLog(var1, var2, var3);
             }
-        }
-    }
-
-    /** Incremental relight: processes up to `quads * 512` cell updates per call. */
-    /** LAG FIX telemetry: pending relight backlog size. */
-    public int relightQueueSize() { synchronized (lightLock) { return relightQ.size(); } }
-
-    public void processRelights(int quads) {
-        synchronized (lightLock) {
-            int budget = quads * 512;
-            while (budget-- > 0 && !relightQ.isEmpty()) {
-                Long boxed = relightQ.poll();
-                if (boxed == null) break;   // defensive: never unbox a drained slot
-                long p = boxed;
-                int x = unpackX(p), y = unpackY(p), z = unpackZ(p);
-                if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) continue;
-                relightCell(x, y, z);
+         } else if (isLeaf(var4)) {
+            if (!this.logNearby(var1, var2, var3, 4)) {
+               this.decayLeaf(var1, var2, var3);
             }
-        }
-    }
-
-    private void relightCell(int x, int y, int z) {
-        relightChannel(x, y, z, true);
-        relightChannel(x, y, z, false);
-    }
-
-    private void relightChannel(int x, int y, int z, boolean sky) {
-        Chunk c0 = chunkAt(x, z);
-        if (c0 == null) return;
-        int lx = x & 15, lz = z & 15;
-        int old = sky ? c0.getSky(lx, y, lz) : c0.getBlk(lx, y, lz);
-        int id0 = c0.getBlock(lx, y, lz);
-
-        // FAST PATH: derive the value this cell SHOULD have from its neighbors and
-        // its own emission. If it already matches, the remove/re-add BFS below would
-        // cascade through hundreds of cells and markDirty whole chunks just to
-        // restore the exact same light - skip it. This is what made queued seam
-        // relights cost milliseconds each and tanked the tick loop.
-        int selfStep = Math.max(1, Blocks.opacity(id0));
-        int want = sky ? 0 : emission(id0, x, y, z);
-        if (y + 1 < Chunk.SY) {
-            int above = sky ? getSky(x, y + 1, z) : 0;
-            want = Math.max(want, (sky && above == 15 && selfStep == 1) ? 15 : above - selfStep);
-        }
-        if (y - 1 >= 0) want = Math.max(want, (sky ? getSky(x, y - 1, z) : getBlk(x, y - 1, z)) - selfStep);
-        // horizontal neighbors: unloaded chunks contribute nothing (same rule as the
-        // BFS below), otherwise the frontier would get phantom light from getSky's
-        // "unloaded = 15" default
-        if (isLoaded(x + 1, z)) want = Math.max(want, (sky ? getSky(x + 1, y, z) : getBlk(x + 1, y, z)) - selfStep);
-        if (isLoaded(x - 1, z)) want = Math.max(want, (sky ? getSky(x - 1, y, z) : getBlk(x - 1, y, z)) - selfStep);
-        if (isLoaded(x, z + 1)) want = Math.max(want, (sky ? getSky(x, y, z + 1) : getBlk(x, y, z + 1)) - selfStep);
-        if (isLoaded(x, z - 1)) want = Math.max(want, (sky ? getSky(x, y, z - 1) : getBlk(x, y, z - 1)) - selfStep);
-        want = Math.clamp(want, 0, 15);
-        if (want == old) return;
-
-        ArrayDeque<long[]> removeQ = new ArrayDeque<>();
-        ArrayDeque<long[]> addQ = new ArrayDeque<>();
-        removeQ.add(new long[]{pack(x, y, z), old});
-        if (sky) c0.setSky(lx, y, lz, 0); else c0.setBlk(lx, y, lz, 0);
-
-        // removal pass
-        while (!removeQ.isEmpty()) {
-            long[] e = removeQ.poll();
-            int px = unpackX(e[0]), py = unpackY(e[0]), pz = unpackZ(e[0]);
-            int v = (int) e[1];
-            for (int d = 0; d < 6; d++) {
-                int nx = px + (d == 0 ? 1 : d == 1 ? -1 : 0);
-                int ny = py + (d == 2 ? 1 : d == 3 ? -1 : 0);
-                int nz = pz + (d == 4 ? 1 : d == 5 ? -1 : 0);
-                Chunk nc = chunkAt(nx, nz);
-                if (nc == null || ny < 0 || ny >= Chunk.SY) continue;
-                int nlx = nx & 15, nlz = nz & 15;
-                int nv = sky ? nc.getSky(nlx, ny, nlz) : nc.getBlk(nlx, ny, nlz);
-                if (nv == 0) continue;
-                boolean beamDown = sky && d == 3 && v == 15 && nv == 15;
-                if (nv < v || beamDown) {
-                    if (sky) nc.setSky(nlx, ny, nlz, 0); else nc.setBlk(nlx, ny, nlz, 0);
-                    removeQ.add(new long[]{pack(nx, ny, nz), nv});
-                    nc.markDirty();
-                } else {
-                    addQ.add(new long[]{pack(nx, ny, nz)});
-                }
+         } else if (popsOff(var4)) {
+            int var5 = this.getBlock(var1, var2 - 1, var3);
+            if (var5 == 0 || var5 == 9) {
+               this.popBlock(var1, var2, var3);
             }
-        }
-        // re-add sources at the removed cell
-        int em = sky ? 0 : emission(id0, x, y, z);
-        if (em > 0) {
-            if (sky) c0.setSky(lx, y, lz, em); else c0.setBlk(lx, y, lz, em);
-            addQ.add(new long[]{pack(x, y, z)});
-        }
-        // propagation pass
-        while (!addQ.isEmpty()) {
-            long[] e = addQ.poll();
-            int px = unpackX(e[0]), py = unpackY(e[0]), pz = unpackZ(e[0]);
-            Chunk pc = chunkAt(px, pz);
-            if (pc == null || py < 0 || py >= Chunk.SY) continue;
-            int plx = px & 15, plz = pz & 15;
-            int pv = sky ? pc.getSky(plx, py, plz) : pc.getBlk(plx, py, plz);
-            if (pv <= 0) continue;
-            for (int d = 0; d < 6; d++) {
-                int nx = px + (d == 0 ? 1 : d == 1 ? -1 : 0);
-                int ny = py + (d == 2 ? 1 : d == 3 ? -1 : 0);
-                int nz = pz + (d == 4 ? 1 : d == 5 ? -1 : 0);
-                Chunk nc = chunkAt(nx, nz);
-                if (nc == null || ny < 0 || ny >= Chunk.SY) continue;
-                int nb = nc.getBlock(nx & 15, ny, nz & 15);
-                if (Blocks.opaque(nb)) continue;
-                int step = Math.max(1, Blocks.opacity(nb));
-                boolean beamDown = sky && d == 3 && pv == 15 && step == 1;
-                int nv = beamDown ? 15 : pv - step;
-                int nlx = nx & 15, nlz = nz & 15;
-                int oldV = sky ? nc.getSky(nlx, ny, nlz) : nc.getBlk(nlx, ny, nlz);
-                if (nv > oldV) {
-                    if (sky) nc.setSky(nlx, ny, nlz, nv); else nc.setBlk(nlx, ny, nlz, nv);
-                    nc.markDirty();
-                    addQ.add(new long[]{pack(nx, ny, nz)});
-                }
+         }
+      }
+   }
+
+   private static boolean fallPassable(int var0) {
+      return var0 == 0 || var0 > 0 && Blocks.replaceable(var0) && !Blocks.solid(var0);
+   }
+
+   private boolean logSupported(int var1, int var2, int var3) {
+      int var4 = this.getBlock(var1, var2 - 1, var3);
+      if (isLog(var4)) {
+         return true;
+      } else {
+         return var4 > 0 && Blocks.solid(var4) && !isLeaf(var4) && var4 != 32
+            ? true
+            : isLog(this.getBlock(var1 + 1, var2, var3))
+               || isLog(this.getBlock(var1 - 1, var2, var3))
+               || isLog(this.getBlock(var1, var2, var3 + 1))
+               || isLog(this.getBlock(var1, var2, var3 - 1));
+      }
+   }
+
+   private boolean logNearby(int var1, int var2, int var3, int var4) {
+      for (int var5 = -var4; var5 <= var4; var5 += 2) {
+         for (int var6 = -var4; var6 <= var4; var6++) {
+            for (int var7 = -var4; var7 <= var4; var7++) {
+               if ((var6 != 0 || var5 != 0 || var7 != 0) && isLog(this.getBlock(var1 + var6, var2 + var5, var3 + var7))) {
+                  return true;
+               }
             }
-        }
-    }
+         }
+      }
 
-    // ------------------------------------------------------------------ fluids (Phase 3B: delegates to FluidSystem)
+      return false;
+   }
 
-    public void scheduleFluid(int x, int y, int z, int delay) { fluid.scheduleFluid(x, y, z, delay); }
+   private void tryFall(int var1, int var2, int var3, int var4) {
+      int var5 = this.getBlock(var1, var2 - 1, var3);
+      if (var5 != -1) {
+         if (!fallPassable(var5)) {
+            this.addEvent(var1, var2, var3, 0);
+         } else {
+            this.setBlock(var1, var2, var3, 0, true);
+            this.setBlock(var1, var2 - 1, var3, var4, true);
+            this.addEvent(var1, var2 - 1, var3, 0);
+            this.scheduleSupportCheck(var1, var2 - 1, var3, 2);
+            this.scheduleSupportCheck(var1, var2 + 1, var3, 3);
+         }
+      }
+   }
 
-    /** Runs once per game tick (20 TPS). Water spreads every 5 ticks, lava 14. */
-    public void tickFluid() { synchronized (fluidLock) { fluid.tick(); } }
+   private void crumbleLog(int var1, int var2, int var3) {
+      this.setBlock(var1, var2, var3, 0, true);
+      this.addEvent(var1, var2, var3, 3);
+      this.scheduleSupportCheck(var1, var2 + 1, var3, 3);
+      this.scheduleSupportCheck(var1 + 1, var2, var3, 5);
+      this.scheduleSupportCheck(var1 - 1, var2, var3, 5);
+      this.scheduleSupportCheck(var1, var2, var3 + 1, 5);
+      this.scheduleSupportCheck(var1, var2, var3 - 1, 5);
 
-    /** Phase 3B: hydrostatic head pressure (1..32) for turbines + F3 telemetry. */
-    public int getHeadPressure(int x, int y, int z) { return fluid.getHeadPressure(x, y, z); }
+      for (int var4 = -2; var4 <= 2; var4++) {
+         for (int var5 = -1; var5 <= 3; var5++) {
+            for (int var6 = -2; var6 <= 2; var6++) {
+               if ((var4 != 0 || var5 != 0 || var6 != 0) && isLeaf(this.getBlock(var1 + var4, var2 + var5, var3 + var6))) {
+                  this.scheduleSupportCheck(var1 + var4, var2 + var5, var3 + var6, 8 + (int)(Math.abs(hash2(var1 + var4, var3 + var6)) * 30.0));
+               }
+            }
+         }
+      }
+   }
 
-    /** Phase 3A hook: StructuralSystem intake (always available). */
-    public void enqueueStructural(int x, int y, int z) {
-        structural.enqueue(x, y, z);
-    }
+   private void decayLeaf(int var1, int var2, int var3) {
+      this.setBlock(var1, var2, var3, 0, true);
+      this.addEvent(var1, var2, var3, 1);
+      this.scheduleSupportCheck(var1 + 1, var2, var3, 4);
+      this.scheduleSupportCheck(var1 - 1, var2, var3, 4);
+      this.scheduleSupportCheck(var1, var2, var3 + 1, 4);
+      this.scheduleSupportCheck(var1, var2, var3 - 1, 4);
+      this.scheduleSupportCheck(var1, var2 + 1, var3, 6);
+   }
 
-    public int getFlowAt(int x, int y, int z) {
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 0;
-        return c.getFlow(x & 15, y, z & 15);
-    }
+   private void popBlock(int var1, int var2, int var3) {
+      this.setBlock(var1, var2, var3, 0, true);
+      this.addEvent(var1, var2, var3, 2);
+   }
 
-    /** Phase 9: non-cube shape word of a world cell (0 = plain cube). */
-    @Override
-    public int shapeAt(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY) return 0;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 0;
-        return c.getShape(x & 15, y, z & 15);
-    }
+   private void addEvent(int var1, int var2, int var3, int var4) {
+      if (this.events.size() < 256) {
+         this.events.add(new int[]{var1, var2, var3, var4});
+      }
+   }
 
-    /** Wave 1: fractional column height in 1/8 m steps (8 = full/untracked).
-     *  Unknown chunks read as full so meshing against unloaded space never
-     *  invents fractional geometry. */
-    @Override
-    public int fracStepsAt(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY) return 8;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 8;
-        return c.getFracSteps(x & 15, y, z & 15);
-    }
+   public List<int[]> drainEvents() {
+      if (this.events.isEmpty()) {
+         return List.of();
+      } else {
+         ArrayList var1 = new ArrayList<>(this.events);
+         this.events.clear();
+         return var1;
+      }
+   }
 
-    /** Wave 1: canonical top surface of a cell in world Y units. */
-    @Override
-    public float surfaceTopAt(int x, int y, int z) {
-        return y + fracStepsAt(x, y, z) / 8.0f;
-    }
+   public int topAt(int var1, int var2) {
+      Chunk var3 = this.chunkAt(var1, var2);
+      return var3 == null ? -1 : var3.heightAt(var1 & 15, var2 & 15);
+   }
 
-    /** Wave 1: raw fractional-height byte of a world cell (0 = full). */
-    public byte fracRawAt(int x, int y, int z) {
-        if (y < 0 || y >= Chunk.SY) return 0;
-        Chunk c = chunkAt(x, z);
-        if (c == null) return 0;
-        return c.getFracRaw(x & 15, y, z & 15);
-    }
+   public static final class DensityField {
+      public static double density(BlockView var0, double var1, double var3, double var5) {
+         return bf.world.DensityField.density(var0, var1, var3, var5);
+      }
 
-    /** Wave 1 (Two-World canonical geometry): the world-space boxes a solid cell
-     *  occupies. Air/liquid/non-solid -> empty; shaped -> ShapeMesher.worldBoxes;
-     *  Class N fractional (steps < 8) -> one squat box [y, y+steps/8];
-     *  everything else -> the full unit cube. Mesher, physics and raycast all
-     *  agree through this one query. */
-    public bf.phys.Aabb[] cellBoxes(int x, int y, int z) {
-        int id = getBlock(x, y, z);
-        if (id <= 0 || !Blocks.solid(id)) return EMPTY_BOXES;
-        int shape = shapeAt(x, y, z);
-        if (shape != 0) {
-            List<bf.phys.Aabb> out = ShapeMesher.worldBoxes(x, y, z, shape);
-            return out.toArray(new bf.phys.Aabb[0]);
-        }
-        int steps = fracStepsAt(x, y, z);
-        if (steps < 8 && Blocks.isNatural(id)) {
-            float h = steps / 8.0f;
-            return new bf.phys.Aabb[]{new bf.phys.Aabb(x, y, z, x + 1, y + h, z + 1)};
-        }
-        return new bf.phys.Aabb[]{bf.phys.Aabb.block(x, y, z)};
-    }
+      public static double[] grad(BlockView var0, double var1, double var3, double var5) {
+         return bf.world.DensityField.grad(var0, var1, var3, var5);
+      }
 
-    private static final bf.phys.Aabb[] EMPTY_BOXES = new bf.phys.Aabb[0];
-
-    /** Wave 1: writes the fractional-height word of a world cell (remesh +
-     *  save-dirty like setShape). */
-    public void setFrac(int x, int y, int z, int steps, boolean pinned) {
-        Chunk c = chunkAt(x, z);
-        if (c == null) return;
-        c.setFracSteps(x & 15, y, z & 15, steps, pinned);
-        c.markDirty();
-        voxelDirty.add(Chunk.key(c.cx, c.cz));
-    }
-
-    /** Phase 9: writes the shape/orientation word of a world cell and remeshes. */
-    public void setShape(int x, int y, int z, int shape) {
-        Chunk c = chunkAt(x, z);
-        if (c == null) return;
-        c.setShape(x & 15, y, z & 15, shape);
-        c.markDirty();
-        voxelDirty.add(Chunk.key(c.cx, c.cz));
-    }
-
-    // ------------------------------------------------------------------ generated water wake-up
-
-    /**
-     * STRATA Phase 1B: EDGE-AWARE generated water scheduling.
-     *
-     * World-generated oceans/lakes/rivers are STATIC by construction: their cells
-     * are full sources resting on solid ground. Bulk-enqueueing every generated
-     * liquid voxel on chunk load (the naive approach) floods the fluid queue with
-     * hundreds of thousands of no-op updates and chokes the tick budget. Instead,
-     * ONLY liquid cells that border at least one open air block or a lower-level
-     * liquid cell are enqueued (with a small hash-staggered delay so freshly loaded
-     * terrain doesn't dump a synchronized burst into one tick). Everything else
-     * stays dormant until a player edit wakes it through setBlock().
-     *
-     * Called when a chunk is decorated (and for the border strips of its loaded
-     * neighbors, so a river continues flowing the moment the chunk next door
-     * streams in). Also used when chunks are restored from the save database.
-     */
-    /** Phase 3B: delegates to FluidSystem (edge-aware generated water wake-up). */
-    public void wakeGeneratedWater(Chunk c, boolean includeNeighbors) {
-        synchronized (fluidLock) { fluid.wakeGeneratedWater(c, includeNeighbors); }
-    }
-
-    private static final int[][] DIRS6 = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-
-    // ------------------------------------------------------------------ gravity
-
-    /** Client-side effect events drained by Main: {x, y, z, type} type 0 = landing dust,
-     *  1 = leaf poof, 2 = torch/flora pop. */
-    public final ArrayDeque<int[]> events = new ArrayDeque<>();
-
-    private final PriorityQueue<long[]> gravQ = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
-    private final Set<Long> gravScheduled = new HashSet<>();
-    private long gravTick;
-
-    public static boolean isSand(int id) { return id == Blocks.SAND || id == Blocks.RED_SAND || id == Blocks.GRAVEL; }
-
-    public static boolean isLog(int id) {
-        return id == Blocks.LOG || id == Blocks.BIRCH_LOG || id == Blocks.SPRUCE_LOG
-                || id == Blocks.ACACIA_LOG || id == Blocks.CHERRY_LOG;
-    }
-
-    public static boolean isLeaf(int id) {
-        return id == Blocks.LEAVES || id == Blocks.BIRCH_LEAVES || id == Blocks.SPRUCE_LEAVES
-                || id == Blocks.ACACIA_LEAVES || id == Blocks.CHERRY_LEAVES;
-    }
-
-    private static boolean popsOff(int id) {
-        return id == Blocks.TORCH || id == Blocks.TALL_GRASS || id == Blocks.POPPY
-                || id == Blocks.DANDELION || id == Blocks.BLUE_ORCHID || id == Blocks.FERN
-                || id == Blocks.DEAD_BUSH || id == Blocks.WHEAT || id == Blocks.MUSHROOM_RED
-                || id == Blocks.MUSHROOM_BROWN || id == Blocks.SUGAR_CANE;
-    }
-
-    static double hash2(int x, int z) {
-        long h = (long) x * 0x9E3779B97F4A7C15L ^ (long) z * 0xC2B2AE3D27D4EB4FL;
-        h ^= h >>> 33; h *= 0xff51afd7ed558ccdL; h ^= h >>> 33;
-        return ((h >>> 40) & 0xFFFFFF) / 16777215.0;
-    }
-
-    public void scheduleSupportCheck(int x, int y, int z, int delay) {
-        if (y < 0 || y >= Chunk.SY || !isLoaded(x, z)) return;
-        long p = pack(x, y, z);
-        if (gravScheduled.contains(p)) return;
-        gravScheduled.add(p);
-        gravQ.add(new long[]{gravTick + delay, p});
-    }
-
-    /** Runs once per game tick: sand falls, unsupported trunks topple, leaves decay. */
-    public void tickGravity() {
-        gravTick++;
-        int budget = 400;
-        while (budget-- > 0 && !gravQ.isEmpty() && gravQ.peek()[0] <= gravTick) {
-            long[] e = gravQ.poll();
-            gravScheduled.remove(e[1]);
-            updateSupport(unpackX(e[1]), unpackY(e[1]), unpackZ(e[1]));
-        }
-    }
-
-    private void updateSupport(int x, int y, int z) {
-        int id = getBlock(x, y, z);
-        if (id <= 0) return;
-        if (isSand(id)) { tryFall(x, y, z, id); return; }
-        if (isLog(id)) { if (!logSupported(x, y, z)) crumbleLog(x, y, z); return; }
-        if (isLeaf(id)) { if (!logNearby(x, y, z, 4)) decayLeaf(x, y, z); return; }
-        if (popsOff(id)) {
-            int below = getBlock(x, y - 1, z);
-            if (below == 0 || below == Blocks.WATER) popBlock(x, y, z);
-        }
-    }
-
-    /** Can a falling block enter this cell? (air, water, soft flora) */
-    private static boolean fallPassable(int b) {
-        return b == 0 || (b > 0 && Blocks.replaceable(b) && !Blocks.solid(b));
-    }
-
-    /** A log stands if the cell below is solid ground or a sibling log, or a
-     *  sibling log holds it horizontally (branch junction). */
-    private boolean logSupported(int x, int y, int z) {
-        int below = getBlock(x, y - 1, z);
-        if (isLog(below)) return true;
-        if (below > 0 && Blocks.solid(below) && !isLeaf(below) && below != Blocks.SNOW_BLOCK) return true;
-        if (isLog(getBlock(x + 1, y, z)) || isLog(getBlock(x - 1, y, z))
-                || isLog(getBlock(x, y, z + 1)) || isLog(getBlock(x, y, z - 1))) return true;
-        return false;
-    }
-
-    /** Sparse log search in a cube of radius r (leaves only decay near trunks).
-     *  Stride 1 but early exit; bounded by the tick budget. */
-    private boolean logNearby(int x, int y, int z, int r) {
-        for (int dy = -r; dy <= r; dy += 2)
-            for (int dx = -r; dx <= r; dx++)
-                for (int dz = -r; dz <= r; dz++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    if (isLog(getBlock(x + dx, y + dy, z + dz))) return true;
-                }
-        return false;
-    }
-
-    /** Falls ONE cell per call (re-scheduled), so columns collapse visibly. */
-    private void tryFall(int x, int y, int z, int id) {
-        int below = getBlock(x, y - 1, z);
-        if (below == -1) return;
-        if (!fallPassable(below)) {
-            addEvent(x, y, z, 0);   // landed: puff of dust
-            return;
-        }
-        setBlock(x, y, z, 0, true);
-        setBlock(x, y - 1, z, id, true);
-        addEvent(x, y - 1, z, 0);
-        // keep falling / wake the column above
-        scheduleSupportCheck(x, y - 1, z, 2);
-        scheduleSupportCheck(x, y + 1, z, 3);
-    }
-
-    /** A log with nothing to stand on CRUMBLES: the trunk cascades apart
-     *  block-by-block upward (no floating logs, no magically re-stacked
-     *  trunks) and the canopy follows. */
-    private void crumbleLog(int x, int y, int z) {
-        setBlock(x, y, z, 0, true);
-        addEvent(x, y, z, 3);
-        // the log above loses its footing next
-        scheduleSupportCheck(x, y + 1, z, 3);
-        // horizontal siblings lose their branch anchor too
-        scheduleSupportCheck(x + 1, y, z, 5);
-        scheduleSupportCheck(x - 1, y, z, 5);
-        scheduleSupportCheck(x, y, z + 1, 5);
-        scheduleSupportCheck(x, y, z - 1, 5);
-        // wake the whole canopy patch around this log (leaves check themselves,
-        // then chain to their neighbors as they decay)
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dy = -1; dy <= 3; dy++)
-                for (int dz = -2; dz <= 2; dz++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    if (isLeaf(getBlock(x + dx, y + dy, z + dz)))
-                        scheduleSupportCheck(x + dx, y + dy, z + dz, 8 + (int) (Math.abs(hash2(x + dx, z + dz)) * 30));
-                }
-    }
-
-    private void decayLeaf(int x, int y, int z) {
-        setBlock(x, y, z, 0, true);
-        addEvent(x, y, z, 1);
-        // neighboring leaves may now be out of range of a trunk too
-        scheduleSupportCheck(x + 1, y, z, 4);
-        scheduleSupportCheck(x - 1, y, z, 4);
-        scheduleSupportCheck(x, y, z + 1, 4);
-        scheduleSupportCheck(x, y, z - 1, 4);
-        scheduleSupportCheck(x, y + 1, z, 6);
-    }
-
-    private void popBlock(int x, int y, int z) {
-        setBlock(x, y, z, 0, true);
-        addEvent(x, y, z, 2);
-    }
-
-    private void addEvent(int x, int y, int z, int type) {
-        if (events.size() < 256) events.add(new int[]{x, y, z, type});
-    }
-
-    /** Main drains these each frame to spawn particles. */
-    public List<int[]> drainEvents() {
-        if (events.isEmpty()) return List.of();
-        List<int[]> out = new ArrayList<>(events);
-        events.clear();
-        return out;
-    }
-
-    // ------------------------------------------------------------------ misc
-
-    /** Highest safe Y for spawn logic (uses heightmap when chunk exists). */
-    public int topAt(int x, int z) {
-        Chunk c = chunkAt(x, z);
-        if (c == null) return -1;
-        return c.heightAt(x & 15, z & 15);
-    }
-
-    /**
-     * Smooth-mode density field compat facade (SurfaceNets and older probes
-     * reference it as World.DensityField). Everything delegates to the
-     * canonical stateless {@link bf.world.DensityField} over any BlockView
-     * (fully qualified: this nested class's own simple name shadows the
-     * top-level class inside World.java).
-     */
-    public static final class DensityField {
-        /** Trilinear smoothed solidness in [-1,1]: 8 corner samples of the cell lattice. */
-        public static double density(BlockView w, double x, double y, double z) {
-            return bf.world.DensityField.density(w, x, y, z);
-        }
-
-        /** Gradient of the smoothed field - used for SurfaceNets normals. */
-        public static double[] grad(BlockView w, double x, double y, double z) {
-            return bf.world.DensityField.grad(w, x, y, z);
-        }
-
-        /** Boolean lattice solidity (same test the Surface Nets edge walk uses). */
-        public static boolean densitySolid(BlockView w, int x, int y, int z) {
-            return bf.world.DensityField.densitySolid(w, x, y, z);
-        }
-    }
+      public static boolean densitySolid(BlockView var0, int var1, int var2, int var3) {
+         return bf.world.DensityField.densitySolid(var0, var1, var2, var3);
+      }
+   }
 }

@@ -1,128 +1,153 @@
 package bf.entity;
 
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * PART 1 (Design Bridge batch 2026-11-29): SOLIS ZERO, THE BROKEN RELAY - the
- * Act IV apex (boxmodel "solis_zero_broken_relay", 17 bones / 95 cubes; clips
- * idle / sun_split / overload).
- *
- * A shattered heliostat mind: it anchors at distance and SUN-SPLITS - a
- * split-beam burn line through the player position - and OVERLOADS in an
- * arcing burst when pressed in melee. The brighter the sky, the faster it
- * cycles (the Light Law's bite: day is its ally, night its weakness).
- */
 public final class SolisZeroBrokenRelay extends BoxmodelMob {
+   public static final float RENDER_SCALE = 0.6F;
+   public int attackState;
+   private int attackT;
+   public boolean attackLanded;
 
-    public static final float RENDER_SCALE = 0.6f;
+   public SolisZeroBrokenRelay(double var1, double var3, double var5, Rng var7) {
+      super(Kind.SOLIS_ZERO, var1, var3, var5, var7);
+   }
 
-    /** 1 = sun split coming; 2 = overload burst coming. */
-    public int attackState;
-    private int attackT;
-    /** True on the exact tick the attack lands (one-shot consumer). */
-    public boolean attackLanded;
+   @Override
+   public String modelKey() {
+      return "solis_zero_broken_relay";
+   }
 
-    public SolisZeroBrokenRelay(double x, double y, double z, Rng rng) {
-        super(Kind.SOLIS_ZERO, x, y, z, rng);
-    }
+   @Override
+   public float renderScale() {
+      return 0.6F;
+   }
 
-    @Override
-    public String modelKey() { return "solis_zero_broken_relay"; }
+   @Override
+   public float worldScale() {
+      return 1.0833F;
+   }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+   @Override
+   public float emisMult() {
+      return this.attackState > 0 ? 4.0F : 1.1F;
+   }
 
-    /** G5.2b worldScale: the ~6.5 m anchor-boss proportion (the spec's
-     *  monumental target; authored AABB height is 0.6f x 10.0 = 6.0 m,
-     *  so the multiplier is the ratio). Scales AABB, hitbox, render + HUD gate. */
-    @Override
-    public float worldScale() { return 1.0833f; }
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      int var15 = var1.getSky((int)Math.floor(this.x), (int)Math.floor(this.y + 1.5), (int)Math.floor(this.z));
+      int var16 = var8 && var15 >= 12 ? 38 : 62;
+      if (this.attackT > 0) {
+         this.attackT--;
+         if (this.attackT == 0) {
+            this.attackLanded = true;
+         }
+      } else if (this.staggerTicks <= 0 && this.attackCd <= 0 && this.playerVulnerable) {
+         if (var13 < 6.760000000000001) {
+            this.attackState = 2;
+            this.attackT = 8;
+            this.attackCd = var16 - 12;
+         } else if (var13 < 256.0) {
+            this.attackState = 1;
+            this.attackT = 18;
+            this.attackCd = var16;
+         }
 
+         this.attackLanded = false;
+      }
 
-    @Override
-    public float emisMult() { return attackState > 0 ? 4.0f : 1.1f; }
+      if (this.staggerTicks <= 0 && this.attackT <= 0) {
+         this.yaw = (float)Math.atan2(var9, -var11);
+         double var17 = 7.5;
+         double var19 = Math.sqrt(var13);
+         double var21 = var19 > var17 + 1.5 ? 1.0 : (var19 < var17 - 1.5 ? -1.0 : 0.0);
+         if (var21 != 0.0) {
+            this.vx = this.vx + (Math.sin((double)this.yaw) * (double)this.moveSpeed * var21 - this.vx) * 0.14;
+            this.vz = this.vz + (-Math.cos((double)this.yaw) * (double)this.moveSpeed * var21 - this.vz) * 0.14;
+         } else {
+            this.vx = this.vx + (Math.cos((double)this.yaw) * (double)this.moveSpeed * 0.4 - this.vx) * 0.06;
+            this.vz = this.vz + (Math.sin((double)this.yaw) * (double)this.moveSpeed * 0.4 - this.vz) * 0.06;
+         }
+      } else {
+         this.vx *= 0.88;
+         this.vz *= 0.88;
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
-        // The Light Law coupling: daylight sky charges the relay's cycles.
-        int sky = w.getSky((int) Math.floor(x), (int) Math.floor(y + 1.5), (int) Math.floor(z));
-        int cycleBase = day && sky >= 12 ? 38 : 62;
+      this.vy = this.vy + ((var4 + 1.5 - this.y) * 0.05 - this.vy) * 0.1;
+      this.vy = Math.clamp(this.vy, -0.24, 0.24);
+      Physics.MoveResult var23 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var23.x;
+      this.y = var23.y;
+      this.z = var23.z;
+      if (var23.hitX) {
+         this.vx = 0.0;
+      }
 
-        if (attackT > 0) {
-            attackT--;
-            if (attackT == 0) attackLanded = true;
-        } else if (staggerTicks <= 0 && attackCd <= 0 && playerVulnerable) {   // G2.4: creative never engaged
-            if (distSq < 2.6 * 2.6) {          // pressed in melee: the overload burst
-                attackState = 2;
-                attackT = 8;
-                attackCd = cycleBase - 12;
-            } else if (distSq < 16 * 16) {      // at range: the sun split
-                attackState = 1;
-                attackT = 18;
-                attackCd = cycleBase;
-            }
-            attackLanded = false;
-        }
+      if (var23.hitZ) {
+         this.vz = 0.0;
+      }
 
-        // it hovers a stable distance off the player, drifting to keep LOS
-        if (staggerTicks <= 0 && attackT <= 0) {
-            yaw = (float) Math.atan2(dx, -dz);
-            double want = 7.5;
-            double dist = Math.sqrt(distSq);
-            double dir = dist > want + 1.5 ? 1 : dist < want - 1.5 ? -1 : 0;
-            if (dir != 0) {
-                vx += (Math.sin(yaw) * moveSpeed * dir - vx) * 0.14;
-                vz += (-Math.cos(yaw) * moveSpeed * dir - vz) * 0.14;
-            } else {
-                // strafing drift
-                vx += (Math.cos(yaw) * moveSpeed * 0.4 - vx) * 0.06;
-                vz += (Math.sin(yaw) * moveSpeed * 0.4 - vz) * 0.06;
-            }
-        } else {
-            vx *= 0.88;
-            vz *= 0.88;
-        }
-        // broken relay: a slow hover instead of gravity
-        vy += ((plY + 1.5 - y) * 0.05 - vy) * 0.10;
-        vy = Math.clamp(vy, -0.24, 0.24);
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      if (var23.hitY) {
+         this.vy = 0.0;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 3.0;
-        if (y < -4) dead = true;
-        if (dx * dx + dz * dz > 130 * 130) dead = true;
-    }
+      this.onGround = var23.onGround;
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-    /** Sun-split beam damage (the burn line). */
-    public int splitDamage() { return Math.round(damage); }
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-    /** Overload burst damage (the point-blank arc). */
-    public int overloadDamage() { return Math.round(damage * 1.4f); }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-    @Override
-    protected String primaryClip() {
-        if (attackState == 1 && attackT > 0) return "sun_split";
-        if (attackState == 2 && attackT > 0) return "overload";
-        return "idle";
-    }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
 
-    @Override
-    protected float clipSpeed() {
-        return attackState > 0 ? 1.1f : 0.25f;
-    }
+      double var18 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var18 > 0.005) {
+         this.walkAnim += var18 * 3.0;
+      }
+
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
+
+      if (var9 * var9 + var11 * var11 > 16900.0) {
+         this.dead = true;
+      }
+   }
+
+   public int splitDamage() {
+      return Math.round((float)this.damage);
+   }
+
+   public int overloadDamage() {
+      return Math.round((float)this.damage * 1.4F);
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.attackState == 1 && this.attackT > 0) {
+         return "sun_split";
+      } else {
+         return this.attackState == 2 && this.attackT > 0 ? "overload" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      return this.attackState > 0 ? 1.1F : 0.25F;
+   }
 }

@@ -1,1 +1,1 @@
-{"rtgi":true,"ssr":true,"denoise":true,"bloom":true,"shadows":true,"gamemode":false,"pom":true,"autosave":30.0,"exposure":1.399999976158142,"fov":80.18353271484375,"radius":12.0,"masterGain":0.5,"timeOfDay":0.25,"preset":"ultra","scalePct":100}
+{"rtgi":true,"ssr":true,"denoise":true,"bloom":true,"manualPreset":true,"shadows":true,"gamemode":false,"pom":true,"autosave":120.0,"fov":75.0,"masterGain":0.5,"preset":"ultra","scalePct":100}

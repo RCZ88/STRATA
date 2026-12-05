@@ -1,1451 +1,1750 @@
 package bf.game;
 
-import bf.entity.Mob;
+import bf.debug.PerfLogger;
 import bf.entity.EntityManager;
+import bf.entity.KilnWarden;
+import bf.entity.Mob;
 import bf.entity.MobManager;
 import bf.entity.Player;
-import bf.game.BlockRegistry;
-import bf.game.Blocks;
-import bf.game.GameState;
-import bf.game.InputBuffer;
+import bf.entity.ProjectileSpec;
 import bf.gfx.Hud;
+import bf.gfx.ProfilerOverlay;
 import bf.gfx.Renderer;
+import bf.gfx.Settings;
 import bf.phys.Aabb;
 import bf.phys.Raycast;
 import bf.ui.Console;
 import bf.ui.Inventory;
 import bf.ui.Menu;
 import bf.world.ChunkManager;
+import bf.world.ShapeStitcher;
+import bf.world.TemplateManager;
 import bf.world.World;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
-
-import javax.imageio.ImageIO;
+import bf.world.WorldGen;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.function.IntSupplier;
+import javax.imageio.ImageIO;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWVidMode;
+import org.lwjgl.opengl.GL11;
 
-import static org.lwjgl.glfw.GLFW.*;
-import static org.lwjgl.system.MemoryUtil.NULL;
-
-/**
- * STRATA Phase 1B: every piece of player input extracted from the old Main
- * god-class - GLFW callbacks (keyboard, char, cursor, buttons, scroll),
- * per-frame movement polling, chronoshard rewind edge detection, debug
- * teleport, screenshot/fullscreen, and the fixed-step block interaction
- * (mining, combat, placing) that used to live inline in the main loop.
- *
- * Keybinds and command behavior are unchanged - this is a clean cut, the code
- * just moved. The one behavioral fix layered on top: movement polling keeps
- * working exactly as Player.tick expects (camera-consistent strafe basis,
- * see Player.tick for the basis derivation).
- */
 public final class InputController {
+   private final long window;
+   private final GameState state;
+   private final World world;
+   private final Renderer renderer;
+   private final ChunkManager manager;
+   private final Hud hud;
+   public static volatile PerfLogger perfDump;
+   private final Inventory inv;
+   private final Console console;
+   private final MobManager mobs;
+   private final Journal journal;
+   private final Quests quests;
+   private final EntityManager entities;
+   public final InputBuffer buffer = new InputBuffer();
+   private final Host host;
+   private Player player;
+   private Menu menu;
+   public boolean grabbed = true;
+   public Raycast.Hit hit;
+   private boolean hasLast;
+   private double lastX;
+   private double lastY;
+   private double mouseX;
+   private double mouseY;
+   private float uiScaleX = 1.0F;
+   private float uiScaleY = 1.0F;
+   private boolean leftDown;
+   private final IntSupplier[] fb = new IntSupplier[2];
+   private static final float SENS = 0.0024F;
+   private static final int BREAK_REPEAT = 5;
+   private static final int PLACE_REPEAT = 6;
+   private boolean fullscreen = false;
+   private String tpArg = null;
+   private int tpDone = 0;
+   private boolean jumpKeyPrev;
+   private int jumpLatch;
+   private double altPressAt = -1.0;
+   private double lastSpaceEdgeAt;
 
-    /** Orchestration callbacks only Main can fulfill (world regeneration, quit). */
-    public interface Host {
-        void regenerate(long seed);
-        void quit();
-    }
+   public InputController(
+      long var1,
+      GameState var3,
+      World var4,
+      Renderer var5,
+      ChunkManager var6,
+      Hud var7,
+      Inventory var8,
+      Console var9,
+      MobManager var10,
+      Journal var11,
+      Quests var12,
+      EntityManager var13,
+      Host var14
+   ) {
+      this.window = var1;
+      this.state = var3;
+      this.world = var4;
+      this.renderer = var5;
+      this.manager = var6;
+      this.hud = var7;
+      this.inv = var8;
+      this.console = var9;
+      this.mobs = var10;
+      this.journal = var11;
+      this.quests = var12;
+      this.entities = var13;
+      this.host = var14;
+   }
 
-    private final long window;
-    private final GameState state;
-    private final World world;
-    private final Renderer renderer;
-    private final ChunkManager manager;
-    private final Hud hud;
-    /** PART 1: the live perf logger, injected by Main for F9 dumps. */
-    public static volatile bf.debug.PerfLogger perfDump;
-    private final Inventory inv;
-    private final Console console;
-    private final MobManager mobs;
-    private final Journal journal;
-    private final Quests quests;
-    private final EntityManager entities;
-    /** Phase 2B: 150 ms action buffer (jump / attack / dodge). */
-    public final InputBuffer buffer = new InputBuffer();
-    private final Host host;
-    // created after the controller (they need each other's references)
-    private Player player;
-    private Menu menu;
+   public void setPlayer(Player var1) {
+      this.player = var1;
+   }
 
-    public boolean grabbed = true;
-    public Raycast.Hit hit;          // camera ray this frame (selection + mining)
-    private boolean hasLast;
-    private double lastX, lastY;
-    private double mouseX, mouseY;
-    // Reused scratch for the window->framebuffer scale (no per-move allocation).
-    private final int[] winSizeW = new int[1], winSizeH = new int[1];
-    private static final float SENS = 0.0024f;
-    private static final int BREAK_REPEAT = 5;
-    private static final int PLACE_REPEAT = 6;
-    private boolean fullscreen = false;
+   public void attachMenu(Menu var1) {
+      this.menu = var1;
+   }
 
-    private String tpArg = null;     // "x,y,z" debug teleport at frame 60
-    private int tpDone = 0;
-    private boolean jumpKeyPrev;
-    private int jumpLatch;
+   // v5.6.1: single source of truth for "a UI panel owns the input".
+   // machine/lathe panels were missing from every gate before, so the game kept
+   // reading WASD/mouse-look and clicks while a panel was open.
+   public boolean uiOpen() {
+      return this.console.open
+         || this.menu.open
+         || this.inv.open
+         || this.state.machineOpen
+         || this.state.latheOpen
+         || this.state.rewinding;
+   }
 
-    public InputController(long window, GameState state, World world, Renderer renderer,
-                           ChunkManager manager, Hud hud, Inventory inv, Console console,
-                           MobManager mobs, Journal journal, Quests quests,
-                           EntityManager entities, Host host) {
-        this.window = window;
-        this.state = state;
-        this.world = world;
-        this.renderer = renderer;
-        this.manager = manager;
-        this.hud = hud;
-        this.inv = inv;
-        this.console = console;
-        this.mobs = mobs;
-        this.journal = journal;
-        this.quests = quests;
-        this.entities = entities;
-        this.host = host;
-    }
+   boolean panelWasOpen;
+   boolean panelMachine;
+   boolean panelLathe;
+   boolean panelHadCursor;
 
-    /** Late-binding: Player is created after spawn gen, Menu after the controller. */
-    public void setPlayer(Player p) { this.player = p; }
+   public void grab(boolean var1) {
+      this.grabbed = var1;
+      this.hasLast = false;
+      GLFW.glfwSetInputMode(this.window, 208897, var1 ? 212995 : 212993);
+   }
 
-    /** Late-binding for the menu (callbacks read menu.open). */
-    public void attachMenu(Menu m) { this.menu = m; }
+   public boolean fullscreen() {
+      return this.fullscreen;
+   }
 
-    // ------------------------------------------------------------------ cursor
+   public void toggleFullscreen() {
+      this.fullscreen = !this.fullscreen;
+      long var1 = GLFW.glfwGetPrimaryMonitor();
+      if (this.fullscreen) {
+         GLFWVidMode var3 = GLFW.glfwGetVideoMode(var1);
+         if (var3 != null) {
+            GLFW.glfwSetWindowMonitor(this.window, var1, 0, 0, var3.width(), var3.height(), var3.refreshRate());
+         }
+      } else {
+         int var5 = (int)Settings.get().num("winW", 0.0);
+         int var4 = (int)Settings.get().num("winH", 0.0);
+         if (var5 < 800 || var4 < 600) {
+            var5 = 1280;
+            var4 = 720;
+         }
 
-    public void grab(boolean on) {
-        grabbed = on;
-        hasLast = false;
-        glfwSetInputMode(window, GLFW_CURSOR, on ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
-    }
+         GLFW.glfwSetWindowMonitor(this.window, 0L, 100, 100, var5, var4, -1);
+      }
+   }
 
-    /** Converts a GLFW cursor position (window/content units) into framebuffer
-     *  pixels. The UI lays out and hit-tests in framebuffer pixels, so on a
-     *  HiDPI or fractional-scaled desktop (very common on Fedora/GNOME) raw
-     *  window coordinates land next to every button. On 1:1 displays the
-     *  scale is 1.0 and nothing changes. */
-    private void updateMousePosition(double x, double y, int fbw, int fbh) {
-        glfwGetWindowSize(window, winSizeW, winSizeH);
-        double sx = winSizeW[0] > 0 ? (double) fbw / winSizeW[0] : 1.0;
-        double sy = winSizeH[0] > 0 ? (double) fbh / winSizeH[0] : 1.0;
-        mouseX = x * sx;
-        mouseY = y * sy;
-    }
+   private void updateUiScale() {
+      int var1 = this.fb[0] != null ? this.fb[0].getAsInt() : 1;
+      int var2 = this.fb[1] != null ? this.fb[1].getAsInt() : 1;
+      int[] var3 = new int[1];
+      int[] var4 = new int[1];
+      GLFW.glfwGetWindowSize(this.window, var3, var4);
+      this.uiScaleX = var3[0] > 0 ? (float)var1 / (float)var3[0] : 1.0F;
+      this.uiScaleY = var4[0] > 0 ? (float)var2 / (float)var4[0] : 1.0F;
+   }
 
-    public void toggleFullscreen() {
-        fullscreen = !fullscreen;
-        long monitor = glfwGetPrimaryMonitor();
-        if (fullscreen) {
-            org.lwjgl.glfw.GLFWVidMode vm = glfwGetVideoMode(monitor);
-            if (vm != null) glfwSetWindowMonitor(window, monitor, 0, 0, vm.width(), vm.height(), vm.refreshRate());
-        } else {
-            glfwSetWindowMonitor(window, NULL, 100, 100, 1280, 720, GLFW_DONT_CARE);
-        }
-    }
+   private float uiX() {
+      return (float)this.mouseX * this.uiScaleX;
+   }
 
-    // ------------------------------------------------------------------ callbacks
+   private float uiY() {
+      return (float)this.mouseY * this.uiScaleY;
+   }
 
-    /** Installs every GLFW callback. Call once after all game objects exist. */
-    public void install(java.util.function.IntSupplier framebufferW, java.util.function.IntSupplier framebufferH) {
-        glfwSetCharCallback(window, (win, cp) -> {
-            // swallow the character generated by the keypress that just opened a
-            // text UI (pressing E to open the inventory typed 'e' into the search)
-            if (glfwGetTime() - state.uiOpenedAt < 0.25) return;
-            if (console.open) console.type(cp);
-            else if (menu.open) menu.type(cp);
-            else if (inv.open) inv.type(cp);
-        });
-        glfwSetKeyCallback(window, (win, key, sc, action, mods) -> {
-            // ---- PHASE 10: ALT = the always-working mouse-pointer toggle ----
-            // Toggle on the PRESS edge: press ALT while captured -> free the
-            // pointer; press again -> recapture. Press-edge handling is reliable
-            // on Linux desktops that grab Alt chords (GNOME/Mutter), where the
-            // RELEASE event can be swallowed. Alt+Wheel height-stepping still
-            // works because the scroll handler runs while the pointer is free.
-            if (key == GLFW_KEY_LEFT_ALT || key == GLFW_KEY_RIGHT_ALT) {
-                boolean uiOpen = console.open || menu.open || inv.open
-                        || (player != null && player.deathTick >= 0);
-                if (action == GLFW_PRESS && !uiOpen) {
-                    grab(!grabbed);
-                    state.toast(grabbed
-                            ? "Mouse captured - move the mouse to look"
-                            : "Mouse pointer freed - press ALT or click to recapture");
-                }
-                return;
+   public void install(IntSupplier var1, IntSupplier var2) {
+      this.fb[0] = var1;
+      this.fb[1] = var2;
+      GLFW.glfwSetCharCallback(this.window, (var1x, var3) -> {
+         if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.25)) {
+            if (this.console.open) {
+               this.console.type(var3);
+            } else if (this.menu.open) {
+               this.menu.type(var3);
+            } else if (this.inv.open) {
+               this.inv.type(var3);
             }
-            if (action == GLFW_REPEAT && key != GLFW_KEY_BACKSPACE) return;
-            if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
-            if (console.open) {
-                if (key == GLFW_KEY_ESCAPE) { console.open = false; grab(true); }
-                else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
-                    console.submit();
-                    console.open = false;   // Enter runs the command AND closes the chat
-                    grab(true);
-                }
-                else if (key == GLFW_KEY_BACKSPACE) console.type(8);
-                else if (key == GLFW_KEY_TAB) console.tab();   // PHASE 4: Brigadier completion
-                else if (key == GLFW_KEY_UP) console.up();     // suggestion list first, then history
-                else if (key == GLFW_KEY_DOWN) console.down();
-                return;
-            }
-            if (menu.open) {
-                if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { menu.close(); }
-                else {
-                    // Phase 9 / PHASE 2: the REBIND page captures the next physical key
-                    if (menu.rebindAction != null) {
-                        if (key != GLFW_KEY_ESCAPE) {
-                            String act = menu.rebindAction;
-                            menu.rebindAction = null;
-                            if (Keybinds.remap(act, Keybinds.keyName(key)))
-                                state.toast("Rebound " + act + " -> " + Keybinds.keyName(key));
+         }
+      });
+      GLFW.glfwSetKeyCallback(
+         this.window,
+         (var1x, var3, var4, var5, var6) -> {
+            if (var3 != 342 && var3 != 346) {
+               if (this.console.open && var5 == 2) {
+                  if (var3 == 265) {
+                     this.console.up();
+                  } else if (var3 == 264) {
+                     this.console.down();
+                  } else if (var3 == 266) {
+                     this.console.page(-1);
+                  } else if (var3 == 267) {
+                     this.console.page(1);
+                  }
+               } else if (var5 != 2 || var3 == 259) {
+                  if (var5 == 1 || var5 == 2) {
+                     if (this.console.open) {
+                        if (var3 == 256) {
+                           this.console.open = false;
+                           this.grab(true);
+                        } else if (var3 == 257 || var3 == 335) {
+                           this.console.submit();
+                           this.console.open = false;
+                           this.grab(true);
+                        } else if (var3 == 259) {
+                           this.console.type(8);
+                        } else if (var3 == 258) {
+                           this.console.tab();
+                        } else if (var3 == 265) {
+                           this.console.up();
+                        } else if (var3 == 264) {
+                           this.console.down();
+                        } else if (var3 == 266) {
+                           this.console.page(-1);
+                        } else if (var3 == 267) {
+                           this.console.page(1);
                         }
-                        return;
-                    }
-                    menu.key(key);
-                }
-                return;
-            }
-            // inventory owns the keyboard while open: typing T or / in the search
-            // field must NOT pop the console open on top of it, and typing
-            // letters must NOT close it (PHASE 10: while a search field holds
-            // text, every key routes into the field - ESC still closes, and the
-            // INVENTORY key only closes when the search is empty)
-            if (inv.open) {
-                boolean textMode = inv.searchActive();
-                if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) { inv.toggle(player); grab(true); }
-                else if (Keybinds.is(Keybinds.InputAction.INVENTORY, key) && !textMode) { inv.toggle(player); grab(true); }
-                else if (key == GLFW_KEY_BACKSPACE) inv.type(8);
-                else if (!textMode && key >= GLFW_KEY_1 && key <= GLFW_KEY_9) inv.hoverKey(key - GLFW_KEY_1 + 1, state);   // Phase 9 hover swap
-                return;
-            }
-            // ---- GROUP 6.5: the Arc Calibration Lathe overlay owns the keyboard ----
-            if (state.latheOpen) {
-                handleLatheKey(key, mods);
-                return;
-            }
-            // PHASE 2: every gameplay key routes through the KeybindManager
-            // (logical InputAction -> GLFW code; zero hardcoded gameplay keys).
-            if (Keybinds.is(Keybinds.InputAction.CONSOLE, key) || key == GLFW_KEY_SLASH) {
-                state.uiOpenedAt = glfwGetTime();          // drop this keypress's character
-                console.open = true;
-                if (key == GLFW_KEY_SLASH) console.type('/');   // MC-style / prefill
-                grab(false);
-                return;
-            }
-            else if (Keybinds.is(Keybinds.InputAction.PAUSE, key)) {
-                if (state.heldShapeForm != 0) exitShapeMode();   // G5.3: ESC exits build/shape mode (no modal open)
-                menu.toggle();
-                // Opening frees the pointer; CLOSING must recapture it. The old
-                // unconditional grab(false) left the camera dead after Resume.
-                grab(!menu.open);
-                return;
-            }
-            if (Keybinds.is(Keybinds.InputAction.INVENTORY, key)) {
-                inv.toggle(player);
-                grab(!inv.open);
-                if (inv.open) state.uiOpenedAt = glfwGetTime();
-                return;
-            }
-            if (Keybinds.is(Keybinds.InputAction.DODGE, key)) { buffer.press(InputBuffer.Action.DODGE); }   // consumed in frameUpdate
-            // PHASE 10: BLOCK tap = the parry window (buffered); HEAL = the
-            // 1 s field-heal channel (3 charges, damage cancels)
-            if (Keybinds.is(Keybinds.InputAction.BLOCK, key)) buffer.press(InputBuffer.Action.BLOCK);
-            if (Keybinds.is(Keybinds.InputAction.HEAL, key)) {
-                if (player.healCharges <= 0) state.toast("NO HEAL CHARGES - refill at a powered tether stake");
-                else if (player.health >= Player.MAX_HEALTH) state.toast("Already at full integrity");
-                else if (player.healChannelTicks > 0) { /* channeling */ }
-                else if (player.canAct()) {
-                    player.healChannelTicks = 20;
-                    state.toast("Field healing - HOLD POSITION");
-                }
-            }
-            if (Keybinds.is(Keybinds.InputAction.LANTERN, key)) {
-                // Phase 8: toggle the player lantern (off-hand warm light)
-                player.lanternOn = !player.lanternOn;
-                state.toast(player.lanternOn ? "Lantern lit" : "Lantern shuttered");
-            }
-            if (Keybinds.is(Keybinds.InputAction.DEBUG_OVERLAY, key)) state.debug = !state.debug;
-            // PART 1: F4 cycles the profiler graphs (frame-time rides F3's
-            // overlay; GPU / SYSTEM / ALL are the F4 pages). The old debug
-            // channel view moved to F10 (terrain mode was removed in Wave 2).
-            else if (Keybinds.is(Keybinds.InputAction.PROFILER, key)) {
-                hud.profiler.page = (hud.profiler.page + 1) % 4;
-                state.toast("Profiler: " + bf.gfx.ProfilerOverlay.PAGE_NAMES[hud.profiler.page]);
-            }
-            else if (Keybinds.is(Keybinds.InputAction.PERF_DUMP, key)) {
-                if (perfDump != null) state.toast(perfDump.dump());
-                else state.toast("Perf dump: logger not running");
-            }
-            else if (Keybinds.is(Keybinds.InputAction.DEBUG_VIEW, key)) {
-                renderer.debugChannel = (renderer.debugChannel + 1) % 8;
-                String[] n = {"full lighting", "albedo", "normals", "sky-light", "block-light", "AO", "UV", "atlas layer"};
-                state.toast("Debug view: " + n[renderer.debugChannel]);
-            }
-            else if (Keybinds.is(Keybinds.InputAction.CULL, key)) {
-                renderer.cullEnabled = !renderer.cullEnabled;
-                state.toast("Backface cull " + (renderer.cullEnabled ? "ON" : "OFF"));
-            }
-            else if (Keybinds.is(Keybinds.InputAction.HIDE_HUD, key)) state.hudOn = !state.hudOn;
-            else if (key == GLFW_KEY_H) { hud.showControls = !hud.showControls; }   // Phase 9: C is now SNEAK
-            else if (key == GLFW_KEY_J) {   // G4.4: collapse/expand the quest tracker
-                hud.trackerCollapsed = !hud.trackerCollapsed;
-                state.toast(hud.trackerCollapsed ? "Quest tracker collapsed (J expands)" : "Quest tracker expanded");
-            }
-            else if (Keybinds.is(Keybinds.InputAction.TRACE, key)) { player.traceOn = !player.traceOn; player.traceTicks = 0;
-                System.out.println("=== PHYSICS TRACE " + (player.traceOn ? "ON" : "OFF") + " ==="); }
-            else if (Keybinds.is(Keybinds.InputAction.SCREENSHOT, key)) screenshot();
-            else if (Keybinds.is(Keybinds.InputAction.FULLSCREEN, key)) toggleFullscreen();
-            else if (Keybinds.is(Keybinds.InputAction.STEP_ASSIST, key)) { player.stepAssist = !player.stepAssist; state.toast("Surefooted step-assist " + (player.stepAssist ? "ON" : "OFF")); }   // G5.3: now on O
-            // ---- G5.3: EXPLICIT BUILD-MODE EXIT (X or ESC) + block HEIGHT STEP (Y) ----
-            else if (Keybinds.is(Keybinds.InputAction.SHAPE_EXIT, key)) {
-                exitShapeMode();
-            }
-            else if (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key)
-                    || (key == GLFW_KEY_T && state.heldShapeForm != 0)) {   // T while shaping = height step, else console
-                int heldIdT = state.inventory.heldId(state.slot);
-                if (state.heldShapeForm != 0 && heldIdT > 0 && heldIdT < Blocks.COUNT && Blocks.solid(heldIdT)) {
-                    stepHeightOffset(key == GLFW_KEY_T ? 1 : (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key) ? 1 : 1));
-                } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, key)) {
-                    // plain T with no shape armed: falls through to the console bind below
-                    if (Keybinds.is(Keybinds.InputAction.CONSOLE, key)) {
-                        state.uiOpenedAt = glfwGetTime(); console.open = true; grab(false); return;
-                    }
-                }
-            }
-            // ---- Phase 9 / G3.1: shape chisel workflow (R rotate / V or G cycle form) ----
-            // EXPLICIT switching only: the form changes when the player presses
-            // V/G and ONLY then - placement never mutates the selection (the
-            // G3.2 regression tests pin the state across N placements).
-            else if (Keybinds.is(Keybinds.InputAction.ROTATE, key)) {
-                // with a template selected, R rotates the GHOST instead
-                bf.world.TemplateManager tm = bf.world.TemplateManager.get();
-                if (tm.selected != null) {
-                    tm.ghostRot = (tm.ghostRot + 1) & 3;
-                    state.toast("Template rotated 90 (" + tm.ghostRot * 90 + " degrees)");
-                } else {
-                    state.heldShapeOrient = (state.heldShapeOrient + 1) & 63;
-                    if (state.heldShapeForm != 0)
-                        state.toast("Shape rotated (orient " + state.heldShapeOrient + ")");
-                }
-            }
-            else if (Keybinds.is(Keybinds.InputAction.SHAPE, key)
-                    || Keybinds.is(Keybinds.InputAction.SHAPE_ALT, key)) {
-                int heldId = state.inventory.heldId(state.slot);
-                if (heldId > 0 && heldId < Blocks.COUNT && Blocks.solid(heldId)) {
-                    state.heldShapeForm = (state.heldShapeForm + 1) % 13;
-                    if (state.heldShapeForm == 0) state.heldShapeOrient = 0;
-                    String[] fn = {"FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
-                            "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
-                    state.toast("Form: " + fn[Math.max(0, state.heldShapeForm - 1)] + (state.heldShapeForm == 0 ? " (plain block)" : "  R=rotate")
-                            + (!Blocks.canShape(heldId) ? "  [MATERIAL LOCKED: CUBE ONLY]" : ""));
-                } else {
-                    state.toast("Hold a building block to chisel shapes (V or G)");
-                }
-            }
-            else if (Keybinds.is(Keybinds.InputAction.REGISTRY_RELOAD, key)) {
-                try { BlockRegistry.reload(); state.toast("Registry reloaded: " + BlockRegistry.get().count() + " blocks (restart to re-bake textures)"); }
-                catch (Exception ex) { state.toast("Reload failed: " + ex.getMessage()); }
-            }
-            else if (Keybinds.is(Keybinds.InputAction.REGISTRY_SAVE, key)) {
-                try { state.toast("blocks.json saved -> " + BlockRegistry.get().save()); }
-                catch (Exception ex) { state.toast("Save failed: " + ex.getMessage()); }
-            }
-            else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) {
-                state.slot = key - GLFW_KEY_1;
-                state.audio.play(world, "hotbar", player.x, player.y + 1.4, player.z, 0.8f);   // G1.5
-            }
-            else if (Keybinds.is(Keybinds.InputAction.FLY, key)) {
-                if (player.isCreative()) {
-                    player.flying = !player.flying; player.vy = 0;
-                    state.toast("Fly " + (player.flying ? "ON" : "OFF"));
-                } else {
-                    state.toast("Flight is CREATIVE-only (press M to switch mode)");
-                }
-            }
-            else if (Keybinds.is(Keybinds.InputAction.GAMEMODE, key)) {
-                player.setMode(player.isSurvival() ? Player.Mode.CREATIVE : Player.Mode.SURVIVAL);
-                if (player.isCreative()) state.toast("CREATIVE MODE - no hearts, flight (F), instant break");
-                else state.toast("SURVIVAL MODE - hearts, timed mining, no flight");
-            }
-            else if (Keybinds.is(Keybinds.InputAction.VISOR, key)) {
-                // Phase 4: visor lens cycles OFF -> CURRENT (electrical) ->
-                // STRUCTURAL STRESS -> OFF through the same UBO field
-                state.visorMode = (state.visorMode + 1) % 3;
-                renderer.visorLensMode = state.visorMode;
-                player.visorMode = state.visorMode;   // PHASE 10: rig drain mirrors the lens
-                state.toast("VISOR: " + switch (state.visorMode) {
-                    case 1 -> "CURRENT";
-                    case 2 -> "STRUCTURAL STRESS";
-                    default -> "NORMAL";
-                });
-            }
-        });
-        glfwSetCursorPosCallback(window, (win, x, y) -> {
-            // UI coordinates are framebuffer pixels (see updateMousePosition).
-            updateMousePosition(x, y, framebufferW.getAsInt(), framebufferH.getAsInt());
-            if (!grabbed || player == null) {
-                // PART 3: sliders + the scrollbar thumb need the left-button state
-                // while the cursor moves, or a drag ends on the first motion event.
-                if (menu.open) menu.mouseMove(mouseX, mouseY, framebufferW.getAsInt(), framebufferH.getAsInt(),
-                        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
-                if (inv.open) inv.mouseMove(mouseX, mouseY, framebufferW.getAsInt(), framebufferH.getAsInt());
-                return;
-            }
-            if (!hasLast) { lastX = x; lastY = y; hasLast = true; return; }
-            double dx = x - lastX, dy = y - lastY; lastX = x; lastY = y;
-            if (state.rewinding) { state.rewindFrac = Math.clamp(state.rewindFrac + dx / 700.0, 0, 1); return; }
-            float sens = SENS * renderer.rtx.sensMult;
-            player.yaw += (float) dx * sens;
-                // PART 3: invert-Y (settings CONTROLS tab)
-                if (state.invertY) dy = -dy;
-            player.pitch = Math.clamp(player.pitch + (float) dy * sens, -1.55f, 1.55f);
-        });
-        glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
-            if (action != GLFW_PRESS) return;
-            int w = framebufferW.getAsInt(), h = framebufferH.getAsInt();
-            // Refresh the click point from the live cursor (scaled to framebuffer
-            // pixels) so a click without prior motion cannot use stale coords.
-            double[] cxp = new double[1], cyp = new double[1];
-            glfwGetCursorPos(window, cxp, cyp);
-            updateMousePosition(cxp[0], cyp[0], w, h);
-            if (menu.open) {
-                menu.click(mouseX, mouseY, w, h);
-                // G1.5: UI button click
-                state.audio.play(world, "ui", player.x, player.y + 1.4, player.z, 0.7f);
-                return;
-            }
-            if (inv.open) {
-                inv.click(mouseX, mouseY, w, h, (mods & GLFW_MOD_SHIFT) != 0,
-                        button == GLFW_MOUSE_BUTTON_RIGHT ? 2 : 0, state, player);
-                // G1.5: inventory slot click
-                state.audio.play(world, "inventory", player.x, player.y + 1.4, player.z, 0.8f);
-                return;
-            }
-            if (!grabbed && button == GLFW_MOUSE_BUTTON_LEFT) { grab(true); return; }
-            if (grabbed && button == GLFW_MOUSE_BUTTON_LEFT) buffer.press(InputBuffer.Action.ATTACK);
-            if (grabbed && button == GLFW_MOUSE_BUTTON_MIDDLE && hit != null) {
-                state.inventory.setHotbar(state.slot, hit.id(), 64);
-                state.audio.play(world, "inventory", player.x, player.y + 1.4, player.z, 0.7f);   // G1.5
-            }
-        });
-        glfwSetScrollCallback(window, (win, xo, yo) -> {
-            // PART 3: the settings panel scrolls its own viewport (scissor-clipped)
-            if (menu.open && menu.settingsPanelOpen()) menu.settingsScroll += (int) Math.signum(yo) * 6;
-            else if (menu.open) menu.scroll((int) Math.signum(yo));   // PHASE 2: guide/rebind flex viewports
-            else if (inv.open) inv.scroll(yo);
-            else {
-                // G5.3: Alt+Wheel steps the armed block height offset (0.00..0.75).
-                // Checked BEFORE the grabbed gate: ALT now frees the pointer on
-                // press, so this must keep working while the cursor is free.
-                int heldId0 = state.inventory.heldId(state.slot);
-                if (state.heldShapeForm != 0 && heldId0 > 0 && heldId0 < Blocks.COUNT
-                        && (glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS
-                            || glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS)) {
-                    stepHeightOffset((int) Math.signum(yo));
-                    return;
-                }
-                if (!grabbed) return;
-                int prevSlot = state.slot;
-                state.slot = Math.floorMod(state.slot - (int) Math.signum(yo), 9);
-                if (state.slot != prevSlot)   // G1.5: hotbar scroll switch
-                    state.audio.play(world, "hotbar", player.x, player.y + 1.4, player.z, 0.8f);
-            }
-        });
-        // ---- PHASE 10: focus loss ALWAYS frees the pointer. Alt-tab out of the
-        // game must leave the OS cursor usable; returning, click or ALT
-        // recaptures. Without this a captured cursor plus the stolen ESC made
-        // the pointer permanently unrecoverable.
-        glfwSetWindowFocusCallback(window, (win, focused) -> {
-            if (!focused && grabbed) grab(false);
-        });
-    }
-
-    // ------------------------------------------------------------------ G5.3 build-mode helpers
-
-    /** Last Space rising-edge time (double-tap flight toggle). */
-    private double lastSpaceEdgeAt;
-
-    /** G5.3: steps the armed block height offset in quarter-block steps (0..3 = 0.00..0.75). */
-    private void stepHeightOffset(int dir) {
-        state.heldHeightSteps = Math.floorMod(state.heldHeightSteps + dir, 4);
-        state.toast(String.format("BLOCK HEIGHT +%.2f  (Y / T / ALT+WHEEL cycles)", state.heldHeightSteps * 0.25));
-    }
-
-    /** G5.3: EXPLICIT build/shape-mode exit - back to the plain full cube,
-     * orientation + height offset cleared, ghost hidden. */
-    public void exitShapeMode() {
-        boolean wasArmed = state.heldShapeForm != 0 || state.heldHeightSteps != 0;
-        state.heldShapeForm = 0;
-        state.heldShapeOrient = 0;
-        state.heldHeightSteps = 0;
-        state.toast(wasArmed ? "BUILD MODE OFF - plain cube (X / ESC exits)" : "Build mode already off (plain cube)");
-    }
-
-
-    /** Runs once per frame before the fixed-step ticks: debug teleport, chronoshard
-     *  rewind edge detection and WASD movement polling. Returns the gameplay-active
-     *  flag (also consumed by the fixed-step interaction below). */
-    public boolean frameUpdate(int totalFrames) {
-        boolean zDown = glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS;
-        if (tpArg != null && tpDone == 0 && totalFrames >= 60) {
-            tpDone = 1;
-            String[] p = tpArg.split(",");
-            player.setPosition(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
-            System.out.println("[tp] debug teleport to " + tpArg + " pos=" + player.x + "," + player.y + "," + player.z);
-        }
-        if (zDown && !state.rewinding && grabbed && !inv.open && !menu.open) { state.rewinding = true; state.rewindFrac = 1.0; }
-        if (!zDown && state.rewinding) {
-            state.rewinding = false;
-            state.rewindTarget = journal.oldestTick() + (long) ((journal.tick - journal.oldestTick()) * state.rewindFrac);
-            int n = journal.rewindTo(state.rewindTarget);
-            if (n > 0) state.toast("Chronoshard restored " + n + " blocks");
-        }
-
-        boolean active = grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
-        if (active) {
-            // PHASE 2: the KeybindManager drives every movement action
-            // (FORWARD/BACK/LEFT/RIGHT are logical actions now - WASD are just
-            // the defaults; Linux-safe sprint also accepts LEFT_ALT so
-            // Ctrl+Space IME users never need Ctrl at all)
-            boolean jumpKey = Keybinds.jumpHeld(window);
-            if (jumpKey && !jumpKeyPrev) {
-                buffer.press(InputBuffer.Action.JUMP);
-                // G5.3 SPACEBAR AUDIT: double-tap (two rising edges within 260 ms)
-                // toggles Creative flight - strictly edge-paired, so HOLDING space
-                // or closing menus can never toggle it. Ground jump stays the
-                // buffered edge + onGround path below.
-                double now = glfwGetTime();
-                if (lastSpaceEdgeAt > 0 && now - lastSpaceEdgeAt <= 0.260 && player.isCreative()) {
-                    player.flying = !player.flying;
-                    player.vy = 0;
-                    state.toast(player.flying ? "FLIGHT ON (double-tap)" : "FLIGHT OFF (double-tap)");
-                    lastSpaceEdgeAt = 0;   // consume: no triple-tap chain
-                } else {
-                    lastSpaceEdgeAt = now;
-                }
-            }
-            jumpKeyPrev = jumpKey;
-            // Phase 8 jumpLatch (was a dead field): a sprint-jump latches a few
-            // extra ticks so an IME-swallowed key RELEASE (press arrives,
-            // release stolen - the common Ctrl+Space IBus steal mode) cannot
-            // cut the jump short
-            if (jumpKey) jumpLatch = 4;
-            if (jumpLatch > 0) jumpLatch--;
-            player.forward = Keybinds.held(window, Keybinds.InputAction.FORWARD);
-            player.back = Keybinds.held(window, Keybinds.InputAction.BACK);
-            player.left = Keybinds.held(window, Keybinds.InputAction.LEFT);
-            player.right = Keybinds.held(window, Keybinds.InputAction.RIGHT);
-            player.jump = jumpKey || jumpLatch > 0;
-            player.sneak = Keybinds.sneakHeld(window);
-            player.sprint = Keybinds.sprintHeld(window) && !player.sprintBlocked();
-
-            // ---- Phase 2B: buffered dodge executes on the first legal tick ----
-            // direction: current WASD basis (camera-consistent, see Player.tick)
-            if (buffer.pending(InputBuffer.Action.DODGE) && player.staggerTicks <= 0) {
-                double sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
-                double dx = 0, dz = 0;
-                if (player.forward) { dx += sy; dz += -cy; }
-                if (player.back) { dx += -sy; dz += cy; }
-                if (player.left) { dx += -cy; dz += -sy; }
-                if (player.right) { dx += cy; dz += sy; }
-                if (player.dodge(dx, dz)) buffer.consume(InputBuffer.Action.DODGE);
-                // not consumed when dodging is on cooldown / no stamina: the
-                // 150 ms window keeps the press alive for the next legal tick
-            }
-        } else {
-            player.forward = player.back = player.left = player.right = false;
-            player.jump = player.sneak = player.sprint = false;
-        }
-        return active;
-    }
-
-    /** True when gameplay input is currently live (not paused by UI / death / rewind). */
-    public boolean gameplayActive() {
-        return grabbed && !inv.open && !menu.open && !state.rewinding && player.deathTick < 0;
-    }
-
-    // ------------------------------------------------------------------ fixed-step interaction
-
-    /** Mining / combat / placing / quest progress for one fixed tick.
-     *  Cooldown counters always advance; interaction only runs while active. */
-    public void interact(boolean active) {
-        if (state.breakCd > 0) state.breakCd--;
-        if (state.placeCd > 0) state.placeCd--;
-
-        // GROUP 6: while the Arc Calibration Lathe overlay is open it owns
-        // input - no mining/placing behind the schematic.
-        if (state.latheOpen) { player.cancelMining(); return; }
-
-        if (!active) { player.cancelMining(); return; }
-
-        double ex0 = player.x, ey0 = player.y + player.eyeH(), ez0 = player.z;
-        double cp0 = Math.cos(player.pitch);
-        double fx0 = Math.sin(player.yaw) * cp0, fy0 = -Math.sin(player.pitch), fz0 = -Math.cos(player.yaw) * cp0;
-
-        boolean lmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
-        boolean rmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-        boolean rmbEdge = rmb && !state.rmbHeld;
-        boolean lmbEdge = lmb && !state.lmbHeld;
-        state.lmbHeld = lmb;
-        state.rmbHeld = rmb;
-
-        // Phase 2B: unified held-item id from the 36-slot inventory (0 = empty hand)
-        int heldId = state.inventory.heldId(state.slot);
-        ItemStack heldStack = state.inventory.held(state.slot);
-        boolean survival = player.isSurvival();
-
-        // ---- PHASE 10: THE KIT - parry window + block hold ----
-        // BLOCK tap = parry (150 ms deflect window); BLOCK hold = the panic
-        // button (30% cut + stamina bleed, guard break at 0 - resolved in
-        // Player.damage). Parry presses ride the 150 ms input buffer.
-        player.blocking = Keybinds.held(window, Keybinds.InputAction.BLOCK) && player.canAct();
-        if (buffer.consume(InputBuffer.Action.BLOCK) && player.canAct()) {
-            player.parryTicks = 3;   // the canon 150 ms window
-            if (survival) player.stamina = Math.max(0, player.stamina - 5f);
-        }
-
-        // heavy-charge bookkeeping: hold LMB >= 400 ms (20 ticks), cap 1.2 s
-        if (lmb) {
-            if (state.lmbHeldTicks < 40) state.lmbHeldTicks++;
-        } else if (state.lmbHeldTicks >= 20) {
-            heavyAttack(ex0, ey0, ez0, fx0, fy0, fz0, heldId, heldStack, survival);
-            state.lmbHeldTicks = 0;
-        } else {
-            state.lmbHeldTicks = 0;
-        }
-
-        // ---- combat: mobs have priority over block mining ----
-        double[] hitT = new double[1];
-        Mob target = mobs.raycast(ex0, ey0, ez0, fx0, fy0, fz0, 3.4, hitT);
-        // PHASE 10: a light attack fires on the PRESS EDGE only - holding LMB
-        // now CHARGES the heavy instead of machine-gunning lights (one timing
-        // verb: tap = light string, hold = heavy).
-        boolean attackIntent = (lmb && lmbEdge) || buffer.pending(InputBuffer.Action.ATTACK);
-        if (attackIntent && target != null) {
-            buffer.consume(InputBuffer.Action.ATTACK);
-            player.startSwing();
-            player.cancelMining();
-            if (state.breakCd == 0) {
-                // crits: falling strike or sprint strike; RIPOSTE: the poise-
-                // broken execution window (canon: light x3, kills non-elites)
-                boolean guaranteedCrit = player.vy < -0.25 || player.sprinting();
-                boolean riposte = target.staggered();
-                // Phase 3 ARCHITECTURE LOCK #1: melee stats are FULLY data-driven from
-                // items.json (attackDamage / poiseDamage / staminaCost / reach).
-                // Unarmed fallback: 2.0 flat + 0.25 per level; non-weapon tools add
-                // half their tool attack so tier still matters when swinging a pick.
-                ItemRegistry.Weapon w = ItemRegistry.weapon(heldId);
-                float base = w != null ? w.damage
-                        : 2.0f + 0.25f * player.level
-                          + (heldId >= Tools.BASE ? Tools.attackBonus(heldId) * 0.5f : 0f);
-                // PHASE 10: the 3-hit light string - hit 3 deals x1.2
-                state.comboHits = state.comboTicks > 0 ? state.comboHits + 1 : 1;
-                state.comboTicks = 24;
-                boolean stringFinisher = state.comboHits >= 3;
-                if (stringFinisher) state.comboHits = 0;
-                // ---- Sprint 2A: KILN WARDEN weakpoint drum - a strike landing
-                // within 0.65 m of the live weakpoint_drum socket position applies
-                // 2.5x poise AND HP damage (canon multiplier). GROUP 6: resolved
-                // BEFORE the damage math so the crit roll can layer the +35%
-                // weakpoint crit-rate bonus. ----
-                String weakHit = null;
-                float weakMult = 1f;
-                if (target instanceof bf.entity.KilnWarden kw) {
-                    double hx = ex0 + fx0 * hitT[0], hy = ey0 + fy0 * hitT[0], hz = ez0 + fz0 * hitT[0];
-                    float mult = kw.weakpointMultiplier(renderer.designBridge, hx, hy, hz);
-                    if (mult > 1f) {
-                        weakMult = mult;
-                        weakHit = "WEAKPOINT STRUCK";
-                    }
-                }
-                // ---- GROUP 6.4: the TIERED CRIT ROLL. Layered rate = weapon base
-                // (5%) + substats + guaranteed (sprint/fall -> 1.0) + riposte
-                // (1.0) + weakpoint (+35%); rate > 1.0 rolls an OVER-CRIT at
-                // 1 + 1.75*C_d. The legacy floor keeps sprint/fall strikes at the
-                // canon 1.75x for zero-substat weapons. ----
-                float critRate = Crit.critRate(w, heldStack);
-                float critDmg = Crit.critDmg(w, heldStack);
-                if (guaranteedCrit) critRate = Math.max(critRate, 1f);
-                if (riposte) critRate = 1f;
-                if (weakMult > 1f) critRate += Crit.WEAKPOINT_BONUS;
-                Crit.Result critRes = Crit.roll(critRate, critDmg,
-                        guaranteedCrit ? Crit.LEGACY_CRIT_FLOOR : 0f, state.rng);
-                double dmg = base * critRes.multiplier
-                        * (riposte ? 3.0 : 1.0)
-                        * (stringFinisher ? 1.2 : 1.0)
-                        * weakMult;
-                float poise = w != null ? w.poiseDamage : (float) dmg * 1.2f;
-                if (weakMult > 1f) poise *= weakMult;
-                // ---- melee: register the diegetic damage readout BEFORE hurt ----
-                state.damageNumbers.add(target.x, target.y + 1.1, target.z,
-                        (float) dmg, critRes.crit());
-                target.hurt(dmg, player.x, player.z, poise);
-                // G1.5 / GROUP 6.4: tiered melee hit SFX (hit / crit ping / overcrit arc)
-                state.audio.play(world, critRes.over() ? "overcrit" : critRes.crit() ? "crit" : "hit",
-                        target.x, target.y + 1.0, target.z, 1.0f);
-                // ---- PHASE 10: the elemental layer - capacitors convert 30%
-                // of the hit (0.5 rig charge); relics layer Arc / Lumen on top
-                Combat.Element elem = resolveElement();
-                if (elem != null && survival) {
-                    player.rig = Math.max(0, player.rig - Combat.RIG_COST_PER_ELEMENTAL_HIT);
-                    double bonus = Combat.applyElementalHit(world, mobs, target, elem,
-                            dmg * 0.3, poise * 0.3, (long) glfwGetTime() * 20);
-                    if (bonus > 0) state.damageNumbers.add(target.x, target.y + 1.4, target.z, (float) bonus, true);
-                }
-                if (weakHit != null) state.toast(weakHit + "  2.5x DAMAGE");
-                if (survival) {
-                    player.onMeleeSwing(w != null ? w.staminaCost : 9f);
-                    if (heldStack.maxDurability > 0 && heldStack.damageItem(1)) {
-                        state.inventory.clearSlot(state.slot);
-                        state.toast(ItemRegistry.get().name(heldId) + " BROKE");
-                    }
-                }
-                renderer.particles.burst(world, (int) Math.floor(target.x),
-                        (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, critRes.crit() ? 16 : 8);
-                state.breakCd = critRes.crit() ? 5 : 8;
-                // PHASE 10: hitstop - light 35 ms, poise break 100 ms;
-                // GROUP 6.4: an OVER-CRIT adds a 70 ms camera kick
-                state.hitstopTicks = (riposte || target.staggered()) ? 5
-                        : critRes.over() ? 4 : critRes.crit() ? 3 : 2;
-                if (riposte) {
-                    // canon: a poise-broken non-elite DIES to the riposte
-                    if (!target.boss && !target.dead) { target.health = 0; target.dead = true; target.alive = false; }
-                    state.toast("RIPOSTE!");
-                }
-                else if (critRes.over()) state.toast("ARC-SURGE OVER-CRIT!");
-                else if (critRes.crit()) state.toast("CRITICAL!");
-                if (target.dead) {
-                    player.grantXp(target.xpReward);
-                    quests.kills++;
-                    if (target.kind == Mob.Kind.HUSK_KING) {
-                        quests.bossSlain++;
-                        state.bossRisen = false;
-                        state.victoryUntil = glfwGetTime() + 6.0;
-                        // Phase 2B: the boss drops a physical strata_core item entity
-                        if (entities != null)
-                            entities.spawnItem(target.x, target.y + 1.4, target.z,
-                                    new ItemStack(ItemRegistry.get().resolve("strata_core"), 1));
-                        state.toast("THE HUSK KING FALLS  +" + target.xpReward + " XP");
-                    } else {
-                        renderer.particles.burst(world, (int) Math.floor(target.x),
-                                (int) Math.floor(target.y + 1), (int) Math.floor(target.z), heldId, 22);
-                        state.toast(target.kind + " slain  +" + target.xpReward + " XP");
-                    }
-                }
-            }
-        } else if (lmb) {
-            int tx = 0, ty = 0, tz = 0, tid = 0;
-            boolean have = false;
-            if (hit != null) {
-                tx = hit.x(); ty = hit.y(); tz = hit.z(); tid = hit.id();
-                have = true;
-            }
-            if (have) {
-                player.startSwing();
-                if (state.breakCd == 0 && player.advanceMining(heldId, tx, ty, tz, tid, true)) {
-                    renderer.particles.burst(world, tx, ty, tz, tid, 26);
-                    journal.set(tx, ty, tz, Blocks.AIR);
-                    quests.mined++;
-                    state.breakCd = BREAK_REPEAT;
-                    // G1.5: block break crunch
-                    state.audio.play(world, "break", tx + 0.5, ty + 0.5, tz + 0.5, 1.0f);
-                    // Phase 2B: survival drops a physical item + consumes tool durability
-                    if (survival) {
-                        if (entities != null)
-                            entities.spawnItem(tx + 0.5, ty + 0.4, tz + 0.5, new ItemStack(tid, 1));
-                        if (heldStack.maxDurability > 0 && Tools.def(heldId) != null) {
-                            if (heldStack.damageItem(1)) {
-                                state.inventory.clearSlot(state.slot);
-                                state.toast(ItemRegistry.get().name(heldId) + " BROKE");
-                            }
-                        }
-                    }
-                }
-            } else player.cancelMining();
-        } else if (buffer.consume(InputBuffer.Action.ATTACK)) {
-            // buffered attack with no mob and no block in reach: swing anyway (whiff)
-            player.startSwing();
-        } else player.cancelMining();
-
-        if (rmb) {
-            int px = 0, py = 0, pz = 0;
-            boolean have = false;
-            // ---- PHASE 4.2: DEBUG SPAWN EGGS - right-click uses the held egg
-            //      (mob/boss eggs spawn facing the player; structure eggs arm
-            //      the live ghost preview with R rotation + RMB stamp + /undo) ----
-            if (rmbEdge && hit != null) {
-                int eggHeldId = state.inventory.heldId(state.slot);
-                EggRegistry.Egg egg = EggRegistry.eggFor(eggHeldId);
-                if (egg != null) {
-                    double ex = hit.x() + hit.nx() + 0.5, ey = hit.y() + hit.ny(), ez = hit.z() + hit.nz() + 0.5;
-                    switch (egg.kind) {
-                        case MOB -> {
-                            Mob m = mobs.spawnMobById(egg.target, world, ex, ey, ez);
-                            if (m != null) {
-                                m.yaw = (float) Math.atan2(player.x - ex, -(player.z - ez));
-                                m.pyaw = m.yaw;
-                                state.toast(m.kind + " EGG HATCHED");
-                            }
-                        }
-                        case BOSS -> {
-                            Mob b = mobs.spawnBossById(egg.target, world, ex, ey, ez);
-                            if (b != null) {
-                                b.yaw = (float) Math.atan2(player.x - ex, -(player.z - ez));
-                                b.pyaw = b.yaw;
-                                state.bossRisen = true;
-                                state.toast(egg.target.toUpperCase() + " EGG HATCHED");
-                            }
-                        }
-                        case STRUCTURE -> {
-                            bf.world.TemplateManager tm = bf.world.TemplateManager.get();
-                            var t = tm.templateByKey(egg.target);
-                            if (t == null) t = bf.world.TemplateManager.fromLandmark(world, egg.target);
-                            if (t != null) {
-                                tm.selected = t;
-                                tm.ghostRot = 0;
-                                state.toast(t.key.toUpperCase() + " BLUEPRINT ARMED - R ROTATES, RMB STAMPS, /UNDO");
-                            } else {
-                                state.toast("BLUEPRINT LOAD FAILED: " + egg.target);
-                            }
-                        }
-                    }
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                    return;
-                }
-            }
-            // ---- Phase 9: CREATIVE template ghost-stamp (with a template
-            //      selected, RMB stamps it at the aimed block, R rotates) ----
-            if (rmbEdge) {
-                bf.world.TemplateManager tm = bf.world.TemplateManager.get();
-                if (tm.selected != null && player.isCreative() && hit != null) {
-                    String res = tm.stampAt(world, hit.x() + 1, hit.y() + 1, hit.z() + 1);
-                    state.toast(res);
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                    return;
-                }
-            }
-            // Phase 4: machine interaction target = the machine block ITSELF
-            int mx = Integer.MIN_VALUE, my = 0, mz = 0;
-            boolean mHave = false;
-            if (hit != null) {
-                px = hit.x() + hit.nx(); py = hit.y() + hit.ny(); pz = hit.z() + hit.nz();
-                have = true;
-                mx = hit.x(); my = hit.y(); mz = hit.z(); mHave = true;
-            }
-            // ---- Phase 4: machines have priority over placement ----
-            if (mHave && world.getBlock(mx, my, mz) == Blocks.ORBITAL_LOOT_POD && rmbEdge) {
-                // ---- Sprint 2A: OPENING an orbital loot pod grants loot and
-                // records poi.loot.<id> = true in the WorldStateLedger (one
-                // grant per pod - re-opens say EMPTY). ----
-                openLootPod(mx, my, mz);
-                player.startSwing();
-                state.placeCd = PLACE_REPEAT;
-            } else if (mHave && rmbEdge && world.getBlock(mx, my, mz) == Blocks.WATERWHEEL_GENERATOR) {
-                // ---- Stage C3: REPAIRING a Great Sluice Dam turbine -
-                // right-clicking one of the dam's 3 macro turbines flips
-                // poi.turbine.<n> and increments poi.turbines_repaired (the
-                // CampaignStateMachine milestone 2 trigger). ----
-                repairMacroTurbine(mx, my, mz);
-            } else if (mHave && rmbEdge && heldIsChisel() && canChiselTarget(mx, my, mz)) {
-                // ---- GROUP 6.3: the Reshape Chisel reshapes a PLACED block in
-                // place: each use cycles its Core-12 form and wears the chisel
-                // 1 durability (survival). Creative never wears it. ----
-                cyclePlacedShape(mx, my, mz);
-            } else if (mHave && world.electrical.isGridBlock(world.getBlock(mx, my, mz))) {
-                if (rmbEdge && (world.getBlock(mx, my, mz) == Blocks.OSCILLOSCOPE_FIELD_CONSOLE
-                        || world.getBlock(mx, my, mz) == Blocks.RELAY_PYLON)
-                        && world.electrical.isCellEnergized(mx, my, mz)) {
-                    // ---- PHASE 10: RELAY CONSOLE LOG READER - a powered
-                    // console plays the next unheard black-box log (one per
-                    // console, ascending stratum order). Every log is a
-                    // reward for engineering: a dark console plays nothing.
-                    RelayLogs.LogEntry log = RelayLogs.nextFor(state.ledger);
-                    if (log != null) {
-                        RelayLogs.play(log, state.ledger);
-                        state.toast("RELAY CONSOLE: " + log.logId() + " ARCHIVED");
-                    }
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                    return;
-                }
-                if (rmbEdge && world.getBlock(mx, my, mz) == Blocks.CAMP_TRANSFORMER_BOX) {
-                    // Sprint 3A: right-clicking the transformer box is the in-world
-                    // manual breaker reset (solenoid clack + re-solve)
-                    boolean was = world.electrical.breakerTripped;
-                    world.electrical.resetBreaker();
-                    state.audio.play(world, "breaker_reset", mx + 0.5, my + 1.0, mz + 0.5, was ? 1.2f : 0.5f);
-                    state.toast(was ? "TRANSFORMER BREAKER RESET - GRID RE-SOLVING"
-                            : "TRANSFORMER NOMINAL - " + world.electrical.telemetry());
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                } else if (rmbEdge && world.getBlock(mx, my, mz) == Blocks.ARC_CALIBRATION_LATHE) {
-                    // ---- GROUP 6.5: the ARC CALIBRATION LATHE. Right-clicking
-                    // the placed machine opens the calibration overlay (E=enhance,
-                    // R=reforge, K/V=keep/revert, P=pin, O=overclock surge). ----
-                    state.latheOpen = true;
-                    state.latheX = mx; state.latheY = my; state.latheZ = mz;
-                    state.latheBefore = null;
-                    state.latheSurge = false;
-                    state.toast("ARC CALIBRATION LATHE - " + world.electrical.telemetry());
-                    state.audio.play(world, "ui", mx + 0.5, my + 1.0, mz + 0.5, 0.7f);
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                } else if (rmbEdge) {
-                    if (heldId > 0 && heldStack != null && !heldStack.isEmpty()
-                            && world.electrical.tryInsert(mx, my, mz, heldId, heldStack.count)) {
-                        player.startSwing();
-                        state.placeCd = PLACE_REPEAT;
-                        if (survival) {
-                            heldStack.count = 0;
-                            state.inventory.clearSlot(state.slot);
-                        }
-                        state.toast("LOADED " + ItemRegistry.get().name(heldId) + " -> "
-                                + world.electrical.status(mx, my, mz));
-                    } else {
-                        ItemStack out = world.electrical.tryExtract(mx, my, mz);
-                        if (out != null) {
-                            state.inventory.add(out.itemId, out.count);
-                            player.startSwing();
-                            state.placeCd = PLACE_REPEAT;
-                            state.toast("EXTRACTED " + ItemRegistry.get().name(out.itemId) + " x" + out.count);
+                     } else if (this.menu.open) {
+                        if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
+                           this.menu.close();
                         } else {
-                            state.toast(world.electrical.status(mx, my, mz) + "  |  "
-                                    + world.electrical.telemetry());
-                        }
-                    }
-                }
-            } else if (rmb && have) {
-                if (rmbEdge) state.placeCd = 0;
-                // ---- Phase 3A: reconstruction ghost snap-rebuild takes priority ----
-                // right-clicking a ghost while holding the matching block restores it
-                if (rmbEdge && world.ghosts != null && world.ghosts.trySnap(px, py, pz, heldId)) {
-                    player.startSwing();
-                    state.placeCd = PLACE_REPEAT;
-                    if (survival) {
-                        heldStack.count--;
-                        if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
-                    }
-                } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.CONSUMABLE) {
-                    // Phase 8: enhanced potion tiers - drink for the real effect
-                    if (rmbEdge) {
-                        ItemRegistry.Potion po = ItemRegistry.get().def(heldId).potion;
-                        if (po != null) {
-                            player.drinkPotion(po.heal, po.stamina, po.potency, po.durationTicks);
-                            state.toast("DRANK " + ItemRegistry.get().name(heldId)
-                                    + "  +" + po.heal + " HP  +" + po.stamina + " STA  potency "
-                                    + Math.round(po.potency * 100) + "%");
-                            if (survival) {
-                                heldStack.count--;
-                                if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
-                            }
-                            player.startSwing();
-                        }
-                    }
-                } else if (rmbEdge && heldId > 0 && ArmorRegistry.pieceFor(heldId) != null) {
-                    // G5.5c: EQUIP the held ARMOR piece (the worn set stacks a
-                    // flat defense reduction into Player.damage; equips are
-                    // additive, a duplicate piece is refused)
-                    ArmorRegistry.Piece pc = ArmorRegistry.pieceFor(heldId);
-                    if (!state.equippedArmor.contains(heldId)) {
-                        state.equippedArmor.add(heldId);
-                        player.armorDefense += pc.defense;
-                        state.toast("ARMOR EQUIPPED: " + ArmorRegistry.setTag(pc.set)
-                                + " " + pc.slot.toUpperCase() + " MK" + pc.mk + " (DEF " + player.armorDefense + ")");
-                    } else {
-                        state.toast("Already wearing that piece (DEF " + player.armorDefense + ")");
-                    }
-                    player.startSwing();
-                } else if (rmbEdge && heldId > 0 && ItemRegistry.capacitor(heldId) != null) {
-                    // PHASE 10: EQUIP the held capacitor (30% of damage becomes
-                    // its element; swapping unequips the old one)
-                    player.capacitorId = heldId;
-                    ItemRegistry.Capacitor cap = ItemRegistry.capacitor(heldId);
-                    state.toast("CAPACITOR ARMED: " + cap.element + " (30% of damage, 0.5 rig per hit)");
-                    player.startSwing();
-                } else if (rmbEdge && heldId > 0 && ItemRegistry.relic(heldId) != null) {
-                    // PHASE 10: EQUIP the held boss relic (one slot, rule-breaker)
-                    String relicKey = ItemRegistry.relic(heldId);
-                    player.relicId = heldId;
-                    player.keystoneEquipped = "resonance_keystone".equals(relicKey);
-                    state.toast(switch (relicKey) {
-                        case "wardens_lamp" -> "WARDEN'S LAMP - charged heavy releases a Lumen flash";
-                        case "dynamo_core_relic" -> "DYNAMO CORE - parries charge your next 3 hits with Arc";
-                        case "abyssal_lens" -> "ABYSSAL LENS - parries deflect projectiles";
-                        case "resonance_keystone" -> "RESONANCE KEYSTONE - light attacks alternate Lumen / Thermal";
-                        default -> "RELIC EQUIPPED: " + relicKey;
-                    });
-                    player.startSwing();
-                } else if (heldId > 0 && ItemRegistry.get().category(heldId) == ItemRegistry.Category.ARCHIVE) {
-                    // Phase 8 archived_tablet fix: READ it (the most recently
-                    // collected tablet's lore, else the default vignette) +
-                    // journal it; with a solid face targeted, PLACE it as the
-                    // glowing archived_tablet block instead
-                    if (rmbEdge) {
-                        boolean placed = false;
-                        if (hit != null) {
-                            int px2 = hit.x() + hit.nx(), py2 = hit.y() + hit.ny(), pz2 = hit.z() + hit.nz();
-                            int cur = world.getBlock(px2, py2, pz2);
-                            boolean fits = !Aabb.block(px2, py2, pz2).intersects(player.aabb());
-                            if (Blocks.replaceable(cur) && cur != heldId && fits) {
-                                journal.set(px2, py2, pz2, Blocks.ARCHIVED_TABLET);
-                                if (world.ghosts != null) world.ghosts.notePlayerPlaced(px2, py2, pz2);
-                                quests.placed++;
-                                player.startSwing();
-                                if (survival) {
-                                    heldStack.count--;
-                                    if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
-                                }
-                                state.toast("ARCHIVED TABLET SET INTO THE STRATA");
-                                placed = true;
-                            }
-                        }
-                        if (!placed) {
-                            String lore = state.lastTabletLore != null ? state.lastTabletLore
-                                    : "...THE LATTICE WENT QUIET. THE STRATA KEPT HUMMING. REBUILD UPWARD.";
-                            state.toast("ARCHIVE TABLET: '" + lore + "'");
-                        }
-                    }
-                } else {
-                // anti-duplicate: only place when the target cell actually changed
-                boolean newTarget = px != state.lastPx || py != state.lastPy || pz != state.lastPz;
-                if (state.placeCd == 0 && (rmbEdge || newTarget)) {
-                    int cur = world.getBlock(px, py, pz);
-                    int id = heldId;
-                    // PART 1: the DUAL-STATE mirror panel - placing against a
-                    // WALL face plants the upright thin reflector (oriented to
-                    // the wall); a floor/ceiling face keeps the flush walkable
-                    // floor state. The upright is the rotatable reflector.
-                    int placeOrient = -1;
-                    if (id == Blocks.MIRROR_PANEL && hit != null && hit.ny() == 0) {
-                        id = Blocks.MIRROR_PANEL_UPRIGHT;
-                        placeOrient = Math.abs(hit.nx()) > 0 ? 1 : 3;   // panel plane parallel to the wall
-                    } else if (id == Blocks.MIRROR_PANEL_UPRIGHT) {
-                        // free placement (palette/creative): face the player
-                        placeOrient = (int) (Math.floorMod((int) Math.round(Math.toDegrees(player.yaw)) / 90, 4));
-                    }
-                    if (id <= 0) {
-                        // empty hand in survival: nothing to place
-                    } else {
-                        boolean fits = !Blocks.solid(id) || !Aabb.block(px, py, pz).intersects(player.aabb());
-                        boolean support = placeSupportOk(px, py, pz, id);
-                        if (Blocks.replaceable(cur) && cur != id && fits && support) {
-                            journal.set(px, py, pz, id);
-                            // GROUP 6.3: the shape rides placement ONLY when the
-                            // block's MATERIAL admits forms (shapeLayers) and a
-                            // Reshape Chisel is carried in survival. Otherwise a
-                            // plain cube lands + a muted FORM LOCKED warning - the
-                            // armed form selection is NEVER silently mutated.
-                            if (world != null && state.heldShapeForm != 0 && Blocks.solid(id)) {
-                                int chiselId = Tools.idOfKey("reshape_chisel");
-                                boolean materialOk = Blocks.canShape(id);
-                                boolean chiselOk = !survival || (chiselId > 0 && state.inventory.hasItem(chiselId));
-                                if (materialOk && chiselOk) {
-                                    // G5.3c: corner stitching - the placement and the 3D ghost
-                                    // preview share the SAME resolver, so the ghost shows the exact
-                                    // corner mesh before the click. G3.2: only THIS cell's word
-                                    // changes - neighbors are read-only.
-                                    int shapeWord = bf.world.ShapeStitcher.resolveCornerWord(world, px, py, pz,
-                                            state.heldShapeForm, state.heldShapeOrient, state.heldHeightSteps * 2);
-                                    world.setShape(px, py, pz, shapeWord);
-                                    // G5.3b: the armed height offset rides placement (frac sidecar)
-                                    if (state.heldHeightSteps > 0)
-                                        world.setFrac(px, py, pz, state.heldHeightSteps * 2, false);
-                                    if (survival && chiselId > 0
-                                            && state.inventory.damageOne(chiselId, 1) >= 0)
-                                        state.toast("RESHAPE CHISEL SPENT");
-                                } else {
-                                    state.formLockWarn = materialOk
-                                            ? "SHAPING NEEDS A RESHAPE CHISEL - PLACED PLAIN CUBE"
-                                            : "FORM LOCKED: CUBE ONLY FOR " + Blocks.name(id).toUpperCase();
-                                    state.formLockWarnTicks = 160;
-                                }
-                            }
-                            // PART 1: the upright reflector always stores its
-                            // yaw quarter (the kit pass renders it rotated)
-                            if (world != null && id == Blocks.MIRROR_PANEL_UPRIGHT && placeOrient >= 0)
-                                world.setShape(px, py, pz, placeOrient << 6);
-                            if (world.ghosts != null) world.ghosts.notePlayerPlaced(px, py, pz);
-                            quests.placed++;
-                            postPlaceStrainPreview(px, py, pz);
-                            // G1.5: block placement knock
-                            state.audio.play(world, "place", px + 0.5, py + 0.5, pz + 0.5, 0.9f);
-                            player.startSwing();
-                            state.placeCd = PLACE_REPEAT;
-                            state.lastPx = px; state.lastPy = py; state.lastPz = pz;
-                            // Phase 2B: survival consumes one item from the stack
-                            if (survival) {
-                                heldStack.count--;
-                                if (heldStack.count <= 0) state.inventory.clearSlot(state.slot);
-                            }
-                        }
-                    }
-                }
-                }
-            } else state.lastPx = Integer.MIN_VALUE;
-        } else state.lastPx = Integer.MIN_VALUE;
+                           if (this.menu.rebindAction != null) {
+                              if (var3 != 256) {
+                                 String var18 = this.menu.rebindAction;
+                                 this.menu.rebindAction = null;
+                                 if (Keybinds.remap(var18, Keybinds.keyName(var3))) {
+                                    this.state.toast("Rebound " + var18 + " -> " + Keybinds.keyName(var3));
+                                 }
+                              }
 
-        // quest progress: biome discovery + depth, checked twice a second
-        if (journal.tick % 10 == 0) {
-            int bx = (int) Math.floor(player.x), bz = (int) Math.floor(player.z);
-            quests.explore(bf.world.WorldGen.name(world.gen.biomeAt(bx, bz)), player.y);
-            quests.tick();
-            // the boss quest activates -> summon the Husk King
-            if (quests.bossStageActive()) {
-                if (!state.bossRisen) {
-                    state.bossRisen = true;
-                    Mob king = mobs.spawnBoss(world, player);
-                    state.toast("THE HUSK KING RISES. FELL HIM.");
-                    System.out.printf("[boss] Husk King spawned at %.1f,%.1f,%.1f%n", king.x, king.y, king.z);
-                } else if (mobs.boss() == null) {
-                    state.bossRisen = false;   // he fell/despawned: he rises again
-                }
-            }
-        }
-    }
+                              return;
+                           }
 
-    // ------------------------------------------------------------------ PHASE 10: heavy attack + elements
+                           this.menu.key(var3);
+                        }
+                     } else if (this.inv.open) {
+                        boolean var17 = this.inv.searchActive();
+                        if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
+                           this.inv.toggle(this.player);
+                           this.grab(true);
+                        } else if (var3 == 259) {
+                           this.inv.type(8);
+                        } else if (!var17 && var3 >= 49 && var3 <= 57) {
+                           this.inv.hoverKey(var3 - 49 + 1, this.state);
+                        }
+                     } else if (this.state.latheOpen) {
+                        this.handleLatheKey(var3, var6);
+                     } else if (this.state.machineOpen) {
+                        if (Keybinds.is(Keybinds.InputAction.PAUSE, var3) || var3 == 69) {
+                           this.state.machineOpen = false;
+                           this.grab(true); // v5.6.1: recapture cursor when the panel closes
+                        } else if (var3 == 49) {
+                           this.machinePanelAction(true);
+                        } else if (var3 == 50) {
+                           this.machinePanelAction(false);
+                        }
+                     } else if (Keybinds.is(Keybinds.InputAction.CONSOLE, var3) || var3 == 47) {
+                        this.state.uiOpenedAt = GLFW.glfwGetTime();
+                        this.console.open = true;
+                        if (var3 == 47) {
+                           this.console.type(47);
+                        }
 
-    /**
-     * The HEAVY ATTACK (hold LMB >= 400 ms, cap 1.2 s): 28-40 canon damage
-     * territory - x2.2 base damage, x3 poise, x1.75 crit synergy. The Breaker
-     * Maul's charged heavy that lands on a strained structural block (stress
-     * >= 0.75) forces the solver to re-validate it - the collapse the canon
-     * describes when you bring a ruin down on something.
-     */
-    private void heavyAttack(double ex, double ey, double ez, double fx, double fy, double fz,
-                             int heldId, ItemStack heldStack, boolean survival) {
-        if (state.breakCd > 0) return;
-        player.startSwing();
-        player.cancelMining();
-        double[] hitT = new double[1];
-        Mob target = mobs.raycast(ex, ey, ez, fx, fy, fz, 3.4, hitT);
-        ItemRegistry.Weapon w = ItemRegistry.weapon(heldId);
-        float base = w != null ? w.damage : 2.0f + 0.25f * player.level;
-        // charge 20..24 ticks scales 2.0x..2.6x (canon 28-40 on a 12-dmg light)
-        float charge = 2.0f + 0.15f * Math.min(4, state.lmbHeldTicks - 20);
-        double dmg = base * charge * (player.vy < -0.25 || player.sprinting() ? 1.35 : 1.0);
-        float poise = (w != null ? w.poiseDamage : (float) (dmg * 1.2)) * 3.0f;
-        Combat.Element elem = resolveElement();
-        if (target != null) {
-            state.damageNumbers.add(target.x, target.y + 1.1, target.z, (float) dmg, true);
-            target.hurt(dmg, player.x, player.z, poise);
-            if (elem != null && survival) {
-                player.rig = Math.max(0, player.rig - Combat.RIG_COST_PER_ELEMENTAL_HIT);
-                double bonus = Combat.applyElementalHit(world, mobs, target, elem, dmg * 0.3, poise * 0.3, 0);
-                if (bonus > 0) state.damageNumbers.add(target.x, target.y + 1.4, target.z, (float) bonus, true);
-            }
-            renderer.particles.burst(world, (int) Math.floor(target.x), (int) Math.floor(target.y + 1),
-                    (int) Math.floor(target.z), heldId, 24);
-            state.hitstopTicks = 3;   // 65 ms canon window
-            state.breakCd = 9;
-            // G1.5: heavy slam release
-            state.audio.play(world, "slam", target.x, target.y + 1.0, target.z, 1.3f);
-            state.audio.play(world, "swing_heavy", player.x, player.y + 1.4, player.z, 0.9f);
-            if (survival) player.onMeleeSwing(w != null ? w.staminaCost * 2f : 25f);
-            state.toast("HEAVY STRIKE");
-        } else if (hit != null) {
-            // structural strike: the Breaker Maul stresses what it hits
-            int bx = hit.x(), by = hit.y(), bz = hit.z();
-            boolean maul = w != null && "breaker_maul".equals(ItemRegistry.get().key(heldId));
-            float stress = world.structural.stressAt(bx, by, bz);
-            if (maul && stress >= bf.phys.StructuralSystem.STRAIN_THRESHOLD) {
-                world.structural.enqueue(bx, by, bz);
-                state.toast("THE STRUCTURE SHUDDERS UNDER THE MAUL");
-            }
-            renderer.particles.burst(world, bx, by, bz, hit.id(), 14);
-            state.hitstopTicks = 2;
-            state.breakCd = 9;
-            if (survival) player.onMeleeSwing(w != null ? w.staminaCost * 2f : 25f);
-        }
-        if (survival && heldStack.maxDurability > 0 && heldStack.damageItem(2)) {
-            state.inventory.clearSlot(state.slot);
-            state.toast(ItemRegistry.get().name(heldId) + " BROKE");
-        }
-        // PHASE 10: WARDEN'S LAMP - a charged heavy releases the canon Lumen
-        // flash: light 14 in 4 m for 2 s, stripping Gloomed armor outright
-        if ("wardens_lamp".equals(ItemRegistry.relic(player.relicId))) {
-            double cx = ex, cy = ey, cz = ez;
-            for (Mob other : mobs.mobsInRadius(cx, cy, cz, 4.0)) {
-                if (other.dead) continue;
-                if (other.gloomTagged) {
-                    other.armor = 0;
-                    other.armorStripped = true;
-                    other.hurt(4, cx, cz, 0);
-                }
-            }
-            state.hitstopTicks = Math.max(state.hitstopTicks, 3);
-            state.toast("WARDEN'S LAMP FLASHES - THE GLOOM PEELS OFF");
-        }
-    }
+                        this.grab(false);
+                     } else if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
+                        if (this.state.heldShapeForm != 0) {
+                           this.exitShapeMode();
+                        }
 
-    /**
-     * Resolves the element of the current swing, in priority order:
-     * Dynamo Core relic charges (parry-fueled Arc) > Resonance Keystone
-     * (alternating Lumen/Thermal) > the equipped capacitor (30% share).
-     * Returns null for a plain Kinetic swing.
-     */
-    private Combat.Element resolveElement() {
-        if (player.relicArcCharges > 0) {
-            player.relicArcCharges--;
-            return Combat.Element.ARC;
-        }
-        if (player.keystoneEquipped) {
-            player.keystoneAlt = !player.keystoneAlt;
-            return player.keystoneAlt ? Combat.Element.LUMEN : Combat.Element.THERMAL;
-        }
-        if (player.capacitorId > 0) {
-            ItemRegistry.Capacitor cap = ItemRegistry.capacitor(player.capacitorId);
-            if (cap != null) return cap.element;
-        }
-        return null;
-    }
+                        this.menu.toggle();
+                        this.grab(false);
+                     } else if (Keybinds.is(Keybinds.InputAction.INVENTORY, var3)) {
+                        this.inv.toggle(this.player);
+                        this.grab(!this.inv.open);
+                        if (this.inv.open) {
+                           this.state.uiOpenedAt = GLFW.glfwGetTime();
+                        }
+                     } else {
+                        if (Keybinds.is(Keybinds.InputAction.DODGE, var3)) {
+                           this.buffer.press(InputBuffer.Action.DODGE);
+                        }
 
-    /** Stage C3: repairs one of the Great Sluice Dam's 3 macro turbines (the
-     *  milestone-2 trigger: poi.turbines_repaired >= 3 reclaims the valley).
-     *  Only the dam's registered turbine cells respond; generic waterwheels
-     *  stay on the machine interaction path. */
-    private void repairMacroTurbine(int mx, int my, int mz) {
-        for (int i = 0; i < world.macroTurbines.size(); i++) {
-            int[] t = world.macroTurbines.get(i);
-            if (t[0] != mx || t[1] != my || t[2] != mz) continue;
-            String key = "poi.turbine." + i;
-            if (!state.ledger.getBool(key)) {
-                state.ledger.setBool(key, true);
-                int n = state.ledger.increment("poi.turbines_repaired");
-                state.toast("SLUICE TURBINE REPAIRED (" + n + "/3) - HYDRO GRID LIVE");
-                state.audio.play(world, "breaker_reset", mx + 0.5, my + 1.0, mz + 0.5, 1.0f);
+                        if (Keybinds.is(Keybinds.InputAction.BLOCK, var3)) {
+                           this.buffer.press(InputBuffer.Action.BLOCK);
+                        }
+
+                        if (Keybinds.is(Keybinds.InputAction.HEAL, var3)) {
+                           if (this.player.healCharges <= 0) {
+                              this.state.toast("NO HEAL CHARGES - refill at a powered tether stake");
+                           } else if (this.player.health >= 20) {
+                              this.state.toast("Already at full integrity");
+                           } else if (this.player.healChannelTicks <= 0 && this.player.canAct()) {
+                              this.player.healChannelTicks = 20;
+                              this.state.toast("Field healing - HOLD POSITION");
+                           }
+                        }
+
+                        if (Keybinds.is(Keybinds.InputAction.LANTERN, var3)) {
+                           this.player.lanternOn = !this.player.lanternOn;
+                           this.state.toast(this.player.lanternOn ? "Lantern lit" : "Lantern shuttered");
+                        }
+
+                        if (Keybinds.is(Keybinds.InputAction.DEBUG_OVERLAY, var3)) {
+                           this.state.debug = !this.state.debug;
+                        } else if (Keybinds.is(Keybinds.InputAction.PROFILER, var3)) {
+                           this.hud.profiler.page = (this.hud.profiler.page + 1) % 4;
+                           this.state.toast("Profiler: " + ProfilerOverlay.PAGE_NAMES[this.hud.profiler.page]);
+                        } else if (Keybinds.is(Keybinds.InputAction.PERF_DUMP, var3)) {
+                           if (perfDump != null) {
+                              this.state.toast(perfDump.dump());
+                           } else {
+                              this.state.toast("Perf dump: logger not running");
+                           }
+                        } else if (Keybinds.is(Keybinds.InputAction.DEBUG_VIEW, var3)) {
+                           this.renderer.debugChannel = (this.renderer.debugChannel + 1) % 8;
+                           String[] var13 = new String[]{"full lighting", "albedo", "normals", "sky-light", "block-light", "AO", "UV", "atlas layer"};
+                           this.state.toast("Debug view: " + var13[this.renderer.debugChannel]);
+                        } else if (Keybinds.is(Keybinds.InputAction.CULL, var3)) {
+                           this.renderer.cullEnabled = !this.renderer.cullEnabled;
+                           this.state.toast("Backface cull " + (this.renderer.cullEnabled ? "ON" : "OFF"));
+                        } else if (Keybinds.is(Keybinds.InputAction.HIDE_HUD, var3)) {
+                           this.state.hudOn = !this.state.hudOn;
+                        } else if (var3 == 72) {
+                           this.hud.showControls = !this.hud.showControls;
+                        } else if (var3 == 74) {
+                           this.hud.trackerCollapsed = !this.hud.trackerCollapsed;
+                           this.state.toast(this.hud.trackerCollapsed ? "Quest tracker collapsed (J expands)" : "Quest tracker expanded");
+                        } else if (Keybinds.is(Keybinds.InputAction.TRACE, var3)) {
+                           this.player.traceOn = !this.player.traceOn;
+                           this.player.traceTicks = 0;
+                           System.out.println("=== PHYSICS TRACE " + (this.player.traceOn ? "ON" : "OFF") + " ===");
+                        } else if (Keybinds.is(Keybinds.InputAction.SCREENSHOT, var3)) {
+                           this.screenshot();
+                        } else if (Keybinds.is(Keybinds.InputAction.FULLSCREEN, var3)) {
+                           this.toggleFullscreen();
+                        } else if (Keybinds.is(Keybinds.InputAction.STEP_ASSIST, var3)) {
+                           this.player.stepAssist = !this.player.stepAssist;
+                           this.state.toast("Surefooted step-assist " + (this.player.stepAssist ? "ON" : "OFF"));
+                        } else if (Keybinds.is(Keybinds.InputAction.SHAPE_EXIT, var3)) {
+                           this.exitShapeMode();
+                        } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) && (var3 != 84 || this.state.heldShapeForm == 0)) {
+                           if (Keybinds.is(Keybinds.InputAction.ROTATE, var3)) {
+                              TemplateManager var15 = TemplateManager.get();
+                              if (var15.selected != null) {
+                                 var15.ghostRot = var15.ghostRot + 1 & 3;
+                                 this.state.toast("Template rotated 90 (" + var15.ghostRot * 90 + " degrees)");
+                              } else {
+                                 this.state.heldShapeOrient = this.state.heldShapeOrient + 1 & 63;
+                                 if (this.state.heldShapeForm != 0) {
+                                    this.state.toast("Shape rotated (orient " + this.state.heldShapeOrient + ")");
+                                 }
+                              }
+                           } else if (Keybinds.is(Keybinds.InputAction.SHAPE, var3) || Keybinds.is(Keybinds.InputAction.SHAPE_ALT, var3)) {
+                              int var16 = this.state.inventory.heldId(this.state.slot);
+                              if (var16 > 0 && var16 < 225 && Blocks.solid(var16)) {
+                                 this.state.heldShapeForm = (this.state.heldShapeForm + 1) % 13;
+                                 if (this.state.heldShapeForm == 0) {
+                                    this.state.heldShapeOrient = 0;
+                                 }
+
+                                 String[] var8 = new String[]{
+                                    "FULL CUBE",
+                                    "HALF SLAB",
+                                    "QUARTER PLATE",
+                                    "STAIR",
+                                    "SLOPE 45",
+                                    "SLOPE CORNER",
+                                    "CHAMFER",
+                                    "COLUMN",
+                                    "GIRDER",
+                                    "CORBEL ARCH",
+                                    "CHANNEL",
+                                    "TRIM EDGE"
+                                 };
+                                 this.state
+                                    .toast(
+                                       "Form: "
+                                          + var8[Math.max(0, this.state.heldShapeForm - 1)]
+                                          + (this.state.heldShapeForm == 0 ? " (plain block)" : "  R=rotate")
+                                          + (!Blocks.canShape(var16) ? "  [MATERIAL LOCKED: CUBE ONLY]" : "")
+                                    );
+                              } else {
+                                 this.state.toast("Hold a building block to chisel shapes (V or G)");
+                              }
+                           } else if (Keybinds.is(Keybinds.InputAction.REGISTRY_RELOAD, var3)) {
+                              try {
+                                 BlockRegistry.reload();
+                                 this.state.toast("Registry reloaded: " + BlockRegistry.get().count() + " blocks (restart to re-bake textures)");
+                              } catch (Exception var12) {
+                                 this.state.toast("Reload failed: " + var12.getMessage());
+                              }
+                           } else if (Keybinds.is(Keybinds.InputAction.REGISTRY_SAVE, var3)) {
+                              try {
+                                 this.state.toast("blocks.json saved -> " + BlockRegistry.get().save());
+                              } catch (Exception var11) {
+                                 this.state.toast("Save failed: " + var11.getMessage());
+                              }
+                           } else if (var3 >= 49 && var3 <= 57) {
+                              this.state.slot = var3 - 49;
+                              this.state.audio.play(this.world, "hotbar", this.player.x, this.player.y + 1.4, this.player.z, 0.8F);
+                           } else if (Keybinds.is(Keybinds.InputAction.FLY, var3)) {
+                              if (this.player.isCreative()) {
+                                 this.player.flying = !this.player.flying;
+                                 this.player.vy = 0.0;
+                                 this.state.toast("Fly " + (this.player.flying ? "ON" : "OFF"));
+                              } else {
+                                 this.state.toast("Flight is CREATIVE-only (press M to switch mode)");
+                              }
+                           } else if (Keybinds.is(Keybinds.InputAction.GAMEMODE, var3)) {
+                              this.player.setMode(this.player.isSurvival() ? Player.Mode.CREATIVE : Player.Mode.SURVIVAL);
+                              if (this.player.isCreative()) {
+                                 this.state.toast("CREATIVE MODE - no hearts, flight (F), instant break");
+                              } else {
+                                 this.state.toast("SURVIVAL MODE - hearts, timed mining, no flight");
+                              }
+                           } else if (Keybinds.is(Keybinds.InputAction.VISOR, var3)) {
+                              this.renderer.visorLensMode = this.state.visorMode = (this.state.visorMode + 1) % 3;
+                              this.player.visorMode = this.state.visorMode;
+
+                              this.state.toast("VISOR: " + switch (this.state.visorMode) {
+                                 case 1 -> "CURRENT";
+                                 case 2 -> "STRUCTURAL STRESS";
+                                 default -> "NORMAL";
+                              });
+                           }
+                        } else {
+                           int var14 = this.state.inventory.heldId(this.state.slot);
+                           if (this.state.heldShapeForm != 0 && var14 > 0 && var14 < 225 && Blocks.solid(var14)) {
+                              this.stepHeightOffset(var3 == 84 ? 1 : (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) ? 1 : 1));
+                           } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) && Keybinds.is(Keybinds.InputAction.CONSOLE, var3)) {
+                              this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              this.console.open = true;
+                              this.grab(false);
+                              return;
+                           }
+                        }
+                     }
+                  }
+               }
             } else {
-                state.toast("TURBINE ALREADY REPAIRED");
+               boolean var7 = this.uiOpen() || this.player != null && this.player.deathTick >= 0;
+               if (var5 == 1) {
+                  if (!this.grabbed && !var7) {
+                     this.grab(true);
+                     this.altPressAt = -1.0;
+                     return;
+                  }
+
+                  if (this.altPressAt < 0.0) {
+                     this.altPressAt = GLFW.glfwGetTime();
+                  }
+               } else if (var5 == 0) {
+                  if (this.altPressAt >= 0.0 && !var7) {
+                     double var9 = (GLFW.glfwGetTime() - this.altPressAt) * 1000.0;
+                     this.altPressAt = -1.0;
+                     if (this.grabbed && var9 < 300.0) {
+                        this.grab(false);
+                        this.state.toast("Mouse pointer freed - press ALT or click to recapture");
+                     }
+                  } else {
+                     this.altPressAt = -1.0;
+                  }
+               }
             }
-            player.startSwing();
-            state.placeCd = PLACE_REPEAT;
-            return;
-        }
-    }
-
-    /** Sprint 2A: opens the orbital loot pod at (x,y,z) - grants loot once and
-     *  records {@code poi.loot.<packedPos> = true} in the WorldStateLedger;
-     *  already-opened pods report EMPTY (no double grants across sessions). */
-    private void openLootPod(int x, int y, int z) {
-        String key = bf.world.save.WorldStateLedger.PREFIX_POI_LOOT
-                + World.pack(x, y, z);
-        if (state.ledger.getBool(key)) {
-            state.toast("POD ALREADY SCAVENGED");
-            return;
-        }
-        state.ledger.setBool(key, true);
-        if (entities != null) {
-            entities.spawnDrop(x + 0.5, y + 1.0, z + 0.5,
-                    ItemRegistry.get().resolve("strata_core"), 1);
-            entities.spawnDrop(x + 0.5, y + 1.2, z + 0.5,
-                    ItemRegistry.get().resolve("copper_ore"), 4);
-            entities.spawnDrop(x + 0.5, y + 0.8, z + 0.5,
-                    ItemRegistry.get().resolve("coal"), 6);
-        }
-        renderer.particles.burst(world, x, y, z, Blocks.ORBITAL_LOOT_POD, 24);
-        state.audio.play(world, "collapse", x + 0.5, y + 0.5, z + 0.5, 0.7f);
-        state.toast("ORBITAL LOOT POD OPENED - SUPPLIES SECURED");
-    }
-
-    /**
-     * Sprint 3A: POST-PLACE STRAIN PREVIEW-LITE. Immediately after a player
-     * block placement, force-validate the local structural neighborhood and
-     * flash an amber visor/HUD warning toast when the new cell (or a neighbor
-     * it now loads) reads strain > 0.75.
-     */
-    private void postPlaceStrainPreview(int x, int y, int z) {
-        if (world.structural == null) return;
-        world.structural.forceValidate(x, y, z);
-        float worst = 0f;
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-                for (int dz = -1; dz <= 1; dz++)
-                    worst = Math.max(worst, world.structural.stressAt(x + dx, y + dy, z + dz));
-        if (worst > 0.75f)
-            state.toast("VISOR WARNING: HIGH STRUCTURAL STRAIN ("
-                    + String.format("%.0f", worst * 100f) + "%) - EXPECT CREAKS");
-    }
-
-    /** Flora/torch placement rules: needs ground, water, or free placement per support type. */
-    private boolean placeSupportOk(int x, int y, int z, int id) {
-        if (id <= 0 || Blocks.solid(id)) return true;
-        String support = BlockRegistry.get().def(id).support();
-        int below = world.getBlock(x, y - 1, z);
-        switch (support) {
-            case "ground" -> { return Blocks.solid(below) && below != Blocks.GLASS; }
-            case "water" -> { return below == Blocks.WATER || world.getBlock(x, y, z) == Blocks.WATER; }
-            case "waterSurface" -> { return below == Blocks.WATER && world.getBlock(x, y + 1, z) == 0; }
-            default -> { return true; }
-        }
-    }
-
-    // ------------------------------------------------------------------ screenshots
-
-    public void screenshot() {
-        int[] fw = new int[1], fh = new int[1];
-        glfwGetFramebufferSize(window, fw, fh);
-        int w = Math.max(1, fw[0]), h = Math.max(1, fh[0]);
-        ByteBuffer buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
-        GL11.glReadPixels(0, 0, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int i = ((h - 1 - y) * w + x) * 4;
-                int r = buf.get(i) & 255, g = buf.get(i + 1) & 255, b = buf.get(i + 2) & 255;
-                img.setRGB(x, y, (r << 16) | (g << 8) | b);
+         }
+      );
+      GLFW.glfwSetCursorPosCallback(this.window, (var3, var5, var7) -> {
+         this.mouseX = var5;
+         this.mouseY = var7;
+         if (!this.grabbed || this.player == null) {
+            int var14 = var1.getAsInt();
+            int var10 = var2.getAsInt();
+            this.updateUiScale();
+            if (this.menu.open) {
+               this.menu.mouseMove((double)this.uiX(), (double)this.uiY(), var14, var10, this.leftDown);
             }
-        }
-        try {
-            File dir = new File("screenshots");
-            if (!dir.exists()) dir.mkdirs();
-            File out = new File(dir, "strata_" + System.currentTimeMillis() + ".png");
-            ImageIO.write(img, "png", out);
-            if ("1".equals(System.getenv("BF_DUMP_SCENE")))
-                renderer.dumpScene(out.getAbsolutePath().replace(".png", "_scene.png"));
-            state.toast("Screenshot: " + out.getName());
-        } catch (Exception e) {
-            state.toast("Screenshot failed: " + e.getMessage());
-        }
-    }
 
-    /** --tp argument passed through from Main's arg parser (debug teleport). */
-    public void setTeleportArg(String arg) { this.tpArg = arg; }
-
-    // ------------------------------------------------------------------ GROUP 6: shape eligibility + Reshape Chisel + Calibration Lathe
-
-    /** True when the currently held item is the Reshape Chisel. */
-    private boolean heldIsChisel() {
-        Tools.Def d = Tools.def(state.inventory.heldId(state.slot));
-        return d != null && d.kind == Tools.Kind.CHISEL;
-    }
-
-    /** A chisel target: a placed, solid, shape-eligible block (not air/machine). */
-    private boolean canChiselTarget(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        return id > 0 && Blocks.solid(id) && Blocks.canShape(id)
-                && !world.electrical.isGridBlock(id);
-    }
-
-    /** GROUP 6.3: cycle a PLACED block's Core-12 form with the chisel (1 wear). */
-    private void cyclePlacedShape(int x, int y, int z) {
-        int cur = world.shapeAt(x, y, z);
-        int form = cur & 0x3F, orient = (cur >> 6) & 0x3F;
-        int next = (form + 1) % 13;
-        world.setShape(x, y, z, next | (orient << 6));
-        String[] fn = {"FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45",
-                "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"};
-        state.toast("RESHAPED -> " + (next == 0 ? "FULL CUBE" : fn[next - 1]));
-        boolean survival = player.isSurvival();
-        int chiselId = Tools.idOfKey("reshape_chisel");
-        if (survival && chiselId > 0 && state.inventory.damageOne(chiselId, 1) >= 0)
-            state.toast("RESHAPE CHISEL SPENT");
-        state.audio.play(world, "place", x + 0.5, y + 0.5, z + 0.5, 0.7f);
-        player.startSwing();
-        state.placeCd = PLACE_REPEAT;
-    }
-
-    /** The lathe's live grid tier (real ElectricalSystem supply). */
-    private Enhancement.LatheTier latheTier() {
-        return Enhancement.tierFor(world.electrical.gridSupply());
-    }
-
-    /** The stack the lathe works on: the HELD tool/weapon. */
-    private ItemStack latheTarget() {
-        int heldId = state.inventory.heldId(state.slot);
-        if (heldId < Tools.BASE) return null;
-        ItemStack st = state.inventory.held(state.slot);
-        return (st == null || st.isEmpty()) ? null : st;
-    }
-
-    /** GROUP 6.5: the Arc Calibration Lathe overlay keyboard. */
-    private void handleLatheKey(int key, int mods) {
-        if (Keybinds.is(Keybinds.InputAction.PAUSE, key) || key == GLFW_KEY_ESCAPE || key == GLFW_KEY_X) {
-            closeLathe();
-            return;
-        }
-        ItemStack target = latheTarget();
-        Enhancement.LatheTier tier = latheTier();
-        boolean survival = player.isSurvival();
-
-        if (key == GLFW_KEY_E) {                                    // ENHANCE +1
-            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
-            String cat = Enhancement.catalystFor(target.enhLevel);
-            int catId = ItemRegistry.get().resolve(cat);
-            boolean have = !survival || state.inventory.hasItem(catId);
-            Enhancement.OpResult r = Enhancement.enhance(target, tier, have, state.rng);
-            if (r.ok) {
-                if (survival) state.inventory.consume(catId, 1);
-                state.audio.play(world, "enhance", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
-                state.toast("CALIBRATED +" + r.level + (target.enhLevel % 4 == 0 ? "  SUBSTAT SLOT UNLOCKED" : ""));
+            if (this.inv.open) {
+               this.inv.mouseMove((double)this.uiX(), (double)this.uiY(), var14, var10);
+            }
+         } else if (!this.hasLast) {
+            this.lastX = var5;
+            this.lastY = var7;
+            this.hasLast = true;
+         } else {
+            double var9 = var5 - this.lastX;
+            double var11 = var7 - this.lastY;
+            this.lastX = var5;
+            this.lastY = var7;
+            if (this.state.rewinding) {
+               this.state.rewindFrac = Math.clamp(this.state.rewindFrac + var9 / 700.0, 0.0, 1.0);
             } else {
-                state.audio.play(world, "lathe_lock", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 0.8f);
-                state.toast(r.reason);
-            }
-        } else if (key == GLFW_KEY_R) {                             // REFORGE roll
-            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
-            if (state.latheBefore != null) { state.toast("COMMIT (K) OR REVERT (V) THIS ROLL FIRST"); return; }
-            if (Enhancement.slotsAt(target.enhLevel) == 0) { state.toast("SUBSTATS UNLOCK AT +4"); return; }
-            // the Overclock Surge raises the roll floor 0.70 -> 0.85 while armed
-            float floor = 0.70f;
-            if (state.latheSurge) {
-                boolean armed = world.electrical.requestSurge(240f * (float) Enhancement.SURGE_MULT);
-                if (!armed) {
-                    state.audio.play(world, "breaker_trip", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1.3f);
-                    state.toast("BREAKER TRIPPED - SURGE DEMAND EXCEEDS GRID SUPPLY");
-                    state.latheSurge = false;
-                    return;
-                }
-                floor = 0.85f;
-            }
-            state.latheBefore = Enhancement.reforge(target, tier, null, floor, state.rng);
-            state.audio.play(world, "reforge", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
-            state.toast("REFORGE ROLLED - KEEP (K) OR REVERT (V)  |  CALIBRATION CHARGE "
-                    + (target.pity) + "/10");
-        } else if (key == GLFW_KEY_K) {                             // KEEP NEW
-            if (state.latheBefore == null) { state.toast("NO PENDING ROLL TO KEEP"); return; }
-            state.latheBefore = null;
-            state.toast("KEPT NEW CALIBRATION");
-        } else if (key == GLFW_KEY_V) {                             // REVERT OLD
-            if (state.latheBefore == null) { state.toast("NO PENDING ROLL TO REVERT"); return; }
-            Enhancement.revert(latheTarget(), state.latheBefore);
-            state.latheBefore = null;
-            state.toast("REVERTED TO PRIOR CALIBRATION");
-        } else if (key == GLFW_KEY_P) {                             // MAGNETIC PIN
-            if (target == null) { state.toast("HOLD A WEAPON/TOOL TO CALIBRATE"); return; }
-            int cap = Enhancement.pinCap(tier);
-            if (cap == 0) { state.toast("MAGNETIC PINS NEED A 450 W GRID"); return; }
-            int slots = Math.min(Enhancement.slotsAt(target.enhLevel), 4);
-            if (slots == 0) { state.toast("SUBSTATS UNLOCK AT +4"); return; }
-            int toggled = -1;
-            for (int i = 0; i < Math.min(slots, cap); i++) {
-                if (!Enhancement.pinned(target, i)) { target.pins |= (1 << i); toggled = i; break; }
-            }
-            if (toggled < 0) {   // all allowed pins set: clear them
-                target.pins = 0;
-                state.toast("MAGNETIC PINS CLEARED");
-            } else {
-                state.toast("PIN LOCKED SUBSTAT SLOT " + (toggled + 1) + " (" + (cap - Integer.bitCount(target.pins)) + " LEFT)");
-            }
-        } else if (key == GLFW_KEY_O) {                             // OVERCLOCK SURGE
-            state.latheSurge = !state.latheSurge;
-            state.toast(state.latheSurge
-                    ? "OVERCLOCK SURGE ARMED (2.5x WATTAGE, MIN ROLL 85%)"
-                    : "OVERCLOCK SURGE OFF");
-        } else if (key == GLFW_KEY_B) {                             // BREAKER RESET
-            world.electrical.resetBreaker();
-            state.audio.play(world, "breaker_reset", state.latheX + 0.5, state.latheY + 1, state.latheZ + 0.5, 1f);
-            state.toast(world.electrical.telemetry());
-        }
-    }
+               float var13 = 0.0024F * this.renderer.rtx.sensMult;
+               this.player.yaw += (float)var9 * var13;
+               if (this.state.invertY) {
+                  var11 = -var11;
+               }
 
-    private void closeLathe() {
-        // a pending roll auto-KEEPS on close (zero destruction: never bricked)
-        state.latheBefore = null;
-        state.latheOpen = false;
-        state.latheSurge = false;
-        state.toast("LATHE CLOSED");
-    }
+               this.player.pitch = Math.clamp(this.player.pitch + (float)var11 * var13, -1.55F, 1.55F);
+            }
+         }
+      });
+      GLFW.glfwSetMouseButtonCallback(this.window, (var3, var5, var6, var7) -> {
+         int var8 = var1.getAsInt();
+         int var9 = var2.getAsInt();
+         this.updateUiScale();
+         if (var5 == 0) {
+            boolean var10 = this.leftDown = var6 == 1;
+            if (var6 == 0 && this.menu.open) {
+               this.menu.mouseMove((double)this.uiX(), (double)this.uiY(), var8, var9, false);
+            }
+         }
+
+         if (var6 == 1) {
+            if (this.menu.open) {
+               this.menu.click((double)this.uiX(), (double)this.uiY(), var8, var9);
+               this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
+            } else if (this.inv.open) {
+               this.inv.click((double)this.uiX(), (double)this.uiY(), var8, var9, (var7 & 1) != 0, var5 == 1 ? 2 : 0, this.state, this.player);
+               this.state.audio.play(this.world, "inventory", this.player.x, this.player.y + 1.4, this.player.z, 0.8F);
+            } else if (this.state.machineOpen || this.state.latheOpen) {
+               // v5.6.1: panel is up - clicks belong to the panel, never to the world
+               // (this was the BUG-06 pointer leak: clicking a panel fired weapons)
+            } else if (!this.grabbed && var5 == 0) {
+               this.grab(true);
+            } else {
+               if (this.grabbed && var5 == 0) {
+                  this.buffer.press(InputBuffer.Action.ATTACK);
+               }
+
+               if (this.grabbed && var5 == 2 && this.hit != null) {
+                  this.state.inventory.setHotbar(this.state.slot, this.hit.id(), 64);
+                  this.state.audio.play(this.world, "inventory", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
+               }
+            }
+         }
+      });
+      GLFW.glfwSetScrollCallback(this.window, (var1x, var3, var5) -> {
+         if (this.console.open) {
+            this.console.scroll((int)Math.signum(var5) * 3);
+         } else if (this.menu.open && this.menu.settingsPanelOpen()) {
+            // v5.6.1: was INVERTED (wheel-up scrolled the panel DOWN); sign flipped to match the guide/rebind lists
+            this.menu.settingsScroll = Math.max(0, this.menu.settingsScroll - (int)Math.signum(var5) * 6);
+         } else if (this.menu.open) {
+            this.menu.scroll((int)Math.signum(var5));
+         } else if (this.inv.open) {
+            this.inv.scroll(var5);
+         } else if (this.grabbed) {
+            int var7 = this.state.inventory.heldId(this.state.slot);
+            if (this.state.heldShapeForm != 0 && var7 > 0 && var7 < 225 && (GLFW.glfwGetKey(this.window, 342) == 1 || GLFW.glfwGetKey(this.window, 346) == 1)) {
+               this.stepHeightOffset((int)Math.signum(var5));
+               return;
+            }
+
+            int var8 = this.state.slot;
+            this.state.slot = Math.floorMod(this.state.slot - (int)Math.signum(var5), 9);
+            if (this.state.slot != var8) {
+               this.state.audio.play(this.world, "hotbar", this.player.x, this.player.y + 1.4, this.player.z, 0.8F);
+            }
+         }
+      });
+      GLFW.glfwSetWindowFocusCallback(this.window, (var1x, var3) -> {
+         if (!var3 && this.grabbed) {
+            this.grab(false);
+         }
+      });
+   }
+
+   private void stepHeightOffset(int var1) {
+      this.state.heldHeightSteps = Math.floorMod(this.state.heldHeightSteps + var1, 4);
+      this.state.toast(String.format("BLOCK HEIGHT +%.2f  (Y / T / ALT+WHEEL cycles)", (double)this.state.heldHeightSteps * 0.25));
+   }
+
+   public void exitShapeMode() {
+      boolean var1 = this.state.heldShapeForm != 0 || this.state.heldHeightSteps != 0;
+      this.state.heldShapeForm = 0;
+      this.state.heldShapeOrient = 0;
+      this.state.heldHeightSteps = 0;
+      this.state.toast(var1 ? "BUILD MODE OFF - plain cube (X / ESC exits)" : "Build mode already off (plain cube)");
+   }
+
+   public boolean frameUpdate(int var1) {
+      // v5.6.1: if a machine/lathe panel closed itself (machine broken, lathe
+      // close()) while the cursor was freed for it, recapture so the player is
+      // never stuck pointer-less in the world
+      if (this.panelHadCursor && !this.uiOpen() && (this.panelMachine || this.panelLathe)) {
+         this.grab(true);
+      }
+      this.panelMachine = this.state.machineOpen;
+      this.panelLathe = this.state.latheOpen;
+      this.panelHadCursor = !this.grabbed && (this.state.machineOpen || this.state.latheOpen);
+      boolean var3 = GLFW.glfwGetKey(this.window, 90) == 1;
+      if (this.tpArg != null && this.tpDone == 0 && var1 >= 60) {
+         this.tpDone = 1;
+         String[] var5 = this.tpArg.split(",");
+         this.player.setPosition(Double.parseDouble(var5[0]), Double.parseDouble(var5[1]), Double.parseDouble(var5[2]));
+         System.out.println("[tp] debug teleport to " + this.tpArg + " pos=" + this.player.x + "," + this.player.y + "," + this.player.z);
+      }
+
+      if (var3 && !this.state.rewinding && this.grabbed && !this.inv.open && !this.menu.open) {
+         this.state.rewinding = true;
+         this.state.rewindFrac = 1.0;
+      }
+
+      if (!var3 && this.state.rewinding) {
+         this.state.rewinding = false;
+         this.state.rewindTarget = this.journal.oldestTick() + (long)((double)(this.journal.tick - this.journal.oldestTick()) * this.state.rewindFrac);
+         int var16 = this.journal.rewindTo(this.state.rewindTarget);
+         if (var16 > 0) {
+            this.state.toast("Chronoshard restored " + var16 + " blocks");
+         }
+      }
+
+      // v5.6.1: gate ALL live-game input on uiOpen() so machine/lathe panels freeze the game input
+      boolean var2 = this.grabbed && !this.uiOpen() && this.player.deathTick < 0;
+      if (var2) {
+         boolean var8 = Keybinds.jumpHeld(this.window);
+         if (var8 && !this.jumpKeyPrev) {
+            this.buffer.press(InputBuffer.Action.JUMP);
+            double var6 = GLFW.glfwGetTime();
+            if (this.lastSpaceEdgeAt > 0.0 && var6 - this.lastSpaceEdgeAt <= 0.26 && this.player.isCreative()) {
+               this.player.flying = !this.player.flying;
+               this.player.vy = 0.0;
+               this.state.toast(this.player.flying ? "FLIGHT ON (double-tap)" : "FLIGHT OFF (double-tap)");
+               this.lastSpaceEdgeAt = 0.0;
+            } else {
+               this.lastSpaceEdgeAt = var6;
+            }
+         }
+
+         this.jumpKeyPrev = var8;
+         if (var8) {
+            this.jumpLatch = 4;
+         }
+
+         if (this.jumpLatch > 0) {
+            this.jumpLatch--;
+         }
+
+         this.player.forward = Keybinds.held(this.window, Keybinds.InputAction.FORWARD);
+         this.player.back = Keybinds.held(this.window, Keybinds.InputAction.BACK);
+         this.player.left = Keybinds.held(this.window, Keybinds.InputAction.LEFT);
+         this.player.right = Keybinds.held(this.window, Keybinds.InputAction.RIGHT);
+         this.player.jump = var8 || this.jumpLatch > 0;
+         this.player.sneak = Keybinds.sneakHeld(this.window);
+         boolean var9 = this.player.sprint = Keybinds.sprintHeld(this.window) && !this.player.sprintBlocked();
+         if (this.buffer.pending(InputBuffer.Action.DODGE) && this.player.staggerTicks <= 0) {
+            double var17 = Math.sin((double)this.player.yaw);
+            double var10 = Math.cos((double)this.player.yaw);
+            double var12 = 0.0;
+            double var14 = 0.0;
+            if (this.player.forward) {
+               var12 += var17;
+               var14 += -var10;
+            }
+
+            if (this.player.back) {
+               var12 += -var17;
+               var14 += var10;
+            }
+
+            if (this.player.left) {
+               var12 += -var10;
+               var14 += -var17;
+            }
+
+            if (this.player.right) {
+               var12 += var10;
+               var14 += var17;
+            }
+
+            if (this.player.dodge(var12, var14)) {
+               this.buffer.consume(InputBuffer.Action.DODGE);
+            }
+         }
+      } else {
+         this.player.right = false;
+         this.player.left = false;
+         this.player.back = false;
+         this.player.forward = false;
+         this.player.sprint = false;
+         this.player.sneak = false;
+         this.player.jump = false;
+      }
+
+      return var2;
+   }
+
+   public boolean gameplayActive() {
+      return this.grabbed && !this.inv.open && !this.menu.open && !this.state.rewinding && this.player.deathTick < 0;
+   }
+
+   public void interact(boolean var1) {
+      if (this.state.breakCd > 0) {
+         this.state.breakCd--;
+      }
+
+      if (this.state.placeCd > 0) {
+         this.state.placeCd--;
+      }
+
+      if (this.state.latheOpen) {
+         this.player.cancelMining();
+      } else if (!var1) {
+         this.player.cancelMining();
+      } else {
+         double var6 = this.player.x;
+         double var8 = this.player.y + this.player.eyeH();
+         double var10 = this.player.z;
+         double var12 = Math.cos((double)this.player.pitch);
+         double var14 = Math.sin((double)this.player.yaw) * var12;
+         double var16 = -Math.sin((double)this.player.pitch);
+         double var18 = -Math.cos((double)this.player.yaw) * var12;
+         boolean var20 = GLFW.glfwGetMouseButton(this.window, 0) == 1;
+         boolean var21 = GLFW.glfwGetMouseButton(this.window, 1) == 1;
+         boolean var22 = var21 && !this.state.rmbHeld;
+         boolean var23 = var20 && !this.state.lmbHeld;
+         this.state.lmbHeld = var20;
+         this.state.rmbHeld = var21;
+         int var24 = this.state.inventory.heldId(this.state.slot);
+         ItemStack var25 = this.state.inventory.held(this.state.slot);
+         boolean var26 = this.player.isSurvival();
+         boolean var27 = this.player.blocking = Keybinds.held(this.window, Keybinds.InputAction.BLOCK) && this.player.canAct();
+         if (this.buffer.consume(InputBuffer.Action.BLOCK) && this.player.canAct()) {
+            this.player.parryTicks = 3;
+            if (var26) {
+               this.player.stamina = Math.max(0.0F, this.player.stamina - 5.0F);
+            }
+         }
+
+         if (var20) {
+            if (this.state.lmbHeldTicks < 40) {
+               this.state.lmbHeldTicks++;
+            }
+         } else if (this.state.lmbHeldTicks >= 20) {
+            this.heavyAttack(var6, var8, var10, var14, var16, var18, var24, var25, var26);
+            this.state.lmbHeldTicks = 0;
+         } else {
+            this.state.lmbHeldTicks = 0;
+         }
+
+         double[] var28 = new double[1];
+         Mob var29 = this.mobs.raycast(var6, var8, var10, var14, var16, var18, 3.4, var28);
+         boolean var5 = var20 && var23 || this.buffer.pending(InputBuffer.Action.ATTACK);
+         if (var5 && var23 && var24 >= 1000 && this.fireRangedWeapon(var24, var6, var8, var10, var14, var16, var18)) {
+            this.buffer.consume(InputBuffer.Action.ATTACK);
+            this.player.startSwing();
+            this.player.cancelMining();
+            this.state.breakCd = 10;
+         } else if (var5 && var29 != null) {
+            this.buffer.consume(InputBuffer.Action.ATTACK);
+            this.player.startSwing();
+            this.player.cancelMining();
+            if (this.state.breakCd == 0) {
+               boolean var59 = this.player.vy < -0.25 || this.player.sprinting();
+               boolean var56 = var29.staggered();
+               ItemRegistry.Weapon var41 = ItemRegistry.weapon(var24);
+               ItemStack var42 = this.state.inventory.held(this.state.slot);
+               float var40 = var42 != null ? WeaponMk.mkMult(var42.mk) : 1.0F;
+               float var44 = (
+                     var41 != null ? var41.damage : 2.0F + 0.25F * (float)this.player.level + (var24 >= 1000 ? (float)Tools.attackBonus(var24) * 0.5F : 0.0F)
+                  )
+                  * var40;
+               this.state.comboHits = this.state.comboTicks > 0 ? this.state.comboHits + 1 : 1;
+               this.state.comboTicks = 24;
+               boolean var2 = this.state.comboHits >= 3;
+               if (var2) {
+                  this.state.comboHits = 0;
+               }
+
+               String var46 = null;
+               float var47 = 1.0F;
+               double var34;
+               double var36;
+               KilnWarden var38;
+               float var39;
+               double var64;
+               if (var29 instanceof KilnWarden
+                  && (
+                        var39 = (var38 = (KilnWarden)var29)
+                           .weakpointMultiplier(
+                              this.renderer.designBridge, var36 = var6 + var14 * var28[0], var34 = var8 + var16 * var28[0], var64 = var10 + var18 * var28[0]
+                           )
+                     )
+                     > 1.0F) {
+                  var47 = var39;
+                  var46 = "WEAKPOINT STRUCK";
+               }
+
+               float var48 = Crit.critRate(var41, var25);
+               float var49 = Crit.critDmg(var41, var25);
+               if (var59) {
+                  var48 = Math.max(var48, 1.0F);
+               }
+
+               if (var56) {
+                  var48 = 1.0F;
+               }
+
+               if (var47 > 1.0F) {
+                  var48 += 0.35F;
+               }
+
+               Crit.Result var50 = Crit.roll(var48, var49, var59 ? 0.75F : 0.0F, this.state.rng);
+               var34 = (double)(var44 * var50.multiplier) * (var56 ? 3.0 : 1.0) * (var2 ? 1.2 : 1.0) * (double)var47;
+               float var62 = var41 != null ? var41.poiseDamage : (float)var34 * 1.2F;
+               if (var47 > 1.0F) {
+                  var62 *= var47;
+               }
+
+               this.state.damageNumbers.add(var29.x, var29.y + 1.1, var29.z, (float)var34, var50.crit());
+               var29.hurt(var34, this.player.x, this.player.z, (double)var62);
+               this.state.audio.play(this.world, var50.over() ? "overcrit" : (var50.crit() ? "crit" : "hit"), var29.x, var29.y + 1.0, var29.z, 1.0F);
+               Combat.Element var52 = this.resolveElement();
+               if (var52 != null && var26) {
+                  this.player.rig = Math.max(0.0F, this.player.rig - 0.5F);
+                  double var53 = Combat.applyElementalHit(this.world, this.mobs, var29, var52, var34 * 0.3, (double)var62 * 0.3, (long)GLFW.glfwGetTime() * 20L);
+                  if (var53 > 0.0) {
+                     this.state.damageNumbers.add(var29.x, var29.y + 1.4, var29.z, (float)var53, true);
+                  }
+               }
+
+               if (var46 != null) {
+                  this.state.toast(var46 + "  2.5x DAMAGE");
+               }
+
+               if (var26) {
+                  this.player.onMeleeSwing(var41 != null ? var41.staminaCost : 9.0F);
+                  if (var25.maxDurability > 0 && var25.damageItem(1)) {
+                     this.state.inventory.clearSlot(this.state.slot);
+                     this.state.toast(ItemRegistry.get().name(var24) + " BROKE");
+                  }
+               }
+
+               this.renderer
+                  .particles
+                  .burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, var50.crit() ? 16 : 8);
+               int var101 = this.state.breakCd = var50.crit() ? 5 : 8;
+               if (var56 || var29.staggered()) {
+                  byte var102 = 5;
+               } else if (var50.over()) {
+                  byte var10000 = 4;
+               } else {
+                  this.state.hitstopTicks = var50.crit() ? 3 : 2;
+               }
+
+               if (var56) {
+                  if (!var29.boss && !var29.dead) {
+                     var29.health = 0.0F;
+                     var29.dead = true;
+                     var29.alive = false;
+                  }
+
+                  this.state.toast("RIPOSTE!");
+               } else if (var50.over()) {
+                  this.state.toast("ARC-SURGE OVER-CRIT!");
+               } else if (var50.crit()) {
+                  this.state.toast("CRITICAL!");
+               }
+
+               if (var29.dead) {
+                  this.player.grantXp(var29.xpReward);
+                  this.quests.kills++;
+                  if (var29.kind == Mob.Kind.HUSK_KING) {
+                     this.quests.bossSlain++;
+                     this.state.bossRisen = false;
+                     this.state.victoryUntil = GLFW.glfwGetTime() + 6.0;
+                     if (this.entities != null) {
+                        this.entities.spawnItem(var29.x, var29.y + 1.4, var29.z, new ItemStack(ItemRegistry.get().resolve("strata_core"), 1));
+                     }
+
+                     this.state.toast("THE HUSK KING FALLS  +" + var29.xpReward + " XP");
+                  } else {
+                     this.renderer.particles.burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, 22);
+                     this.state.toast(var29.kind + " slain  +" + var29.xpReward + " XP");
+                  }
+               }
+            }
+         } else if (var20) {
+            int var4 = 0;
+            int var3 = 0;
+            int var31 = 0;
+            int var32 = 0;
+            boolean var33 = false;
+            if (this.hit != null) {
+               var4 = this.hit.x();
+               var3 = this.hit.y();
+               var31 = this.hit.z();
+               var32 = this.hit.id();
+               var33 = true;
+            }
+
+            if (var33) {
+               this.player.startSwing();
+               if (this.state.breakCd == 0 && this.player.advanceMining(var24, var4, var3, var31, var32, true)) {
+                  this.renderer.particles.burst(this.world, var4, var3, var31, var32, 26);
+                  this.journal.set(var4, var3, var31, 0);
+                  this.quests.mined++;
+                  this.state.breakCd = 5;
+                  this.state.audio.play(this.world, "break", (double)var4 + 0.5, (double)var3 + 0.5, (double)var31 + 0.5, 1.0F);
+                  if (var26) {
+                     if (this.entities != null) {
+                        this.entities.spawnItem((double)var4 + 0.5, (double)var3 + 0.4, (double)var31 + 0.5, new ItemStack(var32, 1));
+                     }
+
+                     if (var25.maxDurability > 0 && Tools.def(var24) != null && var25.damageItem(1)) {
+                        this.state.inventory.clearSlot(this.state.slot);
+                        this.state.toast(ItemRegistry.get().name(var24) + " BROKE");
+                     }
+                  }
+               }
+            } else {
+               this.player.cancelMining();
+            }
+         } else if (this.buffer.consume(InputBuffer.Action.ATTACK)) {
+            this.player.startSwing();
+         } else {
+            this.player.cancelMining();
+         }
+
+         if (var21) {
+            int var60 = 0;
+            int var57 = 0;
+            int var66 = 0;
+            boolean var68 = false;
+            EggRegistry.Egg var65;
+            if (var22 && this.hit != null && (var65 = EggRegistry.eggFor(this.state.inventory.heldId(this.state.slot))) != null) {
+               double var70 = (double)(this.hit.x() + this.hit.nx()) + 0.5;
+               double var73 = (double)(this.hit.y() + this.hit.ny());
+               double var84 = (double)(this.hit.z() + this.hit.nz()) + 0.5;
+               switch (var65.kind) {
+                  case MOB:
+                     Mob var92 = this.mobs.spawnMobById(var65.target, this.world, var70, var73, var84);
+                     if (var92 != null) {
+                        var92.pyaw = var92.yaw = (float)Math.atan2(this.player.x - var70, -(this.player.z - var84));
+                        this.state.toast(var92.kind + " EGG HATCHED");
+                     }
+                     break;
+                  case BOSS:
+                     Mob var91 = this.mobs.spawnBossById(var65.target, this.world, var70, var73, var84);
+                     if (var91 != null) {
+                        var91.pyaw = var91.yaw = (float)Math.atan2(this.player.x - var70, -(this.player.z - var84));
+                        this.state.bossRisen = true;
+                        this.state.toast(var65.target.toUpperCase() + " EGG HATCHED");
+                     }
+                     break;
+                  case STRUCTURE:
+                     TemplateManager var90 = TemplateManager.get();
+                     TemplateManager.Template var95 = var90.templateByKey(var65.target);
+                     if (var95 == null) {
+                        var95 = TemplateManager.fromLandmark(this.world, var65.target);
+                     }
+
+                     if (var95 != null) {
+                        var90.selected = var95;
+                        var90.ghostRot = 0;
+                        this.state.toast(var95.key.toUpperCase() + " BLUEPRINT ARMED - R ROTATES, RMB STAMPS, /UNDO");
+                     } else {
+                        this.state.toast("BLUEPRINT LOAD FAILED: " + var65.target);
+                     }
+               }
+
+               this.player.startSwing();
+               this.state.placeCd = 6;
+               return;
+            }
+
+            if (var22) {
+               TemplateManager var35 = TemplateManager.get();
+               if (var35.selected != null && this.player.isCreative() && this.hit != null) {
+                  String var72 = var35.stampAt(this.world, this.hit.x() + 1, this.hit.y() + 1, this.hit.z() + 1);
+                  this.state.toast(var72);
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+                  return;
+               }
+            }
+
+            int var69 = Integer.MIN_VALUE;
+            int var71 = 0;
+            int var55 = 0;
+            boolean var37 = false;
+            if (this.hit != null) {
+               var60 = this.hit.x() + this.hit.nx();
+               var57 = this.hit.y() + this.hit.ny();
+               var66 = this.hit.z() + this.hit.nz();
+               var68 = true;
+               var69 = this.hit.x();
+               var71 = this.hit.y();
+               var55 = this.hit.z();
+               var37 = true;
+            }
+
+            if (var37 && this.world.getBlock(var69, var71, var55) == 169 && var22) {
+               this.openLootPod(var69, var71, var55);
+               this.player.startSwing();
+               this.state.placeCd = 6;
+            } else if (var37 && var22 && this.world.getBlock(var69, var71, var55) == 150) {
+               this.repairMacroTurbine(var69, var71, var55);
+            } else if (var37 && var22 && this.heldIsChisel() && this.canChiselTarget(var69, var71, var55)) {
+               this.cyclePlacedShape(var69, var71, var55);
+            } else if (var37 && this.world.electrical.isGridBlock(this.world.getBlock(var69, var71, var55))) {
+               if (var22
+                  && (this.world.getBlock(var69, var71, var55) == 166 || this.world.getBlock(var69, var71, var55) == 119)
+                  && this.world.electrical.isCellEnergized(var69, var71, var55)) {
+                  RelayLogs.LogEntry var81 = RelayLogs.nextFor(this.state.ledger);
+                  if (var81 != null) {
+                     RelayLogs.play(var81, this.state.ledger);
+                     this.state.toast("RELAY CONSOLE: " + var81.logId() + " ARCHIVED");
+                  }
+
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+                  return;
+               }
+
+               if (var22 && this.world.getBlock(var69, var71, var55) == 168) {
+                  boolean var80 = this.world.electrical.breakerTripped;
+                  this.world.electrical.resetBreaker();
+                  this.state.audio.play(this.world, "breaker_reset", (double)var69 + 0.5, (double)var71 + 1.0, (double)var55 + 0.5, var80 ? 1.2F : 0.5F);
+                  this.state.toast(var80 ? "TRANSFORMER BREAKER RESET - GRID RE-SOLVING" : "TRANSFORMER NOMINAL - " + this.world.electrical.telemetry());
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+               } else if (var22 && this.world.getBlock(var69, var71, var55) == 200) {
+                  this.state.latheOpen = true;
+                  this.grab(false); // v5.6.1: show the cursor so the lathe panel is actually usable
+                  this.state.latheX = var69;
+                  this.state.latheY = var71;
+                  this.state.latheZ = var55;
+                  this.state.latheBefore = null;
+                  this.state.latheSurge = false;
+                  this.state.toast("ARC CALIBRATION LATHE - " + this.world.electrical.telemetry());
+                  this.state.audio.play(this.world, "ui", (double)var69 + 0.5, (double)var71 + 1.0, (double)var55 + 0.5, 0.7F);
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+               } else if (var22) {
+                  this.state.machineOpen = true;
+                  this.state.machineX = var69;
+                  this.state.machineY = var71;
+                  this.state.machineZ = var55;
+                  this.grab(false); // v5.6.1: show the cursor so the panel is actually usable
+                  this.state.audio.play(this.world, "ui", (double)var69 + 0.5, (double)var71 + 1.0, (double)var55 + 0.5, 0.7F);
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+               }
+            } else if (var21 && var68) {
+               if (var22) {
+                  this.state.placeCd = 0;
+               }
+
+               if (var22 && this.world.ghosts != null && this.world.ghosts.trySnap(var60, var57, var66, var24)) {
+                  this.player.startSwing();
+                  this.state.placeCd = 6;
+                  if (var26) {
+                     var25.count--;
+                     if (var25.count <= 0) {
+                        this.state.inventory.clearSlot(this.state.slot);
+                     }
+                  }
+               } else if (var24 > 0 && ItemRegistry.get().category(var24) == ItemRegistry.Category.CONSUMABLE) {
+                  ItemRegistry.Potion var79;
+                  if (var22 && (var79 = ItemRegistry.get().def(var24).potion) != null) {
+                     this.player.drinkPotion(var79.heal, var79.stamina, var79.potency, var79.durationTicks);
+                     this.state
+                        .toast(
+                           "DRANK "
+                              + ItemRegistry.get().name(var24)
+                              + "  +"
+                              + var79.heal
+                              + " HP  +"
+                              + var79.stamina
+                              + " STA  potency "
+                              + Math.round(var79.potency * 100.0F)
+                              + "%"
+                        );
+                     if (var26) {
+                        var25.count--;
+                        if (var25.count <= 0) {
+                           this.state.inventory.clearSlot(this.state.slot);
+                        }
+                     }
+
+                     this.player.startSwing();
+                  }
+               } else if (var22 && var24 > 0 && ArmorRegistry.pieceFor(var24) != null) {
+                  ArmorRegistry.Piece var78 = ArmorRegistry.pieceFor(var24);
+                  if (!this.state.equippedArmor.contains(var24)) {
+                     this.state.equippedArmor.add(var24);
+                     this.player.armorDefense = this.player.armorDefense + var78.defense;
+                     this.state
+                        .toast(
+                           "ARMOR EQUIPPED: "
+                              + ArmorRegistry.setTag(var78.set)
+                              + " "
+                              + var78.slot.toUpperCase()
+                              + " MK"
+                              + var78.mk
+                              + " (DEF "
+                              + this.player.armorDefense
+                              + ")"
+                        );
+                  } else {
+                     this.state.toast("Already wearing that piece (DEF " + this.player.armorDefense + ")");
+                  }
+
+                  this.player.startSwing();
+               } else if (var22 && var24 > 0 && ItemRegistry.capacitor(var24) != null) {
+                  this.player.capacitorId = var24;
+                  ItemRegistry.Capacitor var77 = ItemRegistry.capacitor(var24);
+                  this.state.toast("CAPACITOR ARMED: " + var77.element + " (30% of damage, 0.5 rig per hit)");
+                  this.player.startSwing();
+               } else if (var22 && var24 > 0 && ItemRegistry.relic(var24) != null) {
+                  String var76 = ItemRegistry.relic(var24);
+                  this.player.relicId = var24;
+                  this.player.keystoneEquipped = "resonance_keystone".equals(var76);
+                  GameState var103 = this.state;
+
+                  var103.toast(switch (var76) {
+                     case "wardens_lamp" -> "WARDEN'S LAMP - charged heavy releases a Lumen flash";
+                     case "dynamo_core_relic" -> "DYNAMO CORE - parries charge your next 3 hits with Arc";
+                     case "abyssal_lens" -> "ABYSSAL LENS - parries deflect projectiles";
+                     case "resonance_keystone" -> "RESONANCE KEYSTONE - light attacks alternate Lumen / Thermal";
+                     default -> "RELIC EQUIPPED: " + var76;
+                  });
+                  this.player.startSwing();
+               } else if (var24 <= 0 || ItemRegistry.get().category(var24) != ItemRegistry.Category.ARCHIVE) {
+                  boolean var75 = var60 != this.state.lastPx || var57 != this.state.lastPy || var66 != this.state.lastPz;
+                  if (this.state.placeCd == 0 && (var22 || var75)) {
+                     int var86 = this.world.getBlock(var60, var57, var66);
+                     int var89 = var24;
+                     int var94 = -1;
+                     if (var24 == 190 && this.hit != null && this.hit.ny() == 0) {
+                        var89 = 199;
+                        var94 = Math.abs(this.hit.nx()) > 0 ? 1 : 3;
+                     } else if (var24 == 199) {
+                        var94 = Math.floorMod((int)Math.round(Math.toDegrees((double)this.player.yaw)) / 90, 4);
+                     }
+
+                     if (var89 > 0) {
+                        boolean var96 = !Blocks.solid(var89) || !Aabb.block(var60, var57, var66).intersects(this.player.aabb());
+                        boolean var97 = this.placeSupportOk(var60, var57, var66, var89);
+                        if (Blocks.replaceable(var86) && var86 != var89 && var96 && var97) {
+                           this.journal.set(var60, var57, var66, var89);
+                           if (this.world != null && this.state.heldShapeForm != 0 && Blocks.solid(var89)) {
+                              int var98 = Tools.idOfKey("reshape_chisel");
+                              boolean var99 = Blocks.canShape(var89);
+                              boolean var45 = !var26 || var98 > 0 && this.state.inventory.hasItem(var98);
+                              if (var99 && var45) {
+                                 int var100 = ShapeStitcher.resolveCornerWord(
+                                    this.world, var60, var57, var66, this.state.heldShapeForm, this.state.heldShapeOrient, this.state.heldHeightSteps * 2
+                                 );
+                                 this.world.setShape(var60, var57, var66, var100);
+                                 if (this.state.heldHeightSteps > 0) {
+                                    this.world.setFrac(var60, var57, var66, this.state.heldHeightSteps * 2, false);
+                                 }
+
+                                 if (var26 && var98 > 0 && this.state.inventory.damageOne(var98, 1) >= 0) {
+                                    this.state.toast("RESHAPE CHISEL SPENT");
+                                 }
+                              } else {
+                                 this.state.formLockWarn = var99
+                                    ? "SHAPING NEEDS A RESHAPE CHISEL - PLACED PLAIN CUBE"
+                                    : "FORM LOCKED: CUBE ONLY FOR " + Blocks.name(var89).toUpperCase();
+                                 this.state.formLockWarnTicks = 160;
+                              }
+                           }
+
+                           if (this.world != null && var89 == 199 && var94 >= 0) {
+                              this.world.setShape(var60, var57, var66, var94 << 6);
+                           }
+
+                           if (this.world.ghosts != null) {
+                              this.world.ghosts.notePlayerPlaced(var60, var57, var66);
+                           }
+
+                           this.quests.placed++;
+                           this.postPlaceStrainPreview(var60, var57, var66);
+                           this.state.audio.play(this.world, "place", (double)var60 + 0.5, (double)var57 + 0.5, (double)var66 + 0.5, 0.9F);
+                           this.player.startSwing();
+                           this.state.placeCd = 6;
+                           this.state.lastPx = var60;
+                           this.state.lastPy = var57;
+                           this.state.lastPz = var66;
+                           if (var26) {
+                              var25.count--;
+                              if (var25.count <= 0) {
+                                 this.state.inventory.clearSlot(this.state.slot);
+                              }
+                           }
+                        }
+                     }
+                  }
+               } else if (var22) {
+                  boolean var74 = false;
+                  if (this.hit != null) {
+                     int var85 = this.hit.x() + this.hit.nx();
+                     int var88 = this.hit.y() + this.hit.ny();
+                     int var93 = this.hit.z() + this.hit.nz();
+                     int var43 = this.world.getBlock(var85, var88, var93);
+                     boolean var82 = !Aabb.block(var85, var88, var93).intersects(this.player.aabb());
+                     if (Blocks.replaceable(var43) && var43 != var24 && var82) {
+                        this.journal.set(var85, var88, var93, 147);
+                        if (this.world.ghosts != null) {
+                           this.world.ghosts.notePlayerPlaced(var85, var88, var93);
+                        }
+
+                        this.quests.placed++;
+                        this.player.startSwing();
+                        if (var26) {
+                           var25.count--;
+                           if (var25.count <= 0) {
+                              this.state.inventory.clearSlot(this.state.slot);
+                           }
+                        }
+
+                        this.state.toast("ARCHIVED TABLET SET INTO THE STRATA");
+                        var74 = true;
+                     }
+                  }
+
+                  if (!var74) {
+                     String var83 = this.state.lastTabletLore != null
+                        ? this.state.lastTabletLore
+                        : "...THE LATTICE WENT QUIET. THE STRATA KEPT HUMMING. REBUILD UPWARD.";
+                     this.state.toast("ARCHIVE TABLET: '" + var83 + "'");
+                  }
+               }
+            } else {
+               this.state.lastPx = Integer.MIN_VALUE;
+            }
+         } else {
+            this.state.lastPx = Integer.MIN_VALUE;
+         }
+
+         if (this.journal.tick % 10L == 0L) {
+            int var61 = (int)Math.floor(this.player.x);
+            int var58 = (int)Math.floor(this.player.z);
+            this.quests.explore(WorldGen.name(this.world.gen.biomeAt(var61, var58)), this.player.y);
+            this.quests.tick();
+            if (this.quests.bossStageActive()) {
+               if (!this.state.bossRisen) {
+                  this.state.bossRisen = true;
+                  Mob var63 = this.mobs.spawnBoss(this.world, this.player);
+                  this.state.toast("THE HUSK KING RISES. FELL HIM.");
+                  System.out.printf("[boss] Husk King spawned at %.1f,%.1f,%.1f%n", var63.x, var63.y, var63.z);
+               } else if (this.mobs.boss() == null) {
+                  this.state.bossRisen = false;
+               }
+            }
+         }
+      }
+   }
+
+   private void heavyAttack(double var1, double var3, double var5, double var7, double var9, double var11, int var13, ItemStack var14, boolean var15) {
+      if (this.state.breakCd <= 0) {
+         this.player.startSwing();
+         this.player.cancelMining();
+         double[] var18 = new double[1];
+         Mob var19 = this.mobs.raycast(var1, var3, var5, var7, var9, var11, 3.4, var18);
+         ItemRegistry.Weapon var20 = ItemRegistry.weapon(var13);
+         float var21 = var20 != null ? var20.damage : 2.0F + 0.25F * (float)this.player.level;
+         float var22 = 2.0F + 0.15F * (float)Math.min(4, this.state.lmbHeldTicks - 20);
+         double var23 = (double)(var21 * var22) * (!(this.player.vy < -0.25) && !this.player.sprinting() ? 1.0 : 1.35);
+         float var25 = (var20 != null ? var20.poiseDamage : (float)(var23 * 1.2)) * 3.0F;
+         Combat.Element var26 = this.resolveElement();
+         if (var19 != null) {
+            this.state.damageNumbers.add(var19.x, var19.y + 1.1, var19.z, (float)var23, true);
+            var19.hurt(var23, this.player.x, this.player.z, (double)var25);
+            if (var26 != null && var15) {
+               this.player.rig = Math.max(0.0F, this.player.rig - 0.5F);
+               double var16 = Combat.applyElementalHit(this.world, this.mobs, var19, var26, var23 * 0.3, (double)var25 * 0.3, 0L);
+               if (var16 > 0.0) {
+                  this.state.damageNumbers.add(var19.x, var19.y + 1.4, var19.z, (float)var16, true);
+               }
+            }
+
+            this.renderer.particles.burst(this.world, (int)Math.floor(var19.x), (int)Math.floor(var19.y + 1.0), (int)Math.floor(var19.z), var13, 24);
+            this.state.hitstopTicks = 3;
+            this.state.breakCd = 9;
+            this.state.audio.play(this.world, "slam", var19.x, var19.y + 1.0, var19.z, 1.3F);
+            this.state.audio.play(this.world, "swing_heavy", this.player.x, this.player.y + 1.4, this.player.z, 0.9F);
+            if (var15) {
+               this.player.onMeleeSwing(var20 != null ? var20.staminaCost * 2.0F : 25.0F);
+            }
+
+            this.state.toast("HEAVY STRIKE");
+         } else if (this.hit != null) {
+            int var27 = this.hit.x();
+            int var28 = this.hit.y();
+            int var29 = this.hit.z();
+            boolean var30 = var20 != null && "breaker_maul".equals(ItemRegistry.get().key(var13));
+            float var31 = this.world.structural.stressAt(var27, var28, var29);
+            if (var30 && var31 >= 0.75F) {
+               this.world.structural.enqueue(var27, var28, var29);
+               this.state.toast("THE STRUCTURE SHUDDERS UNDER THE MAUL");
+            }
+
+            this.renderer.particles.burst(this.world, var27, var28, var29, this.hit.id(), 14);
+            this.state.hitstopTicks = 2;
+            this.state.breakCd = 9;
+            if (var15) {
+               this.player.onMeleeSwing(var20 != null ? var20.staminaCost * 2.0F : 25.0F);
+            }
+         }
+
+         if (var15 && var14.maxDurability > 0 && var14.damageItem(2)) {
+            this.state.inventory.clearSlot(this.state.slot);
+            this.state.toast(ItemRegistry.get().name(var13) + " BROKE");
+         }
+
+         if ("wardens_lamp".equals(ItemRegistry.relic(this.player.relicId))) {
+            double var33 = var1;
+            double var34 = var5;
+
+            for (Mob var32 : this.mobs.mobsInRadius(var1, var3, var5, 4.0)) {
+               if (!var32.dead && var32.gloomTagged) {
+                  var32.armor = 0.0F;
+                  var32.armorStripped = true;
+                  var32.hurt(4.0, var33, var34, 0.0);
+               }
+            }
+
+            this.state.hitstopTicks = Math.max(this.state.hitstopTicks, 3);
+            this.state.toast("WARDEN'S LAMP FLASHES - THE GLOOM PEELS OFF");
+         }
+      }
+   }
+
+   private Combat.Element resolveElement() {
+      if (this.player.relicArcCharges > 0) {
+         this.player.relicArcCharges--;
+         return Combat.Element.ARC;
+      } else if (this.player.keystoneEquipped) {
+         this.player.keystoneAlt = !this.player.keystoneAlt;
+         return this.player.keystoneAlt ? Combat.Element.LUMEN : Combat.Element.THERMAL;
+      } else {
+         ItemRegistry.Capacitor var1;
+         return this.player.capacitorId > 0 && (var1 = ItemRegistry.capacitor(this.player.capacitorId)) != null ? var1.element : null;
+      }
+   }
+
+   private void repairMacroTurbine(int var1, int var2, int var3) {
+      for (int var4 = 0; var4 < this.world.macroTurbines.size(); var4++) {
+         int[] var5 = this.world.macroTurbines.get(var4);
+         if (var5[0] == var1 && var5[1] == var2 && var5[2] == var3) {
+            String var6 = "poi.turbine." + var4;
+            if (!this.state.ledger.getBool(var6)) {
+               this.state.ledger.setBool(var6, true);
+               int var7 = this.state.ledger.increment("poi.turbines_repaired");
+               this.state.toast("SLUICE TURBINE REPAIRED (" + var7 + "/3) - HYDRO GRID LIVE");
+               this.state.audio.play(this.world, "breaker_reset", (double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, 1.0F);
+            } else {
+               this.state.toast("TURBINE ALREADY REPAIRED");
+            }
+
+            this.player.startSwing();
+            this.state.placeCd = 6;
+            return;
+         }
+      }
+   }
+
+   private void openLootPod(int var1, int var2, int var3) {
+      String var4 = "poi.loot." + World.pack(var1, var2, var3);
+      if (this.state.ledger.getBool(var4)) {
+         this.state.toast("POD ALREADY SCAVENGED");
+      } else {
+         this.state.ledger.setBool(var4, true);
+         if (this.entities != null) {
+            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, ItemRegistry.get().resolve("strata_core"), 1);
+            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 1.2, (double)var3 + 0.5, ItemRegistry.get().resolve("copper_ore"), 4);
+            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 0.8, (double)var3 + 0.5, ItemRegistry.get().resolve("coal"), 6);
+         }
+
+         this.renderer.particles.burst(this.world, var1, var2, var3, 169, 24);
+         this.state.audio.play(this.world, "collapse", (double)var1 + 0.5, (double)var2 + 0.5, (double)var3 + 0.5, 0.7F);
+         this.state.toast("ORBITAL LOOT POD OPENED - SUPPLIES SECURED");
+      }
+   }
+
+   private void postPlaceStrainPreview(int var1, int var2, int var3) {
+      if (this.world.structural != null) {
+         this.world.structural.forceValidate(var1, var2, var3);
+         float var4 = 0.0F;
+
+         for (int var5 = -1; var5 <= 1; var5++) {
+            for (int var6 = -1; var6 <= 1; var6++) {
+               for (int var7 = -1; var7 <= 1; var7++) {
+                  var4 = Math.max(var4, this.world.structural.stressAt(var1 + var5, var2 + var6, var3 + var7));
+               }
+            }
+         }
+
+         if (var4 > 0.75F) {
+            this.state.toast("VISOR WARNING: HIGH STRUCTURAL STRAIN (" + String.format("%.0f", var4 * 100.0F) + "%) - EXPECT CREAKS");
+         }
+      }
+   }
+
+   private boolean placeSupportOk(int var1, int var2, int var3, int var4) {
+      if (var4 > 0 && !Blocks.solid(var4)) {
+         String var5 = BlockRegistry.get().def(var4).support();
+         int var6 = this.world.getBlock(var1, var2 - 1, var3);
+         switch (var5) {
+            case "ground":
+               return Blocks.solid(var6) && var6 != 10;
+            case "water":
+               return var6 == 9 || this.world.getBlock(var1, var2, var3) == 9;
+            case "waterSurface":
+               return var6 == 9 && this.world.getBlock(var1, var2 + 1, var3) == 0;
+            default:
+               return true;
+         }
+      } else {
+         return true;
+      }
+   }
+
+   public void screenshot() {
+      int[] var1 = new int[1];
+      int[] var2 = new int[1];
+      GLFW.glfwGetFramebufferSize(this.window, var1, var2);
+      int var3 = Math.max(1, var1[0]);
+      int var4 = Math.max(1, var2[0]);
+      ByteBuffer var5 = ByteBuffer.allocateDirect(var3 * var4 * 4).order(ByteOrder.nativeOrder());
+      GL11.glReadPixels(0, 0, var3, var4, 6408, 5121, var5);
+      BufferedImage var6 = new BufferedImage(var3, var4, 1);
+
+      for (int var7 = 0; var7 < var4; var7++) {
+         for (int var8 = 0; var8 < var3; var8++) {
+            int var9 = ((var4 - 1 - var7) * var3 + var8) * 4;
+            int var10 = var5.get(var9) & 255;
+            int var11 = var5.get(var9 + 1) & 255;
+            int var12 = var5.get(var9 + 2) & 255;
+            var6.setRGB(var8, var7, var10 << 16 | var11 << 8 | var12);
+         }
+      }
+
+      try {
+         File var14 = new File("screenshots");
+         if (!var14.exists()) {
+            var14.mkdirs();
+         }
+
+         File var15 = new File(var14, "strata_" + System.currentTimeMillis() + ".png");
+         ImageIO.write(var6, "png", var15);
+         if ("1".equals(System.getenv("BF_DUMP_SCENE"))) {
+            this.renderer.dumpScene(var15.getAbsolutePath().replace(".png", "_scene.png"));
+         }
+
+         this.state.toast("Screenshot: " + var15.getName());
+      } catch (Exception var13) {
+         this.state.toast("Screenshot failed: " + var13.getMessage());
+      }
+   }
+
+   public void setTeleportArg(String var1) {
+      this.tpArg = var1;
+   }
+
+   private boolean heldIsChisel() {
+      Tools.Def var1 = Tools.def(this.state.inventory.heldId(this.state.slot));
+      return var1 != null && var1.kind == Tools.Kind.CHISEL;
+   }
+
+   private boolean canChiselTarget(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      return var4 > 0 && Blocks.solid(var4) && Blocks.canShape(var4) && !this.world.electrical.isGridBlock(var4);
+   }
+
+   private void cyclePlacedShape(int var1, int var2, int var3) {
+      int var4 = this.world.shapeAt(var1, var2, var3);
+      int var5 = var4 & 63;
+      int var6 = var4 >> 6 & 63;
+      int var7 = (var5 + 1) % 13;
+      this.world.setShape(var1, var2, var3, var7 | var6 << 6);
+      String[] var8 = new String[]{
+         "FULL CUBE", "HALF SLAB", "QUARTER PLATE", "STAIR", "SLOPE 45", "SLOPE CORNER", "CHAMFER", "COLUMN", "GIRDER", "CORBEL ARCH", "CHANNEL", "TRIM EDGE"
+      };
+      this.state.toast("RESHAPED -> " + (var7 == 0 ? "FULL CUBE" : var8[var7 - 1]));
+      boolean var9 = this.player.isSurvival();
+      int var10 = Tools.idOfKey("reshape_chisel");
+      if (var9 && var10 > 0 && this.state.inventory.damageOne(var10, 1) >= 0) {
+         this.state.toast("RESHAPE CHISEL SPENT");
+      }
+
+      this.state.audio.play(this.world, "place", (double)var1 + 0.5, (double)var2 + 0.5, (double)var3 + 0.5, 0.7F);
+      this.player.startSwing();
+      this.state.placeCd = 6;
+   }
+
+   private Enhancement.LatheTier latheTier() {
+      return Enhancement.tierFor(this.world.electrical.gridSupply());
+   }
+
+   private ItemStack latheTarget() {
+      int var1 = this.state.inventory.heldId(this.state.slot);
+      if (var1 < 1000) {
+         return null;
+      } else {
+         ItemStack var2 = this.state.inventory.held(this.state.slot);
+         return var2 != null && !var2.isEmpty() ? var2 : null;
+      }
+   }
+
+   private void machinePanelAction(boolean var1) {
+      int var2 = this.state.machineX;
+      int var3 = this.state.machineY;
+      int var4 = this.state.machineZ;
+      if (!this.world.electrical.isGridBlock(this.world.getBlock(var2, var3, var4))) {
+         this.state.machineOpen = false;
+      } else {
+         if (var1) {
+            int var5 = this.state.inventory.heldId(this.state.slot);
+            ItemStack var6 = this.state.inventory.held(this.state.slot);
+            if (var5 > 0 && var6 != null && !var6.isEmpty() && this.world.electrical.tryInsert(var2, var3, var4, var5, var6.count)) {
+               if (this.player.isSurvival()) {
+                  var6.count = 0;
+                  this.state.inventory.clearSlot(this.state.slot);
+               }
+
+               this.state.toast("LOADED " + ItemRegistry.get().name(var5) + " -> " + this.world.electrical.status(var2, var3, var4));
+            } else {
+               this.state.toast("NOTHING TO LOAD - hold a recipe input  |  " + this.world.electrical.status(var2, var3, var4));
+            }
+         } else {
+            ItemStack var7 = this.world.electrical.tryExtract(var2, var3, var4);
+            if (var7 != null) {
+               this.state.inventory.add(var7.itemId, var7.count);
+               this.state.toast("EXTRACTED " + ItemRegistry.get().name(var7.itemId) + " x" + var7.count);
+            } else {
+               this.state.toast("OUTPUT EMPTY  |  " + this.world.electrical.status(var2, var3, var4));
+            }
+         }
+
+         this.state.audio.play(this.world, "inventory", (double)var2 + 0.5, (double)var3 + 1.0, (double)var4 + 0.5, 0.7F);
+      }
+   }
+
+   private boolean fireRangedWeapon(int var1, double var2, double var4, double var6, double var8, double var10, double var12) {
+      WeaponMk.Def var14 = WeaponMk.forItem(var1);
+      if (var14 == null || var14.projectile == null || var14.projectile.isEmpty()) {
+         return false;
+      } else if (ProjectileSpec.get(var14.projectile) == null) {
+         return false;
+      } else {
+         this.entities.spawnBallistic(var14.projectile, this.player, var2, var4, var6, var8, var10, var12);
+         this.state.audio.play(this.world, "swing", this.player.x, this.player.y + 1.4, this.player.z, 1.1F);
+         return true;
+      }
+   }
+
+   private void handleLatheKey(int var1, int var2) {
+      if (!Keybinds.is(Keybinds.InputAction.PAUSE, var1) && var1 != 256 && var1 != 88) {
+         ItemStack var3 = this.latheTarget();
+         Enhancement.LatheTier var4 = this.latheTier();
+         boolean var5 = this.player.isSurvival();
+         if (var1 == 69) {
+            if (var3 == null) {
+               this.state.toast("HOLD A WEAPON/TOOL TO CALIBRATE");
+               return;
+            }
+
+            String var6 = Enhancement.catalystFor(var3.enhLevel);
+            int var7 = ItemRegistry.get().resolve(var6);
+            boolean var8 = !var5 || this.state.inventory.hasItem(var7);
+            Enhancement.OpResult var9 = Enhancement.enhance(var3, var4, var8, this.state.rng);
+            if (var9.ok) {
+               if (var5) {
+                  this.state.inventory.consume(var7, 1);
+               }
+
+               this.state
+                  .audio
+                  .play(this.world, "enhance", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 1.0F);
+               this.state.toast("CALIBRATED +" + var9.level + (var3.enhLevel % 4 == 0 ? "  SUBSTAT SLOT UNLOCKED" : ""));
+            } else {
+               this.state
+                  .audio
+                  .play(this.world, "lathe_lock", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 0.8F);
+               this.state.toast(var9.reason);
+            }
+         } else if (var1 == 82) {
+            if (var3 == null) {
+               this.state.toast("HOLD A WEAPON/TOOL TO CALIBRATE");
+               return;
+            }
+
+            if (this.state.latheBefore != null) {
+               this.state.toast("COMMIT (K) OR REVERT (V) THIS ROLL FIRST");
+               return;
+            }
+
+            if (Enhancement.slotsAt(var3.enhLevel) == 0) {
+               this.state.toast("SUBSTATS UNLOCK AT +4");
+               return;
+            }
+
+            float var10 = 0.7F;
+            if (this.state.latheSurge) {
+               boolean var13 = this.world.electrical.requestSurge(600.0F);
+               if (!var13) {
+                  this.state
+                     .audio
+                     .play(this.world, "breaker_trip", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 1.3F);
+                  this.state.toast("BREAKER TRIPPED - SURGE DEMAND EXCEEDS GRID SUPPLY");
+                  this.state.latheSurge = false;
+                  return;
+               }
+
+               var10 = 0.85F;
+            }
+
+            this.state.latheBefore = Enhancement.reforge(var3, var4, null, var10, this.state.rng);
+            this.state
+               .audio
+               .play(this.world, "reforge", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 1.0F);
+            this.state.toast("REFORGE ROLLED - KEEP (K) OR REVERT (V)  |  CALIBRATION CHARGE " + var3.pity + "/10");
+         } else if (var1 == 75) {
+            if (this.state.latheBefore == null) {
+               this.state.toast("NO PENDING ROLL TO KEEP");
+               return;
+            }
+
+            this.state.latheBefore = null;
+            this.state.toast("KEPT NEW CALIBRATION");
+         } else if (var1 == 86) {
+            if (this.state.latheBefore == null) {
+               this.state.toast("NO PENDING ROLL TO REVERT");
+               return;
+            }
+
+            Enhancement.revert(this.latheTarget(), this.state.latheBefore);
+            this.state.latheBefore = null;
+            this.state.toast("REVERTED TO PRIOR CALIBRATION");
+         } else if (var1 == 80) {
+            if (var3 == null) {
+               this.state.toast("HOLD A WEAPON/TOOL TO CALIBRATE");
+               return;
+            }
+
+            int var11 = Enhancement.pinCap(var4);
+            if (var11 == 0) {
+               this.state.toast("MAGNETIC PINS NEED A 450 W GRID");
+               return;
+            }
+
+            int var14 = Math.min(Enhancement.slotsAt(var3.enhLevel), 4);
+            if (var14 == 0) {
+               this.state.toast("SUBSTATS UNLOCK AT +4");
+               return;
+            }
+
+            int var16 = -1;
+
+            for (int var17 = 0; var17 < Math.min(var14, var11); var17++) {
+               if (!Enhancement.pinned(var3, var17)) {
+                  var3.pins |= 1 << var17;
+                  var16 = var17;
+                  break;
+               }
+            }
+
+            if (var16 < 0) {
+               var3.pins = 0;
+               this.state.toast("MAGNETIC PINS CLEARED");
+            } else {
+               this.state.toast("PIN LOCKED SUBSTAT SLOT " + (var16 + 1) + " (" + (var11 - Integer.bitCount(var3.pins)) + " LEFT)");
+            }
+         } else if (var1 == 79) {
+            this.state.latheSurge = !this.state.latheSurge;
+            this.state.toast(this.state.latheSurge ? "OVERCLOCK SURGE ARMED (2.5x WATTAGE, MIN ROLL 85%)" : "OVERCLOCK SURGE OFF");
+         } else if (var1 == 71) {
+            if (var3 == null) {
+               this.state.toast("HOLD A WEAPON/TOOL TO REFORGE");
+               return;
+            }
+
+            WeaponMk.Def var12 = WeaponMk.forItem(var3.itemId);
+            if (var12 == null) {
+               this.state.toast("THIS ITEM HAS NO MK LADDER");
+               return;
+            }
+
+            if (var3.mk >= 3) {
+               this.state.toast("MK IV - THE LATHE REFORGE SPLIT IS THE CEILING");
+               return;
+            }
+
+            Enhancement.LatheTier var15 = var3.mk == 0 ? Enhancement.LatheTier.LOW : (var3.mk == 1 ? Enhancement.LatheTier.MEDIUM : Enhancement.LatheTier.HIGH);
+            if (var4.ordinal() < var15.ordinal()) {
+               this.state
+                  .toast(
+                     "MK "
+                        + (var3.mk + 2)
+                        + " NEEDS "
+                        + (var15 == Enhancement.LatheTier.LOW ? "150" : (var15 == Enhancement.LatheTier.MEDIUM ? "450" : "1200"))
+                        + " W AT THE LATHE"
+                  );
+               this.state
+                  .audio
+                  .play(this.world, "lathe_lock", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 0.8F);
+               return;
+            }
+
+            var3.mk++;
+            this.state
+               .audio
+               .play(this.world, "enhance", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 1.1F);
+            this.state
+               .toast(
+                  "REFORGED -> "
+                     + WeaponMk.MK_LABELS[var3.mk]
+                     + (WeaponMk.nextUnlock(var12, var3.mk) != null ? "  UNLOCK: " + WeaponMk.nextUnlock(var12, var3.mk) : "")
+               );
+         } else if (var1 == 66) {
+            this.world.electrical.resetBreaker();
+            this.state
+               .audio
+               .play(this.world, "breaker_reset", (double)this.state.latheX + 0.5, (double)(this.state.latheY + 1), (double)this.state.latheZ + 0.5, 1.0F);
+            this.state.toast(this.world.electrical.telemetry());
+         }
+      } else {
+         this.closeLathe();
+      }
+   }
+
+   private void closeLathe() {
+      this.state.latheBefore = null;
+      this.state.latheOpen = false;
+      this.state.latheSurge = false;
+      this.state.toast("LATHE CLOSED");
+   }
+
+   public interface Host {
+      void regenerate(long var1);
+
+      void quit();
+   }
 }

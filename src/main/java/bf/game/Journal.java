@@ -1,61 +1,84 @@
 package bf.game;
 
 import bf.world.World;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 
-/**
- * Chronoshard rewind journal. Records every player-caused edit per tick and can
- * roll the world back tick-by-tick. Held Z rewinds, release restores.
- */
 public final class Journal {
-    private static final class Rec {
-        final long tick;
-        final java.util.ArrayList<int[]> changes = new java.util.ArrayList<>(); // {x,y,z,prev}
-        Rec(long t) { tick = t; }
-    }
+   private final World world;
+   private final ArrayDeque<Rec> recs = new ArrayDeque<>();
+   private static final int MAX_TICKS = 12000;
+   public long tick;
 
-    private final World world;
-    private final java.util.ArrayDeque<Rec> recs = new java.util.ArrayDeque<>();
-    private static final int MAX_TICKS = 12000;
+   public Journal(World var1) {
+      this.world = var1;
+   }
 
-    public long tick;
+   public void advance() {
+      this.tick++;
 
-    public Journal(World world) { this.world = world; }
+      while (!this.recs.isEmpty() && this.tick - this.recs.peekFirst().tick > 12000L) {
+         this.recs.pollFirst();
+      }
+   }
 
-    public void advance() {
-        tick++;
-        while (!recs.isEmpty() && tick - recs.peekFirst().tick > MAX_TICKS) recs.pollFirst();
-    }
+   public void set(int var1, int var2, int var3, int var4) {
+      int var5 = this.world.getBlock(var1, var2, var3);
+      if (var5 != -1 && var5 != var4) {
+         this.world.setBlock(var1, var2, var3, var4, true);
+         Rec var6 = this.recs.peekLast();
+         if (var6 == null || var6.tick != this.tick) {
+            var6 = new Rec(this.tick);
+            this.recs.addLast(var6);
+         }
 
-    /** Player-caused edit: record previous state and apply. */
-    public void set(int x, int y, int z, int id) {
-        int prev = world.getBlock(x, y, z);
-        if (prev == -1 || prev == id) return;
-        world.setBlock(x, y, z, id, true);
-        Rec last = recs.peekLast();
-        if (last == null || last.tick != tick) { last = new Rec(tick); recs.addLast(last); }
-        last.changes.add(new int[]{x, y, z, prev});
-    }
+         var6.changes.add(new int[]{var1, var2, var3, var5});
+      }
+   }
 
-    public long oldestTick() { return recs.isEmpty() ? tick : recs.peekFirst().tick; }
+   public long oldestTick() {
+      return this.recs.isEmpty() ? this.tick : this.recs.peekFirst().tick;
+   }
 
-    /** Rolls back to the given tick. Returns number of restored blocks. */
-    public int rewindTo(long target) {
-        int n = 0;
-        while (!recs.isEmpty() && recs.peekLast().tick >= target && tick >= target) {
-            Rec r = recs.pollLast();
-            for (int i = r.changes.size() - 1; i >= 0; i--) {
-                int[] c = r.changes.get(i);
-                world.setBlock(c[0], c[1], c[2], c[3], true);
-                n++;
-            }
-            tick = r.tick - 1;
-            if (tick < target) break;
-        }
-        if (tick < target) tick = target;
-        return n;
-    }
+   public int rewindTo(long var1) {
+      int var3 = 0;
 
-    public void clear() { recs.clear(); }
+      while (!this.recs.isEmpty() && this.recs.peekLast().tick >= var1 && this.tick >= var1) {
+         Rec var4 = this.recs.pollLast();
 
-    public int recordedTicks() { return recs.size(); }
+         for (int var5 = var4.changes.size() - 1; var5 >= 0; var5--) {
+            int[] var6 = var4.changes.get(var5);
+            this.world.setBlock(var6[0], var6[1], var6[2], var6[3], true);
+            var3++;
+         }
+
+         this.tick = var4.tick - 1L;
+         if (this.tick < var1) {
+            break;
+         }
+      }
+
+      if (this.tick < var1) {
+         this.tick = var1;
+      }
+
+      return var3;
+   }
+
+   public void clear() {
+      this.recs.clear();
+   }
+
+   public int recordedTicks() {
+      return this.recs.size();
+   }
+
+   private static final class Rec {
+      final long tick;
+      final ArrayList<int[]> changes = new ArrayList<>();
+
+      Rec(long var1) {
+         this.tick = var1;
+      }
+   }
 }

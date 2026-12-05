@@ -3,552 +3,613 @@ package bf.world;
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
 
-/**
- * Block-mode mesher. Three buffers per chunk: opaque, cutout, translucent.
- *
- * Water gap fixes:
- *  - no faces between two liquid cells (the old checkerboard z-fight source)
- *  - side faces take their top edge from averaged corner heights, so adjacent
- *    cells of different levels remain watertight
- *  - top faces use 4-corner height averaging for a smooth flowing surface
- *  - translucent cubes (glass/ice) suppress adjacent liquid faces (no coplanar pairs)
- */
 public final class Mesher {
+   public static final int[][] FACE_N = new int[][]{{0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+   public static final float[][] FACE_V = new float[][]{
+      {0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F},
+      {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F},
+      {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F},
+      {0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F},
+      {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 0.0F},
+      {1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F, 1.0F}
+   };
+   public static final float[][] FACE_UV = new float[][]{
+      {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F},
+      {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+      {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+      {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+      {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F},
+      {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F}
+   };
 
-    public static final class Buf {
-        public float[] v = new float[4096];
-        public int vn = 0;
-        public int[] i = new int[2048];
-        public int in = 0;
+   private static int layerOf(BlockRegistry.Def var0, int var1) {
+      if (var1 == 0) {
+         return var0.layerTop >= 0 ? var0.layerTop : var0.layerSide;
+      } else if (var1 == 1) {
+         return var0.layerBottom >= 0 ? var0.layerBottom : var0.layerSide;
+      } else {
+         return var0.layerSide >= 0 ? var0.layerSide : var0.layerTop;
+      }
+   }
 
-        void ensureV(int n) {
-            if (vn + n > v.length) {
-                float[] nv = new float[Math.max(v.length * 2, vn + n)];
-                System.arraycopy(v, 0, nv, 0, vn);
-                v = nv;
+   public static Buf[] buildBlock(BlockView var0, Chunk var1) {
+      Buf var2 = new Buf(13);
+      Buf var3 = new Buf(13);
+      Buf var4 = new Buf(13);
+      Buf var5 = new Buf(9);
+      int var6 = var1.cx * 16;
+      int var7 = var1.cz * 16;
+
+      for (int var8 = 0; var8 < 256; var8++) {
+         for (int var9 = 0; var9 < 16; var9++) {
+            for (int var10 = 0; var10 < 16; var10++) {
+               int var11 = var1.getBlock(var10, var8, var9);
+               if (var11 != 0) {
+                  int var12 = var6 + var10;
+                  int var14 = var7 + var9;
+                  BlockRegistry.Def var15 = BlockRegistry.get().def(var11);
+                  if (var15.liquid) {
+                     liquidCells(var0, var5, var12, var8, var14, var11);
+                  } else if (var15.renderType == 1) {
+                     cross(var0, var3, var12, var8, var14, var15);
+                  } else if (var15.renderType == 2) {
+                     flatQuad(var0, var3, var12, var8, var14, var15);
+                  } else if (var15.renderType != 3) {
+                     int var16 = var0.shapeAt(var12, var8, var14);
+                     if (var16 != 0 && var15.solid) {
+                        ShapeMesher.emitShape(var0, var2, var12, var8, var14, var15, var16);
+                     } else if (var15.translucent && !var15.cutout) {
+                        cube(var0, var4, var12, var8, var14, var15);
+                     } else if (var15.cutout && var15.renderType == 0) {
+                        cube(var0, var3, var12, var8, var14, var15);
+                     } else {
+                        cube(var0, var2, var12, var8, var14, var15);
+                     }
+                  }
+               }
             }
-        }
-        void ensureI(int n) {
-            if (in + n > i.length) {
-                int[] ni = new int[Math.max(i.length * 2, in + n)];
-                System.arraycopy(i, 0, ni, 0, in);
-                i = ni;
+         }
+      }
+
+      return new Buf[]{var2, var3, var4, var5};
+   }
+
+   private static void cube(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+      int var6 = var5.solid && var5.renderType == 0 && Blocks.isNatural(var5.id) ? var0.fracStepsAt(var2, var3, var4) : 8;
+      float var7 = (float)var6 / 8.0F;
+
+      for (int var8 = 0; var8 < 6; var8++) {
+         int[] var9 = FACE_N[var8];
+         if (var9[1] > 0) {
+            if (var6 != 8 || !coveredByNeighbor(var0, var2, var3 + 1, var4, var5)) {
+               emitCubeFace(var0, var1, var2, var3, var4, var5, 0, (float)var3 + var7, (float)var3 + var7);
             }
-        }
-        public void quad(int a, int b, int c, int d) {
-            ensureI(6);
-            i[in++] = a; i[in++] = b; i[in++] = c;
-            i[in++] = a; i[in++] = c; i[in++] = d;
-        }
-        public int vert(float... f) {
-            int idx = vn / vertFloats;
-            ensureV(f.length);
-            for (float x : f) v[vn++] = x;
-            return idx;
-        }
-        public final int vertFloats;
-        public int base;
-
-        public Buf(int vertFloats) { this.vertFloats = vertFloats; }
-        public void clear() { vn = 0; in = 0; }
-    }
-
-    // face tables: +Y, -Y, -Z, +Z, -X, +X
-    public static final int[][] FACE_N = {
-            {0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
-    public static final float[][] FACE_V = {
-            {0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0},
-            {0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1},
-            {1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0},
-            {0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1},
-            {0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0},
-            {1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1}};
-    public static final float[][] FACE_UV = {
-            {0, 0, 0, 1, 1, 1, 1, 0},
-            {0, 0, 1, 0, 1, 1, 0, 1},
-            {0, 0, 1, 0, 1, 1, 0, 1},
-            {0, 0, 1, 0, 1, 1, 0, 1},
-            {0, 0, 1, 0, 1, 1, 0, 1},
-            {0, 0, 1, 0, 1, 1, 0, 1}};
-
-    /** layer for face: 0=top(+Y),1=bottom(-Y),2..5=side */
-    private static int layerOf(BlockRegistry.Def def, int face) {
-        if (face == 0) return def.layerTop >= 0 ? def.layerTop : def.layerSide;
-        if (face == 1) return def.layerBottom >= 0 ? def.layerBottom : def.layerSide;
-        return def.layerSide >= 0 ? def.layerSide : def.layerTop;
-    }
-
-    // ------------------------------------------------------------------ block mode
-
-    public static Buf[] buildBlock(BlockView w, Chunk c) {
-        // vertex layouts come from ONE place (bf.gfx.VertexFormat): 13-float
-        // terrain (pos3 uv2 layer1 normal3 sky1 blk1 ao1 emis1) and 7-float liquid
-        Buf opaque = new Buf(bf.gfx.VertexFormat.CHUNK_FLOATS),
-            cutout = new Buf(bf.gfx.VertexFormat.CHUNK_FLOATS),
-            trans = new Buf(bf.gfx.VertexFormat.CHUNK_FLOATS),
-            liquid = new Buf(bf.gfx.VertexFormat.LIQUID_FLOATS);
-        int bx = c.cx * 16, bz = c.cz * 16;
-
-        for (int ly = 0; ly < Chunk.SY; ly++) {
-            for (int lz = 0; lz < 16; lz++) {
-                for (int lx = 0; lx < 16; lx++) {
-                    int id = c.getBlock(lx, ly, lz);
-                    if (id == 0) continue;
-                    int wx = bx + lx, wy = ly, wz = bz + lz;
-                    BlockRegistry.Def def = BlockRegistry.get().def(id);
-
-                    if (def.liquid) { liquidCells(w, liquid, wx, wy, wz, id); continue; }
-                    if (def.renderType == 1) { cross(w, cutout, wx, wy, wz, def); continue; }
-                    if (def.renderType == 2) { flatQuad(w, cutout, wx, wy, wz, def); continue; }
-                    // renderType 3 (machines): no chunk geometry at all - the
-                    // DesignBridge boxmodel renders through the dynamic mesh
-                    // path; the CELL itself stays solid+opaque so neighbor face
-                    // culling and physics stay exact (never any air gap).
-                    if (def.renderType == 3) continue;
-
-                    // Phase 9: non-cube shapes mesh their TRUE geometry
-                    int shape = w.shapeAt(wx, wy, wz);
-                    if (shape != 0 && def.solid) {
-                        ShapeMesher.emitShape(w, opaque, wx, wy, wz, def, shape);
-                        continue;
-                    }
-
-                    // (Wave 2) fractional natural columns fall through to
-                    // cube() with their height: the unified watertight path
-                    // emits top faces at y+h, side faces with skirts and
-                    // world-Y V coordinates
-                    if (def.translucent && !def.cutout) {
-                        cube(w, trans, wx, wy, wz, def);
-                    } else if (def.cutout && def.renderType == 0) {
-                        // cutout full cubes (leaves): routed to the CUTOUT buffer
-                        // (drawn with culling off + alpha discard) instead of the
-                        // opaque buffer - holes in the tile no longer read as
-                        // see-through air inside an "opaque" block
-                        cube(w, cutout, wx, wy, wz, def);
-                    } else {
-                        cube(w, opaque, wx, wy, wz, def);
-                    }
-                }
+         } else if (var9[1] < 0) {
+            if (var0.fracStepsAt(var2, var3 - 1, var4) != 8 || !coveredByNeighbor(var0, var2, var3 - 1, var4, var5)) {
+               emitCubeFace(var0, var1, var2, var3, var4, var5, 1, (float)var3, (float)var3);
             }
-        }
-        return new Buf[]{opaque, cutout, trans, liquid};
-    }
+         } else {
+            int var10 = sideCover(var0, var2 + var9[0], var3, var4 + var9[2], var5);
+            if (var10 < var6) {
+               emitCubeFace(var0, var1, var2, var3, var4, var5, var8, (float)var3 + (float)var10 / 8.0F, (float)var3 + var7);
+            }
+         }
+      }
+   }
 
-    /** Wave 2 watertight fractional cube emission. One code path for full
-     *  and fractional cells:
-     *  - the top (+Y) face sits at y + steps/8 (fractional tops are NEVER
-     *    culled - the air gap above cannot be covered);
-     *  - the bottom (-Y) face at y is culled only by a neighbor below whose
-     *    top actually reaches the plane (full cells only);
-     *  - side faces span [y + cover/8, y + steps/8] where cover is the
-     *    neighbor's own height in 1/8 steps - a taller cell emits its exposed
-     *    step over a shorter neighbor (the watertight skirt, zero cracks at
-     *    cliffs, chunk borders and prefab edges);
-     *  - side-face V coordinates are world-Y anchored (cell-relative =
-     *    world-Y mod 1 for integer cells) so brick/soil courses align
-     *    seamlessly across 3/8, 5/8 and 8/8 neighbors without stretching
-     *    texels or distorting POM. */
-    private static void cube(BlockView w, Buf b, int x, int y, int z, BlockRegistry.Def def) {
-        // fractional heights apply to Class N natural cells only; every other
-        // cell is a full cube regardless of stale sidecar data
-        int steps = def.solid && def.renderType == 0 && Blocks.isNatural(def.id)
-                ? w.fracStepsAt(x, y, z) : 8;
-        float h = steps / 8.0f;
-        for (int f = 0; f < 6; f++) {
-            int[] n = FACE_N[f];
-            if (n[1] > 0) {
-                // top face at y + h
-                if (steps == 8 && coveredByNeighbor(w, x, y + 1, z, def)) continue;
-                emitCubeFace(w, b, x, y, z, def, 0, y + h, y + h);
-            } else if (n[1] < 0) {
-                // bottom face at y: a fractional neighbor below never
-                // reaches the plane, so it can never cull this face
-                if (w.fracStepsAt(x, y - 1, z) == 8 && coveredByNeighbor(w, x, y - 1, z, def)) continue;
-                emitCubeFace(w, b, x, y, z, def, 1, y, y);
+   private static boolean coveredByNeighbor(BlockView var0, int var1, int var2, int var3, BlockRegistry.Def var4) {
+      int var5 = var0.getBlock(var1, var2, var3);
+      if (var5 == -1) {
+         return true;
+      } else {
+         boolean var6 = var4.cutout && var4.renderType == 0;
+         return Blocks.occluder(var5) && var0.shapeAt(var1, var2, var3) == 0 ? true : var5 == var4.id && !var6 && var0.shapeAt(var1, var2, var3) == 0;
+      }
+   }
+
+   private static int sideCover(BlockView var0, int var1, int var2, int var3, BlockRegistry.Def var4) {
+      int var5 = var0.getBlock(var1, var2, var3);
+      if (var5 == -1) {
+         return 8;
+      } else if (var0.shapeAt(var1, var2, var3) != 0) {
+         return 0;
+      } else {
+         boolean var6 = var4.cutout && var4.renderType == 0;
+         return !Blocks.occluder(var5) && (var5 != var4.id || var6) ? 0 : var0.fracStepsAt(var1, var2, var3);
+      }
+   }
+
+   private static void emitCubeFace(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6, float var7, float var8) {
+      int[] var9 = FACE_N[var6];
+      int var10 = layerOf(var5, var6);
+      int var11 = var2 + var9[0];
+      int var12 = var3 + var9[1];
+      int var13 = var4 + var9[2];
+      int var14 = var0.getSky(var11, var12, var13);
+      int var15 = var0.getBlk(var11, var12, var13);
+      float var16 = var5.emissive ? 1.0F : 0.0F;
+      int var17 = var1.vn / var1.vertFloats;
+      float[] var18 = FACE_V[var6];
+      float[] var19 = FACE_UV[var6];
+      boolean var20 = var9[1] == 0;
+      int[] var21 = new int[3];
+
+      for (int var22 = 0; var22 < 4; var22++) {
+         float var23 = var18[var22 * 3];
+         float var24 = var18[var22 * 3 + 1];
+         float var25 = var18[var22 * 3 + 2];
+         float var26 = var24 == 0.0F ? var7 : var8;
+         float var27 = vertexAO(var0, var2, var3, var4, var6, var22, var21);
+         float var28 = var5.cutout && var5.renderType == 0 ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
+         float var29 = var19[var22 * 2];
+         float var30 = var20 ? var26 - (float)var3 : var19[var22 * 2 + 1];
+         var1.vert(
+            (float)var2 + var23,
+            var26,
+            (float)var4 + var25,
+            var29,
+            var30,
+            (float)var10,
+            (float)var9[0],
+            (float)var9[1],
+            (float)var9[2],
+            (float)var14 / 15.0F,
+            (float)var15 / 15.0F,
+            var28,
+            var16
+         );
+      }
+
+      var1.quad(var17, var17 + 1, var17 + 2, var17 + 3);
+   }
+
+   private static float vertexAO(BlockView var0, int var1, int var2, int var3, int var4, int var5, int[] var6) {
+      int[] var7 = FACE_N[var4];
+      int var8 = var1 + var7[0];
+      int var9 = var2 + var7[1];
+      int var10 = var3 + var7[2];
+      byte var11;
+      byte var12;
+      byte var13;
+      byte var14;
+      byte var15;
+      byte var16;
+      if (var7[1] != 0) {
+         var11 = 1;
+         var12 = 0;
+         var13 = 0;
+         var14 = 0;
+         var15 = 0;
+         var16 = 1;
+      } else if (var7[0] != 0) {
+         var11 = 0;
+         var12 = 1;
+         var13 = 0;
+         var14 = 0;
+         var15 = 0;
+         var16 = 1;
+      } else {
+         var11 = 1;
+         var12 = 0;
+         var13 = 0;
+         var14 = 0;
+         var15 = 1;
+         var16 = 0;
+      }
+
+      float[] var17 = FACE_V[var4];
+      float var18 = var17[var5 * 3];
+      float var19 = var17[var5 * 3 + 1];
+      float var20 = var17[var5 * 3 + 2];
+      int var21 = dot(var18, var19, var20, var11, var12, var13) > 0.5F ? 1 : -1;
+      int var22 = dot(var18, var19, var20, var14, var15, var16) > 0.5F ? 1 : -1;
+      boolean var23 = ShapeMesher.fullOccluderAt(var0, var8 + var11 * var21, var9 + var12 * var21, var10 + var13 * var21);
+      boolean var24 = ShapeMesher.fullOccluderAt(var0, var8 + var14 * var22, var9 + var15 * var22, var10 + var16 * var22);
+      boolean var25 = ShapeMesher.fullOccluderAt(
+         var0, var8 + var11 * var21 + var14 * var22, var9 + var12 * var21 + var15 * var22, var10 + var13 * var21 + var16 * var22
+      );
+      var6[0] = var23 ? 1 : 0;
+      if (var23 && var24) {
+         return 0.45F;
+      } else {
+         int var26 = (var23 ? 1 : 0) + (var24 ? 1 : 0) + (var25 ? 1 : 0);
+         return 1.0F - 0.17F * (float)var26;
+      }
+   }
+
+   private static float dot(float var0, float var1, float var2, int var3, int var4, int var5) {
+      return var0 * (float)var3 + var1 * (float)var4 + var2 * (float)var5;
+   }
+
+   static void cross(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+      int var6 = var5.layerSide >= 0 ? var5.layerSide : var5.layerTop;
+      float var7 = (hash(var2, var4) - 0.5F) * 0.24F;
+      float var8 = (hash(var2 * 7 + 3, var4 * 5 + 1) - 0.5F) * 0.24F;
+      int var10 = var3 + 1;
+      int var12 = var0.getSky(var2, var10, var4);
+      int var13 = var0.getBlk(var2, var10, var4);
+      float var14 = var5.emissive ? 1.0F : 0.0F;
+      float var15 = var5.renderType == 1 ? 1.0F : 1.0F;
+      float var16 = groundDrop(var0, var2, var3, var4);
+      float var17 = 0.15F + var7;
+      float var18 = 0.85F + var7;
+      float var19 = 0.15F + var8;
+      float var20 = 0.85F + var8;
+      float[][] var21 = new float[][]{
+         {var17, 0.0F, var19, var18, 0.0F, var20, var18, var15, var20, var17, var15, var19},
+         {var17, 0.0F, var20, var18, 0.0F, var19, var18, var15, var19, var17, var15, var20}
+      };
+
+      for (float[] var25 : var21) {
+         int var26 = var1.vn / var1.vertFloats;
+         float[][] var27 = new float[][]{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+
+         for (int var28 = 0; var28 < 4; var28++) {
+            var1.vert(
+               (float)var2 + var25[var28 * 3],
+               (float)var3 + var25[var28 * 3 + 1] + var16,
+               (float)var4 + var25[var28 * 3 + 2],
+               var27[var28][0],
+               var27[var28][1],
+               (float)var6,
+               0.0F,
+               1.0F,
+               0.0F,
+               (float)var12 / 15.0F,
+               (float)var13 / 15.0F,
+               3.0F,
+               var14
+            );
+         }
+
+         var1.quad(var26, var26 + 1, var26 + 2, var26 + 3);
+      }
+   }
+
+   static float groundDrop(BlockView var0, int var1, int var2, int var3) {
+      if (var2 <= 0) {
+         return 0.0F;
+      } else {
+         int var4 = var0.getBlock(var1, var2 - 1, var3);
+         if (var4 > 0 && Blocks.solid(var4) && !Blocks.liquid(var4)) {
+            int var5 = var0.fracStepsAt(var1, var2 - 1, var3);
+            return var5 >= 8 ? 0.0F : -(1.0F - (float)var5 / 8.0F);
+         } else {
+            return 0.0F;
+         }
+      }
+   }
+
+   static void flatQuad(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+      int var6 = var5.layerTop >= 0 ? var5.layerTop : var5.layerSide;
+      int var7 = var0.getSky(var2, var3, var4);
+      int var8 = var0.getBlk(var2, var3, var4);
+      int var9 = var1.vn / var1.vertFloats;
+      float[][] var10 = new float[][]{{0.05F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.95F}, {0.05F, 0.08F, 0.95F}};
+      float var11 = groundDrop(var0, var2, var3, var4);
+      float[][] var12 = new float[][]{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+
+      for (int var13 = 0; var13 < 4; var13++) {
+         var1.vert(
+            (float)var2 + var10[var13][0],
+            (float)var3 + var10[var13][1] + var11,
+            (float)var4 + var10[var13][2],
+            var12[var13][0],
+            var12[var13][1],
+            (float)var6,
+            0.0F,
+            1.0F,
+            0.0F,
+            (float)var7 / 15.0F,
+            (float)var8 / 15.0F,
+            1.0F,
+            0.0F
+         );
+      }
+
+      var1.quad(var9, var9 + 1, var9 + 2, var9 + 3);
+   }
+
+   private static float hash(int var0, int var1) {
+      long var2 = (long)var0 * -7046029254386353131L ^ (long)var1 * -4417276706812531889L;
+      var2 ^= var2 >>> 33;
+      var2 *= -49064778989728563L;
+      var2 ^= var2 >>> 33;
+      return (float)(var2 >>> 40 & 16777215L) / 1.6777215E7F;
+   }
+
+   private static float heightOf(int var0) {
+      return var0 >= 8 ? 0.94F : 0.12F + 0.82F * (float)(var0 - 1) / 7.0F;
+   }
+
+   static void liquidCells(BlockView var0, Buf var1, int var2, int var3, int var4, int var5) {
+      int var6 = var0.getFlowAt(var2, var3, var4);
+      if (var6 <= 0) {
+         var6 = 8;
+      }
+
+      float var7 = (float)var6 / 8.0F;
+      float var8 = heightOf(var6);
+      float var9 = var5 == 75 ? 1.0F : 0.0F;
+      int var10 = var0.getSky(var2, var3 + 1, var4);
+      int var11 = var0.getBlk(var2, var3 + 1, var4);
+      if (var10 == 0 && var0.getBlock(var2, var3 + 1, var4) != 0) {
+         var10 = var0.getSky(var2, var3, var4);
+         var11 = var0.getBlk(var2, var3, var4);
+      }
+
+      float var12 = (float)var3;
+      int var13 = var0.getBlock(var2, var3 - 1, var4);
+      if (var13 > 0 && Blocks.solid(var13) && !Blocks.liquid(var13)) {
+         int var14 = var0.fracStepsAt(var2, var3 - 1, var4);
+         if (var14 < 8) {
+            var12 = (float)var3 - (1.0F - (float)var14 / 8.0F);
+         }
+      }
+
+      float var36 = neighborLevel(var0, var2 - 1, var3, var4, var5, var6) - neighborLevel(var0, var2 + 1, var3, var4, var5, var6);
+      float var37 = neighborLevel(var0, var2, var3, var4 - 1, var5, var6) - neighborLevel(var0, var2, var3, var4 + 1, var5, var6);
+      float var15 = (float)Math.sqrt((double)(var36 * var36 + var37 * var37));
+      if (var15 > 1.0F) {
+         var36 /= var15;
+         var37 /= var15;
+      }
+
+      int var16 = var0.getBlock(var2, var3 + 1, var4);
+      boolean var17 = var16 != var5 && !Blocks.occluder(var16);
+      boolean var18 = var16 == var5;
+      if (var17) {
+         float var19 = cornerH(var0, var2, var3, var4, 0, 0, var5, var8);
+         float var20 = cornerH(var0, var2, var3, var4, 1, 0, var5, var8);
+         float var21 = cornerH(var0, var2, var3, var4, 1, 1, var5, var8);
+         float var22 = cornerH(var0, var2, var3, var4, 0, 1, var5, var8);
+         int var23 = var1.vn / var1.vertFloats;
+         var1.vert((float)var2, (float)var3 + var19, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)var2, (float)var3 + var22, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)(var2 + 1), (float)var3 + var21, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)(var2 + 1), (float)var3 + var20, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
+         var1.quad(var23, var23 + 1, var23 + 2, var23 + 3);
+      }
+
+      int[][] var38 = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+      for (int[] var45 : var38) {
+         int var24 = var2 + var45[0];
+         int var25 = var4 + var45[1];
+         int var26 = var0.getBlock(var24, var3, var25);
+         if (var26 != -1 && (!Blocks.translucent(var26) || Blocks.cross(var26) || var26 == 0 || Blocks.liquid(var26))) {
+            float var27;
+            float var28;
+            if (var45[0] == 1) {
+               var27 = cornerH(var0, var2, var3, var4, 1, 0, var5, var8);
+               var28 = cornerH(var0, var2, var3, var4, 1, 1, var5, var8);
+            } else if (var45[0] == -1) {
+               var27 = cornerH(var0, var2, var3, var4, 0, 1, var5, var8);
+               var28 = cornerH(var0, var2, var3, var4, 0, 0, var5, var8);
+            } else if (var45[1] == 1) {
+               var27 = cornerH(var0, var2, var3, var4, 0, 1, var5, var8);
+               var28 = cornerH(var0, var2, var3, var4, 1, 1, var5, var8);
             } else {
-                // side face spanning [y + cover/8, y + steps/8]
-                int cover = sideCover(w, x + n[0], y, z + n[2], def);
-                if (cover >= steps) continue;
-                emitCubeFace(w, b, x, y, z, def, f, y + cover / 8.0f, y + h);
+               var27 = cornerH(var0, var2, var3, var4, 1, 0, var5, var8);
+               var28 = cornerH(var0, var2, var3, var4, 0, 0, var5, var8);
             }
-        }
-    }
 
-    /** Wave 2: does the cell at (nx, ny, nz) cover a flush ±Y boundary plane
-     *  of a FULL self cell? Unloaded space counts as covered (the legacy
-     *  "never mesh against unloaded" rule). */
-    private static boolean coveredByNeighbor(BlockView w, int nx, int ny, int nz, BlockRegistry.Def self) {
-        int nb = w.getBlock(nx, ny, nz);
-        if (nb == -1) return true;
-        boolean cutoutCube = self.cutout && self.renderType == 0;
-        if (Blocks.occluder(nb) && w.shapeAt(nx, ny, nz) == 0) return true;
-        return nb == self.id && !cutoutCube && w.shapeAt(nx, ny, nz) == 0;
-    }
-
-    /** Wave 2: vertical coverage (1/8 steps) a same-level side neighbor
-     *  provides against self's side face spanning [y, y + steps/8].
-     *  0 = no coverage; 8 = fully covered (legacy full-cube cull). */
-    private static int sideCover(BlockView w, int nx, int y, int nz, BlockRegistry.Def self) {
-        int nb = w.getBlock(nx, y, nz);
-        if (nb == -1) return 8;   // never mesh against unloaded space
-        if (w.shapeAt(nx, y, nz) != 0) return 0;
-        boolean cutoutCube = self.cutout && self.renderType == 0;
-        if (Blocks.occluder(nb) || (nb == self.id && !cutoutCube))
-            return w.fracStepsAt(nx, y, nz);
-        return 0;
-    }
-
-    /** Emits one (possibly partial-span) cube face between world-Y heights
-     *  yLo..yHi. Side faces get world-Y anchored V coordinates (the vertex's
-     *  world Y relative to the cell base - identical to the legacy 0..1 for
-     *  full cells, a correct sub-span for fractional cells). */
-    private static void emitCubeFace(BlockView w, Buf b, int x, int y, int z, BlockRegistry.Def def,
-                                      int f, float yLo, float yHi) {
-        int[] n = FACE_N[f];
-        int layer = layerOf(def, f);
-        int tx = x + n[0], ty = y + n[1], tz = z + n[2];
-        int sky = w.getSky(tx, ty, tz), blk = w.getBlk(tx, ty, tz);
-        float emis = def.emissive ? 1f : 0f;
-        int vi = b.vn / b.vertFloats;
-        float[] verts = FACE_V[f];
-        float[] uvs = FACE_UV[f];
-        boolean side = n[1] == 0;
-        int[] occl = new int[3];
-        for (int k = 0; k < 4; k++) {
-            float ox = verts[k * 3], oy = verts[k * 3 + 1], oz = verts[k * 3 + 2];
-            float vy = oy == 0f ? yLo : yHi;
-            float ao = vertexAO(w, x, y, z, f, k, occl);
-            // sway marker encoded in the ao slot: 2 = gentle leaf sway;
-            // stress bands (8..23) ride the same slot for strained cells;
-            // electrical load bands (8..23) for powered machine/conduit
-            // cells - stress has priority when both are present
-            float aoSlot = def.cutout && def.renderType == 0 ? 2.0f
-                    : encodeAO(ao, Math.max(w.stressAt(x, y, z), w.powerAt(x, y, z)));
-            // world-Y side V: vertex world height minus the cell's integer
-            // base = world-Y mod 1 for integer cells (legacy full faces are
-            // bit-identical; fractional faces get the correct sub-span)
-            float u = uvs[k * 2];
-            float v = side ? (vy - y) : uvs[k * 2 + 1];
-            b.vert(x + ox, vy, z + oz,
-                    u, v, layer,
-                    n[0], n[1], n[2],
-                    sky / 15f, blk / 15f, aoSlot, emis);
-        }
-        b.quad(vi, vi + 1, vi + 2, vi + 3);
-    }
-
-    private static float vertexAO(BlockView w, int x, int y, int z, int f, int k, int[] occl) {
-        int[] n = FACE_N[f];
-        int ax = x + n[0], ay = y + n[1], az = z + n[2];
-        // tangent axes
-        int tx, ty, tz, bx2, by2, bz2;
-        if (n[1] != 0) { tx = 1; ty = 0; tz = 0; bx2 = 0; by2 = 0; bz2 = 1; }
-        else if (n[0] != 0) { tx = 0; ty = 1; tz = 0; bx2 = 0; by2 = 0; bz2 = 1; }
-        else { tx = 1; ty = 0; tz = 0; bx2 = 0; by2 = 1; bz2 = 0; }
-        // corner sign from vertex offsets
-        float[] verts = FACE_V[f];
-        float ox = verts[k * 3], oy = verts[k * 3 + 1], oz = verts[k * 3 + 2];
-        int s1 = (dot(ox, oy, oz, tx, ty, tz) > 0.5f) ? 1 : -1;
-        int s2 = (dot(ox, oy, oz, bx2, by2, bz2) > 0.5f) ? 1 : -1;
-        boolean side1 = ShapeMesher.fullOccluderAt(w, ax + tx * s1, ay + ty * s1, az + tz * s1);
-        boolean side2 = ShapeMesher.fullOccluderAt(w, ax + bx2 * s2, ay + by2 * s2, az + bz2 * s2);
-        boolean corner = ShapeMesher.fullOccluderAt(w, ax + tx * s1 + bx2 * s2, ay + ty * s1 + by2 * s2, az + tz * s1 + bz2 * s2);
-        occl[0] = side1 ? 1 : 0;
-        if (side1 && side2) return 0.45f;
-        int sum = (side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0);
-        return 1f - 0.17f * sum;
-    }
-
-    private static float dot(float x, float y, float z, int a, int b, int c) {
-        return x * a + y * b + z * c;
-    }
-
-    static void cross(BlockView w, Buf b, int x, int y, int z, BlockRegistry.Def def) {        int layer = def.layerSide >= 0 ? def.layerSide : def.layerTop;
-        float jx = (hash(x, z) - 0.5f) * 0.24f, jz = (hash(x * 7 + 3, z * 5 + 1) - 0.5f) * 0.24f;
-        int tx = x, ty = y + 1, tz = z;
-        int sky = w.getSky(tx, ty, tz), blk = w.getBlk(tx, ty, tz);
-        float emis = def.emissive ? 1f : 0f;
-        float h = def.renderType == 1 ? 1f : 1f;
-        // Wave 2 Class S ground anchoring: flora/decor sits flush on the
-        // fractional terrain surface (offset -(1 - hBelow) when the cell
-        // below is solid but shorter than a full block)
-        float dy = groundDrop(w, x, y, z);
-        float x0 = 0.15f + jx, x1 = 0.85f + jx, z0 = 0.15f + jz, z1 = 0.85f + jz;
-        float[][] quads = {
-                {x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0},
-                {x0, 0, z1, x1, 0, z0, x1, h, z0, x0, h, z1}};
-
-        for (float[] q : quads) {
-            int vi = b.vn / b.vertFloats;
-            float[][] uvs = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-            for (int k = 0; k < 4; k++) {
-                b.vert(x + q[k * 3], y + q[k * 3 + 1] + dy, z + q[k * 3 + 2],
-                        uvs[k][0], uvs[k][1], layer,
-                        0, 1, 0, sky / 15f, blk / 15f, 3f, emis);
+            float var29;
+            if (var18) {
+               var29 = 1.0F;
+               var27 = 1.0F;
+               var28 = 1.0F;
+            } else {
+               var29 = Math.max(var27, var28);
             }
-            b.quad(vi, vi + 1, vi + 2, vi + 3);
-        }
-    }
 
-    /** Wave 2 Class S ground anchoring: the vertical drop that puts flora
-     *  flush on a fractional surface; 0 on full/solid ground, liquids and
-     *  world-floor columns. */
-    static float groundDrop(BlockView w, int x, int y, int z) {
-        if (y <= 0) return 0f;
-        int below = w.getBlock(x, y - 1, z);
-        if (below <= 0 || !Blocks.solid(below) || Blocks.liquid(below)) return 0f;
-        int steps = w.fracStepsAt(x, y - 1, z);
-        if (steps >= 8) return 0f;
-        return -(1.0f - steps / 8.0f);
-    }
+            if (var26 == var5) {
+               if (var0.getBlock(var24, var3 + 1, var25) != var5) {
+                  int var30 = var0.getFlowAt(var24, var3, var25);
+                  if (var30 <= 0) {
+                     var30 = 8;
+                  }
 
-    static void flatQuad(BlockView w, Buf b, int x, int y, int z, BlockRegistry.Def def) {
-        int layer = def.layerTop >= 0 ? def.layerTop : def.layerSide;
-        int sky = w.getSky(x, y, z), blk = w.getBlk(x, y, z);
-        int vi = b.vn / b.vertFloats;
-        float[][] pts = {{0.05f, 0.08f, 0.05f}, {0.95f, 0.08f, 0.05f}, {0.95f, 0.08f, 0.95f}, {0.05f, 0.08f, 0.95f}};
-        // Wave 2 Class S ground anchoring (flat ground quads too)
-        float dy = groundDrop(w, x, y, z);
-        float[][] uvs = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        for (int k = 0; k < 4; k++)
-            b.vert(x + pts[k][0], y + pts[k][1] + dy, z + pts[k][2],
-                    uvs[k][0], uvs[k][1], layer, 0, 1, 0, sky / 15f, blk / 15f, 1f, 0f);
-        b.quad(vi, vi + 1, vi + 2, vi + 3);
-    }
+                  float var31 = heightOf(var30);
+                  if (!(var31 >= var29 - 1.0E-4F)) {
+                     int var32 = var0.getSky(var24, var3 + 1, var25);
+                     int var33 = var0.getBlk(var24, var3 + 1, var25);
+                     if (var32 == 0) {
+                        var32 = var10;
+                        var33 = var11;
+                     }
 
-    private static float hash(int a, int b) {
-        long h = a * 0x9E3779B97F4A7C15L ^ b * 0xC2B2AE3D27D4EB4FL;
-        h ^= h >>> 33; h *= 0xff51afd7ed558ccdL; h ^= h >>> 33;
-        return ((h >>> 40) & 0xFFFFFF) / 16777215f;
-    }
+                     float var34 = Math.max(var12, bedTopAt(var0, var24, var3, var25)) - (float)var3;
+                     float var35 = Math.min(Math.max(var31, var34), var29);
+                     if (var35 < var29 - 1.0E-4F) {
+                        liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var35, var27, var28, var32, var33, var9, var7, var36, var37);
+                     }
+                  }
+               }
+            } else {
+               float var47 = 0.0F;
+               if (Blocks.occluder(var26) && var0.shapeAt(var24, var3, var25) == 0) {
+                  var47 = (float)var0.fracStepsAt(var24, var3, var25) / 8.0F;
+               }
 
-    // ------------------------------------------------------------------ liquids
+               float var48 = bedTopAt(var0, var24, var3, var25);
+               int var49 = var0.getSky(var24, var3, var25);
+               int var50 = var0.getBlk(var24, var3, var25);
+               if (var49 == 0 && Blocks.occluder(var0.getBlock(var24, var3, var25))) {
+                  var49 = var10;
+                  var50 = var11;
+               }
 
-    /** Liquid surface height by flow level: thin trickles sit at 0.12, full
-     *  sources at 0.94 (Phase 3B: was 0.875 - dams and river gradients now read
-     *  as visible level differences instead of a uniform slab). */
-    private static float heightOf(int lvl) {
-        if (lvl >= 8) return 0.94f;
-        return 0.12f + 0.82f * (lvl - 1) / 7f;
-    }
+               float var51 = Math.max(var12, var48);
+               if (var51 < (float)var3 - 1.0E-4F) {
+                  liquidSideBand(var1, var2, var3, var4, var45, var51, 0.0F, 0.0F, var49, var50, var9, var7, var36, var37);
+               }
 
-    static void liquidCells(BlockView w, Buf b, int x, int y, int z, int id) {
-        int lvl = w.getFlowAt(x, y, z);
-        if (lvl <= 0) lvl = 8;
-        float lvlF = lvl / 8f;
-        float ownH = heightOf(lvl);
-        float emis = id == Blocks.LAVA ? 1f : 0f;
-        int skyA = w.getSky(x, y + 1, z), blkA = w.getBlk(x, y + 1, z);
-        if (skyA == 0 && w.getBlock(x, y + 1, z) != 0) { skyA = w.getSky(x, y, z); blkA = w.getBlk(x, y, z); }
-
-        // Wave 2 liquid shoreline coupling: when the liquid sits above a
-        // submerged fractional bed (hBelow < 1), the liquid floor sinks to
-        // y - (1 - hBelow) so water hugs fractional riverbeds, shorelines
-        // and drained basins with ZERO air gap
-        float yFloor = y;
-        {
-            int belowId = w.getBlock(x, y - 1, z);
-            if (belowId > 0 && Blocks.solid(belowId) && !Blocks.liquid(belowId)) {
-                int bs = w.fracStepsAt(x, y - 1, z);
-                if (bs < 8) yFloor = y - (1f - bs / 8f);
+               if (var47 < var29 - 1.0E-4F) {
+                  liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var47, var27, var28, var49, var50, var9, var7, var36, var37);
+               }
             }
-        }
+         }
+      }
 
-        // Phase 8: dominant OUTFLOW direction from the live CA level gradient
-        // (empty/permeable neighbors read level 0 - water visibly races toward
-        // open spill edges). Normalized to <=1 for the dual-scroll normal maps.
-        float fx = neighborLevel(w, x - 1, y, z, id, lvl) - neighborLevel(w, x + 1, y, z, id, lvl);
-        float fz = neighborLevel(w, x, y, z - 1, id, lvl) - neighborLevel(w, x, y, z + 1, id, lvl);
-        float fl = (float) Math.sqrt(fx * fx + fz * fz);
-        if (fl > 1f) { fx /= fl; fz /= fl; }
+      int var40 = var0.getBlock(var2, var3 - 1, var4);
+      if (var40 != var5 && !Blocks.occluder(var40) && var40 != -1) {
+         int var42 = var0.getSky(var2, var3 - 1, var4);
+         int var44 = var0.getBlk(var2, var3 - 1, var4);
+         int var46 = var1.vn / var1.vertFloats;
+         var1.vert((float)var2, var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)(var2 + 1), var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)(var2 + 1), var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)var2, var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
+         var1.quad(var46, var46 + 1, var46 + 2, var46 + 3);
+      }
+   }
 
-        int above = w.getBlock(x, y + 1, z);
-        boolean topOpen = above != id && !Blocks.occluder(above);
-        // G1.4 VERTICAL WATER CURTAINS: when the liquid column continues above
-        // this cell, every side face spans the FULL cell height [y, y+1] - the
-        // band's top edge is exactly the cell above's band bottom edge, so a
-        // waterfall renders as ONE continuous curtain from top to bottom
-        // instead of 0.94-high slices with 0.06 air gaps between them.
-        boolean columnAbove = above == id;
-        if (topOpen) {
-            float h00 = cornerH(w, x, y, z, 0, 0, id, ownH);
-            float h10 = cornerH(w, x, y, z, 1, 0, id, ownH);
-            float h11 = cornerH(w, x, y, z, 1, 1, id, ownH);
-            float h01 = cornerH(w, x, y, z, 0, 1, id, ownH);
-            int vi = b.vn / b.vertFloats;
-            // +Y quad, CCW from above (9 floats: pos3, sky, blk, emis, lvl, flowX, flowZ)
-            b.vert(x, y + h00, z, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
-            b.vert(x, y + h01, z + 1, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
-            b.vert(x + 1, y + h11, z + 1, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
-            b.vert(x + 1, y + h10, z, skyA / 15f, blkA / 15f, emis, lvlF, fx, fz);
-            b.quad(vi, vi + 1, vi + 2, vi + 3);
-        }
-        // side faces: height-aware coverage against fractional neighbors
-        // (their own height) and fractional neighbor beds, so the liquid
-        // wraps the shoreline with no air gap and no hidden water
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] d : dirs) {
-            int nx = x + d[0], nz = z + d[1];
-            int nb = w.getBlock(nx, y, nz);
-            if (nb == -1) continue;
-            if (Blocks.translucent(nb) && !Blocks.cross(nb) && nb != 0 && !Blocks.liquid(nb)) continue;
-            // top edge = shared corner heights (or the full cell when a column
-            // continues above - the watertight waterfall curtain)
-            float ha, hb;
-            if (d[0] == 1) { ha = cornerH(w, x, y, z, 1, 0, id, ownH); hb = cornerH(w, x, y, z, 1, 1, id, ownH); }
-            else if (d[0] == -1) { ha = cornerH(w, x, y, z, 0, 1, id, ownH); hb = cornerH(w, x, y, z, 0, 0, id, ownH); }
-            else if (d[1] == 1) { ha = cornerH(w, x, y, z, 0, 1, id, ownH); hb = cornerH(w, x, y, z, 1, 1, id, ownH); }
-            else { ha = cornerH(w, x, y, z, 1, 0, id, ownH); hb = cornerH(w, x, y, z, 0, 0, id, ownH); }
-            float topEdge;
-            if (columnAbove) { topEdge = 1f; ha = 1f; hb = 1f; }
-            else topEdge = Math.max(ha, hb);
-            // G1.4 ROOT-CAUSE NOTE: topEdge/ha/hb are CELL-RELATIVE heights
-            // (0..1 above the cell base). The old code compared them against
-            // the ABSOLUTE world-Y neighbor top (nbTop = y..) so the upper
-            // side band NEVER emitted after the Wave-2 refactor - water read as
-            // thin floating sheets with no vertical faces at all. Every
-            // comparison below now uses relative units.
-            // ---- G1.4 same-liquid neighbor with a LOWER surface: emit the
-            // exposed band (stepped drops / gradient surfaces stay visually
-            // connected instead of a hidden step edge). Fully covered (the
-            // column continues above the neighbor, or its surface reaches our
-            // top edge) -> no face, the classic no-faces-between-liquid rule.
-            if (nb == id) {
-                if (w.getBlock(nx, y + 1, nz) == id) continue;   // column continues there
-                int nbLvl = w.getFlowAt(nx, y, nz);
-                if (nbLvl <= 0) nbLvl = 8;
-                float nbSurfRel = heightOf(nbLvl);            // relative 0..0.94
-                if (nbSurfRel >= topEdge - 1e-4f) continue;
-                int skyN = w.getSky(nx, y + 1, nz), blkN = w.getBlk(nx, y + 1, nz);
-                if (skyN == 0) { skyN = skyA; blkN = blkA; }
-                // lower edge: the sunk floor skirt, clamped into the band
-                float skirtRel = Math.max(yFloor, bedTopAt(w, nx, y, nz)) - y;
-                float loRel = Math.min(Math.max(nbSurfRel, skirtRel), topEdge);
-                if (loRel < topEdge - 1e-4f)
-                    liquidSideBand(b, x, y, z, d, y + loRel, ha, hb, skyN, blkN, emis, lvlF, fx, fz);
-                continue;
+   private static float bedTopAt(BlockView var0, int var1, int var2, int var3) {
+      if (var2 <= 0) {
+         return (float)var2 - 1.0F;
+      } else {
+         int var4 = var0.getBlock(var1, var2 - 1, var3);
+         return var4 != -1 && Blocks.occluder(var4) && var0.shapeAt(var1, var2 - 1, var3) == 0
+            ? (float)var2 - 1.0F + (float)var0.fracStepsAt(var1, var2 - 1, var3) / 8.0F
+            : (float)var2 - 1.0F;
+      }
+   }
+
+   private static void liquidSideBand(
+      Buf var0,
+      int var1,
+      int var2,
+      int var3,
+      int[] var4,
+      float var5,
+      float var6,
+      float var7,
+      int var8,
+      int var9,
+      float var10,
+      float var11,
+      float var12,
+      float var13
+   ) {
+      float var14 = var4[0] == 1 ? (float)(var1 + 1) : (float)var1;
+      float var15 = var4[1] == 1 ? (float)(var3 + 1) : (float)var3;
+      int var16 = var0.vn / var0.vertFloats;
+      if (var4[0] != 0) {
+         boolean var17 = var4[0] == 1;
+         float var18 = var17 ? (float)var3 : (float)(var3 + 1);
+         float var19 = var17 ? (float)(var3 + 1) : (float)var3;
+         var0.vert(var14, var5, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var14, var5, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var14, (float)var2 + var7, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var14, (float)var2 + var6, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+      } else {
+         boolean var20 = var4[1] == 1;
+         float var21 = var20 ? (float)var1 : (float)(var1 + 1);
+         float var22 = var20 ? (float)(var1 + 1) : (float)var1;
+         var0.vert(var21, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var22, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var22, (float)var2 + var7, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var21, (float)var2 + var6, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+      }
+
+      var0.quad(var16, var16 + 1, var16 + 2, var16 + 3);
+   }
+
+   private static float neighborLevel(BlockView var0, int var1, int var2, int var3, int var4, int var5) {
+      int var6 = var0.getBlock(var1, var2, var3);
+      if (var6 == var4) {
+         int var7 = var0.getFlowAt(var1, var2, var3);
+         return var7 <= 0 ? 8.0F : (float)var7;
+      } else {
+         return var6 != 0 && (!Blocks.replaceable(var6) || Blocks.liquid(var6)) ? (float)var5 : 0.0F;
+      }
+   }
+
+   private static float cornerH(BlockView var0, int var1, int var2, int var3, int var4, int var5, int var6, float var7) {
+      int var8 = var1 + var4;
+      int var9 = var3 + var5;
+      float var10 = 0.0F;
+      int var11 = 0;
+      int[][] var12 = new int[][]{{var8, var9}, {var8 - 1, var9}, {var8, var9 - 1}, {var8 - 1, var9 - 1}};
+
+      for (int[] var16 : var12) {
+         int var17 = var0.getBlock(var16[0], var2, var16[1]);
+         if (var17 == var6) {
+            if (var0.getBlock(var16[0], var2 + 1, var16[1]) == var6) {
+               var10 += 0.94F;
+            } else {
+               var10 += heightOf(Math.max(1, var0.getFlowAt(var16[0], var2, var16[1])));
             }
-            // neighbor cover at this level (RELATIVE 0..1): full-cube occluders
-            // cover up to their fractional top; everything else covers nothing
-            float nbCover = 0f;
-            if (Blocks.occluder(nb) && w.shapeAt(nx, y, nz) == 0)
-                nbCover = w.fracStepsAt(nx, y, nz) / 8f;
-            // the neighbor's bed covers the plane from below (shoreline)
-            float bedTopN = bedTopAt(w, nx, y, nz);
-            int sky = w.getSky(nx, y, nz), blk = w.getBlk(nx, y, nz);
-            if (sky == 0 && Blocks.occluder(w.getBlock(nx, y, nz))) { sky = skyA; blk = blkA; }
-            // lower band: the sunk floor skirt [max(yFloor, bedTopN), y]
-            float skirtBottom = Math.max(yFloor, bedTopN);
-            if (skirtBottom < y - 1e-4f)
-                liquidSideBand(b, x, y, z, d, skirtBottom, 0f, 0f, sky, blk, emis, lvlF, fx, fz);
-            // upper band: exposed water above a shorter neighbor
-            // [y + nbCover, y + corner heights]
-            if (nbCover < topEdge - 1e-4f)
-                liquidSideBand(b, x, y, z, d, y + nbCover, ha, hb, sky, blk, emis, lvlF, fx, fz);
-        }
-        // bottom face (waterfall undersides) - at the sunk floor when the
-        // bed below is fractional
-        int below = w.getBlock(x, y - 1, z);
-        if (below != id && !Blocks.occluder(below) && below != -1) {
-            int sky = w.getSky(x, y - 1, z), blk = w.getBlk(x, y - 1, z);
-            int vi = b.vn / b.vertFloats;
-            b.vert(x, yFloor, z, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(x + 1, yFloor, z, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(x + 1, yFloor, z + 1, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(x, yFloor, z + 1, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.quad(vi, vi + 1, vi + 2, vi + 3);
-        }
-    }
 
-    /** The top of the solid bed below a liquid cell (fractional beds sink the
-     *  skirt accordingly); y-1 when there is no covering bed. G1.4: shared by
-     *  the same-liquid lower-surface band and the classic side-face path. */
-    private static float bedTopAt(BlockView w, int nx, int y, int nz) {
-        if (y <= 0) return y - 1f;
-        int bedNb = w.getBlock(nx, y - 1, nz);
-        if (bedNb != -1 && Blocks.occluder(bedNb) && w.shapeAt(nx, y - 1, nz) == 0)
-            return (y - 1f) + w.fracStepsAt(nx, y - 1, nz) / 8f;
-        return y - 1f;
-    }
+            var11++;
+         }
+      }
 
-    /** One liquid side-face band: bottom edge at yb, top edge at y + ha / y + hb
-     *  (ha = hb = 0 gives the flat-topped shoreline skirt band). */
-    private static void liquidSideBand(Buf b, int x, int y, int z, int[] d,
-                                       float yb, float ha, float hb,
-                                       int sky, int blk, float emis, float lvlF, float fx, float fz) {
-        float px = d[0] == 1 ? x + 1 : x;
-        float pz = d[1] == 1 ? z + 1 : z;
-        int vi = b.vn / b.vertFloats;
-        if (d[0] != 0) {
-            boolean plus = d[0] == 1;
-            float zA = plus ? z : z + 1;
-            float zB = plus ? z + 1 : z;
-            b.vert(px, yb, zA, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(px, yb, zB, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(px, y + hb, zB, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(px, y + ha, zA, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-        } else {
-            boolean plus = d[1] == 1;
-            float xA = plus ? x : x + 1;
-            float xB = plus ? x + 1 : x;
-            b.vert(xA, yb, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(xB, yb, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(xB, y + hb, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-            b.vert(xA, y + ha, pz, sky / 15f, blk / 15f, emis, lvlF, fx, fz);
-        }
-        b.quad(vi, vi + 1, vi + 2, vi + 3);
-    }
+      return var11 == 0 ? var7 : Math.min(0.94F, var10 / (float)var11);
+   }
 
-    /** Phase 8: neighbor CA level for the outflow gradient (0 when the
-     *  neighbor is open/permeable so water races toward spill edges; a
-     *  blocked or foreign cell reads as a wall = same level = no pull). */
-    private static float neighborLevel(BlockView w, int x, int y, int z, int id, int ownLvl) {
-        int nb = w.getBlock(x, y, z);
-        if (nb == id) {
-            int l = w.getFlowAt(x, y, z);
-            return l <= 0 ? 8f : l;
-        }
-        if (nb == 0 || (Blocks.replaceable(nb) && !Blocks.liquid(nb))) return 0f;   // open spill
-        return ownLvl;  // wall: same level, no gradient
-    }
+   public static float encodeAO(float var0, float var1) {
+      int var2 = Math.round(var1 * 15.0F);
+      return var2 <= 0 ? var0 : 8.0F + (float)Math.min(15, var2);
+   }
 
-    /** Corner height with 4-cell averaging (the "flowing" look). A corner
-     *  shared with a liquid cell that has liquid ABOVE it reads as a full
-     *  column: waterfalls and submerged surfaces stay visually watertight. */
-    private static float cornerH(BlockView w, int x, int y, int z, int cx, int cz, int id, float ownH) {
-        int X = x + cx, Z = z + cz;
-        float sum = 0; int n = 0;
-        int[][] cells = {{X, Z}, {X - 1, Z}, {X, Z - 1}, {X - 1, Z - 1}};
-        for (int[] cell : cells) {
-            int b = w.getBlock(cell[0], y, cell[1]);
-            if (b == id) {
-                if (w.getBlock(cell[0], y + 1, cell[1]) == id) {
-                    sum += 0.94f;   // submerged: column continues above
-                } else {
-                    sum += heightOf(Math.max(1, w.getFlowAt(cell[0], y, cell[1])));
-                }
-                n++;
-            }
-        }
-        if (n == 0) return ownH;
-        return Math.min(0.94f, sum / n);
-    }
+   public static boolean densitySolid(BlockView var0, int var1, int var2, int var3) {
+      return DensityField.densitySolid(var0, var1, var2, var3);
+   }
 
-    /** Phase 3A: packs vertex AO + structural stress into the ao slot.
-     *  0..1 = plain AO (legacy), 2/3 = sway/cross markers, 8..23 = stress
-     * /power band ((v-8)/15); the shader decodes both without extra vertex
-     * floats. encodeAO merges stress+power via max() at the call site. */
-    public static float encodeAO(float ao, float band) {
-        int lvl = Math.round(band * 15f);
-        if (lvl <= 0) return ao;
-        return 8f + Math.min(15, lvl);
-    }
+   public static final class Buf {
+      public float[] v = new float[4096];
+      public int vn = 0;
+      public int[] i = new int[2048];
+      public int in = 0;
+      public final int vertFloats;
+      public int base;
 
-    /** Smooth-mode opaque cell test over any BlockView (delegates to the
-     *  DensityField; kept here because SurfaceNets calls it as
-     *  Mesher.densitySolid(view, x, y, z)). */
-    public static boolean densitySolid(BlockView w, int x, int y, int z) {
-        return DensityField.densitySolid(w, x, y, z);
-    }
+      void ensureV(int var1) {
+         if (this.vn + var1 > this.v.length) {
+            float[] var2 = new float[Math.max(this.v.length * 2, this.vn + var1)];
+            System.arraycopy(this.v, 0, var2, 0, this.vn);
+            this.v = var2;
+         }
+      }
 
+      void ensureI(int var1) {
+         if (this.in + var1 > this.i.length) {
+            int[] var2 = new int[Math.max(this.i.length * 2, this.in + var1)];
+            System.arraycopy(this.i, 0, var2, 0, this.in);
+            this.i = var2;
+         }
+      }
+
+      public void quad(int var1, int var2, int var3, int var4) {
+         this.ensureI(6);
+         this.i[this.in++] = var1;
+         this.i[this.in++] = var2;
+         this.i[this.in++] = var3;
+         this.i[this.in++] = var1;
+         this.i[this.in++] = var3;
+         this.i[this.in++] = var4;
+      }
+
+      public int vert(float... var1) {
+         int var2 = this.vn / this.vertFloats;
+         this.ensureV(var1.length);
+
+         for (float var6 : var1) {
+            this.v[this.vn++] = var6;
+         }
+
+         return var2;
+      }
+
+      public Buf(int var1) {
+         this.vertFloats = var1;
+      }
+
+      public void clear() {
+         this.vn = 0;
+         this.in = 0;
+      }
+   }
 }

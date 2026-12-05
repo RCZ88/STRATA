@@ -3,225 +3,268 @@ package bf.game;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * STRATA Phase 2B: the 36-slot survival inventory (9 hotbar + 27 backpack).
- * Creative mode keeps its own free catalog UI but still reads/writes the same
- * slots so mode switches never lose items.
- */
 public final class PlayerInventory {
-    public static final int SIZE = 36;          // 9 hotbar + 27 backpack
-    public static final int HOTBAR = 9;
+   public static final int SIZE = 36;
+   public static final int HOTBAR = 9;
+   public final ItemStack[] slots = new ItemStack[36];
 
-    public final ItemStack[] slots = new ItemStack[SIZE];
+   public PlayerInventory() {
+      for (int var1 = 0; var1 < 36; var1++) {
+         this.slots[var1] = new ItemStack();
+      }
+   }
 
-    public PlayerInventory() {
-        for (int i = 0; i < SIZE; i++) slots[i] = new ItemStack();
-    }
+   public ItemStack get(int var1) {
+      return this.slots[Math.floorMod(var1, 36)];
+   }
 
-    // ------------------------------------------------------------------ access
+   public ItemStack held(int var1) {
+      return this.get(Math.floorMod(var1, 9));
+   }
 
-    public ItemStack get(int i) { return slots[Math.floorMod(i, SIZE)]; }
+   public int heldId(int var1) {
+      ItemStack var2 = this.held(var1);
+      return var2.isEmpty() ? 0 : var2.itemId;
+   }
 
-    public ItemStack held(int selectedSlot) { return get(Math.floorMod(selectedSlot, HOTBAR)); }
+   public void setHotbar(int var1, int var2, int var3) {
+      int var4 = Math.floorMod(var1, 36);
+      this.slots[var4].set(var2, var3);
+      int var5 = ItemRegistry.maxDurability(var2);
+      this.slots[var4].maxDurability = var5;
+      this.slots[var4].durability = var5;
+   }
 
-    /** Unified int view of the held id (0 = empty hand) - keeps the old
-     *  int-based hotbar call sites readable. */
-    public int heldId(int selectedSlot) {
-        ItemStack s = held(selectedSlot);
-        return s.isEmpty() ? 0 : s.itemId;
-    }
+   public int add(int var1, int var2) {
+      if (var1 > 0 && var2 > 0) {
+         int var3 = ItemRegistry.maxStack(var1);
+         int var4 = var2;
+         if (var3 > 1) {
+            for (ItemStack var8 : this.slots) {
+               if (var4 == 0) {
+                  return 0;
+               }
 
-    /** Direct write used by the creative catalog and MMB pick-block.
-     *  G2.1 FIX: this addresses the WHOLE 36-slot inventory - the catalog
-     *  click path passes backpack indices (9..35) and the old floorMod(slot,
-     *  HOTBAR) silently redirected every backpack write into hotbar slot
-     *  slot%9 ("creative items land in the wrong slot"). Hotbar writes
-     *  (0..8) behave exactly as before. */
-    public void setHotbar(int slot, int itemId, int count) {
-        int i = Math.floorMod(slot, SIZE);
-        slots[i].set(itemId, count);
-        int md = ItemRegistry.maxDurability(itemId);
-        slots[i].maxDurability = md;
-        slots[i].durability = md;
-    }
-
-    // ------------------------------------------------------------------ adding items
-
-    /** Adds items (merging into matching stacks first, then empty slots,
-     *  hotbar first). Returns the number that did NOT fit. */
-    public int add(int itemId, int count) {
-        if (itemId <= 0 || count <= 0) return 0;
-        int max = ItemRegistry.maxStack(itemId);
-        int left = count;
-        if (max > 1) {
-            for (ItemStack s : slots) {
-                if (left == 0) return 0;
-                if (!s.isEmpty() && s.itemId == itemId && s.count < max)
-                    left = s.add(left);
+               if (!var8.isEmpty() && var8.itemId == var1 && var8.count < var3) {
+                  var4 = var8.add(var4);
+               }
             }
-        }
-        for (ItemStack s : slots) {
-            if (left == 0) return 0;
-            if (s.isEmpty()) {
-                s.set(itemId, Math.min(left, max));
-                int md = ItemRegistry.maxDurability(itemId);
-                s.maxDurability = md;
-                s.durability = md;
-                left -= s.count;
+         }
+
+         for (ItemStack var13 : this.slots) {
+            if (var4 == 0) {
+               return 0;
             }
-        }
-        return left;
-    }
 
-    /** Consumes `n` of one item type across the inventory; returns true when it had them. */
-    public boolean consume(int itemId, int n) {
-        if (countOf(itemId) < n) return false;
-        for (ItemStack s : slots) {
-            if (n == 0) break;
-            if (!s.isEmpty() && s.itemId == itemId) {
-                int take = Math.min(n, s.count);
-                s.count -= take;
-                n -= take;
-                if (s.count <= 0) { s.itemId = 0; s.durability = 0; s.maxDurability = 0; }
+            if (var13.isEmpty()) {
+               var13.set(var1, Math.min(var4, var3));
+               int var9 = ItemRegistry.maxDurability(var1);
+               var13.maxDurability = var9;
+               var13.durability = var9;
+               var4 -= var13.count;
             }
-        }
-        return true;
-    }
+         }
 
-    public int countOf(int itemId) {
-        int n = 0;
-        for (ItemStack s : slots) if (!s.isEmpty() && s.itemId == itemId) n += s.count;
-        return n;
-    }
+         return var4;
+      } else {
+         return 0;
+      }
+   }
 
-    /** GROUP 6: true when at least one of the item is carried. */
-    public boolean hasItem(int itemId) { return countOf(itemId) > 0; }
-
-    /** GROUP 6: wears ONE stack of the item by `amount` durability (the
-     *  Reshape Chisel wear path). Returns the slot index whose stack BROKE,
-     *  or -1 when nothing broke. */
-    public int damageOne(int itemId, int amount) {
-        for (int i = 0; i < SIZE; i++) {
-            ItemStack s = slots[i];
-            if (!s.isEmpty() && s.itemId == itemId) {
-                if (s.damageItem(amount)) {
-                    clearSlot(i);
-                    return i;
-                }
-                return -1;
+   public boolean consume(int var1, int var2) {
+      if (this.countOf(var1) < var2) {
+         return false;
+      } else {
+         for (ItemStack var6 : this.slots) {
+            if (var2 == 0) {
+               break;
             }
-        }
-        return -1;
-    }
 
-    /** GROUP 6: the first live stack of the item (gear forge target), or null. */
-    public ItemStack stackOf(int itemId) {
-        for (ItemStack s : slots) if (!s.isEmpty() && s.itemId == itemId) return s;
-        return null;
-    }
-
-    // ------------------------------------------------------------------ move ops (UI)
-
-    /** Click-swap: exchanges the stacks of two slots (null-safe, object reuse). */
-    public void swap(int a, int b) {
-        a = Math.floorMod(a, SIZE); b = Math.floorMod(b, SIZE);
-        ItemStack tmp = slots[a];
-        slots[a] = slots[b];
-        slots[b] = tmp;
-    }
-
-    /** Splits half of a stack onto the cursor stack; returns the cursor stack (or null). */
-    public ItemStack splitHalf(int slot) {
-        ItemStack s = get(slot);
-        if (s.isEmpty() || s.count < 2) return null;
-        int half = s.count / 2;
-        s.count -= half;
-        ItemStack cur = new ItemStack(s.itemId, half);
-        cur.maxDurability = s.maxDurability;
-        cur.durability = s.durability;
-        return cur;
-    }
-
-    /** Places one item from the cursor stack into a slot (right-click place). */
-    public void placeOne(int slot, ItemStack cursor) {
-        if (cursor == null || cursor.isEmpty()) return;
-        ItemStack s = get(slot);
-        if (s.isEmpty()) {
-            s.set(cursor.itemId, 1);
-            s.maxDurability = cursor.maxDurability;
-            s.durability = cursor.durability;
-            cursor.count--;
-        } else if (s.itemId == cursor.itemId && s.count < s.maxStack()) {
-            s.count++;
-            cursor.count--;
-        }
-        if (cursor.count <= 0) cursor.itemId = 0;
-    }
-
-    /** Quick-move (shift-click): hotbar <-> backpack. Returns true when moved. */
-    public boolean quickMove(int slot) {
-        ItemStack s = slots[Math.floorMod(slot, SIZE)];
-        if (s.isEmpty()) return false;
-        int from = Math.floorMod(slot, SIZE);
-        boolean hotbar = from < HOTBAR;
-        int lo = hotbar ? HOTBAR : 0, hi = hotbar ? SIZE : HOTBAR;
-        int max = s.maxStack();
-        for (int i = lo; i < hi; i++) {
-            ItemStack d = slots[i];
-            if (!d.isEmpty() && d.itemId == s.itemId && d.count < max) {
-                int moved = Math.min(max - d.count, s.count);
-                d.count += moved;
-                s.count -= moved;
-                if (s.count <= 0) clearSlot(from);
-                return true;
+            if (!var6.isEmpty() && var6.itemId == var1) {
+               int var7 = Math.min(var2, var6.count);
+               var6.count -= var7;
+               var2 -= var7;
+               if (var6.count <= 0) {
+                  var6.itemId = 0;
+                  var6.durability = 0;
+                  var6.maxDurability = 0;
+               }
             }
-        }
-        for (int i = lo; i < hi; i++) {
-            if (slots[i].isEmpty()) {
-                slots[i] = s;
-                slots[from] = new ItemStack();
-                return true;
+         }
+
+         return true;
+      }
+   }
+
+   public int countOf(int var1) {
+      int var2 = 0;
+
+      for (ItemStack var6 : this.slots) {
+         if (!var6.isEmpty() && var6.itemId == var1) {
+            var2 += var6.count;
+         }
+      }
+
+      return var2;
+   }
+
+   public boolean hasItem(int var1) {
+      return this.countOf(var1) > 0;
+   }
+
+   public int damageOne(int var1, int var2) {
+      for (int var3 = 0; var3 < 36; var3++) {
+         ItemStack var4 = this.slots[var3];
+         if (!var4.isEmpty() && var4.itemId == var1) {
+            if (var4.damageItem(var2)) {
+               this.clearSlot(var3);
+               return var3;
             }
-        }
-        return false;
-    }
 
-    public void clearSlot(int i) {
-        ItemStack s = slots[Math.floorMod(i, SIZE)];
-        s.itemId = 0; s.count = 0; s.durability = 0; s.maxDurability = 0;
-    }
+            return -1;
+         }
+      }
 
-    public void clear() { for (int i = 0; i < SIZE; i++) clearSlot(i); }
+      return -1;
+   }
 
-    /** Snapshot for saving. */
-    public List<ItemStack> snapshot() {
-        List<ItemStack> out = new ArrayList<>();
-        for (ItemStack s : slots) out.add(s.copy());
-        return out;
-    }
+   public ItemStack stackOf(int var1) {
+      for (ItemStack var5 : this.slots) {
+         if (!var5.isEmpty() && var5.itemId == var1) {
+            return var5;
+         }
+      }
 
-    /** Restores from a save snapshot (missing slots cleared). */
-    public void restore(List<ItemStack> saved) {
-        clear();
-        for (int i = 0; i < SIZE && i < saved.size(); i++) {
-            ItemStack s = saved.get(i);
-            if (s != null && !s.isEmpty()) {
-                slots[i].set(s.itemId, s.count);
-                slots[i].maxDurability = s.maxDurability;
-                slots[i].durability = s.durability;
+      return null;
+   }
+
+   public void swap(int var1, int var2) {
+      var1 = Math.floorMod(var1, 36);
+      var2 = Math.floorMod(var2, 36);
+      ItemStack var3 = this.slots[var1];
+      this.slots[var1] = this.slots[var2];
+      this.slots[var2] = var3;
+   }
+
+   public ItemStack splitHalf(int var1) {
+      ItemStack var2 = this.get(var1);
+      if (!var2.isEmpty() && var2.count >= 2) {
+         int var3 = var2.count / 2;
+         var2.count -= var3;
+         ItemStack var4 = new ItemStack(var2.itemId, var3);
+         var4.maxDurability = var2.maxDurability;
+         var4.durability = var2.durability;
+         return var4;
+      } else {
+         return null;
+      }
+   }
+
+   public void placeOne(int var1, ItemStack var2) {
+      if (var2 != null && !var2.isEmpty()) {
+         ItemStack var3 = this.get(var1);
+         if (var3.isEmpty()) {
+            var3.set(var2.itemId, 1);
+            var3.maxDurability = var2.maxDurability;
+            var3.durability = var2.durability;
+            var2.count--;
+         } else if (var3.itemId == var2.itemId && var3.count < var3.maxStack()) {
+            var3.count++;
+            var2.count--;
+         }
+
+         if (var2.count <= 0) {
+            var2.itemId = 0;
+         }
+      }
+   }
+
+   public boolean quickMove(int var1) {
+      ItemStack var2 = this.slots[Math.floorMod(var1, 36)];
+      if (var2.isEmpty()) {
+         return false;
+      } else {
+         int var3 = Math.floorMod(var1, 36);
+         boolean var4 = var3 < 9;
+         int var5 = var4 ? 9 : 0;
+         int var6 = var4 ? 36 : 9;
+         int var7 = var2.maxStack();
+
+         for (int var8 = var5; var8 < var6; var8++) {
+            ItemStack var9 = this.slots[var8];
+            if (!var9.isEmpty() && var9.itemId == var2.itemId && var9.count < var7) {
+               int var10 = Math.min(var7 - var9.count, var2.count);
+               var9.count += var10;
+               var2.count -= var10;
+               if (var2.count <= 0) {
+                  this.clearSlot(var3);
+               }
+
+               return true;
             }
-        }
-    }
+         }
 
-    /** Round 4 defensive clamp: legacy saves may carry over-stacked tools/weapons
-     *  (count > maxStack). Clamps every slot to its live maxStack - tools and
-     *  weapons never stack, materials cap at 64. */
-    public void sanitize() {
-        for (ItemStack s : slots) {
-            if (s.isEmpty()) continue;
-            int max = s.maxStack();
-            if (s.count > max) s.count = max;
-            if (s.maxDurability > 0 && s.durability > s.maxDurability) s.durability = s.maxDurability;
-        }
-    }
+         for (int var11 = var5; var11 < var6; var11++) {
+            if (this.slots[var11].isEmpty()) {
+               this.slots[var11] = var2;
+               this.slots[var3] = new ItemStack();
+               return true;
+            }
+         }
+
+         return false;
+      }
+   }
+
+   public void clearSlot(int var1) {
+      ItemStack var2 = this.slots[Math.floorMod(var1, 36)];
+      var2.itemId = 0;
+      var2.count = 0;
+      var2.durability = 0;
+      var2.maxDurability = 0;
+   }
+
+   public void clear() {
+      for (int var1 = 0; var1 < 36; var1++) {
+         this.clearSlot(var1);
+      }
+   }
+
+   public List<ItemStack> snapshot() {
+      ArrayList var1 = new ArrayList();
+
+      for (ItemStack var5 : this.slots) {
+         var1.add(var5.copy());
+      }
+
+      return var1;
+   }
+
+   public void restore(List<ItemStack> var1) {
+      this.clear();
+
+      for (int var2 = 0; var2 < 36 && var2 < var1.size(); var2++) {
+         ItemStack var3 = (ItemStack)var1.get(var2);
+         if (var3 != null && !var3.isEmpty()) {
+            this.slots[var2].set(var3.itemId, var3.count);
+            this.slots[var2].maxDurability = var3.maxDurability;
+            this.slots[var2].durability = var3.durability;
+         }
+      }
+   }
+
+   public void sanitize() {
+      for (ItemStack var4 : this.slots) {
+         if (!var4.isEmpty()) {
+            int var5 = var4.maxStack();
+            if (var4.count > var5) {
+               var4.count = var5;
+            }
+
+            if (var4.maxDurability > 0 && var4.durability > var4.maxDurability) {
+               var4.durability = var4.maxDurability;
+            }
+         }
+      }
+   }
 }

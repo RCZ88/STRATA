@@ -2,119 +2,154 @@ package bf.game;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Consumer;
 
-/**
- * Progressive quest chain in the spirit of free-roam exploration games:
- * mine, build, fight, explore biomes, delve deep, then summon and fell the
- * Husk King. Rewards XP; endless final loop keeps night hunting meaningful.
- */
 public final class Quests {
-    public interface Hooks {
-        void grantXp(int amount);
-        void toast(String message);
-        String biomeName();       // biome at the player position
-        double playerY();
-    }
+   public int mined;
+   public int placed;
+   public int kills;
+   public int bossSlain;
+   public final Set<String> biomes = new HashSet<>();
+   public double deepestY = 999.0;
+   private int index = 0;
+   private int killsAtStageStart;
+   private final Hooks hooks;
+   private int checkCd;
+   private static final Q[] CHAIN = new Q[]{
+      new Q("BREAK GROUND", "MINE 10 BLOCKS", 25),
+      new Q("SETTLER", "PLACE 20 BLOCKS", 25),
+      new Q("FIRST BLOOD", "SLAY 3 HUSKS", 60),
+      new Q("EXPLORER", "DISCOVER 3 BIOMES", 60),
+      new Q("DEEP DELVER", "DESCEND BELOW Y=30", 40),
+      new Q("MONSTER SLAYER", "SLAY 10 HUSKS", 120),
+      new Q("CROWN BREAKER", "FELL THE HUSK KING", 300),
+      new Q("WORLD WANDERER", "DISCOVER 8 BIOMES", 200)
+   };
+   private static final int BOSS_STAGE = 6;
 
-    // progress counters (fed from Main)
-    public int mined, placed, kills, bossSlain;
-    public final Set<String> biomes = new HashSet<>();
-    public double deepestY = 999;
+   public Quests(Hooks var1) {
+      this.hooks = var1;
+   }
 
-    private int index = 0;          // current quest
-    private int killsAtStageStart;  // for repeating purge quests
-    private final Hooks hooks;
-    private int checkCd;
+   public String title() {
+      if (this.index < CHAIN.length) {
+         return CHAIN[this.index].title();
+      } else {
+         int var1 = this.index - CHAIN.length + 1;
+         return "HUSK PURGE " + var1;
+      }
+   }
 
-    public Quests(Hooks hooks) { this.hooks = hooks; }
+   public String goal() {
+      return this.index < CHAIN.length ? CHAIN[this.index].goal() : "SLAY 8 MORE HUSKS";
+   }
 
-    private static final record Q(String title, String goal, int reward) { }
+   public int reward() {
+      return this.index < CHAIN.length ? CHAIN[this.index].reward() : 80 + (this.index - CHAIN.length) * 15;
+   }
 
-    private static final Q[] CHAIN = {
-            new Q("BREAK GROUND", "MINE 10 BLOCKS", 25),
-            new Q("SETTLER", "PLACE 20 BLOCKS", 25),
-            new Q("FIRST BLOOD", "SLAY 3 HUSKS", 60),
-            new Q("EXPLORER", "DISCOVER 3 BIOMES", 60),
-            new Q("DEEP DELVER", "DESCEND BELOW Y=30", 40),
-            new Q("MONSTER SLAYER", "SLAY 10 HUSKS", 120),
-            new Q("CROWN BREAKER", "FELL THE HUSK KING", 300),
-            new Q("WORLD WANDERER", "DISCOVER 8 BIOMES", 200),
-    };
+   public String progress() {
+      int var1 = 0;
+      byte var2 = 1;
+      switch (this.index) {
+         case 0:
+            var1 = this.mined;
+            var2 = 10;
+            break;
+         case 1:
+            var1 = this.placed;
+            var2 = 20;
+            break;
+         case 2:
+            var1 = this.kills;
+            var2 = 3;
+            break;
+         case 3:
+            var1 = this.biomes.size();
+            var2 = 3;
+            break;
+         case 4:
+            var1 = (int)Math.max(0.0, 120.0 - this.deepestY);
+            var2 = 90;
+            break;
+         case 5:
+            var1 = this.kills;
+            var2 = 10;
+            break;
+         case 6:
+            var1 = Math.min(1, this.bossSlain);
+            var2 = 1;
+            break;
+         case 7:
+            var1 = this.biomes.size();
+            var2 = 8;
+            break;
+         default:
+            var1 = this.kills - this.killsAtStageStart;
+            var2 = 8;
+      }
 
-    private static final int BOSS_STAGE = 6;   // CROWN BREAKER index
+      return Math.min(var1, var2) + "/" + var2;
+   }
 
-    public String title() {
-        if (index < CHAIN.length) return CHAIN[index].title();
-        int round = index - CHAIN.length + 1;
-        return "HUSK PURGE " + round;
-    }
+   public boolean bossStageActive() {
+      return this.index == 6;
+   }
 
-    public String goal() {
-        if (index < CHAIN.length) return CHAIN[index].goal();
-        return "SLAY 8 MORE HUSKS";
-    }
+   public void advance() {
+      this.hooks.grantXp(this.reward());
+      this.hooks.toast("QUEST COMPLETE: " + this.title() + "  (+" + this.reward() + " XP)");
+      if (this.index >= CHAIN.length) {
+         this.killsAtStageStart = this.kills;
+      }
 
-    public int reward() {
-        if (index < CHAIN.length) return CHAIN[index].reward();
-        return 80 + (index - CHAIN.length) * 15;
-    }
+      this.index++;
+   }
 
-    /** "12/25" style progress for the HUD. */
-    public String progress() {
-        int cur = 0, max = 1;
-        switch (index) {
-            case 0 -> { cur = mined; max = 10; }
-            case 1 -> { cur = placed; max = 20; }
-            case 2 -> { cur = kills; max = 3; }
-            case 3 -> { cur = biomes.size(); max = 3; }
-            case 4 -> { cur = (int) Math.max(0, 120 - deepestY); max = 90; }
-            case 5 -> { cur = kills; max = 10; }
-            case 6 -> { cur = Math.min(1, bossSlain); max = 1; }
-            case 7 -> { cur = biomes.size(); max = 8; }
-            default -> { cur = kills - killsAtStageStart; max = 8; }
-        }
-        return Math.min(cur, max) + "/" + max;
-    }
-
-    /** True while the boss quest is the active one (Main summons the king then). */
-    public boolean bossStageActive() { return index == BOSS_STAGE; }
-
-    public void advance() {
-        hooks.grantXp(reward());
-        hooks.toast("QUEST COMPLETE: " + title() + "  (+" + reward() + " XP)");
-        if (index >= CHAIN.length) killsAtStageStart = kills;
-        index++;
-    }
-
-    /** Called every ~20 ticks: completes the current quest when its goal is met. */
-    public void tick() {
-        if (--checkCd > 0) return;
-        checkCd = 10;
-        boolean done = false;
-        if (index < CHAIN.length) {
-            done = switch (index) {
-                case 0 -> mined >= 10;
-                case 1 -> placed >= 20;
-                case 2 -> kills >= 3;
-                case 3 -> biomes.size() >= 3;
-                case 4 -> deepestY < 30;
-                case 5 -> kills >= 10;
-                case 6 -> bossSlain >= 1;
-                case 7 -> biomes.size() >= 8;
-                default -> false;
+   public void tick() {
+      if (--this.checkCd <= 0) {
+         this.checkCd = 10;
+         boolean var1 = false;
+         if (this.index < CHAIN.length) {
+            var1 = switch (this.index) {
+               case 0 -> this.mined >= 10;
+               case 1 -> this.placed >= 20;
+               case 2 -> this.kills >= 3;
+               case 3 -> this.biomes.size() >= 3;
+               case 4 -> this.deepestY < 30.0;
+               case 5 -> this.kills >= 10;
+               case 6 -> this.bossSlain >= 1;
+               case 7 -> this.biomes.size() >= 8;
+               default -> false;
             };
-        } else {
-            done = kills - killsAtStageStart >= 8;
-        }
-        if (done) advance();
-    }
+         } else {
+            var1 = this.kills - this.killsAtStageStart >= 8;
+         }
 
-    /** Track biome + depth progress. */
-    public void explore(String biome, double y) {
-        biomes.add(biome);
-        deepestY = Math.min(deepestY, y);
-    }
+         if (var1) {
+            this.advance();
+         }
+      }
+   }
 
-    public int questsDone() { return index; }
+   public void explore(String var1, double var2) {
+      this.biomes.add(var1);
+      this.deepestY = Math.min(this.deepestY, var2);
+   }
+
+   public int questsDone() {
+      return this.index;
+   }
+
+   public interface Hooks {
+      void grantXp(int var1);
+
+      void toast(String var1);
+
+      String biomeName();
+
+      double playerY();
+   }
+
+   private static record Q(String title, String goal, int reward) {
+   }
 }

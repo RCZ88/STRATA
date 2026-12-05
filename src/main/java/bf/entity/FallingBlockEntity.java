@@ -2,101 +2,113 @@ package bf.entity;
 
 import bf.game.Blocks;
 import bf.phys.Aabb;
+import bf.world.Chunk;
 import bf.world.World;
 
-/**
- * STRATA Phase 3A: a block detached by structural failure, falling as a
- * physical entity. Falls straight down with gravity, deals impact damage to
- * entities underneath (wired by Main through ImpactHandler), and solidifies on
- * landing: into the original block, or into RUBBLE when the fall was long
- * enough to shatter it. Replaceable flora at the landing cell is destroyed.
- */
 public final class FallingBlockEntity extends Entity {
-    /** Damage per block fallen (halved at shallow falls, capped). */
-    public static final double IMPACT_DMG_PER_BLOCK = 1.6;
-    /** Falls longer than this shatter the block into rubble on landing. */
-    public static final double SHATTER_FALL_BLOCKS = 9.0;
+   public static final double IMPACT_DMG_PER_BLOCK = 1.6;
+   public static final double SHATTER_FALL_BLOCKS = 9.0;
+   public final int blockId;
+   private final World world;
+   private ImpactHandler impactHandler;
+   private double startY;
+   private int settleTicks;
+   private boolean landed;
+   public boolean placedByPlayer;
 
-    public interface ImpactHandler {
-        /** Called once when the block lands at (bx,by,bz) with fallDistance in blocks. */
-        void onImpact(FallingBlockEntity e, int bx, int by, int bz, double fallBlocks);
-    }
+   public FallingBlockEntity(World var1, int var2, double var3, double var5, double var7, ImpactHandler var9) {
+      this.world = var1;
+      this.blockId = var2;
+      this.x = this.px = var3;
+      this.y = this.py = var5;
+      this.z = this.pz = var7;
+      this.startY = var5;
+      this.impactHandler = var9;
+      this.vx = 0.0;
+      this.vy = -0.02;
+      this.vz = 0.0;
+   }
 
-    public final int blockId;
-    private final World world;
-    private ImpactHandler impactHandler;
-    private double startY;
-    private int settleTicks;
-    private boolean landed;
+   public double fallBlocks() {
+      return Math.max(0.0, this.startY - this.y);
+   }
 
-    public FallingBlockEntity(World world, int blockId, double x, double y, double z, ImpactHandler handler) {
-        this.world = world;
-        this.blockId = blockId;
-        this.x = this.px = x;
-        this.y = this.py = y;
-        this.z = this.pz = z;
-        this.startY = y;
-        this.impactHandler = handler;
-        this.vx = 0; this.vy = -0.02; this.vz = 0;
-    }
+   public boolean hasLanded() {
+      return this.landed;
+   }
 
-    public double fallBlocks() { return Math.max(0, startY - y); }
-    public boolean hasLanded() { return landed; }
+   @Override
+   public Aabb aabb() {
+      return new Aabb(this.x, this.y, this.z, this.x + 1.0, this.y + 1.0, this.z + 1.0);
+   }
 
-    @Override
-    public Aabb aabb() { return new Aabb(x, y, z, x + 1, y + 1, z + 1); }
-
-    @Override
-    public void tick() {
-        px = x; py = y; pz = z;
-        age++;
-        if (landed) return;
-
-        // despawn safety: out of world or stuck far too long
-        if (y < -4 || age > 400) { alive = false; return; }
-
-        vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        double ny = y + vy;
-
-        // cell-by-cell descent: land when the cell below the current position is solid
-        int bx = (int) Math.floor(x + 0.5), bz = (int) Math.floor(z + 0.5);
-        if (vy < 0) {
-            int floorCell = (int) Math.floor(ny);
-            boolean blocked = world.isSolidAt(bx, floorCell, bz);
-            boolean liquid = Blocks.liquid(world.getBlock(bx, floorCell, bz));
-            if (blocked || (liquid && age > 4)) {   // splash-settle in liquid after a beat
-                land(bx, floorCell + 1, bz);
-                return;
+   @Override
+   public void tick() {
+      this.px = this.x;
+      this.py = this.y;
+      this.pz = this.z;
+      this.age++;
+      if (!this.landed) {
+         if (!(this.y < -4.0) && this.age <= 400L) {
+            this.vy = Math.max(this.vy - 0.08, -3.6);
+            double var1 = this.y + this.vy;
+            int var3 = (int)Math.floor(this.x + 0.5);
+            int var4 = (int)Math.floor(this.z + 0.5);
+            if (this.vy < 0.0) {
+               int var5 = (int)Math.floor(var1);
+               boolean var6 = this.world.isSolidAt(var3, var5, var4);
+               boolean var7 = Blocks.liquid(this.world.getBlock(var3, var5, var4));
+               if (var6 || var7 && this.age > 4L) {
+                  this.land(var3, var5 + 1, var4);
+                  return;
+               }
+            } else {
+               int var8 = (int)Math.floor(var1 + 1.0);
+               if (this.world.isSolidAt(var3, var8, var4)) {
+                  this.vy = 0.0;
+                  var1 = this.y;
+               }
             }
-        } else {
-            int headCell = (int) Math.floor(ny + 1);
-            if (world.isSolidAt(bx, headCell, bz)) { vy = 0; ny = y; }
-        }
-        y = ny;
-        if (settleTicks > 0 && --settleTicks == 0) alive = false;
-    }
 
-    private void land(int bx, int by, int bz) {
-        landed = true;
-        double fallen = fallBlocks();
-        // destroy replaceable flora at the landing cell, then solidify
-        int at = world.getBlock(bx, by, bz);
-        if (at != 0 && !Blocks.replaceable(at) && !Blocks.liquid(at)) {
-            // landing cell occupied by a solid body: settle one above or die
-            int above = world.getBlock(bx, by + 1, bz);
-            if (above == 0 || Blocks.replaceable(above) || Blocks.liquid(above)) by = by + 1;
-            else { alive = false; return; }
-        }
-        boolean shatter = fallen > SHATTER_FALL_BLOCKS && Blocks.hardness(blockId) >= 0;
-        int solidify = shatter ? Blocks.RUBBLE : blockId;
-        world.setBlock(bx, by, bz, solidify, true);
-        // keep the "was player-placed" provenance of the ORIGINAL block
-        bf.world.Chunk c = world.chunkAt(bx, bz);
-        if (c != null) c.setPlayerPlaced(bx & 15, by, bz & 15, placedByPlayer);
-        alive = false;
-        if (impactHandler != null) impactHandler.onImpact(this, bx, by, bz, fallen);
-    }
+            this.y = var1;
+            if (this.settleTicks > 0 && --this.settleTicks == 0) {
+               this.alive = false;
+            }
+         } else {
+            this.alive = false;
+         }
+      }
+   }
 
-    /** Provenance carried from the collapse (keeps ghost tracking correct). */
-    public boolean placedByPlayer;
+   private void land(int var1, int var2, int var3) {
+      this.landed = true;
+      double var4 = this.fallBlocks();
+      int var6 = this.world.getBlock(var1, var2, var3);
+      if (var6 != 0 && !Blocks.replaceable(var6) && !Blocks.liquid(var6)) {
+         int var7 = this.world.getBlock(var1, var2 + 1, var3);
+         if (var7 != 0 && !Blocks.replaceable(var7) && !Blocks.liquid(var7)) {
+            this.alive = false;
+            return;
+         }
+
+         var2++;
+      }
+
+      boolean var10 = var4 > 9.0 && Blocks.hardness(this.blockId) >= 0.0F;
+      int var8 = var10 ? 110 : this.blockId;
+      this.world.setBlock(var1, var2, var3, var8, true);
+      Chunk var9 = this.world.chunkAt(var1, var3);
+      if (var9 != null) {
+         var9.setPlayerPlaced(var1 & 15, var2, var3 & 15, this.placedByPlayer);
+      }
+
+      this.alive = false;
+      if (this.impactHandler != null) {
+         this.impactHandler.onImpact(this, var1, var2, var3, var4);
+      }
+   }
+
+   public interface ImpactHandler {
+      void onImpact(FallingBlockEntity var1, int var2, int var3, int var4, double var5);
+   }
 }

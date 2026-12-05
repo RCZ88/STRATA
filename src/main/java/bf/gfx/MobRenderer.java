@@ -1,394 +1,530 @@
 package bf.gfx;
 
+import bf.entity.BoxmodelMob;
+import bf.entity.Critter45a1;
+import bf.entity.FeralAutomaton;
+import bf.entity.GloomLurker;
 import bf.entity.GloomStalker;
 import bf.entity.IronColossus;
+import bf.entity.KilnWarden;
 import bf.entity.Mob;
+import bf.entity.MossStalker;
+import bf.entity.SlagHound;
 import bf.entity.Valkor;
 import bf.world.World;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL45C;
 
-import static org.lwjgl.opengl.GL45C.*;
-
-/**
- * Renders mobs as animated blocky figures: one dynamic VBO per frame
- * (10 floats per vertex: pos3 + normal3 + rgba4 where a = emissive glow),
- * lit by the scene sun/ambient + fogged so mobs sit IN the world, not on
- * top of it. Kinds: HUSK, GRAZER, CINDER (lava imp), STALKER (cave
- * horror), HUSK_KING (boss).
- *
- * Phase 5: VALKOR does NOT render here as cubes - his posed boxmodel
- * ("valkor", PBR + sun + fog + live bones) is drawn through the owning
- * Renderer's chunk-shader path instead. The owner + world are handed
- * over by Main (setBossPath); only the SCENE pass draws him - the RT
- * prepass would smear emissive chunk-shader output into the g-buffer.
- */
 public final class MobRenderer {
-    private final Shader shader;
-    private final Shader prepassShader;   // boxprepass: depth + world normals into the g-buffer
-    private final int vao, vbo;
-    private final ByteBuffer buf = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder());
-    private int quads;
+   private final Shader shader;
+   private final Shader prepassShader;
+   private final int vao;
+   private final int vbo;
+   private final ByteBuffer buf = ByteBuffer.allocateDirect(131072).order(ByteOrder.nativeOrder());
+   private int quads;
+   private Renderer owner;
+   private World world;
+   private boolean scenePass;
+   private boolean softwareTaps = false;
 
-    // Phase 5: Valkor boxmodel pass hook (set once by Main)
-    private Renderer owner;
-    private World world;
-    private boolean scenePass;
+   public MobRenderer() {
+      this.shader = new Shader("box");
+      this.prepassShader = new Shader("boxprepass");
+      this.vao = GL45C.glGenVertexArrays();
+      this.vbo = GL45C.glGenBuffers();
+      GL45C.glBindVertexArray(this.vao);
+      GL45C.glBindBuffer(34962, this.vbo);
+      VertexFormat.applyMobLayout();
+      GL45C.glBindBuffer(34962, 0);
+      GL45C.glBindVertexArray(0);
+   }
 
-    public MobRenderer() {
-        shader = new Shader("box");
-        prepassShader = new Shader("boxprepass");
-        vao = glGenVertexArrays();
-        vbo = glGenBuffers();
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        VertexFormat.applyMobLayout();
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
+   public void setBossPath(Renderer var1, World var2) {
+      this.owner = var1;
+      this.world = var2;
+   }
 
-    /** Phase 5: wires the Valkor boxmodel pass (chunk shader + live world). */
-    public void setBossPath(Renderer owner, World world) {
-        this.owner = owner;
-        this.world = world;
-    }
+   public void buildEntityMeshes(List<Mob> var1, World var2, Renderer var3, float var4) {
+      var3.beginEntityMesh();
 
-    /** Phase 7: builds every posed boxmodel ENTITY (Valkor, gloom_stalker,
-     *  iron_colossus) into the owning renderer's entity accumulation buffer
-     *  (poses advance exactly once per frame here). The buffer is drawn by the
-     *  CSM shadow pass, the prepass and the scene pass.
-     *  Sprint 1: takes the frame interpolation fraction {@code alpha} - every
-     *  entity renders at {@code px + (x - px) * alpha} (and shortest-angle
-     *  yaw), so boxmodel bosses glide between 20 TPS steps with the terrain. */
-    public void buildEntityMeshes(List<Mob> mobs, World world, Renderer owner, float alpha) {
-        owner.beginEntityMesh();
-        for (Mob m : mobs) {
-            if (m.dead) continue;
-            double rx = m.ix(alpha), ry = m.iy(alpha), rz = m.iz(alpha);
-            float ryaw = m.yawAt(alpha);
-            if (m instanceof Valkor v) {
-                owner.renderBoxmodelEntity(world, "valkor", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), v.pose(1f / 60f), v.emisMult(), Valkor.RENDER_SCALE);
-            } else if (m instanceof GloomStalker gs) {
-                owner.renderBoxmodelEntity(world, "gloom_stalker", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), gs.pose(1f / 60f), gs.emisMult(), GloomStalker.RENDER_SCALE);
-            } else if (m instanceof IronColossus ic) {
-                owner.renderBoxmodelEntity(world, "iron_colossus", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), ic.pose(1f / 60f), ic.emisMult(), IronColossus.RENDER_SCALE);
-            } else if (m instanceof bf.entity.FeralAutomaton fa) {
-                owner.renderBoxmodelEntity(world, "feral_automaton", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), fa.pose(1f / 60f), fa.emisMult(), bf.entity.FeralAutomaton.RENDER_SCALE);
-            } else if (m instanceof bf.entity.Critter45a1 c45) {
-                owner.renderBoxmodelEntity(world, "untitled_45a1", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), c45.pose(1f / 60f), c45.emisMult(), bf.entity.Critter45a1.RENDER_SCALE);
-            } else if (m instanceof bf.entity.MossStalker ms) {
-                owner.renderBoxmodelEntity(world, "moss_stalker", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), ms.pose(1f / 60f), ms.emisMult(), bf.entity.MossStalker.RENDER_SCALE);
-            } else if (m instanceof bf.entity.GloomLurker gl) {
-                owner.renderBoxmodelEntity(world, "gloom_lurker", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), gl.pose(1f / 60f), gl.emisMult(), bf.entity.GloomLurker.RENDER_SCALE);
-            } else if (m instanceof bf.entity.SlagHound sh) {
-                owner.renderBoxmodelEntity(world, "slag_hound", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), sh.pose(1f / 60f), sh.emisMult(), bf.entity.SlagHound.RENDER_SCALE);
-            } else if (m instanceof bf.entity.KilnWarden kw) {
-                owner.renderBoxmodelEntity(world, "kiln_warden", rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), kw.pose(1f / 60f), kw.emisMult(), bf.entity.KilnWarden.RENDER_SCALE);
-            } else if (m instanceof bf.entity.BoxmodelMob bm) {
-                // G5.2 FIX (the "frozen custom models" defect): a GENERIC rigged-entity
-                // branch - the apex anchor bosses (valkor_iron_colossus, ophir,
-                // solis_zero) and the BrambleSentinel previously had NO render
-                // branch at all. Every BoxmodelMob now renders with its live bone
-                // pose every frame, scaled by renderScale x worldScale.
-                String key = bm.modelKey();
-                float scale = bm.renderScale() * bm.worldScale();
-                owner.renderBoxmodelEntity(world, key, rx, ry, rz,
-                        (float) Math.toDegrees(-ryaw), bm.pose(1f / 60f), bm.emisMult(), scale);
+      for (Mob var6 : var1) {
+         if (var6 instanceof BoxmodelMob) {
+            BoxmodelMob.ensureBound(var3.designBridge, ((BoxmodelMob)var6).modelKey());
+         }
+      }
+
+      for (Mob var19 : var1) {
+         if (!var19.dead) {
+            double var7 = var19.ix(var4);
+            double var9 = var19.iy(var4);
+            double var11 = var19.iz(var4);
+            float var13 = var19.yawAt(var4);
+            if (var19 instanceof Valkor var14) {
+               var3.renderBoxmodelEntity(
+                  var2, "valkor", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var14.pose(0.016666668F), var14.emisMult(), 0.5F
+               );
+            } else if (var19 instanceof GloomStalker var20) {
+               var3.renderBoxmodelEntity(
+                  var2, "gloom_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var20.pose(0.016666668F), var20.emisMult(), 1.0F
+               );
+            } else if (var19 instanceof IronColossus var21) {
+               var3.renderBoxmodelEntity(
+                  var2, "iron_colossus", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var21.pose(0.016666668F), var21.emisMult(), 0.32F
+               );
+            } else if (var19 instanceof FeralAutomaton var22) {
+               var3.renderBoxmodelEntity(
+                  var2, "feral_automaton", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var22.pose(0.016666668F), var22.emisMult(), 1.0F
+               );
+            } else if (var19 instanceof Critter45a1 var23) {
+               var3.renderBoxmodelEntity(
+                  var2, "untitled_45a1", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var23.pose(0.016666668F), var23.emisMult(), 1.0F
+               );
+            } else if (var19 instanceof MossStalker var24) {
+               var3.renderBoxmodelEntity(
+                  var2, "moss_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var24.pose(0.016666668F), var24.emisMult(), 1.0F
+               );
+            } else if (var19 instanceof GloomLurker var25) {
+               var3.renderBoxmodelEntity(
+                  var2, "gloom_lurker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var25.pose(0.016666668F), var25.emisMult(), 0.85F
+               );
+            } else if (var19 instanceof SlagHound var26) {
+               var3.renderBoxmodelEntity(
+                  var2, "slag_hound", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var26.pose(0.016666668F), var26.emisMult(), 1.0F
+               );
+            } else if (var19 instanceof KilnWarden var27) {
+               var3.renderBoxmodelEntity(
+                  var2, "kiln_warden", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var27.pose(0.016666668F), var27.emisMult(), 0.9F
+               );
+            } else if (var19 instanceof BoxmodelMob var28) {
+               String var15 = var28.modelKey();
+               float var16 = var28.renderScale() * var28.worldScale();
+               float var17 = var19.hurtFlash > 0 ? Math.min(1.0F, (float)var19.hurtFlash / 8.0F) : 0.0F;
+               var3.renderBoxmodelEntity(
+                  var2,
+                  var15,
+                  var7,
+                  var9,
+                  var11,
+                  (float)Math.toDegrees((double)(-var13)),
+                  var28.pose(0.016666668F),
+                  var28.emisMult() * (1.0F + 2.5F * var17),
+                  var16
+               );
             }
-        }
-        owner.endEntityMesh();
-    }
+         }
+      }
 
-    /** Phase 7: mob cube limbs into the CSM shadow atlas (10-float layout,
-     *  aPos at location 0 of the shared mob VAO; the shadow shader does not
-     *  read the other attributes). Sprint 1: interpolated at alpha so shadows
-     *  stay glued to the interpolated mob bodies. */
-    public void renderShadow(List<Mob> mobs, Matrix4f lightVP, Shader shadowProg, float alpha) {
-        buf.clear();
-        quads = 0;
-        scenePass = false;
-        for (Mob m : mobs) drawMobShadow(m, alpha);
-        if (quads == 0) return;
-        buf.flip();
-        shadowProg.set("uLightVP", lightVP);
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, buf, GL_STREAM_DRAW);
-        glDisable(GL_CULL_FACE);
-        glDrawArrays(GL_TRIANGLES, 0, quads);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
+      var3.endEntityMesh();
+   }
 
-    /** Cube-limb shadow geometry only (boxmodel entities come from the accum). */
-    private void drawMobShadow(Mob m, float alpha) {
-        switch (m.kind) {
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
-                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN -> { }   // entity accum path
-            default -> drawMob(m, alpha);
-        }
-    }
+   public void renderShadow(List<Mob> var1, Matrix4f var2, Shader var3, float var4) {
+      this.buf.clear();
+      this.quads = 0;
+      this.scenePass = false;
 
-    /** STRATA Phase 1A prepass: writes mob depth + world normals into the g-buffer so
-     *  rt.comp shades mobs with the SAME current-frame depth/normal data as terrain.
-     *  Sprint 1: interpolated at alpha (must match the scene pass exactly - the
-     *  prepass/scene depth contract is per-frame, not per-tick). */
-    public void renderPrepass(List<Mob> mobs, Matrix4f vp, float alpha) {
-        scenePass = false;
-        buf.clear();
-        quads = 0;
-        for (Mob m : mobs) drawMob(m, alpha);
-        if (quads == 0) return;
-        buf.flip();
-        prepassShader.bind();
-        prepassShader.set("uVP", vp);
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, buf, GL_STREAM_DRAW);
-        glDisable(GL_CULL_FACE);
-        glDrawArrays(GL_TRIANGLES, 0, quads);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-    }
+      for (Mob var6 : var1) {
+         this.drawMobShadow(var6, var4);
+      }
 
-    /** Called from inside the scene pass (Renderer.render): mobs get correct
-     *  depth vs terrain, fog, sun lighting and now sample the ray-traced
-     *  lighting buffer (uRT) so they sit in RT shadows + bounce light.
-     *  Phase 7: also carries the CSM + GTAO binding state for box.frag.
-     *  Sprint 1: every mob renders at the interpolated fixed-step fraction
-     *  {@code alpha} - the same value the player camera already uses. */
-    public void render(List<Mob> mobs, Matrix4f vp, Vector3f sunColor,
-                       Vector3f skyAmbient, Vector3f fogColor, float fogDensity,
-                       double camX, double camY, double camZ,
-                       int rtTex, int sceneW, int sceneH, float shadow, float gi,
-                       Matrix4f[] csmMatrices, float[] csmTexel, float csmOn, float gtaoOn,
-                       float alpha) {
-        if (mobs.isEmpty()) return;
-        scenePass = true;
-        buf.clear();
-        quads = 0;
-        for (Mob m : mobs) drawMob(m, alpha);
-        if (quads == 0) return;
-        buf.flip();
-        shader.bind();
-        shader.set("uVP", vp);
-        // u_sunDir comes from the shared GameplayStateUBO (binding 0)
-        shader.set("uRT", 3);   // texture unit 3 is bound by Renderer before this call
-        shader.set("uSceneRes", (float) Math.max(sceneW, 1), (float) Math.max(sceneH, 1));
-        shader.set("uSunColor", sunColor);
-        shader.set("uSkyAmbient", skyAmbient);
-        shader.set("uFogColor", fogColor);
-        shader.set("uFogDensity", fogDensity);
-        shader.set("uCamPos", (float) camX, (float) camY, (float) camZ);
-        shader.set("uShadow", shadow);
-        shader.set("uGI", gi);
-        // ---- Phase 7: CSM + GTAO on the mob (box) shader ----
-        shader.set("uShadowMap", 5);
-        shader.set("uGTAO", 4);
-        shader.set("uCSM", csmOn);
-        for (int c = 0; c < 3; c++) shader.set("uLightVP[" + c + "]", csmMatrices[c]);
-        shader.set("uCascadeSplits[" + 0 + "]", CascadeShadowSystem.SPLITS[0]);
-        shader.set("uCascadeSplits[" + 1 + "]", CascadeShadowSystem.SPLITS[1]);
-        shader.set("uCascadeSplits[" + 2 + "]", CascadeShadowSystem.SPLITS[2]);
-        shader.set("uCascadeTexel[" + 0 + "]", csmTexel[0]);
-        shader.set("uCascadeTexel[" + 1 + "]", csmTexel[1]);
-        shader.set("uCascadeTexel[" + 2 + "]", csmTexel[2]);
-        shader.set("uShadowTaps", softwareTaps ? 8 : 16);
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, buf, GL_STREAM_DRAW);
-        glDisable(GL_CULL_FACE);
-        glDrawArrays(GL_TRIANGLES, 0, quads);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-        scenePass = false;
-    }
-    private boolean softwareTaps = false;
-    /** Phase 7: tap count for the mob CSM sampling (degrades on software GL). */
-    public void setSoftwareTaps(boolean software) { this.softwareTaps = software; }
+      if (this.quads != 0) {
+         this.buf.flip();
+         var3.set("uLightVP", var2);
+         GL45C.glBindVertexArray(this.vao);
+         GL45C.glBindBuffer(34962, this.vbo);
+         GL45C.glBufferData(34962, this.buf, 35040);
+         GL45C.glDisable(2884);
+         GL45C.glDrawArrays(4, 0, this.quads);
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+   }
 
-    // ------------------------------------------------------------------ geometry
+   private void drawMobShadow(Mob var1, float var2) {
+      switch (var1.kind) {
+         default:
+            this.drawMob(var1, var2);
+         case VALKOR:
+         case GLOOM_STALKER:
+         case IRON_COLOSSUS:
+         case FERAL_AUTOMATON:
+         case CRITTER_45A1:
+         case MOSS_STALKER:
+         case GLOOM_LURKER:
+         case SLAG_HOUND:
+         case KILN_WARDEN:
+      }
+   }
 
-    private void drawMob(Mob m, float alpha) {
-        float flash = m.hurtFlash > 0 ? Math.min(1f, m.hurtFlash / 8f) : 0f;
-        switch (m.kind) {
-            case HUSK -> drawHusk(m, flash, 1.0f, alpha);
-            case GRAZER -> drawGrazer(m, flash, alpha);
-            case CINDER -> drawCinder(m, flash, alpha);
-            case STALKER -> drawStalker(m, flash, alpha);
-            case HUSK_KING -> drawHuskKing(m, flash, alpha);
-            // Phase 5/6/7: Valkor + the Wave-2 mobs are posed boxmodel entities:
-            // they are BUILT into the renderer's entity accumulation buffer
-            // before the shadow pass and drawn by the scene pass through the
-            // chunk shader (full PBR + CSM + GTAO + dynamic lights).
-            case VALKOR, GLOOM_STALKER, IRON_COLOSSUS, FERAL_AUTOMATON, CRITTER_45A1,
-                    MOSS_STALKER, GLOOM_LURKER, SLAG_HOUND, KILN_WARDEN,
-                    // G5.2: the apex anchor bosses + the BrambleSentinel ride the
-                    // entity accumulation path (posed boxmodels, not cube limbs)
-                    VALKOR_IRON_COLOSSUS, OPHIR_LEVIATHAN, SOLIS_ZERO, BRAMBLE_SENTINEL -> { }
-        }
-    }
-    private void drawHusk(Mob m, float flash, float s, float alpha) {
-        float swing = (float) Math.sin(m.walkAnim) * 0.55f;
-        float[] skin = {0.38f, 0.50f, 0.34f};
-        float[] shirt = {0.18f, 0.30f, 0.42f};
-        float[] pants = {0.25f, 0.24f, 0.38f};
-        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
-        float yaw = m.yawAt(alpha);
-        limb(x, y, z, -0.12 * s, 0.75 * s, 0.24 * s, 0.0, swing, pants, flash, yaw, 0.75 * s);
-        limb(x, y, z, 0.12 * s, 0.75 * s, 0.24 * s, 0.0, -swing, pants, flash, yaw, 0.75 * s);
-        boxAt(x, y + 0.75 * s, z, 0.56 * s, 0.60 * s, 0.30 * s, shirt, 0, flash, yaw);
-        limb(x, y + 1.30 * s, z, -0.36 * s, 0.55 * s, 0.20 * s, 0.0, 0.9f + swing * 0.15f, skin, flash, yaw, 0.55 * s);
-        limb(x, y + 1.30 * s, z, 0.36 * s, 0.55 * s, 0.20 * s, 0.0, 0.9f - swing * 0.15f, skin, flash, yaw, 0.55 * s);
-        boxAt(x, y + 1.35 * s, z, 0.50 * s, 0.50 * s, 0.50 * s, skin, 0, flash, yaw);
-        boxAt(x, y + 1.55 * s, z, 0.52 * s, 0.08 * s, 0.52 * s, new float[]{0.05f, 0.02f, 0.02f}, 0.0f, flash, yaw);
-    }
+   public void renderPrepass(List<Mob> var1, Matrix4f var2, float var3) {
+      this.scenePass = false;
+      this.buf.clear();
+      this.quads = 0;
 
-    private void drawHuskKing(Mob m, float flash, float alpha) {
-        float s = 1.8f;
-        drawHusk(m, flash, s, alpha);
-        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
-        float yaw = m.yawAt(alpha);
-        // iron pauldrons
-        boxAt(x, y + 1.28 * s, z, 0.86 * s, 0.22 * s, 0.42 * s, new float[]{0.32f, 0.33f, 0.38f}, 0, flash, yaw);
-        // burning eyes
-        boxAt(x, y + 1.48 * s, z, 0.55 * s, 0.09 * s, 0.55 * s, new float[]{1.0f, 0.35f, 0.05f}, 1.0f, flash, yaw);
-        // crown
-        boxAt(x, y + 1.62 * s, z, 0.40 * s, 0.14 * s, 0.40 * s, new float[]{0.95f, 0.78f, 0.15f}, 0.5f, flash, yaw);
-        for (int i = 0; i < 4; i++) {
-            double a = yaw + Math.PI / 2 * i;
-            boxAt(x + Math.cos(a) * 0.26 * s, y + 1.72 * s, z - Math.sin(a) * 0.26 * s,
-                    0.09 * s, 0.16 * s, 0.09 * s, new float[]{1.0f, 0.85f, 0.25f}, 0.8f, flash, yaw);
-        }
-    }
+      for (Mob var5 : var1) {
+         this.drawMob(var5, var3);
+      }
 
-    private void drawCinder(Mob m, float flash, float alpha) {
-        float swing = (float) Math.sin(m.walkAnim * 1.8f) * 0.7f;
-        float[] body = {0.30f, 0.13f, 0.08f};
-        float[] head = {0.22f, 0.10f, 0.06f};
-        float[] ember = {1.0f, 0.45f, 0.08f};
-        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
-        float yaw = m.yawAt(alpha);
-        // stubby legs
-        limb(x, y, z, -0.10, 0.30, 0.16, 0.0, swing, body, flash, yaw, 0.30);
-        limb(x, y, z, 0.10, 0.30, 0.16, 0.0, -swing, body, flash, yaw, 0.30);
-        // body 0.3..0.72
-        boxAt(x, y + 0.30, z, 0.46, 0.42, 0.34, body, 0.25f, flash, yaw);
-        // cracks glowing on the chest
-        boxAt(x, y + 0.44, z, 0.20, 0.16, 0.36, ember, 0.9f, flash, yaw);
-        // head 0.72..1.05
-        boxAt(x, y + 0.72, z, 0.38, 0.33, 0.38, head, 0, flash, yaw);
-        // ember eyes
-        boxAt(x, y + 0.86, z, 0.40, 0.08, 0.40, new float[]{1.0f, 0.55f, 0.1f}, 1.0f, flash, yaw);
-        // horn nubs
-        boxAt(x, y + 0.98, z, 0.34, 0.10, 0.34, ember, 0.4f, flash, yaw);
-        // little arms
-        limb(x, y + 0.62, z, -0.26, 0.24, 0.12, 0.0, -swing * 0.8f, body, flash, yaw, 0.24);
-        limb(x, y + 0.62, z, 0.26, 0.24, 0.12, 0.0, swing * 0.8f, body, flash, yaw, 0.24);
-    }
+      if (this.quads != 0) {
+         this.buf.flip();
+         this.prepassShader.bind();
+         this.prepassShader.set("uVP", var2);
+         GL45C.glBindVertexArray(this.vao);
+         GL45C.glBindBuffer(34962, this.vbo);
+         GL45C.glBufferData(34962, this.buf, 35040);
+         GL45C.glDisable(2884);
+         GL45C.glDrawArrays(4, 0, this.quads);
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+      }
+   }
 
-    private void drawStalker(Mob m, float flash, float alpha) {
-        float swing = (float) Math.sin(m.walkAnim * 1.15f) * 0.35f;
-        float[] hide = {0.12f, 0.11f, 0.17f};
-        float[] eye = {0.25f, 0.9f, 1.0f};
-        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
-        float yaw = m.yawAt(alpha);
-        // long thin legs
-        limb(x, y, z, -0.10, 1.05, 0.13, 0.0, swing, hide, flash, yaw, 1.05);
-        limb(x, y, z, 0.10, 1.05, 0.13, 0.0, -swing, hide, flash, yaw, 1.05);
-        // narrow torso 1.05..1.95
-        boxAt(x, y + 1.05, z, 0.34, 0.90, 0.22, hide, 0, flash, yaw);
-        // arms hang to the ground
-        limb(x, y + 1.85, z, -0.26, 0.95, 0.11, 0.0, -swing * 0.4f + 0.12f, hide, flash, yaw, 0.95);
-        limb(x, y + 1.85, z, 0.26, 0.95, 0.11, 0.0, swing * 0.4f - 0.12f, hide, flash, yaw, 0.95);
-        // small head
-        boxAt(x, y + 1.95, z, 0.30, 0.28, 0.30, hide, 0, flash, yaw);
-        // glowing cyan eyes
-        boxAt(x, y + 2.06, z, 0.32, 0.06, 0.32, eye, 1.0f, flash, yaw);
-    }
+   public void render(
+      List<Mob> var1,
+      Matrix4f var2,
+      Vector3f var3,
+      Vector3f var4,
+      Vector3f var5,
+      float var6,
+      double var7,
+      double var9,
+      double var11,
+      int var13,
+      int var14,
+      int var15,
+      float var16,
+      float var17,
+      Matrix4f[] var18,
+      float[] var19,
+      float var20,
+      float var21,
+      float var22
+   ) {
+      if (!var1.isEmpty()) {
+         this.scenePass = true;
+         this.buf.clear();
+         this.quads = 0;
 
-    private void drawGrazer(Mob m, float flash, float alpha) {
-        float swing = (float) Math.sin(m.walkAnim) * 0.5f;
-        float[] body = {0.62f, 0.47f, 0.36f};
-        float[] head = {0.72f, 0.58f, 0.46f};
-        float[] leg = {0.50f, 0.38f, 0.28f};
-        double x = m.ix(alpha), y = m.iy(alpha), z = m.iz(alpha);
-        float yaw = m.yawAt(alpha);
-        limb(x, y, z, -0.26, 0.55, 0.18, -0.32, swing, leg, flash, yaw, 0.55);
-        limb(x, y, z, 0.26, 0.55, 0.18, -0.32, -swing, leg, flash, yaw, 0.55);
-        limb(x, y, z, -0.26, 0.55, 0.18, 0.32, -swing, leg, flash, yaw, 0.55);
-        limb(x, y, z, 0.26, 0.55, 0.18, 0.32, swing, leg, flash, yaw, 0.55);
-        boxAt(x, y + 0.55, z, 0.78, 0.50, 1.05, body, 0, flash, yaw);
-        boxAt(x, y + 0.85, z, 0.46, 0.42, 0.42, head, 0, flash, yaw);
-    }
+         for (Mob var24 : var1) {
+            this.drawMob(var24, var22);
+         }
 
-    /** A limb pivot: box hanging from (y+h), offset (ox, oz) rotated by yaw, swung around X. */
-    private void limb(double cx, double cy, double cz, double ox, double h, double w, double oz,
-                      float swing, float[] col, float flash, float yaw, double limbLen) {
-        double px = cx + ox, py = cy + h, pz = cz + oz;
-        float cs = (float) Math.cos(swing), sn = (float) Math.sin(swing);
-        double dirY = -cs, dirZ = sn;
-        double sy = Math.sin(yaw), cyw = Math.cos(yaw);
-        double wdx = dirZ * sy, wdz = -dirZ * cyw;
-        double midx = px + wdx * (limbLen * 0.5), midz = pz + wdz * (limbLen * 0.5), midy = py + dirY * (limbLen * 0.5);
-        boxAt(midx, midy, midz, w, limbLen, w, col, 0, flash, yaw);
-    }
+         if (this.quads != 0) {
+            this.buf.flip();
+            this.shader.bind();
+            this.shader.set("uVP", var2);
+            this.shader.set("uRT", 3);
+            this.shader.set("uSceneRes", (float)Math.max(var14, 1), (float)Math.max(var15, 1));
+            this.shader.set("uSunColor", var3);
+            this.shader.set("uSkyAmbient", var4);
+            this.shader.set("uFogColor", var5);
+            this.shader.set("uFogDensity", var6);
+            this.shader.set("uCamPos", (float)var7, (float)var9, (float)var11);
+            this.shader.set("uShadow", var16);
+            this.shader.set("uGI", var17);
+            this.shader.set("uShadowMap", 5);
+            this.shader.set("uGTAO", 4);
+            this.shader.set("uCSM", var20);
 
-    /** Axis-aligned box centered at (cx,cy,cz) rotated around Y by yaw. glow = emissive strength. */
-    private void boxAt(double cx, double cy, double cz, double sx, double sy, double sz,
-                       float[] col, float glow, float flash, float yaw) {
-        double cs = Math.cos(yaw), sn = Math.sin(yaw);
-        double[][] c = new double[8][3];
-        int i = 0;
-        for (int dyi = -1; dyi <= 1; dyi += 2)
-            for (int dzi = -1; dzi <= 1; dzi += 2)
-                for (int dxi = -1; dxi <= 1; dxi += 2) {
-                    double lx = dxi * sx * 0.5, ly = dyi * sy * 0.5, lz = dzi * sz * 0.5;
-                    c[i][0] = cx + lx * cs + lz * sn;
-                    c[i][1] = cy + ly;
-                    c[i][2] = cz + (-lx * sn + lz * cs);
-                    i++;
-                }
-        // corners: 0(-y,-z,-x) 1(-y,-z,+x) 2(-y,+z,-x) 3(-y,+z,+x) 4(+y,-z,-x) 5(+y,-z,+x) 6(+y,+z,-x) 7(+y,+z,+x)
-        face(col, glow, flash, c[0], c[1], c[5], c[4], 0.78f, 0, 0, -1);
-        face(col, glow, flash, c[2], c[3], c[7], c[6], 0.78f, 0, 0, 1);
-        face(col, glow, flash, c[0], c[1], c[3], c[2], 0.55f, 0, -1, 0);
-        face(col, glow, flash, c[4], c[5], c[7], c[6], 1.0f, 0, 1, 0);
-        face(col, glow, flash, c[0], c[2], c[6], c[4], 0.66f, -1, 0, 0);
-        face(col, glow, flash, c[1], c[3], c[7], c[5], 0.66f, 1, 0, 0);
-    }
+            for (int var25 = 0; var25 < 3; var25++) {
+               this.shader.set("uLightVP[" + var25 + "]", var18[var25]);
+            }
 
-    private void face(float[] col, float glow, float flash, double[] a, double[] b, double[] c, double[] d,
-                      float shade, int nx, int ny, int nz) {
-        float r = Math.min(1, col[0] * shade + flash * 0.7f);
-        float g = Math.max(0, col[1] * shade * (1 - flash * 0.75f));
-        float bl = Math.max(0, col[2] * shade * (1 - flash * 0.75f));
-        vert(a, r, g, bl, glow, nx, ny, nz);
-        vert(b, r, g, bl, glow, nx, ny, nz);
-        vert(c, r, g, bl, glow, nx, ny, nz);
-        vert(a, r, g, bl, glow, nx, ny, nz);
-        vert(c, r, g, bl, glow, nx, ny, nz);
-        vert(d, r, g, bl, glow, nx, ny, nz);
-    }
+            this.shader.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
+            this.shader.set("uCascadeSplits[1]", CascadeShadowSystem.SPLITS[1]);
+            this.shader.set("uCascadeSplits[2]", CascadeShadowSystem.SPLITS[2]);
+            this.shader.set("uCascadeTexel[0]", var19[0]);
+            this.shader.set("uCascadeTexel[1]", var19[1]);
+            this.shader.set("uCascadeTexel[2]", var19[2]);
+            this.shader.set("uShadowTaps", this.softwareTaps ? 8 : 16);
+            GL45C.glBindVertexArray(this.vao);
+            GL45C.glBindBuffer(34962, this.vbo);
+            GL45C.glBufferData(34962, this.buf, 35040);
+            GL45C.glDisable(2884);
+            GL45C.glDrawArrays(4, 0, this.quads);
+            GL45C.glBindBuffer(34962, 0);
+            GL45C.glBindVertexArray(0);
+            this.scenePass = false;
+         }
+      }
+   }
 
-    private void vert(double[] p, float r, float g, float b, float glow, int nx, int ny, int nz) {
-        if (buf.remaining() < 40) return;
-        buf.putFloat((float) p[0]).putFloat((float) p[1]).putFloat((float) p[2]);
-        buf.putFloat(nx).putFloat(ny).putFloat(nz);
-        buf.putFloat(r).putFloat(g).putFloat(b).putFloat(glow);
-        quads++;
-    }
+   public void setSoftwareTaps(boolean var1) {
+      this.softwareTaps = var1;
+   }
+
+   private void drawMob(Mob var1, float var2) {
+      float var3 = var1.hurtFlash > 0 ? Math.min(1.0F, (float)var1.hurtFlash / 8.0F) : 0.0F;
+      switch (var1.kind) {
+         case HUSK:
+            this.drawHusk(var1, var3, 1.0F, var2);
+            break;
+         case GRAZER:
+            this.drawGrazer(var1, var3, var2);
+            break;
+         case CINDER:
+            this.drawCinder(var1, var3, var2);
+            break;
+         case STALKER:
+            this.drawStalker(var1, var3, var2);
+            break;
+         case HUSK_KING:
+            this.drawHuskKing(var1, var3, var2);
+      }
+   }
+
+   private void drawHusk(Mob var1, float var2, float var3, float var4) {
+      float var5 = (float)Math.sin(var1.walkAnim) * 0.55F;
+      float[] var6 = new float[]{0.38F, 0.5F, 0.34F};
+      float[] var7 = new float[]{0.18F, 0.3F, 0.42F};
+      float[] var8 = new float[]{0.25F, 0.24F, 0.38F};
+      double var9 = var1.ix(var4);
+      double var11 = var1.iy(var4);
+      double var13 = var1.iz(var4);
+      float var15 = var1.yawAt(var4);
+      this.limb(var9, var11, var13, -0.12 * (double)var3, 0.75 * (double)var3, 0.24 * (double)var3, 0.0, var5, var8, var2, var15, 0.75 * (double)var3);
+      this.limb(var9, var11, var13, 0.12 * (double)var3, 0.75 * (double)var3, 0.24 * (double)var3, 0.0, -var5, var8, var2, var15, 0.75 * (double)var3);
+      this.boxAt(var9, var11 + 0.75 * (double)var3, var13, 0.56 * (double)var3, 0.6 * (double)var3, 0.3 * (double)var3, var7, 0.0F, var2, var15);
+      this.limb(
+         var9,
+         var11 + 1.3 * (double)var3,
+         var13,
+         -0.36 * (double)var3,
+         0.55 * (double)var3,
+         0.2 * (double)var3,
+         0.0,
+         0.9F + var5 * 0.15F,
+         var6,
+         var2,
+         var15,
+         0.55 * (double)var3
+      );
+      this.limb(
+         var9,
+         var11 + 1.3 * (double)var3,
+         var13,
+         0.36 * (double)var3,
+         0.55 * (double)var3,
+         0.2 * (double)var3,
+         0.0,
+         0.9F - var5 * 0.15F,
+         var6,
+         var2,
+         var15,
+         0.55 * (double)var3
+      );
+      this.boxAt(var9, var11 + 1.35 * (double)var3, var13, 0.5 * (double)var3, 0.5 * (double)var3, 0.5 * (double)var3, var6, 0.0F, var2, var15);
+      this.boxAt(
+         var9,
+         var11 + 1.55 * (double)var3,
+         var13,
+         0.52 * (double)var3,
+         0.08 * (double)var3,
+         0.52 * (double)var3,
+         new float[]{0.05F, 0.02F, 0.02F},
+         0.0F,
+         var2,
+         var15
+      );
+   }
+
+   private void drawHuskKing(Mob var1, float var2, float var3) {
+      float var4 = 1.8F;
+      this.drawHusk(var1, var2, var4, var3);
+      double var5 = var1.ix(var3);
+      double var7 = var1.iy(var3);
+      double var9 = var1.iz(var3);
+      float var11 = var1.yawAt(var3);
+      this.boxAt(
+         var5,
+         var7 + 1.28 * (double)var4,
+         var9,
+         0.86 * (double)var4,
+         0.22 * (double)var4,
+         0.42 * (double)var4,
+         new float[]{0.32F, 0.33F, 0.38F},
+         0.0F,
+         var2,
+         var11
+      );
+      this.boxAt(
+         var5,
+         var7 + 1.48 * (double)var4,
+         var9,
+         0.55 * (double)var4,
+         0.09 * (double)var4,
+         0.55 * (double)var4,
+         new float[]{1.0F, 0.35F, 0.05F},
+         1.0F,
+         var2,
+         var11
+      );
+      this.boxAt(
+         var5,
+         var7 + 1.62 * (double)var4,
+         var9,
+         0.4 * (double)var4,
+         0.14 * (double)var4,
+         0.4 * (double)var4,
+         new float[]{0.95F, 0.78F, 0.15F},
+         0.5F,
+         var2,
+         var11
+      );
+
+      for (int var12 = 0; var12 < 4; var12++) {
+         double var13 = (double)var11 + (Math.PI / 2) * (double)var12;
+         this.boxAt(
+            var5 + Math.cos(var13) * 0.26 * (double)var4,
+            var7 + 1.72 * (double)var4,
+            var9 - Math.sin(var13) * 0.26 * (double)var4,
+            0.09 * (double)var4,
+            0.16 * (double)var4,
+            0.09 * (double)var4,
+            new float[]{1.0F, 0.85F, 0.25F},
+            0.8F,
+            var2,
+            var11
+         );
+      }
+   }
+
+   private void drawCinder(Mob var1, float var2, float var3) {
+      float var4 = (float)Math.sin(var1.walkAnim * 1.8F) * 0.7F;
+      float[] var5 = new float[]{0.3F, 0.13F, 0.08F};
+      float[] var6 = new float[]{0.22F, 0.1F, 0.06F};
+      float[] var7 = new float[]{1.0F, 0.45F, 0.08F};
+      double var8 = var1.ix(var3);
+      double var10 = var1.iy(var3);
+      double var12 = var1.iz(var3);
+      float var14 = var1.yawAt(var3);
+      this.limb(var8, var10, var12, -0.1, 0.3, 0.16, 0.0, var4, var5, var2, var14, 0.3);
+      this.limb(var8, var10, var12, 0.1, 0.3, 0.16, 0.0, -var4, var5, var2, var14, 0.3);
+      this.boxAt(var8, var10 + 0.3, var12, 0.46, 0.42, 0.34, var5, 0.25F, var2, var14);
+      this.boxAt(var8, var10 + 0.44, var12, 0.2, 0.16, 0.36, var7, 0.9F, var2, var14);
+      this.boxAt(var8, var10 + 0.72, var12, 0.38, 0.33, 0.38, var6, 0.0F, var2, var14);
+      this.boxAt(var8, var10 + 0.86, var12, 0.4, 0.08, 0.4, new float[]{1.0F, 0.55F, 0.1F}, 1.0F, var2, var14);
+      this.boxAt(var8, var10 + 0.98, var12, 0.34, 0.1, 0.34, var7, 0.4F, var2, var14);
+      this.limb(var8, var10 + 0.62, var12, -0.26, 0.24, 0.12, 0.0, -var4 * 0.8F, var5, var2, var14, 0.24);
+      this.limb(var8, var10 + 0.62, var12, 0.26, 0.24, 0.12, 0.0, var4 * 0.8F, var5, var2, var14, 0.24);
+   }
+
+   private void drawStalker(Mob var1, float var2, float var3) {
+      float var4 = (float)Math.sin(var1.walkAnim * 1.15F) * 0.35F;
+      float[] var5 = new float[]{0.12F, 0.11F, 0.17F};
+      float[] var6 = new float[]{0.25F, 0.9F, 1.0F};
+      double var7 = var1.ix(var3);
+      double var9 = var1.iy(var3);
+      double var11 = var1.iz(var3);
+      float var13 = var1.yawAt(var3);
+      this.limb(var7, var9, var11, -0.1, 1.05, 0.13, 0.0, var4, var5, var2, var13, 1.05);
+      this.limb(var7, var9, var11, 0.1, 1.05, 0.13, 0.0, -var4, var5, var2, var13, 1.05);
+      this.boxAt(var7, var9 + 1.05, var11, 0.34, 0.9, 0.22, var5, 0.0F, var2, var13);
+      this.limb(var7, var9 + 1.85, var11, -0.26, 0.95, 0.11, 0.0, -var4 * 0.4F + 0.12F, var5, var2, var13, 0.95);
+      this.limb(var7, var9 + 1.85, var11, 0.26, 0.95, 0.11, 0.0, var4 * 0.4F - 0.12F, var5, var2, var13, 0.95);
+      this.boxAt(var7, var9 + 1.95, var11, 0.3, 0.28, 0.3, var5, 0.0F, var2, var13);
+      this.boxAt(var7, var9 + 2.06, var11, 0.32, 0.06, 0.32, var6, 1.0F, var2, var13);
+   }
+
+   private void drawGrazer(Mob var1, float var2, float var3) {
+      float var4 = (float)Math.sin(var1.walkAnim) * 0.5F;
+      float[] var5 = new float[]{0.62F, 0.47F, 0.36F};
+      float[] var6 = new float[]{0.72F, 0.58F, 0.46F};
+      float[] var7 = new float[]{0.5F, 0.38F, 0.28F};
+      double var8 = var1.ix(var3);
+      double var10 = var1.iy(var3);
+      double var12 = var1.iz(var3);
+      float var14 = var1.yawAt(var3);
+      this.limb(var8, var10, var12, -0.26, 0.55, 0.18, -0.32, var4, var7, var2, var14, 0.55);
+      this.limb(var8, var10, var12, 0.26, 0.55, 0.18, -0.32, -var4, var7, var2, var14, 0.55);
+      this.limb(var8, var10, var12, -0.26, 0.55, 0.18, 0.32, -var4, var7, var2, var14, 0.55);
+      this.limb(var8, var10, var12, 0.26, 0.55, 0.18, 0.32, var4, var7, var2, var14, 0.55);
+      this.boxAt(var8, var10 + 0.55, var12, 0.78, 0.5, 1.05, var5, 0.0F, var2, var14);
+      this.boxAt(var8, var10 + 0.85, var12, 0.46, 0.42, 0.42, var6, 0.0F, var2, var14);
+   }
+
+   private void limb(
+      double var1,
+      double var3,
+      double var5,
+      double var7,
+      double var9,
+      double var11,
+      double var13,
+      float var15,
+      float[] var16,
+      float var17,
+      float var18,
+      double var19
+   ) {
+      double var21 = var1 + var7;
+      double var23 = var3 + var9;
+      double var25 = var5 + var13;
+      float var27 = (float)Math.cos((double)var15);
+      float var28 = (float)Math.sin((double)var15);
+      double var29 = (double)(-var27);
+      double var31 = (double)var28;
+      double var33 = Math.sin((double)var18);
+      double var35 = Math.cos((double)var18);
+      double var37 = var31 * var33;
+      double var39 = -var31 * var35;
+      double var41 = var21 + var37 * var19 * 0.5;
+      double var43 = var25 + var39 * var19 * 0.5;
+      double var45 = var23 + var29 * var19 * 0.5;
+      this.boxAt(var41, var45, var43, var11, var19, var11, var16, 0.0F, var17, var18);
+   }
+
+   private void boxAt(double var1, double var3, double var5, double var7, double var9, double var11, float[] var13, float var14, float var15, float var16) {
+      double var17 = Math.cos((double)var16);
+      double var19 = Math.sin((double)var16);
+      double[][] var21 = new double[8][3];
+      int var22 = 0;
+
+      for (byte var23 = -1; var23 <= 1; var23 += 2) {
+         for (byte var24 = -1; var24 <= 1; var24 += 2) {
+            for (byte var25 = -1; var25 <= 1; var25 += 2) {
+               double var26 = (double)var25 * var7 * 0.5;
+               double var28 = (double)var23 * var9 * 0.5;
+               double var30 = (double)var24 * var11 * 0.5;
+               var21[var22][0] = var1 + var26 * var17 + var30 * var19;
+               var21[var22][1] = var3 + var28;
+               var21[var22][2] = var5 + -var26 * var19 + var30 * var17;
+               var22++;
+            }
+         }
+      }
+
+      this.face(var13, var14, var15, var21[0], var21[1], var21[5], var21[4], 0.78F, 0, 0, -1);
+      this.face(var13, var14, var15, var21[2], var21[3], var21[7], var21[6], 0.78F, 0, 0, 1);
+      this.face(var13, var14, var15, var21[0], var21[1], var21[3], var21[2], 0.55F, 0, -1, 0);
+      this.face(var13, var14, var15, var21[4], var21[5], var21[7], var21[6], 1.0F, 0, 1, 0);
+      this.face(var13, var14, var15, var21[0], var21[2], var21[6], var21[4], 0.66F, -1, 0, 0);
+      this.face(var13, var14, var15, var21[1], var21[3], var21[7], var21[5], 0.66F, 1, 0, 0);
+   }
+
+   private void face(
+      float[] var1, float var2, float var3, double[] var4, double[] var5, double[] var6, double[] var7, float var8, int var9, int var10, int var11
+   ) {
+      float var12 = Math.min(1.0F, var1[0] * var8 + var3 * 0.7F);
+      float var13 = Math.max(0.0F, var1[1] * var8 * (1.0F - var3 * 0.75F));
+      float var14 = Math.max(0.0F, var1[2] * var8 * (1.0F - var3 * 0.75F));
+      this.vert(var4, var12, var13, var14, var2, var9, var10, var11);
+      this.vert(var5, var12, var13, var14, var2, var9, var10, var11);
+      this.vert(var6, var12, var13, var14, var2, var9, var10, var11);
+      this.vert(var4, var12, var13, var14, var2, var9, var10, var11);
+      this.vert(var6, var12, var13, var14, var2, var9, var10, var11);
+      this.vert(var7, var12, var13, var14, var2, var9, var10, var11);
+   }
+
+   private void vert(double[] var1, float var2, float var3, float var4, float var5, int var6, int var7, int var8) {
+      if (this.buf.remaining() >= 40) {
+         this.buf.putFloat((float)var1[0]).putFloat((float)var1[1]).putFloat((float)var1[2]);
+         this.buf.putFloat((float)var6).putFloat((float)var7).putFloat((float)var8);
+         this.buf.putFloat(var2).putFloat(var3).putFloat(var4).putFloat(var5);
+         this.quads++;
+      }
+   }
 }

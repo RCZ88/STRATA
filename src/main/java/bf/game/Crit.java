@@ -2,100 +2,92 @@ package bf.game;
 
 import java.util.random.RandomGenerator;
 
-/**
- * STRATA GROUP 6: THE TIERED CRIT PIPELINE (crit rate / crit damage / overcrit).
- *
- * Baseline (canon): Crit Rate 5%, Crit Damage +50% (1.50x total). Every strike
- * resolves ONE crit roll from the layered rate:
- *
- *   C_eff = base(weapon) + substat Crit Rate + weakpoint bonus (+35% flat,
- *   boss architectural sockets) + parry buff; a Riposte or a falling/sprint
- *   strike forces C_eff to 1.0 (guaranteed crit).
- *
- *   C_eff <= 1.0 : crit with probability C_eff, multiplier 1 + C_d
- *   C_eff >  1.0 : GUARANTEED crit, plus probability (C_eff - 1.0) of an
- *                  OVER-CRIT ("arc surge") at multiplier 1 + 1.75 * C_d
- *
- * The legacy falling/sprint execution keeps its canon 1.75x feel through the
- * legacyBonus floor (a guaranteed crit with zero substats multiplies as
- * 1 + max(C_d, 0.75) = 1.75) - zero regression on the shipped feel, while
- * substat-driven crits use the pure 1 + C_d math.
- */
 public final class Crit {
+   public static final float BASE_RATE = 0.05F;
+   public static final float BASE_CRIT_DMG = 0.5F;
+   public static final float WEAKPOINT_BONUS = 0.35F;
+   public static final float OVERCRIT_COEFF = 1.75F;
+   public static final float LEGACY_CRIT_FLOOR = 0.75F;
 
-    public static final float BASE_RATE = 0.05f;
-    public static final float BASE_CRIT_DMG = 0.50f;
-    /** Weakpoint socket strikes add a flat +35% crit rate for that strike. */
-    public static final float WEAKPOINT_BONUS = 0.35f;
-    /** Over-crit damage coefficient (1 + 1.75 * C_d). */
-    public static final float OVERCRIT_COEFF = 1.75f;
-    /** Legacy guaranteed-crit floor (sprint/fall strikes keep the 1.75x feel). */
-    public static final float LEGACY_CRIT_FLOOR = 0.75f;
+   public static float critRate(ItemRegistry.Weapon var0, ItemStack var1) {
+      float var2 = var0 != null ? var0.critRate : 0.05F;
+      if (var1 != null) {
+         var2 += Enhancement.substatValue(var1, Enhancement.Stat.CRIT_RATE);
+      }
 
-    public enum Tier { NONE, CRIT, OVERCRIT }
+      return var2;
+   }
 
-    public static final class Result {
-        public final Tier tier;
-        public final float multiplier;
-        public final float rate;        // the effective rate that rolled
-        public final float critDmg;     // the crit damage share used
-        public Result(Tier t, float m, float r, float cd) { tier = t; multiplier = m; rate = r; critDmg = cd; }
-        public boolean crit() { return tier != Tier.NONE; }
-        public boolean over() { return tier == Tier.OVERCRIT; }
-    }
+   public static float critDmg(ItemRegistry.Weapon var0, ItemStack var1) {
+      float var2 = var0 != null ? var0.critDmg : 0.5F;
+      if (var1 != null) {
+         var2 += Enhancement.substatValue(var1, Enhancement.Stat.CRIT_DMG);
+      }
 
-    /** The weapon's effective crit rate: base + substats from the gear stack. */
-    public static float critRate(ItemRegistry.Weapon w, ItemStack stack) {
-        float r = w != null ? w.critRate : BASE_RATE;
-        if (stack != null) r += Enhancement.substatValue(stack, Enhancement.Stat.CRIT_RATE);
-        return r;
-    }
+      return var2;
+   }
 
-    /** The weapon's effective crit damage share: base + substats. */
-    public static float critDmg(ItemRegistry.Weapon w, ItemStack stack) {
-        float d = w != null ? w.critDmg : BASE_CRIT_DMG;
-        if (stack != null) d += Enhancement.substatValue(stack, Enhancement.Stat.CRIT_DMG);
-        return d;
-    }
+   public static Result roll(float var0, float var1, float var2, RandomGenerator var3) {
+      if (!(var0 <= 0.0F) && var3 != null) {
+         boolean var4 = false;
+         boolean var5 = false;
+         if (var0 > 1.0F) {
+            var5 = true;
+            var4 = var3.nextDouble() < (double)(var0 - 1.0F);
+         } else {
+            var5 = var3.nextDouble() < (double)var0;
+         }
 
-    /**
-     * One deterministic crit roll.
-     *
-     * @param rate         effective crit rate (may exceed 1.0 for overcrit builds)
-     * @param critDmg      crit damage share (0.50 = 1.5x)
-     * @param legacyFloor  guaranteed-crit floor for canon strikes (sprint/fall
-     *                     pass 0.75 so a zero-substat weapon still hits 1.75x;
-     *                     ordinary hits pass 0)
-     * @param rng          the deterministic source
-     */
-    public static Result roll(float rate, float critDmg, float legacyFloor, RandomGenerator rng) {
-        if (rate <= 0f || rng == null) return new Result(Tier.NONE, 1f, rate, critDmg);
-        boolean over = false, crit = false;
-        if (rate > 1f) {
-            crit = true;                                   // guaranteed
-            over = rng.nextDouble() < (rate - 1f);         // overflow -> over-crit
-        } else {
-            crit = rng.nextDouble() < rate;
-        }
-        if (!crit) return new Result(Tier.NONE, 1f, rate, critDmg);
-        if (over) return new Result(Tier.OVERCRIT, 1f + OVERCRIT_COEFF * critDmg, rate, critDmg);
-        float share = Math.max(critDmg, legacyFloor);
-        return new Result(Tier.CRIT, 1f + share, rate, critDmg);
-    }
+         if (!var5) {
+            return new Result(Tier.NONE, 1.0F, var0, var1);
+         } else if (var4) {
+            return new Result(Tier.OVERCRIT, 1.0F + 1.75F * var1, var0, var1);
+         } else {
+            float var6 = Math.max(var1, var2);
+            return new Result(Tier.CRIT, 1.0F + var6, var0, var1);
+         }
+      } else {
+         return new Result(Tier.NONE, 1.0F, var0, var1);
+      }
+   }
 
-    /**
-     * The final damage pipeline:
-     *   D_final = D_base * M_move * M_crit * mitigation * (1 + B_elem)
-     */
-    public static double damage(double base, double moveMult, Result crit,
-                                double def, double armorPen, double elemBonus) {
-        double mitigation = 100.0 / (100.0 + def * (1.0 - clamp(armorPen, 0, 0.75)));
-        return base * moveMult * crit.multiplier * mitigation * (1.0 + elemBonus);
-    }
+   public static double damage(double var0, double var2, Result var4, double var5, double var7, double var9) {
+      double var11 = 100.0 / (100.0 + var5 * (1.0 - clamp(var7, 0.0, 0.75)));
+      return var0 * var2 * (double)var4.multiplier * var11 * (1.0 + var9);
+   }
 
-    public static double clamp(double v, double lo, double hi) {
-        return Math.max(lo, Math.min(hi, v));
-    }
+   public static double clamp(double var0, double var2, double var4) {
+      return Math.max(var2, Math.min(var4, var0));
+   }
 
-    private Crit() { }
+   private Crit() {
+   }
+
+   public static final class Result {
+      public final Tier tier;
+      public final float multiplier;
+      public final float rate;
+      public final float critDmg;
+
+      public Result(Tier var1, float var2, float var3, float var4) {
+         this.tier = var1;
+         this.multiplier = var2;
+         this.rate = var3;
+         this.critDmg = var4;
+      }
+
+      public boolean crit() {
+         return this.tier != Tier.NONE;
+      }
+
+      public boolean over() {
+         return this.tier == Tier.OVERCRIT;
+      }
+   }
+
+   public static enum Tier {
+      NONE,
+      CRIT,
+      OVERCRIT;
+   }
 }

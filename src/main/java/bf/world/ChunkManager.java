@@ -3,604 +3,716 @@ package bf.world;
 import bf.debug.PerfTrace;
 import bf.gfx.Renderer;
 import bf.world.save.SaveManager;
-
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Streams chunks around the player through the TERRAIN -> DECORATED -> LIT -> MESHED pipeline.
- *
- * Phase 1B additions (kept):
- *  - edge-aware water wake-up on generation (border-active liquid only);
- *  - save-restore chunks skip decorate();
- *  - modified chunks are flushed to the database BEFORE they unload.
- *
- * Phase 2A: background meshing. CPU vertex-array building (Mesher) runs on
- * a fixed daemon pool ("strata-mesher", cores/2 threads) over IMMUTABLE
- * MeshSnapshot copies of the 3x3 chunk neighborhood; the render thread
- * drains finished buffers and uploads them to OpenGL under a strict ~2
- * ms/frame budget. No more chunk-edit / exploration micro-stutters.
- * A deterministic synchronous fallback (syncMeshing=true, used by HeadlessTest)
- * keeps every build verifiable without threads.
- *
- * Wave 2: the dead smooth-mode branch is gone - every mesh goes through
- * Mesher.buildBlock (the unified fractional-height pipeline).
- */
 public final class ChunkManager {
-    private final World world;
-    /** Nullable for headless runs (no GL context): finished meshes are marked
-     *  directly instead of uploaded. */
-    private final Renderer renderer;
-    private final SaveManager save;   // nullable: headless runs pass null
-    private int radius;
+   private final World world;
+   private final Renderer renderer;
+   private final SaveManager save;
+   private int radius;
+   private final ConcurrentLinkedQueue<MeshResult> finished = new ConcurrentLinkedQueue<>();
+   private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
+   private ExecutorService mesherPool;
+   private final AtomicInteger poolThreadNo = new AtomicInteger();
+   public static final int SNAPSHOT_POOL_SIZE = 16;
+   private final ConcurrentLinkedQueue<MeshSnapshot> snapshotPool = new ConcurrentLinkedQueue<>();
+   private final AtomicInteger snapshotsLeased = new AtomicInteger();
+   public int diagPoolHits;
+   public int diagPoolMisses;
+   private static final long UPLOAD_BUDGET_NS = 2000000L;
+   public int diagSubmitted;
+   public int diagUploaded;
+   public int diagDropped;
+   public final boolean syncMeshing;
+   private volatile boolean asyncGen;
+   private ExecutorService genPool;
+   private final Set<Long> genInFlight = ConcurrentHashMap.newKeySet();
+   private final AtomicInteger genThreadNo = new AtomicInteger();
+   public int diagGenTerrain;
+   public int diagGenDecorated;
+   private int lastCx = Integer.MAX_VALUE;
+   private int lastCz = Integer.MAX_VALUE;
 
-    // ------------------------------------------------------------------ async mesher
+   public void enableAsyncGen() {
+      this.asyncGen = true;
+      this.ensureGenPool();
+   }
 
-    /** A completed CPU mesh waiting for its GPU upload on the render thread. */
-    public static final class MeshResult {
-        public final long key;
-        public final Chunk chunk;         // the live chunk the snapshot was taken from
-        public final Mesher.Buf[] bufs;
-        MeshResult(long key, Chunk chunk, Mesher.Buf[] bufs) { this.key = key; this.chunk = chunk; this.bufs = bufs; }
-    }
+   public boolean asyncGen() {
+      return this.asyncGen;
+   }
 
-    private final ConcurrentLinkedQueue<MeshResult> finished = new ConcurrentLinkedQueue<>();
-    private final Set<Long> inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private ExecutorService mesherPool;
-    private final AtomicInteger poolThreadNo = new AtomicInteger();
-    // ---- Phase 3D: zero-GC remeshing ----
-    /** Bounded pool of reusable 3x3 MeshSnapshot buffers (~16). Worker jobs lease
-     *  one, build into CPU buffers, then hand the snapshot back - multi-chunk
-     *  structural collapses and fluid cascades no longer allocate ~13 MB of
-     *  snapshot arrays per burst. Oversubscribed jobs fall back to allocation. */
-    public static final int SNAPSHOT_POOL_SIZE = 16;
-    private final ConcurrentLinkedQueue<MeshSnapshot> snapshotPool = new ConcurrentLinkedQueue<>();
-    private final AtomicInteger snapshotsLeased = new AtomicInteger();
-    public int diagPoolHits, diagPoolMisses;
-    /** Upload budget per frame (nanos). */
-    private static final long UPLOAD_BUDGET_NS = 2_000_000L;
-    public int diagSubmitted, diagUploaded, diagDropped;
-    /** Deterministic no-thread mode (HeadlessTest). */
-    public final boolean syncMeshing;
+   public int pendingGenJobs() {
+      return this.genInFlight.size();
+   }
 
-    // ------------------------------------------------------------------ G1.3 async generation
+   private void ensureGenPool() {
+      if (this.asyncGen && this.genPool == null) {
+         int var1 = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2 - 1));
+         this.genPool = Executors.newFixedThreadPool(var1, var1x -> {
+            Thread var2 = new Thread(var1x, "strata-gen-" + this.genThreadNo.incrementAndGet());
+            var2.setDaemon(true);
+            var2.setPriority(4);
+            return var2;
+         });
+         System.out.println("[gen] async generation pool ready (" + var1 + " thread" + (var1 == 1 ? "" : "s") + ")");
+      }
+   }
 
-    /** G1.3: chunk GENERATION (terrain + decorate + light) on the
-     *  "strata-gen" worker pool. The main thread only SUBMITS nearest-first
-     *  tasks (microseconds) - the heavy density field, structure stamping and
-     *  light bake happen off the render/sim thread, so a teleport fills the
-     *  load radius in a fraction of the old 3 ms/frame trickle (which needed
-     *  3+ seconds for a 8-radius ring). Disabled by default: Main enables it
-     *  after boot; HeadlessTest drives the deterministic synchronous path. */
-    private volatile boolean asyncGen;
-    private ExecutorService genPool;
-    private final Set<Long> genInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final AtomicInteger genThreadNo = new AtomicInteger();
-    /** G1.3 telemetry: terrain chunks built / decorated+lit by workers. */
-    public int diagGenTerrain, diagGenDecorated;
-
-    /** Enables the background generation pool (Main calls once at boot). */
-    public void enableAsyncGen() {
-        asyncGen = true;
-        ensureGenPool();
-    }
-
-    public boolean asyncGen() { return asyncGen; }
-
-    /** In-flight generation tasks (watchdog / F3 telemetry). */
-    public int pendingGenJobs() { return genInFlight.size(); }
-
-    private void ensureGenPool() {
-        if (!asyncGen || genPool != null) return;
-        int threads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2 - 1));
-        genPool = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = new Thread(r, "strata-gen-" + genThreadNo.incrementAndGet());
-            t.setDaemon(true);
-            t.setPriority(Thread.NORM_PRIORITY - 1);
-            return t;
-        });
-        System.out.println("[gen] async generation pool ready (" + threads + " thread"
-                + (threads == 1 ? "" : "s") + ")");
-    }
-
-    /** One TERRAIN task: generate + (optional) save-image overlay + publish.
-     *  Writes only the new chunk's arrays; the map publication is the
-     *  happens-before edge so readers never see a half-filled column. */
-    private void submitTerrainTask(int cx, int cz) {
-        long key = Chunk.key(cx, cz);
-        if (world.map.get(key) != null) return;             // already generated
-        if (!genInFlight.add(key)) return;                  // already queued
-        ensureGenPool();
-        genPool.submit(() -> {
-            try {
-                if (world.map.get(key) != null) return;
-                Chunk c = new Chunk(cx, cz);
-                world.gen.generateTerrain(c);
-                if (world.savedChunks != null) {
-                    synchronized (world.savedChunks) {
-                        byte[] img = world.savedChunks.remove(key);
-                        if (img != null) world.applySavedImage(c, img);
-                    }
-                }
-                if (world.savedExtras != null) {
-                    synchronized (world.savedExtras) {
-                        SaveManager.ChunkExtras e = world.savedExtras.remove(key);
-                        if (e != null) {
-                            world.ghosts.restoreChunk(c, e.placed, e.ghosts);
-                            if (e.shapeData != null) c.shapeData = e.shapeData;
-                            if (e.fracHeight != null) c.fracHeight = e.fracHeight;
+   private void submitTerrainTask(int var1, int var2) {
+      long var3 = Chunk.key(var1, var2);
+      if (this.world.map.get(var3) == null) {
+         if (this.genInFlight.add(var3)) {
+            this.ensureGenPool();
+            this.genPool.submit(() -> {
+               try {
+                  if (this.world.map.get(var3) == null) {
+                     Chunk var5 = new Chunk(var1, var2);
+                     this.world.gen.generateTerrain(var5);
+                     if (this.world.savedChunks != null) {
+                        synchronized (this.world.savedChunks) {
+                           byte[] var7 = this.world.savedChunks.remove(var3);
+                           if (var7 != null) {
+                              this.world.applySavedImage(var5, var7);
+                           }
                         }
-                    }
-                }
-                world.map.put(key, c);
-                diagGenTerrain++;
-            } catch (Throwable t) {
-                System.err.println("[gen] terrain task failed for " + cx + "," + cz + ": " + t);
-            } finally {
-                genInFlight.remove(key);
-            }
-        });
-    }
+                     }
 
-    /** One DECORATE task: stamps features/structures (genLock - the world
-     *  anchor lists + the structural pre-bake scratch are serialized), wakes
-     *  border water (fluidLock) and bakes light (lightLock). Requires all 8
-     *  neighbors at TERRAIN+; if one is still generating the task exits and
-     *  update() resubmits it next frame. */
-    private void submitDecorateTask(Chunk c) {
-        long key = Chunk.key(c.cx, c.cz);
-        if (c.stage != Chunk.Stage.TERRAIN) return;
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                if (world.chunk(c.cx + dx, c.cz + dz) == null) return;   // neighbors not yet in
-            }
-        if (!genInFlight.add(key)) return;
-        ensureGenPool();
-        genPool.submit(() -> {
-            try {
-                Chunk live = world.map.get(key);
-                if (live == null || live.stage != Chunk.Stage.TERRAIN) return;
-                synchronized (world.genLock) {
-                    world.gen.decorate(live);
-                    world.wakeGeneratedWater(live, true);
-                }
-                synchronized (world.lightLock) {
-                    world.initLight(live);
-                }
-                diagGenDecorated++;
-            } catch (Throwable t) {
-                System.err.println("[gen] decorate task failed for " + c.cx + "," + c.cz + ": " + t);
-            } finally {
-                genInFlight.remove(key);
-            }
-        });
-    }
+                     if (this.world.savedExtras != null) {
+                        synchronized (this.world.savedExtras) {
+                           SaveManager.ChunkExtras var20 = this.world.savedExtras.remove(var3);
+                           if (var20 != null) {
+                              this.world.ghosts.restoreChunk(var5, var20.placed, var20.ghosts);
+                              if (var20.shapeData != null) {
+                                 var5.shapeData = var20.shapeData;
+                              }
 
-    /** One LIGHT task (save-image restores publish at DECORATED and skip
-     *  decorate()): the light bake alone, under the shared lightLock. */
-    private void submitLightTask(Chunk c) {
-        long key = Chunk.key(c.cx, c.cz);
-        if (c.stage != Chunk.Stage.DECORATED) return;
-        if (!genInFlight.add(key)) return;
-        ensureGenPool();
-        genPool.submit(() -> {
-            try {
-                Chunk live = world.map.get(key);
-                if (live == null || live.stage != Chunk.Stage.DECORATED) return;
-                synchronized (world.lightLock) {
-                    world.initLight(live);
-                }
-                diagGenDecorated++;
-            } catch (Throwable t) {
-                System.err.println("[gen] light task failed for " + c.cx + "," + c.cz + ": " + t);
-            } finally {
-                genInFlight.remove(key);
-            }
-        });
-    }
-
-    public ChunkManager(World world, Renderer renderer, int radius) {
-        this(world, renderer, radius, null, false);
-    }
-
-    public ChunkManager(World world, Renderer renderer, int radius, SaveManager save) {
-        this(world, renderer, radius, save, false);
-    }
-
-    public ChunkManager(World world, Renderer renderer, int radius, SaveManager save, boolean syncMeshing) {
-        this.world = world;
-        this.renderer = renderer;
-        this.radius = radius;
-        this.save = save;
-        this.syncMeshing = syncMeshing;
-    }
-
-    /** Headless constructor (no GL, no save, async pool, deterministic test target). */
-    public ChunkManager(World world, int radius) {
-        this(world, null, radius, null, false);
-    }
-
-    private void ensurePool() {
-        if (syncMeshing || mesherPool != null) return;
-        // PART 2: bounded pool - max(1, min(4, cores/2 - 1)) mesher threads at
-        // NORM_PRIORITY-1. The unbounded cores/2 pool (11 threads on a
-        // 22-core box) over-scheduled the CPU during worldgen bursts and
-        // starved the main-thread slice, feeding the <5 s freezes.
-        int threads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2 - 1));
-        mesherPool = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = new Thread(r, "strata-mesher-" + poolThreadNo.incrementAndGet());
-            t.setDaemon(true);
-            t.setPriority(Thread.NORM_PRIORITY - 1);
-            return t;
-        });
-        System.out.println("[mesher] async pool ready (" + threads + " thread" + (threads == 1 ? "" : "s") + ")");
-    }
-
-    /** Leases a snapshot: pooled refill when one is free, else allocates. */
-    private MeshSnapshot leaseSnapshot(Chunk c) {
-        MeshSnapshot pooled = snapshotPool.poll();
-        if (pooled != null) {
-            diagPoolHits++;
-            return pooled.refill(world, c);
-        }
-        diagPoolMisses++;
-        snapshotsLeased.incrementAndGet();
-        return MeshSnapshot.of(world, c);
-    }
-
-    /** Returns a spent snapshot to the pool (bounded; extras are dropped for GC). */
-    private void releaseSnapshot(MeshSnapshot s) {
-        if (snapshotPool.size() < SNAPSHOT_POOL_SIZE) snapshotPool.add(s);
-        else snapshotsLeased.decrementAndGet();
-    }
-
-    public int pooledSnapshots() { return snapshotPool.size(); }
-
-    /** Schedules mesh building for one LIT chunk with LIT neighbors. */
-    private void submitMesh(Chunk c) {
-        long key = Chunk.key(c.cx, c.cz);
-        if (!inFlight.add(key)) return;   // already queued / building
-        ensurePool();
-        PerfTrace.enter(PerfTrace.MESH_SNAPSHOT);
-        MeshSnapshot snap = leaseSnapshot(c);
-        PerfTrace.exit(PerfTrace.MESH_SNAPSHOT);
-        Chunk center = snap.centerChunk();
-        if (syncMeshing) {
-            Mesher.Buf[] b = Mesher.buildBlock(snap, center);
-            if (renderer != null) renderer.uploadBuffers(key, c, b);
-            else markMeshed(c);
-            inFlight.remove(key);
-            diagSubmitted++;
-            releaseSnapshot(snap);
-            return;
-        }
-        diagSubmitted++;
-        mesherPool.submit(() -> {
-            try {
-                Mesher.Buf[] b = Mesher.buildBlock(snap, center);
-                finished.add(new MeshResult(key, c, b));
-            } catch (Throwable t) {
-                System.err.println("[mesher] job failed for chunk " + c.cx + "," + c.cz + ": " + t);
-                inFlight.remove(key);   // let a later frame retry
-            } finally {
-                releaseSnapshot(snap);   // Phase 3D: buffer returns to the pool
-            }
-        });
-    }
-
-    private void markMeshed(Chunk c) {
-        c.meshDirty = false;
-        c.stage = Chunk.Stage.MESHED;
-    }
-
-    /** Render thread: drains finished CPU meshes into GPU buffers under the
-     *  ~2 ms frame budget. Results for unloaded chunks are dropped. */
-    private void drainFinished() {
-        if (finished.isEmpty()) return;
-        long deadline = System.nanoTime() + UPLOAD_BUDGET_NS;
-        PerfTrace.enter(PerfTrace.VBO_UPLOAD);
-        MeshResult r;
-        while ((r = finished.poll()) != null) {
-            inFlight.remove(r.key);
-            diagUploaded++;
-            Chunk live = world.map.get(r.key);
-            if (live == null || live != r.chunk) { diagDropped++; continue; }   // unloaded while building
-            if (renderer != null) renderer.uploadBuffers(r.key, r.chunk, r.bufs);
-            else markMeshed(r.chunk);
-            if (System.nanoTime() >= deadline) break;
-        }
-        PerfTrace.exit(PerfTrace.VBO_UPLOAD);
-    }
-
-    // ------------------------------------------------------------------ streaming
-
-    public void setRadius(int r) {
-        radius = Math.max(2, Math.min(16, r));
-        // drop chunks now out of range
-        List<Long> remove = new ArrayList<>();
-        for (Chunk c : world.map.values()) {
-            if (Math.max(Math.abs(c.cx - lastCx), Math.abs(c.cz - lastCz)) > radius + 2) remove.add(Chunk.key(c.cx, c.cz));
-        }
-        for (Long k : remove) {
-            Chunk c = world.map.remove(k);
-            if (c != null) {
-                if (save != null) save.saveIfModified(c);
-                if (renderer != null) renderer.deleteChunk(c);
-            }
-        }
-    }
-
-    public int radius() { return radius; }
-
-    private int lastCx = Integer.MAX_VALUE, lastCz = Integer.MAX_VALUE;
-
-    /** Creates a chunk with terrain; overlays the saved image when the save
-     *  database has one for it (restore path skips decorate() entirely). */
-    private Chunk createChunk(int cx, int cz) {
-        Chunk c = new Chunk(cx, cz);
-        world.gen.generateTerrain(c);
-        if (world.savedChunks != null) {
-            byte[] img = world.savedChunks.remove(Chunk.key(cx, cz));
-            if (img != null) world.applySavedImage(c, img);
-        }
-        // Phase 3D: restore player-placed provenance + reconstruction ghosts (v3 DB)
-        if (world.savedExtras != null) {
-            SaveManager.ChunkExtras e = world.savedExtras.remove(Chunk.key(cx, cz));
-            if (e != null) {
-                world.ghosts.restoreChunk(c, e.placed, e.ghosts);
-                // Phase 9 v5: restore the non-cube shape sidecar
-                if (e.shapeData != null) c.shapeData = e.shapeData;
-                // Wave 1 v7: restore the fractional-height sidecar (null on v6
-                // rows = every cell full 8/8, the legacy default)
-                if (e.fracHeight != null) c.fracHeight = e.fracHeight;
-            }
-        }
-        world.map.put(Chunk.key(cx, cz), c);
-        return c;
-    }
-
-    /** Forces the spawn area (3x3 chunks) through the whole pipeline synchronously. */
-    public void ensureSpawn() {
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                Chunk c = world.chunk(dx, dz);
-                if (c == null) c = createChunk(dx, dz);
-                decorateAround(dx, dz);
-                if (c.stage == Chunk.Stage.DECORATED) world.wakeGeneratedWater(c, true);
-                if (c.stage != Chunk.Stage.LIT && c.stage.ordinal() < 3) world.initLight(c);
-            }
-    }
-
-    /** G4.5: forces the 5x5 chunk block around a world position through the
-     *  FULL pipeline (terrain -> decorate/stamp -> light) synchronously - the
-     *  /tp landmark path stamps its destination BEFORE the player lands. */
-    public void ensureAreaLIT(int wx, int wz) {
-        int ccx = Math.floorDiv(wx, 16), ccz = Math.floorDiv(wz, 16);
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++) {
-                Chunk c = world.chunk(ccx + dx, ccz + dz);
-                if (c == null) c = createChunk(ccx + dx, ccz + dz);
-                decorateAround(ccx + dx, ccz + dz);
-                if (c.stage == Chunk.Stage.DECORATED) world.wakeGeneratedWater(c, true);
-                if (c.stage != Chunk.Stage.LIT && c.stage.ordinal() < 3) world.initLight(c);
-            }
-    }
-
-    private void decorateAround(int cx, int cz) {
-        Chunk c = world.chunk(cx, cz);
-        if (c == null || c.stage == Chunk.Stage.EMPTY) return;
-        // decorate requires all 8 neighbors to have terrain
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                Chunk n = world.chunk(cx + dx, cz + dz);
-                if (n == null) createChunk(cx + dx, cz + dz);
-            }
-        if (c.stage == Chunk.Stage.TERRAIN) {
-            world.gen.decorate(c);
-            // STRATA Phase 1B: enqueue ONLY border-active generated liquid
-            // (open air / lower-level neighbor). Ocean interiors stay dormant.
-            world.wakeGeneratedWater(c, true);
-        }
-    }
-
-    public void update(double px, double pz) {
-        int ccx = Math.floorDiv((int) Math.floor(px), 16);
-        int ccz = Math.floorDiv((int) Math.floor(pz), 16);
-        lastCx = ccx; lastCz = ccz;
-
-        // PART 2: finished async meshes -> GPU (2 ms budget) FIRST so uploads
-        // pace with builds
-        drainFinished();
-
-        // unload distant chunks
-        if (world.map.size() > (radius * 2 + 3) * (radius * 2 + 3) + 64) {
-            List<Chunk> far = new ArrayList<>();
-            for (Chunk c : world.map.values()) {
-                if (Math.max(Math.abs(c.cx - ccx), Math.abs(c.cz - ccz)) > radius + 2) far.add(c);
-            }
-            far.sort(Comparator.comparingLong((Chunk c) -> -Math.abs(c.cx - ccx) - Math.abs(c.cz - ccz)));
-            for (int i = 0; i < Math.min(8, far.size()); i++) {
-                Chunk c = far.get(i);
-                world.map.remove(Chunk.key(c.cx, c.cz));
-                if (save != null) save.saveIfModified(c);   // edits survive unloading
-                if (renderer != null) renderer.deleteChunk(c);
-            }
-        }
-
-        // candidate rings around player, nearest first
-        List<int[]> wanted = new ArrayList<>();
-        for (int dx = -radius; dx <= radius; dx++)
-            for (int dz = -radius; dz <= radius; dz++)
-                if (dx * dx + dz * dz <= radius * radius + radius) wanted.add(new int[]{ccx + dx, ccz + dz, dx * dx + dz * dz});
-        wanted.sort(Comparator.comparingInt(a -> a[2]));
-
-        if (asyncGen) {
-            // ---- G1.3: nearest-first TASK SUBMISSION ONLY (the heavy work is
-            // on the strata-gen pool; the main thread stays free for the
-            // render loop). TERRAIN tasks for missing chunks, DECORATE tasks
-            // for bare terrain (their own submission creates the missing
-            // neighbor terrain tasks first). The budget counts SUBMISSIONS,
-            // not iterations - already-complete chunks must never starve the
-            // outer wanted ring (the "48 interior chunks eat the budget every
-            // frame and the ring never generates" bug).
-            int submitBudget = 48;
-            for (int[] w : wanted) {
-                int cx = w[0], cz = w[1];
-                Chunk c = world.chunk(cx, cz);
-                if (c == null) {
-                    if (submitBudget-- <= 0) break;
-                    submitTerrainTask(cx, cz);
-                } else if (c.stage == Chunk.Stage.TERRAIN) {
-                    if (submitBudget-- <= 0) break;
-                    for (int dx = -1; dx <= 1; dx++)
-                        for (int dz = -1; dz <= 1; dz++) {
-                            if (dx == 0 && dz == 0) continue;
-                            if (world.chunk(cx + dx, cz + dz) == null) submitTerrainTask(cx + dx, cz + dz);
+                              if (var20.fracHeight != null) {
+                                 var5.fracHeight = var20.fracHeight;
+                              }
+                           }
                         }
-                    submitDecorateTask(c);
-                } else if (c.stage == Chunk.Stage.DECORATED) {
-                    if (submitBudget-- <= 0) break;
-                    submitLightTask(c);   // save-image restores skip decorate()
-                }
-                if (c != null && c.stage == Chunk.Stage.LIT && c.meshDirty) {
-                    if (neighborsLit(cx, cz)) submitMesh(c);   // async (or sync in fallback mode)
-                }
+                     }
+
+                     this.world.map.put(var3, var5);
+                     this.diagGenTerrain++;
+                     return;
+                  }
+               } catch (Throwable var17) {
+                  System.err.println("[gen] terrain task failed for " + var1 + "," + var2 + ": " + var17);
+                  return;
+               } finally {
+                  this.genInFlight.remove(var3);
+               }
+            });
+         }
+      }
+   }
+
+   private void submitDecorateTask(Chunk var1) {
+      long var2 = Chunk.key(var1.cx, var1.cz);
+      if (var1.stage == Chunk.Stage.TERRAIN) {
+         for (int var4 = -1; var4 <= 1; var4++) {
+            for (int var5 = -1; var5 <= 1; var5++) {
+               if ((var4 != 0 || var5 != 0) && this.world.chunk(var1.cx + var4, var1.cz + var5) == null) {
+                  return;
+               }
             }
-        } else {
-        // PART 2: TIME-budgeted streaming with SPLIT phase budgets so the
-        // watchdog phase graph can prove each one stays cheap on its own:
-        // chunk GENERATION+DECORATION <= 3 ms, LIGHTING <= 2 ms (both were a
-        // shared 6 ms pool before, which let lighting steal gen time).
-        final long genDeadline = System.nanoTime() + 3_000_000L;
-        final long lightDeadline = System.nanoTime() + 2_000_000L;
-        int ops = 0;
-        for (int[] w : wanted) {
-            int cx = w[0], cz = w[1];
-            Chunk c = world.chunk(cx, cz);
-            if (c == null) {
-                if (System.nanoTime() >= genDeadline && ops > 0) break;
-                PerfTrace.enter(PerfTrace.CHUNK_GEN);
-                createChunk(cx, cz);
-                PerfTrace.exit(PerfTrace.CHUNK_GEN);
-                ops++;
-                continue;
+         }
+
+         if (this.genInFlight.add(var2)) {
+            this.ensureGenPool();
+            this.genPool.submit(() -> {
+               try {
+                  Chunk var4x = this.world.map.get(var2);
+                  if (var4x != null && var4x.stage == Chunk.Stage.TERRAIN) {
+                     synchronized (this.world.genLock) {
+                        this.world.gen.decorate(var4x);
+                        this.world.wakeGeneratedWater(var4x, true);
+                     }
+
+                     synchronized (this.world.lightLock) {
+                        this.world.initLight(var4x);
+                     }
+
+                     this.diagGenDecorated++;
+                     return;
+                  }
+               } catch (Throwable var15) {
+                  System.err.println("[gen] decorate task failed for " + var1.cx + "," + var1.cz + ": " + var15);
+                  return;
+               } finally {
+                  this.genInFlight.remove(var2);
+               }
+            });
+         }
+      }
+   }
+
+   private void submitLightTask(Chunk var1) {
+      long var2 = Chunk.key(var1.cx, var1.cz);
+      if (var1.stage == Chunk.Stage.DECORATED) {
+         if (this.genInFlight.add(var2)) {
+            this.ensureGenPool();
+            this.genPool.submit(() -> {
+               try {
+                  Chunk var4 = this.world.map.get(var2);
+                  if (var4 != null && var4.stage == Chunk.Stage.DECORATED) {
+                     synchronized (this.world.lightLock) {
+                        this.world.initLight(var4);
+                     }
+
+                     this.diagGenDecorated++;
+                     return;
+                  }
+               } catch (Throwable var12) {
+                  System.err.println("[gen] light task failed for " + var1.cx + "," + var1.cz + ": " + var12);
+                  return;
+               } finally {
+                  this.genInFlight.remove(var2);
+               }
+            });
+         }
+      }
+   }
+
+   public ChunkManager(World var1, Renderer var2, int var3) {
+      this(var1, var2, var3, null, false);
+   }
+
+   public ChunkManager(World var1, Renderer var2, int var3, SaveManager var4) {
+      this(var1, var2, var3, var4, false);
+   }
+
+   public ChunkManager(World var1, Renderer var2, int var3, SaveManager var4, boolean var5) {
+      this.world = var1;
+      this.renderer = var2;
+      this.radius = var3;
+      this.save = var4;
+      this.syncMeshing = var5;
+   }
+
+   public ChunkManager(World var1, int var2) {
+      this(var1, null, var2, null, false);
+   }
+
+   private void ensurePool() {
+      if (!this.syncMeshing && this.mesherPool == null) {
+         int var1 = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2 - 1));
+         this.mesherPool = Executors.newFixedThreadPool(var1, var1x -> {
+            Thread var2 = new Thread(var1x, "strata-mesher-" + this.poolThreadNo.incrementAndGet());
+            var2.setDaemon(true);
+            var2.setPriority(4);
+            return var2;
+         });
+         System.out.println("[mesher] async pool ready (" + var1 + " thread" + (var1 == 1 ? "" : "s") + ")");
+      }
+   }
+
+   private MeshSnapshot leaseSnapshot(Chunk var1) {
+      MeshSnapshot var2 = this.snapshotPool.poll();
+      if (var2 != null) {
+         this.diagPoolHits++;
+         return var2.refill(this.world, var1);
+      } else {
+         this.diagPoolMisses++;
+         this.snapshotsLeased.incrementAndGet();
+         return MeshSnapshot.of(this.world, var1);
+      }
+   }
+
+   private void releaseSnapshot(MeshSnapshot var1) {
+      if (this.snapshotPool.size() < 16) {
+         this.snapshotPool.add(var1);
+      } else {
+         this.snapshotsLeased.decrementAndGet();
+      }
+   }
+
+   public int pooledSnapshots() {
+      return this.snapshotPool.size();
+   }
+
+   private void submitMesh(Chunk var1) {
+      long var2 = Chunk.key(var1.cx, var1.cz);
+      if (this.inFlight.add(var2)) {
+         this.ensurePool();
+         PerfTrace.enter(5);
+         MeshSnapshot var4 = this.leaseSnapshot(var1);
+         PerfTrace.exit(5);
+         Chunk var5 = var4.centerChunk();
+         if (this.syncMeshing) {
+            Mesher.Buf[] var6 = Mesher.buildBlock(var4, var5);
+            if (this.renderer != null) {
+               this.renderer.uploadBuffers(var2, var1, var6);
+            } else {
+               this.markMeshed(var1);
             }
-            if (c.stage == Chunk.Stage.TERRAIN) {
-                if (System.nanoTime() >= genDeadline && ops > 0) break;
-                PerfTrace.enter(PerfTrace.CHUNK_GEN);
-                decorateAround(cx, cz);
-                PerfTrace.exit(PerfTrace.CHUNK_GEN);
-                ops++;
+
+            this.inFlight.remove(var2);
+            this.diagSubmitted++;
+            this.releaseSnapshot(var4);
+         } else {
+            this.diagSubmitted++;
+            this.mesherPool.submit(() -> {
+               try {
+                  Mesher.Buf[] var6x = Mesher.buildBlock(var4, var5);
+                  this.finished.add(new MeshResult(var2, var1, var6x));
+               } catch (Throwable var10) {
+                  System.err.println("[mesher] job failed for chunk " + var1.cx + "," + var1.cz + ": " + var10);
+                  this.inFlight.remove(var2);
+               } finally {
+                  this.releaseSnapshot(var4);
+               }
+            });
+         }
+      }
+   }
+
+   private void markMeshed(Chunk var1) {
+      var1.meshDirty = false;
+      var1.stage = Chunk.Stage.MESHED;
+   }
+
+   private void drainFinished() {
+      if (!this.finished.isEmpty()) {
+         long var1 = System.nanoTime() + 2000000L;
+         PerfTrace.enter(6);
+
+         MeshResult var3;
+         while ((var3 = this.finished.poll()) != null) {
+            this.inFlight.remove(var3.key);
+            this.diagUploaded++;
+            Chunk var4 = this.world.map.get(var3.key);
+            if (var4 != null && var4 == var3.chunk) {
+               if (this.renderer != null) {
+                  this.renderer.uploadBuffers(var3.key, var3.chunk, var3.bufs);
+               } else {
+                  this.markMeshed(var3.chunk);
+               }
+
+               if (System.nanoTime() >= var1) {
+                  break;
+               }
+            } else {
+               this.diagDropped++;
             }
-            if (c.stage == Chunk.Stage.DECORATED) {
-                if (System.nanoTime() >= lightDeadline && ops > 0) break;
-                PerfTrace.enter(PerfTrace.LIGHTING);
-                world.initLight(c);
-                PerfTrace.exit(PerfTrace.LIGHTING);
-                ops++;
+         }
+
+         PerfTrace.exit(6);
+      }
+   }
+
+   public void setRadius(int var1) {
+      this.radius = Math.max(2, Math.min(32, var1)); // v5.6.1: cap raised 16 -> 32
+      ArrayList<Long> var2 = new ArrayList();
+
+      for (Chunk var4 : this.world.map.values()) {
+         if (Math.max(Math.abs(var4.cx - this.lastCx), Math.abs(var4.cz - this.lastCz)) > this.radius + 2) {
+            var2.add(Chunk.key(var4.cx, var4.cz));
+         }
+      }
+
+      for (Long var7 : var2) {
+         Chunk var5 = this.world.map.remove(var7);
+         if (var5 != null) {
+            if (this.save != null) {
+               this.save.saveIfModified(var5);
             }
-            if (c.stage == Chunk.Stage.LIT && c.meshDirty) {
-                if (neighborsLit(cx, cz)) submitMesh(c);   // async (or sync in fallback mode)
+
+            if (this.renderer != null) {
+               this.renderer.deleteChunk(var5);
             }
-        }
-        }   // end synchronous generation path
 
-        // remesh dirty chunks (edits, relights) - nearest first, time-boxed
-        final long remeshDeadline = System.nanoTime() + 5_000_000L;
-        List<Chunk> dirty = new ArrayList<>();
-        for (Chunk c : world.map.values()) {
-            if (c.meshDirty && Math.max(Math.abs(c.cx - ccx), Math.abs(c.cz - ccz)) <= radius + 1
-                    && c.stage.ordinal() >= Chunk.Stage.DECORATED.ordinal()) dirty.add(c);
-        }
-        dirty.sort(Comparator.comparingLong((Chunk c) -> Math.abs(c.cx - ccx) + Math.abs(c.cz - ccz)));
-        int remeshBudget = 8;
-        for (Chunk c : dirty) {
-            if (remeshBudget-- <= 0) break;
-            if (System.nanoTime() >= remeshDeadline) break;
-            if (neighborsLit(c.cx, c.cz)) submitMesh(c);
-        }
-    }
-
-    private boolean neighborsLit(int cx, int cz) {
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                Chunk n = world.chunk(cx + dx, cz + dz);
-                if (n == null || n.stage.ordinal() < Chunk.Stage.LIT.ordinal()) return false;
+            // v5.6: forget the scan state so the chunk's machines re-register when it reloads
+            if (this.world.electrical != null) {
+               this.world.electrical.onChunkUnloaded(var5.cx, var5.cz);
             }
-        return true;
-    }
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ PART 1 telemetry accessors
+   public int radius() {
+      return this.radius;
+   }
 
-    /** Mesh jobs queued or building right now (watchdog / overlay / log). */
-    public int pendingMeshJobs() { return inFlight.size(); }
+   private Chunk createChunk(int var1, int var2) {
+      Chunk var3 = new Chunk(var1, var2);
+      this.world.gen.generateTerrain(var3);
+      if (this.world.savedChunks != null) {
+         byte[] var4 = this.world.savedChunks.remove(Chunk.key(var1, var2));
+         if (var4 != null) {
+            this.world.applySavedImage(var3, var4);
+         }
+      }
 
-    /** Finished CPU meshes waiting for their GPU upload. */
-    public int pendingUploads() { return finished.size(); }
-
-    /** Chunks currently flagged for remesh (edit / relight backlog). */
-    public int dirtyMeshCount() {
-        int n = 0;
-        for (Chunk c : world.map.values()) if (c.meshDirty) n++;
-        return n;
-    }
-
-    /** Loaded chunk count. */
-    public int loadedChunks() { return world.map.size(); }
-
-    /** Blocks until every queued/in-flight mesh AND generation job finished
-     *  (tests + shutdown). */
-    public void awaitMeshing() {
-        if (asyncGen && genPool != null) {
-            long t0 = System.currentTimeMillis();
-            while (!genInFlight.isEmpty() && System.currentTimeMillis() - t0 < 15000) {
-                try { Thread.sleep(2); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+      if (this.world.savedExtras != null) {
+         SaveManager.ChunkExtras var5 = this.world.savedExtras.remove(Chunk.key(var1, var2));
+         if (var5 != null) {
+            this.world.ghosts.restoreChunk(var3, var5.placed, var5.ghosts);
+            if (var5.shapeData != null) {
+               var3.shapeData = var5.shapeData;
             }
-        }
-        if (syncMeshing) return;
-        long t0 = System.currentTimeMillis();
-        while (!inFlight.isEmpty() && System.currentTimeMillis() - t0 < 5000) {
-            drainFinished();
-            if (!inFlight.isEmpty()) {
-                try { Thread.sleep(2); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-            }
-        }
-        drainFinished();
-    }
 
-    public void shutdown() {
-        // flush every remaining modified chunk before the world map goes away
-        if (save != null) for (Chunk c : world.map.values()) save.saveIfModified(c);
-        awaitMeshing();
-        if (genPool != null) {
-            genPool.shutdown();
+            if (var5.fracHeight != null) {
+               var3.fracHeight = var5.fracHeight;
+            }
+         }
+      }
+
+      this.world.map.put(Chunk.key(var1, var2), var3);
+      return var3;
+   }
+
+   public void ensureSpawn() {
+      for (int var1 = -1; var1 <= 1; var1++) {
+         for (int var2 = -1; var2 <= 1; var2++) {
+            Chunk var3 = this.world.chunk(var1, var2);
+            if (var3 == null) {
+               var3 = this.createChunk(var1, var2);
+            }
+
+            this.decorateAround(var1, var2);
+            if (var3.stage == Chunk.Stage.DECORATED) {
+               this.world.wakeGeneratedWater(var3, true);
+            }
+
+            if (var3.stage != Chunk.Stage.LIT && var3.stage.ordinal() < 3) {
+               this.world.initLight(var3);
+            }
+         }
+      }
+   }
+
+   public void ensureAreaLIT(int var1, int var2) {
+      int var3 = Math.floorDiv(var1, 16);
+      int var4 = Math.floorDiv(var2, 16);
+
+      for (int var5 = -2; var5 <= 2; var5++) {
+         for (int var6 = -2; var6 <= 2; var6++) {
+            Chunk var7 = this.world.chunk(var3 + var5, var4 + var6);
+            if (var7 == null) {
+               var7 = this.createChunk(var3 + var5, var4 + var6);
+            }
+
+            this.decorateAround(var3 + var5, var4 + var6);
+            if (var7.stage == Chunk.Stage.DECORATED) {
+               this.world.wakeGeneratedWater(var7, true);
+            }
+
+            if (var7.stage != Chunk.Stage.LIT && var7.stage.ordinal() < 3) {
+               this.world.initLight(var7);
+            }
+         }
+      }
+   }
+
+   private void decorateAround(int var1, int var2) {
+      Chunk var3 = this.world.chunk(var1, var2);
+      if (var3 != null && var3.stage != Chunk.Stage.EMPTY) {
+         for (int var4 = -1; var4 <= 1; var4++) {
+            for (int var5 = -1; var5 <= 1; var5++) {
+               Chunk var6 = this.world.chunk(var1 + var4, var2 + var5);
+               if (var6 == null) {
+                  this.createChunk(var1 + var4, var2 + var5);
+               }
+            }
+         }
+
+         if (var3.stage == Chunk.Stage.TERRAIN) {
+            this.world.gen.decorate(var3);
+            this.world.wakeGeneratedWater(var3, true);
+         }
+      }
+   }
+
+   public void update(double var1, double var3) {
+      int var5 = Math.floorDiv((int)Math.floor(var1), 16);
+      int var6 = Math.floorDiv((int)Math.floor(var3), 16);
+      this.lastCx = var5;
+      this.lastCz = var6;
+      this.drainFinished();
+      if (this.world.map.size() > (this.radius * 2 + 3) * (this.radius * 2 + 3) + 64) {
+         ArrayList<Chunk> var7 = new ArrayList<>();
+
+         for (Chunk var9 : this.world.map.values()) {
+            if (Math.max(Math.abs(var9.cx - var5), Math.abs(var9.cz - var6)) > this.radius + 2) {
+               var7.add(var9);
+            }
+         }
+
+         var7.sort(Comparator.comparingLong(var2 -> (long)(-Math.abs(var2.cx - var5) - Math.abs(var2.cz - var6))));
+
+         for (int var19 = 0; var19 < Math.min(8, var7.size()); var19++) {
+            Chunk var24 = (Chunk)var7.get(var19);
+            this.world.map.remove(Chunk.key(var24.cx, var24.cz));
+            if (this.save != null) {
+               this.save.saveIfModified(var24);
+            }
+
+            if (this.renderer != null) {
+               this.renderer.deleteChunk(var24);
+            }
+         }
+      }
+
+      ArrayList<int[]> var18 = new ArrayList();
+
+      for (int var20 = -this.radius; var20 <= this.radius; var20++) {
+         for (int var25 = -this.radius; var25 <= this.radius; var25++) {
+            if (var20 * var20 + var25 * var25 <= this.radius * this.radius + this.radius) {
+               var18.add(new int[]{var5 + var20, var6 + var25, var20 * var20 + var25 * var25});
+            }
+         }
+      }
+
+      var18.sort(Comparator.comparingInt(var0 -> var0[2]));
+      if (this.asyncGen) {
+         int var21 = 48;
+
+         for (int[] var10 : var18) {
+            int var11 = var10[0];
+            int var12 = var10[1];
+            Chunk var13 = this.world.chunk(var11, var12);
+            if (var13 == null) {
+               if (var21-- <= 0) {
+                  break;
+               }
+
+               this.submitTerrainTask(var11, var12);
+            } else if (var13.stage != Chunk.Stage.TERRAIN) {
+               if (var13.stage == Chunk.Stage.DECORATED) {
+                  if (var21-- <= 0) {
+                     break;
+                  }
+
+                  this.submitLightTask(var13);
+               }
+            } else {
+               if (var21-- <= 0) {
+                  break;
+               }
+
+               for (int var14 = -1; var14 <= 1; var14++) {
+                  for (int var15 = -1; var15 <= 1; var15++) {
+                     if ((var14 != 0 || var15 != 0) && this.world.chunk(var11 + var14, var12 + var15) == null) {
+                        this.submitTerrainTask(var11 + var14, var12 + var15);
+                     }
+                  }
+               }
+
+               this.submitDecorateTask(var13);
+            }
+
+            if (var13 != null && var13.stage == Chunk.Stage.LIT && var13.meshDirty && this.neighborsLit(var11, var12)) {
+               this.submitMesh(var13);
+            }
+         }
+      } else {
+         long var22 = System.nanoTime() + 3000000L;
+         long var27 = System.nanoTime() + 2000000L;
+         int var31 = 0;
+
+         for (int[] var36 : var18) {
+            int var37 = var36[0];
+            int var16 = var36[1];
+            Chunk var17 = this.world.chunk(var37, var16);
+            if (var17 == null) {
+               if (System.nanoTime() >= var22 && var31 > 0) {
+                  break;
+               }
+
+               PerfTrace.enter(3);
+               this.createChunk(var37, var16);
+               PerfTrace.exit(3);
+               var31++;
+            } else {
+               if (var17.stage == Chunk.Stage.TERRAIN) {
+                  if (System.nanoTime() >= var22 && var31 > 0) {
+                     break;
+                  }
+
+                  PerfTrace.enter(3);
+                  this.decorateAround(var37, var16);
+                  PerfTrace.exit(3);
+                  var31++;
+               }
+
+               if (var17.stage == Chunk.Stage.DECORATED) {
+                  if (System.nanoTime() >= var27 && var31 > 0) {
+                     break;
+                  }
+
+                  PerfTrace.enter(4);
+                  this.world.initLight(var17);
+                  PerfTrace.exit(4);
+                  var31++;
+               }
+
+               if (var17.stage == Chunk.Stage.LIT && var17.meshDirty && this.neighborsLit(var37, var16)) {
+                  this.submitMesh(var17);
+               }
+            }
+         }
+      }
+
+      long var23 = System.nanoTime() + 5000000L;
+      ArrayList<Chunk> var28 = new ArrayList();
+
+      for (Chunk var32 : this.world.map.values()) {
+         if (var32.meshDirty
+            && Math.max(Math.abs(var32.cx - var5), Math.abs(var32.cz - var6)) <= this.radius + 1
+            && var32.stage.ordinal() >= Chunk.Stage.DECORATED.ordinal()) {
+            var28.add(var32);
+         }
+      }
+
+      var28.sort(Comparator.comparingLong(var2 -> (long)(Math.abs(var2.cx - var5) + Math.abs(var2.cz - var6))));
+      int var30 = 8;
+
+      for (Chunk var35 : var28) {
+         if (var30-- <= 0 || System.nanoTime() >= var23) {
+            break;
+         }
+
+         if (this.neighborsLit(var35.cx, var35.cz)) {
+            this.submitMesh(var35);
+         }
+      }
+   }
+
+   private boolean neighborsLit(int var1, int var2) {
+      for (int var3 = -1; var3 <= 1; var3++) {
+         for (int var4 = -1; var4 <= 1; var4++) {
+            Chunk var5 = this.world.chunk(var1 + var3, var2 + var4);
+            if (var5 == null || var5.stage.ordinal() < Chunk.Stage.LIT.ordinal()) {
+               return false;
+            }
+         }
+      }
+
+      return true;
+   }
+
+   public int pendingMeshJobs() {
+      return this.inFlight.size();
+   }
+
+   public int pendingUploads() {
+      return this.finished.size();
+   }
+
+   public int dirtyMeshCount() {
+      int var1 = 0;
+
+      for (Chunk var3 : this.world.map.values()) {
+         if (var3.meshDirty) {
+            var1++;
+         }
+      }
+
+      return var1;
+   }
+
+   public int loadedChunks() {
+      return this.world.map.size();
+   }
+
+   public void awaitMeshing() {
+      if (this.asyncGen && this.genPool != null) {
+         long var1 = System.currentTimeMillis();
+
+         while (!this.genInFlight.isEmpty() && System.currentTimeMillis() - var1 < 15000L) {
             try {
-                if (!genPool.awaitTermination(3, TimeUnit.SECONDS)) genPool.shutdownNow();
-            } catch (InterruptedException e) {
-                genPool.shutdownNow();
-                Thread.currentThread().interrupt();
+               Thread.sleep(2L);
+            } catch (InterruptedException var5) {
+               Thread.currentThread().interrupt();
+               break;
             }
-            genPool = null;
-        }
-        if (mesherPool != null) {
-            mesherPool.shutdown();
-            try {
-                if (!mesherPool.awaitTermination(3, TimeUnit.SECONDS)) mesherPool.shutdownNow();
-            } catch (InterruptedException e) {
-                mesherPool.shutdownNow();
-                Thread.currentThread().interrupt();
+         }
+      }
+
+      if (!this.syncMeshing) {
+         long var6 = System.currentTimeMillis();
+
+         while (!this.inFlight.isEmpty() && System.currentTimeMillis() - var6 < 5000L) {
+            this.drainFinished();
+            if (!this.inFlight.isEmpty()) {
+               try {
+                  Thread.sleep(2L);
+               } catch (InterruptedException var4) {
+                  Thread.currentThread().interrupt();
+                  break;
+               }
             }
-            mesherPool = null;
-        }
-        if (renderer != null) for (Chunk c : world.map.values()) renderer.deleteChunk(c);
-    }
+         }
+
+         this.drainFinished();
+      }
+   }
+
+   public void shutdown() {
+      if (this.save != null) {
+         for (Chunk var2 : this.world.map.values()) {
+            this.save.saveIfModified(var2);
+         }
+      }
+
+      this.awaitMeshing();
+      if (this.genPool != null) {
+         this.genPool.shutdown();
+
+         try {
+            if (!this.genPool.awaitTermination(3L, TimeUnit.SECONDS)) {
+               this.genPool.shutdownNow();
+            }
+         } catch (InterruptedException var4) {
+            this.genPool.shutdownNow();
+            Thread.currentThread().interrupt();
+         }
+
+         this.genPool = null;
+      }
+
+      if (this.mesherPool != null) {
+         this.mesherPool.shutdown();
+
+         try {
+            if (!this.mesherPool.awaitTermination(3L, TimeUnit.SECONDS)) {
+               this.mesherPool.shutdownNow();
+            }
+         } catch (InterruptedException var3) {
+            this.mesherPool.shutdownNow();
+            Thread.currentThread().interrupt();
+         }
+
+         this.mesherPool = null;
+      }
+
+      if (this.renderer != null) {
+         for (Chunk var6 : this.world.map.values()) {
+            this.renderer.deleteChunk(var6);
+         }
+      }
+   }
+
+   public static final class MeshResult {
+      public final long key;
+      public final Chunk chunk;
+      public final Mesher.Buf[] bufs;
+
+      MeshResult(long var1, Chunk var3, Mesher.Buf[] var4) {
+         this.key = var1;
+         this.chunk = var3;
+         this.bufs = var4;
+      }
+   }
 }
-

@@ -1,878 +1,1106 @@
 package bf.ui;
 
+import bf.entity.Player;
 import bf.game.BlockRegistry;
-import bf.game.Blocks;
 import bf.game.Crafting;
 import bf.game.GameState;
 import bf.game.ItemRegistry;
 import bf.game.ItemStack;
 import bf.game.PlayerInventory;
-import bf.entity.Player;
+import bf.game.Tools;
 import bf.gfx.Hud;
-
+import bf.gfx.ItemIcons;
+import bf.gfx.Ui2D;
+import bf.world.World;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 
-/**
- * STRATA Phase 2B inventory screens.
- *
- * SURVIVAL: clean 36-slot grid (9 hotbar + 27 backpack) + a side RECIPE BOOK
- * drawer driven by recipes.json. Left-click = pick/swap stack, right-click =
- * split half / place one, shift-click = quick-move.
- *
- * PHASE 10 RECIPE BOOK REBUILD (the crafting UX pass):
- *  - fixed the two click-mapping bugs (hit-test used a different drawer
- *    origin than render, and the click loop stopped one row short of what
- *    was drawn) so a click now crafts exactly the row you see;
- *  - the drawer scrolls its OWN list (the creative catalog's clamp used to
- *    hide every recipe past the 11th);
- *  - text search + category chips + a CRAFTABLE-ONLY switch;
- *  - per-ingredient live counts, green when covered / red when short, no
- *    more mid-word truncation;
- *  - station + era badges: WORKBENCH recipes grey out with a NEEDS BENCH
- *    badge until you stand next to a bench, era recipes show their campaign
- *    unlock ("ERA 1 - POWER THE SUBSTATION SHRINE");
- *  - honest crafting feedback: the toast reports missing ingredients vs
- *    bench vs era, and Crafting.craft rolls back instead of eating inputs
- *    on a full inventory;
- *  - hover a recipe for a full spec card (description, have/need, output).
- *
- * CREATIVE: the searchable block & tool catalog from Phase 1, unchanged
- * (click assigns to the selected hotbar slot) + a machine category tab.
- */
 public final class Inventory {
-    public boolean open;
-    private final Hud hud;
-    private boolean survivalMode = true;
-    // ---- creative catalog state ----
-    private String search = "";
-    private int category = 0; // 0 = all
-    private int scroll = 0;
-    private int hoverId = -1;
-    // ---- survival recipe-book state ----
-    private String recipeSearch = "";
-    private int recipeCat = 0;
-    private int recipeScroll = 0;
-    private boolean craftableOnly = false;
-    private List<Crafting.Recipe> shownRecipes = List.of();
-    private boolean benchNear = false;
-    private int recipeHover = -1;
-    private double mx, my;
-    private int w, h;
-    private List<Integer> shown = List.of();
-    private static final String[] CATS = {"all", "tools", "machine", "natural", "stone", "wood", "built", "decor", "flora", "light", "ore", "liquid"};
-    private static final String[] RECIPE_CATS = {"all", "basics", "tools", "light", "grid", "machines", "special"};
-    private final Map<Integer, Integer> catCounts = new HashMap<>();
+   public boolean open;
+   private final Hud hud;
+   private boolean survivalMode = true;
+   private String search = "";
+   private int category = 0;
+   private int scroll = 0;
+   private int hoverId = -1;
+   private String recipeSearch = "";
+   private int recipeCat = 0;
+   private int recipeScroll = 0;
+   private boolean craftableOnly = false;
+   private List<Crafting.Recipe> shownRecipes = List.of();
+   private boolean benchNear = false;
+   private int recipeHover = -1;
+   private double mx;
+   private double my;
+   private int w;
+   private int h;
+   private List<Integer> shown = List.of();
+   private static final String[] CATS = new String[]{
+      "all",
+      "tools",
+      "machine",
+      "natural",
+      "stone",
+      "wood",
+      "built",
+      "decor",
+      "flora",
+      "light",
+      "ore",
+      "liquid",
+      "metal",
+      "glass",
+      "structure",
+      "architectural",
+      "industrial",
+      "archive"
+   };
+   private static final String[] RECIPE_CATS = new String[]{"all", "basics", "tools", "light", "grid", "machines", "special"};
+   private final Map<Integer, Integer> catCounts = new HashMap<>();
+   private ItemStack cursor = new ItemStack();
+   private static final float PANEL_W = 620.0F;
+   private static final float PANEL_H = 420.0F;
+   private static final float CELL = 38.0F;
+   private static final float COLS = 12.0F;
+   private static final float MAX_ROWS = 7.0F;
+   private static final float TAB_W = 62.0F;
+   private static final float TAB_H = 18.0F;
+   private static final float PAD = 12.0F;
+   private static final float S_W = 640.0F;
+   private static final float S_H = 432.0F;
+   private static final float S_CELL = 32.0F;
+   private static final float S_COLS = 9.0F;
+   private static final float ROW_H = 34.0F;
+   private static final float ROW_GAP = 4.0F;
+   private PlayerInventory state_inventory;
 
-    // ---- cursor stack for the survival grid ----
-    private ItemStack cursor = new ItemStack();
+   private Grid grid(int var1, int var2) {
+      float var3 = (float)var1 / 2.0F - 310.0F;
+      float var4 = (float)var2 / 2.0F - 210.0F;
+      return new Grid(var3, var4, var3 + 160.0F, var4 + 34.0F);
+   }
 
-    // ---- creative catalog layout (unchanged Phase 1 grid) ----
-    private static final float PANEL_W = 620, PANEL_H = 420;
-    private static final float CELL = 38, COLS = 12, MAX_ROWS = 7;
-    private static final float TAB_W = 62, TAB_H = 18;
-    private static final float PAD = 12;
+   private Grid sgrid(int var1, int var2) {
+      float var3 = (float)var1 / 2.0F - 320.0F;
+      float var4 = (float)var2 / 2.0F - 216.0F;
+      return new Grid(var3, var4, var3 + 16.0F, var4 + 30.0F);
+   }
 
-    // ---- survival layout ----
-    private static final float S_W = 640, S_H = 432;
-    private static final float S_CELL = 32, S_COLS = 9;
-    private static final float ROW_H = 34, ROW_GAP = 4;
+   private static int drawerX(Grid var0) {
+      return (int)(var0.gx + 306.0F + 14.0F);
+   }
 
-    private record Grid(float px, float py, float gx, float gy) { }
+   private static float drawerWidth(Grid var0) {
+      return var0.px + 640.0F - (float)drawerX(var0) - 14.0F;
+   }
 
-    private Grid grid(int w, int h) {
-        float px = w / 2f - PANEL_W / 2, py = h / 2f - PANEL_H / 2;
-        return new Grid(px, py, px + 160, py + 34);
-    }
+   private static float drawerTop(Grid var0) {
+      return var0.py + 58.0F;
+   }
 
-    private Grid sgrid(int w, int h) {
-        float px = w / 2f - S_W / 2, py = h / 2f - S_H / 2;
-        return new Grid(px, py, px + 16, py + 30);
-    }
+   public Inventory(Hud var1) {
+      this.hud = var1;
+   }
 
-    /** Left edge + width of the recipe drawer (ONE source of truth for render
-     *  AND hit-test - the Phase-9 build drew at one Y and clicked at another). */
-    private static int drawerX(Grid g) { return (int) (g.gx + S_COLS * (S_CELL + 2) + 14); }
-    private static float drawerWidth(Grid g) { return g.px + S_W - drawerX(g) - 14; }
-    private static float drawerTop(Grid g) { return g.py + 58; }
+   public void toggle(Player var1) {
+      this.open = !this.open;
+      this.survivalMode = var1 == null || var1.isSurvival();
+      if (!this.open) {
+         this.search = "";
+         this.cursor.itemId = 0;
+         this.cursor.count = 0;
+      }
+   }
 
-    public Inventory(Hud hud) { this.hud = hud; }
+   public boolean searchActive() {
+      return this.survivalMode ? !this.recipeSearch.isEmpty() : !this.search.isEmpty();
+   }
 
-    public void toggle(Player player) {
-        open = !open;
-        survivalMode = player == null || player.isSurvival();
-        if (!open) { search = ""; cursor.itemId = 0; cursor.count = 0; }
-    }
-
-    /** True while a text field holds content (letters route to it, not to the
-     *  close/console keys). */
-    public boolean searchActive() {
-        return survivalMode ? !recipeSearch.isEmpty() : !search.isEmpty();
-    }
-
-    public void type(int cp) {
-        if (survivalMode) {
-            if (cp == 8) {
-                if (!recipeSearch.isEmpty()) recipeSearch = recipeSearch.substring(0, recipeSearch.length() - 1);
-            } else if (cp >= 32 && cp < 127) {
-                recipeSearch += Character.toUpperCase((char) cp);
+   public void type(int var1) {
+      if (this.survivalMode) {
+         if (var1 == 8) {
+            if (!this.recipeSearch.isEmpty()) {
+               this.recipeSearch = this.recipeSearch.substring(0, this.recipeSearch.length() - 1);
             }
-            recipeScroll = 0;
-            updateRecipes();
-        } else {
-            if (cp == 8) {
-                if (!search.isEmpty()) search = search.substring(0, search.length() - 1);
-            } else if (cp >= 32 && cp < 127) {
-                search += Character.toUpperCase((char) cp);
+         } else if (var1 >= 32 && var1 < 127) {
+            this.recipeSearch = this.recipeSearch + Character.toUpperCase((char)var1);
+         }
+
+         this.recipeScroll = 0;
+         this.updateRecipes();
+      } else {
+         if (var1 == 8) {
+            if (!this.search.isEmpty()) {
+               this.search = this.search.substring(0, this.search.length() - 1);
             }
-            scroll = 0;
-        }
-    }
+         } else if (var1 >= 32 && var1 < 127) {
+            this.search = this.search + Character.toUpperCase((char)var1);
+         }
 
-    public void mouseMove(double x, double y, int w, int h) { mx = x; my = y; this.w = w; this.h = h; updateHover(); }
+         this.scroll = 0;
+      }
+   }
 
-    public void scroll(double dir) {
-        if (survivalMode) { recipeScroll = Math.max(0, recipeScroll + (int) -dir); updateRecipes(); }
-        else { scroll = Math.max(0, scroll + (int) -dir); updateShown(); }
-        updateHover();
-    }
+   public void mouseMove(double var1, double var3, int var5, int var6) {
+      this.mx = var1;
+      this.my = var3;
+      this.w = var5;
+      this.h = var6;
+      this.updateHover();
+   }
 
-    /** Grid cell under (x,y), or -1: skip-relative index into `shown`, same walk as render(). */
-    private int cellAt(Grid g, double x, double y) {
-        int skip = scroll * (int) COLS;
-        int maxCells = (int) (COLS * MAX_ROWS);
-        for (int i = skip; i < shown.size() && (i - skip) < maxCells; i++) {
-            int col = (i - skip) % (int) COLS, row = (i - skip) / (int) COLS;
-            float cx = g.gx + col * CELL, cy = g.gy + row * CELL;
-            if (x >= cx && x <= cx + CELL - 2 && y >= cy && y <= cy + CELL - 2) return i;
-        }
-        return -1;
-    }
+   public void scroll(double var1) {
+      if (this.survivalMode) {
+         this.recipeScroll = Math.max(0, this.recipeScroll + (int)(-var1));
+         this.updateRecipes();
+      } else {
+         this.scroll = Math.max(0, this.scroll + (int)(-var1));
+         this.updateShown();
+      }
 
-    // ------------------------------------------------------------------ clicks
+      this.updateHover();
+   }
 
-    /** Phase 9: creative catalog clicks now use CURSOR-STACK semantics:
-     *  - Left-click a catalog cell: pick up a full stack onto the cursor.
-     *  - Left-click a hotbar/inventory slot: place / stack-merge / swap.
-     *  - Shift+Left-click a catalog cell: quick-insert into the FIRST OPEN
-     *    hotbar slot (NEVER silently overwrite an occupied one).
-     *  - Hover + 1-9: swap the hovered slot with hotbar slot 1-9. */
-    public void click(double x, double y, int w, int h, boolean shift, int button, GameState state, Player player) {
-        this.w = w; this.h = h;
-        mx = x; my = y;
-        if (survivalMode) { clickSurvival(x, y, w, h, shift, button, state, player); return; }
-        // creative catalog
-        Grid g = grid(w, h);
-        for (int i = 0; i < CATS.length; i++) {
-            float tabX = g.px + PAD + (i % 2) * (TAB_W + 6);
-            float tabY = g.py + 34 + (i / 2) * (TAB_H + 4);
-            if (x >= tabX && x <= tabX + TAB_W && y >= tabY && y <= tabY + TAB_H) {
-                category = i;
-                scroll = 0;
-                updateShown();
-                return;
+   private int cellAt(Grid var1, double var2, double var4) {
+      int var6 = this.scroll * 12;
+      byte var7 = 84;
+
+      for (int var8 = var6; var8 < this.shown.size() && var8 - var6 < var7; var8++) {
+         int var9 = (var8 - var6) % 12;
+         int var10 = (var8 - var6) / 12;
+         float var11 = var1.gx + (float)var9 * 38.0F;
+         float var12 = var1.gy + (float)var10 * 38.0F;
+         if (var2 >= (double)var11 && var2 <= (double)(var11 + 38.0F - 2.0F) && var4 >= (double)var12 && var4 <= (double)(var12 + 38.0F - 2.0F)) {
+            return var8;
+         }
+      }
+
+      return -1;
+   }
+
+   public void click(double var1, double var3, int var5, int var6, boolean var7, int var8, GameState var9, Player var10) {
+      this.w = var5;
+      this.h = var6;
+      this.mx = var1;
+      this.my = var3;
+      if (this.survivalMode) {
+         this.clickSurvival(var1, var3, var5, var6, var7, var8, var9, var10);
+      } else {
+         Grid var11 = this.grid(var5, var6);
+
+         for (int var12 = 0; var12 < CATS.length; var12++) {
+            float var13 = var11.px + 12.0F + (float)(var12 % 2) * 68.0F;
+            float var14 = var11.py + 34.0F + (float)(var12 / 2) * 22.0F;
+            if (var1 >= (double)var13 && var1 <= (double)(var13 + 62.0F) && var3 >= (double)var14 && var3 <= (double)(var14 + 18.0F)) {
+               this.category = var12;
+               this.scroll = 0;
+               this.updateShown();
+               return;
             }
-        }
-        updateShown();
-        int i = cellAt(g, x, y);
-        if (i >= 0) {
-            int id = shown.get(i);
-            if (shift && button == 0) {
-                // quick-insert into the FIRST OPEN slot (no overwriting)
-                int target = firstOpenSlot(state);
-                if (target >= 0) state.inventory.setHotbar(target, id, maxStack(id));
-                else state.toast("Hotbar full");
-                return;
-            }
-            // pick a full stack onto the cursor (replacing any held cursor item)
-            cursor.itemId = id;
-            cursor.count = maxStack(id);
-            cursor.durability = 0;
-            cursor.maxDurability = 0;
-            return;
-        }
-        // G2.1 FIX: the creative hotbar row clicks through the EXACT geometry
-        // the renderer draws (gx + col*(CELL+2), py + PANEL_H - 90). The old
-        // path read survivalSlotAt - a DIFFERENT 32 px-pitch grid at a
-        // different Y - so the drawn hotbar row never received a click
-        // ("click coordinates vs layout rectangles" defect).
-        int slot = creativeHotbarAt(g, x, y);
-        if (slot >= 0) {
-            if (!cursor.isEmpty()) {
-                ItemStack s = state.inventory.get(slot);
-                if (s.isEmpty()) {
-                    s.set(cursor.itemId, cursor.count);
-                    s.maxDurability = cursor.maxDurability;
-                    s.durability = cursor.durability;
-                    cursor.itemId = 0; cursor.count = 0;
-                } else if (s.itemId == cursor.itemId) {
-                    int left = s.add(cursor.count);
-                    cursor.count = left;
-                    if (left <= 0) cursor.itemId = 0;
-                } else {
-                    int ci = cursor.itemId, cc = cursor.count, cmd = cursor.maxDurability, cd = cursor.durability;
-                    cursor.set(s.itemId, s.count);
-                    cursor.maxDurability = s.maxDurability;
-                    cursor.durability = s.durability;
-                    s.set(ci, cc);
-                    s.maxDurability = cmd;
-                    s.durability = cd;
-                }
-            } else if (!state.inventory.get(slot).isEmpty()) {
-                // empty cursor + occupied slot: pick the stack up
-                ItemStack s = state.inventory.get(slot);
-                cursor.set(s.itemId, s.count);
-                cursor.maxDurability = s.maxDurability;
-                cursor.durability = s.durability;
-                state.inventory.clearSlot(slot);
-            }
-            return;
-        }
-        // empty click with a cursor stack: drop it back
-        if (!cursor.isEmpty()) { cursor.itemId = 0; cursor.count = 0; }
-    }
+         }
 
-    /** The creative catalog's own hotbar row: EXACTLY the geometry the
-     *  renderer draws (9 cells, 40 px pitch, at py + PANEL_H - 90). */
-    private int creativeHotbarAt(Grid g, double x, double y) {
-        for (int col = 0; col < 9; col++) {
-            float cx = g.gx + col * (CELL + 2), cy = g.py + PANEL_H - 90;
-            if (x >= cx && x <= cx + CELL - 2 && y >= cy && y <= cy + CELL - 2) return col;
-        }
-        return -1;
-    }
-
-    private static int maxStack(int id) {
-        var d = ItemRegistry.get().def(id);
-        return d != null ? d.maxStack : 64;
-    }
-
-    private int firstOpenSlot(GameState state) {
-        for (int s = 0; s < 9; s++)
-            if (state.inventory.get(s).isEmpty()) return s;
-        return -1;
-    }
-
-    /** Phase 9: hover + 1-9 swaps the hovered slot with hotbar slot n. */
-    public void hoverKey(int n, GameState state) {
-        if (survivalMode) {
-            Grid g = sgrid(w, h);
-            int slot = survivalSlotAt(g, mx, my);
-            if (slot >= 0) state.inventory.swap(slot, n - 1);
-        }
-    }
-
-    private int survivalSlotAt(Grid g, double x, double y) {
-        for (int row = 0; row < 4; row++)
-            for (int col = 0; col < (int) S_COLS; col++) {
-                float cx = g.gx + col * (S_CELL + 2), cy = g.gy + row * (S_CELL + 2);
-                if (x >= cx && x <= cx + S_CELL && y >= cy && y <= cy + S_CELL) {
-                    // row 0-2 = backpack 9..35, row 3 = hotbar 0..8
-                    return row == 3 ? col : 9 + row * (int) S_COLS + col;
-                }
-            }
-        return -1;
-    }
-
-    // ------------------------------------------------------------------ G2.1 hit-test seams (tests + tooltips)
-
-    /** Pixel center of survival slot 0..35 - the EXACT geometry the click
-     *  hit-test reads (row 3 = hotbar 0..8, rows 0-2 = backpack 9..35). The
-     *  G2.1 tests click through these to prove hitbox <-> slot parity. */
-    public static double[] survivalSlotCenter(int w, int h, int slot) {
-        float px = w / 2f - S_W / 2f, py = h / 2f - S_H / 2f;
-        float gx = px + 16, gy = py + 30;
-        int row, col;
-        if (slot < 9) { row = 3; col = slot; }
-        else { row = (slot - 9) / (int) S_COLS; col = (slot - 9) % (int) S_COLS; }
-        return new double[]{gx + col * (S_CELL + 2) + S_CELL / 2.0,
-                gy + row * (S_CELL + 2) + S_CELL / 2.0};
-    }
-
-    /** Pixel center of the creative catalog's DRAWN hotbar row slot 0..8
-     *  (the geometry creativeHotbarAt reads - render == hit parity). */
-    public static double[] creativeHotbarSlotCenter(int w, int h, int slot) {
-        float px = w / 2f - PANEL_W / 2, py = h / 2f - PANEL_H / 2;
-        float gx = px + 160;
-        return new double[]{gx + slot * (CELL + 2) + (CELL - 2) / 2.0,
-                py + PANEL_H - 90 + (CELL - 2) / 2.0};
-    }
-
-    /** Pixel center of the creative catalog cell holding shown-item index i
-     *  (same scroll math as cellAt). */
-    public static double[] catalogCellCenter(int w, int h, int index) {
-        float px = w / 2f - PANEL_W / 2, py = h / 2f - PANEL_H / 2;
-        float gx = px + 160, gy = py + 34;
-        int skip = 0;   // tests use scroll 0
-        int vis = index - skip;
-        int col = vis % (int) COLS, row = vis / (int) COLS;
-        return new double[]{gx + col * CELL + CELL / 2.0 - 1, gy + row * CELL + CELL / 2.0 - 1};
-    }
-
-    // ---- G2.1 test seams (cursor-stack introspection) ----
-    /** True when the cursor holds exactly (id, count). */
-    public boolean cursorHolds(int id, int count) { return cursor.itemId == id && cursor.count == count; }
-    /** True when the cursor carries no stack. */
-    public boolean cursorEmptyForTest() { return cursor.isEmpty(); }
-    /** Cursor stack size (tests + telemetry). */
-    public int cursorCountForTest() { return cursor.count; }
-
-    /** True when (x,y) is OUTSIDE every survival panel region (the return-to-
-     *  inventory drop zone the G2.1 tests exercise). */
-    public static boolean outsideSurvivalPanel(int w, int h, double x, double y) {
-        float px = w / 2f - S_W / 2f, py = h / 2f - S_H / 2f;
-        return x < px || x > px + S_W || y < py || y > py + S_H;
-    }
-
-    // ------------------------------------------------------------------ workbench proximity
-
-    /** True when a workbench block sits within reach of the player (4 m box,
-     *  y+/-2). Recipes tagged station=workbench need this. */
-    private boolean nearWorkbench(Player p) {
-        if (p == null) return false;
-        bf.world.World wo = p.world();
-        if (wo == null) return false;
-        int bx = (int) Math.floor(p.x), by = (int) Math.floor(p.y), bz = (int) Math.floor(p.z);
-        for (int dy = -2; dy <= 2; dy++)
-            for (int dz = -4; dz <= 4; dz++)
-                for (int dx = -4; dx <= 4; dx++)
-                    if (wo.getBlock(bx + dx, by + dy, bz + dz) == Blocks.WORKBENCH) return true;
-        return false;
-    }
-
-    // ------------------------------------------------------------------ survival clicks
-
-    private void clickSurvival(double x, double y, int w, int h, boolean shift, int button, GameState state, Player player) {
-        Grid g = sgrid(w, h);
-        PlayerInventory inv = state.inventory;
-        int slot = survivalSlotAt(g, x, y);
-        if (slot >= 0) {
-            if (shift && button == 0) {
-                inv.quickMove(slot);
-            } else if (button == 2) {   // right-click
-                if (cursor.isEmpty()) {
-                    ItemStack half = inv.splitHalf(slot);
-                    if (half != null) { cursor.itemId = half.itemId; cursor.count = half.count;
-                        cursor.maxDurability = half.maxDurability; cursor.durability = half.durability; }
-                } else {
-                    inv.placeOne(slot, cursor);
-                }
-            } else {                    // left-click: pick up / swap / merge
-                ItemStack s = inv.get(slot);
-                if (cursor.isEmpty()) {
-                    if (!s.isEmpty()) {
-                        cursor.set(s.itemId, s.count);
-                        cursor.maxDurability = s.maxDurability;
-                        cursor.durability = s.durability;
-                        inv.clearSlot(slot);
-                    }
-                } else if (s.isEmpty()) {
-                    inv.get(slot).set(cursor.itemId, cursor.count);
-                    inv.get(slot).maxDurability = cursor.maxDurability;
-                    inv.get(slot).durability = cursor.durability;
-                    cursor.itemId = 0; cursor.count = 0;
-                } else if (s.itemId == cursor.itemId && s.maxStack() > 1) {
-                    int left = s.add(cursor.count);
-                    cursor.count = left;
-                    if (left <= 0) cursor.itemId = 0;
-                } else {
-                    int ci = cursor.itemId, cc = cursor.count, cmd = cursor.maxDurability, cd = cursor.durability;
-                    cursor.set(s.itemId, s.count);
-                    cursor.maxDurability = s.maxDurability;
-                    cursor.durability = s.durability;
-                    s.set(ci, cc);
-                    s.maxDurability = cmd;
-                    s.durability = cd;
-                }
-            }
-            return;
-        }
-        updateRecipes();
-        float dx = drawerX(g), dw = drawerWidth(g);
-        // ---- recipe category chips (one row under the header) ----
-        float chipY = g.py + 40, chipH = 14;
-        float chipW = dw / RECIPE_CATS.length;
-        if (y >= chipY && y <= chipY + chipH && x >= dx && x <= dx + dw) {
-            int idx = (int) ((x - dx) / chipW);
-            if (idx >= 0 && idx < RECIPE_CATS.length) {
-                recipeCat = idx;
-                recipeScroll = 0;
-                updateRecipes();
-                state.toast("Recipes: " + RECIPE_CATS[recipeCat].toUpperCase());
-            }
-            return;
-        }
-        // ---- craftable-only switch (footer) ----
-        float footY = g.py + S_H - 26;
-        if (y >= footY && y <= footY + 16 && x >= dx && x <= dx + 118) {
-            craftableOnly = !craftableOnly;
-            recipeScroll = 0;
-            updateRecipes();
-            return;
-        }
-        // ---- recipe rows: SAME geometry as render (the Phase-9 build clicked
-        //      14 px above what it drew) ----
-        int maxRows = drawerRows(g);
-        int idx = (int) ((y - drawerTop(g)) / (ROW_H + ROW_GAP));
-        if (idx >= 0 && idx < maxRows) {
-            int ri = recipeScroll + idx;
-            if (ri < shownRecipes.size()) {
-                Crafting.Recipe r = shownRecipes.get(ri);
-                String why = Crafting.lockedReason(inv, r, benchNear);
-                if (why == null) {
-                    if (Crafting.craft(inv, r))
-                        state.toast("Crafted " + ItemRegistry.get().name(r.outId)
-                                + (r.outCount > 1 ? " x" + r.outCount : ""));
-                    else
-                        state.toast("INVENTORY FULL - clear space to craft " + ItemRegistry.get().name(r.outId));
-                } else {
-                    state.toast(why + "  (" + ItemRegistry.get().name(r.outId) + ")");
-                }
-                updateRecipes();
-                return;
-            }
-        }
-        // click outside slots with a cursor stack: drop it back into the inventory
-        if (!cursor.isEmpty()) {
-            int left = inv.add(cursor.itemId, cursor.count);
-            cursor.itemId = 0; cursor.count = 0;
-            if (left > 0) state.toast("Inventory full");
-        }
-    }
-
-    private int drawerRows(Grid g) {
-        return Math.max(1, (int) ((g.py + S_H - 30 - drawerTop(g)) / (ROW_H + ROW_GAP)));
-    }
-
-    // ------------------------------------------------------------------ recipe filtering
-
-    /** Recomputes the visible recipe list (search + category + craftable-only
-     *  + era/station states live in the row render, not the filter). */
-    private void updateRecipes() {
-        List<Crafting.Recipe> out = new ArrayList<>();
-        String cat = RECIPE_CATS[Math.max(0, recipeCat) % RECIPE_CATS.length];
-        String q = recipeSearch.trim().toUpperCase();
-        for (Crafting.Recipe r : Crafting.all()) {
-            if (!cat.equals("all") && !r.tag.equals(cat)) continue;
-            if (craftableOnly && !Crafting.canCraftAt(state_inventory, r, benchNear)) continue;
-            if (!q.isEmpty()) {
-                String name = ItemRegistry.get().name(r.outId).toUpperCase();
-                if (!name.contains(q) && !r.outKey.toUpperCase().contains(q)
-                        && (r.desc == null || !r.desc.toUpperCase().contains(q)))
-                    continue;
-            }
-            out.add(r);
-        }
-        shownRecipes = out;
-        int maxScroll = Math.max(0, shownRecipes.size() - drawerRows(sgrid(w, h)));
-        if (recipeScroll > maxScroll) recipeScroll = maxScroll;
-    }
-
-    /** Late-bound so updateRecipes can honour the CRAFTABLE-ONLY filter even
-     *  from non-render call paths (typing, wheel). */
-    private PlayerInventory state_inventory;
-
-    // ------------------------------------------------------------------ creative catalog
-
-    private void updateShown() {
-        List<Integer> out = new ArrayList<>();
-        String cat = CATS[Math.max(0, category) % CATS.length];
-        if (cat.equals("tools")) {
-            for (bf.game.Tools.Def d : bf.game.Tools.all())
-                if (search.isEmpty() || d.name.toUpperCase().contains(search) || d.key.toUpperCase().contains(search))
-                    out.add(d.id);
-        } else {
-            for (BlockRegistry.Def d : BlockRegistry.get().all()) {
-                if (d.id == 0) continue;
-                if (category != 0 && !d.category().equals(cat)) continue;
-                if (!search.isEmpty() && !d.name().toUpperCase().contains(search) && !d.key.toUpperCase().contains(search)) continue;
-                out.add(d.id);
-            }
-            if (category == 0) {   // "all" also shows tools + items at the end
-                for (bf.game.Tools.Def d : bf.game.Tools.all())
-                    if (search.isEmpty() || d.name.toUpperCase().contains(search) || d.key.toUpperCase().contains(search))
-                        out.add(d.id);
-                for (ItemRegistry.ItemDef d : ItemRegistry.get().explicitItems())
-                    if (search.isEmpty() || d.name.toUpperCase().contains(search) || d.key.toUpperCase().contains(search))
-                        out.add(d.id);
-            }
-        }
-        shown = out;
-        int maxScroll = Math.max(0, (shown.size() - 1) / (int) COLS - (int) MAX_ROWS + 1);
-        if (scroll > maxScroll) scroll = maxScroll;
-    }
-
-    private void updateHover() {
-        hoverId = -1;
-        recipeHover = -1;
-        if (!open) return;
-        if (survivalMode) {
-            updateRecipes();
-            Grid g = sgrid(w, h);
-            if (survivalSlotAt(g, mx, my) < 0) {
-                float dy = drawerTop(g);
-                int idx = (int) ((my - dy) / (ROW_H + ROW_GAP));
-                if (idx >= 0 && idx < drawerRows(g)
-                        && mx >= drawerX(g) && mx <= drawerX(g) + drawerWidth(g)
-                        && my >= dy) {
-                    int ri = recipeScroll + idx;
-                    if (ri < shownRecipes.size()) recipeHover = ri;
-                }
-            }
-        } else {
-            Grid g = grid(w, h);
-            int i = cellAt(g, mx, my);
-            if (i >= 0) hoverId = shown.get(i);
-        }
-    }
-
-    // ------------------------------------------------------------------ render
-
-    public void render(int width, int height, GameState state, Player player) {
-        this.state_inventory = state.inventory;
-        if (survivalMode) renderSurvival(width, height, state, player);
-        else renderCreative(width, height, state);
-    }
-
-    private void renderCreative(int width, int height, GameState state) {
-        updateShown();
-        Grid g = grid(width, height);
-        Hud hud = this.hud;
-        hud.ui.begin(width, height);
-        float sc = Math.max(1.2f, height / 620f);
-        // Stage D1 UI revamp: the industrial design system - chamfered plate,
-        // amber masthead, brass rule, machined category tabs
-        hud.ui.plate(g.px, g.py, PANEL_W, PANEL_H, 7);
-        hud.ui.text(g.px + 12, g.py + 10, "BLOCK & TOOL CATALOG", bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, sc);
-        hud.ui.rect(g.px + 12, g.py + 24, 130, 1, bf.gfx.Ui2D.BRASS[0] * 0.6f, bf.gfx.Ui2D.BRASS[1] * 0.6f, bf.gfx.Ui2D.BRASS[2] * 0.6f, 0.8f);
-        hud.ui.text(g.px + PANEL_W - 210, g.py + 10, "SEARCH: ", bf.gfx.Ui2D.BRASS[0], bf.gfx.Ui2D.BRASS[1], bf.gfx.Ui2D.BRASS[2], 1, sc);
-        hud.ui.text(g.px + PANEL_W - 210 + 8 * 6 * sc, g.py + 10, search + "_", bf.gfx.Ui2D.CYAN[0], bf.gfx.Ui2D.CYAN[1], bf.gfx.Ui2D.CYAN[2], 1, sc);
-
-        for (int i = 0; i < CATS.length; i++) {
-            float tabX = g.px + PAD + (i % 2) * (TAB_W + 6);
-            float tabY = g.py + 34 + (i / 2) * (TAB_H + 4);
-            boolean sel = i == category;
-            hud.ui.plate(tabX, tabY, TAB_W, TAB_H, 3);
-            if (sel) hud.ui.voltageRail(tabX + 2, tabY + 3, TAB_H - 6);
-            hud.ui.text(tabX + 6, tabY + 5, CATS[i].toUpperCase(), sel ? 1f : 0.58f, sel ? 1f : 0.60f, sel ? 1f : 0.66f, sel ? 1 : 0.8f, sc * 0.9f);
-        }
-
-        int skip = scroll * (int) COLS;
-        int maxCells = (int) (COLS * MAX_ROWS);
-        int idx = 0;
-        for (int i = skip; i < shown.size() && (i - skip) < maxCells; i++) {
-            int id = shown.get(i);
-            int col = idx % (int) COLS, row = idx / (int) COLS;
-            float cx = g.gx + col * CELL, cy = g.gy + row * CELL;
-            // machined slot: dark well + top-left hairline
-            hud.ui.rect(cx, cy, CELL - 2, CELL - 2, 0.085f, 0.095f, 0.115f, 0.92f);
-            hud.ui.rect(cx, cy, CELL - 2, 1, 0.18f, 0.19f, 0.22f, 0.9f);
-            hud.ui.rect(cx, cy, 1, CELL - 2, 0.15f, 0.16f, 0.19f, 0.85f);
-            if (id >= bf.game.Tools.BASE) {
-                // GROUP 6: authored vector glyphs for tools/materials
-                bf.game.Tools.Def td = bf.game.Tools.def(id);
-                ItemRegistry.ItemDef idf = ItemRegistry.get().def(id);
-                int layer = td != null ? td.layer : (idf != null ? idf.layer : -1);
-                bf.gfx.ItemIcons.draw(hud.ui, cx + 1, cy, CELL - 5, id, -1, -1, layer);
+         this.updateShown();
+         int var19 = this.cellAt(var11, var1, var3);
+         if (var19 >= 0) {
+            int var20 = this.shown.get(var19);
+            if (var7 && var8 == 0) {
+               int var22 = this.firstOpenSlot(var9);
+               if (var22 >= 0) {
+                  var9.inventory.setHotbar(var22, var20, maxStack(var20));
+               } else {
+                  var9.toast("Hotbar full");
+               }
             } else {
-                BlockRegistry.Def d = BlockRegistry.get().def(id);
-                // GROUP 6: machine blocks project their own boxmodel icon
-                bf.gfx.ItemIcons.draw(hud.ui, cx + 1, cy, CELL - 5, id, d.layerTop, d.layerSide, -1);
+               this.cursor.itemId = var20;
+               this.cursor.count = maxStack(var20);
+               this.cursor.durability = 0;
+               this.cursor.maxDurability = 0;
             }
-            idx++;
-        }
-        hud.ui.text(g.px + 12, g.py + PANEL_H - 34, "CLICK = PICK UP STACK   SHIFT+CLICK = INSERT IN OPEN SLOT   WHEEL = SCROLL   E/ESC = CLOSE", 0.85f, 0.9f, 1, 0.9f, sc);
-        hud.ui.text(g.px + 12, g.py + PANEL_H - 52, shown.size() + " ITEMS", 0.7f, 0.8f, 0.9f, 0.9f, sc);
+         } else {
+            int var21 = this.creativeHotbarAt(var11, var1, var3);
+            if (var21 >= 0) {
+               if (!this.cursor.isEmpty()) {
+                  ItemStack var23 = var9.inventory.get(var21);
+                  if (var23.isEmpty()) {
+                     var23.set(this.cursor.itemId, this.cursor.count);
+                     var23.maxDurability = this.cursor.maxDurability;
+                     var23.durability = this.cursor.durability;
+                     this.cursor.itemId = 0;
+                     this.cursor.count = 0;
+                  } else if (var23.itemId == this.cursor.itemId) {
+                     int var15 = var23.add(this.cursor.count);
+                     this.cursor.count = var15;
+                     if (var15 <= 0) {
+                        this.cursor.itemId = 0;
+                     }
+                  } else {
+                     int var25 = this.cursor.itemId;
+                     int var16 = this.cursor.count;
+                     int var17 = this.cursor.maxDurability;
+                     int var18 = this.cursor.durability;
+                     this.cursor.set(var23.itemId, var23.count);
+                     this.cursor.maxDurability = var23.maxDurability;
+                     this.cursor.durability = var23.durability;
+                     var23.set(var25, var16);
+                     var23.maxDurability = var17;
+                     var23.durability = var18;
+                  }
+               } else if (!var9.inventory.get(var21).isEmpty()) {
+                  ItemStack var24 = var9.inventory.get(var21);
+                  this.cursor.set(var24.itemId, var24.count);
+                  this.cursor.maxDurability = var24.maxDurability;
+                  this.cursor.durability = var24.durability;
+                  var9.inventory.clearSlot(var21);
+               }
+            } else if (!this.cursor.isEmpty()) {
+               this.cursor.itemId = 0;
+               this.cursor.count = 0;
+            }
+         }
+      }
+   }
 
-        // Phase 9: hotbar row + cursor stack (creative cursor-stack controls)
-        for (int col = 0; col < 9; col++) {
-            float cx2 = g.gx + col * (CELL + 2), cy2 = g.py + PANEL_H - 90;
-            hud.ui.rect(cx2, cy2, CELL - 2, CELL - 2, 0.10f, 0.105f, 0.125f, 0.92f);
-            hud.ui.rect(cx2, cy2, CELL - 2, 1, 0.19f, 0.20f, 0.23f, 0.9f);
-            hud.ui.rect(cx2, cy2 + CELL - 3, CELL - 2, 1, bf.gfx.Ui2D.VOLTAGE[0] * 0.75f, bf.gfx.Ui2D.VOLTAGE[1] * 0.75f, bf.gfx.Ui2D.VOLTAGE[2] * 0.75f, 0.5f);
-            drawStack(hud, state.inventory.get(col), cx2, cy2, CELL, sc);
-        }
-        if (!cursor.isEmpty()) drawStack(hud, cursor, (float) mx - CELL / 2, (float) my - CELL / 2, CELL, sc);
+   private int creativeHotbarAt(Grid var1, double var2, double var4) {
+      for (int var6 = 0; var6 < 9; var6++) {
+         float var7 = var1.gx + (float)var6 * 40.0F;
+         float var8 = var1.py + 420.0F - 90.0F;
+         if (var2 >= (double)var7 && var2 <= (double)(var7 + 38.0F - 2.0F) && var4 >= (double)var8 && var4 <= (double)(var8 + 38.0F - 2.0F)) {
+            return var6;
+         }
+      }
 
-        updateHover();
-        if (hoverId > 0) renderStatCard(hoverId, sc);
-        hud.ui.end();
-    }
+      return -1;
+   }
 
-    /** Phase 8: rich hover STAT CARD - exact weapon damage / reach / poise,
-     *  tool durability, potion potency + duration, block hardness + light,
-     *  rendered near the cursor for both the creative catalog and the
-     *  survival grid. */
-    private void renderStatCard(int id, float sc) {
-        ItemRegistry ir = ItemRegistry.get();
-        String name = ir.name(id);
-        List<String> lines = new ArrayList<>();
-        ItemRegistry.ItemDef def = ir.def(id);
-        ItemRegistry.Weapon wpn = ir.weapon(id);
-        if (wpn != null) {
-            lines.add(String.format("DMG %.1f   POISE %.0f   REACH %.1f", wpn.damage, wpn.poiseDamage, wpn.reach));
-            // GROUP 6: the crit readout (base 5% / +50%)
-            lines.add(String.format("CRIT %.0f%%   CRIT DMG +%.0f%%", wpn.critRate * 100, wpn.critDmg * 100));
-            lines.add(String.format("STAMINA %.0f PER SWING", wpn.staminaCost));
-        }
-        if (def != null && def.potion != null) {
-            ItemRegistry.Potion p = def.potion;
-            lines.add(String.format("HEAL +%.0f   STAMINA +%.0f", p.heal, p.stamina));
-            lines.add(String.format("POTENCY %.0f%%   REGEN %.0fs", p.potency * 100, p.durationTicks / 20f));
-        }
-        if (id > 0 && id < Blocks.COUNT) {
-            BlockRegistry.Def bd = BlockRegistry.get().def(id);
-            lines.add(String.format("HARDNESS %.1f   LIGHT %d", bd.hardness(), bd.light()));
-            lines.add("MASS " + bd.mass() + "   CATEGORY " + bd.category().toUpperCase());
-            // GROUP 6.2: the MATERIAL DETAIL the builders asked for - structural
-            // strengths + the shape kit this material admits
-            if (bd.compressiveStrength() > 0)
-                lines.add(String.format("SIGMA-C %.0f   SPAN %d BLOCKS", bd.compressiveStrength(), bd.maxHorizontalSupport()));
-            lines.add(bd.shapeLayers() != 1
-                    ? "SHAPES: FULL CORE-12 KIT (NEEDS CHISEL)"
-                    : "SHAPES: CUBE ONLY");
-            if ("machine".equals(bd.category())) lines.add("GRID MACHINE - WIRE TO A GENERATOR");
-        } else if (def != null && def.category == ItemRegistry.Category.TOOL) {
-            int max = def.maxDurability;
-            if (max > 0) lines.add("DURABILITY " + max);
-            lines.add("STACK " + def.maxStack);
-        } else if (def != null) {
-            lines.add("STACK " + def.maxStack + "   " + def.category);
-        }
-        float cw = hud.ui.textWidth(name, sc) + 16;
-        for (String s : lines) cw = Math.max(cw, hud.ui.textWidth(s, sc * 0.72f) + 16);
-        float x = (float) mx + 10, y = (float) my - 8;
-        if (x + cw > w - 8) x = w - cw - 8;
-        float ch = 24 + lines.size() * 13 * sc * 0.8f;
-        // Stage D1 UI revamp: the stat card reads as a brass-bezeled
-        // oscilloscope screen - the world's diagnostic instrument language
-        hud.ui.screenPanel(x, y, cw, ch);
-        hud.ui.text(x + 8, y + 8, name, bf.gfx.Ui2D.CERAMIC[0], bf.gfx.Ui2D.CERAMIC[1], bf.gfx.Ui2D.CERAMIC[2], 1, sc);
-        float ly = y + 24;
-        for (String s : lines) {
-            hud.ui.text(x + 8, ly, s, bf.gfx.Ui2D.CYAN[0] * 0.85f, bf.gfx.Ui2D.CYAN[1] * 0.85f, bf.gfx.Ui2D.CYAN[2] * 0.85f, 1, sc * 0.72f);
-            ly += 13 * sc * 0.8f;
-        }
-        hud.ui.voltageRail(x, y + 2, 6);
-    }
+   private static int maxStack(int var0) {
+      ItemRegistry.ItemDef var1 = ItemRegistry.get().def(var0);
+      return var1 != null ? var1.maxStack : 64;
+   }
 
-    private void renderSurvival(int width, int height, GameState state, Player player) {
-        Grid g = sgrid(width, height);
-        Hud hud = this.hud;
-        PlayerInventory inv = state.inventory;
-        benchNear = nearWorkbench(player);
-        updateRecipes();
-        hud.ui.begin(width, height);
-        float sc = Math.max(1.2f, height / 640f);
+   private int firstOpenSlot(GameState var1) {
+      for (int var2 = 0; var2 < 9; var2++) {
+         if (var1.inventory.get(var2).isEmpty()) {
+            return var2;
+         }
+      }
 
-        // Stage D1 UI revamp: the chamfered industrial plate + amber masthead
-        hud.ui.plate(g.px, g.py, S_W, S_H, 7);
-        hud.ui.text(g.px + 16, g.py + 10, "SURVIVAL INVENTORY", bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, sc);
-        hud.ui.rect(g.px + 16, g.py + 24, 130, 1, bf.gfx.Ui2D.BRASS[0] * 0.6f, bf.gfx.Ui2D.BRASS[1] * 0.6f, bf.gfx.Ui2D.BRASS[2] * 0.6f, 0.8f);
-        hud.ui.text(g.px + 16, g.py + 20, "L-CLICK PICK/SWAP  R-CLICK SPLIT  SHIFT-CLICK QUICK-MOVE", 0.5f, 0.54f, 0.6f, 0.9f, sc * 0.7f);
+      return -1;
+   }
 
-        // 36 slots: rows 0-2 backpack (9..35), row 3 hotbar (0..8)
-        for (int row = 0; row < 4; row++)
-            for (int col = 0; col < (int) S_COLS; col++) {
-                int slot = row == 3 ? col : 9 + row * (int) S_COLS + col;
-                float cx = g.gx + col * (S_CELL + 2), cy = g.gy + row * (S_CELL + 2);
-                boolean hotbarRow = row == 3;
-                // machined slot well; the hotbar row carries the amber rail
-                hud.ui.rect(cx, cy, S_CELL, S_CELL, hotbarRow ? 0.115f : 0.09f, hotbarRow ? 0.12f : 0.095f, hotbarRow ? 0.135f : 0.11f, 0.92f);
-                hud.ui.rect(cx, cy, S_CELL, 1, hotbarRow ? 0.22f : 0.17f, hotbarRow ? 0.23f : 0.18f, hotbarRow ? 0.26f : 0.2f, 0.9f);
-                if (hotbarRow) hud.ui.rect(cx, cy + S_CELL - 2, S_CELL, 2, bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 0.6f);
-                drawStack(hud, inv.get(slot), cx, cy, S_CELL, sc);
+   public void hoverKey(int var1, GameState var2) {
+      if (this.survivalMode) {
+         Grid var3 = this.sgrid(this.w, this.h);
+         int var4 = this.survivalSlotAt(var3, this.mx, this.my);
+         if (var4 >= 0) {
+            var2.inventory.swap(var4, var1 - 1);
+         }
+      }
+   }
+
+   private int survivalSlotAt(Grid var1, double var2, double var4) {
+      for (int var6 = 0; var6 < 4; var6++) {
+         for (int var7 = 0; var7 < 9; var7++) {
+            float var8 = var1.gx + (float)var7 * 34.0F;
+            float var9 = var1.gy + (float)var6 * 34.0F;
+            if (var2 >= (double)var8 && var2 <= (double)(var8 + 32.0F) && var4 >= (double)var9 && var4 <= (double)(var9 + 32.0F)) {
+               return var6 == 3 ? var7 : 9 + var6 * 9 + var7;
+            }
+         }
+      }
+
+      return -1;
+   }
+
+   public static double[] survivalSlotCenter(int var0, int var1, int var2) {
+      float var3 = (float)var0 / 2.0F - 320.0F;
+      float var4 = (float)var1 / 2.0F - 216.0F;
+      float var5 = var3 + 16.0F;
+      float var6 = var4 + 30.0F;
+      int var7;
+      int var8;
+      if (var2 < 9) {
+         var7 = 3;
+         var8 = var2;
+      } else {
+         var7 = (var2 - 9) / 9;
+         var8 = (var2 - 9) % 9;
+      }
+
+      return new double[]{(double)(var5 + (float)var8 * 34.0F) + 16.0, (double)(var6 + (float)var7 * 34.0F) + 16.0};
+   }
+
+   public static double[] creativeHotbarSlotCenter(int var0, int var1, int var2) {
+      float var3 = (float)var0 / 2.0F - 310.0F;
+      float var4 = (float)var1 / 2.0F - 210.0F;
+      float var5 = var3 + 160.0F;
+      return new double[]{(double)(var5 + (float)var2 * 40.0F) + 18.0, (double)(var4 + 420.0F - 90.0F) + 18.0};
+   }
+
+   public static double[] catalogCellCenter(int var0, int var1, int var2) {
+      float var3 = (float)var0 / 2.0F - 310.0F;
+      float var4 = (float)var1 / 2.0F - 210.0F;
+      float var5 = var3 + 160.0F;
+      float var6 = var4 + 34.0F;
+      byte var7 = 0;
+      int var8 = var2 - var7;
+      int var9 = var8 % 12;
+      int var10 = var8 / 12;
+      return new double[]{(double)(var5 + (float)var9 * 38.0F) + 19.0 - 1.0, (double)(var6 + (float)var10 * 38.0F) + 19.0 - 1.0};
+   }
+
+   public boolean cursorHolds(int var1, int var2) {
+      return this.cursor.itemId == var1 && this.cursor.count == var2;
+   }
+
+   public boolean cursorEmptyForTest() {
+      return this.cursor.isEmpty();
+   }
+
+   public int cursorCountForTest() {
+      return this.cursor.count;
+   }
+
+   public static boolean outsideSurvivalPanel(int var0, int var1, double var2, double var4) {
+      float var6 = (float)var0 / 2.0F - 320.0F;
+      float var7 = (float)var1 / 2.0F - 216.0F;
+      return var2 < (double)var6 || var2 > (double)(var6 + 640.0F) || var4 < (double)var7 || var4 > (double)(var7 + 432.0F);
+   }
+
+   private boolean nearWorkbench(Player var1) {
+      if (var1 == null) {
+         return false;
+      } else {
+         World var2 = var1.world();
+         if (var2 == null) {
+            return false;
+         } else {
+            int var3 = (int)Math.floor(var1.x);
+            int var4 = (int)Math.floor(var1.y);
+            int var5 = (int)Math.floor(var1.z);
+
+            for (int var6 = -2; var6 <= 2; var6++) {
+               for (int var7 = -4; var7 <= 4; var7++) {
+                  for (int var8 = -4; var8 <= 4; var8++) {
+                     if (var2.getBlock(var3 + var8, var4 + var6, var5 + var7) == 108) {
+                        return true;
+                     }
+                  }
+               }
             }
 
-        // Phase 8: survival-grid hover STAT CARD (same rich card as the catalog)
-        {
-            int hoverSlot = -1;
-            for (int row = 0; row < 4 && hoverSlot < 0; row++)
-                for (int col = 0; col < (int) S_COLS; col++) {
-                    float cx = g.gx + col * (S_CELL + 2), cy = g.gy + row * (S_CELL + 2);
-                    if (mx >= cx && mx <= cx + S_CELL && my >= cy && my <= cy + S_CELL) {
-                        hoverSlot = row == 3 ? col : 9 + row * (int) S_COLS + col;
-                        break;
-                    }
-                }
-            if (hoverSlot >= 0) {
-                ItemStack hov = inv.get(hoverSlot);
-                if (hov != null && !hov.isEmpty()) renderStatCard(hov.itemId, sc);
+            return false;
+         }
+      }
+   }
+
+   private void clickSurvival(double var1, double var3, int var5, int var6, boolean var7, int var8, GameState var9, Player var10) {
+      Grid var11 = this.sgrid(var5, var6);
+      PlayerInventory var12 = var9.inventory;
+      int var13 = this.survivalSlotAt(var11, var1, var3);
+      if (var13 < 0) {
+         this.updateRecipes();
+         float var14 = (float)drawerX(var11);
+         float var15 = drawerWidth(var11);
+         float var16 = var11.py + 40.0F;
+         float var17 = 14.0F;
+         float var18 = var15 / (float)RECIPE_CATS.length;
+         if (var3 >= (double)var16 && var3 <= (double)(var16 + var17) && var1 >= (double)var14 && var1 <= (double)(var14 + var15)) {
+            int var32 = (int)((var1 - (double)var14) / (double)var18);
+            if (var32 >= 0 && var32 < RECIPE_CATS.length) {
+               this.recipeCat = var32;
+               this.recipeScroll = 0;
+               this.updateRecipes();
+               var9.toast("Recipes: " + RECIPE_CATS[this.recipeCat].toUpperCase());
             }
-        }
-
-        // ---- PHASE 10 RECIPE BOOK (rebuilt) ----
-        float dx = drawerX(g), dw = drawerWidth(g);
-        hud.ui.text(dx, g.py + 12, "RECIPE BOOK", bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 1, sc);
-        hud.ui.rect(dx, g.py + 26, 90, 1, bf.gfx.Ui2D.BRASS[0] * 0.6f, bf.gfx.Ui2D.BRASS[1] * 0.6f, bf.gfx.Ui2D.BRASS[2] * 0.6f, 0.8f);
-        if (!recipeSearch.isEmpty()) {
-            hud.ui.text(dx + dw - hud.ui.textWidth("FIND: " + recipeSearch + "_", sc * 0.75f) - 4, g.py + 12,
-                    "FIND: " + recipeSearch + "_", bf.gfx.Ui2D.CYAN[0], bf.gfx.Ui2D.CYAN[1], bf.gfx.Ui2D.CYAN[2], 1, sc * 0.75f);
-        }
-
-        // category chips: one machined row, the selected chip carries the rail
-        {
-            float chipY = g.py + 40, chipH = 14;
-            float chipW = dw / RECIPE_CATS.length;
-            for (int i = 0; i < RECIPE_CATS.length; i++) {
-                float cx0 = dx + i * chipW;
-                boolean sel = i == recipeCat;
-                hud.ui.rect(cx0 + 1, chipY, chipW - 2, chipH, sel ? 0.14f : 0.075f, sel ? 0.145f : 0.075f, sel ? 0.17f : 0.09f, 0.9f);
-                if (sel) hud.ui.voltageRail(cx0 + 1, chipY + 2, chipH - 4);
-                String label = RECIPE_CATS[i].toUpperCase();
-                float tw = hud.ui.textWidth(label, sc * 0.66f);
-                hud.ui.text(cx0 + (chipW - tw) / 2, chipY + 3, label, sel ? 1f : 0.6f, sel ? 1f : 0.62f, sel ? 1f : 0.68f, sel ? 1f : 0.8f, sc * 0.66f);
-            }
-        }
-
-        int maxRows = drawerRows(g);
-        updateHover();
-        int rowsDrawn = 0;
-        for (int i = recipeScroll; i < shownRecipes.size() && i - recipeScroll < maxRows; i++) {
-            Crafting.Recipe r = shownRecipes.get(i);
-            float rx = dx, ry = drawerTop(g) + rowsDrawn * (ROW_H + ROW_GAP);
-            rowsDrawn++;
-            boolean hovered = i == recipeHover;
-            boolean hasIngredients = Crafting.canCraft(inv, r);
-            boolean stationOk = r.station != Crafting.Station.WORKBENCH || benchNear;
-            boolean eraOk = Crafting.eraUnlocked(r);
-            boolean can = hasIngredients && stationOk && eraOk;
-            // row body: energized plate when craftable, cold well otherwise,
-            // warm hover highlight always
-            if (hovered) hud.ui.rect(rx, ry, dw, ROW_H, 0.16f, 0.15f, 0.11f, 0.97f);
-            hud.ui.rect(rx, ry, dw, ROW_H, can ? 0.13f : 0.065f, can ? 0.135f : 0.065f, can ? 0.16f : 0.075f, hovered ? 0.75f : (can ? 0.96f : 0.6f));
-            hud.ui.rect(rx, ry, dw, 1, can ? 0.26f : 0.13f, can ? 0.27f : 0.13f, can ? 0.30f : 0.15f, can ? 0.95f : 0.7f);
-            if (can) hud.ui.voltageRail(rx, ry + 2, ROW_H - 4);
-            // output icon
-            int outId = r.outId;
-            if (outId >= bf.game.Tools.BASE) {
-                bf.game.Tools.Def td = bf.game.Tools.def(outId);
-                ItemRegistry.ItemDef idf = ItemRegistry.get().def(outId);
-                int layer = td != null ? td.layer : (idf != null ? idf.layer : -1);
-                bf.gfx.ItemIcons.draw(hud.ui, rx + 4, ry + 4, ROW_H - 8, outId, -1, -1, layer);
+         } else {
+            float var19 = var11.py + 432.0F - 26.0F;
+            if (var3 >= (double)var19 && var3 <= (double)(var19 + 16.0F) && var1 >= (double)var14 && var1 <= (double)(var14 + 118.0F)) {
+               this.craftableOnly = !this.craftableOnly;
+               this.recipeScroll = 0;
+               this.updateRecipes();
             } else {
-                BlockRegistry.Def d = BlockRegistry.get().def(outId);
-                bf.gfx.ItemIcons.draw(hud.ui, rx + 4, ry + 4, ROW_H - 8, outId, d.layerTop, d.layerSide, -1);
+               int var20 = this.drawerRows(var11);
+               int var21 = (int)((var3 - (double)drawerTop(var11)) / 38.0);
+               if (var21 >= 0 && var21 < var20) {
+                  int var22 = this.recipeScroll + var21;
+                  if (var22 < this.shownRecipes.size()) {
+                     Crafting.Recipe var23 = this.shownRecipes.get(var22);
+                     String var24 = Crafting.lockedReason(var12, var23, this.benchNear);
+                     if (var24 == null) {
+                        if (Crafting.craft(var12, var23)) {
+                           var9.toast("Crafted " + ItemRegistry.get().name(var23.outId) + (var23.outCount > 1 ? " x" + var23.outCount : ""));
+                        } else {
+                           var9.toast("INVENTORY FULL - clear space to craft " + ItemRegistry.get().name(var23.outId));
+                        }
+                     } else {
+                        var9.toast(var24 + "  (" + ItemRegistry.get().name(var23.outId) + ")");
+                     }
+
+                     this.updateRecipes();
+                     return;
+                  }
+               }
+
+               if (!this.cursor.isEmpty()) {
+                  int var33 = var12.add(this.cursor.itemId, this.cursor.count);
+                  this.cursor.itemId = 0;
+                  this.cursor.count = 0;
+                  if (var33 > 0) {
+                     var9.toast("Inventory full");
+                  }
+               }
             }
-            // name line (xN when it yields more than one)
-            String name = ItemRegistry.get().name(outId) + (r.outCount > 1 ? " x" + r.outCount : "");
-            float[] nameCol = can ? bf.gfx.Ui2D.CERAMIC : (!eraOk || !stationOk ? new float[]{0.62f, 0.64f, 0.70f} : bf.gfx.Ui2D.VOLTAGE);
-            hud.ui.text(rx + ROW_H + 6, ry + 4, name, nameCol[0], nameCol[1], nameCol[2], can ? 1f : 0.85f, sc * 0.85f);
-            // ingredient line: per-ingredient segments, GREEN when covered,
-            // RED when short - no more mid-word truncation (wraps to 2 lines)
-            float ix = rx + ROW_H + 6, iy = ry + 6 + 11 * sc * 0.8f;
-            float maxX = rx + dw - 8;
-            boolean first = true;
-            for (Map.Entry<Integer, Integer> e : r.inputs.entrySet()) {
-                int have = inv.countOf(e.getKey());
-                int need = e.getValue();
-                String seg = (first ? "" : "  ") + need + "x " + ItemRegistry.get().name(e.getKey()) + " (" + have + ")";
-                float segW = hud.ui.textWidth(seg, sc * 0.72f);
-                if (!first && ix + segW > maxX) { ix = rx + ROW_H + 6; iy += 10 * sc * 0.8f; seg = need + "x " + ItemRegistry.get().name(e.getKey()) + " (" + have + ")"; segW = hud.ui.textWidth(seg, sc * 0.72f); }
-                boolean ok = have >= need;
-                hud.ui.text(ix, iy, seg, ok ? 0.42f : 0.92f, ok ? 0.82f : 0.34f, ok ? 0.46f : 0.30f, can ? 1f : 0.9f, sc * 0.72f);
-                ix += segW;
-                first = false;
+         }
+      } else if (var7 && var8 == 0) {
+         var12.quickMove(var13);
+      } else if (var8 == 2) {
+         if (this.cursor.isEmpty()) {
+            ItemStack var25 = var12.splitHalf(var13);
+            if (var25 != null) {
+               this.cursor.itemId = var25.itemId;
+               this.cursor.count = var25.count;
+               this.cursor.maxDurability = var25.maxDurability;
+               this.cursor.durability = var25.durability;
             }
-            // lock badge (right-aligned): WHY the row is not craftable here
-            String badge = !eraOk ? Crafting.eraLabel(r) : (!stationOk ? "NEEDS WORKBENCH" : null);
-            if (badge != null) {
-                float bw = hud.ui.textWidth(badge, sc * 0.62f);
-                hud.ui.text(rx + dw - bw - 6, ry + 4, badge, 0.85f, 0.62f, 0.30f, 0.9f, sc * 0.62f);
+         } else {
+            var12.placeOne(var13, this.cursor);
+         }
+      } else {
+         ItemStack var26 = var12.get(var13);
+         if (this.cursor.isEmpty()) {
+            if (!var26.isEmpty()) {
+               this.cursor.set(var26.itemId, var26.count);
+               this.cursor.maxDurability = var26.maxDurability;
+               this.cursor.durability = var26.durability;
+               var12.clearSlot(var13);
             }
-        }
-        // scroll state hints (both directions, not just "already scrolled")
-        int maxScroll = Math.max(0, shownRecipes.size() - maxRows);
-        if (maxScroll > 0) {
-            String hint = recipeScroll > 0 ? (recipeScroll < maxScroll ? "^ MORE ABOVE   MORE BELOW v" : "^ MORE ABOVE")
-                    : "MORE BELOW v";
-            hud.ui.text(dx + dw - hud.ui.textWidth(hint, sc * 0.7f) - 4, drawerTop(g) - 5,
-                    hint, 0.55f, 0.58f, 0.64f, 0.8f, sc * 0.7f);
-        }
-        // footer: craftable-only switch + honest hint line
-        float footY = g.py + S_H - 26;
-        hud.ui.toggleSwitch(dx, footY + 2, 12, 12, craftableOnly);
-        hud.ui.text(dx + 16, footY + 3, "CRAFTABLE ONLY", craftableOnly ? 0.9f : 0.55f, craftableOnly ? 0.72f : 0.58f, craftableOnly ? 0.35f : 0.64f, 0.9f, sc * 0.66f);
-        String stat = shownRecipes.size() + " RECIPES" + (Crafting.unlockedEra() > 0 ? "   ERA " + Crafting.unlockedEra() : "");
-        hud.ui.text(dx + 118, footY + 3, stat, 0.55f, 0.6f, 0.66f, 0.8f, sc * 0.66f);
-        hud.ui.text(dx, g.py + S_H - 12, "TYPE = SEARCH   CLICK = CRAFT   WHEEL = SCROLL   E/ESC = CLOSE", 0.5f, 0.54f, 0.6f, 0.85f, sc * 0.62f);
+         } else if (var26.isEmpty()) {
+            var12.get(var13).set(this.cursor.itemId, this.cursor.count);
+            var12.get(var13).maxDurability = this.cursor.maxDurability;
+            var12.get(var13).durability = this.cursor.durability;
+            this.cursor.itemId = 0;
+            this.cursor.count = 0;
+         } else if (var26.itemId == this.cursor.itemId && var26.maxStack() > 1) {
+            int var28 = var26.add(this.cursor.count);
+            this.cursor.count = var28;
+            if (var28 <= 0) {
+               this.cursor.itemId = 0;
+            }
+         } else {
+            int var27 = this.cursor.itemId;
+            int var29 = this.cursor.count;
+            int var30 = this.cursor.maxDurability;
+            int var31 = this.cursor.durability;
+            this.cursor.set(var26.itemId, var26.count);
+            this.cursor.maxDurability = var26.maxDurability;
+            this.cursor.durability = var26.durability;
+            var26.set(var27, var29);
+            var26.maxDurability = var30;
+            var26.durability = var31;
+         }
+      }
+   }
 
-        // recipe hover spec card: description + full ingredient ledger
-        if (recipeHover >= 0 && recipeHover < shownRecipes.size() && survivalSlotAt(g, mx, my) < 0) {
-            renderRecipeCard(shownRecipes.get(recipeHover), inv, sc);
-        }
+   private int drawerRows(Grid var1) {
+      return Math.max(1, (int)((var1.py + 432.0F - 30.0F - drawerTop(var1)) / 38.0F));
+   }
 
-        // cursor stack on top
-        if (!cursor.isEmpty()) drawStack(hud, cursor, (float) mx - S_CELL / 2, (float) my - S_CELL / 2, S_CELL, sc);
+   private void updateRecipes() {
+      ArrayList var1 = new ArrayList();
+      String var2 = RECIPE_CATS[Math.max(0, this.recipeCat) % RECIPE_CATS.length];
+      String var3 = this.recipeSearch.trim().toUpperCase();
 
-        hud.ui.end();
-    }
+      for (Crafting.Recipe var5 : Crafting.all()) {
+         if ((var2.equals("all") || var5.tag.equals(var2)) && (!this.craftableOnly || Crafting.canCraftAt(this.state_inventory, var5, this.benchNear))) {
+            if (!var3.isEmpty()) {
+               String var6 = ItemRegistry.get().name(var5.outId).toUpperCase();
+               if (!var6.contains(var3) && !var5.outKey.toUpperCase().contains(var3) && (var5.desc == null || !var5.desc.toUpperCase().contains(var3))) {
+                  continue;
+               }
+            }
 
-    /** PHASE 10: the recipe spec card - what it makes, why you want it, what
-     *  it costs, and where it can be built. */
-    private void renderRecipeCard(Crafting.Recipe r, PlayerInventory inv, float sc) {
-        Hud hud = this.hud;
-        List<String[]> lines = new ArrayList<>();   // text, colorKey
-        if (r.desc != null && !r.desc.isEmpty()) lines.add(new String[]{r.desc, "cyan"});
-        for (Map.Entry<Integer, Integer> e : r.inputs.entrySet()) {
-            int have = inv.countOf(e.getKey()), need = e.getValue();
-            String[] row = {need + "x " + ItemRegistry.get().name(e.getKey()) + " - have " + have,
-                    have >= need ? "ok" : "short"};
-            lines.add(row);
-        }
-        if (r.station == Crafting.Station.WORKBENCH) lines.add(new String[]{"STATION: WORKBENCH", "amber"});
-        if (r.era > 0) lines.add(new String[]{"UNLOCK: " + Crafting.eraLabel(r), "amber"});
-        lines.add(new String[]{"CLICK ROW TO CRAFT", "grey"});
-        float cw = 8, nameW = hud.ui.textWidth(ItemRegistry.get().name(r.outId), sc);
-        cw = Math.max(cw, nameW + 16);
-        for (String[] l : lines) cw = Math.max(cw, hud.ui.textWidth(l[0], sc * 0.72f) + 16);
-        float x = (float) mx + 10, y = (float) my - 8;
-        if (x + cw > w - 8) x = (float) mx - cw - 10;
-        if (x < 8) x = 8;
-        float ch = 24 + lines.size() * 13 * sc * 0.8f;
-        hud.ui.screenPanel(x, y, cw, ch);
-        hud.ui.text(x + 8, y + 8, ItemRegistry.get().name(r.outId), bf.gfx.Ui2D.CERAMIC[0], bf.gfx.Ui2D.CERAMIC[1], bf.gfx.Ui2D.CERAMIC[2], 1, sc);
-        float ly = y + 24;
-        for (String[] l : lines) {
-            float[] col = switch (l[1]) {
-                case "cyan" -> bf.gfx.Ui2D.CYAN;
-                case "ok" -> new float[]{0.42f, 0.82f, 0.46f};
-                case "short" -> new float[]{0.92f, 0.34f, 0.30f};
-                case "amber" -> bf.gfx.Ui2D.VOLTAGE;
-                default -> new float[]{0.6f, 0.62f, 0.68f};
-            };
-            hud.ui.text(x + 8, ly, l[0], col[0], col[1], col[2], 1, sc * 0.72f);
-            ly += 13 * sc * 0.8f;
-        }
-        hud.ui.voltageRail(x, y + 2, 6);
-    }
+            var1.add(var5);
+         }
+      }
 
-    private void drawStack(Hud hud, ItemStack s, float x, float y, float cell, float sc) {
-        if (s.isEmpty()) return;
-        int id = s.itemId;
-        if (id >= bf.game.Tools.BASE) {
-            bf.game.Tools.Def td = bf.game.Tools.def(id);
-            ItemRegistry.ItemDef idf = ItemRegistry.get().def(id);
-            int layer = td != null ? td.layer : (idf != null ? idf.layer : -1);
-            // GROUP 6: glyph icons - never the plain block cube
-            bf.gfx.ItemIcons.draw(hud.ui, x + 3, y + 3, cell - 8, id, -1, -1, layer);
-        } else {
-            BlockRegistry.Def d = BlockRegistry.get().def(id);
-            // GROUP 6: machine blocks project their own boxmodel icon
-            bf.gfx.ItemIcons.draw(hud.ui, x + 3, y + 3, cell - 8, id, d.layerTop, d.layerSide, -1);
-        }
-        // GROUP 6: the gear forge state rides every stack draw (+N pip)
-        if (id >= bf.game.Tools.BASE && s.enhLevel > 0)
-            hud.ui.textC(x + cell - 9, y + 6, "+" + s.enhLevel, bf.gfx.Ui2D.VOLTAGE[0], bf.gfx.Ui2D.VOLTAGE[1], bf.gfx.Ui2D.VOLTAGE[2], 0.95f, sc * 0.7f);
-        if (s.count > 1)
-            hud.ui.textC(x + cell - 9, y + cell - 10, String.valueOf(s.count), 1, 1, 1, 0.95f, sc * 0.8f);
-        if (s.maxDurability > 0 && s.durability < s.maxDurability) {
-            float frac = (float) s.durability / s.maxDurability;
-            float dr = 1f - frac, dg = 0.25f + frac * 0.7f;
-            hud.ui.rect(x + 3, y + cell - 5, cell - 8, 2, 0.1f, 0.1f, 0.1f, 0.9f);
-            hud.ui.rect(x + 3, y + cell - 5, (cell - 8) * frac, 2, dr, dg, 0.1f, 0.95f);
-        }
-    }
+      this.shownRecipes = var1;
+      int var7 = Math.max(0, this.shownRecipes.size() - this.drawerRows(this.sgrid(this.w, this.h)));
+      if (this.recipeScroll > var7) {
+         this.recipeScroll = var7;
+      }
+   }
+
+   private void updateShown() {
+      ArrayList var1 = new ArrayList();
+      String var2 = CATS[Math.max(0, this.category) % CATS.length];
+      if (var2.equals("tools")) {
+         for (Tools.Def var4 : Tools.all()) {
+            if (this.search.isEmpty() || var4.name.toUpperCase().contains(this.search) || var4.key.toUpperCase().contains(this.search)) {
+               var1.add(var4.id);
+            }
+         }
+      } else {
+         for (BlockRegistry.Def var9 : BlockRegistry.get().all()) {
+            if (var9.id != 0
+               && (this.category == 0 || var9.category().equals(var2))
+               && (this.search.isEmpty() || var9.name().toUpperCase().contains(this.search) || var9.key.toUpperCase().contains(this.search))) {
+               var1.add(var9.id);
+            }
+         }
+
+         if (this.category == 0) {
+            for (Tools.Def var10 : Tools.all()) {
+               if (this.search.isEmpty() || var10.name.toUpperCase().contains(this.search) || var10.key.toUpperCase().contains(this.search)) {
+                  var1.add(var10.id);
+               }
+            }
+
+            for (ItemRegistry.ItemDef var11 : ItemRegistry.get().explicitItems()) {
+               if (this.search.isEmpty() || var11.name.toUpperCase().contains(this.search) || var11.key.toUpperCase().contains(this.search)) {
+                  var1.add(var11.id);
+               }
+            }
+         }
+      }
+
+      this.shown = var1;
+      int var8 = Math.max(0, (this.shown.size() - 1) / 12 - 7 + 1);
+      if (this.scroll > var8) {
+         this.scroll = var8;
+      }
+   }
+
+   private void updateHover() {
+      this.hoverId = -1;
+      this.recipeHover = -1;
+      if (this.open) {
+         if (this.survivalMode) {
+            this.updateRecipes();
+            Grid var1 = this.sgrid(this.w, this.h);
+            if (this.survivalSlotAt(var1, this.mx, this.my) < 0) {
+               float var2 = drawerTop(var1);
+               int var3 = (int)((this.my - (double)var2) / 38.0);
+               if (var3 >= 0
+                  && var3 < this.drawerRows(var1)
+                  && this.mx >= (double)drawerX(var1)
+                  && this.mx <= (double)((float)drawerX(var1) + drawerWidth(var1))
+                  && this.my >= (double)var2) {
+                  int var4 = this.recipeScroll + var3;
+                  if (var4 < this.shownRecipes.size()) {
+                     this.recipeHover = var4;
+                  }
+               }
+            }
+         } else {
+            Grid var5 = this.grid(this.w, this.h);
+            int var6 = this.cellAt(var5, this.mx, this.my);
+            if (var6 >= 0) {
+               this.hoverId = this.shown.get(var6);
+            }
+         }
+      }
+   }
+
+   public void render(int var1, int var2, GameState var3, Player var4) {
+      this.state_inventory = var3.inventory;
+      if (this.survivalMode) {
+         this.renderSurvival(var1, var2, var3, var4);
+      } else {
+         this.renderCreative(var1, var2, var3);
+      }
+   }
+
+   private void renderCreative(int var1, int var2, GameState var3) {
+      this.updateShown();
+      Grid var4 = this.grid(var1, var2);
+      Hud var5 = this.hud;
+      var5.ui.begin(var1, var2);
+      float var6 = Math.max(1.2F, (float)var2 / 620.0F);
+      var5.ui.plate(var4.px, var4.py, 620.0F, 420.0F, 7.0F);
+      var5.ui.text(var4.px + 12.0F, var4.py + 10.0F, "BLOCK & TOOL CATALOG", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var6);
+      var5.ui.rect(var4.px + 12.0F, var4.py + 24.0F, 130.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      var5.ui.text(var4.px + 620.0F - 210.0F, var4.py + 10.0F, "SEARCH: ", Ui2D.BRASS[0], Ui2D.BRASS[1], Ui2D.BRASS[2], 1.0F, var6);
+      var5.ui.text(var4.px + 620.0F - 210.0F + 48.0F * var6, var4.py + 10.0F, this.search + "_", Ui2D.CYAN[0], Ui2D.CYAN[1], Ui2D.CYAN[2], 1.0F, var6);
+
+      for (int var7 = 0; var7 < CATS.length; var7++) {
+         float var8 = var4.px + 12.0F + (float)(var7 % 2) * 68.0F;
+         float var9 = var4.py + 34.0F + (float)(var7 / 2) * 22.0F;
+         boolean var10 = var7 == this.category;
+         var5.ui.plate(var8, var9, 62.0F, 18.0F, 3.0F);
+         if (var10) {
+            var5.ui.voltageRail(var8 + 2.0F, var9 + 3.0F, 12.0F);
+         }
+
+         var5.ui
+            .text(
+               var8 + 6.0F,
+               var9 + 5.0F,
+               CATS[var7].toUpperCase(),
+               var10 ? 1.0F : 0.58F,
+               var10 ? 1.0F : 0.6F,
+               var10 ? 1.0F : 0.66F,
+               var10 ? 1.0F : 0.8F,
+               var6 * 0.9F
+            );
+      }
+
+      int var19 = this.scroll * 12;
+      byte var20 = 84;
+      int var21 = 0;
+
+      for (int var22 = var19; var22 < this.shown.size() && var22 - var19 < var20; var22++) {
+         int var11 = this.shown.get(var22);
+         int var12 = var21 % 12;
+         int var13 = var21 / 12;
+         float var14 = var4.gx + (float)var12 * 38.0F;
+         float var15 = var4.gy + (float)var13 * 38.0F;
+         var5.ui.rect(var14, var15, 36.0F, 36.0F, 0.085F, 0.095F, 0.115F, 0.92F);
+         var5.ui.rect(var14, var15, 36.0F, 1.0F, 0.18F, 0.19F, 0.22F, 0.9F);
+         var5.ui.rect(var14, var15, 1.0F, 36.0F, 0.15F, 0.16F, 0.19F, 0.85F);
+         if (var11 >= 1000) {
+            Tools.Def var16 = Tools.def(var11);
+            ItemRegistry.ItemDef var17 = ItemRegistry.get().def(var11);
+            int var18 = var16 != null ? var16.layer : (var17 != null ? var17.layer : -1);
+            ItemIcons.draw(var5.ui, var14 + 1.0F, var15, 33.0F, var11, -1, -1, var18);
+         } else {
+            BlockRegistry.Def var31 = BlockRegistry.get().def(var11);
+            ItemIcons.draw(var5.ui, var14 + 1.0F, var15, 33.0F, var11, var31.layerTop, var31.layerSide, -1);
+         }
+
+         var21++;
+      }
+
+      var5.ui
+         .text(
+            var4.px + 12.0F,
+            var4.py + 420.0F - 34.0F,
+            "CLICK = PICK UP STACK   SHIFT+CLICK = INSERT IN OPEN SLOT   WHEEL = SCROLL   ESC = CLOSE",
+            0.85F,
+            0.9F,
+            1.0F,
+            0.9F,
+            var6
+         );
+      var5.ui.text(var4.px + 12.0F, var4.py + 420.0F - 52.0F, this.shown.size() + " ITEMS", 0.7F, 0.8F, 0.9F, 0.9F, var6);
+
+      for (int var23 = 0; var23 < 9; var23++) {
+         float var25 = var4.gx + (float)var23 * 40.0F;
+         float var27 = var4.py + 420.0F - 90.0F;
+         var5.ui.rect(var25, var27, 36.0F, 36.0F, 0.1F, 0.105F, 0.125F, 0.92F);
+         var5.ui.rect(var25, var27, 36.0F, 1.0F, 0.19F, 0.2F, 0.23F, 0.9F);
+         var5.ui.rect(var25, var27 + 38.0F - 3.0F, 36.0F, 1.0F, Ui2D.VOLTAGE[0] * 0.75F, Ui2D.VOLTAGE[1] * 0.75F, Ui2D.VOLTAGE[2] * 0.75F, 0.5F);
+         this.drawStack(var5, var3.inventory.get(var23), var25, var27, 38.0F, var6);
+      }
+
+      if (!this.cursor.isEmpty()) {
+         this.drawStack(var5, this.cursor, (float)this.mx - 19.0F, (float)this.my - 19.0F, 38.0F, var6);
+      }
+
+      this.updateHover();
+      int var24 = -1;
+
+      for (int var26 = 0; var26 < 9; var26++) {
+         float var28 = var4.gx + (float)var26 * 40.0F;
+         float var29 = var4.py + 420.0F - 90.0F;
+         if (this.mx >= (double)var28 && this.mx <= (double)(var28 + 38.0F - 2.0F) && this.my >= (double)var29 && this.my <= (double)(var29 + 38.0F - 2.0F)) {
+            ItemStack var30 = var3.inventory.get(var26);
+            if (var30 != null && !var30.isEmpty()) {
+               var24 = var30.itemId;
+            }
+         }
+      }
+
+      if (this.hoverId > 0) {
+         this.renderStatCard(this.hoverId, var6);
+      } else if (var24 > 0) {
+         this.renderStatCard(var24, var6);
+      }
+
+      this.renderHudHotbarCard(var3, var6, var4.px, var4.py, 620.0F, 420.0F);
+      var5.ui.end();
+   }
+
+   private void renderHudHotbarCard(GameState var1, float var2, float var3, float var4, float var5, float var6) {
+      float var7 = 30.0F * Math.max(1.0F, (float)this.h / 540.0F);
+      float var8 = var7 * 9.0F + 16.0F;
+      float var9 = (float)this.w / 2.0F - var8 / 2.0F;
+      float var10 = (float)this.h - var7 - 8.0F;
+      if (!(this.mx >= (double)var3) || !(this.mx <= (double)(var3 + var5)) || !(this.my >= (double)var4) || !(this.my <= (double)(var4 + var6))) {
+         for (int var11 = 0; var11 < 9; var11++) {
+            float var12 = var9 + (float)var11 * (var7 + 2.0F);
+            if (this.mx >= (double)var12 && this.mx <= (double)(var12 + var7) && this.my >= (double)var10 && this.my <= (double)(var10 + var7)) {
+               ItemStack var13 = var1.inventory.get(var11);
+               if (var13 != null && !var13.isEmpty()) {
+                  this.renderStatCard(var13.itemId, var2);
+               }
+
+               return;
+            }
+         }
+      }
+   }
+
+   private void renderStatCard(int var1, float var2) {
+      ItemRegistry var3 = ItemRegistry.get();
+      String var4 = var3.name(var1);
+      ArrayList<String> var5 = new ArrayList();
+      ItemRegistry.ItemDef var6 = var3.def(var1);
+      ItemRegistry.Weapon var7 = ItemRegistry.weapon(var1);
+      if (var7 != null) {
+         var5.add(String.format("DMG %.1f   POISE %.0f   REACH %.1f", var7.damage, var7.poiseDamage, var7.reach));
+         var5.add(String.format("CRIT %.0f%%   CRIT DMG +%.0f%%", var7.critRate * 100.0F, var7.critDmg * 100.0F));
+         var5.add(String.format("STAMINA %.0f PER SWING", var7.staminaCost));
+      }
+
+      if (var6 != null && var6.potion != null) {
+         ItemRegistry.Potion var8 = var6.potion;
+         var5.add(String.format("HEAL +%.0f   STAMINA +%.0f", var8.heal, var8.stamina));
+         var5.add(String.format("POTENCY %.0f%%   REGEN %.0fs", var8.potency * 100.0F, (float)var8.durationTicks / 20.0F));
+      }
+
+      if (var1 > 0 && var1 < 225) {
+         BlockRegistry.Def var16 = BlockRegistry.get().def(var1);
+         var5.add(String.format("HARDNESS %.1f   LIGHT %d", var16.hardness(), var16.light()));
+         var5.add("MASS " + var16.mass() + "   CATEGORY " + var16.category().toUpperCase());
+         if (var16.compressiveStrength() > 0.0F) {
+            var5.add(String.format("SIGMA-C %.0f   SPAN %d BLOCKS", var16.compressiveStrength(), var16.maxHorizontalSupport()));
+         }
+
+         var5.add(var16.shapeLayers() != 1 ? "SHAPES: FULL CORE-12 KIT (NEEDS CHISEL)" : "SHAPES: CUBE ONLY");
+         if ("machine".equals(var16.category())) {
+            var5.add("GRID MACHINE - WIRE TO A GENERATOR");
+         }
+      } else if (var6 != null && var6.category == ItemRegistry.Category.TOOL) {
+         int var15 = var6.maxDurability;
+         if (var15 > 0) {
+            var5.add("DURABILITY " + var15);
+         }
+
+         var5.add("STACK " + var6.maxStack);
+      } else if (var6 != null) {
+         var5.add("STACK " + var6.maxStack + "   " + var6.category);
+      }
+
+      float var17 = (float)(this.hud.ui.textWidth(var4, var2) + 16);
+
+      for (String var10 : var5) {
+         var17 = Math.max(var17, (float)(this.hud.ui.textWidth(var10, var2 * 0.72F) + 16));
+      }
+
+      float var18 = (float)this.mx + 10.0F;
+      float var19 = (float)this.my - 8.0F;
+      if (var18 + var17 > (float)(this.w - 8)) {
+         var18 = (float)this.w - var17 - 8.0F;
+      }
+
+      float var11 = 24.0F + (float)(var5.size() * 13) * var2 * 0.8F;
+      this.hud.ui.screenPanel(var18, var19, var17, var11);
+      this.hud.ui.text(var18 + 8.0F, var19 + 8.0F, var4, Ui2D.CERAMIC[0], Ui2D.CERAMIC[1], Ui2D.CERAMIC[2], 1.0F, var2);
+      float var12 = var19 + 24.0F;
+
+      for (String var14 : var5) {
+         this.hud.ui.text(var18 + 8.0F, var12, var14, Ui2D.CYAN[0] * 0.85F, Ui2D.CYAN[1] * 0.85F, Ui2D.CYAN[2] * 0.85F, 1.0F, var2 * 0.72F);
+         var12 += 13.0F * var2 * 0.8F;
+      }
+
+      this.hud.ui.voltageRail(var18, var19 + 2.0F, 6.0F);
+   }
+
+   private void renderSurvival(int var1, int var2, GameState var3, Player var4) {
+      Grid var5 = this.sgrid(var1, var2);
+      Hud var6 = this.hud;
+      PlayerInventory var7 = var3.inventory;
+      this.benchNear = this.nearWorkbench(var4);
+      this.updateRecipes();
+      var6.ui.begin(var1, var2);
+      float var8 = Math.max(1.2F, (float)var2 / 640.0F);
+      var6.ui.plate(var5.px, var5.py, 640.0F, 432.0F, 7.0F);
+      var6.ui.text(var5.px + 16.0F, var5.py + 10.0F, "SURVIVAL INVENTORY", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var8);
+      var6.ui.rect(var5.px + 16.0F, var5.py + 24.0F, 130.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      var6.ui.text(var5.px + 16.0F, var5.py + 20.0F, "L-CLICK PICK/SWAP  R-CLICK SPLIT  SHIFT-CLICK QUICK-MOVE", 0.5F, 0.54F, 0.6F, 0.9F, var8 * 0.7F);
+
+      for (int var9 = 0; var9 < 4; var9++) {
+         for (int var10 = 0; var10 < 9; var10++) {
+            int var11 = var9 == 3 ? var10 : 9 + var9 * 9 + var10;
+            float var12 = var5.gx + (float)var10 * 34.0F;
+            float var13 = var5.gy + (float)var9 * 34.0F;
+            boolean var14 = var9 == 3;
+            var6.ui.rect(var12, var13, 32.0F, 32.0F, var14 ? 0.115F : 0.09F, var14 ? 0.12F : 0.095F, var14 ? 0.135F : 0.11F, 0.92F);
+            var6.ui.rect(var12, var13, 32.0F, 1.0F, var14 ? 0.22F : 0.17F, var14 ? 0.23F : 0.18F, var14 ? 0.26F : 0.2F, 0.9F);
+            if (var14) {
+               var6.ui.rect(var12, var13 + 32.0F - 2.0F, 32.0F, 2.0F, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.6F);
+            }
+
+            this.drawStack(var6, var7.get(var11), var12, var13, 32.0F, var8);
+         }
+      }
+
+      int var40 = -1;
+
+      for (int var41 = 0; var41 < 4 && var40 < 0; var41++) {
+         for (int var44 = 0; var44 < 9; var44++) {
+            float var46 = var5.gx + (float)var44 * 34.0F;
+            float var48 = var5.gy + (float)var41 * 34.0F;
+            if (this.mx >= (double)var46 && this.mx <= (double)(var46 + 32.0F) && this.my >= (double)var48 && this.my <= (double)(var48 + 32.0F)) {
+               var40 = var41 == 3 ? var44 : 9 + var41 * 9 + var44;
+               break;
+            }
+         }
+      }
+
+      if (var40 >= 0) {
+         ItemStack var42 = var7.get(var40);
+         if (var42 != null && !var42.isEmpty()) {
+            this.renderStatCard(var42.itemId, var8);
+         }
+      }
+
+      float var43 = (float)drawerX(var5);
+      float var45 = drawerWidth(var5);
+      var6.ui.text(var43, var5.py + 12.0F, "RECIPE BOOK", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var8);
+      var6.ui.rect(var43, var5.py + 26.0F, 90.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      if (!this.recipeSearch.isEmpty()) {
+         var6.ui
+            .text(
+               var43 + var45 - (float)var6.ui.textWidth("FIND: " + this.recipeSearch + "_", var8 * 0.75F) - 4.0F,
+               var5.py + 12.0F,
+               "FIND: " + this.recipeSearch + "_",
+               Ui2D.CYAN[0],
+               Ui2D.CYAN[1],
+               Ui2D.CYAN[2],
+               1.0F,
+               var8 * 0.75F
+            );
+      }
+
+      float var47 = var5.py + 40.0F;
+      float var49 = 14.0F;
+      float var50 = var45 / (float)RECIPE_CATS.length;
+
+      for (int var15 = 0; var15 < RECIPE_CATS.length; var15++) {
+         float var16 = var43 + (float)var15 * var50;
+         boolean var17 = var15 == this.recipeCat;
+         var6.ui.rect(var16 + 1.0F, var47, var50 - 2.0F, var49, var17 ? 0.14F : 0.075F, var17 ? 0.145F : 0.075F, var17 ? 0.17F : 0.09F, 0.9F);
+         if (var17) {
+            var6.ui.voltageRail(var16 + 1.0F, var47 + 2.0F, var49 - 4.0F);
+         }
+
+         String var18 = RECIPE_CATS[var15].toUpperCase();
+         float var19 = (float)var6.ui.textWidth(var18, var8 * 0.66F);
+         var6.ui
+            .text(
+               var16 + (var50 - var19) / 2.0F,
+               var47 + 3.0F,
+               var18,
+               var17 ? 1.0F : 0.6F,
+               var17 ? 1.0F : 0.62F,
+               var17 ? 1.0F : 0.68F,
+               var17 ? 1.0F : 0.8F,
+               var8 * 0.66F
+            );
+      }
+
+      int var51 = this.drawerRows(var5);
+      this.updateHover();
+      int var52 = 0;
+
+      for (int var53 = this.recipeScroll; var53 < this.shownRecipes.size() && var53 - this.recipeScroll < var51; var53++) {
+         Crafting.Recipe var55 = this.shownRecipes.get(var53);
+         float var58 = var43;
+         float var20 = drawerTop(var5) + (float)var52 * 38.0F;
+         var52++;
+         boolean var21 = var53 == this.recipeHover;
+         boolean var22 = Crafting.canCraft(var7, var55);
+         boolean var23 = var55.station != Crafting.Station.WORKBENCH || this.benchNear;
+         boolean var24 = Crafting.eraUnlocked(var55);
+         boolean var25 = var22 && var23 && var24;
+         if (var21) {
+            var6.ui.rect(var43, var20, var45, 34.0F, 0.16F, 0.15F, 0.11F, 0.97F);
+         }
+
+         var6.ui
+            .rect(var43, var20, var45, 34.0F, var25 ? 0.13F : 0.065F, var25 ? 0.135F : 0.065F, var25 ? 0.16F : 0.075F, var21 ? 0.75F : (var25 ? 0.96F : 0.6F));
+         var6.ui.rect(var43, var20, var45, 1.0F, var25 ? 0.26F : 0.13F, var25 ? 0.27F : 0.13F, var25 ? 0.3F : 0.15F, var25 ? 0.95F : 0.7F);
+         if (var25) {
+            var6.ui.voltageRail(var43, var20 + 2.0F, 30.0F);
+         }
+
+         int var26 = var55.outId;
+         if (var26 >= 1000) {
+            Tools.Def var27 = Tools.def(var26);
+            ItemRegistry.ItemDef var28 = ItemRegistry.get().def(var26);
+            int var29 = var27 != null ? var27.layer : (var28 != null ? var28.layer : -1);
+            ItemIcons.draw(var6.ui, var43 + 4.0F, var20 + 4.0F, 26.0F, var26, -1, -1, var29);
+         } else {
+            BlockRegistry.Def var60 = BlockRegistry.get().def(var26);
+            ItemIcons.draw(var6.ui, var43 + 4.0F, var20 + 4.0F, 26.0F, var26, var60.layerTop, var60.layerSide, -1);
+         }
+
+         String var61 = ItemRegistry.get().name(var26) + (var55.outCount > 1 ? " x" + var55.outCount : "");
+         float[] var62 = var25 ? Ui2D.CERAMIC : (var24 && var23 ? Ui2D.VOLTAGE : new float[]{0.62F, 0.64F, 0.7F});
+         var6.ui.text(var43 + 34.0F + 6.0F, var20 + 4.0F, var61, var62[0], var62[1], var62[2], var25 ? 1.0F : 0.85F, var8 * 0.85F);
+         float var63 = var43 + 34.0F + 6.0F;
+         float var30 = var20 + 6.0F + 11.0F * var8 * 0.8F;
+         float var31 = var43 + var45 - 8.0F;
+         boolean var32 = true;
+
+         for (Entry var34 : var55.inputs.entrySet()) {
+            int var35 = var7.countOf((Integer)var34.getKey());
+            int var36 = (Integer)var34.getValue();
+            String var37 = (var32 ? "" : "  ") + var36 + "x " + ItemRegistry.get().name((Integer)var34.getKey()) + " (" + var35 + ")";
+            float var38 = (float)var6.ui.textWidth(var37, var8 * 0.72F);
+            if (!var32 && var63 + var38 > var31) {
+               var63 = var58 + 34.0F + 6.0F;
+               var30 += 10.0F * var8 * 0.8F;
+               var37 = var36 + "x " + ItemRegistry.get().name((Integer)var34.getKey()) + " (" + var35 + ")";
+               var38 = (float)var6.ui.textWidth(var37, var8 * 0.72F);
+            }
+
+            boolean var39 = var35 >= var36;
+            var6.ui.text(var63, var30, var37, var39 ? 0.42F : 0.92F, var39 ? 0.82F : 0.34F, var39 ? 0.46F : 0.3F, var25 ? 1.0F : 0.9F, var8 * 0.72F);
+            var63 += var38;
+            var32 = false;
+         }
+
+         String var64 = !var24 ? Crafting.eraLabel(var55) : (!var23 ? "NEEDS WORKBENCH" : null);
+         if (var64 != null) {
+            float var65 = (float)var6.ui.textWidth(var64, var8 * 0.62F);
+            var6.ui.text(var58 + var45 - var65 - 6.0F, var20 + 4.0F, var64, 0.85F, 0.62F, 0.3F, 0.9F, var8 * 0.62F);
+         }
+      }
+
+      int var54 = Math.max(0, this.shownRecipes.size() - var51);
+      if (var54 > 0) {
+         String var56 = this.recipeScroll > 0 ? (this.recipeScroll < var54 ? "^ MORE ABOVE   MORE BELOW v" : "^ MORE ABOVE") : "MORE BELOW v";
+         var6.ui
+            .text(var43 + var45 - (float)var6.ui.textWidth(var56, var8 * 0.7F) - 4.0F, drawerTop(var5) - 5.0F, var56, 0.55F, 0.58F, 0.64F, 0.8F, var8 * 0.7F);
+      }
+
+      float var57 = var5.py + 432.0F - 26.0F;
+      var6.ui.toggleSwitch(var43, var57 + 2.0F, 12.0F, 12.0F, this.craftableOnly);
+      var6.ui
+         .text(
+            var43 + 16.0F,
+            var57 + 3.0F,
+            "CRAFTABLE ONLY",
+            this.craftableOnly ? 0.9F : 0.55F,
+            this.craftableOnly ? 0.72F : 0.58F,
+            this.craftableOnly ? 0.35F : 0.64F,
+            0.9F,
+            var8 * 0.66F
+         );
+      String var59 = this.shownRecipes.size() + " RECIPES" + (Crafting.unlockedEra() > 0 ? "   ERA " + Crafting.unlockedEra() : "");
+      var6.ui.text(var43 + 118.0F, var57 + 3.0F, var59, 0.55F, 0.6F, 0.66F, 0.8F, var8 * 0.66F);
+      var6.ui.text(var43, var5.py + 432.0F - 12.0F, "TYPE = SEARCH   CLICK = CRAFT   WHEEL = SCROLL   ESC = CLOSE", 0.5F, 0.54F, 0.6F, 0.85F, var8 * 0.62F);
+      if (this.recipeHover >= 0 && this.recipeHover < this.shownRecipes.size() && this.survivalSlotAt(var5, this.mx, this.my) < 0) {
+         this.renderRecipeCard(this.shownRecipes.get(this.recipeHover), var7, var8);
+      }
+
+      if (!this.cursor.isEmpty()) {
+         this.drawStack(var6, this.cursor, (float)this.mx - 16.0F, (float)this.my - 16.0F, 32.0F, var8);
+      }
+
+      this.renderHudHotbarCard(var3, var8, var5.px, var5.py, 640.0F, 432.0F);
+      var6.ui.end();
+   }
+
+   private void renderRecipeCard(Crafting.Recipe var1, PlayerInventory var2, float var3) {
+      Hud var4 = this.hud;
+      ArrayList<String[]> var5 = new ArrayList();
+      if (var1.desc != null && !var1.desc.isEmpty()) {
+         var5.add(new String[]{var1.desc, "cyan"});
+      }
+
+      for (Entry var7 : var1.inputs.entrySet()) {
+         int var8 = var2.countOf((Integer)var7.getKey());
+         int var9 = (Integer)var7.getValue();
+         String[] var10 = new String[]{var9 + "x " + ItemRegistry.get().name((Integer)var7.getKey()) + " - have " + var8, var8 >= var9 ? "ok" : "short"};
+         var5.add(var10);
+      }
+
+      if (var1.station == Crafting.Station.WORKBENCH) {
+         var5.add(new String[]{"STATION: WORKBENCH", "amber"});
+      }
+
+      if (var1.era > 0) {
+         var5.add(new String[]{"UNLOCK: " + Crafting.eraLabel(var1), "amber"});
+      }
+
+      var5.add(new String[]{"CLICK ROW TO CRAFT", "grey"});
+      float var18 = 8.0F;
+      float var20 = (float)var4.ui.textWidth(ItemRegistry.get().name(var1.outId), var3);
+      var18 = Math.max(var18, var20 + 16.0F);
+
+      for (String[] var23 : var5) {
+         var18 = Math.max(var18, (float)(var4.ui.textWidth(var23[0], var3 * 0.72F) + 16));
+      }
+
+      float var22 = (float)this.mx + 10.0F;
+      float var24 = (float)this.my - 8.0F;
+      if (var22 + var18 > (float)(this.w - 8)) {
+         var22 = (float)this.mx - var18 - 10.0F;
+      }
+
+      if (var22 < 8.0F) {
+         var22 = 8.0F;
+      }
+
+      float var25 = 24.0F + (float)(var5.size() * 13) * var3 * 0.8F;
+      var4.ui.screenPanel(var22, var24, var18, var25);
+      var4.ui.text(var22 + 8.0F, var24 + 8.0F, ItemRegistry.get().name(var1.outId), Ui2D.CERAMIC[0], Ui2D.CERAMIC[1], Ui2D.CERAMIC[2], 1.0F, var3);
+      float var11 = var24 + 24.0F;
+
+      for (String[] var13 : var5) {
+         String var14 = var13[1];
+
+         float[] var15 = switch (var14) {
+            case "cyan" -> Ui2D.CYAN;
+            case "ok" -> new float[]{0.42F, 0.82F, 0.46F};
+            case "short" -> new float[]{0.92F, 0.34F, 0.3F};
+            case "amber" -> Ui2D.VOLTAGE;
+            default -> new float[]{0.6F, 0.62F, 0.68F};
+         };
+         var4.ui.text(var22 + 8.0F, var11, var13[0], var15[0], var15[1], var15[2], 1.0F, var3 * 0.72F);
+         var11 += 13.0F * var3 * 0.8F;
+      }
+
+      var4.ui.voltageRail(var22, var24 + 2.0F, 6.0F);
+   }
+
+   private void drawStack(Hud var1, ItemStack var2, float var3, float var4, float var5, float var6) {
+      if (!var2.isEmpty()) {
+         int var7 = var2.itemId;
+         if (var7 >= 1000) {
+            Tools.Def var8 = Tools.def(var7);
+            ItemRegistry.ItemDef var9 = ItemRegistry.get().def(var7);
+            int var10 = var8 != null ? var8.layer : (var9 != null ? var9.layer : -1);
+            ItemIcons.draw(var1.ui, var3 + 3.0F, var4 + 3.0F, var5 - 8.0F, var7, -1, -1, var10);
+         } else {
+            BlockRegistry.Def var11 = BlockRegistry.get().def(var7);
+            ItemIcons.draw(var1.ui, var3 + 3.0F, var4 + 3.0F, var5 - 8.0F, var7, var11.layerTop, var11.layerSide, -1);
+         }
+
+         if (var7 >= 1000 && var2.enhLevel > 0) {
+            var1.ui.textC(var3 + var5 - 9.0F, var4 + 6.0F, "+" + var2.enhLevel, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.95F, var6 * 0.7F);
+         }
+
+         if (var2.count > 1) {
+            var1.ui.textC(var3 + var5 - 9.0F, var4 + var5 - 10.0F, String.valueOf(var2.count), 1.0F, 1.0F, 1.0F, 0.95F, var6 * 0.8F);
+         }
+
+         if (var2.maxDurability > 0 && var2.durability < var2.maxDurability) {
+            float var12 = (float)var2.durability / (float)var2.maxDurability;
+            float var13 = 1.0F - var12;
+            float var14 = 0.25F + var12 * 0.7F;
+            var1.ui.rect(var3 + 3.0F, var4 + var5 - 5.0F, var5 - 8.0F, 2.0F, 0.1F, 0.1F, 0.1F, 0.9F);
+            var1.ui.rect(var3 + 3.0F, var4 + var5 - 5.0F, (var5 - 8.0F) * var12, 2.0F, var13, var14, 0.1F, 0.95F);
+         }
+      }
+   }
+
+   private static record Grid(float px, float py, float gx, float gy) {
+   }
 }

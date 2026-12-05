@@ -2,7 +2,6 @@ package bf.debug;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,243 +11,325 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * PART 1 (Stage E lag investigation): wall-clock performance file logger.
- *
- * On start it creates logs/perf_YYYYMMDD_HHMMSS.log plus the mirror
- * logs/latest_perf.log (overwritten each run). The header records OS / CPU
- * cores / JVM heap max / GL vendor+renderer+version / preset / render scale /
- * view distance / mesher threads. Every 2.0 s of WALL CLOCK it writes one
- * heartbeat line (fps, avg/p95/max frame ms, per-phase main-thread ms, GPU
- * pass ms, heap/GC deltas, queue depths) - flushed immediately so a frozen
- * process still leaves evidence up to the last completed heartbeat.
- *
- * The {@link StallWatchdog} writes its [HITCH]/[FREEZE] lines through the same
- * writer (one file holds the whole story). A JVM shutdown hook appends the
- * final summary + the last 60 frames.
- *
- * Headless-safe: never touches OpenGL; init() is called from Main AFTER the GL
- * context is up so the GL strings are real. close() is idempotent.
- */
 public final class PerfLogger {
+   private static final long HEARTBEAT_MS = 2000L;
+   public volatile Path logDir = Paths.get("logs");
+   private volatile BufferedWriter writer;
+   private volatile Path currentLog;
+   private Thread hbThread;
+   private Thread hook;
+   private volatile boolean closed;
+   private final long startNs = System.nanoTime();
+   private final List<PerfTrace.Stats> scratch = new ArrayList<>();
+   private volatile int hitches;
+   private volatile int freezes;
+   private volatile long framesLogged;
+   private final double[] phaseTotals = new double[PerfTrace.PHASE_NAMES.length];
+   private volatile BufferedWriter mirrorWriter;
 
-    private static final long HEARTBEAT_MS = 2000;
+   public synchronized void init(String var1, String var2, String var3, String var4, int var5, int var6, int var7) {
+      if (this.hbThread == null) {
+         String var8 = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+         Path var9 = this.logDir;
 
-    /** Log directory (default "logs" under the game cwd); tests redirect to a temp dir. */
-    public volatile Path logDir = Paths.get("logs");
-
-    private volatile BufferedWriter writer;
-    private volatile Path currentLog;
-    private Thread hbThread;
-    private Thread hook;
-    private volatile boolean closed;
-    private final long startNs = System.nanoTime();
-    private final List<PerfTrace.Stats> scratch = new ArrayList<>();
-
-    /** Counters for the final summary (guard by the logger thread). */
-    private volatile int hitches, freezes;
-    private volatile long framesLogged;
-    private final double[] phaseTotals = new double[PerfTrace.PHASE_NAMES.length];
-
-    // ------------------------------------------------------------------ start
-
-    /** Creates the log files + starts the heartbeat thread. Idempotent. */
-    public synchronized void init(String glVendor, String glRenderer, String glVersion,
-                                 String preset, int renderScale, int viewDistance, int mesherThreads) {
-        if (hbThread != null) return;
-        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
-        Path dir = logDir;
-        try {
-            Files.createDirectories(dir);
-            currentLog = dir.resolve("perf_" + stamp + ".log");
-            Path mirror = dir.resolve("latest_perf.log");
-            writer = Files.newBufferedWriter(currentLog, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-            // the mirror's own writer comes up FIRST so the header lands in BOTH files
-            mirrorWriter = Files.newBufferedWriter(mirror, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-            w(headerBlock(glVendor, glRenderer, glVersion, preset,
-                    renderScale, viewDistance, mesherThreads));
-        } catch (IOException e) {
-            System.err.println("[perf] log open failed: " + e);
-            writer = null;
+         try {
+            Files.createDirectories(var9);
+            this.currentLog = var9.resolve("perf_" + var8 + ".log");
+            Path var10 = var9.resolve("latest_perf.log");
+            this.writer = Files.newBufferedWriter(this.currentLog, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            this.mirrorWriter = Files.newBufferedWriter(var10, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            this.w(this.headerBlock(var1, var2, var3, var4, var5, var6, var7));
+         } catch (IOException var11) {
+            System.err.println("[perf] log open failed: " + var11);
+            this.writer = null;
             return;
-        }
-        hbThread = new Thread(this::loop, "strata-perflog");
-        hbThread.setDaemon(true);
-        hbThread.setPriority(Thread.MIN_PRIORITY + 1);
-        hbThread.start();
-        hook = new Thread(this::finalSummary, "strata-perflog-shutdown");
-        Runtime.getRuntime().addShutdownHook(hook);
-    }
+         }
 
-    private String headerBlock(String glVendor, String glRenderer, String glVersion,
-                               String preset, int renderScale, int viewDistance, int mesherThreads) {
-        Runtime rt = Runtime.getRuntime();
-        return "=== STRATA perf log " + new Date() + " ===\n"
-                + "[sys] os=" + System.getProperty("os.name") + " " + System.getProperty("os.arch")
-                + " cores=" + Runtime.getRuntime().availableProcessors()
-                + " jvmHeapMax=" + (rt.maxMemory() >> 20) + "MB"
-                + " java=" + System.getProperty("java.version") + "\n"
-                + "[gl] vendor=" + glVendor + " renderer=" + glRenderer + " version=" + glVersion + "\n"
-                + "[cfg] preset=" + preset + " renderScale=" + renderScale + "%"
-                + " viewDistance=" + viewDistance + " mesherThreads=" + mesherThreads + "\n"
-                + "[note] heartbeat every " + HEARTBEAT_MS + "ms wall-clock; "
-                + "phases: poll/tick/gen/light/meshUp/upload/save/render/swap; "
-                + "HITCH>150ms FREEZE>500ms come from StallWatchdog\n";
-    }
+         this.hbThread = new Thread(this::loop, "strata-perflog");
+         this.hbThread.setDaemon(true);
+         this.hbThread.setPriority(2);
+         this.hbThread.start();
+         this.hook = new Thread(this::finalSummary, "strata-perflog-shutdown");
+         Runtime.getRuntime().addShutdownHook(this.hook);
+      }
+   }
 
-    // ------------------------------------------------------------------ heartbeat loop
+   private String headerBlock(String var1, String var2, String var3, String var4, int var5, int var6, int var7) {
+      Runtime var8 = Runtime.getRuntime();
+      return "=== STRATA perf log "
+         + new Date()
+         + " ===\n[sys] os="
+         + System.getProperty("os.name")
+         + " "
+         + System.getProperty("os.arch")
+         + " cores="
+         + Runtime.getRuntime().availableProcessors()
+         + " jvmHeapMax="
+         + (var8.maxMemory() >> 20)
+         + "MB java="
+         + System.getProperty("java.version")
+         + "\n[gl] vendor="
+         + var1
+         + " renderer="
+         + var2
+         + " version="
+         + var3
+         + "\n[cfg] preset="
+         + var4
+         + " renderScale="
+         + var5
+         + "% viewDistance="
+         + var6
+         + " mesherThreads="
+         + var7
+         + "\n[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog\n";
+   }
 
-    private void loop() {
-        long lastBeat = System.currentTimeMillis();
-        while (!closed) {
-            try { Thread.sleep(200); } catch (InterruptedException e) { break; }
-            long now = System.currentTimeMillis();
-            if (now - lastBeat >= HEARTBEAT_MS) {
-                lastBeat += HEARTBEAT_MS;
-                heartbeat();
+   private void loop() {
+      long var1 = System.currentTimeMillis();
+
+      while (!this.closed) {
+         try {
+            Thread.sleep(200L);
+         } catch (InterruptedException var5) {
+            break;
+         }
+
+         long var3 = System.currentTimeMillis();
+         if (var3 - var1 >= 2000L) {
+            var1 += 2000L;
+            this.heartbeat();
+         }
+      }
+   }
+
+   private void heartbeat() {
+      if (this.writer != null) {
+         this.scratch.clear();
+         int var1 = PerfTrace.I.snapshot(64, this.scratch);
+         if (var1 == 0) {
+            this.w("[hb] no frames yet (menu/loading)");
+         } else {
+            double[] var2 = PerfTrace.aggregate(this.scratch);
+            PerfTrace.Stats var3 = this.scratch.get(this.scratch.size() - 1);
+            long var4 = PerfTrace.I.frames();
+            String var6 = PerfTrace.heartbeatLine(var2, var1, var3, this.hitches);
+            this.framesLogged += (long)var1;
+            synchronized (this.phaseTotals) {
+               for (int var8 = 4; var8 < 14 && var8 < var2.length; var8++) {
+                  this.phaseTotals[var8 - 4 + 1] = this.phaseTotals[var8 - 4 + 1] + var2[var8];
+               }
             }
-        }
-    }
 
-    private void heartbeat() {
-        if (writer == null) return;
-        scratch.clear();
-        int n = PerfTrace.I.snapshot(64, scratch);
-        if (n == 0) {
-            w("[hb] no frames yet (menu/loading)");
-            return;
-        }
-        double[] a = PerfTrace.aggregate(scratch);
-        PerfTrace.Stats last = scratch.get(scratch.size() - 1);
-        long covered = PerfTrace.I.frames();
-        String line = PerfTrace.heartbeatLine(a, n, last, hitches);
-        framesLogged += n;
-        synchronized (phaseTotals) {
-            for (int i = 4; i < 4 + 10 && i < a.length; i++) phaseTotals[i - 4 + 1] += a[i];
-        }
-        w(line);
-        if (last != null && last.gcTimeMs > 40)
-            w("[gc] " + last.gcTimeMs + "ms across " + last.gcCount
-                    + " collection(s) in the last window - sustained GC pressure");
-    }
-
-    // ------------------------------------------------------------------ shared writer (watchdog co-writes)
-
-    private volatile BufferedWriter mirrorWriter;
-
-    /** Writes one line to both log files, flushing immediately. Watchdog uses this. */
-    public void line(String s) { w(s); }
-
-    private void w(String s) {
-        BufferedWriter bw = writer, mw = mirrorWriter;
-        if (bw != null) try { bw.write(s.endsWith("\n") ? s : s + "\n"); bw.flush(); }
-        catch (IOException ignored) { }
-        if (mw != null) try { mw.write(s.endsWith("\n") ? s : s + "\n"); mw.flush(); }
-        catch (IOException ignored) { }
-    }
-
-    /** Full dump to logs/perf_dump_<stamp>.log (F9 / /perf dump). */
-    public synchronized String dump() {
-        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
-        Path p = Paths.get("logs").resolve("perf_dump_" + stamp + ".log");
-        try {
-            Files.createDirectories(p.getParent());
-            StringBuilder sb = new StringBuilder();
-            sb.append("=== perf dump ").append(new Date()).append(" ===\n");
-            sb.append("[phase] now=").append(PerfTrace.PHASE_NAMES[PerfTrace.I.phase])
-                    .append(" phaseStartAgoMs=").append((System.nanoTime() - PerfTrace.I.phaseStartNs) / 1e6)
-                    .append(" frameNo=").append(PerfTrace.I.frames())
-                    .append(" lastFrameAgoMs=").append((System.nanoTime() - PerfTrace.I.lastFrameHeartbeatNs) / 1e6)
-                    .append("\n");
-            sb.append("[main] ").append(mainThreadStack(Thread.currentThread(), 24));
-            scratch.clear();
-            int n = PerfTrace.I.snapshot(PerfTrace.RING, scratch);
-            sb.append("[ring] last ").append(n).append(" frames (newest last)\n");
-            for (PerfTrace.Stats s : scratch) {
-                sb.append(String.format(java.util.Locale.ROOT,
-                        "  f=%8.2f poll=%5.2f tick=%5.2f gen=%5.2f light=%5.2f meshUp=%5.2f up=%5.2f "
-                                + "save=%5.2f rend=%6.2f swap=%5.2f gpu=%5.1f heap=%d gc=%d/%dms q=%d/%d hitch=%s%n",
-                        s.frameMs, s.pollMs, s.tickMs, s.chunkGenMs, s.lightMs, s.meshSnapMs, s.uploadMs,
-                        s.saveMs, s.renderMs, s.swapMs, s.gpuTotalMs, s.heapUsedMb, s.gcCount, s.gcTimeMs,
-                        s.mesherQ, s.uploadQ, s.hitch));
+            this.w(var6);
+            if (var3 != null && var3.gcTimeMs > 40) {
+               this.w("[gc] " + var3.gcTimeMs + "ms across " + var3.gcCount + " collection(s) in the last window - sustained GC pressure");
             }
-            Files.writeString(p, sb.toString());
-            return "perf dump -> " + p;
-        } catch (IOException e) {
-            return "perf dump failed: " + e;
-        }
-    }
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ final summary (shutdown hook)
+   public void line(String var1) {
+      this.w(var1);
+   }
 
-    /** Crash-safe: the JVM calls this on exit AND we call it on normal close(). */
-    private void finalSummary() {
-        if (closed) return;
-        closed = true;
-        try {
-            Thread.sleep(50);   // let the last frames land
-        } catch (InterruptedException ignored) { }
-        if (writer == null) return;
-        double secs = (System.nanoTime() - startNs) / 1e9;
-        StringBuilder sb = new StringBuilder();
-        sb.append("=== final summary ").append(new Date()).append(" ===\n");
-        sb.append(String.format(java.util.Locale.ROOT,
-                "[sum] uptime=%.1fs frames=%d avgFps=%.1f hitches=%d freezes=%d%n",
-                secs, Math.max(framesLogged, PerfTrace.I.frames()),
-                secs > 0 ? PerfTrace.I.frames() / secs : 0, hitches, freezes));
-        synchronized (phaseTotals) {
-            StringBuilder ph = new StringBuilder();
-            for (int i = 1; i < phaseTotals.length; i++) if (phaseTotals[i] > 0)
-                ph.append(String.format(java.util.Locale.ROOT, "%s=%.0fms ",
-                        PerfTrace.PHASE_NAMES[i], phaseTotals[i]));
-            sb.append("[sum] phase totals: ").append(ph).append('\n');
-        }
-        scratch.clear();
-        int n = PerfTrace.I.snapshot(60, scratch);
-        sb.append("[tail] last ").append(n).append(" frames:\n");
-        for (PerfTrace.Stats s : scratch)
-            sb.append(String.format(java.util.Locale.ROOT,
-                    "  f=%8.2f gpu=%5.1f heap=%d/%dMB gc=%d/%dms q=%d/%d hitch=%s%n",
-                    s.frameMs, s.gpuTotalMs, s.heapUsedMb, s.heapMaxMb, s.gcCount, s.gcTimeMs,
-                    s.mesherQ, s.uploadQ, s.hitch));
-        sb.append("=== end of log ===\n");
-        w(sb.toString());
-        closeFiles();
-    }
+   private void w(String var1) {
+      BufferedWriter var2 = this.writer;
+      BufferedWriter var3 = this.mirrorWriter;
+      if (var2 != null) {
+         try {
+            var2.write(var1.endsWith("\n") ? var1 : var1 + "\n");
+            var2.flush();
+         } catch (IOException var6) {
+         }
+      }
 
-    /** Normal-path close (Main.exit): same summary, no double write. */
-    public void close() { finalSummary(); }
+      if (var3 != null) {
+         try {
+            var3.write(var1.endsWith("\n") ? var1 : var1 + "\n");
+            var3.flush();
+         } catch (IOException var5) {
+         }
+      }
+   }
 
-    private void closeFiles() {
-        try { if (writer != null) writer.close(); } catch (IOException ignored) { }
-        try { if (mirrorWriter != null) mirrorWriter.close(); } catch (IOException ignored) { }
-        writer = null;
-        mirrorWriter = null;
-    }
+   public synchronized String dump() {
+      String var1 = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+      Path var2 = Paths.get("logs").resolve("perf_dump_" + var1 + ".log");
 
-    // ------------------------------------------------------------------ watchdog counters
+      try {
+         Files.createDirectories(var2.getParent());
+         StringBuilder var3 = new StringBuilder();
+         var3.append("=== perf dump ").append(new Date()).append(" ===\n");
+         var3.append("[phase] now=")
+            .append(PerfTrace.PHASE_NAMES[PerfTrace.I.phase])
+            .append(" phaseStartAgoMs=")
+            .append((double)(System.nanoTime() - PerfTrace.I.phaseStartNs) / 1000000.0)
+            .append(" frameNo=")
+            .append(PerfTrace.I.frames())
+            .append(" lastFrameAgoMs=")
+            .append((double)(System.nanoTime() - PerfTrace.I.lastFrameHeartbeatNs) / 1000000.0)
+            .append("\n");
+         var3.append("[main] ").append(mainThreadStack(Thread.currentThread(), 24));
+         this.scratch.clear();
+         int var4 = PerfTrace.I.snapshot(180, this.scratch);
+         var3.append("[ring] last ").append(var4).append(" frames (newest last)\n");
 
-    public void countHitch() { hitches++; }
-    public void countFreeze() { freezes++; }
-    public int hitches() { return hitches; }
-    public int freezes() { return freezes; }
-    public Path currentLog() { return currentLog; }
+         for (PerfTrace.Stats var6 : this.scratch) {
+            var3.append(
+               String.format(
+                  Locale.ROOT,
+                  "  f=%8.2f poll=%5.2f tick=%5.2f gen=%5.2f light=%5.2f meshUp=%5.2f up=%5.2f save=%5.2f rend=%6.2f swap=%5.2f gpu=%5.1f heap=%d gc=%d/%dms q=%d/%d hitch=%s%n",
+                  var6.frameMs,
+                  var6.pollMs,
+                  var6.tickMs,
+                  var6.chunkGenMs,
+                  var6.lightMs,
+                  var6.meshSnapMs,
+                  var6.uploadMs,
+                  var6.saveMs,
+                  var6.renderMs,
+                  var6.swapMs,
+                  var6.gpuTotalMs,
+                  var6.heapUsedMb,
+                  var6.gcCount,
+                  var6.gcTimeMs,
+                  var6.mesherQ,
+                  var6.uploadQ,
+                  var6.hitch
+               )
+            );
+         }
 
-    // ------------------------------------------------------------------ stack helper (shared with the watchdog)
+         Files.writeString(var2, var3.toString());
+         return "perf dump -> " + var2;
+      } catch (IOException var7) {
+         return "perf dump failed: " + var7;
+      }
+   }
 
-    /** First limit frames of a thread's stack, one per line. */
-    static String stackOf(Thread t, int limit) {
-        StringBuilder sb = new StringBuilder();
-        StackTraceElement[] st = t.getStackTrace();
-        for (int i = 0; i < Math.min(limit, st.length); i++)
-            sb.append("\n    at ").append(st[i]);
-        return sb.toString();
-    }
+   private void finalSummary() {
+      if (!this.closed) {
+         this.closed = true;
 
-    static String mainThreadStack(Thread t, int limit) {
-        return "thread=" + t.getName() + " state=" + t.getState() + stackOf(t, limit);
-    }
+         try {
+            Thread.sleep(50L);
+         } catch (InterruptedException var8) {
+         }
+
+         if (this.writer != null) {
+            double var1 = (double)(System.nanoTime() - this.startNs) / 1.0E9;
+            StringBuilder var3 = new StringBuilder();
+            var3.append("=== final summary ").append(new Date()).append(" ===\n");
+            var3.append(
+               String.format(
+                  Locale.ROOT,
+                  "[sum] uptime=%.1fs frames=%d avgFps=%.1f hitches=%d freezes=%d%n",
+                  var1,
+                  Math.max(this.framesLogged, PerfTrace.I.frames()),
+                  var1 > 0.0 ? (double)PerfTrace.I.frames() / var1 : 0.0,
+                  this.hitches,
+                  this.freezes
+               )
+            );
+            synchronized (this.phaseTotals) {
+               StringBuilder var5 = new StringBuilder();
+
+               for (int var6 = 1; var6 < this.phaseTotals.length; var6++) {
+                  if (this.phaseTotals[var6] > 0.0) {
+                     var5.append(String.format(Locale.ROOT, "%s=%.0fms ", PerfTrace.PHASE_NAMES[var6], this.phaseTotals[var6]));
+                  }
+               }
+
+               var3.append("[sum] phase totals: ").append((CharSequence)var5).append('\n');
+            }
+
+            this.scratch.clear();
+            int var10 = PerfTrace.I.snapshot(60, this.scratch);
+            var3.append("[tail] last ").append(var10).append(" frames:\n");
+
+            for (PerfTrace.Stats var12 : this.scratch) {
+               var3.append(
+                  String.format(
+                     Locale.ROOT,
+                     "  f=%8.2f gpu=%5.1f heap=%d/%dMB gc=%d/%dms q=%d/%d hitch=%s%n",
+                     var12.frameMs,
+                     var12.gpuTotalMs,
+                     var12.heapUsedMb,
+                     var12.heapMaxMb,
+                     var12.gcCount,
+                     var12.gcTimeMs,
+                     var12.mesherQ,
+                     var12.uploadQ,
+                     var12.hitch
+                  )
+               );
+            }
+
+            var3.append("=== end of log ===\n");
+            this.w(var3.toString());
+            this.closeFiles();
+         }
+      }
+   }
+
+   public void close() {
+      this.finalSummary();
+   }
+
+   private void closeFiles() {
+      try {
+         if (this.writer != null) {
+            this.writer.close();
+         }
+      } catch (IOException var3) {
+      }
+
+      try {
+         if (this.mirrorWriter != null) {
+            this.mirrorWriter.close();
+         }
+      } catch (IOException var2) {
+      }
+
+      this.writer = null;
+      this.mirrorWriter = null;
+   }
+
+   public void countHitch() {
+      this.hitches++;
+   }
+
+   public void countFreeze() {
+      this.freezes++;
+   }
+
+   public int hitches() {
+      return this.hitches;
+   }
+
+   public int freezes() {
+      return this.freezes;
+   }
+
+   public Path currentLog() {
+      return this.currentLog;
+   }
+
+   static String stackOf(Thread var0, int var1) {
+      StringBuilder var2 = new StringBuilder();
+      StackTraceElement[] var3 = var0.getStackTrace();
+
+      for (int var4 = 0; var4 < Math.min(var1, var3.length); var4++) {
+         var2.append("\n    at ").append(var3[var4]);
+      }
+
+      return var2.toString();
+   }
+
+   static String mainThreadStack(Thread var0, int var1) {
+      return "thread=" + var0.getName() + " state=" + var0.getState() + stackOf(var0, var1);
+   }
 }

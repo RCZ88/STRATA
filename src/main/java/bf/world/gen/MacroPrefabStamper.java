@@ -1,543 +1,569 @@
 package bf.world.gen;
 
 import bf.game.Blocks;
+import bf.game.ItemRegistry;
 import bf.util.Rng;
 import bf.world.Chunk;
 import bf.world.World;
 import bf.world.WorldGen;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-/**
- * STRATA Stage C: the four .strata_prefab MACRO LANDMARKS - Great Sluice Dam,
- * Excavator-09, the Abyssal Sump-Cathedral and the Crown Tether Drum.
- *
- * Stage B reserved + carved the sites (MacroSiteRegistry); this pass STAMPS
- * the authored geometry chunk-slice by chunk-slice during decorate(), exactly
- * like StructureLoader: every prefab is a per-column predicate evaluated
- * against the chunk's own 16x16 slice, so a 200 m dam spans a dozen chunks
- * with no cross-chunk state. Each prefab carries its campaign anchors:
- *   - the Dam stamps 3 sluice turbine machine cells registered into
- *     world.macroTurbines (repair gameplay increments poi.turbines_repaired),
- *     plus a retained reservoir of generated water inside the ring wall;
- *   - the Sump-Cathedral stamps a loot pod + lore anchor (Dr. Okafor's dome);
- *   - the Drum stamps the Split Mirror Hall pillars (poi.mirrors_aligned)
- *     around the tether spool;
- *   - Excavator-09 stamps the transformer + floodlight anchors.
- *
- * Weathering overlay follows the Region Bible's per-stratum rules (S1 moss
- * + vines, S2 soot, S3 barnacle chitin, S4 gloom veins), seeded per site so
- * every world has the same decay pattern. Foundation extrusion guarantees no
- * floating geometry; every footprint column marks noFeature so flora never
- * punches through the prefabs. Core-12 sub-voxel forms (slab walkways, 45
- * booms, chamfer faces, girder cables, corbel buttresses, columns) are
- * stamped through the Phase-9 shape sidecar at full fidelity.
- */
 public final class MacroPrefabStamper {
+   private final WorldGen gen;
+   private final World world;
+   public final Map<String, Long> stampedCells = new LinkedHashMap<>();
 
-    private final WorldGen gen;
-    private final World world;
+   public MacroPrefabStamper(World var1, WorldGen var2) {
+      this.world = var1;
+      this.gen = var2;
 
-    /** Telemetry: stamped cells per prefab id. */
-    public final java.util.Map<String, Long> stampedCells = new java.util.LinkedHashMap<>();
+      for (String var6 : new String[]{"great_sluice_dam", "excavator_09", "abyssal_sump_cathedral", "crown_tether_drum"}) {
+         this.stampedCells.put(var6, 0L);
+      }
+   }
 
-    public MacroPrefabStamper(World world, WorldGen gen) {
-        this.world = world;
-        this.gen = gen;
-        for (String id : new String[]{"great_sluice_dam", "excavator_09",
-                "abyssal_sump_cathedral", "crown_tether_drum"})
-            stampedCells.put(id, 0L);
-    }
+   public void stampForChunk(Chunk var1) {
+      int var2 = var1.cx * 16;
+      int var3 = var1.cz * 16;
 
-    /** Called from WorldGen.decorate AFTER landmarks: stamps every macro
-     *  prefab whose site disk intersects this chunk. */
-    public void stampForChunk(Chunk c) {
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (MacroSiteRegistry.ReservedSite s : gen.macroSites.sites()) {
-            int cxI = (int) Math.round(s.cx), czI = (int) Math.round(s.cz);
-            int r = (int) Math.ceil(s.radius);
-            if (cxI + r < bx || cxI - r > bx + 15 || czI + r < bz || czI - r > bz + 15) continue;
-            long before = cellCount(c);
-            switch (s.id) {
-                case "great_sluice_dam" -> stampDam(s, c);
-                case "excavator_09" -> stampExcavator(s, c);
-                case "abyssal_sump_cathedral" -> stampCathedral(s, c);
-                case "crown_tether_drum" -> stampDrum(s, c);
-                default -> { }
+      for (MacroSiteRegistry.ReservedSite var5 : this.gen.macroSites.sites()) {
+         int var6 = (int)Math.round(var5.cx);
+         int var7 = (int)Math.round(var5.cz);
+         int var8 = (int)Math.ceil(var5.radius);
+         if (var6 + var8 >= var2 && var6 - var8 <= var2 + 15 && var7 + var8 >= var3 && var7 - var8 <= var3 + 15) {
+            long var9 = cellCount(var1);
+            String var11 = var5.id;
+            switch (var11) {
+               case "great_sluice_dam":
+                  this.stampDam(var5, var1);
+                  break;
+               case "excavator_09":
+                  this.stampExcavator(var5, var1);
+                  break;
+               case "abyssal_sump_cathedral":
+                  this.stampCathedral(var5, var1);
+                  break;
+               case "crown_tether_drum":
+                  this.stampDrum(var5, var1);
             }
-            long delta = cellCount(c) - before;
-            if (delta > 0) stampedCells.merge(s.id, delta, Long::sum);
-        }
-    }
 
-    /** Total non-air cell count of a chunk (telemetry). */
-    private static long cellCount(Chunk c) {
-        long n = 0;
-        for (int i = 0; i < c.blocks.length; i++) if (c.blocks[i] != 0) n++;
-        return n;
-    }
+            long var13 = cellCount(var1) - var9;
+            if (var13 > 0L) {
+               this.stampedCells.merge(var5.id, var13, Long::sum);
+            }
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ helpers
+   private static long cellCount(Chunk var0) {
+      long var1 = 0L;
 
-    /** Chunk-slice write with footprint accounting + noFeature marking.
-     *  Wave 4: rigid prefab material is ALWAYS a full cube - the fractional word
-     *  of the cell is pinned to 8/8+FLAG_PINNED_FULL so a pad stamped onto
-     *  fractional terrain reads (mesh, physics, raycast, save) as flat floor
-     *  and no later pass can re-fractionalize it. */
-    private void put(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        if (id != 0) {
-            c.setBlockRaw(lx, wy, lz, id);
-            c.setFracRaw(lx, wy, lz, Chunk.FLAG_PINNED_FULL);
-        } else {
-            c.setBlockRaw(lx, wy, lz, 0);
-            c.setFracRaw(lx, wy, lz, (byte) 0);
-        }
-    }
+      for (int var3 = 0; var3 < var0.blocks.length; var3++) {
+         if (var0.blocks[var3] != 0) {
+            var1++;
+         }
+      }
 
-    /** Chunk-slice write + non-cube form word (form bits 0..5, yaw quarter 6..7). */
-    private void putForm(Chunk c, int wx, int wy, int wz, int id, int form, int yawQuarter) {
-        put(c, wx, wy, wz, id);
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        if (id != 0 && form > 0 && form <= 12) c.setShape(lx, wy, lz, form | (yawQuarter << 6));
-    }
+      return var1;
+   }
 
-    /** Only overwrites air (fixture-safe placement). */
-    private void putIfAir(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        if (c.getBlock(lx, wy, lz) == 0) c.setBlockRaw(lx, wy, lz, id);
-    }
+   private void put(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 > 0 && var3 < 255) {
+         if (var5 != 0) {
+            var1.setBlockRaw(var6, var3, var7, var5);
+            var1.setFracRaw(var6, var3, var7, (byte)16);
+         } else {
+            var1.setBlockRaw(var6, var3, var7, 0);
+            var1.setFracRaw(var6, var3, var7, (byte)0);
+         }
+      }
+   }
 
-    /** Foundation extrusion: load-bearing fill down to solid ground (no floating
-     *  geometry). Wave 4: the fill beneath a rigid pad is pinned full-height so
-     *  fractional terrain can never leave a slit under the pad. */
-    private void foundation(Chunk c, int wx, int wy, int wz, int material) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
-        int ground = gen.heightAt(wx, wz);
-        for (int y = Math.min(wy - 1, Math.max(ground, 1)); y > 0; y--) {
-            int cur = c.getBlock(lx, y, lz);
-            if (cur != 0 && Blocks.solid(cur) && !Blocks.liquid(cur)) break;
-            c.setBlockRaw(lx, y, lz, material);
-            c.setFracRaw(lx, y, lz, Chunk.FLAG_PINNED_FULL);   // Wave 4: pinned full
-        }
-    }
+   private void putForm(Chunk var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+      this.put(var1, var2, var3, var4, var5);
+      int var8 = var2 - var1.cx * 16;
+      int var9 = var4 - var1.cz * 16;
+      if (var8 >= 0 && var8 <= 15 && var9 >= 0 && var9 <= 15 && var3 > 0 && var3 < 255) {
+         if (var5 != 0 && var6 > 0 && var6 <= 12) {
+            var1.setShape(var8, var3, var9, var6 | var7 << 6);
+         }
+      }
+   }
 
-    /** Marks the footprint column so trees/flora never punch through the prefab. */
-    private void noFeature(Chunk c, int wx, int wz) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx >= 0 && lx <= 15 && lz >= 0 && lz <= 15) c.markNoFeature(lx, lz);
-    }
+   private void putIfAir(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 > 0 && var3 < 255) {
+         if (var1.getBlock(var6, var3, var7) == 0) {
+            var1.setBlockRaw(var6, var3, var7, var5);
+         }
+      }
+   }
 
-    /** Per-stratum weathering replacement block (Region-Bible decay rules). */
-    private int weather(MacroSiteRegistry.ReservedSite s, Rng rng, int base) {
-        if (base == 0) return 0;
-        return switch (s.stratum) {
-            case 1 -> rng.chance(0.16) ? (rng.chance(0.5) ? Blocks.MOSSY_STONE_BRICKS : Blocks.MOSS_BLOCK) : base;
-            case 2 -> rng.chance(0.24) ? (rng.chance(0.5) ? Blocks.SOOT_BASALT_STEEL : Blocks.WET_SOOT) : base;
-            case 3 -> rng.chance(0.10) ? Blocks.ABYSSAL_CHITIN : base;
-            case 4, 5 -> rng.chance(0.12) ? Blocks.GLOOM_VEIN_STONE : base;
-            default -> base;
-        };
-    }
+   private void foundation(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15) {
+         int var8 = this.gen.heightAt(var2, var4);
 
-    /** Registers a macro-turbine position once (the 3 dam sluice turbines). */
-    private void registerTurbine(int wx, int wy, int wz) {
-        for (int[] t : world.macroTurbines)
-            if (t[0] == wx && t[1] == wy && t[2] == wz) return;
-        world.macroTurbines.add(new int[]{wx, wy, wz});
-    }
+         for (int var9 = Math.min(var3 - 1, Math.max(var8, 1)); var9 > 0; var9--) {
+            int var10 = var1.getBlock(var6, var9, var7);
+            if (var10 != 0 && Blocks.solid(var10) && !Blocks.liquid(var10)) {
+               break;
+            }
 
-    /** Lore loot anchor (consumed by Main's proximity materializer). */
-    private void registerLoot(int wx, int wy, int wz, String lore) {
-        bf.game.ItemRegistry ir = bf.game.ItemRegistry.get();
-        int tablet = ir.resolve("archive_tablet");
-        if (tablet > 0) world.pendingLoot.add(new long[]{wx, wy, wz, tablet, 1, 0});
-        world.pendingLootLore.put(StructureLoader.posKey(wx, wy, wz), lore);
-    }
+            var1.setBlockRaw(var6, var9, var7, var5);
+            var1.setFracRaw(var6, var9, var7, (byte)16);
+         }
+      }
+   }
 
-    private boolean ownsCell(Chunk c, int wx, int wz) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        return lx >= 0 && lx <= 15 && lz >= 0 && lz <= 15;
-    }
+   private void noFeature(Chunk var1, int var2, int var3) {
+      int var4 = var2 - var1.cx * 16;
+      int var5 = var3 - var1.cz * 16;
+      if (var4 >= 0 && var4 <= 15 && var5 >= 0 && var5 <= 15) {
+         var1.markNoFeature(var4, var5);
+      }
+   }
 
-    /** Deterministic site salt from a double coordinate. */
-    private static int siteSalt(double v) {
-        return (int) (Double.doubleToLongBits(v) & 0xFFFF);
-    }
+   private int weather(MacroSiteRegistry.ReservedSite var1, Rng var2, int var3) {
+      if (var3 == 0) {
+         return 0;
+      } else {
+         return switch (var1.stratum) {
+            case 1 -> var2.chance(0.16) ? (var2.chance(0.5) ? 106 : 81) : var3;
+            case 2 -> var2.chance(0.24) ? (var2.chance(0.5) ? 124 : 116) : var3;
+            case 3 -> var2.chance(0.1) ? 117 : var3;
+            case 4, 5 -> var2.chance(0.12) ? 160 : var3;
+            default -> var3;
+         };
+      }
+   }
 
-    /** Absolute angular distance between two compass degrees (0..180). */
-    private static double angDist(double a, double b) {
-        double d = Math.abs(a - b) % 360.0;
-        return Math.min(d, 360.0 - d);
-    }
+   private void registerTurbine(int var1, int var2, int var3) {
+      for (int[] var5 : this.world.macroTurbines) {
+         if (var5[0] == var1 && var5[1] == var2 && var5[2] == var3) {
+            return;
+         }
+      }
 
-    // ------------------------------------------------------------------ 1. The Great Sluice Dam
+      this.world.macroTurbines.add(new int[]{var1, var2, var3});
+   }
 
-    /**
-     * A circular gravity retention dam around the Dam Valley: ring wall R=64,
-     * thickness 16 -> 10 tapering with height, base padY-4 to crest padY+30,
-     * three sluice-gate tunnels bored through the wall at 120-degree spacing
-     * (grate floor + turbine machine cell + sodium lintel), a slab crest road
-     * with hazard parapet + sodium floodlights every 60 degrees, and moss
-     * overgrowth draping the inner face (the retained water itself is the
-     * worldgen spillway pools - stamped water above a flat pad would spill).
-     */
-    private void stampDam(MacroSiteRegistry.ReservedSite s, Chunk c) {
-        int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-        int R = 64, baseY = s.padY - 4, crestY = s.padY + 30;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        Rng rng = Rng.seed2(gen.seed(), 0xD4A1, siteSalt(s.cx), siteSalt(s.cz));
+   private void registerLoot(int var1, int var2, int var3, String var4) {
+      ItemRegistry var5 = ItemRegistry.get();
+      int var6 = var5.resolve("archive_tablet");
+      if (var6 > 0) {
+         this.world.pendingLoot.add(new long[]{(long)var1, (long)var2, (long)var3, (long)var6, 1L, 0L});
+      }
 
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                double d = Math.hypot(x - s.cx, z - s.cz);
-                if (d > R + 10) continue;
-                noFeature(c, x, z);
-                double ang = Math.toDegrees(Math.atan2(z - s.cz, x - s.cx));
-                double a2 = ((ang % 360.0) + 360.0) % 360.0;
-                // three sluice gates at 60/180/300 degrees (120-degree spacing)
-                double dGate = Math.min(Math.min(angDist(a2, 60), angDist(a2, 180)), angDist(a2, 300));
-                boolean inGate = dGate < 6.5 && d > R - 14 && d < R + 14;
+      this.world.pendingLootLore.put(StructureLoader.posKey((long)var1, (long)var2, (long)var3), var4);
+   }
 
-                // ---- ring wall ----
-                if (d > R - 9 && d < R + 9) {
-                    for (int y = baseY; y <= crestY; y++) {
-                        double t = (y - baseY) / (double) (crestY - baseY);
-                        double half = 8 - 3 * t;                       // taper 16 -> 10 thick
-                        if (Math.abs(d - R) <= half) {
-                            boolean carve = inGate && y > baseY + 1 && y < baseY + 16;  // sluice tunnel bore
-                            if (!carve) {
-                                int mat = weather(s, rng, y < baseY + 6 ? Blocks.STONE_BRICKS : Blocks.POURED_CONCRETE);
-                                put(c, x, y, z, mat);
-                            } else {
-                                put(c, x, y, z, 0);                    // the gate tunnel bore
-                            }
+   private boolean ownsCell(Chunk var1, int var2, int var3) {
+      int var4 = var2 - var1.cx * 16;
+      int var5 = var3 - var1.cz * 16;
+      return var4 >= 0 && var4 <= 15 && var5 >= 0 && var5 <= 15;
+   }
+
+   private static int siteSalt(double var0) {
+      return (int)(Double.doubleToLongBits(var0) & 65535L);
+   }
+
+   private static double angDist(double var0, double var2) {
+      double var4 = Math.abs(var0 - var2) % 360.0;
+      return Math.min(var4, 360.0 - var4);
+   }
+
+   private void stampDam(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
+      int var3 = (int)Math.round(var1.cx);
+      int var4 = (int)Math.round(var1.cz);
+      byte var5 = 64;
+      int var6 = var1.padY - 4;
+      int var7 = var1.padY + 30;
+      int var8 = var2.cx * 16;
+      int var9 = var2.cz * 16;
+      Rng var10 = Rng.seed2(this.gen.seed(), 54433, siteSalt(var1.cx), siteSalt(var1.cz));
+
+      for (int var11 = var8; var11 < var8 + 16; var11++) {
+         for (int var12 = var9; var12 < var9 + 16; var12++) {
+            double var13 = Math.hypot((double)var11 - var1.cx, (double)var12 - var1.cz);
+            if (!(var13 > (double)(var5 + 10))) {
+               this.noFeature(var2, var11, var12);
+               double var15 = Math.toDegrees(Math.atan2((double)var12 - var1.cz, (double)var11 - var1.cx));
+               double var17 = (var15 % 360.0 + 360.0) % 360.0;
+               double var19 = Math.min(Math.min(angDist(var17, 60.0), angDist(var17, 180.0)), angDist(var17, 300.0));
+               boolean var21 = var19 < 6.5 && var13 > (double)(var5 - 14) && var13 < (double)(var5 + 14);
+               if (var13 > (double)(var5 - 9) && var13 < (double)(var5 + 9)) {
+                  for (int var22 = var6; var22 <= var7; var22++) {
+                     double var23 = (double)(var22 - var6) / (double)(var7 - var6);
+                     double var25 = 8.0 - 3.0 * var23;
+                     if (Math.abs(var13 - (double)var5) <= var25) {
+                        boolean var27 = var21 && var22 > var6 + 1 && var22 < var6 + 16;
+                        if (!var27) {
+                           int var28 = this.weather(var1, var10, var22 < var6 + 6 ? 35 : 113);
+                           this.put(var2, var11, var22, var12, var28);
+                        } else {
+                           this.put(var2, var11, var22, var12, 0);
                         }
-                    }
-                    foundation(c, x, baseY, z, Blocks.STONE_BRICKS);
-                    // crest road: slab walkway + hazard parapet on the outer lip
-                    putForm(c, x, crestY + 1, z, Blocks.POURED_CONCRETE, 1, 0);      // slab crest road
-                    if (d >= R + 5.2) putForm(c, x, crestY + 1, z, Blocks.HAZARD_ENAMEL, 11, 0); // trim parapet
-                // ---- gate tunnel floor + lintel lighting ----
-                    if (inGate) {
-                        put(c, x, baseY, z, Blocks.INDUSTRIAL_FLOOR_GRATE);          // tunnel grate floor
-                        put(c, x, baseY + 1, z, 0);                                  // bore clearance
-                        if (d > R + 5) putIfAir(c, x, baseY + 16, z, Blocks.HIGHBAY_SODIUM_PANEL);
-                    }
-                }
+                     }
+                  }
 
-                // ---- sodium floodlights every 60 degrees on the crest ----
-                if (d > R + 4 && d < R + 8) {
-                    if (Math.abs(a2 % 60.0) < 1.6 || Math.abs(a2 % 60.0 - 60.0) < 1.6)
-                        putIfAir(c, x, crestY + 2, z, Blocks.HIGHBAY_SODIUM_PANEL);
-                }
+                  this.foundation(var2, var11, var6, var12, 35);
+                  this.putForm(var2, var11, var7 + 1, var12, 113, 1, 0);
+                  if (var13 >= (double)var5 + 5.2) {
+                     this.putForm(var2, var11, var7 + 1, var12, 115, 11, 0);
+                  }
 
-                // mossy apron ring + vines under the crest (S1 overgrowth)
-                if (s.stratum == 1 && d > R - 10 && d < R - 8.6 && rng.chance(0.10))
-                    putIfAir(c, x, baseY + 12, z, Blocks.VINE);
+                  if (var21) {
+                     this.put(var2, var11, var6, var12, 162);
+                     this.put(var2, var11, var6 + 1, var12, 0);
+                     if (var13 > (double)(var5 + 5)) {
+                        this.putIfAir(var2, var11, var6 + 16, var12, 153);
+                     }
+                  }
+               }
+
+               if (var13 > (double)(var5 + 4) && var13 < (double)(var5 + 8) && (Math.abs(var17 % 60.0) < 1.6 || Math.abs(var17 % 60.0 - 60.0) < 1.6)) {
+                  this.putIfAir(var2, var11, var7 + 2, var12, 153);
+               }
+
+               if (var1.stratum == 1 && var13 > (double)(var5 - 10) && var13 < (double)var5 - 8.6 && var10.chance(0.1)) {
+                  this.putIfAir(var2, var11, var6 + 12, var12, 55);
+               }
             }
+         }
+      }
 
-        // ---- the 3 sluice turbines: explicit cells on each gate centerline
-        //      (inner bore end) - repair gameplay reads them as a fixed trio ----
-        for (int gate : new int[]{60, 180, 300}) {
-            double rad = Math.toRadians(gate);
-            int tx = cx + (int) Math.round(Math.cos(rad) * (R - 6));
-            int tz = cz + (int) Math.round(Math.sin(rad) * (R - 6));
-            put(c, tx, baseY + 1, tz, Blocks.WATERWHEEL_GENERATOR);
-            if (ownsCell(c, tx, tz)) registerTurbine(tx, baseY + 1, tz);
-        }
-        // lore anchor: the Dam's own vignette
-        if (ownsCell(c, cx, cz + R - 6))
-            registerLoot(cx, s.padY + 1, cz + R - 6,
-                    "GREAT SLUICE DAM: 'THREE TURBINES HELD THE VALLEY'S POWER. REPAIR THEM AND THE GLOOM RECEDES.'");
-    }
+      for (int var14 : new int[]{60, 180, 300}) {
+         double var32 = Math.toRadians((double)var14);
+         int var33 = var3 + (int)Math.round(Math.cos(var32) * (double)(var5 - 6));
+         int var18 = var4 + (int)Math.round(Math.sin(var32) * (double)(var5 - 6));
+         this.put(var2, var33, var6 + 1, var18, 150);
+         if (this.ownsCell(var2, var33, var18)) {
+            this.registerTurbine(var33, var6 + 1, var18);
+         }
+      }
 
-    // ------------------------------------------------------------------ 2. Excavator-09
+      if (this.ownsCell(var2, var3, var4 + var5 - 6)) {
+         this.registerLoot(
+            var3, var1.padY + 1, var4 + var5 - 6, "GREAT SLUICE DAM: 'THREE TURBINES HELD THE VALLEY'S POWER. REPAIR THEM AND THE GLOOM RECEDES.'"
+         );
+      }
+   }
 
-    /**
-     * The 120 m frozen bucket-wheel excavator on the canyon rim: twin girder
-     * track beds 64 long, a riveted-steel hull with ceramic cab, an inclined
-     * 45-degree bucket boom with wheel + teeth, a counterweight house and a
-     * conveyor spine. Transformer + floodlight anchors live at the hull.
-     */
-    private void stampExcavator(MacroSiteRegistry.ReservedSite s, Chunk c) {
-        int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-        int padY = s.padY;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        Rng rng = Rng.seed2(gen.seed(), 0xE2C9, siteSalt(s.cx), siteSalt(s.cz));
+   private void stampExcavator(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
+      int var3 = (int)Math.round(var1.cx);
+      int var4 = (int)Math.round(var1.cz);
+      int var5 = var1.padY;
+      int var6 = var2.cx * 16;
+      int var7 = var2.cz * 16;
+      Rng var8 = Rng.seed2(this.gen.seed(), 58057, siteSalt(var1.cx), siteSalt(var1.cz));
 
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                int lx = x - cx, lz = z - cz;                 // rig-local frame, tracks along X
-                if (Math.abs(lx) > 44 || Math.abs(lz) > 16) continue;
-                noFeature(c, x, z);
+      for (int var9 = var6; var9 < var6 + 16; var9++) {
+         for (int var10 = var7; var10 < var7 + 16; var10++) {
+            int var11 = var9 - var3;
+            int var12 = var10 - var4;
+            if (Math.abs(var11) <= 44 && Math.abs(var12) <= 16) {
+               this.noFeature(var2, var9, var10);
+               if ((Math.abs(var12 - 12) < 2 || Math.abs(var12 + 12) < 2) && Math.abs(var11) <= 32) {
+                  this.putForm(var2, var9, var5, var10, 111, 8, 0);
+                  if (Math.floorMod(var11, 6) == 0) {
+                     this.put(var2, var9, var5 + 1, var10, 109);
+                  }
 
-                // twin track beds (girder runs + pad plates every 6 m)
-                if ((Math.abs(lz - 12) < 2 || Math.abs(lz + 12) < 2) && Math.abs(lx) <= 32) {
-                    putForm(c, x, padY, z, Blocks.WEATHERED_IRON, 8, 0);       // girder track
-                    if (Math.floorMod(lx, 6) == 0) put(c, x, padY + 1, z, Blocks.MONOLITH_PLATING);
-                    foundation(c, x, padY, z, Blocks.SMOOTH_STONE);
-                }
+                  this.foundation(var2, var9, var5, var10, 91);
+               }
 
-                // hull box 24 x 16 x 12, hollow interior
-                if (Math.abs(lx) <= 12 && Math.abs(lz) <= 8) {
-                    for (int y = padY + 2; y <= padY + 13; y++) {
-                        boolean shell = Math.abs(lx) >= 11 || Math.abs(lz) >= 7 || y == padY + 2 || y == padY + 13;
-                        int mat = shell
-                                ? weather(s, rng, y == padY + 13 ? Blocks.CUSHIONED_BULKHEAD : Blocks.FOUNDRY_RIVETED_STEEL)
-                                : 0;
-                        put(c, x, y, z, mat);
-                        if (shell && y == padY + 7 && Math.floorMod(lx + 12, 4) == 2)
-                            putIfAir(c, x, y + 1, z, Blocks.BULKHEAD_CAGE_LAMP);       // hull band lighting
-                    }
-                    if (Math.abs(lx) <= 12 && Math.abs(lz) <= 8) foundation(c, x, padY + 2, z, Blocks.STONE_BRICKS);
-                    // interior deck grate on the mid course
-                    if (Math.abs(lx) <= 10 && Math.abs(lz) <= 6)
-                        put(c, x, padY + 5, z, Blocks.INDUSTRIAL_FLOOR_GRATE);
-                }
+               if (Math.abs(var11) <= 12 && Math.abs(var12) <= 8) {
+                  for (int var13 = var5 + 2; var13 <= var5 + 13; var13++) {
+                     boolean var14 = Math.abs(var11) >= 11 || Math.abs(var12) >= 7 || var13 == var5 + 2 || var13 == var5 + 13;
+                     int var15 = var14 ? this.weather(var1, var8, var13 == var5 + 13 ? 142 : 138) : 0;
+                     this.put(var2, var9, var13, var10, var15);
+                     if (var14 && var13 == var5 + 7 && Math.floorMod(var11 + 12, 4) == 2) {
+                        this.putIfAir(var2, var9, var13 + 1, var10, 156);
+                     }
+                  }
 
-                // ceramic control cab on the forward hull
-                if (lx >= 9 && lx <= 15 && Math.abs(lz) <= 4) {
-                    for (int y = padY + 14; y <= padY + 19; y++) {
-                        boolean shell = lx == 9 || lx == 15 || Math.abs(lz) == 4 || y == padY + 14 || y == padY + 19;
-                        int mat = shell ? (y == padY + 19 ? Blocks.HAZARD_ENAMEL : Blocks.SPIRE_CERAMIC) : 0;
-                        if (shell && y > padY + 15 && y < padY + 19 && (lx == 15 || Math.abs(lz) == 4))
-                            mat = Blocks.PRESSURE_GLASS;                     // cab windows
-                        put(c, x, y, z, mat);
-                    }
-                }
+                  if (Math.abs(var11) <= 12 && Math.abs(var12) <= 8) {
+                     this.foundation(var2, var9, var5 + 2, var10, 35);
+                  }
 
-                // inclined bucket boom (45-degree spine + lattice) toward +X
-                if (lx > 12 && lx <= 40) {
-                    int dz2 = lz * lz;
-                    if (dz2 <= 9) {
-                        int rise = (lx - 12) / 2;                              // 1 up per 2 out (26-degree reach)
-                        for (int y = padY + 13 + rise; y <= padY + 14 + rise; y++)
-                            putForm(c, x, y, z, Blocks.RUSTED_PIPES, 4, 0);   // sloped boom spine
-                        if ((lx % 3 == 0) && Math.abs(lz) == 3)
-                            putForm(c, x, padY + 13 + rise + 1, z, Blocks.CONDUIT_TRIM, 8, 0); // lattice ties
-                    }
-                    // bucket wheel head at the boom end
-                    if (lx >= 36) {
-                        double dw = Math.hypot(lx - 39, lz);
-                        if (dw < 6.5 && dw > 4.5)
-                            put(c, x, padY + 13 + ((36 - 12) / 2) + 2, z,
-                                    weather(s, rng, Blocks.WEATHERED_IRON));
-                        if (dw <= 4.5 && Math.abs(dw - 3.0) < 1.2)
-                            putForm(c, x, padY + 13 + 12 + 2, z, Blocks.FOUNDRY_RIVETED_STEEL, 6, 0); // teeth
-                    }
-                }
+                  if (Math.abs(var11) <= 10 && Math.abs(var12) <= 6) {
+                     this.put(var2, var9, var5 + 5, var10, 162);
+                  }
+               }
 
-                // counterweight house behind the hull
-                if (lx <= -12 && lx >= -18 && Math.abs(lz) <= 7) {
-                    for (int y = padY + 2; y <= padY + 9; y++)
-                        put(c, x, y, z, weather(s, rng, Blocks.OXIDIZED_COPPER_PLATE));
-                    if (ownsCell(c, x, z)) foundation(c, x, padY + 2, z, Blocks.STONE_BRICKS);
-                }
+               if (var11 >= 9 && var11 <= 15 && Math.abs(var12) <= 4) {
+                  for (int var20 = var5 + 14; var20 <= var5 + 19; var20++) {
+                     boolean var25 = var11 == 9 || var11 == 15 || Math.abs(var12) == 4 || var20 == var5 + 14 || var20 == var5 + 19;
+                     int var28 = var25 ? (var20 == var5 + 19 ? 115 : 125) : 0;
+                     if (var25 && var20 > var5 + 15 && var20 < var5 + 19 && (var11 == 15 || Math.abs(var12) == 4)) {
+                        var28 = 114;
+                     }
 
-                // conveyor spine off the +Z side
-                if (lz >= 9 && lz <= 15 && Math.abs(lx) <= 14) {
-                    int rise = (lz - 9) / 3;
-                    putForm(c, x, padY + 2 + rise, z, Blocks.CONDUIT_TRIM, 4, 1);
-                }
+                     this.put(var2, var9, var20, var10, var28);
+                  }
+               }
+
+               if (var11 > 12 && var11 <= 40) {
+                  int var21 = var12 * var12;
+                  if (var21 <= 9) {
+                     int var26 = (var11 - 12) / 2;
+
+                     for (int var29 = var5 + 13 + var26; var29 <= var5 + 14 + var26; var29++) {
+                        this.putForm(var2, var9, var29, var10, 139, 4, 0);
+                     }
+
+                     if (var11 % 3 == 0 && Math.abs(var12) == 3) {
+                        this.putForm(var2, var9, var5 + 13 + var26 + 1, var10, 140, 8, 0);
+                     }
+                  }
+
+                  if (var11 >= 36) {
+                     double var27 = Math.hypot((double)(var11 - 39), (double)var12);
+                     if (var27 < 6.5 && var27 > 4.5) {
+                        this.put(var2, var9, var5 + 13 + 12 + 2, var10, this.weather(var1, var8, 111));
+                     }
+
+                     if (var27 <= 4.5 && Math.abs(var27 - 3.0) < 1.2) {
+                        this.putForm(var2, var9, var5 + 13 + 12 + 2, var10, 138, 6, 0);
+                     }
+                  }
+               }
+
+               if (var11 <= -12 && var11 >= -18 && Math.abs(var12) <= 7) {
+                  for (int var22 = var5 + 2; var22 <= var5 + 9; var22++) {
+                     this.put(var2, var9, var22, var10, this.weather(var1, var8, 143));
+                  }
+
+                  if (this.ownsCell(var2, var9, var10)) {
+                     this.foundation(var2, var9, var5 + 2, var10, 35);
+                  }
+               }
+
+               if (var12 >= 9 && var12 <= 15 && Math.abs(var11) <= 14) {
+                  int var23 = (var12 - 9) / 3;
+                  this.putForm(var2, var9, var5 + 2 + var23, var10, 140, 4, 1);
+               }
             }
+         }
+      }
 
-        // anchors: transformer + field console + floodlights at the hull flanks
-        int[][] fixtures = {
-                {cx - 14, padY + 1, cz + 10, Blocks.CAMP_TRANSFORMER_BOX},
-                {cx + 2, padY + 14, cz - 9, Blocks.OSCILLOSCOPE_FIELD_CONSOLE},
-                {cx + 26, padY + 1, cz - 14, Blocks.FLOODLIGHT_TOWER},
-                {cx + 26, padY + 1, cz + 14, Blocks.FLOODLIGHT_TOWER},
-        };
-        for (int[] f : fixtures) {
-            put(c, f[0], f[1], f[2], f[3]);
-            foundation(c, f[0], f[1], f[2], Blocks.STONE_BRICKS);
-        }
-        if (ownsCell(c, cx, cz))
-            registerLoot(cx, padY + 14, cz,
-                    "EXCAVATOR-09: 'THE RIG FROZE MID-CUT. THE ORE IT CAME FOR IS STILL DOWN THERE.'");
-    }
+      int[][] var16 = new int[][]{
+         {var3 - 14, var5 + 1, var4 + 10, 168},
+         {var3 + 2, var5 + 14, var4 - 9, 166},
+         {var3 + 26, var5 + 1, var4 - 14, 131},
+         {var3 + 26, var5 + 1, var4 + 14, 131}
+      };
 
-    // ------------------------------------------------------------------ 3. Abyssal Sump-Cathedral
+      for (int[] var24 : var16) {
+         this.put(var2, var24[0], var24[1], var24[2], var24[3]);
+         this.foundation(var2, var24[0], var24[1], var24[2], 35);
+      }
 
-    /**
-     * The submerged cathedral in the flooded basin (floor padY=30, water to
-     * 62): a basalt nave with corbel-arch buttresses and glowing cyan window
-     * veins, a verdigris roof, a bell tower with a pressure-glass lantern,
-     * an altar dynamo + loot pod, and barnacled weathering. Interior carves
-     * into a dry air pocket beneath the flooded basin.
-     */
-    private void stampCathedral(MacroSiteRegistry.ReservedSite s, Chunk c) {
-        int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-        int floorY = s.padY;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        Rng rng = Rng.seed2(gen.seed(), 0x5A7C, siteSalt(s.cx), siteSalt(s.cz));
-        int naveHalf = 19, naveLen = 34, wallTop = floorY + 14, ridgeY = floorY + 20;
+      if (this.ownsCell(var2, var3, var4)) {
+         this.registerLoot(var3, var5 + 14, var4, "EXCAVATOR-09: 'THE RIG FROZE MID-CUT. THE ORE IT CAME FOR IS STILL DOWN THERE.'");
+      }
+   }
 
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                int lx = x - cx, lz = z - cz;                 // nave axis along Z
-                if (Math.abs(lx) > naveHalf + 6 || Math.abs(lz) > naveLen + 8) continue;
-                noFeature(c, x, z);
-                boolean inNave = Math.abs(lx) <= naveHalf && Math.abs(lz) <= naveLen;
+   private void stampCathedral(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
+      int var3 = (int)Math.round(var1.cx);
+      int var4 = (int)Math.round(var1.cz);
+      int var5 = var1.padY;
+      int var6 = var2.cx * 16;
+      int var7 = var2.cz * 16;
+      Rng var8 = Rng.seed2(this.gen.seed(), 23164, siteSalt(var1.cx), siteSalt(var1.cz));
+      byte var9 = 19;
+      byte var10 = 34;
+      int var11 = var5 + 14;
+      int var12 = var5 + 20;
 
-                // The nave stays FLOODED (submerged cathedral - the worldgen
-                // flood fill owns the interior; a carved air pocket under the
-                // water table would slowly drain through the fluid solver).
-                // Walls/columns/altar replace water; the bell tower below keeps
-                // its SEALED air shaft (fully enclosed by basalt + glass).
+      for (int var13 = var6; var13 < var6 + 16; var13++) {
+         for (int var14 = var7; var14 < var7 + 16; var14++) {
+            int var15 = var13 - var3;
+            int var16 = var14 - var4;
+            if (Math.abs(var15) <= var9 + 6 && Math.abs(var16) <= var10 + 8) {
+               this.noFeature(var2, var13, var14);
+               boolean var17 = Math.abs(var15) <= var9 && Math.abs(var16) <= var10;
+               if (var17) {
+                  this.put(var2, var13, var5, var14, this.weather(var1, var8, 85));
+                  if (Math.abs(var15) <= 1) {
+                     this.put(var2, var13, var5, var14, 162);
+                  }
 
-                // floor: basalt with grate inlay down the aisle
-                if (inNave) {
-                    put(c, x, floorY, z, weather(s, rng, Blocks.BASALT));
-                    if (Math.abs(lx) <= 1) put(c, x, floorY, z, Blocks.INDUSTRIAL_FLOOR_GRATE);
-                    foundation(c, x, floorY, z, Blocks.STONE_BRICKS);
-                }
+                  this.foundation(var2, var13, var5, var14, 35);
+               }
 
-                // side walls with buttresses + arched glowing windows
-                if (inNave && (Math.abs(lx) == naveHalf || Math.abs(lz) == naveLen)) {
-                    boolean buttress = Math.floorMod(lz + 100, 8) < 2 || Math.floorMod(lx + 100, 8) < 2;
-                    for (int y = floorY + 1; y <= wallTop; y++) {
-                        boolean window = y >= floorY + 6 && y <= floorY + 10
-                                && !buttress && Math.floorMod(lz + lx + 100, 6) >= 3;
-                        int mat;
-                        if (window) mat = Blocks.ARC_CONDUIT_CORE;          // glowing cyan window veins
-                        else if (buttress) mat = weather(s, rng, Blocks.BASALT);
-                        else mat = weather(s, rng, Blocks.STONE_BRICKS);
-                        put(c, x, y, z, mat);
-                    }
-                    if (buttress) putForm(c, x, wallTop, z, Blocks.BASALT, 9, 0);   // corbel arch crown
-                }
-                // freestanding buttress arches outside the walls
-                if (!inNave && Math.abs(lx) == naveHalf + 3 && Math.abs(lz) <= naveLen
-                        && Math.floorMod(lz + 100, 8) < 2) {
-                    for (int y = floorY + 1; y <= wallTop - 2; y++)
-                        put(c, x, y, z, weather(s, rng, Blocks.BASALT));
-                }
+               if (var17 && (Math.abs(var15) == var9 || Math.abs(var16) == var10)) {
+                  boolean var18 = Math.floorMod(var16 + 100, 8) < 2 || Math.floorMod(var15 + 100, 8) < 2;
 
-                // verdigris roof: two slopes rising to the ridge
-                if (inNave && Math.abs(lz) <= naveLen - 1) {
-                    int rise = Math.max(0, naveHalf - Math.abs(lx));   // 0 at eave, ~19 at ridge
-                    int roofY = wallTop + Math.round(rise * 0.30f);
-                    putForm(c, x, roofY, z, Blocks.OXIDIZED_COPPER, 4, lx > 0 ? 3 : 1);  // slope roof pans
-                    if (Math.abs(lx) == 0) put(c, x, ridgeY - 1, z, Blocks.BRUSHED_BRASS);  // ridge finial
-                }
+                  for (int var19 = var5 + 1; var19 <= var11; var19++) {
+                     boolean var20 = var19 >= var5 + 6 && var19 <= var5 + 10 && !var18 && Math.floorMod(var16 + var15 + 100, 6) >= 3;
+                     int var21;
+                     if (var20) {
+                        var21 = 155;
+                     } else if (var18) {
+                        var21 = this.weather(var1, var8, 85);
+                     } else {
+                        var21 = this.weather(var1, var8, 35);
+                     }
 
-                // interior column rows
-                if (inNave && (Math.abs(lx) == 8) && Math.floorMod(lz + 100, 6) == 0)
-                    for (int y = floorY + 1; y <= wallTop - 2; y++)
-                        putForm(c, x, y, z, Blocks.BASALT, 7, 0);              // columns
+                     this.put(var2, var13, var19, var14, var21);
+                  }
 
-                // altar + optic ring at the apse
-                if (Math.abs(lx) <= 3 && lz == naveLen - 4) {
-                    put(c, x, floorY + 1, z, Blocks.OXIDIZED_COPPER_PLATE);
-                    if (lx == 0) put(c, x, floorY + 2, z, Blocks.DYNAMO_CORE);
-                    if (Math.abs(lx) == 2) put(c, x, floorY + 2, z, Blocks.OPTIC_CYAN);
-                }
+                  if (var18) {
+                     this.putForm(var2, var13, var11, var14, 85, 9, 0);
+                  }
+               }
+
+               if (!var17 && Math.abs(var15) == var9 + 3 && Math.abs(var16) <= var10 && Math.floorMod(var16 + 100, 8) < 2) {
+                  for (int var27 = var5 + 1; var27 <= var11 - 2; var27++) {
+                     this.put(var2, var13, var27, var14, this.weather(var1, var8, 85));
+                  }
+               }
+
+               if (var17 && Math.abs(var16) <= var10 - 1) {
+                  int var28 = Math.max(0, var9 - Math.abs(var15));
+                  int var31 = var11 + Math.round((float)var28 * 0.3F);
+                  this.putForm(var2, var13, var31, var14, 122, 4, var15 > 0 ? 3 : 1);
+                  if (Math.abs(var15) == 0) {
+                     this.put(var2, var13, var12 - 1, var14, 123);
+                  }
+               }
+
+               if (var17 && Math.abs(var15) == 8 && Math.floorMod(var16 + 100, 6) == 0) {
+                  for (int var29 = var5 + 1; var29 <= var11 - 2; var29++) {
+                     this.putForm(var2, var13, var29, var14, 85, 7, 0);
+                  }
+               }
+
+               if (Math.abs(var15) <= 3 && var16 == var10 - 4) {
+                  this.put(var2, var13, var5 + 1, var14, 143);
+                  if (var15 == 0) {
+                     this.put(var2, var13, var5 + 2, var14, 136);
+                  }
+
+                  if (Math.abs(var15) == 2) {
+                     this.put(var2, var13, var5 + 2, var14, 130);
+                  }
+               }
             }
+         }
+      }
 
-        // bell tower + lantern at the entry facade
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                int lx = x - cx, lz = z - cz;
-                if (Math.abs(lx) > 6 || lz < -naveLen - 10 || lz > -naveLen - 1) continue;
-                noFeature(c, x, z);
-                for (int y = floorY + 1; y <= floorY + 30; y++) {
-                    boolean shell = Math.abs(lx) == 6 || lz == -naveLen - 1 || lz == -naveLen - 10 || y == floorY + 30;
-                    int mat = shell ? weather(s, rng, Blocks.BASALT) : 0;
-                    if (y > floorY + 24 && (Math.abs(lx) == 6 || lz == -naveLen - 1 || lz == -naveLen - 10))
-                        mat = Blocks.PRESSURE_GLASS;                     // lantern glazing
-                    put(c, x, y, z, mat);
-                }
-                put(c, x, floorY, z, Blocks.BASALT);
-                foundation(c, x, floorY, z, Blocks.STONE_BRICKS);
+      for (int var22 = var6; var22 < var6 + 16; var22++) {
+         for (int var23 = var7; var23 < var7 + 16; var23++) {
+            int var24 = var22 - var3;
+            int var25 = var23 - var4;
+            if (Math.abs(var24) <= 6 && var25 >= -var10 - 10 && var25 <= -var10 - 1) {
+               this.noFeature(var2, var22, var23);
+
+               for (int var26 = var5 + 1; var26 <= var5 + 30; var26++) {
+                  boolean var30 = Math.abs(var24) == 6 || var25 == -var10 - 1 || var25 == -var10 - 10 || var26 == var5 + 30;
+                  int var32 = var30 ? this.weather(var1, var8, 85) : 0;
+                  if (var26 > var5 + 24 && (Math.abs(var24) == 6 || var25 == -var10 - 1 || var25 == -var10 - 10)) {
+                     var32 = 114;
+                  }
+
+                  this.put(var2, var22, var26, var23, var32);
+               }
+
+               this.put(var2, var22, var5, var23, 85);
+               this.foundation(var2, var22, var5, var23, 35);
             }
-        // lantern cage lamps + loot pod + lore
-        putIfAir(c, cx - 2, floorY + 26, cz - naveLen - 5, Blocks.BULKHEAD_CAGE_LAMP);
-        putIfAir(c, cx + 2, floorY + 26, cz - naveLen - 5, Blocks.BULKHEAD_CAGE_LAMP);
-        put(c, cx, floorY + 1, cz - naveLen - 6, Blocks.ORBITAL_LOOT_POD);
-        foundation(c, cx, floorY + 1, cz - naveLen - 6, Blocks.STONE_BRICKS);
-        if (ownsCell(c, cx, cz - naveLen - 6))
-            registerLoot(cx, floorY + 2, cz - naveLen - 6,
-                    "ABYSSAL SUMP-CATHEDRAL: 'DR. OKAFOR SEALED HIMSELF IN WHEN THE VALVES FAILED. POWER THE PUMP; DRAIN THE TRENCH.'");
-    }
+         }
+      }
 
-    // ------------------------------------------------------------------ 4. Crown Tether Drum
+      this.putIfAir(var2, var3 - 2, var5 + 26, var4 - var10 - 5, 156);
+      this.putIfAir(var2, var3 + 2, var5 + 26, var4 - var10 - 5, 156);
+      this.put(var2, var3, var5 + 1, var4 - var10 - 6, 169);
+      this.foundation(var2, var3, var5 + 1, var4 - var10 - 6, 35);
+      if (this.ownsCell(var2, var3, var4 - var10 - 6)) {
+         this.registerLoot(
+            var3,
+            var5 + 2,
+            var4 - var10 - 6,
+            "ABYSSAL SUMP-CATHEDRAL: 'DR. OKAFOR SEALED HIMSELF IN WHEN THE VALVES FAILED. POWER THE PUMP; DRAIN THE TRENCH.'"
+         );
+      }
+   }
 
-    /**
-     * The Act IV finale setpiece atop the Fractured Spire crown: a 40 m
-     * ceramic tether drum on a brass spine, four cat's-cradle cable ties, the
-     * Split Mirror Hall (four optic mirror pillars around the spool) and
-     * transformer/floodlight/console anchors.
-     */
-    private void stampDrum(MacroSiteRegistry.ReservedSite s, Chunk c) {
-        int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-        int padY = s.padY;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        Rng rng = Rng.seed2(gen.seed(), 0xC40D, siteSalt(s.cx), siteSalt(s.cz));
-        int R = 16, topY = padY + 24;
+   private void stampDrum(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
+      int var3 = (int)Math.round(var1.cx);
+      int var4 = (int)Math.round(var1.cz);
+      int var5 = var1.padY;
+      int var6 = var2.cx * 16;
+      int var7 = var2.cz * 16;
+      Rng var8 = Rng.seed2(this.gen.seed(), 50189, siteSalt(var1.cx), siteSalt(var1.cz));
+      byte var9 = 16;
+      int var10 = var5 + 24;
 
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                int lx = x - cx, lz = z - cz;
-                if (Math.abs(lx) > 22 || Math.abs(lz) > 22) continue;
-                noFeature(c, x, z);
-                double d = Math.hypot(lx, lz);
+      for (int var11 = var6; var11 < var6 + 16; var11++) {
+         for (int var12 = var7; var12 < var7 + 16; var12++) {
+            int var13 = var11 - var3;
+            int var14 = var12 - var4;
+            if (Math.abs(var13) <= 22 && Math.abs(var14) <= 22) {
+               this.noFeature(var2, var11, var12);
+               double var15 = Math.hypot((double)var13, (double)var14);
+               if (var15 <= 21.0) {
+                  this.put(var2, var11, var5, var12, this.weather(var1, var8, Math.abs(var13) % 6 != 0 && Math.abs(var14) % 6 != 0 ? 125 : 123));
+                  this.foundation(var2, var11, var5, var12, 35);
+               }
 
-                // crown platform
-                if (d <= 21) {
-                    put(c, x, padY, z, weather(s, rng, Math.abs(lx) % 6 == 0 || Math.abs(lz) % 6 == 0
-                            ? Blocks.BRUSHED_BRASS : Blocks.SPIRE_CERAMIC));
-                    foundation(c, x, padY, z, Blocks.STONE_BRICKS);
-                }
+               if (var15 <= (double)(var9 + 1)) {
+                  for (int var17 = var5 + 4; var17 <= var10; var17++) {
+                     boolean var18 = var15 > (double)(var9 - 3);
+                     boolean var19 = var17 == var5 + 4 || var17 == var10 || var17 == var5 + 14;
+                     if (var18) {
+                        int var20 = var19 ? 123 : this.weather(var1, var8, 125);
+                        this.put(var2, var11, var17, var12, var20);
+                     } else if (var17 < var10 - 1) {
+                        this.put(var2, var11, var17, var12, 0);
+                     }
+                  }
 
-                // drum shell + brass rims + hollow core
-                if (d <= R + 1) {
-                    for (int y = padY + 4; y <= topY; y++) {
-                        boolean shell = d > R - 3;
-                        boolean rim = y == padY + 4 || y == topY || y == padY + 14;
-                        if (shell) {
-                            int mat = rim ? Blocks.BRUSHED_BRASS : weather(s, rng, Blocks.SPIRE_CERAMIC);
-                            put(c, x, y, z, mat);
-                        } else if (y < topY - 1) {
-                            put(c, x, y, z, 0);                          // hollow drum interior
-                        }
-                    }
-                    if (d <= 2) put(c, x, padY + 4 + (topY - padY - 4) / 2, z, Blocks.DYNAMO_CORE);
-                    if (d <= 1 && lz == 0 && lx == 0) put(c, x, topY - 2, z, Blocks.CAMP_TRANSFORMER_BOX);
-                }
+                  if (var15 <= 2.0) {
+                     this.put(var2, var11, var5 + 4 + (var10 - var5 - 4) / 2, var12, 136);
+                  }
 
-                // cat's-cradle tether cables: girder lines from the drum top
-                // corners to the platform corners
-                int h = topY + 1 - padY;
-                if (Math.abs(lx) == 21 || Math.abs(lz) == 21) {
-                    // diagonal cable: parametric from (0,topY+1) to (±21, padY+1)
-                    double k = (21.0 - d) / 21.0;                        // 0 at corner, 1 at center
-                    int cableY = padY + 1 + (int) Math.round((topY + 1 - padY - 1) * (1.0 - k));
-                    if ((Math.abs(lx) == Math.abs(lz)) && cableY > padY)
-                        putForm(c, x, cableY, z, Blocks.WEATHERED_IRON, 8, Math.abs(lx) == Math.abs(lz) ? (lx > 0 ? 0 : 1) : 0);
-                }
+                  if (var15 <= 1.0 && var14 == 0 && var13 == 0) {
+                     this.put(var2, var11, var10 - 2, var12, 168);
+                  }
+               }
 
-                // Split Mirror Hall: four optic mirror pillars around the drum
-                if ((Math.abs(lx) == 12) && (Math.abs(lz) == 12)) {
-                    for (int y = padY + 1; y <= padY + 10; y++)
-                        putForm(c, x, y, z, Blocks.OPTIC_CYAN, 7, 0);    // mirror pillars
-                }
-                // mirror pylon bases
-                if (Math.abs(lx) == 12 && Math.abs(lz) == 12)
-                    foundation(c, x, padY, z, Blocks.STONE_BRICKS);
+               int var21 = var10 + 1 - var5;
+               if (Math.abs(var13) == 21 || Math.abs(var14) == 21) {
+                  double var22 = (21.0 - var15) / 21.0;
+                  int var24 = var5 + 1 + (int)Math.round((double)(var10 + 1 - var5 - 1) * (1.0 - var22));
+                  if (Math.abs(var13) == Math.abs(var14) && var24 > var5) {
+                     this.putForm(var2, var11, var24, var12, 111, 8, Math.abs(var13) == Math.abs(var14) ? (var13 > 0 ? 0 : 1) : 0);
+                  }
+               }
 
-                // sodium floodlight ring at the platform edge
-                if (d > 19 && d < 21 && ((lx + lz) % 10 == 0))
-                    putIfAir(c, x, padY + 1, z, Blocks.HIGHBAY_SODIUM_PANEL);
+               if (Math.abs(var13) == 12 && Math.abs(var14) == 12) {
+                  for (int var23 = var5 + 1; var23 <= var5 + 10; var23++) {
+                     this.putForm(var2, var11, var23, var12, 130, 7, 0);
+                  }
+               }
+
+               if (Math.abs(var13) == 12 && Math.abs(var14) == 12) {
+                  this.foundation(var2, var11, var5, var12, 35);
+               }
+
+               if (var15 > 19.0 && var15 < 21.0 && (var13 + var14) % 10 == 0) {
+                  this.putIfAir(var2, var11, var5 + 1, var12, 153);
+               }
             }
+         }
+      }
 
-        // console + loot anchors
-        put(c, cx + 4, padY + 1, cz, Blocks.OSCILLOSCOPE_FIELD_CONSOLE);
-        if (ownsCell(c, cx, cz))
-            registerLoot(cx + 4, padY + 2, cz,
-                    "CROWN TETHER DRUM: 'ALIGN THE MIRROR HALL. BURN THE SEAL. SOLIS-ZERO WAITS ABOVE.'");
-    }
+      this.put(var2, var3 + 4, var5 + 1, var4, 166);
+      if (this.ownsCell(var2, var3, var4)) {
+         this.registerLoot(var3 + 4, var5 + 2, var4, "CROWN TETHER DRUM: 'ALIGN THE MIRROR HALL. BURN THE SEAL. SOLIS-ZERO WAITS ABOVE.'");
+      }
+   }
 }

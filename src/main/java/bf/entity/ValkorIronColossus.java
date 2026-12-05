@@ -1,123 +1,160 @@
 package bf.entity;
 
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * PART 1 (Design Bridge batch 2026-11-29): VALKOR, THE IRON COLOSSUS - the
- * Act II apex (boxmodel "valkor_iron_colossus", 14 bones / 106 cubes; clips
- * idle / stomp_walk / ladle_pour / hook_sweep).
- *
- * A walking foundry: closes to melee and HOOK SWEEPS in a wide cone, or plants
- * and LADLE-POURS molten slag at range (a scalding AOE burst at the target
- * ground). Phase 2 at half health: the pour cadence doubles.
- */
 public final class ValkorIronColossus extends BoxmodelMob {
+   public static final float RENDER_SCALE = 0.55F;
+   public int attackState;
+   private int attackT;
+   public boolean attackLanded;
 
-    public static final float RENDER_SCALE = 0.55f;
+   public ValkorIronColossus(double var1, double var3, double var5, Rng var7) {
+      super(Kind.VALKOR_IRON_COLOSSUS, var1, var3, var5, var7);
+   }
 
-    /** Attack state machine: 0 close-in / 1 sweep / 2 pour. */
-    public int attackState;
-    /** Ticks left in the current attack (windup + land). */
-    private int attackT;
-    /** True on the exact tick the attack lands (one-shot consumer). */
-    public boolean attackLanded;
+   @Override
+   public String modelKey() {
+      return "valkor_iron_colossus";
+   }
 
-    public ValkorIronColossus(double x, double y, double z, Rng rng) {
-        super(Kind.VALKOR_IRON_COLOSSUS, x, y, z, rng);
-    }
+   @Override
+   public float renderScale() {
+      return 0.55F;
+   }
 
-    @Override
-    public String modelKey() { return "valkor_iron_colossus"; }
+   @Override
+   public float worldScale() {
+      return 2.1212F;
+   }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+   @Override
+   public float emisMult() {
+      return this.attackState > 0 ? 3.2F : 1.4F;
+   }
 
-    /** G5.2b worldScale: the ~14.0 m anchor-boss proportion (the spec's
-     *  monumental target; authored AABB height is 0.55f x 12.0 = 6.6 m,
-     *  so the multiplier is the ratio). Scales AABB, hitbox, render + HUD gate. */
-    @Override
-    public float worldScale() { return 2.1212f; }
+   public boolean enraged() {
+      return this.health <= this.maxHealth * 0.5F;
+   }
 
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      if (this.attackT > 0) {
+         this.attackT--;
+         if (this.attackT == 0) {
+            this.attackLanded = true;
+         }
+      } else if (this.staggerTicks <= 0 && this.attackCd <= 0 && this.playerVulnerable) {
+         if (var13 < 10.240000000000002) {
+            this.attackState = 1;
+            this.attackT = 12;
+            this.attackCd = this.enraged() ? 24 : 40;
+         } else if (var13 < 144.0) {
+            this.attackState = 2;
+            this.attackT = 20;
+            this.attackCd = this.enraged() ? 34 : 60;
+         }
 
-    @Override
-    public float emisMult() { return attackState > 0 ? 3.2f : 1.4f; }
+         this.attackLanded = false;
+      }
 
-    /** True once past half health (the pour cadence doubles). */
-    public boolean enraged() { return health <= maxHealth * 0.5f; }
+      if (this.staggerTicks <= 0 && this.attackT <= 0 && var13 > 5.76) {
+         this.yaw = (float)Math.atan2(var9, -var11);
+         this.vx = this.vx + (Math.sin((double)this.yaw) * (double)this.moveSpeed - this.vx) * 0.12;
+         this.vz = this.vz + (-Math.cos((double)this.yaw) * (double)this.moveSpeed - this.vz) * 0.12;
+      } else {
+         this.vx *= 0.85;
+         this.vz *= 0.85;
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
+      boolean var15 = var1.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + 0.3), (int)Math.floor(this.z)) == 75;
+      if (!var15) {
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+      } else {
+         this.vy = Math.max(this.vy, 0.03);
+         this.vx *= 0.9;
+         this.vz *= 0.9;
+      }
 
-        if (attackT > 0) {
-            attackT--;
-            if (attackT == 0) attackLanded = true;
-        } else if (staggerTicks <= 0 && attackCd <= 0 && playerVulnerable) {   // G2.4: creative never engaged
-            if (distSq < 3.2 * 3.2) {          // melee: the hook sweep
-                attackState = 1;
-                attackT = 12;
-                attackCd = enraged() ? 24 : 40;
-            } else if (distSq < 12 * 12) {      // ranged: the molten ladle pour
-                attackState = 2;
-                attackT = 20;
-                attackCd = enraged() ? 34 : 60;
-            }
-            attackLanded = false;
-        }
+      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var16.x;
+      this.y = var16.y;
+      this.z = var16.z;
+      if (var16.hitX) {
+         this.vx = 0.0;
+      }
 
-        // movement: close in while not committed to an attack
-        if (staggerTicks <= 0 && attackT <= 0 && distSq > 2.4 * 2.4) {
-            yaw = (float) Math.atan2(dx, -dz);
-            vx += (Math.sin(yaw) * moveSpeed - vx) * 0.12;
-            vz += (-Math.cos(yaw) * moveSpeed - vz) * 0.12;
-        } else {
-            vx *= 0.85;
-            vz *= 0.85;
-        }
+      if (var16.hitZ) {
+         this.vz = 0.0;
+      }
 
-        boolean inLava = w.getBlock((int) Math.floor(x), (int) Math.floor(y + 0.3), (int) Math.floor(z)) == bf.game.Blocks.LAVA;
-        if (!inLava) vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        else { vy = Math.max(vy, 0.03); vx *= 0.9; vz *= 0.9; }
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      if (var16.hitY) {
+         this.vy = 0.0;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 3.5;
-        if (y < -4) dead = true;
-        if (dx * dx + dz * dz > 130 * 130) dead = true;
-    }
+      this.onGround = var16.onGround;
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-    /** Sweep melee damage (the wide hook arc). */
-    public int sweepDamage() { return Math.round(damage); }
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-    /** Molten pour damage (scalding AOE at the target ground). */
-    public int pourDamage() { return Math.round(damage * 0.8f); }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-    @Override
-    protected String primaryClip() {
-        if (attackState == 1 && attackT > 0) return "hook_sweep";
-        if (attackState == 2 && attackT > 0) return "ladle_pour";
-        if (staggerTicks > 0) return "idle";
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? "stomp_walk" : "idle";
-    }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
 
-    @Override
-    protected float clipSpeed() {
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 0.9f : 0.3f;
-    }
+      double var17 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var17 > 0.005) {
+         this.walkAnim += var17 * 3.5;
+      }
+
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
+
+      if (var9 * var9 + var11 * var11 > 16900.0) {
+         this.dead = true;
+      }
+   }
+
+   public int sweepDamage() {
+      return Math.round((float)this.damage);
+   }
+
+   public int pourDamage() {
+      return Math.round((float)this.damage * 0.8F);
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.attackState == 1 && this.attackT > 0) {
+         return "hook_sweep";
+      } else if (this.attackState == 2 && this.attackT > 0) {
+         return "ladle_pour";
+      } else if (this.staggerTicks > 0) {
+         return "idle";
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? "stomp_walk" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+      return var1 ? 0.9F : 0.3F;
+   }
 }

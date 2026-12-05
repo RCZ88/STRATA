@@ -1,214 +1,230 @@
 package bf.debug;
 
+import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
+import java.util.List;
+import java.util.Locale;
 
-/**
- * PART 1 (Stage E lag investigation): the main-thread stall watchdog.
- *
- * A daemon thread wakes every 50 ms and reads two volatile clocks maintained
- * by the main thread through {@link PerfTrace}:
- *   - {@code phaseStartNs} + {@code phase} - where the main thread is NOW;
- *   - {@code lastFrameHeartbeatNs} - when a frame last completed.
- *
- *  - phase (or frame gap) longer than 150 ms -> [HITCH]: phase name +
- *    duration + the top 15 frames of the main-thread stack. Logged once per
- *    stall episode (re-armed when the main thread leaves the phase or the
- *    frame heartbeat moves).
- *  - longer than 500 ms, and every 1000 ms after that -> [FREEZE]: full
- *    stack, Thread.State, lock ownership via
- *    ThreadMXBean.getThreadInfo(ids, true, true) (the blocked thread + the
- *    lock OWNER stack), heap/GC and the mesher/upload queue depths - all
- *    flushed immediately.
- *
- * All lines land in the PerfLogger's open log (logs/perf_*.log +
- * logs/latest_perf.log mirror) so one file tells the whole story.
- *
- * Diagnostic-only: the watchdog NEVER interrupts the main thread, never takes
- * any lock the main thread needs, and every read is a volatile load. If the
- * watchdog itself dies, the game does not notice.
- */
 public final class StallWatchdog {
+   private static final long HITCH_NS = 150000000L;
+   private static final long FREEZE_NS = 500000000L;
+   private static final long REFREEZE_NS = 1000000000L;
+   private static final long TICK_MS = 50L;
+   private final PerfLogger log;
+   private final PerfTrace trace;
+   private final long mainThreadId;
+   private Thread thread;
+   private volatile boolean running;
+   private long lastHeartbeatSeen;
+   private long hitchReportedAt;
+   private long lastFreezeReportNs;
+   private volatile QueueDepths depths;
 
-    private static final long HITCH_NS = 150_000_000L;      // 150 ms
-    private static final long FREEZE_NS = 500_000_000L;     // 500 ms
-    private static final long REFREEZE_NS = 1_000_000_000L; // then every 1 s
-    private static final long TICK_MS = 50;
+   public StallWatchdog(PerfLogger var1, PerfTrace var2) {
+      this.log = var1;
+      this.trace = var2;
+      this.mainThreadId = Thread.currentThread().getId();
+   }
 
-    private final PerfLogger log;
-    private final PerfTrace trace;
-    private final long mainThreadId;
-    private Thread thread;
-    private volatile boolean running;
+   public void setQueueDepths(QueueDepths var1) {
+      this.depths = var1;
+   }
 
-    // episode state (watchdog thread only)
-    private long lastHeartbeatSeen;
-    private long hitchReportedAt;      // ns marker of the episode being reported
-    private long lastFreezeReportNs;
+   public synchronized void start() {
+      if (this.thread == null) {
+         this.running = true;
+         this.lastHeartbeatSeen = this.trace.lastFrameHeartbeatNs;
+         this.thread = new Thread(this::loop, "strata-watchdog");
+         this.thread.setDaemon(true);
+         this.thread.setPriority(6);
+         this.thread.start();
+      }
+   }
 
-    /** Queue-depth supplier, wired by Main (mesher backlog + upload backlog). */
-    private volatile QueueDepths depths;
+   public void stop() {
+      this.running = false;
+      if (this.thread != null) {
+         this.thread.interrupt();
+      }
+   }
 
-    public interface QueueDepths { int mesher(); int upload(); int dirty(); }
+   public int hitches() {
+      return this.log.hitches();
+   }
 
-    public StallWatchdog(PerfLogger log, PerfTrace trace) {
-        this.log = log;
-        this.trace = trace;
-        this.mainThreadId = Thread.currentThread().getId();   // constructed on the main thread
-    }
+   public int freezes() {
+      return this.log.freezes();
+   }
 
-    public void setQueueDepths(QueueDepths d) { depths = d; }
+   public static int classifyStall(long var0, long var2) {
+      long var4 = Math.max(var0, var2);
+      if (var4 >= 500000000L) {
+         return 2;
+      } else {
+         return var4 >= 150000000L ? 1 : 0;
+      }
+   }
 
-    public synchronized void start() {
-        if (thread != null) return;
-        running = true;
-        lastHeartbeatSeen = trace.lastFrameHeartbeatNs;
-        thread = new Thread(this::loop, "strata-watchdog");
-        thread.setDaemon(true);
-        thread.setPriority(Thread.NORM_PRIORITY + 1);
-        thread.start();
-    }
+   private void loop() {
+      while (this.running) {
+         try {
+            Thread.sleep(50L);
+         } catch (InterruptedException var12) {
+            break;
+         }
 
-    public void stop() { running = false; if (thread != null) thread.interrupt(); }
+         long var1 = System.nanoTime();
+         long var3 = var1 - this.trace.phaseStartNs;
+         long var5 = var1 - this.trace.lastFrameHeartbeatNs;
+         boolean var7 = this.trace.lastFrameHeartbeatNs != this.lastHeartbeatSeen;
+         if (var7) {
+            this.lastHeartbeatSeen = this.trace.lastFrameHeartbeatNs;
+            this.hitchReportedAt = 0L;
+            this.lastFreezeReportNs = 0L;
+         }
 
-    /** Total hitches / freezes observed so far (overlay counter). */
-    public int hitches() { return log.hitches(); }
-
-    /** Total freeze reports so far (overlay counter). */
-    public int freezes() { return log.freezes(); }
-
-    // ------------------------------------------------------------------ stall classification (pure; unit-tested)
-
-    /** Classifies a (phase age, frame gap) pair: 0 = healthy, 1 = HITCH
-     *  (>150 ms), 2 = FREEZE (>500 ms). Pure static so HeadlessTest can pin
-     *  the exact thresholds. */
-    public static int classifyStall(long phaseAgeNs, long frameAgeNs) {
-        long worst = Math.max(phaseAgeNs, frameAgeNs);
-        if (worst >= FREEZE_NS) return 2;
-        if (worst >= HITCH_NS) return 1;
-        return 0;
-    }
-
-    // ------------------------------------------------------------------ loop
-
-    private void loop() {
-        while (running) {
-            try { Thread.sleep(TICK_MS); } catch (InterruptedException e) { break; }
-            long now = System.nanoTime();
-            long phaseAge = now - trace.phaseStartNs;
-            long frameAge = now - trace.lastFrameHeartbeatNs;
-
-            boolean frameAdvanced = trace.lastFrameHeartbeatNs != lastHeartbeatSeen;
-            if (frameAdvanced) {
-                lastHeartbeatSeen = trace.lastFrameHeartbeatNs;
-                hitchReportedAt = 0;              // fresh episode
-                lastFreezeReportNs = 0;
+         long var8 = Math.max(var3, var5);
+         if (var8 >= 500000000L) {
+            long var13 = this.lastFreezeReportNs > 0L ? this.lastFreezeReportNs : this.hitchEpisodeStart();
+            if (var1 - var13 >= 1000000000L || this.lastFreezeReportNs == 0L) {
+               this.lastFreezeReportNs = var1;
+               this.freeze(var1, var3, var5);
             }
-
-            long worst = Math.max(phaseAge, frameAge);
-            if (worst >= FREEZE_NS) {
-                long ref = lastFreezeReportNs > 0 ? lastFreezeReportNs : hitchEpisodeStart();
-                if (now - ref >= REFREEZE_NS || lastFreezeReportNs == 0) {
-                    lastFreezeReportNs = now;
-                    freeze(now, phaseAge, frameAge);
-                }
-            } else if (worst >= HITCH_NS) {
-                // one report per episode per phase: re-arm when the phase changes
-                long marker = trace.phaseStartNs;
-                if (marker != hitchReportedAt) {
-                    hitchReportedAt = marker;
-                    hitch(now, phaseAge, frameAge);
-                }
+         } else if (var8 >= 150000000L) {
+            long var10 = this.trace.phaseStartNs;
+            if (var10 != this.hitchReportedAt) {
+               this.hitchReportedAt = var10;
+               this.hitch(var1, var3, var5);
             }
-        }
-    }
+         }
+      }
+   }
 
-    private long hitchEpisodeStart() { return trace.phaseStartNs; }
+   private long hitchEpisodeStart() {
+      return this.trace.phaseStartNs;
+   }
 
-    // ------------------------------------------------------------------ reports
+   private void hitch(long var1, long var3, long var5) {
+      Thread var7 = this.findMainThread();
+      StringBuilder var8 = new StringBuilder();
+      var8.append(
+         String.format(
+            Locale.ROOT,
+            "[HITCH] %d ms in phase=%s (phase for %.0f ms, frame gap %.0f ms)%s",
+            Math.max(var3, var5) / 1000000L,
+            this.safePhaseName(),
+            (double)var3 / 1000000.0,
+            (double)var5 / 1000000.0,
+            var7 != null ? " stack top:" : " (main thread not found)"
+         )
+      );
+      if (var7 != null) {
+         var8.append(PerfLogger.stackOf(var7, 15));
+      }
 
-    private void hitch(long now, long phaseAge, long frameAge) {
-        Thread main = findMainThread();
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format(java.util.Locale.ROOT,
-                "[HITCH] %d ms in phase=%s (phase for %.0f ms, frame gap %.0f ms)%s",
-                Math.max(phaseAge, frameAge) / 1_000_000L,
-                safePhaseName(), phaseAge / 1e6, frameAge / 1e6,
-                main != null ? " stack top:" : " (main thread not found)"));
-        if (main != null) sb.append(PerfLogger.stackOf(main, 15));
-        log.countHitch();
-        trace.flagLastFrame();
-        log.line(sb.toString());
-    }
+      this.log.countHitch();
+      this.trace.flagLastFrame();
+      this.log.line(var8.toString());
+   }
 
-    private void freeze(long now, long phaseAge, long frameAge) {
-        Thread main = findMainThread();
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format(java.util.Locale.ROOT,
-                "[FREEZE] %.1f s - main thread unresponsive (phase=%s, phase age %.1f s, frame gap %.1f s)",
-                Math.max(phaseAge, frameAge) / 1e9, safePhaseName(),
-                phaseAge / 1e9, frameAge / 1e9));
-        MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        java.util.List<java.lang.management.GarbageCollectorMXBean> gcs =
-                ManagementFactory.getGarbageCollectorMXBeans();
-        long gcCnt = 0, gcMs = 0;
-        for (java.lang.management.GarbageCollectorMXBean g : gcs) {
-            gcCnt += Math.max(0, g.getCollectionCount());
-            gcMs += Math.max(0, g.getCollectionTime());
-        }
-        sb.append(String.format(java.util.Locale.ROOT,
-                "%n[heap] used=%dMB max=%dMB [gc] collections=%d time=%dms",
-                heap.getUsed() >> 20, heap.getMax() >> 20, gcCnt, gcMs));
-        QueueDepths d = depths;
-        if (d != null) sb.append(String.format(java.util.Locale.ROOT,
-                " [q] mesher=%d upload=%d dirty=%d", d.mesher(), d.upload(), d.dirty()));
-        if (main != null) {
-            sb.append("%n[thread] ").append(PerfLogger.mainThreadStack(main, 30));
-            // lock ownership: which monitor/lock does the main thread wait on,
-            // and WHO holds that lock (its stack)
-            ThreadMXBean tmx = ManagementFactory.getThreadMXBean();
-            ThreadInfo mi = tmx.getThreadInfo(new long[]{main.getId()}, true, true, 40)[0];
-            if (mi != null && mi.getLockOwnerId() > 0) {
-                ThreadInfo[] ownerArr = tmx.getThreadInfo(new long[]{mi.getLockOwnerId()}, true, true, 30);
-                ThreadInfo owner = ownerArr != null && ownerArr.length > 0 ? ownerArr[0] : null;
-                if (owner != null) {
-                    sb.append("%n[lock] main waits on ").append(mi.getLockName())
-                            .append(" held by ").append(owner.getThreadName())
-                            .append(" (").append(owner.getThreadState()).append(") stack:");
-                    for (StackTraceElement e2 : owner.getStackTrace())
-                        sb.append("%n    at ").append(e2);
-                }
+   private void freeze(long var1, long var3, long var5) {
+      Thread var7 = this.findMainThread();
+      StringBuilder var8 = new StringBuilder();
+      var8.append(
+         String.format(
+            Locale.ROOT,
+            "[FREEZE] %.1f s - main thread unresponsive (phase=%s, phase age %.1f s, frame gap %.1f s)",
+            (double)Math.max(var3, var5) / 1.0E9,
+            this.safePhaseName(),
+            (double)var3 / 1.0E9,
+            (double)var5 / 1.0E9
+         )
+      );
+      MemoryUsage var9 = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+      List<GarbageCollectorMXBean> var10 = ManagementFactory.getGarbageCollectorMXBeans();
+      long var11 = 0L;
+      long var13 = 0L;
+
+      for (GarbageCollectorMXBean var16 : var10) {
+         var11 += Math.max(0L, var16.getCollectionCount());
+         var13 += Math.max(0L, var16.getCollectionTime());
+      }
+
+      var8.append(
+         String.format(Locale.ROOT, "%n[heap] used=%dMB max=%dMB [gc] collections=%d time=%dms", var9.getUsed() >> 20, var9.getMax() >> 20, var11, var13)
+      );
+      QueueDepths var24 = this.depths;
+      if (var24 != null) {
+         var8.append(String.format(Locale.ROOT, " [q] mesher=%d upload=%d dirty=%d", var24.mesher(), var24.upload(), var24.dirty()));
+      }
+
+      if (var7 != null) {
+         var8.append("%n[thread] ").append(PerfLogger.mainThreadStack(var7, 30));
+         ThreadMXBean var25 = ManagementFactory.getThreadMXBean();
+         ThreadInfo var17 = var25.getThreadInfo(new long[]{var7.getId()}, true, true, 40)[0];
+         if (var17 != null && var17.getLockOwnerId() > 0L) {
+            ThreadInfo[] var18 = var25.getThreadInfo(new long[]{var17.getLockOwnerId()}, true, true, 30);
+            ThreadInfo var19 = var18 != null && var18.length > 0 ? var18[0] : null;
+            if (var19 != null) {
+               var8.append("%n[lock] main waits on ")
+                  .append(var17.getLockName())
+                  .append(" held by ")
+                  .append(var19.getThreadName())
+                  .append(" (")
+                  .append(var19.getThreadState())
+                  .append(") stack:");
+
+               for (StackTraceElement var23 : var19.getStackTrace()) {
+                  var8.append("%n    at ").append(var23);
+               }
             }
-            // all other threads one-liner states (quick map of who is running)
-            sb.append("%n[threads]");
-            long[] ids = tmx.getAllThreadIds();
-            for (ThreadInfo t : tmx.getThreadInfo(ids, 0)) {
-                if (t == null) continue;
-                String s = t.getThreadName();
-                if (s.startsWith("strata-") || s.equals("main"))
-                    sb.append("%n  ").append(s).append(' ').append(t.getThreadState());
+         }
+
+         var8.append("%n[threads]");
+         long[] var26 = var25.getAllThreadIds();
+
+         for (ThreadInfo var30 : var25.getThreadInfo(var26, 0)) {
+            if (var30 != null) {
+               String var31 = var30.getThreadName();
+               if (var31.startsWith("strata-") || var31.equals("main")) {
+                  var8.append("%n  ").append(var31).append(' ').append(var30.getThreadState());
+               }
             }
-        }
-        log.countFreeze();
-        trace.flagLastFrame();
-        log.line(sb.toString());
-    }
+         }
+      }
 
-    /** thread name lookup that works even while the thread is deep in JNI. */
-    private Thread findMainThread() {
-        Thread[] all = new Thread[Thread.activeCount() + 8];
-        int n = Thread.enumerate(all);
-        for (int i = 0; i < n; i++) {
-            Thread t = all[i];
-            if (t != null && t.getId() == mainThreadId) return t;
-        }
-        return null;
-    }
+      this.log.countFreeze();
+      this.trace.flagLastFrame();
+      this.log.line(var8.toString());
+   }
 
-    private String safePhaseName() {
-        int p = trace.phase;
-        return p >= 0 && p < PerfTrace.PHASE_NAMES.length ? PerfTrace.PHASE_NAMES[p] : "?" + p;
-    }
+   private Thread findMainThread() {
+      Thread[] var1 = new Thread[Thread.activeCount() + 8];
+      int var2 = Thread.enumerate(var1);
+
+      for (int var3 = 0; var3 < var2; var3++) {
+         Thread var4 = var1[var3];
+         if (var4 != null && var4.getId() == this.mainThreadId) {
+            return var4;
+         }
+      }
+
+      return null;
+   }
+
+   private String safePhaseName() {
+      int var1 = this.trace.phase;
+      return var1 >= 0 && var1 < PerfTrace.PHASE_NAMES.length ? PerfTrace.PHASE_NAMES[var1] : "?" + var1;
+   }
+
+   public interface QueueDepths {
+      int mesher();
+
+      int upload();
+
+      int dirty();
+   }
 }

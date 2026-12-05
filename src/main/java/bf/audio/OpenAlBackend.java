@@ -1,228 +1,270 @@
 package bf.audio;
 
-import org.lwjgl.openal.AL;
-import org.lwjgl.openal.AL10;
-import org.lwjgl.openal.ALC;
-import org.lwjgl.openal.ALCCapabilities;
-
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import org.lwjgl.openal.AL;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC;
+import org.lwjgl.openal.ALC10;
+import org.lwjgl.openal.ALCCapabilities;
+import org.lwjgl.system.MemoryUtil;
 
-import static org.lwjgl.openal.AL10.*;
-import static org.lwjgl.openal.ALC10.*;
-
-/**
- * STRATA G1.5: the REAL OpenAL output backend for {@link AudioBus}.
- *
- * Opens an OpenAL Soft device + context at startup, synthesizes every
- * registered clip through {@link Synth} into AL buffers, and plays spatial
- * events through a round-robin source pool with manual distance attenuation
- * + occlusion gain (the distance model is AL_NONE so the bus's own computed
- * gain stays authoritative). The diffraction centroid becomes the source
- * position when the direct ray is blocked, so sounds localize to the doorway
- * they leak through.
- *
- * Failure of ANY AL step degrades to one log line + the SilentBackend - the
- * game runs exactly as before (headless sandboxes, machines without audio).
- */
 public final class OpenAlBackend implements AudioBus.Backend {
+   private long device;
+   private long context;
+   private boolean ok;
+   private final Map<String, Integer> buffers = new HashMap<>();
+   private int[] sources = new int[28];
+   private int cursor;
+   private double lx;
+   private double ly;
+   private double lz;
+   public int playsDispatched;
+   public int buffersCreated;
+   public volatile String deviceName = "uninitialized";
+   private static final int MAX_SOURCES = 28;
 
-    private long device;
-    private long context;
-    private boolean ok;
-
-    private final Map<String, Integer> buffers = new HashMap<>();
-
-    private int[] sources = new int[MAX_SOURCES];
-    private int cursor;
-
-    /** Listener mirror (the game pushes it per-frame). */
-    private double lx, ly, lz;
-
-    /** Diagnostics for tests + /sounddebug. */
-    public int playsDispatched, buffersCreated;
-    public volatile String deviceName = "uninitialized";
-
-    private static final int MAX_SOURCES = 28;
-
-    /** Tries default device -> "OpenAL Soft" -> null-device. Returns success. */
-    public synchronized boolean init() {
-        if (ok) return true;
-        try {
-            device = alcOpenDevice((ByteBuffer) null);
-            if (device == 0L) device = alcOpenDevice(ascii("OpenAL Soft"));
-            if (device == 0L) device = alcOpenDevice(ascii("null"));   // OpenAL Soft null output
-            if (device == 0L) return fail("no OpenAL device");
-            ALCCapabilities dcaps = ALC.createCapabilities(device);
-            context = alcCreateContext(device, (IntBuffer) null);
-            if (context == 0L || !alcMakeContextCurrent(context)) return fail("context");
-            AL.createCapabilities(dcaps);
-            alDistanceModel(AL10.AL_NONE);     // the bus already computes gain
-            IntBuffer srcBuf = org.lwjgl.system.MemoryUtil.memAllocInt(MAX_SOURCES);
-            try {
-                alGenSources(srcBuf);
-                srcBuf.get(0, sources);
-            } finally {
-                org.lwjgl.system.MemoryUtil.memFree(srcBuf);
+   public synchronized boolean init() {
+      if (this.ok) {
+         return true;
+      } else {
+         try {
+            this.device = ALC10.alcOpenDevice((ByteBuffer)null);
+            if (this.device == 0L) {
+               this.device = ALC10.alcOpenDevice(ascii("OpenAL Soft"));
             }
-            // listener defaults: position is pushed per-frame by the game
-            alListener3f(AL_POSITION, 0f, 0f, 0f);
-            alListenerf(AL_GAIN, 1f);
-            deviceName = queryDeviceName();
-            ok = true;
-            System.out.println("[audio] OpenAL ready: " + deviceName
-                    + " (sources=" + MAX_SOURCES + ", renderer=" + alGetString(AL_RENDERER) + ")");
-            return true;
-        } catch (Throwable t) {
-            return fail(String.valueOf(t));
-        }
-    }
 
-    private boolean fail(String why) {
-        System.out.println("[audio] OpenAL unavailable (" + why + ") - audio stays silent this session");
-        shutdown();
-        return false;
-    }
-
-    private static ByteBuffer ascii(String s) {
-        ByteBuffer b = ByteBuffer.allocateDirect(s.length() + 1);
-        for (int i = 0; i < s.length(); i++) b.put((byte) s.charAt(i));
-        b.put((byte) 0);
-        b.flip();
-        return b;
-    }
-
-    private String queryDeviceName() {
-        try {
-            String r = alcGetString(device, org.lwjgl.openal.ALC11.ALC_ALL_DEVICES_SPECIFIER);
-            if (r == null || r.isEmpty()) r = alcGetString(device, ALC_DEVICE_SPECIFIER);
-            return r == null || r.isEmpty() ? "default device" : r;
-        } catch (Throwable t) {
-            return "default device";
-        }
-    }
-
-    public boolean ok() { return ok; }
-
-    /** Lazily synthesizes + uploads one clip; 0 when AL is down. */
-    private synchronized int bufferFor(String sample) {
-        Integer got = buffers.get(sample);
-        if (got != null) return got;
-        if (!ok) return 0;
-        try {
-            short[] pcm = Synth.render(sample);
-            int buf = alGenBuffers();
-            ShortBuffer data = org.lwjgl.system.MemoryUtil.memAllocShort(pcm.length);
-            try {
-                data.put(pcm).flip();
-                alBufferData(buf, AL10.AL_FORMAT_MONO16, data, Synth.RATE);
-            } finally {
-                org.lwjgl.system.MemoryUtil.memFree(data);
+            if (this.device == 0L) {
+               this.device = ALC10.alcOpenDevice(ascii("null"));
             }
-            buffers.put(sample, buf);
-            buffersCreated++;
-            return buf;
-        } catch (Throwable t) {
-            System.out.println("[audio] buffer '" + sample + "' failed: " + t);
+
+            if (this.device == 0L) {
+               return this.fail("no OpenAL device");
+            } else {
+               ALCCapabilities var1 = ALC.createCapabilities(this.device);
+               this.context = ALC10.alcCreateContext(this.device, (IntBuffer)null);
+               if (this.context != 0L && ALC10.alcMakeContextCurrent(this.context)) {
+                  AL.createCapabilities(var1);
+                  AL10.alDistanceModel(0);
+                  IntBuffer var2 = MemoryUtil.memAllocInt(28);
+
+                  try {
+                     AL10.alGenSources(var2);
+                     var2.get(0, this.sources);
+                  } finally {
+                     MemoryUtil.memFree(var2);
+                  }
+
+                  AL10.alListener3f(4100, 0.0F, 0.0F, 0.0F);
+                  AL10.alListenerf(4106, 1.0F);
+                  this.deviceName = this.queryDeviceName();
+                  this.ok = true;
+                  System.out.println("[audio] OpenAL ready: " + this.deviceName + " (sources=28, renderer=" + AL10.alGetString(45059) + ")");
+                  return true;
+               } else {
+                  return this.fail("context");
+               }
+            }
+         } catch (Throwable var7) {
+            return this.fail(String.valueOf(var7));
+         }
+      }
+   }
+
+   private boolean fail(String var1) {
+      System.out.println("[audio] OpenAL unavailable (" + var1 + ") - audio stays silent this session");
+      this.shutdown();
+      return false;
+   }
+
+   private static ByteBuffer ascii(String var0) {
+      ByteBuffer var1 = ByteBuffer.allocateDirect(var0.length() + 1);
+
+      for (int var2 = 0; var2 < var0.length(); var2++) {
+         var1.put((byte)var0.charAt(var2));
+      }
+
+      var1.put((byte)0);
+      var1.flip();
+      return var1;
+   }
+
+   private String queryDeviceName() {
+      try {
+         String var1 = ALC10.alcGetString(this.device, 4115);
+         if (var1 == null || var1.isEmpty()) {
+            var1 = ALC10.alcGetString(this.device, 4101);
+         }
+
+         return var1 != null && !var1.isEmpty() ? var1 : "default device";
+      } catch (Throwable var2) {
+         return "default device";
+      }
+   }
+
+   public boolean ok() {
+      return this.ok;
+   }
+
+   private synchronized int bufferFor(String var1) {
+      Integer var2 = this.buffers.get(var1);
+      if (var2 != null) {
+         return var2;
+      } else if (!this.ok) {
+         return 0;
+      } else {
+         try {
+            short[] var3 = Synth.render(var1);
+            int var4 = AL10.alGenBuffers();
+            ShortBuffer var5 = MemoryUtil.memAllocShort(var3.length);
+
+            try {
+               var5.put(var3).flip();
+               AL10.alBufferData(var4, 4353, var5, 22050);
+            } finally {
+               MemoryUtil.memFree(var5);
+            }
+
+            this.buffers.put(var1, var4);
+            this.buffersCreated++;
+            return var4;
+         } catch (Throwable var10) {
+            System.out.println("[audio] buffer '" + var1 + "' failed: " + var10);
             return 0;
-        }
-    }
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ AudioBus.Backend
+   @Override
+   public void play(
+      String var1,
+      double var2,
+      double var4,
+      double var6,
+      float var8,
+      float var9,
+      float var10,
+      int var11,
+      Double var12,
+      Double var13,
+      Double var14,
+      boolean var15
+   ) {
+      if (this.ok) {
+         int var16 = this.bufferFor(var1);
+         if (var16 != 0) {
+            try {
+               double var17 = var2;
+               double var19 = var4;
+               double var21 = var6;
+               if (var12 != null && var13 != null && var14 != null) {
+                  var17 = var12;
+                  var19 = var13;
+                  var21 = var14;
+               }
 
-    @Override
-    public void play(String sample, double x, double y, double z,
-                     float pitch, float gain,
-                     float occlusionSum, int reverbSlot,
-                     Double centroidX, Double centroidY, Double centroidZ,
-                     boolean underwater) {
-        if (!ok) return;
-        int buf = bufferFor(sample);
-        if (buf == 0) return;
-        try {
-            // source position: the diffraction centroid when the direct ray is
-            // blocked (the sound leaks from the doorway, not the wall)
-            double px = x, py = y, pz = z;
-            if (centroidX != null && centroidY != null && centroidZ != null) {
-                px = centroidX; py = centroidY; pz = centroidZ;
+               int var23 = this.sources[this.cursor];
+               this.cursor = (this.cursor + 1) % 28;
+               AL10.alSourceStop(var23);
+               AL10.alSourcei(var23, 4105, var16);
+               double var24 = var17 - this.lx;
+               double var26 = var19 - this.ly;
+               double var28 = var21 - this.lz;
+               double var30 = Math.sqrt(var24 * var24 + var26 * var26 + var28 * var28);
+               double var32 = 1.0 / (1.0 + var30 * 0.16);
+               double var34 = Math.exp((double)(-Math.max(0.0F, var10)) * 0.45);
+               AL10.alSourcei(var23, 514, 0);
+               AL10.alSource3f(var23, 4100, (float)var17, (float)var19, (float)var21);
+               AL10.alSourcef(var23, 4099, Math.max(0.05F, Math.min(4.0F, var8)));
+               AL10.alSourcef(var23, 4106, (float)Math.min(1.0, (double)var9 * var32 * var34));
+               AL10.alSourcePlay(var23);
+               this.playsDispatched++;
+            } catch (Throwable var36) {
             }
-            // round-robin source; stop any in-flight playback on it
-            int src = sources[cursor];
-            cursor = (cursor + 1) % MAX_SOURCES;
-            alSourceStop(src);
-            alSourcei(src, AL_BUFFER, buf);
-            // manual distance attenuation (AL_NONE model) + occlusion muffle -
-            // the bus's gain already carries pitch-randomization, gainMult and
-            // the underwater stand-in
-            double dx = px - lx, dy = py - ly, dz = pz - lz;
-            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            double att = 1.0 / (1.0 + dist * 0.16);
-            double occ = Math.exp(-Math.max(0f, occlusionSum) * 0.45);
-            alSourcei(src, AL_SOURCE_RELATIVE, AL10.AL_FALSE);
-            alSource3f(src, AL_POSITION, (float) px, (float) py, (float) pz);
-            alSourcef(src, AL_PITCH, Math.max(0.05f, Math.min(4f, pitch)));
-            alSourcef(src, AL_GAIN, (float) Math.min(1.0, gain * att * occ));
-            alSourcePlay(src);
-            playsDispatched++;
-        } catch (Throwable t) {
-            // one bad event must never take the game down
-        }
-    }
+         }
+      }
+   }
 
-    /** Per-frame listener push (position). */
-    public synchronized void updateListener(double x, double y, double z) {
-        if (!ok) return;
-        lx = x; ly = y; lz = z;
-        try {
-            alListener3f(AL_POSITION, (float) x, (float) y, (float) z);
-        } catch (Throwable ignored) { }
-    }
+   @Override
+   public synchronized void updateListener(double var1, double var3, double var5) {
+      if (this.ok) {
+         this.lx = var1;
+         this.ly = var3;
+         this.lz = var5;
 
-    /** G1.5 MASTER VOLUME: the settings slider lands here (alListenerf). */
-    public synchronized void setMaster(float v) {
-        if (!ok) return;
-        try {
-            alListenerf(AL_GAIN, Math.max(0f, Math.min(1f, v)));
-        } catch (Throwable ignored) { }
-    }
+         try {
+            AL10.alListener3f(4100, (float)var1, (float)var3, (float)var5);
+         } catch (Throwable var8) {
+         }
+      }
+   }
 
-    public synchronized void shutdown() {
-        try {
-            if (sources.length > 0 && ok) {
-                for (int s : sources) alSourceStop(s);
-                IntBuffer sb = org.lwjgl.system.MemoryUtil.memAllocInt(sources.length);
-                try { sb.put(0, sources); alDeleteSources(sb); }
-                finally { org.lwjgl.system.MemoryUtil.memFree(sb); }
-            }
-            if (!buffers.isEmpty()) {
-                for (int b : buffers.values()) alDeleteBuffers(b);
-            }
-            buffers.clear();
-            if (context != 0L) {
-                alcMakeContextCurrent(0L);
-                alcDestroyContext(context);
-                context = 0L;
-            }
-            if (device != 0L) {
-                alcCloseDevice(device);
-                device = 0L;
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            ok = false;
-        }
-    }
+   @Override
+   public synchronized void setMaster(float var1) {
+      if (this.ok) {
+         try {
+            AL10.alListenerf(4106, Math.max(0.0F, Math.min(1.0F, var1)));
+         } catch (Throwable var3) {
+         }
+      }
+   }
 
-    /** Number of currently playing sources (diagnostics/tests). */
-    public int playingCount() {
-        if (!ok) return 0;
-        int n = 0;
-        for (int s : sources) {
-            if (alGetSourcei(s, AL_SOURCE_STATE) == AL10.AL_PLAYING) n++;
-        }
-        return n;
-    }
+   public synchronized void shutdown() {
+      try {
+         if (this.sources.length > 0 && this.ok) {
+            for (int var4 : this.sources) {
+               AL10.alSourceStop(var4);
+            }
+
+            IntBuffer var16 = MemoryUtil.memAllocInt(this.sources.length);
+
+            try {
+               var16.put(0, this.sources);
+               AL10.alDeleteSources(var16);
+            } finally {
+               MemoryUtil.memFree(var16);
+            }
+         }
+
+         if (!this.buffers.isEmpty()) {
+            for (int var18 : this.buffers.values()) {
+               AL10.alDeleteBuffers(var18);
+            }
+         }
+
+         this.buffers.clear();
+         if (this.context != 0L) {
+            ALC10.alcMakeContextCurrent(0L);
+            ALC10.alcDestroyContext(this.context);
+            this.context = 0L;
+         }
+
+         if (this.device != 0L) {
+            ALC10.alcCloseDevice(this.device);
+            this.device = 0L;
+         }
+      } catch (Throwable var14) {
+      } finally {
+         this.ok = false;
+      }
+   }
+
+   public int playingCount() {
+      if (!this.ok) {
+         return 0;
+      } else {
+         int var1 = 0;
+
+         for (int var5 : this.sources) {
+            if (AL10.alGetSourcei(var5, 4112) == 4114) {
+               var1++;
+            }
+         }
+
+         return var1;
+      }
+   }
 }

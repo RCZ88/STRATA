@@ -1,769 +1,1142 @@
 package bf.entity;
 
-import bf.game.GameState;
 import bf.game.Blocks;
+import bf.game.GameState;
+import bf.game.ItemRegistry;
+import bf.game.LightLaw;
 import bf.util.Rng;
 import bf.world.World;
-
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 
-/**
- * Spawns and despawns mobs around the player: husks prowl at night, cinders
- * crawl out of lava country and deep caves, stalkers haunt the dark, peaceful
- * grazers roam grassland by day, and the HUSK KING rises when the quests
- * summon him. Bounded populations.
- *
- * Phase 2B: all randomness comes from one seeded Rng (deterministic spawns -
- * Audit Risk #7), and player-damage events feed the Phase 2A sensory post-FX
- * (directional vignette + recoil, cinder burns blind).
- */
 public final class MobManager {
-    public final List<Mob> mobs = new ArrayList<>();
-    private final Rng rng;
-    private int spawnCd = 40;
+   public final List<Mob> mobs = new ArrayList<>();
+   private final Rng rng;
+   private int spawnCd = 40;
+   public BiPredicate<Integer, Integer> hostileSpawnGate;
+   public Consumer<Valkor> valkorDeathHook;
+   public Consumer<IronColossus> colossusDeathHook;
+   public Consumer<Mob> bossDeathHook;
+   private static final Map<String, BossDef> BOSS_DEFS = loadBossDefs();
+   private final ArrayList<PendingSpawn> pendingSpawns = new ArrayList<>();
 
-    /** Stage C2: GLOOM RECESSION consumer - when true at a spawn spot, dark-zone
-     *  hostile spawns (gloom lurkers) are suppressed there (reclaimed sectors
-     *  raise their clarity; the gloom never respawns inside them). Main wires
-     *  this to RegionSectorState.reclaimed through the player's world. */
-    public java.util.function.BiPredicate<Integer, Integer> hostileSpawnGate;
+   public MobManager() {
+      this(343789L);
+   }
 
-    public MobManager() { this(0x53EEDL); }        // headless tests: fixed stream
-    public MobManager(long seed) { rng = new Rng(seed); }
+   public MobManager(long var1) {
+      this.rng = new Rng(var1);
+   }
 
-    /** The live boss of any kind (Husk King, Valkor - for the HUD bar). */
-    public Mob boss() {
-        for (Mob m : mobs) if (m.boss) return m;
-        return null;
-    }
+   public Mob boss() {
+      for (Mob var2 : this.mobs) {
+         if (var2.boss) {
+            return var2;
+         }
+      }
 
-    /** Phase 5: the live Valkor, or null. */
-    public Valkor valkor() {
-        for (Mob m : mobs) if (m instanceof Valkor v) return v;
-        return null;
-    }
+      return null;
+   }
 
-    /** Phase 5: kills + loot drops are hooked by Main (victory banner, drops). */
-    public java.util.function.Consumer<Valkor> valkorDeathHook;
-    /** Phase 8: colossus kills are hooked by Main (blast-hall victory). */
-    public java.util.function.Consumer<IronColossus> colossusDeathHook;
-    /** PART 1: generic apex-boss death hook (loot + victory banner by kind). */
-    public java.util.function.Consumer<Mob> bossDeathHook;
+   public Valkor valkor() {
+      for (Mob var2 : this.mobs) {
+         if (var2 instanceof Valkor) {
+            return (Valkor)var2;
+         }
+      }
 
-    // ------------------------------------------------------------------ PHASE 3.2: the custom mob/boss spawn registry
+      return null;
+   }
 
-    /** Mob ids the spawn system accepts (autocomplete + eggs + /spawn mob). */
-    public static List<String> mobIds() {
-        List<String> out = new ArrayList<>();
-        for (Mob.Kind k : Mob.Kind.values())
-            out.add(k.name().toLowerCase());
-        out.add("husk_king");
-        return out;
-    }
+   public static List<String> mobIds() {
+      ArrayList var0 = new ArrayList();
 
-    /** Boss ids + their DESIGN BRIDGE ALIASES (valkor_boss/valkor ->
-     * valkor_iron_colossus, ophir -> ophir_abyssal_leviathan, solis_zero ->
-     * solis_zero_broken_relay). */
-    public static List<String> bossIds() {
-        return List.of("husk_king", "valkor", "iron_colossus", "kiln_warden",
-                "valkor_iron_colossus", "valkor_boss", "ophir", "ophir_abyssal_leviathan",
-                "solis_zero", "solis_zero_broken_relay", "bramble_sentinel");
-    }
+      for (Mob.Kind var4 : Mob.Kind.values()) {
+         var0.add(var4.name().toLowerCase());
+      }
 
-    /** Resolves a mob id (kind name or alias) to its Kind; null when unknown. */
-    public static Mob.Kind resolveMobId(String id) {
-        String k = id == null ? "" : id.trim().toLowerCase();
-        for (Mob.Kind kind : Mob.Kind.values())
-            if (kind.name().toLowerCase().equals(k)) return kind;
-        if (k.equals("husk_king") || k.equals("king")) return Mob.Kind.HUSK_KING;
-        if (k.equals("colossus")) return Mob.Kind.IRON_COLOSSUS;
-        return null;
-    }
+      var0.add("husk_king");
+      return var0;
+   }
 
-    /** True when the id names a boss (registry + aliases). */
-    public static boolean isBossId(String id) { return resolveBossId(id) != null; }
+   public static List<String> bossIds() {
+      return List.of(
+         "husk_king",
+         "valkor",
+         "iron_colossus",
+         "kiln_warden",
+         "valkor_iron_colossus",
+         "valkor_boss",
+         "ophir",
+         "ophir_abyssal_leviathan",
+         "solis_zero",
+         "solis_zero_broken_relay",
+         "bramble_sentinel"
+      );
+   }
 
-    /** Resolves a boss id/alias to its Kind (null when unknown). Aliases:
-     *  valkor_boss/valkor2 -> valkor_iron_colossus, ophir -> ophir_abyssal_leviathan,
-     *  solis_zero -> solis_zero_broken_relay, colossus -> iron_colossus, king -> husk_king. */
-    public static Mob.Kind resolveBossId(String id) {
-        String k = id == null ? "" : id.trim().toLowerCase();
-        switch (k) {
-            case "husk_king", "king", "huskking" -> { return Mob.Kind.HUSK_KING; }
-            case "valkor", "cold_forge" -> { return Mob.Kind.VALKOR; }
-            case "iron_colossus", "colossus" -> { return Mob.Kind.IRON_COLOSSUS; }
-            case "kiln_warden" -> { return Mob.Kind.KILN_WARDEN; }
-            // PART 1 (Design Bridge batch): the Act II-IV registrations + aliases
-            case "valkor_iron_colossus", "valkor_boss", "valkor2" -> { return Mob.Kind.VALKOR_IRON_COLOSSUS; }
-            case "ophir", "ophir_abyssal_leviathan" -> { return Mob.Kind.OPHIR_LEVIATHAN; }
-            case "solis_zero", "solis_zero_broken_relay" -> { return Mob.Kind.SOLIS_ZERO; }
-            // G5.2b: the S1 anchor boss of the hydro_substation arena
-            case "bramble_sentinel", "spillway_warden" -> { return Mob.Kind.BRAMBLE_SENTINEL; }
-            default -> { return null; }
-        }
-    }
+   public static Mob.Kind resolveMobId(String var0) {
+      String var1 = var0 == null ? "" : var0.trim().toLowerCase();
 
-    /** The boxmodel key a boss Kind renders through (bind at boot + diagnostics). */
-    public static String bossModelKey(Mob.Kind kind) {
-        return switch (kind) {
-            case VALKOR -> "valkor";
-            case IRON_COLOSSUS -> "iron_colossus";
-            case KILN_WARDEN -> "kiln_warden";
-            case VALKOR_IRON_COLOSSUS -> "valkor_iron_colossus";
-            case OPHIR_LEVIATHAN -> "ophir_abyssal_leviathan";
-            case SOLIS_ZERO -> "solis_zero_broken_relay";
-            case BRAMBLE_SENTINEL -> "moss_stalker";
+      for (Mob.Kind var5 : Mob.Kind.values()) {
+         if (var5.name().toLowerCase().equals(var1)) {
+            return var5;
+         }
+      }
+
+      if (var1.equals("husk_king") || var1.equals("king")) {
+         return Mob.Kind.HUSK_KING;
+      } else {
+         return var1.equals("colossus") ? Mob.Kind.IRON_COLOSSUS : null;
+      }
+   }
+
+   public static boolean isBossId(String var0) {
+      return resolveBossId(var0) != null;
+   }
+
+   public static Mob.Kind resolveBossId(String var0) {
+      String var1 = var0 == null ? "" : var0.trim().toLowerCase();
+      switch (var1) {
+         case "husk_king":
+         case "king":
+         case "huskking":
+            return Mob.Kind.HUSK_KING;
+         case "valkor":
+         case "cold_forge":
+            return Mob.Kind.VALKOR;
+         case "iron_colossus":
+         case "colossus":
+            return Mob.Kind.IRON_COLOSSUS;
+         case "kiln_warden":
+            return Mob.Kind.KILN_WARDEN;
+         case "valkor_iron_colossus":
+         case "valkor_boss":
+         case "valkor2":
+            return Mob.Kind.VALKOR_IRON_COLOSSUS;
+         case "ophir":
+         case "ophir_abyssal_leviathan":
+            return Mob.Kind.OPHIR_LEVIATHAN;
+         case "solis_zero":
+         case "solis_zero_broken_relay":
+            return Mob.Kind.SOLIS_ZERO;
+         case "bramble_sentinel":
+         case "spillway_warden":
+            return Mob.Kind.BRAMBLE_SENTINEL;
+         default:
+            return null;
+      }
+   }
+
+   public static String bossModelKey(Mob.Kind var0) {
+      return switch (var0) {
+         case VALKOR -> "valkor";
+         case IRON_COLOSSUS -> "iron_colossus";
+         case KILN_WARDEN -> "kiln_warden";
+         case VALKOR_IRON_COLOSSUS -> "valkor_iron_colossus";
+         case OPHIR_LEVIATHAN -> "ophir_abyssal_leviathan";
+         case SOLIS_ZERO -> "solis_zero_broken_relay";
+         case BRAMBLE_SENTINEL -> "moss_stalker";
+         default -> null;
+      };
+   }
+
+   public Mob spawnMobById(String var1, World var2, double var3, double var5, double var7) {
+      Mob.Kind var9 = resolveMobId(var1);
+      if (var9 == null) {
+         System.out.println("[spawn] UNKNOWN MOB ID '" + var1 + "' (known: " + mobIds() + ")");
+         return null;
+      } else {
+         Mob var10 = new Mob(var9, var3, var5, var7, this.rng);
+         this.mobs.add(var10);
+         System.out.println("[spawn] mob " + var9.name() + " at " + (int)var3 + "," + (int)var5 + "," + (int)var7);
+         return var10;
+      }
+   }
+
+   public Mob spawnBossById(String var1, World var2, double var3, double var5, double var7) {
+      Mob.Kind var9 = resolveBossId(var1);
+      if (var9 == null) {
+         System.out.println("[spawn] UNKNOWN BOSS ID '" + var1 + "' (known: " + bossIds() + ")");
+         return null;
+      } else {
+         Object var10 = switch (var9) {
+            case VALKOR -> new Valkor(var3, var5, var7);
+            case IRON_COLOSSUS -> new IronColossus(var3, var5, var7, this.rng);
+            case KILN_WARDEN -> new KilnWarden(var3, var5, var7, this.rng);
+            case VALKOR_IRON_COLOSSUS -> new ValkorIronColossus(var3, var5, var7, this.rng);
+            case OPHIR_LEVIATHAN -> new OphirAbyssalLeviathan(var3, var5, var7, this.rng);
+            case SOLIS_ZERO -> new SolisZeroBrokenRelay(var3, var5, var7, this.rng);
+            case BRAMBLE_SENTINEL -> new BrambleSentinel(var3, var5, var7, this.rng);
+            case HUSK_KING -> new Mob(Mob.Kind.HUSK_KING, var3, var5, var7, this.rng);
             default -> null;
-        };
-    }
-
-    /**
-     * PHASE 3.2 / PART 1: spawns a CUSTOM mob by id (kind name or alias) with
-     * structured diagnostics - every spawn attempt logs its outcome so a
-     * silent fallback is never silent again.
-     */
-    public Mob spawnMobById(String id, World w, double x, double y, double z) {
-        Mob.Kind kind = resolveMobId(id);
-        if (kind == null) {
-            System.out.println("[spawn] UNKNOWN MOB ID '" + id + "' (known: " + mobIds() + ")");
+         };
+         if (var10 == null) {
+            System.out.println("[spawn] boss kind " + var9 + " is not a boss");
             return null;
-        }
-        Mob m = new Mob(kind, x, y, z, rng);
-        mobs.add(m);
-        System.out.println("[spawn] mob " + kind.name() + " at " + (int) x + "," + (int) y + "," + (int) z);
-        return m;
-    }
+         } else {
+            BossDef var11 = bossDef(var1);
+            if (var11 != null) {
+               if (var11.health > 0) {
+                  ((Mob)var10).maxHealth = (float)var11.health;
+                  ((Mob)var10).health = (float)var11.health;
+               }
 
-    /**
-     * PHASE 3.2 / PART 1: spawns a BOSS by id or alias. The boxmodel rigs bind
-     * at boot; a spawn attempt for an UNBOUND rig logs the fallback instead of
-     * silently rendering nothing.
-     */
-    public Mob spawnBossById(String id, World w, double x, double y, double z) {
-        Mob.Kind kind = resolveBossId(id);
-        if (kind == null) {
-            System.out.println("[spawn] UNKNOWN BOSS ID '" + id + "' (known: " + bossIds() + ")");
+               if (var11.damage > 0) {
+                  ((Mob)var10).damage = var11.damage;
+               }
+
+               if (var11.poise > 0) {
+                  ((Mob)var10).maxPoise = (float)var11.poise;
+               }
+
+               if (var11.kbResist >= 0.0F) {
+                  ((Mob)var10).knockbackResist = Math.min(0.99F, var11.kbResist);
+               }
+
+               ((Mob)var10).health = Math.min(((Mob)var10).health, ((Mob)var10).maxHealth);
+            }
+
+            this.mobs.add((Mob)var10);
+            String var12 = bossModelKey(var9);
+            System.out
+               .println(
+                  "[spawn] boss "
+                     + var9.name()
+                     + " at "
+                     + (int)var3
+                     + ","
+                     + (int)var5
+                     + ","
+                     + (int)var7
+                     + (var11 != null ? " (data=bosses.json hp=" + (int)((Mob)var10).maxHealth + ")" : "")
+                     + (var12 != null ? " (rig " + var12 + " bound=" + BoxmodelMob.bindOk(var12) + ")" : "")
+               );
+            return (Mob)var10;
+         }
+      }
+   }
+
+   private static Map<String, BossDef> loadBossDefs() {
+      HashMap var0 = new HashMap();
+
+      try {
+         HashMap var12;
+         try (InputStream var1 = MobManager.class.getResourceAsStream("/worldgen/bosses.json")) {
+            if (var1 != null) {
+               JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+
+               for (JsonElement var4 : var2.getAsJsonArray("bosses")) {
+                  JsonObject var5 = var4.getAsJsonObject();
+                  ArrayList var6 = new ArrayList();
+                  if (var5.has("aliases")) {
+                     for (JsonElement var8 : var5.getAsJsonArray("aliases")) {
+                        var6.add(var8.getAsString());
+                     }
+                  }
+
+                  var0.put(
+                     var5.get("id").getAsString(),
+                     new BossDef(
+                        var5.get("id").getAsString(),
+                        var5.has("kind") ? var5.get("kind").getAsString() : "",
+                        var6,
+                        var5.has("health") ? var5.get("health").getAsInt() : 0,
+                        var5.has("damage") ? var5.get("damage").getAsInt() : 0,
+                        var5.has("poise") ? var5.get("poise").getAsInt() : 0,
+                        var5.has("knockbackResist") ? var5.get("knockbackResist").getAsFloat() : -1.0F
+                     )
+                  );
+               }
+
+               System.out.println("[spawn] boss catalog loaded: " + var0.size() + " defs (worldgen/bosses.json)");
+               return var0;
+            }
+
+            var12 = var0;
+         }
+
+         return var12;
+      } catch (Exception var11) {
+         System.err.println("[spawn] boss catalog unavailable (code defaults stand): " + var11);
+         return var0;
+      }
+   }
+
+   public static BossDef bossDef(String var0) {
+      if (var0 == null) {
+         return null;
+      } else {
+         String var1 = var0.toLowerCase();
+         BossDef var2 = BOSS_DEFS.get(var1);
+         if (var2 != null) {
+            return var2;
+         } else {
+            for (BossDef var4 : BOSS_DEFS.values()) {
+               if (var4.aliases.contains(var1) || var4.kind.equals(var1)) {
+                  return var4;
+               }
+            }
+
             return null;
-        }
-        Mob m = switch (kind) {
-            case HUSK_KING -> new Mob(Mob.Kind.HUSK_KING, x, y, z, rng);
-            case VALKOR -> new Valkor(x, y, z);
-            case IRON_COLOSSUS -> new IronColossus(x, y, z, rng);
-            case KILN_WARDEN -> new KilnWarden(x, y, z, rng);
-            case VALKOR_IRON_COLOSSUS -> new ValkorIronColossus(x, y, z, rng);
-            case OPHIR_LEVIATHAN -> new OphirAbyssalLeviathan(x, y, z, rng);
-            case SOLIS_ZERO -> new SolisZeroBrokenRelay(x, y, z, rng);
-            // G5.2b: the S1 anchor boss (hydro_substation arena)
-            case BRAMBLE_SENTINEL -> new BrambleSentinel(x, y, z, rng);
-            default -> null;
-        };
-        if (m == null) {
-            System.out.println("[spawn] boss kind " + kind + " is not a boss");
-            return null;
-        }
-        mobs.add(m);
-        String modelKey = bossModelKey(kind);
-        System.out.println("[spawn] boss " + kind.name() + " at " + (int) x + "," + (int) y + "," + (int) z
-                + (modelKey != null ? " (rig " + modelKey + " bound=" + BoxmodelMob.bindOk(modelKey) + ")" : ""));
-        return m;
-    }
+         }
+      }
+   }
 
-    /** PHASE 10: pending lurker spawns - the canon 1.5 s telegraph (floor
-     *  ripple + low hiss) between the Gloom choosing a spot and delivering. */
-    private record PendingSpawn(String kind, double x, double y, double z, int ticksLeft) { }
-    private final ArrayList<PendingSpawn> pendingSpawns = new ArrayList<>();
+   public static int bossCatalogSize() {
+      return BOSS_DEFS.size();
+   }
 
-    public void update(World w, Player player, boolean night) {
-        update(w, player, night, null);
-    }
+   public void update(World var1, Player var2, boolean var3) {
+      this.update(var1, var2, var3, null);
+   }
 
-    public void update(World w, Player player, boolean night, GameState state) {
-        // G2.4 CREATIVE IMMUNITY: every hostile AI path (base wander-chase, all
-        // subclass state machines, tryAttack, boss AOEs) keys off this flag -
-        // a Creative player is never locked onto, never chased, never hit.
-        boolean vulnerable = !player.isCreative();
-        for (Iterator<Mob> it = mobs.iterator(); it.hasNext(); ) {
-            Mob m = it.next();
-            m.playerVulnerable = vulnerable;
-            m.seePlayer(player.x, player.y, player.z);   // G5.2a: clamped head look-at feed
-            m.mobTick(w, player.x, player.y, player.z, !night);
-            // Stage D1 LIGHT LAW: the second threshold - powered light >= 12
-            // (or an active tether-stake aura) strips Gloom-shroud armor and
-            // applies periodic burn damage to Gloom-tagged entities.
-            bf.game.LightLaw.applyGloomBurn(w, m);
-            // Phase 5: Valkor's charge slam runs BEFORE his contact jab - the
-            // big AOE hit claims the damage window, the jab follows
-            if (m instanceof Valkor v && v.slammedThisTick) {
-                double sdx = player.x - v.x, sdz = player.z - v.z, sdy = player.y - v.y;
-                if (player.onGround && sdx * sdx + sdz * sdz < 25.0 && Math.abs(sdy) < 4.0
-                        && playerHit(player, v, v.slamDamage(), "Slammed by Valkor, the Cold Forge", state)) {
-                    double len = Math.max(0.01, Math.sqrt(sdx * sdx + sdz * sdz));
-                    player.vx += sdx / len * 0.75;
-                    player.vz += sdz / len * 0.75;
-                    player.vy = Math.max(player.vy, 0.42);
-                    if (state != null) {
-                        state.fx.onDamaged(v.x, v.z, player.x, player.z);
-                        state.fx.applyStun(0.5f);
-                    }
-                }
-            }
-            // Stage A: KilnWarden's overhead slam AOE (same claim order as Valkor)
-            if (m instanceof KilnWarden kw && kw.slammedThisTick) {
-                double sdx = player.x - kw.x, sdz = player.z - kw.z, sdy = player.y - kw.y;
-                if (player.onGround && sdx * sdx + sdz * sdz < 9.0 && Math.abs(sdy) < 3.0
-                        && playerHit(player, kw, kw.slamDamage(), "Crushed by the Kiln Warden's slam", state)) {
-                    double len = Math.max(0.01, Math.sqrt(sdx * sdx + sdz * sdz));
-                    player.vx += sdx / len * 0.6;
-                    player.vz += sdz / len * 0.6;
-                    player.vy = Math.max(player.vy, 0.34);
-                    if (state != null) {
-                        state.fx.onDamaged(kw.x, kw.z, player.x, player.z);
-                        state.fx.applyStun(0.45f);
-                    }
-                }
-            }
-            // PART 1: ValkorIronColossus - the hook sweep (melee cone) and the
-            // molten ladle pour (ranged scalding AOE at the player position)
-            if (m instanceof ValkorIronColossus vic && vic.attackLanded) {
-                vic.attackLanded = false;
-                if (vic.attackState == 1) {
-                    double sdx = player.x - vic.x, sdz = player.z - vic.z;
-                    if (sdx * sdx + sdz * sdz < 4.5 * 4.5
-                            && playerHit(player, vic, vic.sweepDamage(), "Hook-swept by Valkor, the Iron Colossus", state)
-                            && state != null) {
-                        double len = Math.max(0.01, Math.sqrt(sdx * sdx + sdz * sdz));
-                        player.vx += sdx / len * 0.55;
-                        player.vz += sdz / len * 0.55;
-                        state.fx.applyStun(0.4f);
-                    }
-                } else {
-                    if (playerHit(player, vic, vic.pourDamage(), "Scalded by the Iron Colossus' molten pour", state)
-                            && state != null) {
-                        state.fx.applyBlind(0.3f);
-                    }
-                }
-            }
-            // PART 1: OphirAbyssalLeviathan - the jaw snap (bite cone) and the
-            // charged capacitor-surge dash
-            if (m instanceof OphirAbyssalLeviathan oph && oph.attackLanded) {
-                oph.attackLanded = false;
-                double sdx = player.x - oph.x, sdz = player.z - oph.z;
-                if (sdx * sdx + sdz * sdz < (oph.attackState == 1 ? 3.5 : 2.5) * (oph.attackState == 1 ? 3.5 : 2.5)
-                        && playerHit(player, oph, oph.attackState == 1 ? oph.snapDamage() : oph.surgeDamage(),
-                        oph.attackState == 1 ? "Bitten clean through by Ophir, the Abyssal Leviathan"
-                                : "Surged through by the Abyssal Leviathan", state)
-                        && state != null) {
-                    double len = Math.max(0.01, Math.sqrt(sdx * sdx + sdz * sdz));
-                    player.vx += sdx / len * 0.5;
-                    player.vz += sdz / len * 0.5;
-                    state.fx.applyStun(0.35f);
-                }
-            }
-            // PART 1: SolisZeroBrokenRelay - the split sun beam and the
-            // point-blank overload arc
-            if (m instanceof SolisZeroBrokenRelay szr && szr.attackLanded) {
-                szr.attackLanded = false;
-                double sdx = player.x - szr.x, sdz = player.z - szr.z;
-                double reach = szr.attackState == 1 ? 18.0 : 3.0;
-                if (sdx * sdx + sdz * sdz < reach * reach
-                        && playerHit(player, szr, szr.attackState == 1 ? szr.splitDamage() : szr.overloadDamage(),
-                        szr.attackState == 1 ? "Split by Solis Zero's broken sun" : "Overloaded by the Broken Relay", state)
-                        && state != null) {
-                    state.fx.applyBlind(0.45f);
-                    state.fx.applyStun(0.3f);
-                }
-            }
-            int dmg = m.tryAttack(player.x, player.y, player.z);
-            if (dmg > 0 && playerHit(player, m, dmg,
-                        m.kind == Mob.Kind.HUSK_KING ? "Crushed by the Husk King"
-                        : m.kind == Mob.Kind.VALKOR ? "Gored by Valkor, the Cold Forge"
-                        : m.kind == Mob.Kind.CINDER ? "Burned by a Cinder"
-                        : m.kind == Mob.Kind.STALKER ? "Cut down by a Stalker"
-                        : m.kind == Mob.Kind.GLOOM_STALKER ? "Slain by a Gloom Stalker"
-                        : m.kind == Mob.Kind.IRON_COLOSSUS ? "Flattened by the Iron Colossus"
-                        : m.kind == Mob.Kind.VALKOR_IRON_COLOSSUS ? "Crushed by Valkor, the Iron Colossus"
-                        : m.kind == Mob.Kind.OPHIR_LEVIATHAN ? "Drowned by Ophir, the Abyssal Leviathan"
-                        : m.kind == Mob.Kind.SOLIS_ZERO ? "Unmade by Solis Zero, the Broken Relay"
-                        : m.kind == Mob.Kind.FERAL_AUTOMATON ? "Welded apart by a Feral Automaton"
-                        : m.kind == Mob.Kind.MOSS_STALKER ? "Ambushed by a Moss Stalker"
-                        : m.kind == Mob.Kind.GLOOM_LURKER ? "Carved by a Gloom Lurker"
-                        : m.kind == Mob.Kind.SLAG_HOUND ? "Run down by a Slag Hound"
-                        : m.kind == Mob.Kind.KILN_WARDEN ? "Flattened by the Kiln Warden"
-                        : "Slain by a Husk", state)) {
-                if (state != null) {
-                    state.fx.onDamaged(m.x, m.z, player.x, player.z);
-                    if (m.kind == Mob.Kind.CINDER) state.fx.applyBlind(0.35f);
-                    if (m.kind == Mob.Kind.HUSK_KING) state.fx.applyStun(0.35f);
-                    if (m.kind == Mob.Kind.VALKOR) state.fx.applyStun(0.35f);
-                }
-                double kx = player.x - m.x, kz = player.z - m.z;
-                double len = Math.max(0.01, Math.sqrt(kx * kx + kz * kz));
-                double kb = m.kind == Mob.Kind.HUSK_KING ? 0.55 : 0.3;
-                player.vx += kx / len * kb;
-                player.vz += kz / len * kb;
-                player.vy = Math.max(player.vy, m.kind == Mob.Kind.HUSK_KING ? 0.34 : 0.18);
-            }
-            if (m.dead) {
-                // Phase 5: one-shot Valkor kill hook (loot + victory banner)
-                if (m instanceof Valkor vv && !vv.lootDropped && valkorDeathHook != null)
-                    valkorDeathHook.accept(vv);
-                // Phase 8: one-shot Iron Colossus kill hook (forge victory)
-                if (m instanceof IronColossus ic && !ic.lootDropped && colossusDeathHook != null)
-                    colossusDeathHook.accept(ic);
-                // PART 1: generic apex-boss kill hook (Act II-IV rig bosses)
-                if (m.boss && !(m instanceof Valkor) && !(m instanceof IronColossus)
-                        && !(m instanceof KilnWarden) && !m.lootDropped && bossDeathHook != null)
-                    bossDeathHook.accept(m);
-                it.remove();
-            }
-        }
+   public void update(World var1, Player var2, boolean var3, GameState var4) {
+      boolean var5 = !var2.isCreative();
+      Iterator var6 = this.mobs.iterator();
 
-        // PHASE 10: deliver telegraphed spawns (the canon 1.5 s ripple window
-        // has elapsed - the Gloom delivers)
-        for (int i = pendingSpawns.size() - 1; i >= 0; i--) {
-            PendingSpawn ps = pendingSpawns.get(i);
-            if (ps.ticksLeft() <= 1) {
-                if ("gloom_lurker".equals(ps.kind()))
-                    mobs.add(new GloomLurker(ps.x(), ps.y(), ps.z(), rng));
-                pendingSpawns.remove(i);
-            } else {
-                pendingSpawns.set(i, new PendingSpawn(ps.kind(), ps.x(), ps.y(), ps.z(), ps.ticksLeft() - 1));
+      while (var6.hasNext()) {
+         Mob var7 = (Mob)var6.next();
+         var7.playerVulnerable = var5;
+         var7.seePlayer(var2.x, var2.y, var2.z);
+         var7.mobTick(var1, var2.x, var2.y, var2.z, !var3);
+         LightLaw.applyGloomBurn(var1, var7);
+         if (var7 instanceof Valkor var8 && var8.slammedThisTick) {
+            double var9 = var2.x - var8.x;
+            double var11 = var2.z - var8.z;
+            double var13 = var2.y - var8.y;
+            if (var2.onGround
+               && var9 * var9 + var11 * var11 < 25.0
+               && Math.abs(var13) < 4.0
+               && this.playerHit(var2, var8, var8.slamDamage(), "Slammed by Valkor, the Cold Forge", var4)) {
+               double var15 = Math.max(0.01, Math.sqrt(var9 * var9 + var11 * var11));
+               var2.vx += var9 / var15 * 0.75;
+               var2.vz += var11 / var15 * 0.75;
+               var2.vy = Math.max(var2.vy, 0.42);
+               if (var4 != null) {
+                  var4.fx.onDamaged(var8.x, var8.z, var2.x, var2.z);
+                  var4.fx.applyStun(0.5F);
+               }
             }
-        }
+         }
 
-        if (--spawnCd > 0) return;
-        spawnCd = 40 + rng.nextInt(50);
+         if (var7 instanceof KilnWarden var31 && var31.slammedThisTick) {
+            double var37 = var2.x - var31.x;
+            double var45 = var2.z - var31.z;
+            double var51 = var2.y - var31.y;
+            if (var2.onGround
+               && var37 * var37 + var45 * var45 < 9.0
+               && Math.abs(var51) < 3.0
+               && this.playerHit(var2, var31, var31.slamDamage(), "Crushed by the Kiln Warden's slam", var4)) {
+               double var57 = Math.max(0.01, Math.sqrt(var37 * var37 + var45 * var45));
+               var2.vx += var37 / var57 * 0.6;
+               var2.vz += var45 / var57 * 0.6;
+               var2.vy = Math.max(var2.vy, 0.34);
+               if (var4 != null) {
+                  var4.fx.onDamaged(var31.x, var31.z, var2.x, var2.z);
+                  var4.fx.applyStun(0.45F);
+               }
+            }
+         }
 
-        int husks = 0, grazers = 0, cinders = 0, stalkers = 0, gloomStalkers = 0, colossi = 0, ferals = 0, critters = 0;
-        int mossStalkers = 0, gloomLurkers = 0, slagHounds = 0, kilnWardens = 0;
-        for (Mob m : mobs) {
-            switch (m.kind) {
-                case HUSK -> husks++;
-                case GRAZER -> grazers++;
-                case CINDER -> cinders++;
-                case STALKER -> stalkers++;
-                case GLOOM_STALKER -> gloomStalkers++;
-                case IRON_COLOSSUS -> colossi++;
-                case FERAL_AUTOMATON -> ferals++;
-                case CRITTER_45A1 -> critters++;
-                // Stage A (Sprint 2A): the four v5 rigged mobs
-                case MOSS_STALKER -> mossStalkers++;
-                case GLOOM_LURKER -> gloomLurkers++;
-                case SLAG_HOUND -> slagHounds++;
-                case KILN_WARDEN -> kilnWardens++;
-                default -> { }
+         if (var7 instanceof ValkorIronColossus var32 && var32.attackLanded) {
+            var32.attackLanded = false;
+            if (var32.attackState == 1) {
+               double var38 = var2.x - var32.x;
+               double var46 = var2.z - var32.z;
+               if (var38 * var38 + var46 * var46 < 20.25
+                  && this.playerHit(var2, var32, var32.sweepDamage(), "Hook-swept by Valkor, the Iron Colossus", var4)
+                  && var4 != null) {
+                  double var52 = Math.max(0.01, Math.sqrt(var38 * var38 + var46 * var46));
+                  var2.vx += var38 / var52 * 0.55;
+                  var2.vz += var46 / var52 * 0.55;
+                  var4.fx.applyStun(0.4F);
+               }
+            } else if (this.playerHit(var2, var32, var32.pourDamage(), "Scalded by the Iron Colossus' molten pour", var4) && var4 != null) {
+               var4.fx.applyBlind(0.3F);
             }
-        }
-        // pack rush: >= 2 slag hounds engaged on the player at once rush faster
-        if (slagHounds >= 2)
-            for (Mob m : mobs)
-                if (m instanceof SlagHound sh) sh.packRush = true;
+         }
 
-        if (night && husks < 8) {
-            double[] spot = findSpot(w, player, 12, 26);
-            if (spot != null) mobs.add(new Mob(Mob.Kind.HUSK, spot[0], spot[1], spot[2], rng));
-        }
-        if (!night && grazers < 6) {
-            double[] spot = findSpot(w, player, 10, 24);
-            if (spot != null) {
-                int below = w.getBlock((int) Math.floor(spot[0]), (int) Math.floor(spot[1] - 0.5), (int) Math.floor(spot[2]));
-                if (below == Blocks.GRASS || below == Blocks.SNOW_GRASS || below == Blocks.SAND
-                        // G5.5b: regional wildlife grazes the STRATUM surfaces too
-                        || below == Blocks.MOSS_CONCRETE_DECK || below == Blocks.QUARRY_BASALT_BENCH
-                        || below == Blocks.SPIRE_CERAMIC_SLAB || below == Blocks.ABYSSAL_SEABED_ROCK)
-                    mobs.add(new Mob(Mob.Kind.GRAZER, spot[0], spot[1], spot[2], rng));
+         if (var7 instanceof OphirAbyssalLeviathan var33 && var33.attackLanded) {
+            var33.attackLanded = false;
+            double var39 = var2.x - var33.x;
+            double var47 = var2.z - var33.z;
+            if (var39 * var39 + var47 * var47 < (var33.attackState == 1 ? 3.5 : 2.5) * (var33.attackState == 1 ? 3.5 : 2.5)
+               && this.playerHit(
+                  var2,
+                  var33,
+                  var33.attackState == 1 ? var33.snapDamage() : var33.surgeDamage(),
+                  var33.attackState == 1 ? "Bitten clean through by Ophir, the Abyssal Leviathan" : "Surged through by the Abyssal Leviathan",
+                  var4
+               )
+               && var4 != null) {
+               double var53 = Math.max(0.01, Math.sqrt(var39 * var39 + var47 * var47));
+               var2.vx += var39 / var53 * 0.5;
+               var2.vz += var47 / var53 * 0.5;
+               var4.fx.applyStun(0.35F);
             }
-        }
-        // ---- G5.5b: REGIONAL SQUADS - stratum-keyed ambient hostiles ----
-        // S1 spillway (moss stalker packs), S2 foundry (slag hounds), S3 trench
-        // (gloom lurkers), S4 spire (gloom stalkers), S5 rift (feral automatons).
-        if (night || w.gen.getStratumAt((int) player.x, (int) player.z) >= 2) {
-            double[] spot = findSpot(w, player, 12, 26);
-            if (spot != null) {
-                int st = w.gen.getStratumAt((int) spot[0], (int) spot[2]);
-                Mob.Kind k = switch (st) {
-                    case 1 -> Mob.Kind.MOSS_STALKER;
-                    case 2 -> Mob.Kind.SLAG_HOUND;
-                    case 3 -> Mob.Kind.GLOOM_LURKER;
-                    case 4 -> Mob.Kind.GLOOM_STALKER;
-                    default -> Mob.Kind.FERAL_AUTOMATON;
-                };
-                int same = 0;
-                for (Mob m : mobs) if (m.kind == k) same++;
-                if (same < 3) mobs.add(new Mob(k, spot[0], spot[1], spot[2], rng));
+         }
+
+         if (var7 instanceof SolisZeroBrokenRelay var34 && var34.attackLanded) {
+            var34.attackLanded = false;
+            double var40 = var2.x - var34.x;
+            double var48 = var2.z - var34.z;
+            double var54 = var34.attackState == 1 ? 18.0 : 3.0;
+            if (var40 * var40 + var48 * var48 < var54 * var54
+               && this.playerHit(
+                  var2,
+                  var34,
+                  var34.attackState == 1 ? var34.splitDamage() : var34.overloadDamage(),
+                  var34.attackState == 1 ? "Split by Solis Zero's broken sun" : "Overloaded by the Broken Relay",
+                  var4
+               )
+               && var4 != null) {
+               var4.fx.applyBlind(0.45F);
+               var4.fx.applyStun(0.3F);
             }
-        }
-        // cinders: near lava at night, or in deep caves any time
-        if ((night && cinders < 4) || cinders < 2) {
-            double[] spot = findDarkSpot(w, player, 10, 28, 46);
-            if (spot != null && (night || spot[1] < 50)) {
-                boolean nearLava = false;
-                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
-                for (int dx = -4; dx <= 4 && !nearLava; dx += 2)
-                    for (int dy = -3; dy <= 3 && !nearLava; dy += 2)
-                        for (int dz = -4; dz <= 4 && !nearLava; dz += 2)
-                            if (w.getBlock(bx + dx, by + dy, bz + dz) == Blocks.LAVA) nearLava = true;
-                if (nearLava || w.getBlock(bx, by, bz) == Blocks.LAVA)
-                    mobs.add(new Mob(Mob.Kind.CINDER, spot[0], spot[1], spot[2], rng));
+         }
+
+         int var35 = var7.tryAttack(var2.x, var2.y, var2.z);
+         // v5.6.1: difficulty scales melee damage (easy 0.7x, hard 1.4x)
+         var35 = Math.max(0, Math.round((float)var35 * var1.hostileDamageMult()));
+         if (var35 > 0
+            && this.playerHit(
+               var2,
+               var7,
+               var35,
+               var7.kind == Mob.Kind.HUSK_KING
+                  ? "Crushed by the Husk King"
+                  : (
+                     var7.kind == Mob.Kind.VALKOR
+                        ? "Gored by Valkor, the Cold Forge"
+                        : (
+                           var7.kind == Mob.Kind.CINDER
+                              ? "Burned by a Cinder"
+                              : (
+                                 var7.kind == Mob.Kind.STALKER
+                                    ? "Cut down by a Stalker"
+                                    : (
+                                       var7.kind == Mob.Kind.GLOOM_STALKER
+                                          ? "Slain by a Gloom Stalker"
+                                          : (
+                                             var7.kind == Mob.Kind.IRON_COLOSSUS
+                                                ? "Flattened by the Iron Colossus"
+                                                : (
+                                                   var7.kind == Mob.Kind.VALKOR_IRON_COLOSSUS
+                                                      ? "Crushed by Valkor, the Iron Colossus"
+                                                      : (
+                                                         var7.kind == Mob.Kind.OPHIR_LEVIATHAN
+                                                            ? "Drowned by Ophir, the Abyssal Leviathan"
+                                                            : (
+                                                               var7.kind == Mob.Kind.SOLIS_ZERO
+                                                                  ? "Unmade by Solis Zero, the Broken Relay"
+                                                                  : (
+                                                                     var7.kind == Mob.Kind.FERAL_AUTOMATON
+                                                                        ? "Welded apart by a Feral Automaton"
+                                                                        : (
+                                                                           var7.kind == Mob.Kind.MOSS_STALKER
+                                                                              ? "Ambushed by a Moss Stalker"
+                                                                              : (
+                                                                                 var7.kind == Mob.Kind.GLOOM_LURKER
+                                                                                    ? "Carved by a Gloom Lurker"
+                                                                                    : (
+                                                                                       var7.kind == Mob.Kind.SLAG_HOUND
+                                                                                          ? "Run down by a Slag Hound"
+                                                                                          : (
+                                                                                             var7.kind == Mob.Kind.KILN_WARDEN
+                                                                                                ? "Flattened by the Kiln Warden"
+                                                                                                : "Slain by a Husk"
+                                                                                          )
+                                                                                    )
+                                                                              )
+                                                                        )
+                                                                  )
+                                                            )
+                                                      )
+                                                )
+                                          )
+                                    )
+                              )
+                        )
+                  ),
+               var4
+            )) {
+            if (var4 != null) {
+               var4.fx.onDamaged(var7.x, var7.z, var2.x, var2.z);
+               if (var7.kind == Mob.Kind.CINDER) {
+                  var4.fx.applyBlind(0.35F);
+               }
+
+               if (var7.kind == Mob.Kind.HUSK_KING) {
+                  var4.fx.applyStun(0.35F);
+               }
+
+               if (var7.kind == Mob.Kind.VALKOR) {
+                  var4.fx.applyStun(0.35F);
+               }
             }
-        }
-        // stalkers: only in real darkness (caves or midnight surface)
-        if (stalkers < 3) {
-            double[] spot = findDarkSpot(w, player, 14, 32, 60);
-            if (spot != null) mobs.add(new Mob(Mob.Kind.STALKER, spot[0], spot[1], spot[2], rng));
-        }
-        // Phase 7: gloom stalkers prowl true darkness (same niche, hates light)
-        if (gloomStalkers < 3) {
-            double[] spot = findDarkSpot(w, player, 14, 32, 60);
-            if (spot != null) mobs.add(new GloomStalker(spot[0], spot[1], spot[2], rng));
-        }
-        // Phase 7: one iron colossus guards the deep dark (boss-class, rare)
-        if (colossi < 1 && rng.nextInt(6) == 0) {
-            double[] spot = findDarkSpot(w, player, 22, 40, 40);
-            if (spot != null) mobs.add(new IronColossus(spot[0], spot[1], spot[2], rng));
-        }
-        // Phase 8: feral automatons ambush dark machine strata (near metal blocks)
-        if (ferals < 3) {
-            double[] spot = findDarkSpot(w, player, 14, 34, 55);
-            if (spot != null && rng.nextInt(3) == 0) {
-                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
-                boolean nearMetal = false;
-                for (int dx = -6; dx <= 6 && !nearMetal; dx += 3)
-                    for (int dy = -4; dy <= 4 && !nearMetal; dy += 2)
-                        for (int dz = -6; dz <= 6 && !nearMetal; dz += 3) {
-                            int b = w.getBlock(bx + dx, by + dy, bz + dz);
-                            if (b == Blocks.RUSTED_PIPES || b == Blocks.CONDUIT_TRIM || b == Blocks.CUSHIONED_BULKHEAD
-                                    || b == Blocks.FOUNDRY_RIVETED_STEEL || b == Blocks.WEATHERED_IRON)
-                                nearMetal = true;
+
+            double var41 = var2.x - var7.x;
+            double var49 = var2.z - var7.z;
+            double var55 = Math.max(0.01, Math.sqrt(var41 * var41 + var49 * var49));
+            double var58 = var7.kind == Mob.Kind.HUSK_KING ? 0.55 : 0.3;
+            var2.vx += var41 / var55 * var58;
+            var2.vz += var49 / var55 * var58;
+            var2.vy = Math.max(var2.vy, var7.kind == Mob.Kind.HUSK_KING ? 0.34 : 0.18);
+         }
+
+         if (var7.dead) {
+            if (var7 instanceof Valkor var42 && !var42.lootDropped && this.valkorDeathHook != null) {
+               this.valkorDeathHook.accept(var42);
+            }
+
+            if (var7 instanceof IronColossus var43 && !var43.lootDropped && this.colossusDeathHook != null) {
+               this.colossusDeathHook.accept(var43);
+            }
+
+            if (var7.boss
+               && !(var7 instanceof Valkor)
+               && !(var7 instanceof IronColossus)
+               && !(var7 instanceof KilnWarden)
+               && !var7.lootDropped
+               && this.bossDeathHook != null) {
+               this.bossDeathHook.accept(var7);
+            }
+
+            var6.remove();
+         }
+      }
+
+      // v5.6.1: /difficulty peaceful - existing hostiles quietly leave (bosses stay)
+      if (GameState.difficulty == 0) {
+         Iterator<Mob> varPeace = this.mobs.iterator();
+         while (varPeace.hasNext()) {
+            Mob varPeaceMob = varPeace.next();
+            if (!varPeaceMob.boss && varPeaceMob.hostile()) {
+               varPeace.remove();
+            }
+         }
+      }
+
+      for (int var27 = this.pendingSpawns.size() - 1; var27 >= 0; var27--) {
+         PendingSpawn var29 = this.pendingSpawns.get(var27);
+         if (var29.ticksLeft() <= 1) {
+            if ("gloom_lurker".equals(var29.kind())) {
+               this.mobs.add(new GloomLurker(var29.x(), var29.y(), var29.z(), this.rng));
+            }
+
+            this.pendingSpawns.remove(var27);
+         } else {
+            this.pendingSpawns.set(var27, new PendingSpawn(var29.kind(), var29.x(), var29.y(), var29.z(), var29.ticksLeft() - 1));
+         }
+      }
+
+      if (--this.spawnCd <= 0) {
+         this.spawnCd = 40 + this.rng.nextInt(50);
+         // v5.6.1: /difficulty peaceful - no ambient hostile spawns at all
+         if (GameState.difficulty > 0) {
+         int var28 = 0;
+         int var30 = 0;
+         int var36 = 0;
+         int var44 = 0;
+         int var10 = 0;
+         int var50 = 0;
+         int var12 = 0;
+         int var56 = 0;
+         int var14 = 0;
+         int var59 = 0;
+         int var16 = 0;
+         int var17 = 0;
+
+         for (Mob var19 : this.mobs) {
+            switch (var19.kind) {
+               case IRON_COLOSSUS:
+                  var50++;
+                  break;
+               case KILN_WARDEN:
+                  var17++;
+               case VALKOR_IRON_COLOSSUS:
+               case OPHIR_LEVIATHAN:
+               case SOLIS_ZERO:
+               case BRAMBLE_SENTINEL:
+               case HUSK_KING:
+               default:
+                  break;
+               case HUSK:
+                  var28++;
+                  break;
+               case GRAZER:
+                  var30++;
+                  break;
+               case CINDER:
+                  var36++;
+                  break;
+               case STALKER:
+                  var44++;
+                  break;
+               case GLOOM_STALKER:
+                  var10++;
+                  break;
+               case FERAL_AUTOMATON:
+                  var12++;
+                  break;
+               case CRITTER_45A1:
+                  var56++;
+                  break;
+               case MOSS_STALKER:
+                  var14++;
+                  break;
+               case GLOOM_LURKER:
+                  var59++;
+                  break;
+               case SLAG_HOUND:
+                  var16++;
+            }
+         }
+
+         if (var16 >= 2) {
+            for (Mob var20 : this.mobs) {
+               if (var20 instanceof SlagHound var60) {
+                  var60.packRush = true;
+               }
+            }
+         }
+
+         if (var3 && var28 < 8) {
+            double[] var61 = this.findSpot(var1, var2, 12, 26);
+            if (var61 != null) {
+               this.mobs.add(new Mob(Mob.Kind.HUSK, var61[0], var61[1], var61[2], this.rng));
+            }
+         }
+
+         if (!var3 && var30 < 6) {
+            double[] var62 = this.findSpot(var1, var2, 10, 24);
+            if (var62 != null) {
+               int var75 = var1.getBlock((int)Math.floor(var62[0]), (int)Math.floor(var62[1] - 0.5), (int)Math.floor(var62[2]));
+               if (var75 == 1 || var75 == 21 || var75 == 5 || var75 == 201 || var75 == 204 || var75 == 211 || var75 == 209) {
+                  this.mobs.add(new Mob(Mob.Kind.GRAZER, var62[0], var62[1], var62[2], this.rng));
+               }
+            }
+         }
+
+         if (var3 || var1.gen.getStratumAt((int)var2.x, (int)var2.z) >= 2) {
+            double[] var63 = this.findSpot(var1, var2, 12, 26);
+            if (var63 != null) {
+               int var76 = var1.gen.getStratumAt((int)var63[0], (int)var63[2]);
+
+               Mob.Kind var82 = switch (var76) {
+                  case 1 -> Mob.Kind.MOSS_STALKER;
+                  case 2 -> Mob.Kind.SLAG_HOUND;
+                  case 3 -> Mob.Kind.GLOOM_LURKER;
+                  case 4 -> Mob.Kind.GLOOM_STALKER;
+                  default -> Mob.Kind.FERAL_AUTOMATON;
+               };
+               int var21 = 0;
+
+               for (Mob var23 : this.mobs) {
+                  if (var23.kind == var82) {
+                     var21++;
+                  }
+               }
+
+               if (var21 < 3) {
+                  this.mobs.add(new Mob(var82, var63[0], var63[1], var63[2], this.rng));
+               }
+            }
+         }
+
+         if (var3 && var36 < 4 || var36 < 2) {
+            double[] var64 = this.findDarkSpot(var1, var2, 10, 28, 46);
+            if (var64 != null && (var3 || var64[1] < 50.0)) {
+               boolean var77 = false;
+               int var83 = (int)Math.floor(var64[0]);
+               int var88 = (int)Math.floor(var64[1]);
+               int var93 = (int)Math.floor(var64[2]);
+
+               for (byte var98 = -4; var98 <= 4 && !var77; var98 += 2) {
+                  for (byte var24 = -3; var24 <= 3 && !var77; var24 += 2) {
+                     for (byte var25 = -4; var25 <= 4 && !var77; var25 += 2) {
+                        if (var1.getBlock(var83 + var98, var88 + var24, var93 + var25) == 75) {
+                           var77 = true;
                         }
-                if (nearMetal) mobs.add(new FeralAutomaton(spot[0], spot[1], spot[2], rng));
+                     }
+                  }
+               }
+
+               if (var77 || var1.getBlock(var83, var88, var93) == 75) {
+                  this.mobs.add(new Mob(Mob.Kind.CINDER, var64[0], var64[1], var64[2], this.rng));
+               }
             }
-        }
-        // Phase 8: ambient studio critters graze daylight biomes (passive)
-        if (!night && critters < 5 && rng.nextInt(3) == 0) {
-            double[] spot = findSpot(w, player, 10, 26);
-            if (spot != null) mobs.add(new Critter45a1(spot[0], spot[1], spot[2], rng));
-        }
-        // ---- Stage A (Sprint 2A): v5 rigged mob spawn weights ----
-        // moss_stalker: ambush forest/ruin stalker - daytime flora biomes, rare
-        if (mossStalkers < 2 && rng.nextInt(5) == 0) {
-            double[] spot = findSpot(w, player, 12, 30);
-            if (spot != null && w.getBlock((int) Math.floor(spot[0]), (int) Math.floor(spot[1] - 0.5), (int) Math.floor(spot[2]))
-                    == Blocks.GRASS)
-                mobs.add(new MossStalker(spot[0], spot[1], spot[2], rng));
-        }
-        // gloom_lurker: dark-zone predator - light level <= 7 (gloom_vein_stone /
-        // smolder_slag_vent country)
-        // Stage C2: reclaimed sectors gate the lurker (gloom recession - the
-        // spawn rule consults hostileSpawnGate so cleared country stays clear)
-        // Stage D1: NIGHT DEBT frontier spawn weighting - the cap scales
-        // x 1.5^night.debt.tier at the PLAYER's position (secured sectors are
-        // immune internally: spawnWeightAt returns 1.0 inside them).
-        if (gloomLurkers + pendingSpawns.size() < (int) Math.ceil(2 * w.nightDebt.spawnWeightAt(
-                (int) Math.floor(player.x), (int) Math.floor(player.z)))) {
-            // PHASE 10: canon spawn rule - at least 16 m out, and the Gloom
-            // TELEGRAPHS the arrival 1.5 s ahead (floor ripple + low hiss)
-            double[] spot = findDarkSpot(w, player, 16, 34, 60);
-            if (spot != null) {
-                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
-                int light = Math.max(w.getBlk(bx, by, bz), w.getSky(bx, by + 1, bz));
-                boolean gated = hostileSpawnGate != null && hostileSpawnGate.test(bx, bz);
-                if (light <= 7 && !gated) {
-                    pendingSpawns.add(new PendingSpawn("gloom_lurker", spot[0], spot[1], spot[2], 30));
-                    if (state != null) state.toast("THE FLOOR RIPPLES NEARBY...");
-                }
+         }
+
+         if (var44 < 3) {
+            double[] var65 = this.findDarkSpot(var1, var2, 14, 32, 60);
+            if (var65 != null) {
+               this.mobs.add(new Mob(Mob.Kind.STALKER, var65[0], var65[1], var65[2], this.rng));
             }
-        }
-        // slag_hound: fast forge/kiln pack predator - near metal/forge materials or lava
-        if (slagHounds < 4) {
-            double[] spot = findDarkSpot(w, player, 12, 30, 60);
-            if (spot != null) {
-                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
-                boolean nearForge = false;
-                for (int dx = -6; dx <= 6 && !nearForge; dx += 3)
-                    for (int dy = -4; dy <= 4 && !nearForge; dy += 2)
-                        for (int dz = -6; dz <= 6 && !nearForge; dz += 3) {
-                            int b = w.getBlock(bx + dx, by + dy, bz + dz);
-                            if (b == Blocks.LAVA || b == Blocks.FORGE_HEARTH_GRATE || b == Blocks.FOUNDRY_RIVETED_STEEL
-                                    || b == Blocks.RUSTED_PIPES || b == Blocks.THERMAL_SMELTER || b == Blocks.BLAST_FURNACE)
-                                nearForge = true;
+         }
+
+         if (var10 < 3) {
+            double[] var66 = this.findDarkSpot(var1, var2, 14, 32, 60);
+            if (var66 != null) {
+               this.mobs.add(new GloomStalker(var66[0], var66[1], var66[2], this.rng));
+            }
+         }
+
+         if (var50 < 1 && this.rng.nextInt(6) == 0) {
+            double[] var67 = this.findDarkSpot(var1, var2, 22, 40, 40);
+            if (var67 != null) {
+               this.mobs.add(new IronColossus(var67[0], var67[1], var67[2], this.rng));
+            }
+         }
+
+         if (var12 < 3) {
+            double[] var68 = this.findDarkSpot(var1, var2, 14, 34, 55);
+            if (var68 != null && this.rng.nextInt(3) == 0) {
+               int var78 = (int)Math.floor(var68[0]);
+               int var84 = (int)Math.floor(var68[1]);
+               int var89 = (int)Math.floor(var68[2]);
+               boolean var94 = false;
+
+               for (byte var99 = -6; var99 <= 6 && !var94; var99 += 3) {
+                  for (byte var103 = -4; var103 <= 4 && !var94; var103 += 2) {
+                     for (byte var106 = -6; var106 <= 6 && !var94; var106 += 3) {
+                        int var26 = var1.getBlock(var78 + var99, var84 + var103, var89 + var106);
+                        if (var26 == 139 || var26 == 140 || var26 == 142 || var26 == 138 || var26 == 111) {
+                           var94 = true;
                         }
-                if (nearForge) mobs.add(new SlagHound(spot[0], spot[1], spot[2], rng));
+                     }
+                  }
+               }
+
+               if (var94) {
+                  this.mobs.add(new FeralAutomaton(var68[0], var68[1], var68[2], this.rng));
+               }
             }
-        }
-        // kiln_warden: heavy armored industrial guardian - rare, deep kiln country
-        if (kilnWardens < 1 && rng.nextInt(10) == 0) {
-            double[] spot = findDarkSpot(w, player, 22, 40, 46);
-            if (spot != null) {
-                int bx = (int) Math.floor(spot[0]), by = (int) Math.floor(spot[1]), bz = (int) Math.floor(spot[2]);
-                boolean nearKiln = false;
-                for (int dx = -8; dx <= 8 && !nearKiln; dx += 4)
-                    for (int dy = -4; dy <= 4 && !nearKiln; dy += 2)
-                        for (int dz = -8; dz <= 8 && !nearKiln; dz += 4) {
-                            int b = w.getBlock(bx + dx, by + dy, bz + dz);
-                            if (b == Blocks.FORGE_HEARTH_GRATE || b == Blocks.BLAST_FURNACE || b == Blocks.THERMAL_SMELTER
-                                    || b == Blocks.SOOT_BASALT_STEEL || b == Blocks.WET_SOOT)
-                                nearKiln = true;
+         }
+
+         if (!var3 && var56 < 5 && this.rng.nextInt(3) == 0) {
+            double[] var69 = this.findSpot(var1, var2, 10, 26);
+            if (var69 != null) {
+               this.mobs.add(new Critter45a1(var69[0], var69[1], var69[2], this.rng));
+            }
+         }
+
+         if (var14 < 2 && this.rng.nextInt(5) == 0) {
+            double[] var70 = this.findSpot(var1, var2, 12, 30);
+            if (var70 != null && var1.getBlock((int)Math.floor(var70[0]), (int)Math.floor(var70[1] - 0.5), (int)Math.floor(var70[2])) == 1) {
+               this.mobs.add(new MossStalker(var70[0], var70[1], var70[2], this.rng));
+            }
+         }
+
+         if (var59 + this.pendingSpawns.size()
+            < (int)Math.ceil((double)(2.0F * var1.nightDebt.spawnWeightAt((int)Math.floor(var2.x), (int)Math.floor(var2.z))))) {
+            double[] var71 = this.findDarkSpot(var1, var2, 16, 34, 60);
+            if (var71 != null) {
+               int var79 = (int)Math.floor(var71[0]);
+               int var85 = (int)Math.floor(var71[1]);
+               int var90 = (int)Math.floor(var71[2]);
+               int var95 = Math.max(var1.getBlk(var79, var85, var90), var1.getSky(var79, var85 + 1, var90));
+               boolean var100 = this.hostileSpawnGate != null && this.hostileSpawnGate.test(var79, var90);
+               if (var95 <= 10 && !var100) {
+                  this.pendingSpawns.add(new PendingSpawn("gloom_lurker", var71[0], var71[1], var71[2], 30));
+                  if (var4 != null) {
+                     var4.toast("THE FLOOR RIPPLES NEARBY...");
+                  }
+               }
+            }
+         }
+
+         if (var16 < 4) {
+            double[] var72 = this.findDarkSpot(var1, var2, 12, 30, 60);
+            if (var72 != null) {
+               int var80 = (int)Math.floor(var72[0]);
+               int var86 = (int)Math.floor(var72[1]);
+               int var91 = (int)Math.floor(var72[2]);
+               boolean var96 = false;
+
+               for (byte var101 = -6; var101 <= 6 && !var96; var101 += 3) {
+                  for (byte var104 = -4; var104 <= 4 && !var96; var104 += 2) {
+                     for (byte var107 = -6; var107 <= 6 && !var96; var107 += 3) {
+                        int var109 = var1.getBlock(var80 + var101, var86 + var104, var91 + var107);
+                        if (var109 == 75 || var109 == 154 || var109 == 138 || var109 == 139 || var109 == 121 || var109 == 135) {
+                           var96 = true;
                         }
-                if (nearKiln) mobs.add(new KilnWarden(spot[0], spot[1], spot[2], rng));
+                     }
+                  }
+               }
+
+               if (var96) {
+                  this.mobs.add(new SlagHound(var72[0], var72[1], var72[2], this.rng));
+               }
             }
-        }
-    }
+         }
 
-    /** Phase 8: summons the Iron Colossus at a forge arena (blast hall). Returns him. */
-    public IronColossus spawnIronColossus(World w, double x, double y, double z) {
-        IronColossus col = new IronColossus(x, y, z, rng);
-        mobs.add(col);
-        return col;
-    }
+         if (var17 < 1 && this.rng.nextInt(10) == 0) {
+            double[] var73 = this.findDarkSpot(var1, var2, 22, 40, 46);
+            if (var73 != null) {
+               int var81 = (int)Math.floor(var73[0]);
+               int var87 = (int)Math.floor(var73[1]);
+               int var92 = (int)Math.floor(var73[2]);
+               boolean var97 = false;
 
-    /** Summons the Husk King 16-22 blocks from the player. Returns him.
-     *  Fix for "no sense of where the boss is": the spot search now tries the
-     *  player's VIEW CONE first (within ~55 degrees of the facing yaw), so the
-     *  King rises where the player is LOOKING - visible at spawn, and the HUD
-     *  boss locator (bearing arrow + distance + elevation) tracks him from
-     *  there. Random full-circle spots remain the fallback. */
-    public Mob spawnBoss(World w, Player player) {
-        if (boss() != null) return boss();   // already risen
-        double[] spot = findSpotAhead(w, player, 16, 22);
-        if (spot == null) spot = findSpot(w, player, 16, 22);
-        if (spot == null) spot = findDarkSpot(w, player, 14, 24, 128);
-        if (spot == null) spot = new double[]{player.x + 14, player.y + 1, player.z};
-        Mob king = new Mob(Mob.Kind.HUSK_KING, spot[0], spot[1], spot[2], rng);
-        mobs.add(king);
-        return king;
-    }
+               for (byte var102 = -8; var102 <= 8 && !var97; var102 += 4) {
+                  for (byte var105 = -4; var105 <= 4 && !var97; var105 += 2) {
+                     for (byte var108 = -8; var108 <= 8 && !var97; var108 += 4) {
+                        int var110 = var1.getBlock(var81 + var102, var87 + var105, var92 + var108);
+                        if (var110 == 154 || var110 == 135 || var110 == 121 || var110 == 124 || var110 == 116) {
+                           var97 = true;
+                        }
+                     }
+                  }
+               }
 
-    /** Surface spot minR..maxR from the player, biased INTO the player's view
-     *  cone (yaw +-55 degrees, 7 rays fan + 1 jitter). Null when the fan
-     *  finds no open surface. */
-    private double[] findSpotAhead(World w, Player p, int minR, int maxR) {
-        for (int attempt = 0; attempt < 8; attempt++) {
-            // fan across the view cone: -55 .. +55 degrees around the yaw
-            double spread = (attempt - 3.5) / 3.5 * Math.toRadians(55);
-            double ang = p.yaw + spread + (attempt == 7 ? (rng.nextDouble() - 0.5) * 0.2 : 0);
-            int r = minR + rng.nextInt(Math.max(1, maxR - minR));
-            int x = (int) Math.floor(p.x + Math.sin(ang) * r);
-            int z = (int) Math.floor(p.z - Math.cos(ang) * r);
-            if (!w.isLoaded(x, z)) continue;
-            for (int y = 120; y >= 8; y--) {
-                int b = w.getBlock(x, y, z);
-                if (b == -1) return null;
-                if (b > 0 && Blocks.solid(b)) {
-                    if (w.getBlock(x, y + 1, z) == 0 && w.getBlock(x, y + 2, z) == 0
-                            && w.getBlock(x, y + 1, z) != Blocks.WATER
-                            && w.getSky(x, y + 1, z) >= 10)   // surface, not inside a cave
-                        return new double[]{x + 0.5, y + 1.02, z + 0.5};
-                    break; // buried or water-covered column
-                }
+               if (var97) {
+                  this.mobs.add(new KilnWarden(var73[0], var73[1], var73[2], this.rng));
+               }
             }
-        }
-        return null;
-    }
+         }
+         } // v5.6.1: end difficulty gate
+      }
+   }
 
-    /** Phase 5: Valkor rises at the EXACT foundry pad position (no spot
-     *  search - the arena is his home). */
-    public Valkor spawnValkor(World w, double x, double y, double z) {
-        Valkor v = new Valkor(x, y, z);
-        mobs.add(v);
-        return v;
-    }
+   public IronColossus spawnIronColossus(World var1, double var2, double var4, double var6) {
+      IronColossus var8 = new IronColossus(var2, var4, var6, this.rng);
+      this.mobs.add(var8);
+      return var8;
+   }
 
-    /** PART 1: the Act II-IV apex bosses at an arena pad / command position. */
-    public ValkorIronColossus spawnValkorIronColossus(World w, double x, double y, double z) {
-        ValkorIronColossus vic = new ValkorIronColossus(x, y, z, rng);
-        mobs.add(vic);
-        return vic;
-    }
+   public Mob spawnBoss(World var1, Player var2) {
+      if (this.boss() != null) {
+         return this.boss();
+      } else {
+         double[] var3 = this.findSpotAhead(var1, var2, 16, 22);
+         if (var3 == null) {
+            var3 = this.findSpot(var1, var2, 16, 22);
+         }
 
-    public OphirAbyssalLeviathan spawnOphir(World w, double x, double y, double z) {
-        OphirAbyssalLeviathan oph = new OphirAbyssalLeviathan(x, y, z, rng);
-        mobs.add(oph);
-        return oph;
-    }
+         if (var3 == null) {
+            var3 = this.findDarkSpot(var1, var2, 14, 24, 128);
+         }
 
-    public SolisZeroBrokenRelay spawnSolisZero(World w, double x, double y, double z) {
-        SolisZeroBrokenRelay szr = new SolisZeroBrokenRelay(x, y, z, rng);
-        mobs.add(szr);
-        return szr;
-    }
+         if (var3 == null) {
+            var3 = new double[]{var2.x + 14.0, var2.y + 1.0, var2.z};
+         }
 
-    /** Random loaded surface spot minR..maxR from the player, or null. */
-    private double[] findSpot(World w, Player p, int minR, int maxR) {
-        for (int attempt = 0; attempt < 8; attempt++) {
-            double ang = rng.nextDouble() * Math.PI * 2;
-            int r = minR + rng.nextInt(Math.max(1, maxR - minR));
-            int x = (int) Math.floor(p.x + Math.cos(ang) * r);
-            int z = (int) Math.floor(p.z + Math.sin(ang) * r);
-            if (!w.isLoaded(x, z)) continue;
-            for (int y = 120; y >= 8; y--) {
-                int b = w.getBlock(x, y, z);
-                if (b == -1) return null;
-                if (b > 0 && Blocks.solid(b)) {
-                    if (w.getBlock(x, y + 1, z) == 0 && w.getBlock(x, y + 2, z) == 0
-                            && w.getBlock(x, y + 1, z) != Blocks.WATER
-                            && w.getSky(x, y + 1, z) >= 10)   // surface, not inside a cave
-                        return new double[]{x + 0.5, y + 1.02, z + 0.5};
-                    break; // buried or water-covered column
-                }
+         Mob var4 = new Mob(Mob.Kind.HUSK_KING, var3[0], var3[1], var3[2], this.rng);
+         this.mobs.add(var4);
+         return var4;
+      }
+   }
+
+   private double[] findSpotAhead(World var1, Player var2, int var3, int var4) {
+      for (int var5 = 0; var5 < 8; var5++) {
+         double var6 = ((double)var5 - 3.5) / 3.5 * Math.toRadians(55.0);
+         double var8 = (double)var2.yaw + var6 + (var5 == 7 ? (this.rng.nextDouble() - 0.5) * 0.2 : 0.0);
+         int var10 = var3 + this.rng.nextInt(Math.max(1, var4 - var3));
+         int var11 = (int)Math.floor(var2.x + Math.sin(var8) * (double)var10);
+         int var12 = (int)Math.floor(var2.z - Math.cos(var8) * (double)var10);
+         if (var1.isLoaded(var11, var12)) {
+            for (int var13 = 120; var13 >= 8; var13--) {
+               int var14 = var1.getBlock(var11, var13, var12);
+               if (var14 == -1) {
+                  return null;
+               }
+
+               if (var14 > 0 && Blocks.solid(var14)) {
+                  if (var1.getBlock(var11, var13 + 1, var12) == 0
+                     && var1.getBlock(var11, var13 + 2, var12) == 0
+                     && var1.getBlock(var11, var13 + 1, var12) != 9
+                     && var1.getSky(var11, var13 + 1, var12) >= 10) {
+                     return new double[]{(double)var11 + 0.5, (double)var13 + 1.02, (double)var12 + 0.5};
+                  }
+                  break;
+               }
             }
-        }
-        return null;
-    }
+         }
+      }
 
-    /** Random loaded spot in LOW LIGHT (cave or night surface), searching up to yMax. */
-    private double[] findDarkSpot(World w, Player p, int minR, int maxR, int yMax) {
-        for (int attempt = 0; attempt < 10; attempt++) {
-            double ang = rng.nextDouble() * Math.PI * 2;
-            int r = minR + rng.nextInt(Math.max(1, maxR - minR));
-            int x = (int) Math.floor(p.x + Math.cos(ang) * r);
-            int z = (int) Math.floor(p.z + Math.sin(ang) * r);
-            if (!w.isLoaded(x, z)) continue;
-            int top = Math.min(yMax, 150);
-            for (int y = top; y >= 8; y--) {
-                int b = w.getBlock(x, y, z);
-                if (b == -1) return null;
-                if (b > 0 && Blocks.solid(b)) {
-                    if (w.getBlock(x, y + 1, z) == 0 && w.getBlock(x, y + 2, z) == 0
-                            && w.getBlock(x, y + 1, z) != Blocks.WATER
-                            && w.getSky(x, y + 1, z) < 8)     // dark = cave or deep night
-                        return new double[]{x + 0.5, y + 1.02, z + 0.5};
-                    break;
-                }
+      return null;
+   }
+
+   public Valkor spawnValkor(World var1, double var2, double var4, double var6) {
+      Valkor var8 = new Valkor(var2, var4, var6);
+      this.mobs.add(var8);
+      return var8;
+   }
+
+   public ValkorIronColossus spawnValkorIronColossus(World var1, double var2, double var4, double var6) {
+      ValkorIronColossus var8 = new ValkorIronColossus(var2, var4, var6, this.rng);
+      this.mobs.add(var8);
+      return var8;
+   }
+
+   public OphirAbyssalLeviathan spawnOphir(World var1, double var2, double var4, double var6) {
+      OphirAbyssalLeviathan var8 = new OphirAbyssalLeviathan(var2, var4, var6, this.rng);
+      this.mobs.add(var8);
+      return var8;
+   }
+
+   public SolisZeroBrokenRelay spawnSolisZero(World var1, double var2, double var4, double var6) {
+      SolisZeroBrokenRelay var8 = new SolisZeroBrokenRelay(var2, var4, var6, this.rng);
+      this.mobs.add(var8);
+      return var8;
+   }
+
+   private double[] findSpot(World var1, Player var2, int var3, int var4) {
+      for (int var5 = 0; var5 < 8; var5++) {
+         double var6 = this.rng.nextDouble() * Math.PI * 2.0;
+         int var8 = var3 + this.rng.nextInt(Math.max(1, var4 - var3));
+         int var9 = (int)Math.floor(var2.x + Math.cos(var6) * (double)var8);
+         int var10 = (int)Math.floor(var2.z + Math.sin(var6) * (double)var8);
+         if (var1.isLoaded(var9, var10)) {
+            for (int var11 = 120; var11 >= 8; var11--) {
+               int var12 = var1.getBlock(var9, var11, var10);
+               if (var12 == -1) {
+                  return null;
+               }
+
+               if (var12 > 0 && Blocks.solid(var12)) {
+                  if (var1.getBlock(var9, var11 + 1, var10) == 0
+                     && var1.getBlock(var9, var11 + 2, var10) == 0
+                     && var1.getBlock(var9, var11 + 1, var10) != 9
+                     && var1.getSky(var9, var11 + 1, var10) >= 10) {
+                     return new double[]{(double)var9 + 0.5, (double)var11 + 1.02, (double)var10 + 0.5};
+                  }
+                  break;
+               }
             }
-        }
-        return null;
-    }
+         }
+      }
 
-    /** Nearest mob whose per-kind hitbox intersects the eye ray within reach,
-     *  or null. Stage A overload: also reports the ray entry distance into the
-     *  winning hitbox (outHit[0]) so the melee path can resolve hit POSITIONS
-     *  (KilnWarden weakpoint drum needs the exact strike point). */
-    public Mob raycast(double ex, double ey, double ez, double dx, double dy, double dz, double reach, double[] outHit) {
-        Mob best = null;
-        double bestT = reach;
-        for (Mob m : mobs) {
-            if (m.dead) continue;
-            double[] hb = hitboxOf(m);
-            double t = rayAabb(ex, ey, ez, dx, dy, dz,
-                    m.x - hb[0], m.y, m.z - hb[2], m.x + hb[0], m.y + hb[1], m.z + hb[2]);
-            if (t >= 0 && t < bestT) { bestT = t; best = m; }
-        }
-        if (outHit != null && outHit.length > 0) outHit[0] = bestT;
-        return best;
-    }
+      return null;
+   }
 
-    public Mob raycast(double ex, double ey, double ez, double dx, double dy, double dz, double reach) {
-        return raycast(ex, ey, ez, dx, dy, dz, reach, null);
-    }
+   private double[] findDarkSpot(World var1, Player var2, int var3, int var4, int var5) {
+      for (int var6 = 0; var6 < 10; var6++) {
+         double var7 = this.rng.nextDouble() * Math.PI * 2.0;
+         int var9 = var3 + this.rng.nextInt(Math.max(1, var4 - var3));
+         int var10 = (int)Math.floor(var2.x + Math.cos(var7) * (double)var9);
+         int var11 = (int)Math.floor(var2.z + Math.sin(var7) * (double)var9);
+         if (var1.isLoaded(var10, var11)) {
+            int var12 = Math.min(var5, 150);
 
-    /** PHASE 10: every alive mob within `r` metres of a point (XZ + Y) - the
-     *  Arc chain and the Thermal steam burst resolve their targets here. */
-    public List<Mob> mobsInRadius(double x, double y, double z, double r) {
-        List<Mob> out = new ArrayList<>();
-        double rSq = r * r;
-        for (Mob m : mobs) {
-            if (m.dead) continue;
-            double dx = m.x - x, dy = (m.y + 0.8) - y, dz = m.z - z;
-            if (dx * dx + dy * dy + dz * dz <= rSq) out.add(m);
-        }
-        return out;
-    }
+            for (int var13 = var12; var13 >= 8; var13--) {
+               int var14 = var1.getBlock(var10, var13, var11);
+               if (var14 == -1) {
+                  return null;
+               }
 
-    /**
-     * PHASE 10: the defensive gate EVERY mob attack passes through.
-     * 1. PARRY window (BLOCK tapped within the last 150 ms): the hit deflects,
-     *    the attacker eats +30 poise, 55 ms hitstop, amber toast. The Dynamo
-     *    Core relic charges the next 3 hits with Arc on a successful parry.
-     * 2. Gloom attackers mark the player DIMMED (lantern halved 6 s).
-     * 3. Plain damage (Player.damage applies the block/guard-break layer).
-     * Returns true only when the hit actually LANDED (caller fx/knockback).
-     */
-    private boolean playerHit(Player p, Mob m, int dmg, String cause, GameState st) {
-        if (p.isCreative()) return false;   // G2.4: creative players are untouchable
-        if (p.parryTicks > 0 && !m.dead) {
-            p.parryTicks = 0;
-            m.hurt(0, p.x + 0.01, p.z, 30);   // deflect: attacker +30 poise damage
-            if ("dynamo_core_relic".equals(bf.game.ItemRegistry.relic(p.relicId))) p.relicArcCharges = 3;
-            if (st != null) {
-                st.hitstopTicks = 3; st.toast("PARRY!");
-                // G1.5: parry clang
-                st.audio.play(p.world(), "parry", p.x, p.y + 1.4, p.z, 1.2f);
+               if (var14 > 0 && Blocks.solid(var14)) {
+                  if (var1.getBlock(var10, var13 + 1, var11) == 0
+                     && var1.getBlock(var10, var13 + 2, var11) == 0
+                     && var1.getBlock(var10, var13 + 1, var11) != 9
+                     && var1.getSky(var10, var13 + 1, var11) < 8) {
+                     return new double[]{(double)var10 + 0.5, (double)var13 + 1.02, (double)var11 + 0.5};
+                  }
+                  break;
+               }
             }
-            return false;
-        }
-        boolean landed = p.damage(dmg, cause);
-        if (landed && m.gloomTagged) p.dimmedTicks = 120;   // canon: 6 s Dimmed
-        return landed;
-    }
+         }
+      }
 
-    /** Per-kind targetable half-extents {xw, yh, zw} (Valkor matches the
-     *  RENDER_SCALE-d body exactly; bosses read slightly generous on purpose). */
-    private static double[] hitboxOf(Mob m) {
-        return switch (m.kind) {
-            case HUSK ->      new double[]{0.34, 1.9, 0.34};
-            case GRAZER ->    new double[]{0.52, 1.35, 0.52};
-            case CINDER ->    new double[]{0.32, 1.05, 0.32};
-            case STALKER ->   new double[]{0.34, 2.25, 0.34};
-            case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
-            case VALKOR ->    new double[]{Valkor.RENDER_SCALE * 2.0, Valkor.RENDER_SCALE * 5.5, Valkor.RENDER_SCALE * 2.0};
-            // Phase 7: Wave-2 boxmodel mobs (authored voxel bounds x render scale)
-            case GLOOM_STALKER -> new double[]{0.45, GloomStalker.RENDER_SCALE * 1.62, 0.55};
-            case IRON_COLOSSUS -> new double[]{IronColossus.RENDER_SCALE * 3.56,
-                    IronColossus.RENDER_SCALE * 14.0, IronColossus.RENDER_SCALE * 2.5};
-            // Phase 8: Wave 3 boxmodel mobs
-            case FERAL_AUTOMATON -> new double[]{0.3, 1.45, 0.3};
-            case CRITTER_45A1 -> new double[]{0.28, 0.9, 0.28};
-            // Stage A: v5 rigged mobs
-            case MOSS_STALKER -> new double[]{0.55, 0.95, 0.55};
-            case GLOOM_LURKER -> new double[]{0.40, 1.90, 0.40};
-            case SLAG_HOUND -> new double[]{0.45, 1.00, 0.55};
-            case KILN_WARDEN -> new double[]{0.90, 2.30, 0.90};
-            // PART 1 (Design Bridge batch): the Act II-IV apex bosses
-            case VALKOR_IRON_COLOSSUS -> new double[]{ValkorIronColossus.RENDER_SCALE * 3.6,
-                    ValkorIronColossus.RENDER_SCALE * 12.0, ValkorIronColossus.RENDER_SCALE * 3.0};
-            case OPHIR_LEVIATHAN -> new double[]{OphirAbyssalLeviathan.RENDER_SCALE * 4.2,
-                    OphirAbyssalLeviathan.RENDER_SCALE * 8.5, OphirAbyssalLeviathan.RENDER_SCALE * 5.5};
-            case SOLIS_ZERO -> new double[]{SolisZeroBrokenRelay.RENDER_SCALE * 3.8,
-                    SolisZeroBrokenRelay.RENDER_SCALE * 10.0, SolisZeroBrokenRelay.RENDER_SCALE * 3.8};
-            // G5.2b: the BrambleSentinel hitbox scales by worldScale (aabb() applies it too)
-            case BRAMBLE_SENTINEL -> new double[]{0.55 * BrambleSentinel.WORLD_SCALE,
-                    0.95 * BrambleSentinel.WORLD_SCALE, 0.55 * BrambleSentinel.WORLD_SCALE};
-        };
-    }
+      return null;
+   }
 
-    /** Entry distance of a ray into an AABB, or -1 if it misses. */
-    private static double rayAabb(double ox, double oy, double oz, double dx, double dy, double dz,
-                                  double x0, double y0, double z0, double x1, double y1, double z1) {
-        double tmin = 0, tmax = Double.MAX_VALUE;
-        if (Math.abs(dx) < 1e-9) { if (ox < x0 || ox > x1) return -1; }
-        else {
-            double t1 = (x0 - ox) / dx, t2 = (x1 - ox) / dx;
-            tmin = Math.max(tmin, Math.min(t1, t2));
-            tmax = Math.min(tmax, Math.max(t1, t2));
-        }
-        if (Math.abs(dy) < 1e-9) { if (oy < y0 || oy > y1) return -1; }
-        else {
-            double t1 = (y0 - oy) / dy, t2 = (y1 - oy) / dy;
-            tmin = Math.max(tmin, Math.min(t1, t2));
-            tmax = Math.min(tmax, Math.max(t1, t2));
-        }
-        if (Math.abs(dz) < 1e-9) { if (oz < z0 || oz > z1) return -1; }
-        else {
-            double t1 = (z0 - oz) / dz, t2 = (z1 - oz) / dz;
-            tmin = Math.max(tmin, Math.min(t1, t2));
-            tmax = Math.min(tmax, Math.max(t1, t2));
-        }
-        return tmax >= tmin && tmax > 0 ? Math.max(tmin, 0) : -1;
-    }
+   public Mob raycast(double var1, double var3, double var5, double var7, double var9, double var11, double var13, double[] var15) {
+      Mob var16 = null;
+      double var17 = var13;
 
-    public void clear() { mobs.clear(); }
+      for (Mob var20 : this.mobs) {
+         if (!var20.dead) {
+            double[] var21 = hitboxOf(var20);
+            double var22 = rayAabb(
+               var1, var3, var5, var7, var9, var11, var20.x - var21[0], var20.y, var20.z - var21[2], var20.x + var21[0], var20.y + var21[1], var20.z + var21[2]
+            );
+            if (var22 >= 0.0 && var22 < var17) {
+               var17 = var22;
+               var16 = var20;
+            }
+         }
+      }
 
-    public int count(Mob.Kind k) {
-        int n = 0;
-        for (Mob m : mobs) if (m.kind == k) n++;
-        return n;
-    }
+      if (var15 != null && var15.length > 0) {
+         var15[0] = var17;
+      }
+
+      return var16;
+   }
+
+   public Mob raycast(double var1, double var3, double var5, double var7, double var9, double var11, double var13) {
+      return this.raycast(var1, var3, var5, var7, var9, var11, var13, null);
+   }
+
+   public List<Mob> mobsInRadius(double var1, double var3, double var5, double var7) {
+      ArrayList var9 = new ArrayList();
+      double var10 = var7 * var7;
+
+      for (Mob var13 : this.mobs) {
+         if (!var13.dead) {
+            double var14 = var13.x - var1;
+            double var16 = var13.y + 0.8 - var3;
+            double var18 = var13.z - var5;
+            if (var14 * var14 + var16 * var16 + var18 * var18 <= var10) {
+               var9.add(var13);
+            }
+         }
+      }
+
+      return var9;
+   }
+
+   private boolean playerHit(Player var1, Mob var2, int var3, String var4, GameState var5) {
+      if (var1.isCreative()) {
+         return false;
+      } else if (var1.parryTicks > 0 && !var2.dead) {
+         var1.parryTicks = 0;
+         var2.hurt(0.0, var1.x + 0.01, var1.z, 30.0);
+         if ("dynamo_core_relic".equals(ItemRegistry.relic(var1.relicId))) {
+            var1.relicArcCharges = 3;
+         }
+
+         if (var5 != null) {
+            var5.hitstopTicks = 3;
+            var5.toast("PARRY!");
+            var5.audio.play(var1.world(), "parry", var1.x, var1.y + 1.4, var1.z, 1.2F);
+         }
+
+         return false;
+      } else {
+         boolean var6 = var1.damage(var3, var4);
+         if (var6 && var2.gloomTagged) {
+            var1.dimmedTicks = 120;
+         }
+
+         return var6;
+      }
+   }
+
+   private static double[] hitboxOf(Mob var0) {
+      return switch (var0.kind) {
+         case VALKOR -> new double[]{1.0, 2.75, 1.0};
+         case IRON_COLOSSUS -> new double[]{1.1391999745368957, 4.479999899864197, 0.7999999821186066};
+         case KILN_WARDEN -> new double[]{0.9, 2.3, 0.9};
+         case VALKOR_IRON_COLOSSUS -> new double[]{1.9800000429153444, 6.6000001430511475, 1.6500000357627869};
+         case OPHIR_LEVIATHAN -> new double[]{2.604000020027161, 5.2700000405311584, 3.4100000262260437};
+         case SOLIS_ZERO -> new double[]{2.28000009059906, 6.000000238418579, 2.28000009059906};
+         case BRAMBLE_SENTINEL -> new double[]{5.210526371002198, 9.000000095367431, 5.210526371002198};
+         case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
+         case HUSK -> new double[]{0.34, 1.9, 0.34};
+         case GRAZER -> new double[]{0.52, 1.35, 0.52};
+         case CINDER -> new double[]{0.32, 1.05, 0.32};
+         case STALKER -> new double[]{0.34, 2.25, 0.34};
+         case GLOOM_STALKER -> new double[]{0.45, 1.62, 0.55};
+         case FERAL_AUTOMATON -> new double[]{0.3, 1.45, 0.3};
+         case CRITTER_45A1 -> new double[]{0.28, 0.9, 0.28};
+         case MOSS_STALKER -> new double[]{0.55, 0.95, 0.55};
+         case GLOOM_LURKER -> new double[]{0.4, 1.9, 0.4};
+         case SLAG_HOUND -> new double[]{0.45, 1.0, 0.55};
+      };
+   }
+
+   private static double rayAabb(
+      double var0,
+      double var2,
+      double var4,
+      double var6,
+      double var8,
+      double var10,
+      double var12,
+      double var14,
+      double var16,
+      double var18,
+      double var20,
+      double var22
+   ) {
+      double var24 = 0.0;
+      double var26 = Double.MAX_VALUE;
+      if (Math.abs(var6) < 1.0E-9) {
+         if (var0 < var12 || var0 > var18) {
+            return -1.0;
+         }
+      } else {
+         double var28 = (var12 - var0) / var6;
+         double var30 = (var18 - var0) / var6;
+         var24 = Math.max(var24, Math.min(var28, var30));
+         var26 = Math.min(var26, Math.max(var28, var30));
+      }
+
+      if (Math.abs(var8) < 1.0E-9) {
+         if (var2 < var14 || var2 > var20) {
+            return -1.0;
+         }
+      } else {
+         double var32 = (var14 - var2) / var8;
+         double var34 = (var20 - var2) / var8;
+         var24 = Math.max(var24, Math.min(var32, var34));
+         var26 = Math.min(var26, Math.max(var32, var34));
+      }
+
+      if (Math.abs(var10) < 1.0E-9) {
+         if (var4 < var16 || var4 > var22) {
+            return -1.0;
+         }
+      } else {
+         double var33 = (var16 - var4) / var10;
+         double var35 = (var22 - var4) / var10;
+         var24 = Math.max(var24, Math.min(var33, var35));
+         var26 = Math.min(var26, Math.max(var33, var35));
+      }
+
+      return var26 >= var24 && var26 > 0.0 ? Math.max(var24, 0.0) : -1.0;
+   }
+
+   public void clear() {
+      this.mobs.clear();
+   }
+
+   public int count(Mob.Kind var1) {
+      int var2 = 0;
+
+      for (Mob var4 : this.mobs) {
+         if (var4.kind == var1) {
+            var2++;
+         }
+      }
+
+      return var2;
+   }
+
+   public static final class BossDef {
+      public final String id;
+      public final String kind;
+      public final List<String> aliases;
+      public final int health;
+      public final int damage;
+      public final int poise;
+      public final float kbResist;
+
+      BossDef(String var1, String var2, List<String> var3, int var4, int var5, int var6, float var7) {
+         this.id = var1;
+         this.kind = var2;
+         this.aliases = var3;
+         this.health = var4;
+         this.damage = var5;
+         this.poise = var6;
+         this.kbResist = var7;
+      }
+   }
+
+   private static record PendingSpawn(String kind, double x, double y, double z, int ticksLeft) {
+   }
 }

@@ -1,0 +1,113 @@
+=== STRATA perf log Fri Dec 04 07:35:21 UTC 2026 ===
+[sys] os=Linux amd64 cores=2 jvmHeapMax=1012MB java=21.0.13.1
+[gl] vendor=Mesa renderer=llvmpipe (LLVM 19.1.7, 256 bits) version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[cfg] preset=ultra renderScale=50% viewDistance=8 mesherThreads=1
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 171 ms in phase=idle (phase for 171 ms, frame gap 171 ms) stack top:
+    at bf.world.gen.MacroSiteRegistry.carve(MacroSiteRegistry.java:167)
+    at bf.world.WorldGen.terrainHeight(WorldGen.java:127)
+    at bf.world.WorldGen.groundHeight(WorldGen.java:160)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:285)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:349)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:380)
+    at bf.Main.main(Main.java:879)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=46MB max=1012MB [gc] collections=7 time=55ms [q] mesher=0 upload=0 dirty=17%n[thread] thread=main state=RUNNABLE
+    at bf.util.Noise.fbm3(Noise.java:162)
+    at bf.world.WorldGen.stoneOr(WorldGen.java:346)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:297)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:349)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:425)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:383)
+    at bf.Main.main(Main.java:879)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[HITCH] 189 ms in phase=renderSubmit (phase for 148 ms, frame gap 189 ms) stack top:
+    at org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+    at org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+    at bf.gfx.Renderer.render(Renderer.java:1626)
+    at bf.Main.main(Main.java:1523)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=123MB max=1012MB [gc] collections=9 time=112ms [q] mesher=0 upload=0 dirty=73%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+    at org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+    at bf.gfx.Renderer.render(Renderer.java:1840)
+    at bf.Main.main(Main.java:1523)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-mesher-1 WAITING%n  strata-gen-1 RUNNABLE
+[hb] fps=2 avgMs=645.2 p95=645.2 max=645.2 | poll=0.1 tick=0.0 gen=0.0 light=0.0 meshUp=1.3 upload=0.0 save=0.0 render=643.3 swap=0.5 | gpu: sky=136 terr=0 water=0 post=0 total=0 | heap=82/1012MB gc=8/96ms | q: mesher=1 upload=1 dirty=61 loaded=61 | cpu=0% hitches=2
+[gc] 96ms across 8 collection(s) in the last window - sustained GC pressure
+[HITCH] 161 ms in phase=renderSubmit (phase for 61 ms, frame gap 161 ms) stack top:
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:897)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:758)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:2487)
+    at bf.gfx.Renderer.render(Renderer.java:1184)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 318 ms in phase=glfwSwapBuffers (phase for 10 ms, frame gap 319 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:1703)
+[HITCH] 192 ms in phase=renderSubmit (phase for 102 ms, frame gap 193 ms) stack top:
+    at org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+    at org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+    at bf.gfx.Renderer.render(Renderer.java:1840)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 343 ms in phase=glfwSwapBuffers (phase for 37 ms, frame gap 343 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:1703)
+[HITCH] 191 ms in phase=renderSubmit (phase for 79 ms, frame gap 192 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glClear(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1282)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 342 ms in phase=glfwSwapBuffers (phase for 13 ms, frame gap 343 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:1703)
+[HITCH] 198 ms in phase=renderSubmit (phase for 139 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL43C.glDispatchCompute(Native Method)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3122)
+    at bf.gfx.Renderer.render(Renderer.java:1959)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 249 ms in phase=glfwSwapBuffers (phase for 42 ms, frame gap 249 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:1703)
+[HITCH] 199 ms in phase=renderSubmit (phase for 113 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL30C.glBlitFramebuffer(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1778)
+    at bf.Main.main(Main.java:1523)
+[hb] fps=2 avgMs=430.6 p95=917.8 max=917.8 | poll=0.2 tick=35.6 gen=0.0 light=0.0 meshUp=6.6 upload=4.2 save=0.0 render=361.4 swap=22.6 | gpu: sky=72 terr=38 water=3 post=94 total=0 | heap=245/1012MB gc=1/14ms | q: mesher=17 upload=17 dirty=138 loaded=145 | cpu=100% hitches=11
+[HITCH] 163 ms in phase=renderSubmit (phase for 3 ms, frame gap 163 ms) stack top:
+    at java.base/java.util.HashMap.computeIfAbsent(HashMap.java:1214)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:2255)
+    at bf.gfx.Renderer.render(Renderer.java:1184)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 155 ms in phase=idle (phase for 22 ms, frame gap 156 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$ValueIterator.next(ConcurrentHashMap.java:3483)
+    at bf.world.ChunkManager.update(ChunkManager.java:570)
+    at bf.Main.main(Main.java:1480)
+[HITCH] 216 ms in phase=renderSubmit (phase for 51 ms, frame gap 217 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glClear(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1282)
+    at bf.Main.main(Main.java:1523)
+[HITCH] 163 ms in phase=idle (phase for 1 ms, frame gap 164 ms) stack top:
+    at bf.world.ChunkManager.ensureGenPool(ChunkManager.java:58)
+    at bf.world.ChunkManager.submitTerrainTask(ChunkManager.java:74)
+    at bf.world.ChunkManager.update(ChunkManager.java:507)
+    at bf.Main.main(Main.java:1480)
+[HITCH] 214 ms in phase=renderSubmit (phase for 49 ms, frame gap 215 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glClear(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1282)
+    at bf.Main.main(Main.java:1523)
+=== final summary Fri Dec 04 07:35:27 UTC 2026 ===
+[sum] uptime=5.8s frames=10 avgFps=1.7 hitches=16 freezes=2
+[sum] phase totals: glfwPollEvents=1ms simTick=249ms meshSnapshot=47ms vboUpload=30ms autosave=0ms renderSubmit=3173ms glfwSwapBuffers=158ms 
+[tail] last 10 frames:
+  f=  645.16 gpu=  0.0 heap=82/1012MB gc=8/96ms q=1/1 hitch=true
+  f=  917.79 gpu=  0.0 heap=115/1012MB gc=2/29ms q=0/0 hitch=true
+  f=  254.57 gpu=  0.0 heap=165/1012MB gc=5/14ms q=9/9 hitch=true
+  f=  335.92 gpu=  0.0 heap=207/1012MB gc=1/6ms q=10/10 hitch=true
+  f=  288.43 gpu=  0.0 heap=199/1012MB gc=1/12ms q=19/19 hitch=true
+  f=  241.54 gpu=  0.0 heap=237/1012MB gc=0/0ms q=20/20 hitch=true
+  f=  331.05 gpu=  0.0 heap=245/1012MB gc=1/14ms q=17/17 hitch=true
+  f=  366.47 gpu=  0.0 heap=257/1012MB gc=4/45ms q=31/31 hitch=true
+  f=  462.83 gpu=  0.0 heap=240/1012MB gc=5/20ms q=37/37 hitch=true
+  f=  444.61 gpu=  0.0 heap=298/1012MB gc=4/38ms q=50/50 hitch=false
+=== end of log ===

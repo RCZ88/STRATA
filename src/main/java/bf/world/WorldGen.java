@@ -3,1171 +3,1600 @@ package bf.world;
 import bf.game.Blocks;
 import bf.util.Noise;
 import bf.util.Rng;
+import bf.world.gen.CampSpawner;
+import bf.world.gen.MacroPrefabStamper;
 import bf.world.gen.MacroSiteRegistry;
+import bf.world.gen.RuinGenerator;
+import bf.world.gen.StarterMachineSpawner;
 import bf.world.gen.StrataLayout;
-
+import bf.world.gen.StructureLoader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Deterministic world generation: 18 biomes, mountain ridges, rivers, caves,
- * ore veins, biome-specific trees/flora, oceans with kelp and coral, and
- * naturally generated infrastructure (villages, farms, wells, paths, ruins,
- * desert pyramids, underground vaults, witch huts).
- *
- * Two-stage design kills the classic "void hole" bug: terrain is generated
- * chunk-by-chunk independently; features (trees etc.) and structures are
- * stamped only after all 8 neighbors have terrain, and features never
- * overwrite existing blocks - so nothing can ever punch a hole through the
- * bottom of the world.
- */
 public final class WorldGen {
+   public RuinGenerator ruins;
+   public StructureLoader landmarks;
+   public StrataLayout strata;
+   public MacroSiteRegistry macroSites;
+   public MacroPrefabStamper macroPrefabs;
+   public CampSpawner campSpawner;
+   public StarterMachineSpawner starterMachines;
+   private WaterPlane waterPlane;
+   public static final int SEA = 62;
+   public static final int WORLD_BOTTOM = 0;
+   public static final int DEEP_OCEAN = 0;
+   public static final int OCEAN = 1;
+   public static final int RIVER = 2;
+   public static final int BEACH = 3;
+   public static final int STONY_SHORE = 4;
+   public static final int PLAINS = 5;
+   public static final int FOREST = 6;
+   public static final int BIRCH_FOREST = 7;
+   public static final int TAIGA = 8;
+   public static final int SNOWY_PLAINS = 9;
+   public static final int DESERT = 10;
+   public static final int BADLANDS = 11;
+   public static final int SAVANNA = 12;
+   public static final int SWAMP = 13;
+   public static final int JUNGLE = 14;
+   public static final int MOUNTAINS = 15;
+   public static final int SNOWY_PEAKS = 16;
+   public static final int CHERRY_GROVE = 17;
+   public static final String[] NAMES = new String[]{
+      "Deep Ocean",
+      "Ocean",
+      "River",
+      "Beach",
+      "Stony Shore",
+      "Plains",
+      "Forest",
+      "Birch Forest",
+      "Taiga",
+      "Snowy Plains",
+      "Desert",
+      "Badlands",
+      "Savanna",
+      "Swamp",
+      "Jungle",
+      "Mountains",
+      "Snowy Peaks",
+      "Cherry Grove"
+   };
+   private final long seed;
+   private final Noise nCont;
+   private final Noise nEros;
+   private final Noise nRidge;
+   private final Noise nMount;
+   private final Noise nDetail;
+   private final Noise nTemp;
+   private final Noise nHumid;
+   private final Noise nRiver;
+   private final Noise nBad;
+   private final Noise nPatch;
+   private final Noise nCaveA;
+   private final Noise nCaveB;
+   private final Noise nCheese;
+   private final Noise nClay;
+   private final Noise nCherry;
+   private static final int REGION = 24;
+   private final Map<Long, List<Building>> regionCache = new LinkedHashMap<>();
 
-    /** Phase 3C: physics-verified ruin engine (wired by World after construction). */
-    public bf.world.gen.RuinGenerator ruins;
-    /** Phase 8: macro-region landmark structure loader (boot-parsed, stamped per chunk). */
-    public bf.world.gen.StructureLoader landmarks;
-    /** Stage B: concentric strata topology + alien landform shaping (strata_layout.json). */
-    public StrataLayout strata;
-    /** Stage B: macro-landmark / sump / camp-socket reservation pre-pass (macro_sites.json). */
-    public MacroSiteRegistry macroSites;
-    /** Stage C3: the four .strata_prefab macro landmarks (wired by World). */
-    public bf.world.gen.MacroPrefabStamper macroPrefabs;
-    /** Stage C6: enemy-camp socket stamping (wired by World). */
-    public bf.world.gen.CampSpawner campSpawner;
-    /** Stage C1: per-column water plane override (drained sectors flood to
-     *  the ledger's waterLevel, not the global sea level). Wired by Main from
-     *  the RegionSectorState; null = the classic global SEA plane. */
-    private WaterPlane waterPlane;
+   public void setWaterPlane(WaterPlane var1) {
+      this.waterPlane = var1;
+   }
 
-    /** Stage C1: per-column water plane provider (see setWaterPlane). */
-    public interface WaterPlane { int at(int x, int z); }
+   public WorldGen(long var1) {
+      this.seed = var1;
+      this.strata = StrataLayout.load(var1);
+      this.macroSites = MacroSiteRegistry.load(var1);
+      this.nCont = new Noise(var1 ^ 790526L);
+      this.nEros = new Noise(var1 ^ 58373L);
+      this.nRidge = new Noise(var1 ^ 138606L);
+      this.nMount = new Noise(var1 ^ 319655L);
+      this.nDetail = new Noise(var1 ^ 909729L);
+      this.nTemp = new Noise(var1 ^ 32333L);
+      this.nHumid = new Noise(var1 ^ 18461L);
+      this.nRiver = new Noise(var1 ^ 138978L);
+      this.nBad = new Noise(var1 ^ 47633L);
+      this.nPatch = new Noise(var1 ^ 632772L);
+      this.nCaveA = new Noise(var1 ^ 828129L);
+      this.nCaveB = new Noise(var1 ^ 828130L);
+      this.nCheese = new Noise(var1 ^ 806629L);
+      this.nClay = new Noise(var1 ^ 49575L);
+      this.nCherry = new Noise(var1 ^ 806439L);
+   }
 
-    /** Installs the sector-aware water plane (null restores the global SEA). */
-    public void setWaterPlane(WaterPlane p) { this.waterPlane = p; }
+   public long seed() {
+      return this.seed;
+   }
 
-    public static final int SEA = 62;
-    public static final int WORLD_BOTTOM = 0;
+   private static double ss(double var0, double var2, double var4) {
+      double var6 = Math.clamp((var4 - var0) / (var2 - var0), 0.0, 1.0);
+      return var6 * var6 * (3.0 - 2.0 * var6);
+   }
 
-    // Biome ids (keep in sync with NAMES)
-    public static final int DEEP_OCEAN = 0, OCEAN = 1, RIVER = 2, BEACH = 3, STONY_SHORE = 4,
-            PLAINS = 5, FOREST = 6, BIRCH_FOREST = 7, TAIGA = 8, SNOWY_PLAINS = 9,
-            DESERT = 10, BADLANDS = 11, SAVANNA = 12, SWAMP = 13, JUNGLE = 14,
-            MOUNTAINS = 15, SNOWY_PEAKS = 16, CHERRY_GROVE = 17;
+   private static double lerp(double var0, double var2, double var4) {
+      return var0 + (var2 - var0) * var4;
+   }
 
-    public static final String[] NAMES = {
-            "Deep Ocean", "Ocean", "River", "Beach", "Stony Shore",
-            "Plains", "Forest", "Birch Forest", "Taiga", "Snowy Plains",
-            "Desert", "Badlands", "Savanna", "Swamp", "Jungle",
-            "Mountains", "Snowy Peaks", "Cherry Grove"};
+   public double terrainHeight(int var1, int var2) {
+      double var3 = this.legacyTerrainHeight(var1, var2);
+      var3 = this.strata.shape(var1, var2, var3);
+      var3 = this.macroSites.carve(var1, var2, var3);
+      return Math.clamp(var3, 8.0, 190.0);
+   }
 
-    private final long seed;
-    private final Noise nCont, nEros, nRidge, nMount, nDetail, nTemp, nHumid, nRiver,
-            nBad, nPatch, nCaveA, nCaveB, nCheese, nClay, nCherry;
+   private double legacyTerrainHeight(int var1, int var2) {
+      // v5.6.1: two-stage asymmetric domain warp. The old direct sampling produced
+      // mathematically "too perfect" symmetrical hills and perfectly straight
+      // coastlines (user report). Warping the sample domain shears macro shapes
+      // off-axis while staying deterministic per (x,z) and chunk-border safe.
+      double varWarpX = this.nEros.fbm2((double)var1 / 430.0, (double)var2 / 430.0, 23, 2) * 52.0;
+      double varWarpZ = this.nEros.fbm2((double)(var1 + 51231) / 430.0, (double)(var2 - 51231) / 430.0, 24, 2) * 52.0;
+      double varWX = (double)var1 + varWarpX;
+      double varWZ = (double)var2 + varWarpZ;
+      double var9 = this.nCont.fbm2(varWX / 950.0, varWZ / 950.0, 11, 5);
+      double var11 = this.nEros.fbm2(varWX / 520.0, varWZ / 520.0, 12, 4);
+      double var13 = this.nRidge.ridged2(varWX / 300.0, varWZ / 300.0, 13, 5);
+      double var15 = this.nDetail.fbm2(varWX / 95.0, varWZ / 95.0, 14, 4);
+      // micro-crag jitter: kills the plastic-smooth close-up ramps on land
+      if (var9 > 0.0) {
+         var15 += this.nDetail.fbm2((double)var1 / 23.0, (double)var2 / 23.0, 25, 2) * 0.35;
+      }
+      double var17 = ss(0.0, 0.45, this.nMount.fbm2((double)var1 / 600.0, (double)var2 / 600.0, 15, 3)) * ss(-0.05, 0.3, var9);
+      double var7;
+      if (var9 < 0.0) {
+         // v5.6.1: continental base raised 63 -> 67 and ocean depth softened
+         // 34 -> 26 - the old curve made ~half the map deep ocean; now only the
+         // deep continental basins flood and coastline density roughly doubles
+         var7 = 67.0 + var9 * 26.0 + var15 * 3.5;
+      } else {
+         var7 = 66.0 + var9 * 26.0 + var15 * 7.0 * (0.6 + 0.4 * var11 * 0.5 + 0.4);
+         var7 += var13 * 95.0 * var17;
+      }
 
-    /** Region -> stamped building list cache (deterministic structure layout). */
-    private static final int REGION = 24;
-    private final Map<Long, List<Building>> regionCache = new LinkedHashMap<>();
+      double var5;
+      if (var7 > 61.0 && (var5 = 1.0 - ss(0.015, 0.055, Math.abs(this.nRiver.fbm2((double)var1 / 760.0, (double)var2 / 760.0, 16, 3)))) > 0.0) {
+         double var19 = 60.0 - 2.0 * var5;
+         var7 = lerp(var7, var19, Math.min(1.0, var5 * 1.8) * ss(63.0, 74.0, var7));
+      }
 
-    private static final class Building {
-        final int type; // 0 hut, 1 farm, 2 well, 3 lamp, 4 ruins, 5 pyramid, 6 vault, 7 witch hut
-        final int x, z, w, d;   // world footprint (x,z = min corner)
-        final int y;            // ground/floor level
-        final int variant;
-        Building(int type, int x, int z, int w, int d, int y, int variant) {
-            this.type = type; this.x = x; this.z = z; this.w = w; this.d = d; this.y = y; this.variant = variant;
-        }
-    }
+      double var3;
+      if ((var3 = this.nBad.fbm2((double)var1 / 420.0, (double)var2 / 420.0, 17, 3)) > 0.55 && var7 > 62.0) {
+         var7 += (var3 - 0.55) * 34.0 * ss(0.45, 0.75, this.nTemp.fbm2((double)var1 / 750.0, (double)var2 / 750.0, 18, 3));
+      }
 
-    public WorldGen(long seed) {
-        this.seed = seed;
-        // Stage B (Sprint 3B): the concentric-strata topology + alien landform
-        // math and the macro-site reservation pre-pass. Both load their data
-        // from resources/worldgen/*.json and are deterministic per seed.
-        this.strata = StrataLayout.load(seed);
-        this.macroSites = MacroSiteRegistry.load(seed);
-        nCont = new Noise(seed ^ 0xC0FFE);
-        nEros = new Noise(seed ^ 0xE405);
-        nRidge = new Noise(seed ^ 0x21D6E);
-        nMount = new Noise(seed ^ 0x4E0A7);
-        nDetail = new Noise(seed ^ 0xDE1A1);
-        nTemp = new Noise(seed ^ 0x7E4D);
-        nHumid = new Noise(seed ^ 0x481D);
-        nRiver = new Noise(seed ^ 0x21EE2);
-        nBad = new Noise(seed ^ 0xBA11);
-        nPatch = new Noise(seed ^ 0x9A7C4);
-        nCaveA = new Noise(seed ^ 0xCA2E1);
-        nCaveB = new Noise(seed ^ 0xCA2E2);
-        nCheese = new Noise(seed ^ 0xC4EE5);
-        nClay = new Noise(seed ^ 0xC1A7);
-        nCherry = new Noise(seed ^ 0xC4E27);
-    }
+      return var7;
+   }
 
-    public long seed() { return seed; }
+   public int groundHeight(int var1, int var2) {
+      return (int)Math.round(this.terrainHeight(var1, var2));
+   }
 
-    private static double ss(double a, double b, double x) {
-        double t = Math.clamp((x - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
-    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+   public double exactHeightAt(int var1, int var2) {
+      return this.terrainHeight(var1, var2);
+   }
 
-    // ------------------------------------------------------------------ terrain
+   public int heightAt(int var1, int var2) {
+      return this.groundHeight(var1, var2);
+   }
 
-    public double terrainHeight(int x, int z) {
-        // Stage B pipeline: legacy eroded-core mass -> strata landforms
-        // (tilted slabs / hex benches / trench / spires / rift faults, with
-        // ring-boundary Hermite blends) -> macro-site carve profiles. The
-        // whole chain is pure + continuous, so chunk seams stay impossible.
-        double h = legacyTerrainHeight(x, z);
-        h = strata.shape(x, z, h);
-        h = macroSites.carve(x, z, h);
-        return Math.clamp(h, 8.0, 190.0);
-    }
+   public float cornerDensity(int var1, int var2, int var3) {
+      return this.cornerDensity(var1, var2, var3, this.groundHeight(var1, var3));
+   }
 
-    /** The pre-Stage-B eroded-core heightfield (continents, ridges, rivers,
-     *  badlands) - still the mass every landform recipe shapes. */
-    private double legacyTerrainHeight(int x, int z) {
-        double cont = nCont.fbm2(x / 950.0, z / 950.0, 11, 5);
-        double ero = nEros.fbm2(x / 520.0, z / 520.0, 12, 4);
-        double ridge = nRidge.ridged2(x / 300.0, z / 300.0, 13, 5);
-        double hills = nDetail.fbm2(x / 95.0, z / 95.0, 14, 4);
-        double mMask = ss(0.0, 0.45, nMount.fbm2(x / 600.0, z / 600.0, 15, 3)) * ss(-0.05, 0.3, cont);
+   public float cornerDensity(int var1, int var2, int var3, int var4) {
+      if (var2 < 0) {
+         return 1.0F;
+      } else if (var2 >= 256) {
+         return 0.0F;
+      } else {
+         int var5 = var4 - var2;
+         float var6 = var5 > 2 ? 1.0F : (var5 < -2 ? 0.0F : 0.5F + (float)var5 * 0.25F);
+         if (Math.abs(var5) <= 3) {
+            double var7 = this.nDetail.fbm3((double)var1 / 33.0, (double)var2 / 24.0, (double)var3 / 33.0, 31, 2);
+            var6 += (float)(var7 * 0.16);
+         }
 
-        double h;
-        if (cont < 0) {
-            h = 63 + cont * 34 + hills * 3.5;
-        } else {
-            h = 63 + cont * 26 + hills * 7 * (0.6 + 0.4 * ero * 0.5 + 0.4);
-            h += ridge * 95 * mMask;
-        }
-        // rivers carve down to just below sea level
-        if (h > SEA - 1) {
-            double rv = nRiver.fbm2(x / 760.0, z / 760.0, 16, 3);
-            double river = 1.0 - ss(0.015, 0.055, Math.abs(rv));
-            if (river > 0) {
-                double target = SEA - 2 - 2 * river;
-                h = lerp(h, target, Math.min(1.0, river * 1.8) * ss(SEA + 1, SEA + 12, h));
+         if (var2 > 5 && var2 <= var4 && this.caveAt(var1, var2, var3) > 0.5F) {
+            var6 = 0.0F;
+         }
+
+         return Math.clamp(var6, 0.0F, 1.0F);
+      }
+   }
+
+   public int biomeAt(int var1, int var2) {
+      int var3 = this.groundHeight(var1, var2);
+      return this.biomeAt(var1, var2, var3);
+   }
+
+   public int biomeAt(int var1, int var2, int var3) {
+      double var5 = this.nTemp.fbm2((double)var1 / 750.0, (double)var2 / 750.0, 18, 3) * 0.5 + 0.5;
+      double var7 = this.nHumid.fbm2((double)var1 / 620.0, (double)var2 / 620.0, 19, 3) * 0.5 + 0.5;
+      double var9 = this.nBad.fbm2((double)var1 / 420.0, (double)var2 / 420.0, 17, 3);
+      double var11 = this.nRiver.fbm2((double)var1 / 760.0, (double)var2 / 760.0, 16, 3);
+      boolean var4 = Math.abs(var11) < 0.035 && var3 >= 59 && var3 < 90;
+      if (var3 < 48) {
+         return 0;
+      } else if (var3 < 62) {
+         return 1;
+      } else if (var4) {
+         return 2;
+      } else if (var3 <= 63) {
+         return var5 < 0.22 ? 9 : (ss(0.3, 0.55, this.nMount.fbm2((double)var1 / 600.0, (double)var2 / 600.0, 15, 3)) > 0.5 ? 4 : 3);
+      } else if (var3 > 142) {
+         return 16;
+      } else if (var3 > 108) {
+         return 15;
+      } else if (var9 > 0.62 && var5 > 0.45) {
+         return 11;
+      } else if (var5 < 0.22) {
+         return var7 > 0.5 ? 8 : 9;
+      } else if (var5 > 0.72) {
+         return var7 < 0.35 ? 10 : 12;
+      } else if (var7 > 0.72) {
+         return var5 > 0.55 ? 14 : 13;
+      } else if (var7 > 0.5) {
+         return 6;
+      } else if (var7 > 0.36) {
+         return 7;
+      } else {
+         return this.nCherry.fbm2((double)var1 / 340.0, (double)var2 / 340.0, 20, 3) > 0.52 ? 17 : 5;
+      }
+   }
+
+   public static String name(int var0) {
+      return NAMES[Math.floorMod(var0, NAMES.length)];
+   }
+
+   public int getStratumAt(int var1, int var2) {
+      return this.strata != null ? this.strata.stratumAt(var1, var2) : 1;
+   }
+
+   public static String stratumLabel(int var0) {
+      return switch (var0) {
+         case 1 -> "SPILLWAY SHELF";
+         case 2 -> "SLAG FOUNDRY + BASALT QUARRY";
+         case 3 -> "ABYSSAL TRENCH";
+         case 4 -> "CLOUD SPIRE";
+         default -> "RIFT STRATA";
+      };
+   }
+
+   public String stratumBadgeAt(int var1, int var2) {
+      int var3 = this.getStratumAt(var1, var2);
+      return "STRATUM " + var3 + " · " + stratumLabel(var3);
+   }
+
+   public void generateTerrain(Chunk var1) {
+      int var5 = var1.cx * 16;
+      int var6 = var1.cz * 16;
+      var1.worldSeed = this.seed;
+      var1.modified = false;
+      byte var7 = 5;
+      byte var8 = 5;
+      byte var9 = 33;
+      float[][][] var10 = new float[var7][var9][var8];
+
+      for (int var4 = 0; var4 < var7; var4++) {
+         for (int var3 = 0; var3 < var8; var3++) {
+            for (int var2 = 0; var2 < var9; var2++) {
+               var10[var4][var2][var3] = this.caveAt(var5 + var4 * 4, var2 * 8, var6 + var3 * 4);
             }
-        }
-        // badlands mesa lift
-        double bad = nBad.fbm2(x / 420.0, z / 420.0, 17, 3);
-        if (bad > 0.55 && h > SEA) h += (bad - 0.55) * 34 * ss(0.45, 0.75, nTemp.fbm2(x / 750.0, z / 750.0, 18, 3));
+         }
+      }
 
-        return h;
-    }
-
-    public int groundHeight(int x, int z) { return (int) Math.round(terrainHeight(x, z)); }
-
-    /** Wave 4: the exact continuous terrain height (the fractional generator's
-     *  source of truth; groundHeight/heightAt remain the rounded legacy alias). */
-    public double exactHeightAt(int x, int z) { return terrainHeight(x, z); }
-
-    /** Terrain height alias used by the density field builder. */
-    public int heightAt(int x, int z) { return groundHeight(x, z); }
-
-    // ---- smooth-mode field API (consumed by bf.world.DensityField) ----
-
-    /**
-     * Corner density at a lattice point, in [0, 1]: values >= 0.5 are the solid
-     * side, 0.5 is the surface, small detail noise keeps smooth terrain organic,
-     * caves carve to 0. The 4-arg form reuses a precomputed terrain height.
-     */
-    public float cornerDensity(int x, int y, int z) { return cornerDensity(x, y, z, groundHeight(x, z)); }
-
-    public float cornerDensity(int x, int y, int z, int h) {
-        if (y < 0) return 1f;
-        if (y >= Chunk.SY) return 0f;
-        int dist = h - y; // >0 below ground, <0 above
-        float d;
-        if (dist > 2) d = 1f;
-        else if (dist < -2) d = 0f;
-        else d = 0.5f + dist * 0.25f;
-        if (Math.abs(dist) <= 3) {
-            double n = nDetail.fbm3(x / 33.0, y / 24.0, z / 33.0, 31, 2);
-            d += (float) (n * 0.16);
-        }
-        if (y > 5 && y <= h && caveAt(x, y, z) > 0.5f) d = 0f;
-        return (float) Math.clamp(d, 0f, 1f);
-    }
-
-    public int biomeAt(int x, int z) {
-        int h = groundHeight(x, z);
-        return biomeAt(x, z, h);
-    }
-
-    public int biomeAt(int x, int z, int h) {
-        double t = nTemp.fbm2(x / 750.0, z / 750.0, 18, 3) * 0.5 + 0.5;
-        double hu = nHumid.fbm2(x / 620.0, z / 620.0, 19, 3) * 0.5 + 0.5;
-        double bad = nBad.fbm2(x / 420.0, z / 420.0, 17, 3);
-        double rv = nRiver.fbm2(x / 760.0, z / 760.0, 16, 3);
-        boolean river = Math.abs(rv) < 0.035 && h >= SEA - 3 && h < 90;
-
-        if (h < SEA - 14) return DEEP_OCEAN;
-        if (h < SEA) return OCEAN;
-        if (river) return RIVER;
-        if (h <= SEA + 1) return t < 0.22 ? SNOWY_PLAINS : (ss(0.3, 0.55, nMount.fbm2(x / 600.0, z / 600.0, 15, 3)) > 0.5 ? STONY_SHORE : BEACH);
-        if (h > 142) return SNOWY_PEAKS;
-        if (h > 108) return MOUNTAINS;
-        if (bad > 0.62 && t > 0.45) return BADLANDS;
-        if (t < 0.22) return hu > 0.5 ? TAIGA : SNOWY_PLAINS;
-        if (t > 0.72) return hu < 0.35 ? DESERT : SAVANNA;
-        if (hu > 0.72) return t > 0.55 ? JUNGLE : SWAMP;
-        if (hu > 0.5) return FOREST;
-        if (hu > 0.36) return BIRCH_FOREST;
-        if (nCherry.fbm2(x / 340.0, z / 340.0, 20, 3) > 0.52) return CHERRY_GROVE;
-        return PLAINS;
-    }
-
-    public static String name(int biome) { return NAMES[Math.floorMod(biome, NAMES.length)]; }
-
-    // ------------------------------------------------------------------ G4.1: stratum classification (HUD-facing)
-
-    /**
-     * The STRATUM the world position sits in (1..5, canon numbering):
-     * S1 Spillway Shelf (spawn / river valley), S2 Slag Foundry and Basalt
-     * Quarry, S3 Abyssal Trench, S4 Cloud Spire, S5 Rift Strata. Delegates to
-     * the deterministic StrataLayout classification (ring bands + trench
-     * wedges) - identical answer on every query for the same seed.
-     */
-    public int getStratumAt(int x, int z) {
-        return strata != null ? strata.stratumAt(x, z) : 1;
-    }
-
-    /** Canon display name of a stratum id (the HUD region badge). */
-    public static String stratumLabel(int stratum) {
-        return switch (stratum) {
-            case 1 -> "SPILLWAY SHELF";
-            case 2 -> "SLAG FOUNDRY + BASALT QUARRY";
-            case 3 -> "ABYSSAL TRENCH";
-            case 4 -> "CLOUD SPIRE";
-            default -> "RIFT STRATA";
-        };
-    }
-
-    /** Convenience for the HUD badge: "STRATUM 1 · SPILLWAY SHELF". */
-    public String stratumBadgeAt(int x, int z) {
-        int s = getStratumAt(x, z);
-        return "STRATUM " + s + " \u00b7 " + stratumLabel(s);
-    }
-
-    // ------------------------------------------------------------------ terrain fill
-
-    public void generateTerrain(Chunk c) {
-        int bx = c.cx * 16, bz = c.cz * 16;
-        c.worldSeed = seed;      // save-database grouping key
-        c.modified = false;      // everything below is pristine worldgen, not a player edit
-        // cave density grid (step 4 in x/z, 8 in y) with trilinear interpolation
-        int gxN = 5, gzN = 5, gyN = 33;
-        float[][][] grid = new float[gxN][gyN][gzN];
-        for (int gx = 0; gx < gxN; gx++)
-            for (int gz = 0; gz < gzN; gz++)
-                for (int gy = 0; gy < gyN; gy++)
-                    grid[gx][gy][gz] = caveAt(bx + gx * 4, gy * 8, bz + gz * 4);
-
-        for (int lx = 0; lx < 16; lx++) {
-            for (int lz = 0; lz < 16; lz++) {
-                int wx = bx + lx, wz = bz + lz;
-                // ---- Wave 4: the exact continuous height now DRIVES the column.
-                // totalEighths = round(exactH*8) quantizes the surface onto the
-                // 1/8 m grid; topY = the cell carrying that surface; fracSteps =
-                // the remainder in 1/8 units (1..8, 8 stored as 0 = full cube).
-                // The legacy integer aliases groundHeight/heightAt stay untouched
-                // (biome, caves and callers keep their old meaning).
-                double exactH = terrainHeight(wx, wz);
-                int totalEighths = (int) Math.round(exactH * 8);
-                int topY = (totalEighths - 1) >> 3;
-                int fracSteps = totalEighths - (topY << 3);
-                int h = groundHeight(wx, wz);
-                int biome = biomeAt(wx, wz, h);
-                c.setBiome(lx, lz, biome);
-                boolean swamp = biome == SWAMP;
-                int localH = topY;
-                if (swamp) localH = Math.min(localH, 60 + (int) Math.round(nDetail.fbm2(wx / 60.0, wz / 60.0, 14, 2) * 1.6));
-                fracSteps = Math.max(1, Math.min(8, totalEighths - (localH << 3)));   // re-derive after the swamp clamp
-
-                for (int y = 0; y <= localH; y++) {
-                    int id = stoneOr(y, wx, wz);
-                    if (y == 0) id = Blocks.BEDROCK;
-                    else if (y <= 3 && Rng.seed2(seed, 0xBE02, wx * 31 + y, wz).chance(0.4)) id = Blocks.BEDROCK;
-                    else if (y < 11) id = (stoneOr(y, wx, wz) == Blocks.TUFF) ? Blocks.TUFF : Blocks.DEEPSLATE;
-                    // carve caves (never below y=6, keeps the world floor sealed)
-                    if (y > 5 && y <= localH) {
-                        float cave = interpGrid(grid, lx, y, lz, gxN, gyN, gzN);
-                        if (cave > 0.5f) continue;
-                    }
-                    c.setBlockRaw(lx, y, lz, id);
-                }
-                // surface layers (skip if a cave entrance carved the top away)
-                if (c.getBlock(lx, localH, lz) == Blocks.STONE || c.getBlock(lx, localH, lz) == Blocks.DEEPSLATE) {
-                    applySurface(c, lx, lz, wx, wz, localH, biome);
-                }
-                // ---- Wave 4: pin the fractional surface onto its cell, but ONLY
-                // when the surface survived carving AND is N-class (natural
-                // generator terrain - the class World.cellBoxes, Physics, Raycast
-                // and the Mesher all agree on). Rigid/machine/caved tops stay
-                // full cubes (fracHeight 0).
-                int surfId = c.getBlock(lx, localH, lz);
-                if (surfId > 0 && Blocks.isNatural(surfId))
-                    c.setFracSteps(lx, localH, lz, fracSteps, false);
-                // water fill: underwater columns (terrain below sea level) flood DOWNWARD
-                // from the surface until the first solid - cave breaches in the ocean
-                // floor become deep water instead of dry holes. Stage C1: the plane is
-                // the SECTOR's effective level when a drained override is live (the
-                // animated drawdown + worldgen agree through RegionSectorState).
-                int plane = waterPlane != null ? waterPlane.at(wx, wz) : SEA;
-                int waterTop = biome == SWAMP ? Math.min(61, plane) : plane;
-                // flood any column whose surface is at or below the water plane (ocean
-                // floors, cave breaches, coastal pits); land columns never flood
-                if (localH <= waterTop) {
-                    boolean cold = biome == SNOWY_PLAINS || biome == TAIGA || biome == SNOWY_PEAKS;
-                    for (int y = waterTop; y >= 1; y--) {
-                        int cur = c.getBlock(lx, y, lz);
-                        if (cur == 0) {
-                            c.setBlockRaw(lx, y, lz, (cold && y == waterTop && y >= SEA - 1) ? Blocks.ICE : Blocks.WATER);
-                            c.setFlow(lx, y, lz, 8);
-                        } else if (cur != Blocks.WATER) {
-                            break; // first solid below the surface
-                        }
-                    }
-                }
-                c.computeHeight(lx, lz);
+      for (int var30 = 0; var30 < 16; var30++) {
+         for (int var29 = 0; var29 < 16; var29++) {
+            int var28 = var5 + var30;
+            int var14 = var6 + var29;
+            double var15 = this.terrainHeight(var28, var14);
+            int var17 = (int)Math.round(var15 * 8.0);
+            int var18 = var17 - 1 >> 3;
+            int var19 = var17 - (var18 << 3);
+            int var20 = this.groundHeight(var28, var14);
+            int var21 = this.biomeAt(var28, var14, var20);
+            var1.setBiome(var30, var29, var21);
+            boolean var22 = var21 == 13;
+            int var23 = var18;
+            if (var22) {
+               var23 = Math.min(var18, 60 + (int)Math.round(this.nDetail.fbm2((double)var28 / 60.0, (double)var14 / 60.0, 14, 2) * 1.6));
             }
-        }
-        placeOres(c);
-        c.stage = Chunk.Stage.TERRAIN;
-        c.markDirty();
-    }
 
-    private int stoneOr(int y, int wx, int wz) {
-        // stone variant patches via low-freq 3D noise
-        double p = nPatch.fbm3(wx / 90.0, y / 60.0, wz / 90.0, 21, 2);
-        if (y > 11 && p > 0.62) return Blocks.GRANITE;
-        if (y > 11 && p < -0.68) return Blocks.DIORITE;
-        if (y > 11 && Math.abs(p) < 0.045) return Blocks.ANDESITE;
-        return Blocks.STONE;
-    }
+            var19 = Math.max(1, Math.min(8, var17 - (var23 << 3)));
 
-    private float caveAt(int x, int y, int z) {
-        double a = nCaveA.fbm3(x / 130.0, y / 62.0, z / 130.0, 22, 3);
-        double b = nCaveB.fbm3(x / 130.0, y / 62.0, z / 130.0, 23, 3);
-        double tunnel = (a * a + b * b) < 0.012 ? 1.0 : 0.0;
-        // cheese caverns: deep only, smaller and rarer than before (they used to
-        // swallow whole regions below the sea floor)
-        double cheese = (y >= 8 && y < 34 && nCheese.fbm3(x / 240.0, y / 150.0, z / 240.0, 24, 3) > 0.68) ? 1.0 : 0.0;
-        // fade caves near surface so entrances are rare but dramatic
-        double fade = 1.0;
-        if (y > 100) fade = Math.max(0, 1.0 - (y - 100) / 30.0);
-        return (float) Math.clamp(Math.max(tunnel, cheese) * fade, 0, 1);
-    }
+            for (int var13 = 0; var13 <= var23; var13++) {
+               int var12 = this.stoneOr(var13, var28, var14);
+               if (var13 == 0) {
+                  var12 = 11;
+               } else if (var13 <= 3 && Rng.seed2(this.seed, 48642, var28 * 31 + var13, var14).chance(0.4)) {
+                  var12 = 11;
+               } else if (var13 < 11) {
+                  var12 = this.stoneOr(var13, var28, var14) == 87 ? 87 : 24;
+               }
 
-    private static float interpGrid(float[][][] g, int lx, int y, int lz, int gxN, int gyN, int gzN) {
-        double fx = Math.clamp(lx / 4.0, 0, gxN - 1.001), fy = Math.clamp(y / 8.0, 0, gyN - 1.001),
-                fz = Math.clamp(lz / 4.0, 0, gzN - 1.001);
-        int x0 = (int) fx, y0 = (int) fy, z0 = (int) fz;
-        double tx = fx - x0, ty = fy - y0, tz = fz - z0;
-        float v = 0;
-        for (int dx = 0; dx <= 1; dx++)
-            for (int dy = 0; dy <= 1; dy++)
-                for (int dz = 0; dz <= 1; dz++) {
-                    double w = (dx == 0 ? 1 - tx : tx) * (dy == 0 ? 1 - ty : ty) * (dz == 0 ? 1 - tz : tz);
-                    v += g[x0 + dx][y0 + dy][z0 + dz] * w;
-                }
-        return v;
-    }
-
-    private void applySurface(Chunk c, int lx, int lz, int wx, int wz, int h, int biome) {
-        // ---- G5.5b: STRATUM-KEYED REGIONAL SURFACES ----
-        // S1-S5 paint their canon regional caps (moss concrete terraces,
-        // quarry basalt benches, abyssal seabed, spire ceramic, rift shear) in
-        // the interior of each stratum; a ~24 m soft ring near a stratum
-        // boundary keeps the natural biome surface so the border blends
-        // instead of hard-switching.
-        if (applyStratumSurface(c, lx, lz, wx, wz, h)) return;
-        switch (biome) {
-            case DEEP_OCEAN, OCEAN -> {
-                double cl = nClay.fbm2(wx / 50.0, wz / 50.0, 25, 2);
-                int top = cl > 0.55 ? Blocks.CLAY : (biome == DEEP_OCEAN ? Blocks.GRAVEL : Blocks.SAND);
-                c.setBlockRaw(lx, h, lz, top);
-                if (c.getBlock(lx, h - 1, lz) == Blocks.STONE || c.getBlock(lx, h - 1, lz) == Blocks.DEEPSLATE)
-                    c.setBlockRaw(lx, h - 1, lz, top);
+               if (var13 <= 5 || var13 > var23 || !(interpGrid(var10, var30, var13, var29, var7, var9, var8) > 0.5F)) {
+                  var1.setBlockRaw(var30, var13, var29, var12);
+               }
             }
-            case RIVER, BEACH -> {
-                c.setBlockRaw(lx, h, lz, Blocks.SAND);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.SAND);
+
+            if (var1.getBlock(var30, var23, var29) == 3 || var1.getBlock(var30, var23, var29) == 24) {
+               this.applySurface(var1, var30, var29, var28, var14, var23, var21);
             }
-            case STONY_SHORE -> {
-                c.setBlockRaw(lx, h, lz, Rng.seed2(seed, 0x5702, wx, wz).chance(0.4) ? Blocks.GRAVEL : Blocks.STONE);
+
+            int var32;
+            if ((var32 = var1.getBlock(var30, var23, var29)) > 0 && Blocks.isNatural(var32)) {
+               var1.setFracSteps(var30, var23, var29, var19, false);
             }
-            case DESERT -> {
-                c.setBlockRaw(lx, h, lz, Blocks.SAND);
-                for (int i = 1; i <= 3; i++) c.setBlockRaw(lx, h - i, lz, i == 3 ? Blocks.SANDSTONE : Blocks.SAND);
+
+            int var31 = this.waterPlane != null ? this.waterPlane.at(var28, var14) : 62;
+            int var11 = var21 == 13 ? Math.min(61, var31) : var31;
+            if (var23 <= var11) {
+               boolean var25 = var21 == 9 || var21 == 8 || var21 == 16;
+
+               for (int var26 = var11; var26 >= 1; var26--) {
+                  int var27 = var1.getBlock(var30, var26, var29);
+                  if (var27 == 0) {
+                     var1.setBlockRaw(var30, var26, var29, var25 && var26 == var11 && var26 >= 61 ? 31 : 9);
+                     var1.setFlow(var30, var26, var29, 8);
+                  } else if (var27 != 9) {
+                     break;
+                  }
+               }
             }
-            case BADLANDS -> {
-                c.setBlockRaw(lx, h, lz, Blocks.RED_SAND);
-                for (int i = 1; i <= 6; i++) {
-                    int band = Math.floorMod(h - i, 8);
-                    int t = band < 2 ? Blocks.ORANGE_TERRACOTTA : band < 4 ? Blocks.TERRACOTTA
-                            : band < 5 ? Blocks.YELLOW_TERRACOTTA : band < 7 ? Blocks.RED_TERRACOTTA : Blocks.TERRACOTTA;
-                    c.setBlockRaw(lx, h - i, lz, t);
-                }
+
+            var1.computeHeight(var30, var29);
+         }
+      }
+
+      this.placeOres(var1);
+      var1.stage = Chunk.Stage.TERRAIN;
+      var1.markDirty();
+   }
+
+   private int stoneOr(int var1, int var2, int var3) {
+      double var4 = this.nPatch.fbm3((double)var2 / 90.0, (double)var1 / 60.0, (double)var3 / 90.0, 21, 2);
+      if (var1 > 11 && var4 > 0.62) {
+         return 25;
+      } else if (var1 > 11 && var4 < -0.68) {
+         return 26;
+      } else {
+         return var1 > 11 && Math.abs(var4) < 0.045 ? 27 : 3;
+      }
+   }
+
+   private float caveAt(int var1, int var2, int var3) {
+      double var6 = this.nCaveA.fbm3((double)var1 / 130.0, (double)var2 / 62.0, (double)var3 / 130.0, 22, 3);
+      double var4;
+      double var8 = var6 * var6 + (var4 = this.nCaveB.fbm3((double)var1 / 130.0, (double)var2 / 62.0, (double)var3 / 130.0, 23, 3)) * var4 < 0.012 ? 1.0 : 0.0;
+      double var10 = var2 >= 8 && var2 < 34 && this.nCheese.fbm3((double)var1 / 240.0, (double)var2 / 150.0, (double)var3 / 240.0, 24, 3) > 0.68 ? 1.0 : 0.0;
+      double var12 = 1.0;
+      if (var2 > 100) {
+         var12 = Math.max(0.0, 1.0 - (double)(var2 - 100) / 30.0);
+      }
+
+      return (float)Math.clamp(Math.max(var8, var10) * var12, 0.0, 1.0);
+   }
+
+   private static float interpGrid(float[][][] var0, int var1, int var2, int var3, int var4, int var5, int var6) {
+      double var7 = Math.clamp((double)var1 / 4.0, 0.0, (double)var4 - 1.001);
+      double var9 = Math.clamp((double)var2 / 8.0, 0.0, (double)var5 - 1.001);
+      double var11 = Math.clamp((double)var3 / 4.0, 0.0, (double)var6 - 1.001);
+      int var13 = (int)var7;
+      int var14 = (int)var9;
+      int var15 = (int)var11;
+      double var16 = var7 - (double)var13;
+      double var18 = var9 - (double)var14;
+      double var20 = var11 - (double)var15;
+      float var22 = 0.0F;
+
+      for (int var23 = 0; var23 <= 1; var23++) {
+         for (int var24 = 0; var24 <= 1; var24++) {
+            for (int var25 = 0; var25 <= 1; var25++) {
+               double var26 = (var23 == 0 ? 1.0 - var16 : var16) * (var24 == 0 ? 1.0 - var18 : var18) * (var25 == 0 ? 1.0 - var20 : var20);
+               var22 = (float)((double)var22 + (double)var0[var13 + var23][var14 + var24][var15 + var25] * var26);
             }
-            case SNOWY_PLAINS -> {
-                c.setBlockRaw(lx, h, lz, Blocks.SNOW_GRASS);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.DIRT);
+         }
+      }
+
+      return var22;
+   }
+
+   private void applySurface(Chunk var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+      if (!this.applyStratumSurface(var1, var2, var3, var4, var5, var6)) {
+         switch (var7) {
+            case 0:
+            case 1:
+               double var13 = this.nClay.fbm2((double)var4 / 50.0, (double)var5 / 50.0, 25, 2);
+               int var15 = var13 > 0.55 ? 30 : (var7 == 0 ? 20 : 5);
+               var1.setBlockRaw(var2, var6, var3, var15);
+               if (var1.getBlock(var2, var6 - 1, var3) == 3 || var1.getBlock(var2, var6 - 1, var3) == 24) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, var15);
+               }
+               break;
+            case 2:
+            case 3:
+               var1.setBlockRaw(var2, var6, var3, 5);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 5);
+               }
+               break;
+            case 4:
+               var1.setBlockRaw(var2, var6, var3, Rng.seed2(this.seed, 22274, var4, var5).chance(0.4) ? 20 : 3);
+               break;
+            case 5:
+            case 6:
+            case 7:
+            case 12:
+            default:
+               var1.setBlockRaw(var2, var6, var3, 1);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 2);
+               }
+               break;
+            case 8:
+               var1.setBlockRaw(var2, var6, var3, Rng.seed2(this.seed, 40193, var4, var5).chance(0.25) ? 44 : 1);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 2);
+               }
+               break;
+            case 9:
+               var1.setBlockRaw(var2, var6, var3, 21);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 2);
+               }
+               break;
+            case 10:
+               var1.setBlockRaw(var2, var6, var3, 5);
+
+               for (int var12 = 1; var12 <= 3; var12++) {
+                  var1.setBlockRaw(var2, var6 - var12, var3, var12 == 3 ? 28 : 5);
+               }
+               break;
+            case 11:
+               var1.setBlockRaw(var2, var6, var3, 29);
+
+               for (int var11 = 1; var11 <= 6; var11++) {
+                  int var14 = Math.floorMod(var6 - var11, 8);
+                  int var10 = var14 < 2 ? 53 : (var14 < 4 ? 51 : (var14 < 5 ? 54 : (var14 < 7 ? 52 : 51)));
+                  var1.setBlockRaw(var2, var6 - var11, var3, var10);
+               }
+               break;
+            case 13:
+               int var9 = var1.getBlock(var2, var6 + 1, var3);
+               boolean var8 = var6 < 61 || var9 == 9;
+               var1.setBlockRaw(var2, var6, var3, var8 ? 82 : (Rng.seed2(this.seed, 13217, var4, var5).chance(0.2) ? 82 : 1));
+               break;
+            case 14:
+               var1.setBlockRaw(var2, var6, var3, Rng.seed2(this.seed, 36893, var4, var5).chance(0.3) ? 44 : 1);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 2);
+               }
+               break;
+            case 15:
+               if (var6 > 120) {
+                  var1.setBlockRaw(var2, var6, var3, 32);
+               } else if (var6 > 100) {
+                  var1.setBlockRaw(var2, var6, var3, Rng.seed2(this.seed, 24865, var4, var5).chance(0.35) ? 20 : 3);
+               } else {
+                  var1.setBlockRaw(var2, var6, var3, 1);
+                  if (var6 - 1 > 4) {
+                     var1.setBlockRaw(var2, var6 - 1, var3, 2);
+                  }
+               }
+               break;
+            case 16:
+               var1.setBlockRaw(var2, var6, var3, 32);
+               if (var6 - 1 > 4) {
+                  var1.setBlockRaw(var2, var6 - 1, var3, 3);
+               }
+         }
+      }
+   }
+
+   private void placeOres(Chunk var1) {
+      Rng var2 = Rng.seed2(this.seed, 3045, var1.cx, var1.cz);
+      this.oreVein(var1, var2, 12, 14, 40, 130, 5, 9);
+      this.oreVein(var1, var2, 13, 10, 20, 90, 4, 7);
+      this.oreVein(var1, var2, 18, 8, 30, 80, 4, 7);
+      this.oreVein(var1, var2, 14, 4, 5, 40, 3, 6);
+      this.oreVein(var1, var2, 16, 5, 3, 30, 4, 7);
+      this.oreVein(var1, var2, 17, 3, 5, 45, 3, 5);
+      this.oreVein(var1, var2, 15, 3, 3, 20, 2, 5);
+      this.oreVein(var1, var2, 2, 6, 20, 90, 6, 10);
+      this.oreVein(var1, var2, 20, 5, 20, 90, 6, 10);
+      if (this.biomeAt(var1.cx * 16 + 8, var1.cz * 16 + 8) == 15) {
+         for (int var3 = 0; var3 < 6; var3++) {
+            int var4 = var2.nextInt(16);
+            int var5 = var2.nextInt(16);
+            int var6 = 40 + var2.nextInt(70);
+            if (var1.getBlock(var4, var6, var5) == 3) {
+               var1.setBlockRaw(var4, var6, var5, 19);
             }
-            case TAIGA -> {
-                c.setBlockRaw(lx, h, lz, Rng.seed2(seed, 0x9D01, wx, wz).chance(0.25) ? Blocks.PODZOL : Blocks.GRASS);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.DIRT);
+         }
+      }
+   }
+
+   private void oreVein(Chunk var1, Rng var2, int var3, int var4, int var5, int var6, int var7, int var8) {
+      for (int var9 = 0; var9 < var4; var9++) {
+         int var10 = var2.nextInt(16);
+         int var11 = var2.nextInt(16);
+         int var12 = var5 + var2.nextInt(Math.max(1, var6 - var5));
+         int var13 = var7 + var2.nextInt(Math.max(1, var8 - var7));
+         int var14 = var10;
+         int var15 = var12;
+         int var16 = var11;
+
+         for (int var17 = 0; var17 < var13; var17++) {
+            int var18 = var1.getBlock(var14, var15, var16);
+            if (var18 == 3 || var18 == 24) {
+               var1.setBlockRaw(var14, var15, var16, var3);
             }
-            case SNOWY_PEAKS -> {
-                c.setBlockRaw(lx, h, lz, Blocks.SNOW_BLOCK);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.STONE);
+
+            var14 = Math.clamp((long)(var14 + var2.nextInt(3) - 1), 0, 15);
+            var16 = Math.clamp((long)(var16 + var2.nextInt(3) - 1), 0, 15);
+            var15 = Math.clamp((long)(var15 + var2.nextInt(3) - 1), 1, 254);
+         }
+      }
+   }
+
+   private boolean applyStratumSurface(Chunk var1, int var2, int var3, int var4, int var5, int var6) {
+      int var9 = this.getStratumAt(var4, var5);
+      if (var9 >= 1 && var9 <= 5) {
+         int var10 = this.getStratumAt(var4 + 24, var5);
+         int var11 = this.getStratumAt(var4 - 24, var5);
+         int var12 = this.getStratumAt(var4, var5 + 24);
+         int var13 = this.getStratumAt(var4, var5 - 24);
+         if (var10 == var9 && var11 == var9 && var12 == var9 && var13 == var9) {
+            short var8;
+            short var10000;
+            switch (var9) {
+               case 1:
+                  var8 = 201;
+                  var10000 = 170;
+                  break;
+               case 2:
+                  var8 = 204;
+                  var10000 = 176;
+                  break;
+               case 3:
+                  var8 = 209;
+                  var10000 = 24;
+                  break;
+               case 4:
+                  var8 = 211;
+                  var10000 = 212;
+                  break;
+               default:
+                  var8 = 214;
+                  var10000 = 24;
             }
-            case MOUNTAINS -> {
-                if (h > 120) c.setBlockRaw(lx, h, lz, Blocks.SNOW_BLOCK);
-                else if (h > 100) c.setBlockRaw(lx, h, lz, Rng.seed2(seed, 0x6121, wx, wz).chance(0.35) ? Blocks.GRAVEL : Blocks.STONE);
-                else {
-                    c.setBlockRaw(lx, h, lz, Blocks.GRASS);
-                    if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.DIRT);
-                }
+
+            short var14 = var10000;
+            if (var6 >= 1 && var6 < 256) {
+               int var15 = var1.getBlock(var2, var6, var3);
+               if (Blocks.liquid(var15)) {
+                  return false;
+               } else {
+                  var1.setBlockRaw(var2, var6, var3, var8);
+
+                  int var7;
+                  for (int var16 = 1; var16 <= 3 && (var7 = var6 - var16) >= 1; var16++) {
+                     int var17 = var1.getBlock(var2, var7, var3);
+                     if (var17 == 3 || var17 == 24 || var17 == 0) {
+                        var1.setBlockRaw(var2, var7, var3, var14);
+                     }
+                  }
+
+                  return true;
+               }
+            } else {
+               return false;
             }
-            case SWAMP -> {
-                int under = c.getBlock(lx, h + 1, lz);
-                boolean wet = h < 61 || under == Blocks.WATER;
-                c.setBlockRaw(lx, h, lz, wet ? Blocks.MUD : (Rng.seed2(seed, 0x33A1, wx, wz).chance(0.2) ? Blocks.MUD : Blocks.GRASS));
+         } else {
+            return false;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   private void strataFlora(Chunk var1, Rng var2) {
+      int var3 = this.getStratumAt(var1.cx * 16 + 8, var1.cz * 16 + 8);
+      if (!var1.noFeatureAt(8, 8)) {
+         switch (var3) {
+            case 1:
+               if (var2.chance(0.35)) {
+                  this.stampButtressCedar(var1, var2);
+               }
+               break;
+            case 2:
+               if (var2.chance(0.28)) {
+                  this.stampIronPine(var1, var2);
+               }
+               break;
+            case 3:
+               if (var2.chance(0.6)) {
+                  this.stampKelpCluster(var1, var2);
+               }
+               break;
+            case 4:
+               if (var2.chance(0.22)) {
+                  this.stampTuningTree(var1, var2);
+               }
+         }
+      }
+   }
+
+   private int[] floraSpot(Chunk var1, Rng var2) {
+      for (int var3 = 0; var3 < 8; var3++) {
+         int var7 = 2 + var2.nextInt(12);
+         int var8 = var1.cx * 16 + var7;
+         int var4;
+         int var5;
+         if (!this.insideAnyReservation(var8, var1.cz * 16 + (var5 = 2 + var2.nextInt(12))) && (var4 = var1.heightAt(var7, var5)) > 6 && var4 < 236) {
+            return new int[]{var7, var4, var5};
+         }
+      }
+
+      return null;
+   }
+
+   private World wRef() {
+      return this.landmarks != null ? this.landmarks.world() : null;
+   }
+
+   private boolean insideAnyReservation(int var1, int var2) {
+      World var3 = this.wRef();
+      if (var3 == null) {
+         return false;
+      } else {
+         for (int[] var5 : var3.foundryCenters) {
+            if (Math.abs(var5[0] - var1) <= 12 && Math.abs(var5[2] - var2) <= 12) {
+               return true;
             }
-            case JUNGLE -> {
-                c.setBlockRaw(lx, h, lz, Rng.seed2(seed, 0x901D, wx, wz).chance(0.3) ? Blocks.PODZOL : Blocks.GRASS);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.DIRT);
+         }
+
+         for (int[] var10 : var3.forgeCenters) {
+            if (Math.abs(var10[0] - var1) <= 12 && Math.abs(var10[2] - var2) <= 12) {
+               return true;
             }
-            default -> { // grassy family
-                c.setBlockRaw(lx, h, lz, Blocks.GRASS);
-                if (h - 1 > 4) c.setBlockRaw(lx, h - 1, lz, Blocks.DIRT);
+         }
+
+         for (int[] var11 : var3.campCenters) {
+            if (Math.abs(var11[0] - var1) <= 12 && Math.abs(var11[2] - var2) <= 12) {
+               return true;
             }
-        }
-    }
+         }
 
-    private void placeOres(Chunk c) {
-        Rng r = Rng.seed2(seed, 0x0BE5, c.cx, c.cz);
-        oreVein(c, r, Blocks.COAL_ORE, 14, 40, 130, 5, 9);
-        oreVein(c, r, Blocks.IRON_ORE, 10, 20, 90, 4, 7);
-        oreVein(c, r, Blocks.COPPER_ORE, 8, 30, 80, 4, 7);
-        oreVein(c, r, Blocks.GOLD_ORE, 4, 5, 40, 3, 6);
-        oreVein(c, r, Blocks.REDSTONE_ORE, 5, 3, 30, 4, 7);
-        oreVein(c, r, Blocks.LAPIS_ORE, 3, 5, 45, 3, 5);
-        oreVein(c, r, Blocks.DIAMOND_ORE, 3, 3, 20, 2, 5);
-        oreVein(c, r, Blocks.DIRT, 6, 20, 90, 6, 10);
-        oreVein(c, r, Blocks.GRAVEL, 5, 20, 90, 6, 10);
-        // mountains-only emerald singles
-        if (biomeAt(c.cx * 16 + 8, c.cz * 16 + 8) == MOUNTAINS) {
-            for (int i = 0; i < 6; i++) {
-                int x = r.nextInt(16), z = r.nextInt(16), y = 40 + r.nextInt(70);
-                if (c.getBlock(x, y, z) == Blocks.STONE) c.setBlockRaw(x, y, z, Blocks.EMERALD_ORE);
+         for (int[] var12 : var3.bossArenas) {
+            if (Math.abs(var12[1] - var1) <= 12 && Math.abs(var12[3] - var2) <= 12) {
+               return true;
             }
-        }
-    }
+         }
 
-    private void oreVein(Chunk c, Rng r, int ore, int tries, int yMin, int yMax, int sMin, int sMax) {
-        for (int t = 0; t < tries; t++) {
-            int x = r.nextInt(16), z = r.nextInt(16);
-            int y = yMin + r.nextInt(Math.max(1, yMax - yMin));
-            int n = sMin + r.nextInt(Math.max(1, sMax - sMin));
-            int cx2 = x, cy = y, cz2 = z;
-            for (int i = 0; i < n; i++) {
-                int cur = c.getBlock(cx2, cy, cz2);
-                if (cur == Blocks.STONE || cur == Blocks.DEEPSLATE) c.setBlockRaw(cx2, cy, cz2, ore);
-                cx2 = Math.clamp(cx2 + r.nextInt(3) - 1, 0, 15);
-                cz2 = Math.clamp(cz2 + r.nextInt(3) - 1, 0, 15);
-                cy = Math.clamp(cy + r.nextInt(3) - 1, 1, Chunk.SY - 2);
+         for (int[] var13 : var3.landmarkBoxes) {
+            if (var1 >= var13[0] && var1 <= var13[2] && var2 >= var13[1] && var2 <= var13[3]) {
+               return true;
             }
-        }
-    }
+         }
 
-    // ------------------------------------------------------------------ decorate (stage 2: safe cross-chunk)
+         return false;
+      }
+   }
 
-    /** Called once all 8 neighbors have TERRAIN. Trees/flora never overwrite blocks. */
+   private void rootDown(Chunk var1, int var2, int var3, int var4, int var5, int var6) {
+      for (int var7 = 0; var7 < var6; var7++) {
+         int var8 = var3 - var7;
+         if (var8 <= 1) {
+            return;
+         }
 
-    // ------------------------------------------------------------------ G5.5b strata worldgen
+         int var9 = var1.getBlock(var2, var8, var4);
+         if (var9 != 0 && var9 != 9) {
+            return;
+         }
 
-    /** True when the stratum painted this column (biome painting skipped). */
-    private boolean applyStratumSurface(Chunk c, int lx, int lz, int wx, int wz, int h) {
-        int st = getStratumAt(wx, wz);
-        if (st < 1 || st > 5) return false;
-        // soft border ring: within ~24 m of another stratum the natural biome
-        // surface stays (blend band instead of a hard seam)
-        int stE = getStratumAt(wx + 24, wz), stW = getStratumAt(wx - 24, wz);
-        int stN = getStratumAt(wx, wz + 24), stS = getStratumAt(wx, wz - 24);
-        if (stE != st || stW != st || stN != st || stS != st) return false;
-        int cap, sub;
-        switch (st) {
-            case 1 -> { cap = Blocks.MOSS_CONCRETE_DECK; sub = Blocks.MOSSED_CONCRETE; }
-            case 2 -> { cap = Blocks.QUARRY_BASALT_BENCH; sub = Blocks.SLAG_CRUST; }
-            case 3 -> { cap = Blocks.ABYSSAL_SEABED_ROCK; sub = Blocks.DEEPSLATE; }
-            case 4 -> { cap = Blocks.SPIRE_CERAMIC_SLAB; sub = Blocks.SPIRE_CERAMIC_TRIM; }
-            default -> { cap = Blocks.RIFT_SHEAR_ROCK; sub = Blocks.DEEPSLATE; }
-        }
-        if (h < 1 || h >= Chunk.SY) return false;
-        int capCur = c.getBlock(lx, h, lz);
-        // LIQUID surfaces (lava pools, water planes, sea floors already
-        // flooded) keep their liquid - the painter never overwrites them
-        if (Blocks.liquid(capCur)) return false;
-        c.setBlockRaw(lx, h, lz, cap);
-        for (int d = 1; d <= 3; d++) {
-            int y = h - d;
-            if (y < 1) break;
-            int cur = c.getBlock(lx, y, lz);
-            if (cur == Blocks.STONE || cur == Blocks.DEEPSLATE || cur == 0) c.setBlockRaw(lx, y, lz, sub);
-        }
-        return true;
-    }
+         this.setGen(var1, var1.cx * 16 + var2, var8, var1.cz * 16 + var4, var5);
+      }
+   }
 
-    /**
-     * G5.5b: the regional FLORA pass - Poisson-ish deterministic rates per
-     * stratum (spec: cedar 0.35/chunk, iron pine 0.28, kelp clusters 1.8,
-     * tuning tree 0.22) with ZERO-FLOAT grounding: every trunk/root column
-     * extrudes down until it meets solid terrain, so no flora ever floats.
-     */
-    private void strataFlora(Chunk c, Rng r) {
-        int st = getStratumAt(c.cx * 16 + 8, c.cz * 16 + 8);
-        if (c.noFeatureAt(8, 8)) return;   // structure reservation: stay clear
-        // (c.modified is set by even rubble scatter - the REAL protection is
-        // the insideAnyReservation distance check + setGen's air-only writes)
-        switch (st) {
-            case 1 -> { if (r.chance(0.35)) stampButtressCedar(c, r); }
-            case 2 -> { if (r.chance(0.28)) stampIronPine(c, r); }
-            case 3 -> { if (r.chance(0.60)) stampKelpCluster(c, r); }
-            case 4 -> { if (r.chance(0.22)) stampTuningTree(c, r); }
-            default -> { }
-        }
-    }
+   private void stampButtressCedar(Chunk var1, Rng var2) {
+      int[] var5 = this.floraSpot(var1, var2);
+      if (var5 != null) {
+         int var6 = var5[0];
+         int var7 = var5[1];
+         int var8 = var5[2];
+         int var9 = 5 + var2.nextInt(3);
 
-    /** Deterministic in-chunk flora spot (2..13 keeps clear of chunk seams).
-     *  REFUSES spots inside any registered structure reservation (Stage 5
-     *  bitmask equivalent: foundries, forges, camps, arenas, landmarks). */
-    private int[] floraSpot(Chunk c, Rng r) {
-        for (int tries = 0; tries < 8; tries++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            int wx = c.cx * 16 + lx, wz = c.cz * 16 + lz;
-            if (insideAnyReservation(wx, wz)) continue;
-            int h = c.heightAt(lx, lz);
-            if (h > 6 && h < Chunk.SY - 20) return new int[]{lx, h, lz};
-        }
-        return null;
-    }
+         for (int var4 = 0; var4 < var9; var4++) {
+            this.setGen(var1, var1.cx * 16 + var6, var7 + var4, var1.cz * 16 + var8, 174);
+         }
 
-    /** The world this generator is wired to (via the structure loaders). */
-    private World wRef() { return landmarks != null ? landmarks.world() : null; }
-
-    /** True within 12 m of any registered structure center (flora stays out). */
-    private boolean insideAnyReservation(int wx, int wz) {
-        World w = wRef();
-        if (w == null) return false;
-        for (int[] fc : w.foundryCenters) if (Math.abs(fc[0] - wx) <= 12 && Math.abs(fc[2] - wz) <= 12) return true;
-        for (int[] fc : w.forgeCenters) if (Math.abs(fc[0] - wx) <= 12 && Math.abs(fc[2] - wz) <= 12) return true;
-        for (int[] cc : w.campCenters) if (Math.abs(cc[0] - wx) <= 12 && Math.abs(cc[2] - wz) <= 12) return true;
-        for (int[] ba : w.bossArenas) if (Math.abs(ba[1] - wx) <= 12 && Math.abs(ba[3] - wz) <= 12) return true;
-        // G5.5b: stamped landmark footprints + the 6 m margin (Stage-5 mask)
-        for (int[] lb : w.landmarkBoxes) if (wx >= lb[0] && wx <= lb[2] && wz >= lb[1] && wz <= lb[3]) return true;
-        return false;
-    }
-
-    /** Extrudes a root column down from LOCAL (lx, y, lz) until solid - zero float. */
-    private void rootDown(Chunk c, int lx, int y, int lz, int rootBlock, int maxDepth) {
-        for (int d = 0; d < maxDepth; d++) {
-            int yy = y - d;
-            if (yy <= 1) return;
-            int cur = c.getBlock(lx, yy, lz);
-            if (cur != 0 && cur != Blocks.WATER) return;   // met solid terrain
-            setGen(c, c.cx * 16 + lx, yy, c.cz * 16 + lz, rootBlock);
-        }
-    }
-
-    /** S1 flora_buttress_cable_cedar: trunk + canopy + splayed grounded roots. */
-    private void stampButtressCedar(Chunk c, Rng r) {
-        int[] at = floraSpot(c, r);
-        if (at == null) return;
-        int lx = at[0], h = at[1], lz = at[2];
-        int trunk = 5 + r.nextInt(3);
-        for (int i = 0; i < trunk; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.BUTTRESS_CEDAR_LOG);
-        // canopy plates
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            if (Math.abs(dx) + Math.abs(dz) > 3) continue;
-            if (r.chance(0.75)) setGen(c, c.cx * 16 + lx + dx, h + trunk, c.cz * 16 + lz + dz, Blocks.CEDAR_CANOPY_PLATE);
-        }
-        // splayed diagonal roots - all four tips GROUND into the shelf
-        int[][] roots = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
-        for (int[] d : roots) {
-            setGen(c, c.cx * 16 + lx + d[0], h - 1, c.cz * 16 + lz + d[1], Blocks.BUTTRESS_CEDAR_ROOT);
-            rootDown(c, lx + d[0], h - 2, lz + d[1], Blocks.BUTTRESS_CEDAR_ROOT, 4);
-        }
-        rootDown(c, lx, h - 1, lz, Blocks.BUTTRESS_CEDAR_LOG, 6);
-    }
-
-    /** S2 flora_wind_iron_pine: leaning trunk + needle fronds (zero green). */
-    private void stampIronPine(Chunk c, Rng r) {
-        int[] at = floraSpot(c, r);
-        if (at == null) return;
-        int lx = at[0], h = at[1], lz = at[2];
-        int trunk = 6 + r.nextInt(4);
-        // 20-deg wind lean along (+X, +Z)
-        for (int i = 0; i < trunk; i++) {
-            int ox = i / 5, oz = i / 5;
-            setGen(c, c.cx * 16 + lx + ox, h + i, c.cz * 16 + lz + oz, Blocks.IRON_PINE_TRUNK);
-            if (i > trunk - 3) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                if (r.chance(0.7)) setGen(c, c.cx * 16 + lx + ox + dx, h + i + 1, c.cz * 16 + lz + oz + dz, Blocks.IRON_PINE_NEEDLE);
-        }
-        rootDown(c, lx, h - 1, lz, Blocks.IRON_PINE_TRUNK, 6);
-    }
-
-    /** S3 flora_cable_kelp_stalk cluster: glowing kelp under the water cap. */
-    private void stampKelpCluster(Chunk c, Rng r) {
-        for (int n = 0; n < 3 + r.nextInt(4); n++) {
-            int[] at = floraSpot(c, r);
-            if (at == null) return;
-            int lx = at[0], h = at[1], lz = at[2];
-            int stalk = 4 + r.nextInt(6);
-            for (int i = 0; i < stalk; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.CABLE_KELP_STEM);
-            setGen(c, c.cx * 16 + lx, h + stalk, c.cz * 16 + lz, Blocks.KELP_GLOW_TIP);
-            rootDown(c, lx, h - 1, lz, Blocks.CABLE_KELP_STEM, 4);
-        }
-    }
-
-    /** S4 flora_resonant_tuning_tree: ceramic pedestal + tuning-fork vanes. */
-    private void stampTuningTree(Chunk c, Rng r) {
-        int[] at = floraSpot(c, r);
-        if (at == null) return;
-        int lx = at[0], h = at[1], lz = at[2];
-        setGen(c, c.cx * 16 + lx, h - 1, c.cz * 16 + lz, Blocks.SPIRE_CERAMIC_TRIM);   // flush pedestal
-        int pole = 5 + r.nextInt(3);
-        for (int i = 0; i < pole; i++) setGen(c, c.cx * 16 + lx, h + i, c.cz * 16 + lz, Blocks.IRON_PINE_TRUNK);
-        setGen(c, c.cx * 16 + lx, h + pole, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
-        setGen(c, c.cx * 16 + lx + 1, h + pole - 1, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
-        setGen(c, c.cx * 16 + lx - 1, h + pole - 1, c.cz * 16 + lz, Blocks.TUNING_FORK_VANE);
-        rootDown(c, lx, h - 2, lz, Blocks.SPIRE_CARBON_TRUSS, 5);
-    }
-    public void decorate(Chunk c) {
-        Rng r = Rng.seed2(seed, 0xC0DEC, c.cx, c.cz);
-        int biome = c.biomeAt(8, 8);
-        stampStructures(c, r);
-
-        if (!c.noFeatureAt(8, 8)) {
-            switch (biome) {
-                case FOREST -> { treesOak(c, r, 6); grassPatch(c, r, 16); flowers(c, r, 4); }
-                case BIRCH_FOREST -> { treesBirch(c, r, 6); grassPatch(c, r, 14); flowers(c, r, 3); }
-                case TAIGA -> { treesSpruce(c, r, 6); ferns(c, r, 8); }
-                case SNOWY_PLAINS -> { treesSpruce(c, r, 1); }
-                case JUNGLE -> { treesJungle(c, r, 4); grassPatch(c, r, 20); ferns(c, r, 10); melonPatch(c, r); }
-                case SWAMP -> { treesSwampOak(c, r, 3); lilyPads(c, r, 8); blueOrchid(c, r, 4); sugarCane(c, r, 4); }
-                case SAVANNA -> { treesAcacia(c, r, 2); grassPatch(c, r, 22); }
-                case CHERRY_GROVE -> { treesCherry(c, r, 4); grassPatch(c, r, 12); flowers(c, r, 6); }
-                case PLAINS -> { if (r.chance(0.35)) treesOak(c, r, 1); grassPatch(c, r, 18); flowers(c, r, 5); pumpkinPatch(c, r); }
-                case DESERT -> { cactus(c, r, 3); deadBush(c, r, 3); }
-                case BADLANDS -> { deadBush(c, r, 3); cactus(c, r, 1); }
-                case MOUNTAINS -> { if (r.chance(0.4)) treesSpruce(c, r, 2); }
-                case OCEAN, DEEP_OCEAN -> oceanFeatures(c, r);
-                case RIVER, BEACH -> sugarCane(c, r, 3);
-                default -> { }
+         for (int var14 = -2; var14 <= 2; var14++) {
+            for (int var10 = -2; var10 <= 2; var10++) {
+               if (Math.abs(var14) + Math.abs(var10) <= 3 && var2.chance(0.75)) {
+                  this.setGen(var1, var1.cx * 16 + var6 + var14, var7 + var9, var1.cz * 16 + var8 + var10, 180);
+               }
             }
-            if (r.chance(0.12) && biome != OCEAN && biome != DEEP_OCEAN) mushroomSpot(c, r);
-        }
-        // Phase 3C: data-driven ruins with foundation extrusion + pre-bake
-        // structural validation (collapses happen at WORLDGEN time, not on load)
-        if (ruins != null) ruins.stampForChunk(c, r);
-        // Phase 8: macro-region landmark structures (Cold Forge blast hall /
-        // Bathyal dome / Hydro substation) - stamped AFTER ruins with their own
-        // foundation extrusion + pre-bake validation
-        if (landmarks != null) landmarks.stampForChunk(c, r);
-        // Stage C3: the four .strata_prefab MACRO LANDMARKS at their reserved
-        // sites (Dam / Excavator-09 / Sump-Cathedral / Crown Tether Drum)
-        if (macroPrefabs != null) macroPrefabs.stampForChunk(c);
-        // Stage C6: enemy camps at the camp sockets (turret + transformer +
-        // tents + loot pod + world.campCenters registration)
-        if (campSpawner != null) campSpawner.stampForChunk(c);
-        // G5.5b: the regional FLORA pass stamps LAST (the spec's Stage 5 ->
-        // Stage 6 order): every structure center is known by now, so the
-        // reservation check keeps trees out of footprints + boss pads.
-        strataFlora(c, r);
-        c.modified = false;   // decoration is worldgen too: pristine, not a player edit
-        c.stage = Chunk.Stage.DECORATED;
-        c.markDirty();
-    }
+         }
 
-    /** Place block only into air; leaves never replace logs or terrain. */
-    private void setGen(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy < 0 || wy >= Chunk.SY) return;
-        int cur = c.getBlock(lx, wy, lz);
-        if (cur == 0 || cur == Blocks.WATER && id == Blocks.WATER) c.setBlockRaw(lx, wy, lz, id);
-        else if (id == Blocks.LOG || id == Blocks.BIRCH_LOG || id == Blocks.SPRUCE_LOG
-                || id == Blocks.ACACIA_LOG || id == Blocks.CHERRY_LOG) {
-            if (cur == Blocks.LEAVES || cur == Blocks.BIRCH_LEAVES || cur == Blocks.SPRUCE_LEAVES
-                    || cur == Blocks.ACACIA_LEAVES || cur == Blocks.CHERRY_LEAVES) c.setBlockRaw(lx, wy, lz, id);
-        }
-    }
+         for (int[] var13 : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            this.setGen(var1, var1.cx * 16 + var6 + var13[0], var7 - 1, var1.cz * 16 + var8 + var13[1], 215);
+            this.rootDown(var1, var6 + var13[0], var7 - 2, var8 + var13[1], 215, 4);
+         }
 
-    private boolean groundOk(Chunk c, int lx, int h, int lz) {
-        int g = c.getBlock(lx, h, lz);
-        return g == Blocks.GRASS || g == Blocks.DIRT || g == Blocks.PODZOL || g == Blocks.MUD
-                || g == Blocks.MYCELIUM || g == Blocks.MOSS_BLOCK
-                // G5.5b: the regional stratum surfaces host the overgrown flora too
-                || g == Blocks.MOSS_CONCRETE_DECK || g == Blocks.QUARRY_BASALT_BENCH
-                || g == Blocks.SPIRE_CERAMIC_SLAB || g == Blocks.ABYSSAL_SEABED_ROCK
-                || g == Blocks.RIFT_SHEAR_ROCK;
-    }
+         this.rootDown(var1, var6, var7 - 1, var8, 174, 6);
+      }
+   }
 
-    private void tree(Chunk c, Rng r, int wx, int h, int wz, int log, int leaf, int trunkH, boolean conical, int canopyR, boolean vines) {
-        for (int i = 1; i <= trunkH; i++) setGen(c, wx, h + i, wz, log);
-        int top = h + trunkH;
-        if (conical) {
-            int[] ring = {2, 1, 2, 1, 1, 0};
-            for (int i = 0; i < 6 && top - i > h + 2; i++) {
-                int rad = ring[i];
-                for (int dx = -rad; dx <= rad; dx++)
-                    for (int dz = -rad; dz <= rad; dz++) {
-                        if (Math.abs(dx) + Math.abs(dz) > rad + (rad > 1 ? 1 : 0)) continue;
-                        if (dx == 0 && dz == 0 && i > 0) continue;
-                        setGen(c, wx + dx, top - i, wz + dz, leaf);
-                    }
+   private void stampIronPine(Chunk var1, Rng var2) {
+      int[] var3 = this.floraSpot(var1, var2);
+      if (var3 != null) {
+         int var4 = var3[0];
+         int var5 = var3[1];
+         int var6 = var3[2];
+         int var7 = 6 + var2.nextInt(4);
+
+         for (int var8 = 0; var8 < var7; var8++) {
+            int var9 = var8 / 5;
+            int var10 = var8 / 5;
+            this.setGen(var1, var1.cx * 16 + var4 + var9, var5 + var8, var1.cz * 16 + var6 + var10, 216);
+            if (var8 > var7 - 3) {
+               for (int var11 = -1; var11 <= 1; var11++) {
+                  for (int var12 = -1; var12 <= 1; var12++) {
+                     if (var2.chance(0.7)) {
+                        this.setGen(var1, var1.cx * 16 + var4 + var9 + var11, var5 + var8 + 1, var1.cz * 16 + var6 + var10 + var12, 217);
+                     }
+                  }
+               }
             }
-            setGen(c, wx, top + 1, wz, leaf);
-        } else {
-            for (int dy = -2; dy <= 1; dy++) {
-                int rad = dy <= -1 ? canopyR : (dy == 0 ? canopyR - 1 : canopyR - 2);
-                if (rad < 0) rad = 0;
-                for (int dx = -rad; dx <= rad; dx++)
-                    for (int dz = -rad; dz <= rad; dz++) {
-                        if (Math.abs(dx) == rad && Math.abs(dz) == rad && r.chance(0.6)) continue;
-                        setGen(c, wx + dx, top + dy, wz + dz, leaf);
-                    }
+         }
+
+         this.rootDown(var1, var4, var5 - 1, var6, 216, 6);
+      }
+   }
+
+   private void stampKelpCluster(Chunk var1, Rng var2) {
+      for (int var3 = 0; var3 < 3 + var2.nextInt(4); var3++) {
+         int[] var4 = this.floraSpot(var1, var2);
+         if (var4 == null) {
+            return;
+         }
+
+         int var5 = var4[0];
+         int var6 = var4[1];
+         int var7 = var4[2];
+         int var8 = 4 + var2.nextInt(6);
+
+         for (int var9 = 0; var9 < var8; var9++) {
+            this.setGen(var1, var1.cx * 16 + var5, var6 + var9, var1.cz * 16 + var7, 218);
+         }
+
+         this.setGen(var1, var1.cx * 16 + var5, var6 + var8, var1.cz * 16 + var7, 219);
+         this.rootDown(var1, var5, var6 - 1, var7, 218, 4);
+      }
+   }
+
+   private void stampTuningTree(Chunk var1, Rng var2) {
+      int[] var3 = this.floraSpot(var1, var2);
+      if (var3 != null) {
+         int var4 = var3[0];
+         int var5 = var3[1];
+         int var6 = var3[2];
+         this.setGen(var1, var1.cx * 16 + var4, var5 - 1, var1.cz * 16 + var6, 212);
+         int var7 = 5 + var2.nextInt(3);
+
+         for (int var8 = 0; var8 < var7; var8++) {
+            this.setGen(var1, var1.cx * 16 + var4, var5 + var8, var1.cz * 16 + var6, 216);
+         }
+
+         this.setGen(var1, var1.cx * 16 + var4, var5 + var7, var1.cz * 16 + var6, 220);
+         this.setGen(var1, var1.cx * 16 + var4 + 1, var5 + var7 - 1, var1.cz * 16 + var6, 220);
+         this.setGen(var1, var1.cx * 16 + var4 - 1, var5 + var7 - 1, var1.cz * 16 + var6, 220);
+         this.rootDown(var1, var4, var5 - 2, var6, 213, 5);
+      }
+   }
+
+   public void decorate(Chunk var1) {
+      Rng var2 = Rng.seed2(this.seed, 789996, var1.cx, var1.cz);
+      int var3 = var1.biomeAt(8, 8);
+      this.stampStructures(var1, var2);
+      if (!var1.noFeatureAt(8, 8)) {
+         switch (var3) {
+            case 0:
+            case 1:
+               this.oceanFeatures(var1, var2);
+               break;
+            case 2:
+            case 3:
+               this.sugarCane(var1, var2, 3);
+            case 4:
+            case 16:
+            default:
+               break;
+            case 5:
+               if (var2.chance(0.35)) {
+                  this.treesOak(var1, var2, 1);
+               }
+
+               this.grassPatch(var1, var2, 18);
+               this.flowers(var1, var2, 5);
+               this.pumpkinPatch(var1, var2);
+               break;
+            case 6:
+               this.treesOak(var1, var2, 6);
+               this.grassPatch(var1, var2, 16);
+               this.flowers(var1, var2, 4);
+               break;
+            case 7:
+               this.treesBirch(var1, var2, 6);
+               this.grassPatch(var1, var2, 14);
+               this.flowers(var1, var2, 3);
+               break;
+            case 8:
+               this.treesSpruce(var1, var2, 6);
+               this.ferns(var1, var2, 8);
+               break;
+            case 9:
+               this.treesSpruce(var1, var2, 1);
+               break;
+            case 10:
+               this.cactus(var1, var2, 3);
+               this.deadBush(var1, var2, 3);
+               break;
+            case 11:
+               this.deadBush(var1, var2, 3);
+               this.cactus(var1, var2, 1);
+               break;
+            case 12:
+               this.treesAcacia(var1, var2, 2);
+               this.grassPatch(var1, var2, 22);
+               break;
+            case 13:
+               this.treesSwampOak(var1, var2, 3);
+               this.lilyPads(var1, var2, 8);
+               this.blueOrchid(var1, var2, 4);
+               this.sugarCane(var1, var2, 4);
+               break;
+            case 14:
+               this.treesJungle(var1, var2, 4);
+               this.grassPatch(var1, var2, 20);
+               this.ferns(var1, var2, 10);
+               this.melonPatch(var1, var2);
+               break;
+            case 15:
+               if (var2.chance(0.4)) {
+                  this.treesSpruce(var1, var2, 2);
+               }
+               break;
+            case 17:
+               this.treesCherry(var1, var2, 4);
+               this.grassPatch(var1, var2, 12);
+               this.flowers(var1, var2, 6);
+         }
+
+         if (var2.chance(0.12) && var3 != 1 && var3 != 0) {
+            this.mushroomSpot(var1, var2);
+         }
+      }
+
+      if (this.ruins != null) {
+         this.ruins.stampForChunk(var1, var2);
+      }
+
+      if (this.landmarks != null) {
+         this.landmarks.stampForChunk(var1, var2);
+      }
+
+      if (this.macroPrefabs != null) {
+         this.macroPrefabs.stampForChunk(var1);
+      }
+
+      if (this.campSpawner != null) {
+         this.campSpawner.stampForChunk(var1);
+      }
+
+      if (this.starterMachines != null) {
+         this.starterMachines.stampForChunk(var1);
+      }
+
+      this.strataFlora(var1, var2);
+      var1.modified = false;
+      var1.stage = Chunk.Stage.DECORATED;
+      var1.markDirty();
+   }
+
+   private void setGen(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 >= 0 && var3 < 256) {
+         int var8 = var1.getBlock(var6, var3, var7);
+         if (var8 != 0 && (var8 != 9 || var5 != 9)) {
+            if ((var5 == 6 || var5 == 76 || var5 == 45 || var5 == 48 || var5 == 79) && (var8 == 7 || var8 == 77 || var8 == 46 || var8 == 49 || var8 == 80)) {
+               var1.setBlockRaw(var6, var3, var7, var5);
             }
-        }
-        if (vines) {
-            for (int i = 0; i < 5; i++) {
-                int dx = r.nextInt(5) - 2, dz = r.nextInt(5) - 2;
-                if (Math.abs(dx) < 2 && Math.abs(dz) < 2) continue;
-                int len = 1 + r.nextInt(3);
-                for (int dy = 0; dy < len; dy++) setGen(c, wx + dx, top - dy, wz + dz, Blocks.VINE);
+         } else {
+            var1.setBlockRaw(var6, var3, var7, var5);
+         }
+      }
+   }
+
+   private boolean groundOk(Chunk var1, int var2, int var3, int var4) {
+      int var5 = var1.getBlock(var2, var3, var4);
+      return var5 == 1
+         || var5 == 2
+         || var5 == 44
+         || var5 == 82
+         || var5 == 84
+         || var5 == 81
+         || var5 == 201
+         || var5 == 204
+         || var5 == 211
+         || var5 == 209
+         || var5 == 214;
+   }
+
+   private void tree(Chunk var1, Rng var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, int var10, boolean var11) {
+      for (int var16 = 1; var16 <= var8; var16++) {
+         this.setGen(var1, var3, var4 + var16, var5, var6);
+      }
+
+      int var25 = var4 + var8;
+      if (var9) {
+         int[] var17 = new int[]{2, 1, 2, 1, 1, 0};
+
+         for (int var15 = 0; var15 < 6 && var25 - var15 > var4 + 2; var15++) {
+            int var14 = var17[var15];
+
+            for (int var13 = -var14; var13 <= var14; var13++) {
+               for (int var12 = -var14; var12 <= var14; var12++) {
+                  if (Math.abs(var13) + Math.abs(var12) <= var14 + (var14 > 1 ? 1 : 0) && (var13 != 0 || var12 != 0 || var15 <= 0)) {
+                     this.setGen(var1, var3 + var13, var25 - var15, var5 + var12, var7);
+                  }
+               }
             }
-        }
-        setGen(c, wx, h, wz, Blocks.DIRT);
-    }
+         }
 
-    private boolean treeSpot(Chunk c, int lx, int lz) {
-        if (c.noFeatureAt(lx, lz)) return false;
-        int h = c.heightAt(lx, lz);
-        if (h <= SEA || h >= Chunk.SY - 12) return false;
-        if (!groundOk(c, lx, h - 1, lz)) return false;
-        return true;
-    }
-
-    private void treesOak(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.LOG, Blocks.LEAVES, 4 + r.nextInt(3), false, 2, false);
-        }
-    }
-
-    private void treesBirch(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.BIRCH_LOG, Blocks.BIRCH_LEAVES, 5 + r.nextInt(3), false, 2, false);
-        }
-    }
-
-    private void treesSpruce(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.SPRUCE_LOG, Blocks.SPRUCE_LEAVES, 6 + r.nextInt(4), true, 2, false);
-        }
-    }
-
-    private void treesAcacia(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.ACACIA_LOG, Blocks.ACACIA_LEAVES, 5 + r.nextInt(2), false, 3, false);
-        }
-    }
-
-    private void treesCherry(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, 5 + r.nextInt(3), false, 3, false);
-        }
-    }
-
-    private void treesJungle(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (!treeSpot(c, lx, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, c.heightAt(lx, lz) - 1, c.cz * 16 + lz,
-                    Blocks.LOG, Blocks.LEAVES, 8 + r.nextInt(5), false, 3, true);
-        }
-    }
-
-    private void treesSwampOak(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-            if (c.noFeatureAt(lx, lz)) continue;
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA + 1 || !groundOk(c, lx, h - 1, lz)) continue;
-            tree(c, r, c.cx * 16 + lx, h - 1, c.cz * 16 + lz,
-                    Blocks.LOG, Blocks.LEAVES, 4 + r.nextInt(2), false, 3, true);
-        }
-    }
-
-    private void grassPatch(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) continue;
-            if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.TALL_GRASS);
-        }
-    }
-
-    private void flowers(Chunk c, Rng r, int n) {
-        int[] pick = {Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.WHITE_TULIP};
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) continue;
-            if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, pick[r.nextInt(pick.length)]);
-        }
-    }
-
-    private void blueOrchid(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) continue;
-            if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.BLUE_ORCHID);
-        }
-    }
-
-    private void ferns(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) continue;
-            if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.FERN);
-        }
-    }
-
-    private void deadBush(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            int g = c.getBlock(lx, h - 1, lz);
-            if (h <= SEA || c.noFeatureAt(lx, lz)) continue;
-            if ((g == Blocks.SAND || g == Blocks.RED_SAND || g == Blocks.TERRACOTTA) && c.getBlock(lx, h, lz) == 0)
-                c.setBlockRaw(lx, h, lz, Blocks.DEAD_BUSH);
-        }
-    }
-
-    private void cactus(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 1 + r.nextInt(14), lz = 1 + r.nextInt(14);
-            int h = c.heightAt(lx, lz);
-            int g = c.getBlock(lx, h - 1, lz);
-            if (h <= SEA || c.noFeatureAt(lx, lz) || g != Blocks.SAND && g != Blocks.RED_SAND) continue;
-            int tall = 1 + r.nextInt(3);
-            boolean free = true;
-            for (int dy = 0; dy < tall; dy++) if (c.getBlock(lx, h + dy, lz) != 0) free = false;
-            if (!free) continue;
-            for (int dy = 0; dy < tall; dy++) c.setBlockRaw(lx, h + dy, lz, Blocks.CACTUS);
-        }
-    }
-
-    private void sugarCane(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = 1 + r.nextInt(14), lz = 1 + r.nextInt(14);
-            int h = c.heightAt(lx, lz);
-            if (h <= SEA + 1 || c.noFeatureAt(lx, lz)) continue;
-            int g = c.getBlock(lx, h - 1, lz);
-            if (g != Blocks.GRASS && g != Blocks.SAND && g != Blocks.DIRT && g != Blocks.MUD) continue;
-            boolean nearWater = false;
-            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int nb = c.getBlock(Math.clamp(lx + d[0], 0, 15), h - 1, Math.clamp(lz + d[1], 0, 15));
-                if (nb == Blocks.WATER || nb == Blocks.ICE) nearWater = true;
+         this.setGen(var1, var3, var25 + 1, var5, var7);
+      } else {
+         for (int var26 = -2; var26 <= 1; var26++) {
+            int var23 = var26 <= -1 ? var10 : (var26 == 0 ? var10 - 1 : var10 - 2);
+            if (var23 < 0) {
+               var23 = 0;
             }
-            if (!nearWater) continue;
-            int tall = 2 + r.nextInt(3);
-            for (int dy = 0; dy < tall && h + dy < Chunk.SY; dy++)
-                if (c.getBlock(lx, h + dy, lz) == 0) c.setBlockRaw(lx, h + dy, lz, Blocks.SUGAR_CANE);
-        }
-    }
 
-    private void lilyPads(Chunk c, Rng r, int n) {
-        for (int i = 0; i < n; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h != 62 || c.getBlock(lx, h - 1, lz) != Blocks.WATER || c.noFeatureAt(lx, lz)) continue;
-            if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.LILY_PAD);
-        }
-    }
-
-    private void pumpkinPatch(Chunk c, Rng r) {
-        if (!r.chance(0.06)) return;
-        int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-        int h = c.heightAt(lx, lz);
-        if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) return;
-        if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.PUMPKIN);
-    }
-
-    private void melonPatch(Chunk c, Rng r) {
-        if (!r.chance(0.1)) return;
-        int lx = 2 + r.nextInt(12), lz = 2 + r.nextInt(12);
-        int h = c.heightAt(lx, lz);
-        if (h <= SEA || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) return;
-        if (c.getBlock(lx, h, lz) == 0) c.setBlockRaw(lx, h, lz, Blocks.MELON);
-    }
-
-    private void mushroomSpot(Chunk c, Rng r) {
-        int lx = r.nextInt(16), lz = r.nextInt(16);
-        int h = c.heightAt(lx, lz);
-        if (h <= SEA + 2 || !groundOk(c, lx, h - 1, lz) || c.noFeatureAt(lx, lz)) return;
-        int sky = c.getSky(lx, h, lz);
-        if (sky > 7) return; // mushrooms like shade
-        if (c.getBlock(lx, h, lz) == 0)
-            c.setBlockRaw(lx, h, lz, r.chance(0.5) ? Blocks.MUSHROOM_RED : Blocks.MUSHROOM_BROWN);
-    }
-
-    private void oceanFeatures(Chunk c, Rng r) {
-        Rng cl = Rng.seed2(seed, 0xCE1A7, c.cx, c.cz);
-        boolean warm = biomeAt(c.cx * 16 + 8, c.cz * 16 + 8) == OCEAN
-                && nTemp.fbm2((c.cx * 16 + 8) / 750.0, (c.cz * 16 + 8) / 750.0, 18, 3) * 0.5 + 0.5 > 0.62;
-        for (int i = 0; i < 10; i++) {
-            int lx = r.nextInt(16), lz = r.nextInt(16);
-            int h = c.heightAt(lx, lz);
-            if (h >= SEA - 1) continue;
-            int floor = c.getBlock(lx, h - 1, lz);
-            if (floor == Blocks.WATER) continue;
-            if (warm && cl.chance(0.18)) {
-                // coral cluster
-                for (int k = 0; k < 3 + cl.nextInt(4); k++) {
-                    int dx = cl.nextInt(3) - 1, dz = cl.nextInt(3) - 1, dy = cl.nextInt(2);
-                    if (c.getBlock(Math.floorMod(lx + dx, 16), h + dy, Math.floorMod(lz + dz, 16)) == 0)
-                        c.setBlockRaw(Math.floorMod(lx + dx, 16), h + dy, Math.floorMod(lz + dz, 16),
-                                cl.chance(0.5) ? Blocks.CORAL_PINK : Blocks.CORAL_BLUE);
-                }
-                if (cl.chance(0.08)) c.setBlockRaw(lx, h, lz, Blocks.SEA_LANTERN);
-            } else if (cl.chance(0.4)) {
-                int tall = 2 + cl.nextInt(5);
-                for (int dy = 0; dy < tall && h + dy < SEA; dy++)
-                    if (c.getBlock(lx, h + dy, lz) == Blocks.WATER) c.setBlockRaw(lx, h + dy, lz, Blocks.KELP);
-            } else if (cl.chance(0.5)) {
-                if (c.getBlock(lx, h, lz) == Blocks.WATER) c.setBlockRaw(lx, h, lz, Blocks.SEAGRASS);
+            for (int var21 = -var23; var21 <= var23; var21++) {
+               for (int var19 = -var23; var19 <= var23; var19++) {
+                  if (Math.abs(var21) != var23 || Math.abs(var19) != var23 || !var2.chance(0.6)) {
+                     this.setGen(var1, var3 + var21, var25 + var26, var5 + var19, var7);
+                  }
+               }
             }
-        }
-    }
+         }
+      }
 
-    // ------------------------------------------------------------------ structures
+      if (var11) {
+         for (int var27 = 0; var27 < 5; var27++) {
+            int var24 = var2.nextInt(5) - 2;
+            int var22 = var2.nextInt(5) - 2;
+            if (Math.abs(var24) >= 2 || Math.abs(var22) >= 2) {
+               int var20 = 1 + var2.nextInt(3);
 
-    private List<Building> regionBuildings(int rx, int rz) {
-        long key = ((long) rx << 32) ^ (rz & 0xFFFFFFFFL);
-        List<Building> cached = regionCache.get(key);
-        if (cached != null) return cached;
-        List<Building> out = new ArrayList<>();
-        Rng r = Rng.seed2(seed, 0x57AC, rx, rz);
-        // PHASE 3.2 REMOVED (the playtest "WHY ARE THERE SO MANY USELESS BOX
-        // RECTANGULAR BUILDINGS?? THEY SERVE NO PURPOSE"): the ENTIRE legacy
-        // Minecraft-era Building roll set - the village cluster (huts + farms
-        // + wells + door lamps), the desert pyramid, the underground vault
-        // and the witch hut. The world now populates exclusively through the
-        // authored systems: StructureLoader landmarks (blast_hall_04,
-        // habitat_theta_7, ruined_gloom_vault...), the data-driven
-        // RuinGenerator (loot, interiors, weathering, foundation extrusion),
-        // MacroPrefabStamper sites and enemy camps. Phase 9 already removed
-        // the type-4 box "ruins" roll; this cut finishes the job.
-        r.nextInt(4);   // keep the stream deterministic-compatible for the cache
-
-        if (regionCache.size() > 96) regionCache.remove(regionCache.keySet().iterator().next());
-        regionCache.put(key, out);
-        return out;
-    }
-
-    private void stampStructures(Chunk c, Rng r) {
-        int rx = Math.floorDiv(c.cx, REGION), rz = Math.floorDiv(c.cz, REGION);
-        boolean stamped = false;
-        for (Building b : regionBuildings(rx, rz)) {
-            if (b.x > c.cx * 16 + 15 || b.z > c.cz * 16 + 15 || b.x + b.w < c.cx * 16 || b.z + b.d < c.cz * 16) continue;
-            stamped = true;
-            switch (b.type) {
-                case 0 -> hut(c, b);
-                case 1 -> farm(c, b);
-                case 2 -> well(c, b);
-                case 3 -> lamp(c, b);
-                case 4 -> ruins(c, b);
-                case 5 -> pyramid(c, b);
-                case 6 -> vault(c, b);
-                case 7 -> witchHut(c, b);
+               for (int var18 = 0; var18 < var20; var18++) {
+                  this.setGen(var1, var3 + var24, var25 - var18, var5 + var22, 55);
+               }
             }
-        }
-        // only chunks that actually contain a building are flora-free
-        if (stamped) {
-            for (int lx = 0; lx < 16; lx++)
-                for (int lz = 0; lz < 16; lz++)
-                    c.noFeature[(lz << 4) | lx] = true;
-        }
-    }
+         }
+      }
 
-    private static boolean inChunk(Chunk c, int wx, int wz) {
-        return wx >= c.cx * 16 && wx <= c.cx * 16 + 15 && wz >= c.cz * 16 && wz <= c.cz * 16 + 15;
-    }
+      this.setGen(var1, var3, var4, var5, 2);
+   }
 
-    /** Structure-grade set: fills, clears and replaces deliberately. */
-    private void put(Chunk c, int wx, int wy, int wz, int id, boolean replaceSolid) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy < 1 || wy >= Chunk.SY) return;
-        int cur = c.getBlock(lx, wy, lz);
-        if (cur == Blocks.BEDROCK) return;
-        if (!replaceSolid && cur != 0 && cur != Blocks.WATER && !Blocks.replaceable(cur)) return;
-        c.setBlockRaw(lx, wy, lz, id);
-    }
+   /** v5.6.1: actual topmost solid y at a local column, walking down from the cached
+    *  column height. The height[] cache can drift above the real surface when strata
+    *  shaping or macro-site carving lowered terrain after the cache was filled, which
+    *  is what made trees FLOAT above the ground. */
+   private int surfaceBelow(Chunk var1, int var2, int var3) {
+      int var4 = Math.min(255, Math.max(1, var1.heightAt(var2, var3) - 1));
+      while (var4 > 1) {
+         int var5 = var1.getBlock(var2, var4, var3);
+         if (var5 != 0 && !Blocks.liquid(var5)) {
+            return var4;
+         }
 
-    private void box(Chunk c, int x1, int y1, int z1, int x2, int y2, int z2, int id, boolean hollow, boolean replaceSolid) {
-        for (int x = x1; x <= x2; x++)
-            for (int y = y1; y <= y2; y++)
-                for (int z = z1; z <= z2; z++) {
-                    boolean edge = x == x1 || x == x2 || y == y1 || y == y2 || z == z1 || z == z2;
-                    if (!hollow || edge) put(c, x, y, z, id, replaceSolid);
-                }
-    }
+         var4--;
+      }
 
-    private void hut(Chunk c, Building b) {
-        int walls = b.variant == 0 ? Blocks.PLANKS : b.variant == 1 ? Blocks.ACACIA_PLANKS : Blocks.SANDSTONE;
-        int corner = b.variant == 0 ? Blocks.LOG : b.variant == 1 ? Blocks.ACACIA_LOG : Blocks.SANDSTONE;
-        int floor = b.variant == 2 ? Blocks.SMOOTH_STONE : Blocks.PLANKS;
-        int roof = b.variant == 1 ? Blocks.ACACIA_PLANKS : Blocks.SPRUCE_PLANKS;
-        int x1 = b.x, z1 = b.z, x2 = b.x + b.w - 1, z2 = b.z + b.d - 1;
-        int y0 = b.y;
-        // foundation: fill dirt below, flatten
-        for (int x = x1; x <= x2; x++)
-            for (int z = z1; z <= z2; z++) {
-                int g = groundHeight(x, z);
-                for (int y = Math.min(g, y0); y <= Math.max(g, y0); y++)
-                    put(c, x, y, z, y == y0 ? floor : Blocks.DIRT, y >= Math.min(g, y0));
-                for (int y = y0 + 1; y <= y0 + 8; y++) put(c, x, y, z, 0, true);
+      return var4;
+   }
+
+   private boolean treeSpot(Chunk var1, int var2, int var3) {
+      if (var1.noFeatureAt(var2, var3)) {
+         return false;
+      } else {
+         int var4 = this.surfaceBelow(var1, var2, var3) + 1;
+         return var4 > 62 && var4 < 244 ? this.groundOk(var1, var2, var4 - 1, var3) : false;
+      }
+   }
+
+   private void treesOak(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 6, 7, 4 + var2.nextInt(3), false, 2, false);
+         }
+      }
+   }
+
+   private void treesBirch(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 76, 77, 5 + var2.nextInt(3), false, 2, false);
+         }
+      }
+   }
+
+   private void treesSpruce(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 45, 46, 6 + var2.nextInt(4), true, 2, false);
+         }
+      }
+   }
+
+   private void treesAcacia(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 48, 49, 5 + var2.nextInt(2), false, 3, false);
+         }
+      }
+   }
+
+   private void treesCherry(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 79, 80, 5 + var2.nextInt(3), false, 3, false);
+         }
+      }
+   }
+
+   private void treesJungle(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 2 + var2.nextInt(12);
+         int var5;
+         if (this.treeSpot(var1, var6, var5 = 2 + var2.nextInt(12))) {
+            this.tree(var1, var2, var1.cx * 16 + var6, this.surfaceBelow(var1, var6, var5), var1.cz * 16 + var5, 6, 7, 8 + var2.nextInt(5), false, 3, true);
+         }
+      }
+   }
+
+   private void treesSwampOak(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var7 = 2 + var2.nextInt(12);
+         int var5;
+         int var6;
+         if (!var1.noFeatureAt(var7, var6 = 2 + var2.nextInt(12)) && (var5 = var1.heightAt(var7, var6)) > 63 && this.groundOk(var1, var7, var5 - 1, var6)) {
+            this.tree(var1, var2, var1.cx * 16 + var7, var5 - 1, var1.cz * 16 + var6, 6, 7, 4 + var2.nextInt(2), false, 3, true);
+         }
+      }
+   }
+
+   private void grassPatch(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = var2.nextInt(16);
+         int var5;
+         int var7 = var1.heightAt(var6, var5 = var2.nextInt(16));
+         if (var7 > 62 && this.groundOk(var1, var6, var7 - 1, var5) && !var1.noFeatureAt(var6, var5) && var1.getBlock(var6, var7, var5) == 0) {
+            var1.setBlockRaw(var6, var7, var5, 40);
+         }
+      }
+   }
+
+   private void flowers(Chunk var1, Rng var2, int var3) {
+      int[] var4 = new int[]{41, 42, 99, 100};
+
+      for (int var5 = 0; var5 < var3; var5++) {
+         int var7 = var2.nextInt(16);
+         int var6;
+         int var8 = var1.heightAt(var7, var6 = var2.nextInt(16));
+         if (var8 > 62 && this.groundOk(var1, var7, var8 - 1, var6) && !var1.noFeatureAt(var7, var6) && var1.getBlock(var7, var8, var6) == 0) {
+            var1.setBlockRaw(var7, var8, var6, var4[var2.nextInt(var4.length)]);
+         }
+      }
+   }
+
+   private void blueOrchid(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = var2.nextInt(16);
+         int var5;
+         int var7 = var1.heightAt(var6, var5 = var2.nextInt(16));
+         if (var7 > 62 && this.groundOk(var1, var6, var7 - 1, var5) && !var1.noFeatureAt(var6, var5) && var1.getBlock(var6, var7, var5) == 0) {
+            var1.setBlockRaw(var6, var7, var5, 43);
+         }
+      }
+   }
+
+   private void ferns(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = var2.nextInt(16);
+         int var5;
+         int var7 = var1.heightAt(var6, var5 = var2.nextInt(16));
+         if (var7 > 62 && this.groundOk(var1, var6, var7 - 1, var5) && !var1.noFeatureAt(var6, var5) && var1.getBlock(var6, var7, var5) == 0) {
+            var1.setBlockRaw(var6, var7, var5, 74);
+         }
+      }
+   }
+
+   private void deadBush(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var5 = var2.nextInt(16);
+         int var6 = var2.nextInt(16);
+         int var7 = var1.heightAt(var5, var6);
+         int var8 = var1.getBlock(var5, var7 - 1, var6);
+         if (var7 > 62 && !var1.noFeatureAt(var5, var6) && (var8 == 5 || var8 == 29 || var8 == 51) && var1.getBlock(var5, var7, var6) == 0) {
+            var1.setBlockRaw(var5, var7, var6, 73);
+         }
+      }
+   }
+
+   private void cactus(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = 1 + var2.nextInt(14);
+         int var7 = 1 + var2.nextInt(14);
+         int var8 = var1.heightAt(var6, var7);
+         int var9 = var1.getBlock(var6, var8 - 1, var7);
+         if (var8 > 62 && !var1.noFeatureAt(var6, var7) && (var9 == 5 || var9 == 29)) {
+            int var10 = 1 + var2.nextInt(3);
+            boolean var11 = true;
+
+            for (int var5 = 0; var5 < var10; var5++) {
+               if (var1.getBlock(var6, var8 + var5, var7) != 0) {
+                  var11 = false;
+               }
             }
-        box(c, x1, y0 + 1, z1, x2, y0 + 3, z2, walls, true, false);
-        // corners
-        for (int x : new int[]{x1, x2}) for (int z : new int[]{z1, z2})
-            box(c, x, y0 + 1, z, x, y0 + 3, z, corner, false, false);
-        box(c, x1, y0 + 4, z1, x2, y0 + 4, z2, roof, false, false);
-        // door + windows
-        int mx = (x1 + x2) / 2;
-        put(c, mx, y0 + 1, z2, 0, true);
-        put(c, mx, y0 + 2, z2, 0, true);
-        put(c, x1, y0 + 2, (z1 + z2) / 2, Blocks.GLASS, true);
-        put(c, x2, y0 + 2, (z1 + z2) / 2, Blocks.GLASS, true);
-        put(c, x1 + 1, y0 + 3, z1 + 1, Blocks.TORCH, true);
-        put(c, x2 - 1, y0 + 3, z2 - 1, Blocks.LANTERN, true);
-    }
 
-    private void farm(Chunk c, Building b) {
-        int x1 = b.x, z1 = b.z, x2 = b.x + b.w - 1, z2 = b.z + b.d - 1, y0 = b.y;
-        for (int x = x1; x <= x2; x++)
-            for (int z = z1; z <= z2; z++) {
-                int g = groundHeight(x, z);
-                for (int y = Math.min(g, y0); y <= Math.max(g, y0); y++) put(c, x, y, z, y == y0 ? Blocks.DIRT : Blocks.DIRT, true);
-                for (int y = y0 + 1; y <= y0 + 3; y++) put(c, x, y, z, 0, true);
+            if (var11) {
+               for (int var12 = 0; var12 < var10; var12++) {
+                  var1.setBlockRaw(var6, var8 + var12, var7, 57);
+               }
             }
-        box(c, x1, y0, z1, x2, y0, z2, Blocks.LOG, false, false);
-        int mx = (x1 + x2) / 2;
-        for (int z = z1 + 1; z <= z2 - 1; z++) {
-            put(c, mx, y0, z, Blocks.WATER, true);
-            int flx = mx - c.cx * 16, flz = z - c.cz * 16;
-            if (flx >= 0 && flx < 16 && flz >= 0 && flz < 16) c.setFlow(flx, y0, flz, 8);
-        }
-        for (int x = x1 + 1; x <= x2 - 1; x++)
-            for (int z = z1 + 1; z <= z2 - 1; z++) {
-                if (x == mx) continue;
-                put(c, x, y0, z, Blocks.DIRT, true);
-                put(c, x, y0 + 1, z, Blocks.WHEAT, false);
+         }
+      }
+   }
+
+   private void sugarCane(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var7 = 1 + var2.nextInt(14);
+         int var6;
+         int var8 = var1.heightAt(var7, var6 = 1 + var2.nextInt(14));
+         int var5;
+         if (var8 > 63 && !var1.noFeatureAt(var7, var6) && ((var5 = var1.getBlock(var7, var8 - 1, var6)) == 1 || var5 == 5 || var5 == 2 || var5 == 82)) {
+            boolean var9 = false;
+
+            for (int[] var13 : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+               int var14 = var1.getBlock(Math.clamp((long)(var7 + var13[0]), 0, 15), var8 - 1, Math.clamp((long)(var6 + var13[1]), 0, 15));
+               if (var14 == 9 || var14 == 31) {
+                  var9 = true;
+               }
             }
-    }
 
-    private void well(Chunk c, Building b) {
-        int y0 = b.y;
-        box(c, b.x, y0, b.z, b.x + 2, y0, b.z + 2, Blocks.COBBLESTONE, false, true);
-        put(c, b.x + 1, y0, b.z + 1, Blocks.WATER, true);
-        int lx = b.x + 1 - c.cx * 16, lz = b.z + 1 - c.cz * 16;
-        if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16) c.setFlow(lx, y0, lz, 8);
-        for (int x : new int[]{b.x, b.x + 2}) for (int z : new int[]{b.z, b.z + 2})
-            box(c, x, y0 + 1, z, x, y0 + 2, z, Blocks.COBBLESTONE, false, false);
-        box(c, b.x, y0 + 3, b.z, b.x + 2, y0 + 3, b.z + 2, Blocks.SPRUCE_PLANKS, false, false);
-        put(c, b.x + 1, y0 + 2, b.z + 1, Blocks.LANTERN, false);
-    }
+            if (var9) {
+               int var16 = 2 + var2.nextInt(3);
 
-    private void lamp(Chunk c, Building b) {
-        int y0 = groundHeight(b.x, b.z);
-        put(c, b.x, y0, b.z, Blocks.LOG, true);
-        put(c, b.x, y0 + 1, b.z, Blocks.LOG, false);
-        put(c, b.x, y0 + 2, b.z, Blocks.LANTERN, false);
-    }
-
-    private void ruins(Chunk c, Building b) {
-        Rng rr = Rng.seed2(seed, 0x2E17, b.x, b.z);
-        box(c, b.x, b.y, b.z, b.x + 6, b.y, b.z + 6, Blocks.COBBLESTONE, false, true);
-        for (int x = b.x; x <= b.x + 6; x++)
-            for (int z = b.z; z <= b.z + 6; z++) {
-                boolean wall = x == b.x || x == b.x + 6 || z == b.z || z == b.z + 6;
-                if (!wall) continue;
-                int h = 1 + rr.nextInt(3);
-                for (int y = 1; y <= h; y++)
-                    put(c, x, b.y + y, z, rr.chance(0.5) ? Blocks.MOSSY_COBBLE : Blocks.COBBLESTONE, false);
+               for (int var15 = 0; var15 < var16 && var8 + var15 < 256; var15++) {
+                  if (var1.getBlock(var7, var8 + var15, var6) == 0) {
+                     var1.setBlockRaw(var7, var8 + var15, var6, 58);
+                  }
+               }
             }
-        if (rr.chance(0.6)) put(c, b.x + 3, b.y + 1, b.z + 3, Blocks.LANTERN, false);
-    }
+         }
+      }
+   }
 
-    private void pyramid(Chunk c, Building b) {
-        for (int lv = 0; lv < 5; lv++) {
-            int half = 5 - lv;
-            box(c, b.x + 5 - half, b.y + lv, b.z + 5 - half,
-                    b.x + 5 + half, b.y + lv, b.z + 5 + half, Blocks.SANDSTONE, false, true);
-        }
-        // chamber + treasure
-        box(c, b.x + 3, b.y, b.z + 3, b.x + 7, b.y + 2, b.z + 7, Blocks.SANDSTONE, true, true);
-        put(c, b.x + 5, b.y + 1, b.z + 5, Blocks.GOLD_BLOCK, true);
-        put(c, b.x + 4, b.y + 1, b.z + 5, Blocks.DIAMOND_BLOCK, true);
-        put(c, b.x + 6, b.y + 1, b.z + 5, Blocks.LANTERN, true);
-        put(c, b.x + 5, b.y + 1, b.z + 3, 0, true); // entrance
-        put(c, b.x + 5, b.y + 2, b.z + 3, 0, true);
-    }
+   private void lilyPads(Chunk var1, Rng var2, int var3) {
+      for (int var4 = 0; var4 < var3; var4++) {
+         int var6 = var2.nextInt(16);
+         int var5;
+         int var7 = var1.heightAt(var6, var5 = var2.nextInt(16));
+         if (var7 == 62 && var1.getBlock(var6, var7 - 1, var5) == 9 && !var1.noFeatureAt(var6, var5) && var1.getBlock(var6, var7, var5) == 0) {
+            var1.setBlockRaw(var6, var7, var5, 56);
+         }
+      }
+   }
 
-    private void vault(Chunk c, Building b) {
-        box(c, b.x, b.y, b.z, b.x + 6, b.y + 4, b.z + 6, Blocks.DEEPSLATE, true, true);
-        box(c, b.x + 1, b.y + 1, b.z + 1, b.x + 5, b.y + 3, b.z + 5, 0, false, true);
-        for (int x : new int[]{b.x + 1, b.x + 5}) for (int z : new int[]{b.z + 1, b.z + 5})
-            box(c, x, b.y + 1, z, x, b.y + 2, z, Blocks.AMETHYST, false, false);
-        put(c, b.x + 3, b.y + 4, b.z + 3, Blocks.SEA_LANTERN, true);
-        put(c, b.x + 3, b.y + 1, b.z + 3, Blocks.DIAMOND_ORE, true);
-        put(c, b.x + 3, b.y + 1, b.z + 2, Blocks.GOLD_BLOCK, true);
-    }
-
-    private void witchHut(Chunk c, Building b) {
-        int y0 = Math.max(b.y, SEA + 1);
-        for (int x = b.x; x <= b.x + 4; x++)
-            for (int z = b.z; z <= b.z + 4; z++) {
-                for (int y = groundHeight(x, z); y < y0; y++) put(c, x, y, z, Blocks.LOG, true);
-                box(c, x, y0, z, x, y0, z, Blocks.SPRUCE_PLANKS, false, true);
-                for (int y = y0 + 1; y <= y0 + 8; y++) put(c, x, y, z, 0, true);
+   private void pumpkinPatch(Chunk var1, Rng var2) {
+      if (var2.chance(0.06)) {
+         int var4 = 2 + var2.nextInt(12);
+         int var3;
+         int var5 = var1.heightAt(var4, var3 = 2 + var2.nextInt(12));
+         if (var5 > 62 && this.groundOk(var1, var4, var5 - 1, var3) && !var1.noFeatureAt(var4, var3)) {
+            if (var1.getBlock(var4, var5, var3) == 0) {
+               var1.setBlockRaw(var4, var5, var3, 59);
             }
-        box(c, b.x, y0 + 1, b.z, b.x + 4, y0 + 3, b.z + 4, Blocks.SPRUCE_PLANKS, true, false);
-        box(c, b.x, y0 + 4, b.z, b.x + 4, y0 + 4, b.z + 4, Blocks.SPRUCE_PLANKS, false, false);
-        put(c, b.x + 2, y0 + 1, b.z + 4, 0, true);
-        put(c, b.x + 2, y0 + 2, b.z + 4, 0, true);
-        put(c, b.x + 1, y0 + 3, b.z + 1, Blocks.TORCH, false);
-    }
+         }
+      }
+   }
+
+   private void melonPatch(Chunk var1, Rng var2) {
+      if (var2.chance(0.1)) {
+         int var4 = 2 + var2.nextInt(12);
+         int var3;
+         int var5 = var1.heightAt(var4, var3 = 2 + var2.nextInt(12));
+         if (var5 > 62 && this.groundOk(var1, var4, var5 - 1, var3) && !var1.noFeatureAt(var4, var3)) {
+            if (var1.getBlock(var4, var5, var3) == 0) {
+               var1.setBlockRaw(var4, var5, var3, 60);
+            }
+         }
+      }
+   }
+
+   private void mushroomSpot(Chunk var1, Rng var2) {
+      int var4 = var2.nextInt(16);
+      int var3;
+      int var5 = var1.heightAt(var4, var3 = var2.nextInt(16));
+      if (var5 > 64 && this.groundOk(var1, var4, var5 - 1, var3) && !var1.noFeatureAt(var4, var3)) {
+         int var6 = var1.getSky(var4, var5, var3);
+         if (var6 <= 7) {
+            if (var1.getBlock(var4, var5, var3) == 0) {
+               var1.setBlockRaw(var4, var5, var3, var2.chance(0.5) ? 101 : 102);
+            }
+         }
+      }
+   }
+
+   private void oceanFeatures(Chunk var1, Rng var2) {
+      Rng var3 = Rng.seed2(this.seed, 844199, var1.cx, var1.cz);
+      boolean var4 = this.biomeAt(var1.cx * 16 + 8, var1.cz * 16 + 8) == 1
+         && this.nTemp.fbm2((double)(var1.cx * 16 + 8) / 750.0, (double)(var1.cz * 16 + 8) / 750.0, 18, 3) * 0.5 + 0.5 > 0.62;
+
+      for (int var5 = 0; var5 < 10; var5++) {
+         int var10 = var2.nextInt(16);
+         int var9;
+         int var11 = var1.heightAt(var10, var9 = var2.nextInt(16));
+         if (var11 < 61 && var1.getBlock(var10, var11 - 1, var9) != 9) {
+            if (var4 && var3.chance(0.18)) {
+               for (int var15 = 0; var15 < 3 + var3.nextInt(4); var15++) {
+                  int var14 = var3.nextInt(3) - 1;
+                  int var12 = var3.nextInt(3) - 1;
+                  int var13 = var3.nextInt(2);
+                  if (var1.getBlock(Math.floorMod(var10 + var14, 16), var11 + var13, Math.floorMod(var9 + var12, 16)) == 0) {
+                     var1.setBlockRaw(Math.floorMod(var10 + var14, 16), var11 + var13, Math.floorMod(var9 + var12, 16), var3.chance(0.5) ? 69 : 70);
+                  }
+               }
+
+               if (var3.chance(0.08)) {
+                  var1.setBlockRaw(var10, var11, var9, 68);
+               }
+            } else if (var3.chance(0.4)) {
+               int var7 = 2 + var3.nextInt(5);
+
+               for (int var6 = 0; var6 < var7 && var11 + var6 < 62; var6++) {
+                  if (var1.getBlock(var10, var11 + var6, var9) == 9) {
+                     var1.setBlockRaw(var10, var11 + var6, var9, 71);
+                  }
+               }
+            } else if (var3.chance(0.5) && var1.getBlock(var10, var11, var9) == 9) {
+               var1.setBlockRaw(var10, var11, var9, 72);
+            }
+         }
+      }
+   }
+
+   private List<Building> regionBuildings(int var1, int var2) {
+      long var3 = (long)var1 << 32 ^ (long)var2 & 4294967295L;
+      List var5 = this.regionCache.get(var3);
+      if (var5 != null) {
+         return var5;
+      } else {
+         ArrayList var6 = new ArrayList();
+         Rng var7 = Rng.seed2(this.seed, 22444, var1, var2);
+         var7.nextInt(4);
+         if (this.regionCache.size() > 96) {
+            this.regionCache.remove(this.regionCache.keySet().iterator().next());
+         }
+
+         this.regionCache.put(var3, var6);
+         return var6;
+      }
+   }
+
+   private void stampStructures(Chunk var1, Rng var2) {
+      int var3 = Math.floorDiv(var1.cx, 24);
+      int var4 = Math.floorDiv(var1.cz, 24);
+      boolean var5 = false;
+
+      for (Building var7 : this.regionBuildings(var3, var4)) {
+         if (var7.x <= var1.cx * 16 + 15 && var7.z <= var1.cz * 16 + 15 && var7.x + var7.w >= var1.cx * 16 && var7.z + var7.d >= var1.cz * 16) {
+            var5 = true;
+            switch (var7.type) {
+               case 0:
+                  this.hut(var1, var7);
+                  break;
+               case 1:
+                  this.farm(var1, var7);
+                  break;
+               case 2:
+                  this.well(var1, var7);
+                  break;
+               case 3:
+                  this.lamp(var1, var7);
+                  break;
+               case 4:
+                  this.ruins(var1, var7);
+                  break;
+               case 5:
+                  this.pyramid(var1, var7);
+                  break;
+               case 6:
+                  this.vault(var1, var7);
+                  break;
+               case 7:
+                  this.witchHut(var1, var7);
+            }
+         }
+      }
+
+      if (var5) {
+         for (int var8 = 0; var8 < 16; var8++) {
+            for (int var9 = 0; var9 < 16; var9++) {
+               var1.noFeature[var9 << 4 | var8] = true;
+            }
+         }
+      }
+   }
+
+   private static boolean inChunk(Chunk var0, int var1, int var2) {
+      return var1 >= var0.cx * 16 && var1 <= var0.cx * 16 + 15 && var2 >= var0.cz * 16 && var2 <= var0.cz * 16 + 15;
+   }
+
+   private void put(Chunk var1, int var2, int var3, int var4, int var5, boolean var6) {
+      int var7 = var2 - var1.cx * 16;
+      int var8 = var4 - var1.cz * 16;
+      if (var7 >= 0 && var7 <= 15 && var8 >= 0 && var8 <= 15 && var3 >= 1 && var3 < 256) {
+         int var9 = var1.getBlock(var7, var3, var8);
+         if (var9 != 11) {
+            if (var6 || var9 == 0 || var9 == 9 || Blocks.replaceable(var9)) {
+               var1.setBlockRaw(var7, var3, var8, var5);
+            }
+         }
+      }
+   }
+
+   private void box(Chunk var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, boolean var10) {
+      for (int var11 = var2; var11 <= var5; var11++) {
+         for (int var12 = var3; var12 <= var6; var12++) {
+            for (int var13 = var4; var13 <= var7; var13++) {
+               boolean var14 = var11 == var2 || var11 == var5 || var12 == var3 || var12 == var6 || var13 == var4 || var13 == var7;
+               if (!var9 || var14) {
+                  this.put(var1, var11, var12, var13, var8, var10);
+               }
+            }
+         }
+      }
+   }
+
+   private void hut(Chunk var1, Building var2) {
+      int var3 = var2.variant == 0 ? 8 : (var2.variant == 1 ? 50 : 28);
+      int var4 = var2.variant == 0 ? 6 : (var2.variant == 1 ? 48 : 28);
+      int var5 = var2.variant == 2 ? 91 : 8;
+      int var6 = var2.variant == 1 ? 50 : 47;
+      int var7 = var2.x;
+      int var8 = var2.z;
+      int var9 = var2.x + var2.w - 1;
+      int var10 = var2.z + var2.d - 1;
+      int var11 = var2.y;
+
+      for (int var12 = var7; var12 <= var9; var12++) {
+         for (int var13 = var8; var13 <= var10; var13++) {
+            int var15 = this.groundHeight(var12, var13);
+
+            for (int var14 = Math.min(var15, var11); var14 <= Math.max(var15, var11); var14++) {
+               this.put(var1, var12, var14, var13, var14 == var11 ? var5 : 2, var14 >= Math.min(var15, var11));
+            }
+
+            for (int var23 = var11 + 1; var23 <= var11 + 8; var23++) {
+               this.put(var1, var12, var23, var13, 0, true);
+            }
+         }
+      }
+
+      this.box(var1, var7, var11 + 1, var8, var9, var11 + 3, var10, var3, true, false);
+
+      for (int var25 : new int[]{var7, var9}) {
+         for (int var19 : new int[]{var8, var10}) {
+            this.box(var1, var25, var11 + 1, var19, var25, var11 + 3, var19, var4, false, false);
+         }
+      }
+
+      this.box(var1, var7, var11 + 4, var8, var9, var11 + 4, var10, var6, false, false);
+      int var21 = (var7 + var9) / 2;
+      this.put(var1, var21, var11 + 1, var10, 0, true);
+      this.put(var1, var21, var11 + 2, var10, 0, true);
+      this.put(var1, var7, var11 + 2, (var8 + var10) / 2, 10, true);
+      this.put(var1, var9, var11 + 2, (var8 + var10) / 2, 10, true);
+      this.put(var1, var7 + 1, var11 + 3, var8 + 1, 103, true);
+      this.put(var1, var9 - 1, var11 + 3, var10 - 1, 36, true);
+   }
+
+   private void farm(Chunk var1, Building var2) {
+      int var7 = var2.x;
+      int var8 = var2.z;
+      int var9 = var2.x + var2.w - 1;
+      int var10 = var2.z + var2.d - 1;
+      int var11 = var2.y;
+
+      for (int var6 = var7; var6 <= var9; var6++) {
+         for (int var5 = var8; var5 <= var10; var5++) {
+            int var4 = this.groundHeight(var6, var5);
+
+            for (int var3 = Math.min(var4, var11); var3 <= Math.max(var4, var11); var3++) {
+               this.put(var1, var6, var3, var5, var3 == var11 ? 2 : 2, true);
+            }
+
+            for (int var12 = var11 + 1; var12 <= var11 + 3; var12++) {
+               this.put(var1, var6, var12, var5, 0, true);
+            }
+         }
+      }
+
+      this.box(var1, var7, var11, var8, var9, var11, var10, 6, false, false);
+      int var18 = (var7 + var9) / 2;
+
+      for (int var16 = var8 + 1; var16 <= var10 - 1; var16++) {
+         this.put(var1, var18, var11, var16, 9, true);
+         int var14 = var18 - var1.cx * 16;
+         int var13 = var16 - var1.cz * 16;
+         if (var14 >= 0 && var14 < 16 && var13 >= 0 && var13 < 16) {
+            var1.setFlow(var14, var11, var13, 8);
+         }
+      }
+
+      for (int var17 = var7 + 1; var17 <= var9 - 1; var17++) {
+         for (int var15 = var8 + 1; var15 <= var10 - 1; var15++) {
+            if (var17 != var18) {
+               this.put(var1, var17, var11, var15, 2, true);
+               this.put(var1, var17, var11 + 1, var15, 98, false);
+            }
+         }
+      }
+   }
+
+   private void well(Chunk var1, Building var2) {
+      int var3 = var2.y;
+      this.box(var1, var2.x, var3, var2.z, var2.x + 2, var3, var2.z + 2, 4, false, true);
+      this.put(var1, var2.x + 1, var3, var2.z + 1, 9, true);
+      int var4 = var2.x + 1 - var1.cx * 16;
+      int var5 = var2.z + 1 - var1.cz * 16;
+      if (var4 >= 0 && var4 < 16 && var5 >= 0 && var5 < 16) {
+         var1.setFlow(var4, var3, var5, 8);
+      }
+
+      for (int var9 : new int[]{var2.x, var2.x + 2}) {
+         for (int var13 : new int[]{var2.z, var2.z + 2}) {
+            this.box(var1, var9, var3 + 1, var13, var9, var3 + 2, var13, 4, false, false);
+         }
+      }
+
+      this.box(var1, var2.x, var3 + 3, var2.z, var2.x + 2, var3 + 3, var2.z + 2, 47, false, false);
+      this.put(var1, var2.x + 1, var3 + 2, var2.z + 1, 36, false);
+   }
+
+   private void lamp(Chunk var1, Building var2) {
+      int var3 = this.groundHeight(var2.x, var2.z);
+      this.put(var1, var2.x, var3, var2.z, 6, true);
+      this.put(var1, var2.x, var3 + 1, var2.z, 6, false);
+      this.put(var1, var2.x, var3 + 2, var2.z, 36, false);
+   }
+
+   private void ruins(Chunk var1, Building var2) {
+      Rng var3 = Rng.seed2(this.seed, 11799, var2.x, var2.z);
+      this.box(var1, var2.x, var2.y, var2.z, var2.x + 6, var2.y, var2.z + 6, 4, false, true);
+
+      for (int var4 = var2.x; var4 <= var2.x + 6; var4++) {
+         for (int var5 = var2.z; var5 <= var2.z + 6; var5++) {
+            boolean var6 = var4 == var2.x || var4 == var2.x + 6 || var5 == var2.z || var5 == var2.z + 6;
+            if (var6) {
+               int var8 = 1 + var3.nextInt(3);
+
+               for (int var9 = 1; var9 <= var8; var9++) {
+                  this.put(var1, var4, var2.y + var9, var5, var3.chance(0.5) ? 34 : 4, false);
+               }
+            }
+         }
+      }
+
+      if (var3.chance(0.6)) {
+         this.put(var1, var2.x + 3, var2.y + 1, var2.z + 3, 36, false);
+      }
+   }
+
+   private void pyramid(Chunk var1, Building var2) {
+      for (int var3 = 0; var3 < 5; var3++) {
+         int var4 = 5 - var3;
+         this.box(var1, var2.x + 5 - var4, var2.y + var3, var2.z + 5 - var4, var2.x + 5 + var4, var2.y + var3, var2.z + 5 + var4, 28, false, true);
+      }
+
+      this.box(var1, var2.x + 3, var2.y, var2.z + 3, var2.x + 7, var2.y + 2, var2.z + 7, 28, true, true);
+      this.put(var1, var2.x + 5, var2.y + 1, var2.z + 5, 93, true);
+      this.put(var1, var2.x + 4, var2.y + 1, var2.z + 5, 94, true);
+      this.put(var1, var2.x + 6, var2.y + 1, var2.z + 5, 36, true);
+      this.put(var1, var2.x + 5, var2.y + 1, var2.z + 3, 0, true);
+      this.put(var1, var2.x + 5, var2.y + 2, var2.z + 3, 0, true);
+   }
+
+   private void vault(Chunk var1, Building var2) {
+      this.box(var1, var2.x, var2.y, var2.z, var2.x + 6, var2.y + 4, var2.z + 6, 24, true, true);
+      this.box(var1, var2.x + 1, var2.y + 1, var2.z + 1, var2.x + 5, var2.y + 3, var2.z + 5, 0, false, true);
+
+      for (int var6 : new int[]{var2.x + 1, var2.x + 5}) {
+         for (int var10 : new int[]{var2.z + 1, var2.z + 5}) {
+            this.box(var1, var6, var2.y + 1, var10, var6, var2.y + 2, var10, 37, false, false);
+         }
+      }
+
+      this.put(var1, var2.x + 3, var2.y + 4, var2.z + 3, 68, true);
+      this.put(var1, var2.x + 3, var2.y + 1, var2.z + 3, 15, true);
+      this.put(var1, var2.x + 3, var2.y + 1, var2.z + 2, 93, true);
+   }
+
+   private void witchHut(Chunk var1, Building var2) {
+      int var3 = Math.max(var2.y, 63);
+
+      for (int var4 = var2.x; var4 <= var2.x + 4; var4++) {
+         for (int var5 = var2.z; var5 <= var2.z + 4; var5++) {
+            for (int var6 = this.groundHeight(var4, var5); var6 < var3; var6++) {
+               this.put(var1, var4, var6, var5, 6, true);
+            }
+
+            this.box(var1, var4, var3, var5, var4, var3, var5, 47, false, true);
+
+            for (int var7 = var3 + 1; var7 <= var3 + 8; var7++) {
+               this.put(var1, var4, var7, var5, 0, true);
+            }
+         }
+      }
+
+      this.box(var1, var2.x, var3 + 1, var2.z, var2.x + 4, var3 + 3, var2.z + 4, 47, true, false);
+      this.box(var1, var2.x, var3 + 4, var2.z, var2.x + 4, var3 + 4, var2.z + 4, 47, false, false);
+      this.put(var1, var2.x + 2, var3 + 1, var2.z + 4, 0, true);
+      this.put(var1, var2.x + 2, var3 + 2, var2.z + 4, 0, true);
+      this.put(var1, var2.x + 1, var3 + 3, var2.z + 1, 103, false);
+   }
+
+   private static final class Building {
+      final int type;
+      final int x;
+      final int z;
+      final int w;
+      final int d;
+      final int y;
+      final int variant;
+
+      Building(int var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+         this.type = var1;
+         this.x = var2;
+         this.z = var3;
+         this.w = var4;
+         this.d = var5;
+         this.y = var6;
+         this.variant = var7;
+      }
+   }
+
+   public interface WaterPlane {
+      int at(int var1, int var2);
+   }
 }

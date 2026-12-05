@@ -1,144 +1,195 @@
 package bf.util;
 
-/** Deterministic gradient/value noise + fbm. All world gen flows through here. */
 public final class Noise {
-    private final long seed;
+   private final long seed;
+   private static final double G3 = 2.5;
 
-    public Noise(long seed) { this.seed = seed; }
+   public Noise(long var1) {
+      this.seed = var1;
+   }
 
-    private static long mix(long a) {
-        a ^= a >>> 33; a *= 0xff51afd7ed558ccdL;
-        a ^= a >>> 33; a *= 0xc4ceb9fe1a85ec53L;
-        a ^= a >>> 33; return a;
-    }
+   private static long mix(long var0) {
+      var0 ^= var0 >>> 33;
+      var0 *= -49064778989728563L;
+      var0 ^= var0 >>> 33;
+      var0 *= -4265267296055464877L;
+      return var0 ^ var0 >>> 33;
+   }
 
-    private static long hcomb(long s, long x, long y, long z, int salt) {
-        return mix(s ^ (x * 0x9E3779B97F4A7C15L) ^ (y * 0xC2B2AE3D27D4EB4FL)
-                ^ (z * 0x165667B19E3779F9L) ^ ((long) salt * 0x27D4EB2F165667C5L));
-    }
+   private static long hcomb(long var0, long var2, long var4, long var6, int var8) {
+      return mix(var0 ^ var2 * -7046029254386353131L ^ var4 * -4417276706812531889L ^ var6 * 1609587929392839161L ^ (long)var8 * 2870177450012600261L);
+   }
 
-    private long h2(int xi, int yi, int salt) { return hcomb(seed, xi, yi, 0, salt); }
-    private long h3(int xi, int yi, int zi, int salt) { return hcomb(seed, xi, yi, zi, salt); }
+   private long h2(int var1, int var2, int var3) {
+      return hcomb(this.seed, (long)var1, (long)var2, 0L, var3);
+   }
 
-    private static double f01(long h) { return (double) ((h >>> 40) & 0xFFFFFF) / 16777215.0; }
-    private static double s(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
-    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+   private long h3(int var1, int var2, int var3, int var4) {
+      return hcomb(this.seed, (long)var1, (long)var2, (long)var3, var4);
+   }
 
-    /** Smooth value noise in [-1,1]. */
-    public double value2(double x, double y, int salt) {
-        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
-        double fx = s(x - x0), fy = s(y - y0);
-        double a = f01(h2(x0, y0, salt)) * 2 - 1,     b = f01(h2(x0 + 1, y0, salt)) * 2 - 1;
-        double c = f01(h2(x0, y0 + 1, salt)) * 2 - 1, d = f01(h2(x0 + 1, y0 + 1, salt)) * 2 - 1;
-        return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
-    }
+   private static double f01(long var0) {
+      return (double)(var0 >>> 40 & 16777215L) / 1.6777215E7;
+   }
 
-    /** Smooth value noise in [-1,1]. */
-    public double value3(double x, double y, double z, int salt) {
-        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y), z0 = (int) Math.floor(z);
-        double fx = s(x - x0), fy = s(y - y0), fz = s(z - z0);
-        double n000 = f01(h3(x0, y0, z0, salt)) * 2 - 1,         n100 = f01(h3(x0 + 1, y0, z0, salt)) * 2 - 1;
-        double n010 = f01(h3(x0, y0 + 1, z0, salt)) * 2 - 1,     n110 = f01(h3(x0 + 1, y0 + 1, z0, salt)) * 2 - 1;
-        double n001 = f01(h3(x0, y0, z0 + 1, salt)) * 2 - 1,     n101 = f01(h3(x0 + 1, y0, z0 + 1, salt)) * 2 - 1;
-        double n011 = f01(h3(x0, y0 + 1, z0 + 1, salt)) * 2 - 1, n111 = f01(h3(x0 + 1, y0 + 1, z0 + 1, salt)) * 2 - 1;
-        return lerp(
-            lerp(lerp(n000, n100, fx), lerp(n010, n110, fx), fy),
-            lerp(lerp(n001, n101, fx), lerp(n011, n111, fx), fy), fz);
-    }
+   private static double s(double var0) {
+      return var0 * var0 * var0 * (var0 * (var0 * 6.0 - 15.0) + 10.0);
+   }
 
-    private static double g2(long h, double dx, double dy) {
-        int g = (int) ((h >>> 8) & 15);
-        double u = (g & 1) == 0 ? dx : dy;
-        double v = (g & 2) == 0 ? dy : dx;
-        return (u + ((g & 4) != 0 ? -v : v)) * 0.70710678;
-    }
+   private static double lerp(double var0, double var2, double var4) {
+      return var0 + (var2 - var0) * var4;
+   }
 
-    // classic Perlin 12 edge gradients, scaled so fbm spans ~[-1,1]
-    // (the old g3 produced ~0.1 amplitude -> 42% of all cells matched the
-    //  cave-tunnel condition and the whole world generated hollow)
-    private static final double G3 = 2.5;
-    private static double g3(long h, double dx, double dy, double dz) {
-        int g = (int) ((h >>> 8) & 31) % 12;
-        double d;
-        switch (g) {
-            case 0 -> d = dx + dy;
-            case 1 -> d = -dx + dy;
-            case 2 -> d = dx - dy;
-            case 3 -> d = -dx - dy;
-            case 4 -> d = dx + dz;
-            case 5 -> d = -dx + dz;
-            case 6 -> d = dx - dz;
-            case 7 -> d = -dx - dz;
-            case 8 -> d = dy + dz;
-            case 9 -> d = -dy + dz;
-            case 10 -> d = dy - dz;
-            default -> d = -dy - dz;
-        }
-        return d * G3;
-    }
+   public double value2(double var1, double var3, int var5) {
+      int var6 = (int)Math.floor(var1);
+      int var7 = (int)Math.floor(var3);
+      double var8 = s(var1 - (double)var6);
+      double var10 = s(var3 - (double)var7);
+      double var12 = f01(this.h2(var6, var7, var5)) * 2.0 - 1.0;
+      double var14 = f01(this.h2(var6 + 1, var7, var5)) * 2.0 - 1.0;
+      double var16 = f01(this.h2(var6, var7 + 1, var5)) * 2.0 - 1.0;
+      double var18 = f01(this.h2(var6 + 1, var7 + 1, var5)) * 2.0 - 1.0;
+      return lerp(lerp(var12, var14, var8), lerp(var16, var18, var8), var10);
+   }
 
-    /** Perlin-style gradient noise in [-1,1]. */
-    public double grad2(double x, double y, int salt) {
-        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
-        double fx = x - x0, fy = y - y0;
-        double u = s(fx), v = s(fy);
-        double a = g2(h2(x0, y0, salt), fx, fy),         b = g2(h2(x0 + 1, y0, salt), fx - 1, fy);
-        double c = g2(h2(x0, y0 + 1, salt), fx, fy - 1), d = g2(h2(x0 + 1, y0 + 1, salt), fx - 1, fy - 1);
-        return lerp(lerp(a, b, u), lerp(c, d, u), v) * 1.6;
-    }
+   public double value3(double var1, double var3, double var5, int var7) {
+      int var8 = (int)Math.floor(var1);
+      int var9 = (int)Math.floor(var3);
+      int var10 = (int)Math.floor(var5);
+      double var11 = s(var1 - (double)var8);
+      double var13 = s(var3 - (double)var9);
+      double var15 = s(var5 - (double)var10);
+      double var17 = f01(this.h3(var8, var9, var10, var7)) * 2.0 - 1.0;
+      double var19 = f01(this.h3(var8 + 1, var9, var10, var7)) * 2.0 - 1.0;
+      double var21 = f01(this.h3(var8, var9 + 1, var10, var7)) * 2.0 - 1.0;
+      double var23 = f01(this.h3(var8 + 1, var9 + 1, var10, var7)) * 2.0 - 1.0;
+      double var25 = f01(this.h3(var8, var9, var10 + 1, var7)) * 2.0 - 1.0;
+      double var27 = f01(this.h3(var8 + 1, var9, var10 + 1, var7)) * 2.0 - 1.0;
+      double var29 = f01(this.h3(var8, var9 + 1, var10 + 1, var7)) * 2.0 - 1.0;
+      double var31 = f01(this.h3(var8 + 1, var9 + 1, var10 + 1, var7)) * 2.0 - 1.0;
+      return lerp(lerp(lerp(var17, var19, var11), lerp(var21, var23, var11), var13), lerp(lerp(var25, var27, var11), lerp(var29, var31, var11), var13), var15);
+   }
 
-    /** Perlin-style gradient noise in [-1,1]. */
-    public double grad3(double x, double y, double z, int salt) {
-        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y), z0 = (int) Math.floor(z);
-        double fx = x - x0, fy = y - y0, fz = z - z0;
-        double u = s(fx), v = s(fy), w = s(fz);
-        double n000 = g3(h3(x0, y0, z0, salt), fx, fy, fz);
-        double n100 = g3(h3(x0 + 1, y0, z0, salt), fx - 1, fy, fz);
-        double n010 = g3(h3(x0, y0 + 1, z0, salt), fx, fy - 1, fz);
-        double n110 = g3(h3(x0 + 1, y0 + 1, z0, salt), fx - 1, fy - 1, fz);
-        double n001 = g3(h3(x0, y0, z0 + 1, salt), fx, fy, fz - 1);
-        double n101 = g3(h3(x0 + 1, y0, z0 + 1, salt), fx - 1, fy, fz - 1);
-        double n011 = g3(h3(x0, y0 + 1, z0 + 1, salt), fx, fy - 1, fz - 1);
-        double n111 = g3(h3(x0 + 1, y0 + 1, z0 + 1, salt), fx - 1, fy - 1, fz - 1);
-        return lerp(
-            lerp(lerp(n000, n100, u), lerp(n010, n110, u), v),
-            lerp(lerp(n001, n101, u), lerp(n011, n111, u), v), w) * 0.9;
-    }
+   private static double g2(long var0, double var2, double var4) {
+      int var6 = (int)(var0 >>> 8 & 15L);
+      double var7 = (var6 & 1) == 0 ? var2 : var4;
+      double var9 = (var6 & 2) == 0 ? var4 : var2;
+      return (var7 + ((var6 & 4) != 0 ? -var9 : var9)) * 0.70710678;
+   }
 
-    public double fbm2(double x, double y, int salt, int oct) { return fbm2(x, y, salt, oct, 2.0, 0.5); }
-    public double fbm2(double x, double y, int salt, int oct, double lac, double gain) {
-        double amp = 1, freq = 1, sum = 0, norm = 0;
-        for (int i = 0; i < oct; i++) {
-            sum += grad2(x * freq, y * freq, salt + i * 17) * amp;
-            norm += amp; amp *= gain; freq *= lac;
-        }
-        return sum / norm;
-    }
+   private static double g3(long var0, double var2, double var4, double var6) {
+      int var8 = (int)(var0 >>> 8 & 31L) % 12;
 
-    public double fbm3(double x, double y, double z, int salt, int oct) {
-        double amp = 1, freq = 1, sum = 0, norm = 0;
-        for (int i = 0; i < oct; i++) {
-            sum += grad3(x * freq, y * freq, z * freq, salt + i * 17) * amp;
-            norm += amp; amp *= 0.5; freq *= 2.0;
-        }
-        return sum / norm;
-    }
+      return switch (var8) {
+         case 0 -> var2 + var4;
+         case 1 -> -var2 + var4;
+         case 2 -> var2 - var4;
+         case 3 -> -var2 - var4;
+         case 4 -> var2 + var6;
+         case 5 -> -var2 + var6;
+         case 6 -> var2 - var6;
+         case 7 -> -var2 - var6;
+         case 8 -> var4 + var6;
+         case 9 -> -var4 + var6;
+         case 10 -> var4 - var6;
+         default -> -var4 - var6;
+      } * 2.5;
+   }
 
-    /** Ridged multifractal in [0,1] - sharp mountain crests. */
-    public double ridged2(double x, double y, int salt, int oct) {
-        double amp = 1, freq = 1, sum = 0, norm = 0;
-        for (int i = 0; i < oct; i++) {
-            double n = 1.0 - Math.abs(grad2(x * freq, y * freq, salt + i * 17));
-            sum += n * n * amp; norm += amp; amp *= 0.5; freq *= 2.0;
-        }
-        return sum / norm;
-    }
+   public double grad2(double var1, double var3, int var5) {
+      int var6 = (int)Math.floor(var1);
+      int var7 = (int)Math.floor(var3);
+      double var8 = var1 - (double)var6;
+      double var10 = var3 - (double)var7;
+      double var12 = s(var8);
+      double var14 = s(var10);
+      double var16 = g2(this.h2(var6, var7, var5), var8, var10);
+      double var18 = g2(this.h2(var6 + 1, var7, var5), var8 - 1.0, var10);
+      double var20 = g2(this.h2(var6, var7 + 1, var5), var8, var10 - 1.0);
+      double var22 = g2(this.h2(var6 + 1, var7 + 1, var5), var8 - 1.0, var10 - 1.0);
+      return lerp(lerp(var16, var18, var12), lerp(var20, var22, var12), var14) * 1.6;
+   }
 
-    /** One-dimensional value noise (rivers etc.). */
-    public double value1(double x, int salt) {
-        int x0 = (int) Math.floor(x);
-        double fx = s(x - x0);
-        double a = f01(h2(x0, 0, salt)) * 2 - 1, b = f01(h2(x0 + 1, 0, salt)) * 2 - 1;
-        return lerp(a, b, fx);
-    }
+   public double grad3(double var1, double var3, double var5, int var7) {
+      int var8 = (int)Math.floor(var1);
+      int var9 = (int)Math.floor(var3);
+      int var10 = (int)Math.floor(var5);
+      double var11 = var1 - (double)var8;
+      double var13 = var3 - (double)var9;
+      double var15 = var5 - (double)var10;
+      double var17 = s(var11);
+      double var19 = s(var13);
+      double var21 = s(var15);
+      double var23 = g3(this.h3(var8, var9, var10, var7), var11, var13, var15);
+      double var25 = g3(this.h3(var8 + 1, var9, var10, var7), var11 - 1.0, var13, var15);
+      double var27 = g3(this.h3(var8, var9 + 1, var10, var7), var11, var13 - 1.0, var15);
+      double var29 = g3(this.h3(var8 + 1, var9 + 1, var10, var7), var11 - 1.0, var13 - 1.0, var15);
+      double var31 = g3(this.h3(var8, var9, var10 + 1, var7), var11, var13, var15 - 1.0);
+      double var33 = g3(this.h3(var8 + 1, var9, var10 + 1, var7), var11 - 1.0, var13, var15 - 1.0);
+      double var35 = g3(this.h3(var8, var9 + 1, var10 + 1, var7), var11, var13 - 1.0, var15 - 1.0);
+      double var37 = g3(this.h3(var8 + 1, var9 + 1, var10 + 1, var7), var11 - 1.0, var13 - 1.0, var15 - 1.0);
+      return lerp(lerp(lerp(var23, var25, var17), lerp(var27, var29, var17), var19), lerp(lerp(var31, var33, var17), lerp(var35, var37, var17), var19), var21)
+         * 0.9;
+   }
+
+   public double fbm2(double var1, double var3, int var5, int var6) {
+      return this.fbm2(var1, var3, var5, var6, 2.0, 0.5);
+   }
+
+   public double fbm2(double var1, double var3, int var5, int var6, double var7, double var9) {
+      double var11 = 1.0;
+      double var13 = 1.0;
+      double var15 = 0.0;
+      double var17 = 0.0;
+
+      for (int var19 = 0; var19 < var6; var19++) {
+         var15 += this.grad2(var1 * var13, var3 * var13, var5 + var19 * 17) * var11;
+         var17 += var11;
+         var11 *= var9;
+         var13 *= var7;
+      }
+
+      return var15 / var17;
+   }
+
+   public double fbm3(double var1, double var3, double var5, int var7, int var8) {
+      double var9 = 1.0;
+      double var11 = 1.0;
+      double var13 = 0.0;
+      double var15 = 0.0;
+
+      for (int var17 = 0; var17 < var8; var17++) {
+         var13 += this.grad3(var1 * var11, var3 * var11, var5 * var11, var7 + var17 * 17) * var9;
+         var15 += var9;
+         var9 *= 0.5;
+         var11 *= 2.0;
+      }
+
+      return var13 / var15;
+   }
+
+   public double ridged2(double var1, double var3, int var5, int var6) {
+      double var7 = 1.0;
+      double var9 = 1.0;
+      double var11 = 0.0;
+      double var13 = 0.0;
+
+      for (int var15 = 0; var15 < var6; var15++) {
+         double var16 = 1.0 - Math.abs(this.grad2(var1 * var9, var3 * var9, var5 + var15 * 17));
+         var11 += var16 * var16 * var7;
+         var13 += var7;
+         var7 *= 0.5;
+         var9 *= 2.0;
+      }
+
+      return var11 / var13;
+   }
+
+   public double value1(double var1, int var3) {
+      int var4 = (int)Math.floor(var1);
+      double var5 = s(var1 - (double)var4);
+      double var7 = f01(this.h2(var4, 0, var3)) * 2.0 - 1.0;
+      double var9 = f01(this.h2(var4 + 1, 0, var3)) * 2.0 - 1.0;
+      return lerp(var7, var9, var5);
+   }
 }

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,317 +12,451 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 
-/**
- * STRATA Phase 2B: the single data-driven item facade.
- *
- * Unified item id space (one int everywhere - hotbar, inventory, drops, saves):
- *   0            empty hand
- *   1..Blocks    block items, auto-bridged 1:1 from blocks.json (BlockRegistry
- *                stays the source of truth for block properties)
- *   1000+        tools/weapons, defined by bf.game.Tools (procedural icon +
- *                mining speed), extended with the COPPER tier in Phase 2
- *   1100+        pure data items (MATERIAL / CORE) from items.json
- *
- * items.json supplies item categories, stack sizes, tool durability and
- * weapon stats. Block and tool entries are bridged automatically, so the
- * file only lists the explicit non-block items plus any overrides.
- */
 public final class ItemRegistry {
+   public static final int ITEM_BASE = 1100;
+   private static volatile ItemRegistry instance;
+   private final Map<String, Integer> idsByKey = new HashMap<>();
+   private final Map<Integer, ItemDef> defs = new HashMap<>();
+   private final List<ItemDef> explicit = new ArrayList<>();
+   private final Map<String, Integer> toolDurability = new HashMap<>();
 
-    public static final int ITEM_BASE = 1100;
-
-    public enum Category { BLOCK, TOOL, WEAPON, MATERIAL, CORE, ARCHIVE, CONSUMABLE }
-
-    /** Weapon stats (swords + explicit WEAPON entries). */
-    public static final class Weapon {
-        public final float damage, poiseDamage, staminaCost, reach;
-        /** GROUP 6: crit rate / crit damage shares (defaults 5% / +50%). */
-        public final float critRate, critDmg;
-        Weapon(float d, float p, float s, float r, float cr, float cd) {
-            damage = d; poiseDamage = p; staminaCost = s; reach = r;
-            critRate = cr; critDmg = cd;
-        }
-    }
-
-    /** Phase 8: enhanced potion tier (consumable). */
-    public static final class Potion {
-        public final float heal, stamina, potency;
-        public final int durationTicks;      // secondary regen window
-        Potion(float heal, float stamina, float potency, int durationTicks) {
-            this.heal = heal; this.stamina = stamina; this.potency = potency; this.durationTicks = durationTicks;
-        }
-    }
-
-    /** PHASE 10: a capacitor converts 30% of the weapon's damage into one
-     *  element (Combat.md canon) for 0.5 rig charge per elemental hit. */
-    public static final class Capacitor {
-        public final Combat.Element element;
-        public final float share;
-        Capacitor(Combat.Element e, float s) { element = e; share = s; }
-    }
-
-    public static final class ItemDef {
-        public final int id;
-        public final String key, name;
-        public final Category category;
-        public final int maxStack, maxDurability;
-        public final Weapon weapon;          // null for non-weapons
-        public final Potion potion;          // null for non-potions
-        public final Capacitor capacitor;    // null for non-capacitors
-        public final String relic;           // null for non-relics
-        public final String paintBase, paintAccent;
-        public int layer = -1;               // atlas layer assigned by Atlas.bake (non-block items)
-
-        ItemDef(int id, String key, String name, Category cat, int maxStack, int maxDur,
-                Weapon w, Potion po, Capacitor cap, String relic, String paintBase, String paintAccent) {
-            this.id = id; this.key = key; this.name = name;
-            this.category = cat; this.maxStack = maxStack; this.maxDurability = maxDur;
-            this.weapon = w; this.potion = po; this.capacitor = cap; this.relic = relic;
-            this.paintBase = paintBase; this.paintAccent = paintAccent;
-        }
-    }
-
-    private static volatile ItemRegistry instance;
-    private final Map<String, Integer> idsByKey = new HashMap<>();
-    private final Map<Integer, ItemDef> defs = new HashMap<>();
-    private final List<ItemDef> explicit = new ArrayList<>();
-    /** Durability overrides for tool keys (tools themselves live in Tools.java). */
-    private final Map<String, Integer> toolDurability = new HashMap<>();
-
-    public static ItemRegistry get() {
-        if (instance == null) {
-            synchronized (ItemRegistry.class) {
-                if (instance == null) load();
+   public static ItemRegistry get() {
+      if (instance == null) {
+         synchronized (ItemRegistry.class) {
+            if (instance == null) {
+               load();
             }
-        }
-        return instance;
-    }
+         }
+      }
 
-    /** Loads (or re-loads) items.json. Never throws: a broken file degrades to
-     *  safe defaults so the game still boots. */
-    public static void load() {
-        ItemRegistry r = new ItemRegistry();
-        String json = null;
-        try {
-            Path local = Path.of("items.json");
-            if (Files.exists(local)) {
-                json = Files.readString(local);
+      return instance;
+   }
+
+   public static void load() {
+      ItemRegistry var0 = new ItemRegistry();
+      String var1 = null;
+
+      try {
+         Path var2 = Path.of("items.json");
+         if (Files.exists(var2)) {
+            var1 = Files.readString(var2);
+         } else {
+            try (InputStream var3 = ItemRegistry.class.getResourceAsStream("/items.json")) {
+               if (var3 != null) {
+                  var1 = new String(var3.readAllBytes(), StandardCharsets.UTF_8);
+               }
+            }
+         }
+      } catch (Exception var14) {
+      }
+
+      if (var1 != null) {
+         try {
+            var0.parse(var1);
+         } catch (Exception var11) {
+            System.err.println("[items] items.json parse failed, defaults only: " + var11);
+         }
+      }
+
+      instance = var0;
+
+      try {
+         EggRegistry.resetForReload();
+      } catch (Throwable var10) {
+      }
+
+      try {
+         ArmorRegistry.resetForReload();
+      } catch (Throwable var9) {
+      }
+
+      try {
+         EggRegistry.registerEggs();
+      } catch (Throwable var8) {
+         System.err.println("[items] egg registration failed: " + var8);
+      }
+
+      try {
+         ArmorRegistry.registerArmor();
+      } catch (Throwable var7) {
+         System.err.println("[items] armor registration failed: " + var7);
+      }
+
+      try {
+         var0.registerStrataWeapons();
+      } catch (Throwable var6) {
+         System.err.println("[items] weapon registration failed: " + var6);
+      }
+   }
+
+   private void registerStrataWeapons() {
+      WeaponMk.ensureLoaded();
+      int var1 = 5000;
+
+      for (WeaponMk.Def var3 : WeaponMk.all()) {
+         Integer var4 = this.idsByKey.get(var3.key);
+         if (var4 != null) {
+            var3.itemId = var4;
+         } else {
+            while (this.defs.containsKey(var1)) {
+               var1++;
+            }
+
+            Weapon var5 = new Weapon(var3.damage, var3.poiseDamage, var3.staminaCost, var3.reach, var3.critRate, var3.critDmg);
+            ItemDef var6 = new ItemDef(
+               var1, var3.key, var3.name, Category.WEAPON, 1, var3.maxDurability, var5, null, null, null, var3.paintBase, var3.paintAccent
+            );
+            this.defs.put(var6.id, var6);
+            this.idsByKey.put(var6.key, var6.id);
+            this.explicit.add(var6);
+            var3.itemId = var6.id;
+            var1++;
+         }
+      }
+   }
+
+   private void parse(String var1) {
+      JsonObject var2 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
+      JsonArray var3 = var2.getAsJsonArray("items");
+      int var4 = 1100;
+
+      for (JsonElement var6 : var3) {
+         JsonObject var7 = var6.getAsJsonObject();
+         String var8 = var7.get("key").getAsString();
+         String var9 = var7.has("name") ? var7.get("name").getAsString() : var8;
+         Category var10 = Category.valueOf(var7.has("category") ? var7.get("category").getAsString() : "MATERIAL");
+         int var11 = var7.has("stack") ? var7.get("stack").getAsInt() : (var10 != Category.TOOL && var10 != Category.WEAPON ? 64 : 1);
+         int var12 = var7.has("maxDurability") ? var7.get("maxDurability").getAsInt() : 0;
+         Weapon var13 = null;
+         if (var7.has("weapon") && var7.get("weapon").isJsonObject()) {
+            JsonObject var14 = var7.getAsJsonObject("weapon");
+            var13 = new Weapon(
+               var14.get("damage").getAsFloat(),
+               var14.get("poiseDamage").getAsFloat(),
+               var14.get("staminaCost").getAsFloat(),
+               var14.has("reach") ? var14.get("reach").getAsFloat() : 3.4F,
+               var14.has("critRate") ? var14.get("critRate").getAsFloat() : 0.05F,
+               var14.has("critDmg") ? var14.get("critDmg").getAsFloat() : 0.5F
+            );
+         }
+
+         Potion var22 = null;
+         if (var7.has("potion") && var7.get("potion").isJsonObject()) {
+            JsonObject var15 = var7.getAsJsonObject("potion");
+            var22 = new Potion(
+               var15.get("heal").getAsFloat(),
+               var15.has("stamina") ? var15.get("stamina").getAsFloat() : 0.0F,
+               var15.get("potency").getAsFloat(),
+               var15.has("durationSeconds") ? (int)(var15.get("durationSeconds").getAsFloat() * 20.0F) : 0
+            );
+         }
+
+         Capacitor var23 = null;
+         if (var7.has("capacitor") && var7.get("capacitor").isJsonObject()) {
+            JsonObject var16 = var7.getAsJsonObject("capacitor");
+            var23 = new Capacitor(
+               Combat.Element.valueOf(var16.get("element").getAsString().toUpperCase()), var16.has("share") ? var16.get("share").getAsFloat() : 0.3F
+            );
+         }
+
+         String var24 = var7.has("relic") && var7.get("relic").isJsonPrimitive() ? var7.get("relic").getAsString() : null;
+         String var17 = var7.has("paintBase") ? var7.get("paintBase").getAsString() : "#8a8a8a";
+         String var18 = var7.has("paintAccent") ? var7.get("paintAccent").getAsString() : "#5a5a5a";
+         if (var7.has("toolDurability") && var7.get("toolDurability").isJsonObject()) {
+            JsonObject var19 = var7.getAsJsonObject("toolDurability");
+
+            for (Entry var21 : var19.entrySet()) {
+               this.toolDurability.put((String)var21.getKey(), ((JsonElement)var21.getValue()).getAsInt());
+            }
+         }
+
+         int var25 = Tools.idOfKey(var8);
+         int var26 = var25 > 0 ? var25 : var4++;
+         if (var25 > 0 && var12 > 0) {
+            this.toolDurability.put(var8, var12);
+         }
+
+         ItemDef var27 = new ItemDef(var26, var8, var9, var10, var11, var12, var13, var22, var23, var24, var17, var18);
+         this.defs.put(var26, var27);
+         this.idsByKey.put(var8, var26);
+         if (var25 <= 0) {
+            this.explicit.add(var27);
+         }
+      }
+   }
+
+   public boolean registerRuntime(ItemDef var1) {
+      if (this.idsByKey.containsKey(var1.key)) {
+         return false;
+      } else {
+         this.defs.put(var1.id, var1);
+         this.idsByKey.put(var1.key, var1.id);
+         this.explicit.add(var1);
+         return true;
+      }
+   }
+
+   public int resolve(String var1) {
+      String var2 = var1.toLowerCase();
+      Integer var3 = this.idsByKey.get(var2);
+      if (var3 != null) {
+         return var3;
+      } else {
+         int var4 = Tools.idOfKey(var2);
+         return var4 > 0 ? var4 : BlockRegistry.get().id(var2);
+      }
+   }
+
+   public String key(int var1) {
+      if (var1 <= 0) {
+         return "";
+      } else {
+         ItemDef var2 = this.defs.get(var1);
+         if (var2 != null) {
+            return var2.key;
+         } else if (var1 >= 1000) {
+            Tools.Def var3 = Tools.def(var1);
+            return var3 != null ? var3.key : "";
+         } else {
+            return Blocks.key(var1);
+         }
+      }
+   }
+
+   public String name(int var1) {
+      if (var1 <= 0) {
+         return "Hand";
+      } else if (var1 >= 1000) {
+         ItemDef var2 = this.defs.get(var1);
+         return var2 != null ? var2.name : Tools.name(var1);
+      } else {
+         return Blocks.name(var1);
+      }
+   }
+
+   public Category category(int var1) {
+      if (var1 <= 0) {
+         return Category.BLOCK;
+      } else if (var1 >= 1000) {
+         ItemDef var2 = this.defs.get(var1);
+         if (var2 != null) {
+            return var2.category;
+         } else {
+            Tools.Def var3 = Tools.def(var1);
+            if (var3 != null) {
+               return var3.kind == Tools.Kind.SWORD ? Category.WEAPON : Category.TOOL;
             } else {
-                try (InputStream in = ItemRegistry.class.getResourceAsStream("/items.json")) {
-                    if (in != null) json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                }
+               return Category.MATERIAL;
             }
-        } catch (Exception ignored) { }
-        if (json != null) {
-            try { r.parse(json); }
-            catch (Exception e) { System.err.println("[items] items.json parse failed, defaults only: " + e); }
-        }
-        instance = r;
-        // G5.5: a load() replaces the instance - re-arm BOTH runtime registries
-        // so eggs + armor repopulate the FRESH idsByKey map (idempotent)
-        try { EggRegistry.resetForReload(); } catch (Throwable ignored) { }
-        try { ArmorRegistry.resetForReload(); } catch (Throwable ignored) { }
-        // PHASE 4: the debug spawn eggs exist before the atlas bake so their
-        // icons paint with the item set
-        try { EggRegistry.registerEggs(); }
-        catch (Throwable t) { System.err.println("[items] egg registration failed: " + t); }
-        // G5.5c: the 2026-12-02 armor batch
-        try { ArmorRegistry.registerArmor(); }
-        catch (Throwable t) { System.err.println("[items] armor registration failed: " + t); }
-    }
+         }
+      } else {
+         return Category.BLOCK;
+      }
+   }
 
-    private void parse(String json) {
-        JsonObject root = new Gson().fromJson(json, JsonObject.class);
-        JsonArray arr = root.getAsJsonArray("items");
-        int next = ITEM_BASE;
-        for (JsonElement el : arr) {
-            JsonObject o = el.getAsJsonObject();
-            String key = o.get("key").getAsString();
-            String name = o.has("name") ? o.get("name").getAsString() : key;
-            Category cat = Category.valueOf(o.has("category") ? o.get("category").getAsString() : "MATERIAL");
-            int stack = o.has("stack") ? o.get("stack").getAsInt() : (cat == Category.TOOL || cat == Category.WEAPON ? 1 : 64);
-            int dur = o.has("maxDurability") ? o.get("maxDurability").getAsInt() : 0;
-            Weapon w = null;
-            if (o.has("weapon") && o.get("weapon").isJsonObject()) {
-                JsonObject wo = o.getAsJsonObject("weapon");
-                w = new Weapon(wo.get("damage").getAsFloat(), wo.get("poiseDamage").getAsFloat(),
-                        wo.get("staminaCost").getAsFloat(), wo.has("reach") ? wo.get("reach").getAsFloat() : 3.4f,
-                        wo.has("critRate") ? wo.get("critRate").getAsFloat() : 0.05f,
-                        wo.has("critDmg") ? wo.get("critDmg").getAsFloat() : 0.50f);
+   public static int maxStack(int var0) {
+      if (var0 <= 0) {
+         return 0;
+      } else if (var0 >= 1000) {
+         ItemDef var1 = get().defs.get(var0);
+         return var1 != null ? var1.maxStack : 1;
+      } else {
+         return 64;
+      }
+   }
+
+   public static int maxDurability(int var0) {
+      if (var0 < 1000) {
+         return 0;
+      } else {
+         ItemDef var1 = get().defs.get(var0);
+         if (var1 != null && var1.maxDurability > 0) {
+            return var1.maxDurability;
+         } else {
+            Tools.Def var2 = Tools.def(var0);
+            if (var2 == null) {
+               return 0;
+            } else {
+               Integer var3 = get().toolDurability.get(var2.key);
+               if (var3 != null) {
+                  return var3;
+               } else {
+                  return switch (var2.tier) {
+                     case WOOD -> 60;
+                     case STONE -> 130;
+                     case COPPER -> 180;
+                     case IRON -> 250;
+                     case DIAMOND -> 800;
+                  };
+               }
             }
-            Potion po = null;
-            if (o.has("potion") && o.get("potion").isJsonObject()) {
-                JsonObject pot = o.getAsJsonObject("potion");
-                po = new Potion(pot.get("heal").getAsFloat(),
-                        pot.has("stamina") ? pot.get("stamina").getAsFloat() : 0f,
-                        pot.get("potency").getAsFloat(),
-                        pot.has("durationSeconds") ? (int) (pot.get("durationSeconds").getAsFloat() * 20f) : 0);
+         }
+      }
+   }
+
+   public static Weapon weapon(int var0) {
+      ItemDef var1 = get().defs.get(var0);
+      if (var1 != null && var1.weapon != null) {
+         return var1.weapon;
+      } else {
+         if (var0 >= 1000) {
+            Tools.Def var2 = Tools.def(var0);
+            if (var2 != null && var2.kind == Tools.Kind.SWORD) {
+               float var3 = (float)(3 + var2.attack);
+               return new Weapon(var3, var3 * 2.2F, 10.0F, 3.4F, 0.05F, 0.5F);
             }
-            // PHASE 10: capacitor + relic entries
-            Capacitor cap = null;
-            if (o.has("capacitor") && o.get("capacitor").isJsonObject()) {
-                JsonObject co = o.getAsJsonObject("capacitor");
-                cap = new Capacitor(Combat.Element.valueOf(co.get("element").getAsString().toUpperCase()),
-                        co.has("share") ? co.get("share").getAsFloat() : 0.3f);
-            }
-            String relic = o.has("relic") && o.get("relic").isJsonPrimitive() ? o.get("relic").getAsString() : null;
-            String pb = o.has("paintBase") ? o.get("paintBase").getAsString() : "#8a8a8a";
-            String pa = o.has("paintAccent") ? o.get("paintAccent").getAsString() : "#5a5a5a";
-            if (o.has("toolDurability") && o.get("toolDurability").isJsonObject()) {
-                JsonObject td = o.getAsJsonObject("toolDurability");
-                for (Map.Entry<String, JsonElement> e2 : td.entrySet())
-                    toolDurability.put(e2.getKey(), e2.getValue().getAsInt());
-            }
-            // tools/weapons keep their Tools ids when the key matches an existing tool
-            int toolId = Tools.idOfKey(key);
-            int id = toolId > 0 ? toolId : next++;
-            if (toolId > 0 && dur > 0) toolDurability.put(key, dur);
-            ItemDef d = new ItemDef(id, key, name, cat, stack, dur, w, po, cap, relic, pb, pa);
-            defs.put(id, d);
-            idsByKey.put(key, id);
-            if (toolId <= 0) explicit.add(d);
-        }
-    }
+         }
 
-    // ------------------------------------------------------------------ runtime registration (PHASE 4: spawn eggs)
+         return null;
+      }
+   }
 
-    /** PHASE 4: registers a runtime item (the egg registry) into the live maps.
-     *  Returns false when the key already exists. */
-    public boolean registerRuntime(ItemDef d) {
-        if (idsByKey.containsKey(d.key)) return false;
-        defs.put(d.id, d);
-        idsByKey.put(d.key, d.id);
-        explicit.add(d);
-        return true;
-    }
+   public static Capacitor capacitor(int var0) {
+      ItemDef var1 = get().defs.get(var0);
+      return var1 != null ? var1.capacitor : null;
+   }
 
-    // ------------------------------------------------------------------ queries
+   public static String relic(int var0) {
+      ItemDef var1 = get().defs.get(var0);
+      return var1 != null ? var1.relic : null;
+   }
 
-    /** Resolves "stone_pickaxe" / "cobblestone" / "stick" to a unified id, or 0. */
-    public int resolve(String key) {
-        String k = key.toLowerCase();
-        Integer i = idsByKey.get(k);
-        if (i != null) return i;
-        int t = Tools.idOfKey(k);
-        if (t > 0) return t;
-        int b = BlockRegistry.get().id(k);
-        return b;
-    }
+   public static float meleeDamage(int var0) {
+      Weapon var1 = weapon(var0);
+      if (var1 != null) {
+         return var1.damage;
+      } else {
+         Tools.Def var2 = Tools.def(var0);
+         return var2 != null ? 2.0F + (float)var2.attack * 0.5F : 1.5F;
+      }
+   }
 
-    /** Reverse lookup: registry key for an id ("" for hand / unknown). */
-    public String key(int id) {
-        if (id <= 0) return "";
-        ItemDef d = defs.get(id);
-        if (d != null) return d.key;
-        if (id >= Tools.BASE) {
-            Tools.Def t = Tools.def(id);
-            if (t != null) return t.key;
-        } else {
-            return Blocks.key(id);
-        }
-        return "";
-    }
+   public static float poiseDamage(int var0) {
+      Weapon var1 = weapon(var0);
+      return var1 != null ? var1.poiseDamage : meleeDamage(var0) * 1.2F;
+   }
 
-    public String name(int id) {
-        if (id <= 0) return "Hand";
-        if (id >= Tools.BASE) {
-            ItemDef d = defs.get(id);
-            if (d != null) return d.name;
-            return Tools.name(id);
-        }
-        return Blocks.name(id);
-    }
+   public List<ItemDef> explicitItems() {
+      return this.explicit;
+   }
 
-    public Category category(int id) {
-        if (id <= 0) return Category.BLOCK;
-        if (id >= Tools.BASE) {
-            ItemDef d = defs.get(id);
-            if (d != null) return d.category;
-            Tools.Def t = Tools.def(id);
-            if (t != null) return t.kind == Tools.Kind.SWORD ? Category.WEAPON : Category.TOOL;
-            return Category.MATERIAL;
-        }
-        return Category.BLOCK;
-    }
+   public ItemDef def(int var1) {
+      return this.defs.get(var1);
+   }
 
-    public static int maxStack(int id) {
-        if (id <= 0) return 0;
-        if (id >= Tools.BASE) {
-            ItemDef d = get().defs.get(id);
-            if (d != null) return d.maxStack;
-            return 1;   // tools never stack
-        }
-        return 64;
-    }
+   public List<Integer> catalog() {
+      ArrayList var1 = new ArrayList();
 
-    public static int maxDurability(int id) {
-        if (id < Tools.BASE) return 0;   // blocks/materials never wear out
-        ItemDef d = get().defs.get(id);
-        if (d != null && d.maxDurability > 0) return d.maxDurability;
-        Tools.Def t = Tools.def(id);
-        if (t == null) return 0;
-        Integer ov = get().toolDurability.get(t.key);
-        if (ov != null) return ov;
-        return switch (t.tier) {
-            case WOOD -> 60;
-            case STONE -> 130;
-            case COPPER -> 180;
-            case IRON -> 250;
-            case DIAMOND -> 800;
-        };
-    }
+      for (int var2 = 1; var2 < 225; var2++) {
+         var1.add(var2);
+      }
 
-    public static Weapon weapon(int id) {
-        ItemDef d = get().defs.get(id);
-        if (d != null && d.weapon != null) return d.weapon;
-        if (id >= Tools.BASE) {
-            Tools.Def t = Tools.def(id);
-            if (t != null && t.kind == Tools.Kind.SWORD) {
-                float dmg = 3 + t.attack;
-                return new Weapon(dmg, dmg * 2.2f, 10f, 3.4f, 0.05f, 0.50f);
-            }
-        }
-        return null;
-    }
+      for (Tools.Def var3 : Tools.all()) {
+         var1.add(var3.id);
+      }
 
-    /** PHASE 10: the capacitor attached to an item id, or null. */
-    public static Capacitor capacitor(int id) {
-        ItemDef d = get().defs.get(id);
-        return d != null ? d.capacitor : null;
-    }
+      for (ItemDef var6 : this.explicit) {
+         var1.add(var6.id);
+      }
 
-    /** PHASE 10: the relic key attached to an item id, or null. */
-    public static String relic(int id) {
-        ItemDef d = get().defs.get(id);
-        return d != null ? d.relic : null;
-    }
+      return var1;
+   }
 
-    /** Attack bonus for melee math (tool attack + weapon damage base). */
-    public static float meleeDamage(int id) {
-        Weapon w = weapon(id);
-        if (w != null) return w.damage;
-        Tools.Def t = Tools.def(id);
-        return t != null ? 2 + t.attack * 0.5f : 1.5f;   // fists / blunt tools
-    }
+   public static final class Capacitor {
+      public final Combat.Element element;
+      public final float share;
 
-    public static float poiseDamage(int id) {
-        Weapon w = weapon(id);
-        if (w != null) return w.poiseDamage;
-        return meleeDamage(id) * 1.2f;
-    }
+      Capacitor(Combat.Element var1, float var2) {
+         this.element = var1;
+         this.share = var2;
+      }
+   }
 
-    /** Non-block item definitions (for icon baking + the creative catalog). */
-    public List<ItemDef> explicitItems() { return explicit; }
+   public static enum Category {
+      BLOCK,
+      TOOL,
+      WEAPON,
+      MATERIAL,
+      CORE,
+      ARCHIVE,
+      CONSUMABLE;
+   }
 
-    public ItemDef def(int id) { return defs.get(id); }
+   public static final class ItemDef {
+      public final int id;
+      public final String key;
+      public final String name;
+      public final Category category;
+      public final int maxStack;
+      public final int maxDurability;
+      public final Weapon weapon;
+      public final Potion potion;
+      public final Capacitor capacitor;
+      public final String relic;
+      public final String paintBase;
+      public final String paintAccent;
+      public int layer = -1;
 
-    /** All catalog ids: blocks (id>0), tools, explicit items. */
-    public List<Integer> catalog() {
-        List<Integer> out = new ArrayList<>();
-        for (int i = 1; i < Blocks.COUNT; i++) out.add(i);
-        for (Tools.Def t : Tools.all()) out.add(t.id);
-        for (ItemDef d : explicit) out.add(d.id);
-        return out;
-    }
+      ItemDef(
+         int var1,
+         String var2,
+         String var3,
+         Category var4,
+         int var5,
+         int var6,
+         Weapon var7,
+         Potion var8,
+         Capacitor var9,
+         String var10,
+         String var11,
+         String var12
+      ) {
+         this.id = var1;
+         this.key = var2;
+         this.name = var3;
+         this.category = var4;
+         this.maxStack = var5;
+         this.maxDurability = var6;
+         this.weapon = var7;
+         this.potion = var8;
+         this.capacitor = var9;
+         this.relic = var10;
+         this.paintBase = var11;
+         this.paintAccent = var12;
+      }
+   }
+
+   public static final class Potion {
+      public final float heal;
+      public final float stamina;
+      public final float potency;
+      public final int durationTicks;
+
+      Potion(float var1, float var2, float var3, int var4) {
+         this.heal = var1;
+         this.stamina = var2;
+         this.potency = var3;
+         this.durationTicks = var4;
+      }
+   }
+
+   public static final class Weapon {
+      public final float damage;
+      public final float poiseDamage;
+      public final float staminaCost;
+      public final float reach;
+      public final float critRate;
+      public final float critDmg;
+
+      Weapon(float var1, float var2, float var3, float var4, float var5, float var6) {
+         this.damage = var1;
+         this.poiseDamage = var2;
+         this.staminaCost = var3;
+         this.reach = var4;
+         this.critRate = var5;
+         this.critDmg = var6;
+      }
+   }
 }

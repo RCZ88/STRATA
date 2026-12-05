@@ -5,122 +5,156 @@ import bf.game.ItemStack;
 import bf.game.PlayerInventory;
 import bf.util.Rng;
 import bf.world.World;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * STRATA Phase 2B: owns ItemEntities (physical drops) and Projectiles.
- * Responsibilities: toss spawning, tick physics, stack merging (nearby same-item
- * stacks combine), magnetized pickup into the player inventory, and cleanup.
- */
 public final class EntityManager {
-    public final List<ItemEntity> items = new ArrayList<>();
-    public final List<Projectile> projectiles = new ArrayList<>();
-    /** Phase 3A: structural collapse debris falling as physical blocks. */
-    public final List<FallingBlockEntity> falling = new ArrayList<>();
-    private final Rng rng;
-    private final World world;
+   public final List<ItemEntity> items = new ArrayList<>();
+   public final List<Projectile> projectiles = new ArrayList<>();
+   public final List<FallingBlockEntity> falling = new ArrayList<>();
+   private final Rng rng;
+   private final World world;
 
-    public EntityManager(World world, long seed) {
-        this.world = world;
-        this.rng = new Rng(seed ^ 0x49454DL);   // "ITEM" salted with the world seed
-    }
+   public EntityManager(World var1, long var2) {
+      this.world = var1;
+      this.rng = new Rng(var2 ^ 4801869L);
+   }
 
-    public int itemCount() { return items.size(); }
+   public int itemCount() {
+      return this.items.size();
+   }
 
-    /** Phase 3A: spawns a structural collapse block. The handler receives impact events. */
-    public FallingBlockEntity spawnFalling(int x, int y, int z, int blockId,
-                                           boolean placedByPlayer, FallingBlockEntity.ImpactHandler handler) {
-        FallingBlockEntity e = new FallingBlockEntity(world, blockId, x + 0.5, y, z + 0.5, handler);
-        e.placedByPlayer = placedByPlayer;
-        falling.add(e);
-        return e;
-    }
+   public FallingBlockEntity spawnFalling(int var1, int var2, int var3, int var4, boolean var5, FallingBlockEntity.ImpactHandler var6) {
+      FallingBlockEntity var7 = new FallingBlockEntity(this.world, var4, (double)var1 + 0.5, (double)var2, (double)var3 + 0.5, var6);
+      var7.placedByPlayer = var5;
+      this.falling.add(var7);
+      return var7;
+   }
 
-    /** Spawns a tossed stack (block break drops, boss loot, mob loot). */
-    public ItemEntity spawnItem(double x, double y, double z, ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        double tx = (rng.nextDouble() - 0.5) * 0.10;
-        double tz = (rng.nextDouble() - 0.5) * 0.10;
-        double ty = 0.12 + rng.nextDouble() * 0.08;
-        ItemEntity e = new ItemEntity(stack, x, y, z, tx, ty, tz, rng);
-        items.add(e);
-        return e;
-    }
+   public ItemEntity spawnItem(double var1, double var3, double var5, ItemStack var7) {
+      if (var7 != null && !var7.isEmpty()) {
+         double var8 = (this.rng.nextDouble() - 0.5) * 0.1;
+         double var10 = (this.rng.nextDouble() - 0.5) * 0.1;
+         double var12 = 0.12 + this.rng.nextDouble() * 0.08;
+         ItemEntity var14 = new ItemEntity(var7, var1, var3, var5, var8, var12, var10, this.rng);
+         this.items.add(var14);
+         return var14;
+      } else {
+         return null;
+      }
+   }
 
-    /** Convenience: n separate small stacks (nicer visual spread than one big stack). */
-    public void spawnDrop(double x, double y, double z, int itemId, int count) {
-        if (count <= 0) return;
-        ItemStack s = new ItemStack(itemId, count);
-        spawnItem(x, y, z, s);
-    }
+   public void spawnDrop(double var1, double var3, double var5, int var7, int var8) {
+      if (var8 > 0) {
+         ItemStack var9 = new ItemStack(var7, var8);
+         this.spawnItem(var1, var3, var5, var9);
+      }
+   }
 
-    /** Phase 8: lore-aware drop (archived tablets carrying landmark vignettes).
-     *  Returns the created entity (or null when the count is zero). */
-    public ItemEntity spawnDropLore(double x, double y, double z, int itemId, int count, String lore) {
-        if (count <= 0 || itemId <= 0) return null;
-        ItemStack s = new ItemStack(itemId, count);
-        ItemEntity e = spawnItem(x, y, z, s);
-        if (e != null) e.loreTag = lore;
-        return e;
-    }
+   public ItemEntity spawnDropLore(double var1, double var3, double var5, int var7, int var8, String var9) {
+      if (var8 > 0 && var7 > 0) {
+         ItemStack var10 = new ItemStack(var7, var8);
+         ItemEntity var11 = this.spawnItem(var1, var3, var5, var10);
+         if (var11 != null) {
+            var11.loreTag = var9;
+         }
 
-    public void update(Player player, PlayerInventory inv, GameState state) {
-        // tick + pickup
-        for (Iterator<ItemEntity> it = items.iterator(); it.hasNext(); ) {
-            ItemEntity e = it.next();
-            e.world = world;
-            e.magnetTo = player;
-            e.tick();
-            if (!e.alive) { it.remove(); continue; }
-            if (player != null && inv != null
-                    && player.aabb().grow(0.55, 0.35, 0.55).intersects(e.aabb())
-                    && e.tryPickup(inv)) {
-                // Phase 8: picking up a lore-tagged tablet records its vignette
-                if (e.loreTag != null && state != null) state.lastTabletLore = e.loreTag;
-                it.remove();
+         return var11;
+      } else {
+         return null;
+      }
+   }
+
+   public void update(Player var1, PlayerInventory var2, GameState var3) {
+      Iterator var4 = this.items.iterator();
+
+      while (var4.hasNext()) {
+         ItemEntity var5 = (ItemEntity)var4.next();
+         var5.world = this.world;
+         var5.magnetTo = var1;
+         var5.tick();
+         if (!var5.alive) {
+            var4.remove();
+         } else if (var1 != null && var2 != null && var1.aabb().grow(0.55, 0.35, 0.55).intersects(var5.aabb()) && var5.tryPickup(var2)) {
+            if (var5.loreTag != null && var3 != null) {
+               var3.lastTabletLore = var5.loreTag;
             }
-        }
 
-        // merge nearby same-item stacks (cheap O(n^2), item counts are tiny)
-        for (int i = 0; i < items.size(); i++) {
-            ItemEntity a = items.get(i);
-            if (!a.alive || a.pickupDelay > 0) continue;
-            for (int j = i + 1; j < items.size(); j++) {
-                ItemEntity b = items.get(j);
-                if (!b.alive || b.pickupDelay > 0 || !b.stack.sameItem(a.stack)) continue;
-                double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-                if (dx * dx + dy * dy + dz * dz > 1.5) continue;
-                int cap = b.stack.maxStack();
-                int space = cap - b.stack.count;
-                if (space <= 0) continue;
-                int moved = Math.min(space, a.stack.count);
-                b.stack.count += moved;
-                a.stack.count -= moved;
-                if (a.stack.count <= 0) { a.alive = false; break; }
+            var4.remove();
+         }
+      }
+
+      for (int var17 = 0; var17 < this.items.size(); var17++) {
+         ItemEntity var20 = this.items.get(var17);
+         if (var20.alive && var20.pickupDelay <= 0) {
+            for (int var6 = var17 + 1; var6 < this.items.size(); var6++) {
+               ItemEntity var7 = this.items.get(var6);
+               if (var7.alive && var7.pickupDelay <= 0 && var7.stack.sameItem(var20.stack)) {
+                  double var8 = var20.x - var7.x;
+                  double var10 = var20.y - var7.y;
+                  double var12 = var20.z - var7.z;
+                  if (!(var8 * var8 + var10 * var10 + var12 * var12 > 1.5)) {
+                     int var14 = var7.stack.maxStack();
+                     int var15 = var14 - var7.stack.count;
+                     if (var15 > 0) {
+                        int var16 = Math.min(var15, var20.stack.count);
+                        var7.stack.count += var16;
+                        var20.stack.count -= var16;
+                        if (var20.stack.count <= 0) {
+                           var20.alive = false;
+                           break;
+                        }
+                     }
+                  }
+               }
             }
-        }
-        items.removeIf(e -> !e.alive);
+         }
+      }
 
-        for (Iterator<Projectile> it = projectiles.iterator(); it.hasNext(); ) {
-            Projectile p = it.next();
-            p.tick();
-            if (!p.alive) it.remove();
-        }
+      this.items.removeIf(var0 -> !var0.alive);
+      var4 = this.projectiles.iterator();
 
-        // Phase 3A: falling structural blocks tick here too
-        for (Iterator<FallingBlockEntity> it = falling.iterator(); it.hasNext(); ) {
-            FallingBlockEntity f = it.next();
-            f.tick();
-            if (!f.alive) it.remove();
-        }
-    }
+      while (var4.hasNext()) {
+         Projectile var21 = (Projectile)var4.next();
+         var21.tick();
+         if (!var21.alive) {
+            var4.remove();
+            if (var21 instanceof BallisticProjectile var23) {
+               bp_pool(var23);
+            }
+         }
+      }
 
-    public void clear() {
-        items.clear();
-        projectiles.clear();
-        falling.clear();
-    }
+      var4 = this.falling.iterator();
+
+      while (var4.hasNext()) {
+         FallingBlockEntity var22 = (FallingBlockEntity)var4.next();
+         var22.tick();
+         if (!var22.alive) {
+            var4.remove();
+         }
+      }
+   }
+
+   public void clear() {
+      this.items.clear();
+      this.projectiles.clear();
+      this.falling.clear();
+   }
+
+   public BallisticProjectile spawnBallistic(String var1, Entity var2, double var3, double var5, double var7, double var9, double var11, double var13) {
+      ProjectileSpec var15 = ProjectileSpec.get(var1);
+      if (var15 == null) {
+         return null;
+      } else {
+         BallisticProjectile var16 = BallisticProjectile.spawn(var15, var2, this.world, var3, var5, var7, var9, var11, var13);
+         this.projectiles.add(var16);
+         return var16;
+      }
+   }
+
+   private static void bp_pool(BallisticProjectile var0) {
+      BallisticProjectile.POOL.recycle(var0);
+   }
 }

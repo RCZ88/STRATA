@@ -2,60 +2,52 @@ package bf.entity;
 
 import bf.phys.Aabb;
 import bf.world.World;
-
 import java.util.function.BiConsumer;
 
-/**
- * G3.4: the raider camp sentry turret's bolt - a real Projectile subclass
- * (the base class existed since Phase 2B with zero shooters). Straight
- * ballistics; when it crosses the player's hitbox the wired callback applies
- * the damage (routed through the same MobManager/Player damage layer), so the
- * camp's defense circuit is LIVE: a powered transformer + intact conduit =
- * armed turret; cut either and the turret goes dark and silent.
- */
 public final class SentryBolt extends Projectile {
+   public BiConsumer<Integer, String> onPlayerHit;
+   public Runnable onImpact;
+   private final Player target;
+   private final int damage;
+   private final String cause;
 
-    /** Player hit callback: (damage, cause). Wired by Main (survival path). */
-    public BiConsumer<Integer, String> onPlayerHit;
-    /** Sparks/tracer hook for the renderer/audio (optional). */
-    public Runnable onImpact;
+   public SentryBolt(double var1, double var3, double var5, double var7, double var9, double var11, Player var13, int var14, String var15) {
+      super(var1, var3, var5, var7, var9, var11);
+      this.target = var13;
+      this.damage = var14;
+      this.cause = var15;
+      this.life = 60.0;
+      this.owner = null;
+   }
 
-    private final Player target;
-    private final int damage;
-    private final String cause;
+   @Override
+   protected World world() {
+      return this.target != null ? this.target.world() : null;
+   }
 
-    public SentryBolt(double x, double y, double z, double vx, double vy, double vz,
-                      Player target, int damage, String cause) {
-        super(x, y, z, vx, vy, vz);
-        this.target = target;
-        this.damage = damage;
-        this.cause = cause;
-        this.life = 60;   // ~3 s of flight
-        this.owner = null;
-    }
+   public void hitTickForTest() {
+      this.hitTick();
+   }
 
-    @Override
-    protected World world() {
-        return target != null ? target.world() : null;
-    }
+   @Override
+   protected void hitTick() {
+      if (this.target != null && this.onPlayerHit != null) {
+         Aabb var1 = this.aabb();
+         Aabb var2 = this.target.aabb();
+         if (var1.intersects(var2)) {
+            this.onPlayerHit.accept(this.damage, this.cause);
+            this.alive = false;
+            if (this.onImpact != null) {
+               this.onImpact.run();
+            }
+         }
+      }
+   }
 
-    /** Public passthrough so headless tests can drive the hit check. */
-    public void hitTickForTest() { hitTick(); }
-
-    @Override
-    protected void hitTick() {
-        if (target == null || onPlayerHit == null) return;
-        Aabb bolt = aabb();
-        Aabb body = target.aabb();
-        if (bolt.intersects(body)) {
-            onPlayerHit.accept(damage, cause);
-            alive = false;
-            if (onImpact != null) onImpact.run();
-        }
-    }
-
-    @Override
-    protected void hitBlock(int bx, int by, int bz) {
-        if (onImpact != null) onImpact.run();
-    }
+   @Override
+   protected void hitBlock(int var1, int var2, int var3) {
+      if (this.onImpact != null) {
+         this.onImpact.run();
+      }
+   }
 }

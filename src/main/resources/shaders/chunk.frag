@@ -339,19 +339,20 @@ void main() {
     vec3 indirectSpec = envSpecColor * vSky * F_ibl * mix(0.25, 1.0, totalAO);
 
     // ---- warm physically-scaled block light (torches, furnaces, lava) ----
-    // G7 LIGHTING OVERHAUL: the old 2.2 gamma crushed the <=7 emitter band to
-    // ~5-11% albedo ("why is every light block so dark"). A 1.7 gamma + a
-    // higher scalar + a raised AO floor lifts torch-tier lights to a readable
-    // warm bloom while keeping the 15-level falloff shape.
-    float bl = pow(vBlk, 1.7) * 3.0;
-    vec3 blockContrib = vec3(1.0, 0.62, 0.28) * bl * (diffuse / PI) * mix(0.58, 1.0, totalAO);
+    // G7 LIGHTING OVERHAUL v2 (user report: "light blocks too dark, don't emit
+    // enough"): v1 kept a 1.7 gamma + 3.0 scalar which still left the mid-distance
+    // pool at ~10% albedo. v2 lifts the scalar to 4.4, softens the gamma to 1.5
+    // (the <=7 band no longer collapses), raises the AO floor to 0.72 and boosts
+    // the emissive self-light term so the emitter's own faces read as lit.
+    float bl = pow(vBlk, 1.5) * 4.4;
+    vec3 blockContrib = vec3(1.0, 0.67, 0.34) * bl * (diffuse / PI) * mix(0.72, 1.0, totalAO);
 
     // ---- Phase 7: dynamic socket-anchored lights (floodlights, braziers) ----
     vec3 dynLight = dynamicLightContribution(vPos, Ng, albedo, metallic);
 
     vec3 ambient = indirectDiffuse + indirectSpec + blockContrib + dynLight;
 
-    vec3 color = direct + ambient + diffuse * vEmis * 2.2;
+    vec3 color = direct + ambient + diffuse * vEmis * 3.0;
     // calibrated ambient floor: deep-indigo minimum so shadows stay moody but
     // NEVER pure #000000 (paired with the gloom rule in post.frag)
     color = max(color, vec3(0.014, 0.016, 0.026));

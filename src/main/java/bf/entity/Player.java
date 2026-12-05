@@ -1,637 +1,779 @@
 package bf.entity;
 
 import bf.game.Blocks;
+import bf.game.Tools;
 import bf.phys.Aabb;
 import bf.phys.Physics;
+import bf.world.HydroField;
 import bf.world.World;
 
-/**
- * 20 TPS player with fixed jump physics (clears 1.25-block ledges with margin),
- * coyote time, jump buffering, swimming, flight, step assist and mining progress.
- *
- * Game modes (M key or /gamemode):
- *  SURVIVAL - hearts, damage, timed mining, NO flight
- *  CREATIVE - no hearts, invulnerable, instant mining, flight allowed
- *
- * Phase 2B: live Stamina (sprint/jump/dodge/melee costs, delayed regen) and
- * Poise (hits drain it; a break staggers you, opens riposte windows and feeds
- * the stun post-FX). Directional dodge with brief i-frames (Q).
- */
 public final class Player extends Entity {
-    public enum Mode { SURVIVAL, CREATIVE }
+   private final World world;
+   public float yaw;
+   public float pitch;
+   public boolean flying;
+   public boolean stepAssist = true;
+   public boolean forward;
+   public boolean back;
+   public boolean left;
+   public boolean right;
+   public boolean jump;
+   public boolean sneak;
+   public boolean sprint;
+   public double swing;
+   public float bob;
+   public int diagBoxes;
+   public String diagUnder = "-";
+   public double breakProgress;
+   public int breakX;
+   public int breakY;
+   public int breakZ;
+   public boolean breaking;
+   public Mode mode = Mode.SURVIVAL;
+   public volatile boolean lanternOn;
+   public boolean magBoots;
+   public boolean magBootStepped;
+   public int potionRegenTicks;
+   public float potionRegenPerTick;
+   public static final int MAX_HEALTH = 20;
+   public int health = 20;
+   public int armorDefense;
+   public int hurtFlash;
+   public int air = 200;
+   public static final float MAX_STAMINA = 100.0F;
+   public static final float MAX_POISE = 100.0F;
+   public float stamina = 100.0F;
+   public float poise = 100.0F;
+   public float hydroTurbulence;
+   public int staminaDelay;
+   public int staggerTicks;
+   public int iframes;
+   public int dodgeTicks;
+   public double dodgeVx;
+   public double dodgeVz;
+   private boolean sprintLock;
+   private int noPoiseDamageTicks;
+   public float rig = 100.0F;
+   public float rigMax = 100.0F;
+   public int healCharges = 3;
+   public int healChannelTicks = -1;
+   public int parryTicks;
+   public boolean blocking;
+   public int dimmedTicks;
+   public int relicArcCharges;
+   public boolean keystoneEquipped;
+   public boolean keystoneAlt;
+   public int capacitorId;
+   public int relicId;
+   public static final float RIG_LANTERN_DRAIN = 0.0125F;
+   public static final float RIG_BREATH_DRAIN = 0.1F;
+   public static final float RIG_VISOR_DRAIN = 0.025F;
+   public static final float RIG_REFILL = 0.5F;
+   public static final float STAMINA_REGEN_PER_TICK = 1.25F;
+   public static final int STAMINA_DELAY_TICKS = 12;
+   public Runnable onPoiseBreak;
+   private int noDamageCd;
+   private int regenCd;
+   private int lavaCd;
+   private int drownCd;
+   private int voidCd;
+   private long lastDamageTick = -1000L;
+   public int xp;
+   public int level;
+   public int deathTick = -1;
+   public String lastDamageCause = "";
+   private long tickNo;
+   private double fallVy;
+   public boolean traceOn;
+   public int traceTicks;
+   public int visorMode;
+   private int coyote;
+   private int jumpBuffer;
+   private boolean jumpPrev;
+   private int mx;
+   private int my;
+   private int mz;
+   private static final int COYOTE = 6;
+   private static final int JUMP_BUF = 7;
+   private static final double WALK = 0.19;
+   private static final double SPRINT = 0.285;
+   private static final double SNEAK = 0.07;
+   private static final double FLY = 0.55;
+   private static final double SWIM = 0.115;
+   public float eyeOffsetY;
+   public Runnable onSwing;
 
-    private final World world;
+   public void drinkPotion(float var1, float var2, float var3, int var4) {
+      this.health = (int)Math.min(20.0F, (float)this.health + var1);
+      this.stamina = Math.min(100.0F, this.stamina + var2);
+      this.poise = Math.min(100.0F, this.poise + 4.0F);
+      this.potionRegenTicks = var4;
+      this.potionRegenPerTick = var4 > 0 ? var3 / (float)var4 : 0.0F;
+   }
 
-    public float yaw, pitch;
-    public boolean flying, stepAssist = true;
-    public boolean forward, back, left, right, jump, sneak, sprint;
-    public double swing;
-    public float bob;
-    public int diagBoxes;
-    public String diagUnder = "-";
-    public double breakProgress;
-    public int breakX, breakY, breakZ;
-    public boolean breaking;
-    public Mode mode = Mode.SURVIVAL;
+   public boolean isCreative() {
+      return this.mode == Mode.CREATIVE;
+   }
 
-    /** Phase 8: player-carried LANTERN (off-hand warm light, toggle with L or
-     *  /lantern on|off) - feeds Binding-1 DynamicLights + the GloomStalker
-     *  light-flinch threshold. */
-    public volatile boolean lanternOn;
+   public boolean isSurvival() {
+      return this.mode == Mode.SURVIVAL;
+   }
 
-    /** Sprint 2B: HEAVY-ANCHOR MAG-BOOTS (equippable item - worn while held in
-     *  the selected hotbar slot). Underwater they replace the floaty buoyancy
-     *  with grounded seabed traction: amplified gravity, full
-     *  jump/dodge/parry capability from the floor, and a thruster surge on
-     *  held jump. */
-    public boolean magBoots;
-    /** Cadence flag: set each 10th moving seabed tick (consumed by Main for the
-     *  mag-boot footstep SFX). */
-    public boolean magBootStepped;
+   public String setMode(Mode var1) {
+      if (var1 == this.mode) {
+         return "already in " + var1;
+      } else {
+         this.mode = var1;
+         this.breaking = false;
+         this.breakProgress = 0.0;
+         if (var1 == Mode.SURVIVAL) {
+            this.flying = false;
+            this.vy = 0.0;
+         }
 
-    // ---- Phase 8: enhanced potion secondary regen window ----
-    public int potionRegenTicks;
-    public float potionRegenPerTick;
+         return var1 == Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
+      }
+   }
 
-    /** Phase 8: drinks a potion tier (called from the CONSUMABLE right-click). */
-    public void drinkPotion(float heal, float stamina, float potency, int durationTicks) {
-        health = (int) Math.min(MAX_HEALTH, health + heal);
-        this.stamina = Math.min(MAX_STAMINA, this.stamina + stamina);
-        poise = Math.min(MAX_POISE, poise + 4f);
-        potionRegenTicks = durationTicks;
-        potionRegenPerTick = durationTicks > 0 ? potency / durationTicks : 0f;
-    }
+   public boolean staggered() {
+      return this.staggerTicks > 0;
+   }
 
-    public boolean isCreative() { return mode == Mode.CREATIVE; }
-    public boolean isSurvival() { return mode == Mode.SURVIVAL; }
+   public boolean canAct() {
+      return this.staggerTicks <= 0;
+   }
 
-    /** Switch mode; survival always cancels flight (clear switch contract). */
-    public String setMode(Mode m) {
-        if (m == mode) return "already in " + m;
-        mode = m;
-        breaking = false;
-        breakProgress = 0;
-        if (m == Mode.SURVIVAL) { flying = false; vy = 0; }
-        return m == Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
-    }
+   public boolean dodge(double var1, double var3) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0) {
+         return false;
+      } else if (this.stamina < 20.0F) {
+         return false;
+      } else {
+         this.stamina -= 20.0F;
+         this.staminaDelay = 12;
+         double var5 = Math.sqrt(var1 * var1 + var3 * var3);
+         if (var5 < 1.0E-4) {
+            var1 = Math.sin((double)this.yaw);
+            var3 = -Math.cos((double)this.yaw);
+            var5 = 1.0;
+         }
 
-    // ---- survival ----
-    public static final int MAX_HEALTH = 20;   // half-hearts
-    public int health = MAX_HEALTH;
-    /** G5.5c: flat damage reduction from the equipped ARMOR set (ArmorRegistry). */
-    public int armorDefense;
-    public int hurtFlash;                      // render flash ticks
-    public int air = 200;                      // drowning air, ticks
+         this.dodgeVx = var1 / var5 * 0.5;
+         this.dodgeVz = var3 / var5 * 0.5;
+         this.dodgeTicks = 9;
+         this.iframes = 10;
+         this.vx = this.vx + this.dodgeVx * 0.6;
+         this.vz = this.vz + this.dodgeVz * 0.6;
+         return true;
+      }
+   }
 
-    // ---- Phase 2B: stamina + poise ----
-    public static final float MAX_STAMINA = 100f;
-    public static final float MAX_POISE = 100f;
-    public float stamina = MAX_STAMINA;
-    public float poise = MAX_POISE;
-    public int staminaDelay;                   // ticks until regen resumes
-    public int staggerTicks;                   // poise break: brief loss of control
-    public int iframes;                        // dodge i-frames (invulnerable window)
-    public int dodgeTicks;                     // active dodge burst
-    public double dodgeVx, dodgeVz;            // dodge impulse (constant while dodging)
-    private boolean sprintLock;                // stamina bottomed out: no sprint until 20
-    private int noPoiseDamageTicks;            // poise regen delay after a hit
+   public void onMeleeSwing(float var1) {
+      this.stamina = Math.max(0.0F, this.stamina - var1);
+      this.staminaDelay = 35;
+   }
 
-    public boolean staggered() { return staggerTicks > 0; }
+   public boolean sprintBlocked() {
+      return this.sprintLock;
+   }
 
-    public boolean canAct() { return staggerTicks <= 0; }
+   public Player(World var1) {
+      this.world = var1;
+   }
 
-    // ---- PHASE 10: RIG CHARGE + the defensive kit (Combat.md canon) ----
-    /** The rig battery: lantern, breathing, visor and elemental hits all draw
-     *  from it; refills inside grid light >= 12 or a tether aura. At 0 the
-     *  lantern drops to a dying glow and drowning turns lethal. */
-    public float rig = 100f, rigMax = 100f;
-    /** Field heal charges (refill at any powered tether stake or the hub). */
-    public int healCharges = 3;
-    /** Active heal channel countdown (-1 = idle). Damage cancels it. */
-    public int healChannelTicks = -1;
-    /** Parry window: BLOCK tapped within the last 150 ms deflects one hit. */
-    public int parryTicks;
-    /** True while BLOCK is held (panic button: 30% damage cut, stamina drain). */
-    public boolean blocking;
-    /** Dimmed (Gloom attacks): lantern radius halved 6 s; light clears it. */
-    public int dimmedTicks;
-    /** Dynamo Core relic: successful parry charges the next N hits with Arc. */
-    public int relicArcCharges;
-    /** Resonance Keystone: light attacks alternate Lumen / Thermal. */
-    public boolean keystoneEquipped;
-    /** Keystone alternation flip (internal). */
-    public boolean keystoneAlt;
-    /** Equipped capacitor item id (0 = none) - converts 30% of damage to an
-     *  element for 0.5 rig charge. */
-    public int capacitorId;
-    /** Equipped relic item id (0 = none). */
-    public int relicId;
-    /** RIG COSTS (per tick where applicable). */
-    public static final float RIG_LANTERN_DRAIN = 0.25f / 20f;   // 0.25/s
-    public static final float RIG_BREATH_DRAIN  = 2.0f / 20f;    // 2/s underwater
-    public static final float RIG_VISOR_DRAIN   = 0.5f / 20f;    // 0.5/s
-    public static final float RIG_REFILL        = 10f / 20f;     // 10/s in grid light
-    /** PHASE 10 stamina canon: 25/s regen after a 600 ms delay. */
-    public static final float STAMINA_REGEN_PER_TICK = 1.25f;
-    public static final int   STAMINA_DELAY_TICKS = 12;
+   public World world() {
+      return this.world;
+   }
 
-    /** Directional dodge (Q): stamina cost, i-frames, short burst. Returns false when on cooldown/no stamina/staggered. */
-    public boolean dodge(double dirX, double dirZ) {
-        if (staggerTicks > 0 || dodgeTicks > 0) return false;
-        if (stamina < 20f) return false;
-        stamina -= 20f;
-        staminaDelay = 12;
-        double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
-        if (len < 1e-4) { dirX = Math.sin(yaw); dirZ = -Math.cos(yaw); len = 1; }  // fallback: forward
-        dodgeVx = dirX / len * 0.5;
-        dodgeVz = dirZ / len * 0.5;
-        dodgeTicks = 9;
-        iframes = 10;
-        vx += dodgeVx * 0.6;
-        vz += dodgeVz * 0.6;
-        return true;
-    }
+   public void setPosition(double var1, double var3, double var5) {
+      this.x = this.px = var1;
+      this.y = this.py = var3;
+      this.z = this.pz = var5;
+      this.vx = this.vy = this.vz = 0.0;
+   }
 
-    /** Melee swing stamina cost (InputController calls on every landed attack). */
-    public void onMeleeSwing(float cost) {
-        stamina = Math.max(0, stamina - cost);
-        staminaDelay = 35;
-    }
+   @Override
+   public Aabb aabb() {
+      return new Aabb(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 1.8, this.z + 0.3);
+   }
 
-    public boolean sprintBlocked() { return sprintLock; }
+   public double eyeH() {
+      return this.sneak && !this.flying ? 1.5 : 1.62;
+   }
 
-    /** Fired when poise fully breaks (Main wires it to the stun post-FX). */
-    public Runnable onPoiseBreak;
-    private int noDamageCd, regenCd, lavaCd, drownCd, voidCd;
-    private long lastDamageTick = -1000;
-    public int xp, level;
-    public int deathTick = -1;
-    public String lastDamageCause = "";
-    private long tickNo;
-    private double fallVy;                     // vy at the moment of landing
+   public boolean sprinting() {
+      return this.sprint && this.forward && !this.sneak && !this.inWater();
+   }
 
-    public boolean traceOn;
-    public int traceTicks;
-    /** PHASE 10: mirrored from GameState so survivalTick can drain the visor. */
-    public int visorMode;
-    private int coyote, jumpBuffer;
-    private boolean jumpPrev;
-    private int mx, my, mz;
+   public boolean inWater() {
+      int var1 = (int)Math.floor(this.x);
+      int var2 = (int)Math.floor(this.z);
+      return this.world.getBlock(var1, (int)Math.floor(this.y + 0.2), var2) == 9 || this.world.getBlock(var1, (int)Math.floor(this.y + 1.0), var2) == 9;
+   }
 
-    private static final int COYOTE = 6, JUMP_BUF = 7;
-    private static final double WALK = 0.19, SPRINT = 0.285, SNEAK = 0.07, FLY = 0.55, FLY_SPRINT = 0.90, SWIM = 0.115;
+   public boolean railAdjacent() {
+      int var1 = (int)Math.floor(this.x);
+      int var2 = (int)Math.floor(this.z);
+      int var3 = (int)Math.floor(this.y + 0.2);
+      int var4 = (int)Math.floor(this.y + 1.0);
 
-    public Player(World world) { this.world = world; }
-
-    /** PHASE 10: UI-side access for proximity scans (recipe-book workbench check). */
-    public World world() { return world; }
-
-    public void setPosition(double x, double y, double z) {
-        this.x = px = x; this.y = py = y; this.z = pz = z; vx = vy = vz = 0;
-    }
-
-    public Aabb aabb() { return new Aabb(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3); }
-    public double eyeH() { return sneak && !flying ? 1.5 : 1.62; }
-
-    /** Wave 3: smoothed vertical camera offset. A step-assist lift (<= 0.5 m)
-     *  parks the camera at the OLD eye height and lets it catch up; a downhill
-     *  ground-snap keeps it high and lets it settle. Decays with a ~60 ms
-     *  half-life (Main decays it per rendered frame) so 1/8-block terrain
-     *  reads as a glide instead of a staircase of teleporting hitches. */
-    public float eyeOffsetY;
-    public boolean sprinting() { return sprint && forward && !sneak && !inWater(); }
-
-    public boolean inWater() {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-        return world.getBlock(bx, (int) Math.floor(y + 0.2), bz) == Blocks.WATER
-                || world.getBlock(bx, (int) Math.floor(y + 1.0), bz) == Blocks.WATER;
-    }
-
-    /** PART 1: true when the player body sits adjacent to a mounted
-     *  mag_rail_plate (the 4 horizontal neighbors at feet + knee height) -
-     *  the climb-eligible state. */
-    public boolean railAdjacent() {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-        int yFeet = (int) Math.floor(y + 0.2), yKnee = (int) Math.floor(y + 1.0);
-        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            if (world.getBlock(bx + d[0], yFeet, bz + d[1]) == Blocks.MAG_RAIL_PLATE
-                    || world.getBlock(bx + d[0], yKnee, bz + d[1]) == Blocks.MAG_RAIL_PLATE)
-                return true;
-        }
-        return false;
-    }
-
-    public boolean inLava() {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-        return world.getBlock(bx, (int) Math.floor(y + 0.2), bz) == Blocks.LAVA
-                || world.getBlock(bx, (int) Math.floor(y + 1.0), bz) == Blocks.LAVA;
-    }
-
-    public boolean headUnder() {
-        return world.getBlock((int) Math.floor(x), (int) Math.floor(y + eyeH()), (int) Math.floor(z)) == Blocks.WATER;
-    }
-
-    public boolean headInLava() {
-        return world.getBlock((int) Math.floor(x), (int) Math.floor(y + eyeH()), (int) Math.floor(z)) == Blocks.LAVA;
-    }
-
-    public void startSwing() { swing = 1.0; if (onSwing != null) onSwing.run(); }
-
-    /** G1.5: swing sound hook (Main wires it to the AudioBus - every armed
-     *  swing of the hand, weapon, tool or placement plays the whoosh). */
-    public Runnable onSwing;
-
-    // ------------------------------------------------------------------ survival
-
-    public int xpToNext() { return 15 + level * 10; }
-
-    public void grantXp(int amount) {
-        xp += amount;
-        while (xp >= xpToNext()) {
-            xp -= xpToNext();
-            level++;
-            health = MAX_HEALTH;
-            lastDamageTick = tickNo; // level-up heals
-        }
-    }
-
-    /** Apply damage (half-heart units). Returns true if this hit landed.
-     *  Creative mode is invulnerable: no damage, no death screen.
-     *  Dodge i-frames (iframes > 0) also absorb the hit entirely.
-     *  Every landed hit drains Poise; a poise break staggers the player. */
-    public boolean damage(int amount, String cause) {
-        if (isCreative()) return false;
-        if (amount <= 0 || noDamageCd > 0) return false;
-        if (iframes > 0) return false;          // dodge i-frames
-        // PHASE 10: an active heal channel breaks on the first hit.
-        healChannelTicks = -1;
-        // PHASE 10: holding BLOCK is the panic button - takes 30% off every
-        // hit and bleeds stamina (damage x 0.8); a drained guard BREAKS.
-        if (blocking) {
-            stamina -= amount * 0.8f;
-            if (stamina <= 0) {
-                stamina = 0;
-                sprintLock = true;
-                staggerTicks = Math.max(staggerTicks, 30);   // guard break
-                blocking = false;
-            }
-            amount = Math.max(1, (int) Math.round(amount * 0.7));
-        }
-        // G5.5c: the worn armor set shaves a flat slice off every incoming hit
-        if (armorDefense > 0) amount = Math.max(1, amount - armorDefense);
-        health -= amount;
-        noDamageCd = 10;
-        hurtFlash = 14;
-        regenCd = 100;
-        lastDamageTick = tickNo;
-        lastDamageCause = cause;
-        applyPoiseDamage(amount * 2.4f);
-        if (health <= 0) {
-            health = 0;
-            deathTick = (int) tickNo;
-        }
-        return true;
-    }
-
-    /** Drains poise; a full break staggers (45 ticks) and half-refills the bar. */
-    public void applyPoiseDamage(float amount) {
-        if (amount <= 0) return;
-        poise -= amount;
-        noPoiseDamageTicks = 45;
-        if (poise <= 0) {
-            poise = MAX_POISE * 0.4f;
-            staggerTicks = 45;
-            iframes = Math.max(iframes, 6);
-            if (onPoiseBreak != null) onPoiseBreak.run();
-        }
-    }
-
-    public boolean recentlyHurt() { return tickNo - lastDamageTick < 60; }
-
-    /** Environmental damage + regen + drowning; call once per tick. */
-    private void survivalTick() {
-        if (noDamageCd > 0) noDamageCd--;
-        if (hurtFlash > 0) hurtFlash--;
-        if (deathTick >= 0) return;
-
-        if (inLava() && lavaCd-- <= 0) { lavaCd = 10; damage(3, "Melted in lava"); }
-        if (y < -2 && voidCd-- <= 0) { voidCd = 5; damage(5, "Fell out of the world"); }
-
-        boolean under = headUnder();
-        if (under) {
-            air--;
-            if (air <= 0 && drownCd-- <= 0) { drownCd = 20; damage(2, "Drowned"); }
-            // PHASE 10: breathing draws the rig; an empty rig turns the water
-            // lethal fast (canon: 5 dmg/s at rig 0).
-            rig = Math.max(0, rig - RIG_BREATH_DRAIN);
-            if (rig <= 0 && drownCd-- <= 0) { drownCd = 4; damage(1, "Rig dead - drowned"); }
-        } else {
-            air = Math.min(200, air + 6);
-        }
-
-        // ---- PHASE 10: rig economy (lantern / visor drain, grid-light refill)
-        if (lanternOn) rig = Math.max(0, rig - RIG_LANTERN_DRAIN);
-        if (visorMode > 0) rig = Math.max(0, rig - RIG_VISOR_DRAIN);
-        if (world != null) {
-            int lightHere = Math.max(world.getBlk((int) Math.floor(x), (int) Math.floor(y + 1), (int) Math.floor(z)),
-                    world.getBlk((int) Math.floor(x), (int) Math.floor(y + 1.6), (int) Math.floor(z)));
-            if (lightHere >= 12) {
-                rig = Math.min(rigMax, rig + RIG_REFILL);
-                if (dimmedTicks > 0) dimmedTicks = 0;   // grid light instantly clears Dimmed
-            }
-        }
-        if (dimmedTicks > 0) dimmedTicks--;
-
-        // ---- PHASE 10: the heal channel (1 s, +40 canon HP = 8 half-hearts,
-        //      3 charges; any damage cancels it)
-        if (healChannelTicks > 0) {
-            healChannelTicks--;
-            if (healChannelTicks == 0 && healCharges > 0) {
-                healCharges--;
-                health = Math.min(MAX_HEALTH, health + 8);
-            }
-        }
-
-        if (health > 0 && health < MAX_HEALTH && regenCd-- <= 0 && !recentlyHurt() && !inLava()) {
-            regenCd = 50;
-            health = Math.min(MAX_HEALTH, health + 1);
-        }
-
-        // ---- Phase 2B: stamina + poise housekeeping ----
-        if (iframes > 0) iframes--;
-        if (staggerTicks > 0) staggerTicks--;
-        if (dodgeTicks > 0) dodgeTicks--;
-        if (parryTicks > 0) parryTicks--;
-        if (staminaDelay > 0) staminaDelay--;
-        else stamina = Math.min(MAX_STAMINA, stamina + STAMINA_REGEN_PER_TICK);
-        if (stamina <= 0.01f) sprintLock = true;
-        if (sprintLock && stamina >= 20f) sprintLock = false;
-        if (noPoiseDamageTicks > 0) noPoiseDamageTicks--;
-        else if (poise < MAX_POISE) poise = Math.min(MAX_POISE, poise + 0.8f);
-    }
-
-    /** Reset after respawn. */
-    public void revive(double x, double y, double z) {
-        setPosition(x, y, z);
-        health = MAX_HEALTH;
-        air = 200;
-        deathTick = -1;
-        hurtFlash = 0;
-        xp = (int) (xp * 0.75);
-    }
-
-    public void cancelMining() {
-        breaking = false;
-        breakProgress = 0;
-        mx = Integer.MIN_VALUE;
-    }
-
-    /** Called each tick while LMB held. Returns true when the block breaks this tick.
-     *  Creative: instant. Survival: hardness-based time sped up by the right tool. */
-    public boolean advanceMining(int heldId, int tx, int ty, int tz, int tid, boolean confirm) {
-        if (!confirm || tid <= 0 || Blocks.hardness(tid) < 0) { cancelMining(); return false; }
-        if (mx != tx || my != ty || mz != tz) {
-            mx = tx; my = ty; mz = tz;
-            breakProgress = 0;
-        }
-        breaking = true;
-        breakX = tx; breakY = ty; breakZ = tz;
-        if (isCreative()) {            // instant break, still shows the 1st crack frame for a tick
-            breakProgress = 0;
-            breaking = false;
+      for (int[] var8 : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+         if (this.world.getBlock(var1 + var8[0], var3, var2 + var8[1]) == 193 || this.world.getBlock(var1 + var8[0], var4, var2 + var8[1]) == 193) {
             return true;
-        }
-        float speed = bf.game.Tools.miningSpeed(heldId, tid);
-        double ticks = Math.max(2, Blocks.hardness(tid) * 7.0 / speed);
-        breakProgress += 1.0 / ticks;
-        if (breakProgress >= 1.0) {
-            breakProgress = 0;
-            breaking = false;
+         }
+      }
+
+      return false;
+   }
+
+   public boolean inLava() {
+      int var1 = (int)Math.floor(this.x);
+      int var2 = (int)Math.floor(this.z);
+      return this.world.getBlock(var1, (int)Math.floor(this.y + 0.2), var2) == 75 || this.world.getBlock(var1, (int)Math.floor(this.y + 1.0), var2) == 75;
+   }
+
+   public boolean headUnder() {
+      return this.world.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + this.eyeH()), (int)Math.floor(this.z)) == 9;
+   }
+
+   public boolean headInLava() {
+      return this.world.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + this.eyeH()), (int)Math.floor(this.z)) == 75;
+   }
+
+   public void startSwing() {
+      this.swing = 1.0;
+      if (this.onSwing != null) {
+         this.onSwing.run();
+      }
+   }
+
+   public int xpToNext() {
+      return 15 + this.level * 10;
+   }
+
+   public void grantXp(int var1) {
+      for (this.xp += var1; this.xp >= this.xpToNext(); this.lastDamageTick = this.tickNo) {
+         this.xp = this.xp - this.xpToNext();
+         this.level++;
+         this.health = 20;
+      }
+   }
+
+   public boolean damage(int var1, String var2) {
+      if (this.isCreative()) {
+         return false;
+      } else if (var1 <= 0 || this.noDamageCd > 0) {
+         return false;
+      } else if (this.iframes > 0) {
+         return false;
+      } else {
+         this.healChannelTicks = -1;
+         if (this.blocking) {
+            this.stamina -= (float)var1 * 0.8F;
+            if (this.stamina <= 0.0F) {
+               this.stamina = 0.0F;
+               this.sprintLock = true;
+               this.staggerTicks = Math.max(this.staggerTicks, 30);
+               this.blocking = false;
+            }
+
+            var1 = Math.max(1, (int)Math.round((double)var1 * 0.7));
+         }
+
+         if (this.armorDefense > 0) {
+            var1 = Math.max(1, var1 - this.armorDefense);
+         }
+
+         this.health -= var1;
+         this.noDamageCd = 10;
+         this.hurtFlash = 14;
+         this.regenCd = 100;
+         this.lastDamageTick = this.tickNo;
+         this.lastDamageCause = var2;
+         this.applyPoiseDamage((float)var1 * 2.4F);
+         if (this.health <= 0) {
+            this.health = 0;
+            this.deathTick = (int)this.tickNo;
+         }
+
+         return true;
+      }
+   }
+
+   public void applyPoiseDamage(float var1) {
+      if (!(var1 <= 0.0F)) {
+         this.poise -= var1;
+         this.noPoiseDamageTicks = 45;
+         if (this.poise <= 0.0F) {
+            this.poise = 40.0F;
+            this.staggerTicks = 45;
+            this.iframes = Math.max(this.iframes, 6);
+            if (this.onPoiseBreak != null) {
+               this.onPoiseBreak.run();
+            }
+         }
+      }
+   }
+
+   public boolean recentlyHurt() {
+      return this.tickNo - this.lastDamageTick < 60L;
+   }
+
+   private void survivalTick() {
+      if (this.noDamageCd > 0) {
+         this.noDamageCd--;
+      }
+
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
+
+      if (this.deathTick < 0) {
+         if (this.inLava() && this.lavaCd-- <= 0) {
+            this.lavaCd = 10;
+            this.damage(3, "Melted in lava");
+         }
+
+         if (this.y < -2.0 && this.voidCd-- <= 0) {
+            this.voidCd = 5;
+            this.damage(5, "Fell out of the world");
+         }
+
+         boolean var1 = this.headUnder();
+         if (var1) {
+            this.air--;
+            if (this.air <= 0 && this.drownCd-- <= 0) {
+               this.drownCd = 20;
+               this.damage(2, "Drowned");
+            }
+
+            this.rig = Math.max(0.0F, this.rig - 0.1F);
+            if (this.rig <= 0.0F && this.drownCd-- <= 0) {
+               this.drownCd = 4;
+               this.damage(1, "Rig dead - drowned");
+            }
+         } else {
+            this.air = Math.min(200, this.air + 6);
+         }
+
+         if (this.lanternOn) {
+            this.rig = Math.max(0.0F, this.rig - 0.0125F);
+         }
+
+         if (this.visorMode > 0) {
+            this.rig = Math.max(0.0F, this.rig - 0.025F);
+         }
+
+         if (this.world != null) {
+            int var2 = Math.max(
+               this.world.getBlk((int)Math.floor(this.x), (int)Math.floor(this.y + 1.0), (int)Math.floor(this.z)),
+               this.world.getBlk((int)Math.floor(this.x), (int)Math.floor(this.y + 1.6), (int)Math.floor(this.z))
+            );
+            if (var2 >= 12) {
+               this.rig = Math.min(this.rigMax, this.rig + 0.5F);
+               if (this.dimmedTicks > 0) {
+                  this.dimmedTicks = 0;
+               }
+            }
+         }
+
+         if (this.dimmedTicks > 0) {
+            this.dimmedTicks--;
+         }
+
+         if (this.healChannelTicks > 0) {
+            this.healChannelTicks--;
+            if (this.healChannelTicks == 0 && this.healCharges > 0) {
+               this.healCharges--;
+               this.health = Math.min(20, this.health + 8);
+            }
+         }
+
+         if (this.health > 0 && this.health < 20 && this.regenCd-- <= 0 && !this.recentlyHurt() && !this.inLava()) {
+            this.regenCd = 50;
+            this.health = Math.min(20, this.health + 1);
+         }
+
+         if (this.iframes > 0) {
+            this.iframes--;
+         }
+
+         if (this.staggerTicks > 0) {
+            this.staggerTicks--;
+         }
+
+         if (this.dodgeTicks > 0) {
+            this.dodgeTicks--;
+         }
+
+         if (this.parryTicks > 0) {
+            this.parryTicks--;
+         }
+
+         if (this.staminaDelay > 0) {
+            this.staminaDelay--;
+         } else {
+            this.stamina = Math.min(100.0F, this.stamina + 1.25F);
+         }
+
+         if (this.stamina <= 0.01F) {
+            this.sprintLock = true;
+         }
+
+         if (this.sprintLock && this.stamina >= 20.0F) {
+            this.sprintLock = false;
+         }
+
+         if (this.noPoiseDamageTicks > 0) {
+            this.noPoiseDamageTicks--;
+         } else if (this.poise < 100.0F) {
+            this.poise = Math.min(100.0F, this.poise + 0.8F);
+         }
+      }
+   }
+
+   public void revive(double var1, double var3, double var5) {
+      this.setPosition(var1, var3, var5);
+      this.health = 20;
+      this.air = 200;
+      this.deathTick = -1;
+      this.hurtFlash = 0;
+      this.xp = (int)((double)this.xp * 0.75);
+   }
+
+   public void cancelMining() {
+      this.breaking = false;
+      this.breakProgress = 0.0;
+      this.mx = Integer.MIN_VALUE;
+   }
+
+   public boolean advanceMining(int var1, int var2, int var3, int var4, int var5, boolean var6) {
+      if (var6 && var5 > 0 && !(Blocks.hardness(var5) < 0.0F)) {
+         if (this.mx != var2 || this.my != var3 || this.mz != var4) {
+            this.mx = var2;
+            this.my = var3;
+            this.mz = var4;
+            this.breakProgress = 0.0;
+         }
+
+         this.breaking = true;
+         this.breakX = var2;
+         this.breakY = var3;
+         this.breakZ = var4;
+         if (this.isCreative()) {
+            this.breakProgress = 0.0;
+            this.breaking = false;
             return true;
-        }
-        return false;
-    }
-
-    /** True when a solid seabed contact sits within ~1.5 blocks under the feet
-     *  (mag-boot traction anchor). */
-    public boolean seabedNear() {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-        for (int dy = 0; dy <= 1; dy++) {
-            int by = (int) Math.floor(y) - dy;
-            if (world.getBlock(bx, by, bz) > 0 && Blocks.solid(world.getBlock(bx, by, bz))) return true;
-        }
-        return false;
-    }
-
-    public void tick() {
-        px = x; py = y; pz = z;
-        tickNo++;
-        swing = Math.max(0, swing - 0.12);
-        survivalTick();
-        // Phase 8: potion secondary regen window
-        if (potionRegenTicks > 0) {
-            potionRegenTicks--;
-            health = (int) Math.min(MAX_HEALTH, health + potionRegenPerTick);
-        }
-
-        // flight is a creative-mode ability; leaving creative kills it instantly
-        if (flying && isSurvival()) { flying = false; vy = 0; }
-
-        boolean swimming = inWater();
-        double sy = Math.sin(yaw), cy = Math.cos(yaw);
-        double wx = 0, wz = 0;
-        // CAMERA CONSISTENCY FIX: camera forward is (sin yaw, -cos yaw) (see the
-        // view matrix / raycast in Main + Renderer). Strafe MUST be that vector
-        // rotated by 90 degrees: right = (-fz, fx) = (cos yaw, sin yaw), left = -right.
-        // The old code used (±cos yaw, ∓sin yaw): a mirrored basis that only agrees
-        // with the camera at yaw 0/180 deg. Turn the camera and strafe skewed off by
-        // 45+ degrees, combos like W+A dragged each other toward zero and at yaw 45
-        // W+A cancelled completely ("controls break / A and D feel inverted").
-        if (forward) { wx += sy; wz += -cy; }
-        if (back) { wx += -sy; wz += cy; }
-        if (left) { wx += -cy; wz += -sy; }
-        if (right) { wx += cy; wz += sy; }
-        double wl = Math.sqrt(wx * wx + wz * wz);
-        if (wl > 1e-6) { wx /= wl; wz /= wl; }
-
-        // sprint costs stamina in survival (bottoming out locks sprint until 20)
-        boolean sprinting = sprinting() && !sprintLock;
-        if (isSurvival() && sprinting && wl > 0) {
-            stamina = Math.max(0, stamina - 0.3f);
-            staminaDelay = Math.max(staminaDelay, 25);
-        }
-        // Creative flight has its own sprint tier: Shift + W flies level and
-        // fast instead of only being the descend key.
-        double speed = flying ? (sprinting ? FLY_SPRINT : FLY)
-                : swimming ? SWIM : sneak ? SNEAK : sprinting ? SPRINT : WALK;
-        if (staggerTicks > 0 && !flying) speed *= 0.35f;   // staggered: sluggish
-
-        // jump buffering + coyote time
-        if (jump && !jumpPrev) jumpBuffer = JUMP_BUF;
-        jumpPrev = jump;
-        if (jumpBuffer > 0) jumpBuffer--;
-        if (coyote > 0) coyote--;
-
-        if (flying) {
-            vx += (wx * speed - vx) * 0.25;
-            vz += (wz * speed - vz) * 0.25;
-            // G2.4: creative flight DESCENDS on Shift (sprint key) as well as
-            // on the sneak key - the muscle-memory MC contract. The directive
-            // gate: holding Shift while flying MUST yield vy < 0.
-            // Shift + W = fly sprint (level); Shift with no forward input (or
-            // sneak) still descends, so the old muscle memory keeps working.
-            double vTarget = jump ? 0.42 : (sneak || (sprint && !forward)) ? -0.42 : 0;
-            vy += (vTarget - vy) * 0.3;
-        } else if (swimming) {
-            if (magBoots && seabedNear()) {
-                // ---- Sprint 2B: MAG-BOOT seabed traction (underwater branch) ----
-                // floaty buoyancy is replaced by grounded traction: full
-                // WALK/SPRINT speed, amplified gravity, normal jump/dodge/
-                // parry capability from the seabed, thruster surge on HELD jump.
-                double mSpeed = sneak ? SNEAK : sprinting ? SPRINT : WALK;
-                double accel = onGround ? 0.55 : 0.085;
-                vx += (wx * mSpeed - vx) * accel;
-                vz += (wz * mSpeed - vz) * accel;
-                vy = Math.max(vy - Physics.GRAVITY * 1.35, -Physics.TERMINAL);   // amplified gravity
-                if (jumpBuffer > 0 && staggerTicks <= 0 && (onGround || coyote > 0)) {
-                    vy = Physics.JUMP_V;
-                    jumpBuffer = 0;
-                    coyote = 0;
-                    onGround = false;
-                    if (isSurvival()) { stamina = Math.max(0, stamina - 6f); staminaDelay = Math.max(staminaDelay, 20); }
-                } else if (jump) {
-                    vy = Math.min(vy + 0.075, 0.28);          // thruster surge on held jump
-                    if (isSurvival()) stamina = Math.max(0, stamina - 0.15f);
-                }
-                // footstep cadence for the Mag-Boot seabed SFX
-                if (onGround && Math.abs(vx) + Math.abs(vz) > 0.05 && (tickNo % 10) == 0)
-                    magBootStepped = true;
+         } else {
+            float var7 = Tools.miningSpeed(var1, var5);
+            double var8 = Math.max(2.0, (double)Blocks.hardness(var5) * 7.0 / (double)var7);
+            this.breakProgress += 1.0 / var8;
+            if (this.breakProgress >= 1.0) {
+               this.breakProgress = 0.0;
+               this.breaking = false;
+               return true;
             } else {
-                vx += (wx * speed - vx) * 0.2;
-                vz += (wz * speed - vz) * 0.2;
-                // buoyancy: submerged bodies sink SLOWER than free fall (density
-                // ~0.4 of water); at the surface (feet in, head out) you float
-                vy -= Physics.GRAVITY * 0.28;
-                if (jump) vy = Math.min(vy + 0.055, 0.14);
-                vy = Math.clamp(vy * 0.92, -0.28, 0.16);
+               return false;
             }
-            // Phase 9: FLUID CURRENT push - the CA outflow vector drags the
-            // player toward the spill edge (breach a dam, get swept downstream)
-            if (world != null) {
-                float[] fv = world.fluid.flowVector((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-                if (fv[3] > 0.5f) {   // moving water only
-                    double push = Math.min(0.06, fv[3] * 0.012);
-                    vx += fv[0] * push;
-                    vz += fv[2] * push;
-                }
+         }
+      } else {
+         this.cancelMining();
+         return false;
+      }
+   }
+
+   public boolean seabedNear() {
+      int var1 = (int)Math.floor(this.x);
+      int var2 = (int)Math.floor(this.z);
+
+      for (int var3 = 0; var3 <= 1; var3++) {
+         int var4 = (int)Math.floor(this.y) - var3;
+         if (this.world.getBlock(var1, var4, var2) > 0 && Blocks.solid(this.world.getBlock(var1, var4, var2))) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   @Override
+   public void tick() {
+      this.px = this.x;
+      this.py = this.y;
+      this.pz = this.z;
+      this.tickNo++;
+      this.swing = Math.max(0.0, this.swing - 0.12);
+      this.survivalTick();
+      if (this.potionRegenTicks > 0) {
+         this.potionRegenTicks--;
+         this.health = (int)Math.min(20.0F, (float)this.health + this.potionRegenPerTick);
+      }
+
+      if (this.flying && this.isSurvival()) {
+         this.flying = false;
+         this.vy = 0.0;
+      }
+
+      boolean var1 = this.inWater();
+      double var2 = Math.sin((double)this.yaw);
+      double var4 = Math.cos((double)this.yaw);
+      double var6 = 0.0;
+      double var8 = 0.0;
+      if (this.forward) {
+         var6 += var2;
+         var8 += -var4;
+      }
+
+      if (this.back) {
+         var6 += -var2;
+         var8 += var4;
+      }
+
+      if (this.left) {
+         var6 += -var4;
+         var8 += -var2;
+      }
+
+      if (this.right) {
+         var6 += var4;
+         var8 += var2;
+      }
+
+      double var10 = Math.sqrt(var6 * var6 + var8 * var8);
+      if (var10 > 1.0E-6) {
+         var6 /= var10;
+         var8 /= var10;
+      }
+
+      boolean var12 = this.sprinting() && !this.sprintLock;
+      if (this.isSurvival() && var12 && var10 > 0.0) {
+         this.stamina = Math.max(0.0F, this.stamina - 0.3F);
+         this.staminaDelay = Math.max(this.staminaDelay, 25);
+      }
+
+      // v5.6.3 (canon Track 1): sprint (LEFT CTRL) boosts FLIGHT speed too - previously flying ignored
+      // sprint entirely, and holding sprint while flying actually DESCENDED (bug).
+      double var13 = this.flying ? (this.sprint ? 1.15 : 0.55) : (var1 ? 0.115 : (this.sneak ? 0.07 : (var12 ? 0.285 : 0.19)));
+      if (this.staggerTicks > 0 && !this.flying) {
+         var13 *= 0.35F;
+      }
+
+      if (this.jump && !this.jumpPrev) {
+         this.jumpBuffer = 7;
+      }
+
+      this.jumpPrev = this.jump;
+      if (this.jumpBuffer > 0) {
+         this.jumpBuffer--;
+      }
+
+      if (this.coyote > 0) {
+         this.coyote--;
+      }
+
+      if (this.flying) {
+         this.vx = this.vx + (var6 * var13 - this.vx) * 0.25;
+         this.vz = this.vz + (var8 * var13 - this.vz) * 0.25;
+         // v5.6.1: vertical flight is jump=up, sneak=down; sprint no longer descends
+         double var15 = this.jump ? 0.42 : (this.sneak ? -0.42 : 0.0);
+         this.vy = this.vy + (var15 - this.vy) * 0.3;
+      } else if (var1) {
+         if (this.magBoots && this.seabedNear()) {
+            double var32 = this.sneak ? 0.07 : (var12 ? 0.285 : 0.19);
+            double var17 = this.onGround ? 0.55 : 0.085;
+            this.vx = this.vx + (var6 * var32 - this.vx) * var17;
+            this.vz = this.vz + (var8 * var32 - this.vz) * var17;
+            this.vy = Math.max(this.vy - 0.10800000000000001, -3.6);
+            if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyote > 0)) {
+               this.vy = 0.42;
+               this.jumpBuffer = 0;
+               this.coyote = 0;
+               this.onGround = false;
+               if (this.isSurvival()) {
+                  this.stamina = Math.max(0.0F, this.stamina - 6.0F);
+                  this.staminaDelay = Math.max(this.staminaDelay, 20);
+               }
+            } else if (this.jump) {
+               this.vy = Math.min(this.vy + 0.075, 0.28);
+               if (this.isSurvival()) {
+                  this.stamina = Math.max(0.0F, this.stamina - 0.15F);
+               }
             }
-        } else {
-            // PART 1: MAG-RAIL PLATE climbing - a mounted mag_rail_plate (the
-            // Design Bridge electrical kit) lets the player scale the wall:
-            // standing adjacent to a rail suspends gravity on the rail, jump
-            // climbs UP, sneak lowers. Works with or without mag-boots (the
-            // boots only add the seabed traction branch above).
-            if (railAdjacent()) {
-                double climb = jump ? 0.24 : sneak ? -0.20 : 0;
-                vy += (climb - vy) * 0.4;   // gravity suspended on the rail
-                vx *= 0.82;                 // held against the wall
-                vz *= 0.82;
-                if (forward || back || left || right) {   // pushing at the rail also climbs
-                    vy += 0.004;
-                }
-                if (jump && isSurvival()) {
-                    stamina = Math.max(0, stamina - 0.25f);
-                    staminaDelay = Math.max(staminaDelay, 10);
-                }
-                if (Math.abs(vy) > 0.05 && (tickNo % 8) == 0) magBootStepped = true;   // rail clang
-                onGround = false;
-            } else {
-            double accel = onGround ? 0.55 : 0.085;
-            vx += (wx * speed - vx) * accel;
-            vz += (wz * speed - vz) * accel;
-            vy = Math.max(vy - Physics.GRAVITY, -Physics.TERMINAL);
-            // the jump fix: JUMP_V = 0.45 with GRAVITY = 0.08 -> apex 1.27 blocks
-            if (jumpBuffer > 0 && staggerTicks <= 0 && (onGround || coyote > 0)) {
-                vy = Physics.JUMP_V;
-                jumpBuffer = 0;
-                coyote = 0;
-                onGround = false;
-                if (isSurvival()) { stamina = Math.max(0, stamina - 6f); staminaDelay = Math.max(staminaDelay, 20); }
-                if (sprinting && wl > 0) { vx += wx * 0.18; vz += wz * 0.18; }
+
+            if (this.onGround && Math.abs(this.vx) + Math.abs(this.vz) > 0.05 && this.tickNo % 10L == 0L) {
+               this.magBootStepped = true;
             }
+         } else {
+            this.vx = this.vx + (var6 * var13 - this.vx) * 0.2;
+            this.vz = this.vz + (var8 * var13 - this.vz) * 0.2;
+            this.vy -= 0.022400000000000003;
+            if (this.jump) {
+               this.vy = Math.min(this.vy + 0.055, 0.14);
             }
-        }
 
-        // dodge burst: fixed impulse overrides steering for 9 ticks
-        if (dodgeTicks > 0 && !flying) {
-            vx = dodgeVx;
-            vz = dodgeVz;
-        }
+            this.vy = Math.clamp(this.vy * 0.92, -0.28, 0.16);
+         }
 
-        // integrate with collision (step assist only on ground, never while sneaking off edges)
-        double feetBefore = y;
-        boolean jumped = jumpBuffer > 0 && (onGround || coyote > 0) && !flying;
-        Physics.MoveResult r = Physics.move(world, aabb(), vx, vy, vz, false, onGround && !sneak && !flying && stepAssist);
-        double dx = r.x - x, dz = r.z - z;
-        x = r.x; y = r.y; z = r.z;
-        // ---- Wave 3: smooth camera over step-assist lifts ----
-        double lift = y - feetBefore;
-        if (r.stepped && lift > 0.01 && lift <= 0.5)
-            eyeOffsetY -= (float) lift;   // camera stays at the old eye height, decays up
-        diagBoxes = r.boxesChecked;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) {
-            if (vy < 0) coyote = COYOTE;
-            vy = 0;
-        }
-        boolean wasGround = onGround;
-        onGround = r.onGround;
-        // ---- Wave 3: downhill ground-snap - walking off a 1/8..3/8 ledge does
-        // not launch a fall: probe up to 0.375 m down and re-stick if it lands.
-        if (wasGround && !onGround && !jumped && !flying && vy <= 0 && !inWater()) {
-            Physics.MoveResult dn = Physics.move(world, aabb(), 0, -0.375, 0, false, false);
-            if (dn.onGround && feetBefore - dn.y <= 0.375) {
-                double drop = y - dn.y;
-                y = dn.y;
-                onGround = true;
-                vy = Math.min(vy, 0);
-                eyeOffsetY += (float) drop;   // camera stays high, decays down
+         if (this.world != null) {
+            HydroField.Sample var33 = HydroField.sample(this.world, this.x, this.y, this.z, this.world.dayTime);
+            float[] var16 = HydroField.dragImpulse(var33, this.vx, this.vz, 1.0, 0.9F);
+            this.vx = this.vx + (double)var16[0];
+            this.vz = this.vz + (double)var16[1];
+            this.vy = this.vy + Math.clamp((double)var33.vy * 0.25, -0.01, 0.01);
+            this.hydroTurbulence = var33.turbulence;
+         }
+      } else if (this.railAdjacent()) {
+         double var34 = this.jump ? 0.24 : (this.sneak ? -0.2 : 0.0);
+         this.vy = this.vy + (var34 - this.vy) * 0.4;
+         this.vx *= 0.82;
+         this.vz *= 0.82;
+         if (this.forward || this.back || this.left || this.right) {
+            this.vy += 0.004;
+         }
+
+         if (this.jump && this.isSurvival()) {
+            this.stamina = Math.max(0.0F, this.stamina - 0.25F);
+            this.staminaDelay = Math.max(this.staminaDelay, 10);
+         }
+
+         if (Math.abs(this.vy) > 0.05 && this.tickNo % 8L == 0L) {
+            this.magBootStepped = true;
+         }
+
+         this.onGround = false;
+      } else {
+         double var35 = this.onGround ? 0.55 : 0.085;
+         this.vx = this.vx + (var6 * var13 - this.vx) * var35;
+         this.vz = this.vz + (var8 * var13 - this.vz) * var35;
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+         if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyote > 0)) {
+            this.vy = 0.42;
+            this.jumpBuffer = 0;
+            this.coyote = 0;
+            this.onGround = false;
+            if (this.isSurvival()) {
+               this.stamina = Math.max(0.0F, this.stamina - 6.0F);
+               this.staminaDelay = Math.max(this.staminaDelay, 20);
             }
-        }
-        if (vy < -0.05) fallVy = vy;
-        if (!wasGround && onGround) coyote = COYOTE;
-        // fall damage: vy at landing tells how far we fell (v^2 = 2*g*h)
-        if (wasGround && !onGround && vy <= 0 && !flying && !inWater()) {
-            // walked off an edge - start coyote window
-            if (coyote <= 0) coyote = COYOTE;
-        }
-        if (!wasGround && onGround && !flying) {
-            double fallBlocks = Math.max(0, fallVy * fallVy / (2 * Physics.GRAVITY));
-            if (fallBlocks > 3.5 && fallVy < -0.4) {
-                int dmg = (int) Math.floor(fallBlocks - 3.0);
-                if (dmg > 0) damage(dmg, "Fell from a high place");
+
+            if (var12 && var10 > 0.0) {
+               this.vx += var6 * 0.18;
+               this.vz += var8 * 0.18;
             }
-        }
+         }
+      }
 
-        // head bump
-        if (r.hitY && vy > 0) vy = 0;
+      if (this.dodgeTicks > 0 && !this.flying) {
+         this.vx = this.dodgeVx;
+         this.vz = this.dodgeVz;
+      }
 
-        // bob
-        double hs = Math.sqrt(dx * dx + dz * dz);
-        if (onGround && hs > 0.01) bob += (float) hs * 1.6f;
-        else bob *= 0.86f;
+      double var36 = this.y;
+      boolean var37 = this.jumpBuffer > 0 && (this.onGround || this.coyote > 0) && !this.flying;
+      Physics.MoveResult var18 = Physics.move(
+         this.world, this.aabb(), this.vx, this.vy, this.vz, false, this.onGround && !this.sneak && !this.flying && this.stepAssist
+      );
+      double var19 = var18.x - this.x;
+      double var21 = var18.z - this.z;
+      this.x = var18.x;
+      this.y = var18.y;
+      this.z = var18.z;
+      double var23 = this.y - var36;
+      if (var18.stepped && var23 > 0.01 && var23 <= 0.5) {
+         this.eyeOffsetY -= (float)var23;
+      }
 
-        // diagnostics
-        int ux = (int) Math.floor(x), uy = (int) Math.floor(y - 0.2), uz = (int) Math.floor(z);
-        int ub = world.getBlock(ux, uy, uz);
-        diagUnder = ub > 0 ? Blocks.name(ub) : ub == 0 ? "air" : "-";
+      this.diagBoxes = var18.boxesChecked;
+      if (var18.hitX) {
+         this.vx = 0.0;
+      }
 
-        if (traceOn) {
-            traceTicks++;
-            if (traceTicks % 10 == 0)
-                System.out.printf("[trace t%d] pos=(%.3f, %.3f, %.3f) v=(%.3f, %.3f, %.3f) ground=%s step=%d boxes=%d%n",
-                        tickNo, x, y, z, vx, vy, vz, onGround, r.stepped ? 1 : 0, r.boxesChecked);
-        }
-    }
+      if (var18.hitZ) {
+         this.vz = 0.0;
+      }
+
+      if (var18.hitY) {
+         if (this.vy < 0.0) {
+            this.coyote = 6;
+         }
+
+         this.vy = 0.0;
+      }
+
+      boolean var25 = this.onGround;
+      this.onGround = var18.onGround;
+      if (var25 && !this.onGround && !var37 && !this.flying && this.vy <= 0.0 && !this.inWater()) {
+         Physics.MoveResult var26 = Physics.move(this.world, this.aabb(), 0.0, -0.375, 0.0, false, false);
+         if (var26.onGround && var36 - var26.y <= 0.375) {
+            double var27 = this.y - var26.y;
+            this.y = var26.y;
+            this.onGround = true;
+            this.vy = Math.min(this.vy, 0.0);
+            this.eyeOffsetY += (float)var27;
+         }
+      }
+
+      if (this.vy < -0.05) {
+         this.fallVy = this.vy;
+      }
+
+      if (!var25 && this.onGround) {
+         this.coyote = 6;
+      }
+
+      if (var25 && !this.onGround && this.vy <= 0.0 && !this.flying && !this.inWater() && this.coyote <= 0) {
+         this.coyote = 6;
+      }
+
+      if (!var25 && this.onGround && !this.flying) {
+         double var38 = Math.max(0.0, this.fallVy * this.fallVy / 0.16);
+         if (var38 > 3.5 && this.fallVy < -0.4) {
+            int var28 = (int)Math.floor(var38 - 3.0);
+            if (var28 > 0) {
+               this.damage(var28, "Fell from a high place");
+            }
+         }
+      }
+
+      if (var18.hitY && this.vy > 0.0) {
+         this.vy = 0.0;
+      }
+
+      double var39 = Math.sqrt(var19 * var19 + var21 * var21);
+      if (this.onGround && var39 > 0.01) {
+         this.bob += (float)var39 * 1.6F;
+      } else {
+         this.bob *= 0.86F;
+      }
+
+      int var40 = (int)Math.floor(this.x);
+      int var29 = (int)Math.floor(this.y - 0.2);
+      int var30 = (int)Math.floor(this.z);
+      int var31 = this.world.getBlock(var40, var29, var30);
+      this.diagUnder = var31 > 0 ? Blocks.name(var31) : (var31 == 0 ? "air" : "-");
+      if (this.traceOn) {
+         this.traceTicks++;
+         if (this.traceTicks % 10 == 0) {
+            System.out
+               .printf(
+                  "[trace t%d] pos=(%.3f, %.3f, %.3f) v=(%.3f, %.3f, %.3f) ground=%s step=%d boxes=%d%n",
+                  this.tickNo,
+                  this.x,
+                  this.y,
+                  this.z,
+                  this.vx,
+                  this.vy,
+                  this.vz,
+                  this.onGround,
+                  var18.stepped ? 1 : 0,
+                  var18.boxesChecked
+               );
+         }
+      }
+   }
+
+   public static enum Mode {
+      SURVIVAL,
+      CREATIVE;
+   }
 }

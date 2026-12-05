@@ -1,85 +1,77 @@
 package bf.world;
 
-/**
- * G5.3c: AUTO-CONNECTING STAIRS & SLOPES (corner stitching).
- *
- * When a STAIR (form 3) or SLOPE (form 5 canonical slope 45, form 4) is placed
- * next to a perpendicular stair/slope carrying the SAME height offset, the
- * placed cell resolves to the shared CORNER form (form 5, slope_corner) so
- * staircases turn corners without jagged gaps.
- *
- * The resolution is a PURE function of world state + the candidate placement -
- * the placement path and the 3D ghost preview call the SAME method, so the
- * preview shows the exact corner mesh before the click.
- *
- * G3.2 CONTRACT: the resolver NEVER mutates the world, and only the NEWLY
- * PLACED cell's own shape word ever changes - neighboring cells are read-only.
- */
 public final class ShapeStitcher {
-    private ShapeStitcher() { }
+   private static final int[][] QUARTER_DIR = new int[][]{{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+   private static final int[] PLUS_X = new int[]{1, 0};
+   private static final int[] PLUS_Z = new int[]{0, 1};
 
-    /** Canonical facing vector per yaw quarter (form 3 ascends toward +Z). */
-    private static final int[][] QUARTER_DIR = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+   private ShapeStitcher() {
+   }
 
-    /**
-     * Resolves the shape word a stair/slope placement at (x,y,z) should carry.
-     *
-     * @param w          world (read-only)
-     * @param x,y,z      the candidate cell
-     * @param form       the armed form (3 stair / 4 slope)
-     * @param orient     the armed orientation bits
-     * @param fracSteps  the armed height offset in eighths (0/2/4/6)
-     * @return the plain {@code form | orient<<6} word, or the corner-resolved
-     *         word when a perpendicular neighbor stitches.
-     */
-    public static int resolveCornerWord(BlockView w, int x, int y, int z, int form, int orient, int fracSteps) {
-        int plain = form | (orient << 6);
-        if (form != 3 && form != 4) return plain;
-        int myQuarter = orient & 3;
-        int[] f = QUARTER_DIR[myQuarter];
-        // probe the two perpendicular neighbor directions
-        int[][] perp = {{f[1], -f[0]}, {-f[1], f[0]}};
-        for (int[] p : perp) {
-            int nx = x + p[0], nz = z + p[1];
-            int nWord = w.shapeAt(nx, y, nz);
-            int nForm = nWord & 0x3F;
-            if (nForm != 3 && nForm != 4 && nForm != 5) continue;
-            // height offsets must match (a stair at +0.50 never stitches to one at +0.00)
-            if (w.fracStepsAt(nx, y, nz) != fracSteps) continue;
-            int nQuarter = (nWord >> 6) & 3;
-            int[] nf = QUARTER_DIR[nQuarter];
-            // inner: the neighbor ascends TOWARD my cell; outer: away. Either
-            // way the shared quadrant carries the corner geometry.
-            boolean inner = (nf[0] == -p[0] && nf[1] == -p[1]);
-            int[] a = f, b = p;                                    // inner: quadrant (facing, neighbor)
-            if (!inner) { a = f; b = new int[]{-p[0], -p[1]}; }     // outer wrap: opposite quadrant
-            int quarter = cornerQuarter(a, b);
-            return 5 | (quarter << 6);
-        }
-        return plain;
-    }
+   public static int resolveCornerWord(BlockView var0, int var1, int var2, int var3, int var4, int var5, int var6) {
+      int var7 = var4 | var5 << 6;
+      if (var4 != 3 && var4 != 4) {
+         return var7;
+      } else {
+         int var8 = var5 & 3;
+         int[] var9 = QUARTER_DIR[var8];
+         int[][] var10 = new int[][]{{var9[1], -var9[0]}, {-var9[1], var9[0]}};
 
-    /** Finds the rotation quarter that carries the canonical +X/+Z high
-     *  quadrant onto the (a, b) edge pair; falls back to quarter 0. */
-    private static int cornerQuarter(int[] a, int[] b) {
-        for (int r = 0; r < 4; r++) {
-            int[] rx = rotate(PLUS_X, r), rz = rotate(PLUS_Z, r);
-            if (rx[0] == a[0] && rx[1] == a[1] && rz[0] == b[0] && rz[1] == b[1]) return r;
-        }
-        // swapped pairing (symmetric quadrant)
-        for (int r = 0; r < 4; r++) {
-            int[] rx = rotate(PLUS_X, r), rz = rotate(PLUS_Z, r);
-            if (rx[0] == b[0] && rx[1] == b[1] && rz[0] == a[0] && rz[1] == a[1]) return r;
-        }
-        return 0;
-    }
+         for (int[] var14 : var10) {
+            int var15 = var1 + var14[0];
+            int var16 = var3 + var14[1];
+            int var17 = var0.shapeAt(var15, var2, var16);
+            int var18 = var17 & 63;
+            if ((var18 == 3 || var18 == 4 || var18 == 5) && var0.fracStepsAt(var15, var2, var16) == var6) {
+               int var19 = var17 >> 6 & 3;
+               int[] var20 = QUARTER_DIR[var19];
+               boolean var21 = var20[0] == -var14[0] && var20[1] == -var14[1];
+               int[] var22 = var9;
+               int[] var23 = var14;
+               if (!var21) {
+                  var22 = var9;
+                  var23 = new int[]{-var14[0], -var14[1]};
+               }
 
-    private static final int[] PLUS_X = {1, 0}, PLUS_Z = {0, 1};
+               int var24 = cornerQuarter(var22, var23);
+               return 5 | var24 << 6;
+            }
+         }
 
-    /** Rotates a direction vector by r quarter turns ((dx,dz) -> (dz,-dx) per turn). */
-    private static int[] rotate(int[] v, int r) {
-        int dx = v[0], dz = v[1];
-        for (int i = 0; i < r; i++) { int t = dx; dx = dz; dz = -t; }
-        return new int[]{dx, dz};
-    }
+         return var7;
+      }
+   }
+
+   private static int cornerQuarter(int[] var0, int[] var1) {
+      for (int var2 = 0; var2 < 4; var2++) {
+         int[] var3 = rotate(PLUS_X, var2);
+         int[] var4 = rotate(PLUS_Z, var2);
+         if (var3[0] == var0[0] && var3[1] == var0[1] && var4[0] == var1[0] && var4[1] == var1[1]) {
+            return var2;
+         }
+      }
+
+      for (int var5 = 0; var5 < 4; var5++) {
+         int[] var6 = rotate(PLUS_X, var5);
+         int[] var7 = rotate(PLUS_Z, var5);
+         if (var6[0] == var1[0] && var6[1] == var1[1] && var7[0] == var0[0] && var7[1] == var0[1]) {
+            return var5;
+         }
+      }
+
+      return 0;
+   }
+
+   private static int[] rotate(int[] var0, int var1) {
+      int var2 = var0[0];
+      int var3 = var0[1];
+
+      for (int var4 = 0; var4 < var1; var4++) {
+         int var5 = var2;
+         var2 = var3;
+         var3 = -var5;
+      }
+
+      return new int[]{var2, var3};
+   }
 }

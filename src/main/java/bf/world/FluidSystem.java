@@ -1,467 +1,516 @@
 package bf.world;
 
 import bf.game.Blocks;
-
-import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.PriorityQueue;
 import java.util.Set;
 
-/**
- * STRATA Phase 3B: the volumetric fluid simulation, extracted from World.
- *
- * Owns the deterministic update queue (level 1..8 flow, falling columns, lazy
- * source repair, lava/water interaction) exactly as it behaved inside World -
- * same schedule ticks, same budgets, same rules - so v3.0 §3.1 hydrostatics
- * could be layered on without entangling the lighting/relight machinery.
- *
- * NEW in Phase 8: the tick rules are a MASS-CONSERVING FINITE CELLULAR
- * AUTOMATA solver (playtest fix: "broken water simulation"):
- *  - gravity transfer first (clean vertical waterfalls; falling water is
- *    FLOWING mass that drains its source cell - no more infinite sources),
- *  - horizontal 4-neighbor equalization (hydrostatic leveling across basins;
- *    impermeable solids block + hold pressure, permeable flora washes away),
- *  - thin-film evaporation below the minimum mass threshold,
- *  - sources (level 8 with no liquid above = generated/placed taps) are the
- *    only infinite cells; every other cell's level IS its fluid mass (0..7),
- *    so a sealed box conserves its total mass exactly.
- * The Chunk.flow byte contract (0 none, 1..7 flowing mass, 8 source) and
- * getHeadPressure stay identical - saves, the mesher and the hydroelectric
- * grid keep working untouched.
- */
 public final class FluidSystem {
-    private final World world;
+   private final World world;
+   private final PriorityQueue<long[]> fluidQ = new PriorityQueue<>((var0, var1x) -> {
+      int var2 = Long.compare(var0[0], var1x[0]);
+      if (var2 != 0) {
+         return var2;
+      } else {
+         int var3 = World.unpackY(var0[1]);
+         int var4 = World.unpackY(var1x[1]);
+         return var3 != var4 ? Integer.compare(var4, var3) : Long.compare(var0[1], var1x[1]);
+      }
+   });
+   private final Set<Long> fluidScheduled = new HashSet<>();
+   private long fluidTick;
+   public long movedMass;
+   private static final int[][] DIAG4 = new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+   private static final int[][] H4 = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+   private static final int[][] DIRS6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    // G5.4: deterministic TOP-DOWN processing - same-due-tick cells resolve
-    // highest-Y first (gravity always wins the tick), then x/z for full order
-    // determinism. The old due-only comparator let heap order decide, so a
-    // basin could equalize sideways before the column above ever fell.
-    private final PriorityQueue<long[]> fluidQ = new PriorityQueue<>((a, b) -> {
-        int c = Long.compare(a[0], b[0]);
-        if (c != 0) return c;
-        int ya = World.unpackY(a[1]), yb = World.unpackY(b[1]);
-        if (ya != yb) return Integer.compare(yb, ya);
-        return Long.compare(a[1], b[1]);
-    });
-    private final Set<Long> fluidScheduled = new HashSet<>();
-    private long fluidTick;
+   FluidSystem(World var1) {
+      this.world = var1;
+   }
 
-    /** Phase 8 CA telemetry: total mass units moved by the solver (mass
-     *  conservation tests assert movement while total mass stays constant). */
-    public long movedMass;
+   public void reset() {
+      this.fluidQ.clear();
+      this.fluidScheduled.clear();
+      this.fluidTick = 0L;
+   }
 
-    FluidSystem(World world) { this.world = world; }
+   public int queueSize() {
+      return this.fluidQ.size();
+   }
 
-    public void reset() {
-        fluidQ.clear();
-        fluidScheduled.clear();
-        fluidTick = 0;
-    }
+   public void wake(int var1, int var2, int var3) {
+      this.scheduleFluid(var1, var2, var3, 1);
 
-    public int queueSize() { return fluidQ.size(); }
+      for (int[] var7 : DIRS6) {
+         this.scheduleFluid(var1 + var7[0], var2 + var7[1], var3 + var7[2], 1);
+      }
 
-    /** Phase 9 wake rule: ANY edit (break/place/fluid/explosion) wakes the cell
-     *  itself, all 6 ORTHOGONAL neighbors AND the 4 horizontal DIAGONALS - the
-     *  old 6-orthogonal-only wake let diagonal flow paths sleep through breaches
-     *  (the "water never flows into my dug channel" playtest report). */
-    public void wake(int x, int y, int z) {
-        scheduleFluid(x, y, z, 1);
-        for (int[] d : DIRS6) scheduleFluid(x + d[0], y + d[1], z + d[2], 1);
-        for (int[] d : DIAG4) scheduleFluid(x + d[0], y, z + d[1], 2);
-        // gravity path: the column below the edit may now be free
-        scheduleFluid(x, y - 1, z, 1);
-    }
+      for (int[] var11 : DIAG4) {
+         this.scheduleFluid(var1 + var11[0], var2, var3 + var11[1], 2);
+      }
 
-    private static final int[][] DIAG4 = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+      this.scheduleFluid(var1, var2 - 1, var3, 1);
+   }
 
-    // ------------------------------------------------------------------ head pressure (v3.0 §3.1)
+   public int getHeadPressure(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      if (var4 > 0 && Blocks.liquid(var4)) {
+         int var5 = 0;
 
-    /**
-     * Hydrostatic head pressure: the height of the vertically CONNECTED liquid
-     * column above (and including) this cell, clamped 1..32. 0 = not liquid.
-     * Phase 4 Hydroelectric Turbines read this; F3 shows it via /stress.
-     */
-    public int getHeadPressure(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        if (id <= 0 || !Blocks.liquid(id)) return 0;
-        int head = 0;
-        for (int yy = y; yy < Chunk.SY && head < 32; yy++) {
-            int b = world.getBlock(x, yy, z);
-            if (b == id) head++;
-            else break;
-        }
-        return Math.max(1, head);
-    }
-
-    // ------------------------------------------------------------------ queue (moved verbatim from World)
-
-    public void scheduleFluid(int x, int y, int z, int delay) {
-        // Stage D1 (v5.2 §3.5): the CA is DISABLED strictly inside an ACTIVE
-        // Reservoir's AABB footprint - draining a canyon never triggers a CA
-        // fluid storm. The authored drawdown owns those cells; the CA keeps
-        // handling local water everywhere else.
-        if (y >= 0 && world.drawdown != null && world.drawdown.caSuppressed(x, z)) return;
-        if (y < 0 || y >= Chunk.SY || !world.isLoaded(x, z)) return;
-        long p = World.pack(x, y, z);
-        if (fluidScheduled.contains(p)) return;
-        fluidScheduled.add(p);
-        fluidQ.add(new long[]{fluidTick + delay, p});
-
-    }
-
-    /** Runs once per game tick (20 TPS). Water spreads every 5 ticks, lava 14.
-     *  Phase 9: budget 4000 -> 1024 cells/tick (fair bounded work - a huge ocean
-     *  breach can no longer stall the tick loop; the queue keeps draining). */
-    public void tick() {
-        fluidTick++;
-        int budget = 1024;
-        while (budget-- > 0 && !fluidQ.isEmpty() && fluidQ.peek()[0] <= fluidTick) {
-            long[] e = fluidQ.poll();
-            fluidScheduled.remove(e[1]);
-            int x = World.unpackX(e[1]), y = World.unpackY(e[1]), z = World.unpackZ(e[1]);
-            updateFluid(x, y, z);
-        }
-    }
-
-    void setFluid(int x, int y, int z, int liquid, int level) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null) return;
-        int lx = x & 15, lz = z & 15;
-        int cur = c.getBlock(lx, y, lz);
-        if (cur != 0 && !Blocks.replaceable(cur) && !(Blocks.liquid(cur) && cur == liquid)) return;
-        if (Blocks.liquid(cur) && cur != liquid) return; // don't overwrite other liquid here
-        c.setBlockRaw(lx, y, lz, liquid);
-        c.setFlow(lx, y, lz, level);
-        c.markDirty();
-        world.voxelDirty.add(Chunk.key(c.cx, c.cz));
-        world.enqueueRelight(x, y, z);
-        // Phase 8 stone-gravity fix: fluid fills no longer wake the structural
-        // solver - ocean/lake churn constantly revalidated pristine coasts and
-        // carved unrequested holes into solid terrain. Fluid only wakes
-        // structural when it REPLACES a solid support cell (handled by
-        // setBlock paths); water flowing into open cells is neutral.
-        // Phase 4: fluid movement next to a machine wakes the grid (turbine head)
-        if (world.electrical.isGridBlock(world.getBlock(x, y + 1, z))
-                || world.electrical.isGridBlock(world.getBlock(x, y - 1, z)))
-            world.electrical.enqueueSeed(x, y, z);
-    }
-
-    void removeFluid(int x, int y, int z) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null) return;
-        int lx = x & 15, lz = z & 15;
-        if (!Blocks.liquid(c.getBlock(lx, y, lz))) return;
-        c.setBlockRaw(lx, y, lz, 0);
-        c.setFlow(lx, y, lz, 0);
-        c.markDirty();
-        world.voxelDirty.add(Chunk.key(c.cx, c.cz));
-        world.enqueueRelight(x, y, z);
-        // Phase 8: drained-fluid cells no longer wake the structural solver
-        // (same coastal-churn fix as the fill path)
-        // Phase 4: draining next to a machine wakes the grid too
-        if (world.electrical.isGridBlock(world.getBlock(x, y + 1, z))
-                || world.electrical.isGridBlock(world.getBlock(x, y - 1, z)))
-            world.electrical.enqueueSeed(x, y, z);
-        scheduleFluid(x, y - 1, z, 1);
-        scheduleFluid(x + 1, y, z, 1); scheduleFluid(x - 1, y, z, 1);
-        scheduleFluid(x, y, z + 1, 1); scheduleFluid(x, y, z - 1, 1);
-    }
-
-    // ------------------------------------------------------------------ Phase 8 finite CA
-
-    /** Phase 8: flow SPEED at a cell - the largest level gradient toward the
-     *  4 neighbors + downward (a proxy for |flow_vector| used by water audio,
-     *  the waterwheel spin rate and telemetry). 0 = still water. */
-    public float getFlowSpeed(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        if (id <= 0 || !Blocks.liquid(id)) return 0f;
-        int lvl = world.getFlowAt(x, y, z);
-        if (lvl <= 0) lvl = 8;
-        float best = 0;
-        int below = world.getBlock(x, y - 1, z);
-        if (below == 0 || (Blocks.replaceable(below) && !Blocks.liquid(below)))
-            best = lvl;                                   // free fall = fastest
-        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            int nb = world.getBlock(x + d[0], y, z + d[1]);
-            if (nb == id) {
-                int nl = world.getFlowAt(x + d[0], y, z + d[1]);
-                if (nl <= 0) nl = 8;
-                best = Math.max(best, lvl - nl);
-            } else if (nb == 0 || (Blocks.replaceable(nb) && !Blocks.liquid(nb))) {
-                best = Math.max(best, lvl * 0.5f);          // spreading into open cells
+         for (int var6 = var2; var6 < 256 && var5 < 32; var6++) {
+            int var7 = this.world.getBlock(var1, var6, var3);
+            if (var7 != var4) {
+               break;
             }
-        }
-        return best;
-    }
 
-    /** Phase 9: live FLOW VECTOR at a cell (normalized outflow direction +
-     *  speed magnitude in the w component) - player current push + item drift. */
-    public float[] flowVector(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        if (id <= 0 || !Blocks.liquid(id)) return new float[]{0, 0, 0, 0};
-        int lvl = world.getFlowAt(x, y, z);
-        if (lvl <= 0) lvl = 8;
-        // gradient toward open/lower neighbors (the mesher's own recipe)
-        float fx = 0, fz = 0;
-        int below = world.getBlock(x, y - 1, z);
-        float best = 0;
-        if (below == 0 || (Blocks.replaceable(below) && !Blocks.liquid(below))) best = lvl;
-        for (int[] d : H4) {
-            int nx = x + d[0], nz = z + d[1];
-            int nb = world.getBlock(nx, y, nz);
-            if (nb == id) {
-                int nl = world.getFlowAt(nx, y, nz);
-                if (nl <= 0) nl = 8;
-                if (lvl - nl > 0) { fx += d[0] * (lvl - nl); fz += d[1] * (lvl - nl); best = Math.max(best, lvl - nl); }
-            } else if (nb == 0 || (Blocks.replaceable(nb) && !Blocks.liquid(nb))) {
-                fx += d[0] * lvl * 0.5f; fz += d[1] * lvl * 0.5f; best = Math.max(best, lvl * 0.5f);
+            var5++;
+         }
+
+         return Math.max(1, var5);
+      } else {
+         return 0;
+      }
+   }
+
+   public void scheduleFluid(int var1, int var2, int var3, int var4) {
+      if (var2 < 0 || this.world.drawdown == null || !this.world.drawdown.caSuppressed(var1, var3)) {
+         if (var2 >= 0 && var2 < 256 && this.world.isLoaded(var1, var3)) {
+            long var5 = World.pack(var1, var2, var3);
+            if (!this.fluidScheduled.contains(var5)) {
+               this.fluidScheduled.add(var5);
+               this.fluidQ.add(new long[]{this.fluidTick + (long)var4, var5});
             }
-        }
-        float len = (float) Math.sqrt(fx * fx + fz * fz);
-        if (len > 1e-4f) { fx /= len; fz /= len; }
-        return new float[]{fx, 0, fz, best};
-    }
+         }
+      }
+   }
 
-    /** Reads the liquid level byte (lazy source repair for legacy cells). */
-    private int levelAt(int x, int y, int z) {
-        int lvl = world.getFlowAt(x, y, z);
-        if (lvl <= 0) {
-            Chunk lc = world.chunkAt(x, z);
-            if (lc != null && Blocks.liquid(world.getBlock(x, y, z))) {
-                lc.setFlow(x & 15, y, z & 15, 8);
-                lc.markDirty();
-                lvl = 8;
+   public void tick() {
+      this.fluidTick++;
+      int var1 = 1024;
+
+      while (var1-- > 0 && !this.fluidQ.isEmpty() && ((long[])this.fluidQ.peek())[0] <= this.fluidTick) {
+         long[] var2 = this.fluidQ.poll();
+         this.fluidScheduled.remove(var2[1]);
+         int var3 = World.unpackX(var2[1]);
+         int var4 = World.unpackY(var2[1]);
+         int var5 = World.unpackZ(var2[1]);
+         this.updateFluid(var3, var4, var5);
+      }
+   }
+
+   void setFluid(int var1, int var2, int var3, int var4, int var5) {
+      Chunk var6 = this.world.chunkAt(var1, var3);
+      if (var6 != null) {
+         int var7 = var1 & 15;
+         int var8 = var3 & 15;
+         int var9 = var6.getBlock(var7, var2, var8);
+         if (var9 == 0 || Blocks.replaceable(var9) || Blocks.liquid(var9) && var9 == var4) {
+            if (!Blocks.liquid(var9) || var9 == var4) {
+               var6.setBlockRaw(var7, var2, var8, var4);
+               var6.setFlow(var7, var2, var8, var5);
+               var6.markDirty();
+               this.world.voxelDirty.add(Chunk.key(var6.cx, var6.cz));
+               this.world.enqueueRelight(var1, var2, var3);
+               if (this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 + 1, var3))
+                  || this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 - 1, var3))) {
+                  this.world.electrical.enqueueSeed(var1, var2, var3);
+               }
             }
-        }
-        return lvl;
-    }
+         }
+      }
+   }
 
-    /** Writes just the level byte (mass move inside an existing liquid cell). */
-    private void setLevel(int x, int y, int z, int lvl) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null) return;
-        c.setFlow(x & 15, y, z & 15, lvl);
-        c.markDirty();
-        world.voxelDirty.add(Chunk.key(c.cx, c.cz));
-    }
-
-    /** True when the cell can accept this liquid (air / replaceable / same
-     *  liquid with room). Permeability contract: impermeable solids block,
-     *  permeable flora is washed away by the pour. */
-    private boolean canEnter(int x, int y, int z, int liquid) {
-        int b = world.getBlock(x, y, z);
-        if (b == 0 || b == -1) return b == 0;
-        if (Blocks.liquid(b)) return b == liquid;
-        return Blocks.replaceable(b) && !Blocks.liquid(b);
-    }
-
-    /** Mass-conserving pour: moves `give` units from (x,y,z) into (tx,ty,tz).
-     *  Source cells (level 8 with no liquid above) never debit - they are the
-     *  infinite generated/placed taps. Everything else transfers its mass.
-     *  Returns the mass actually moved. */
-    private int pour(int x, int y, int z, int tx, int ty, int tz, int give) {
-        if (give <= 0) return 0;
-        int id = world.getBlock(x, y, z);
-        int lvl = levelAt(x, y, z);
-        boolean source = lvl == 8 && !Blocks.liquid(world.getBlock(x, y + 1, z));
-        int moved = source ? give : Math.min(give, lvl);
-        if (moved <= 0) return 0;
-        // target: extend an existing same-liquid cell or create a new one
-        int tb = world.getBlock(tx, ty, tz);
-        int tCur = Blocks.liquid(tb) && tb == id ? levelAt(tx, ty, tz) : 0;
-        int room = 7 - tCur;                    // flowing mass caps at 7: level 8 is SOURCES ONLY
-        if (room <= 0) return 0;
-        int amt = Math.min(moved, room);
-        if (tCur == 0) setFluid(tx, ty, tz, id, Math.min(7, amt));
-        else setLevel(tx, ty, tz, tCur + amt);
-        movedMass += amt;
-        if (!source) {
-            int left = lvl - amt;
-            if (left <= 0) removeFluid(x, y, z);
-            else setLevel(x, y, z, left);
-        }
-        scheduleFluid(tx, ty, tz, 2);
-        return amt;
-    }
-
-    private void updateFluid(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        if (id == -1) return;
-
-        // ---- empty cell: fall-through receiver from the cell above ----
-        if (id == 0) {
-            int above = world.getBlock(x, y + 1, z);
-            if (Blocks.liquid(above)) {
-                int aLvl = levelAt(x, y + 1, z);
-                if (aLvl < 8) {
-                    // flowing mass above: move the WHOLE mass down (mass conserving)
-                    removeFluid(x, y + 1, z);
-                    setFluid(x, y, z, above, Math.min(7, aLvl));
-                    movedMass += Math.min(7, aLvl);
-                    scheduleFluid(x, y, z, 2);
-                } else {
-                    // source above: infinite feed (generated/placed taps)
-                    setFluid(x, y, z, above, 7);
-                    scheduleFluid(x, y, z, 2);
-                }
+   void removeFluid(int var1, int var2, int var3) {
+      Chunk var4 = this.world.chunkAt(var1, var3);
+      if (var4 != null) {
+         int var5 = var1 & 15;
+         int var6 = var3 & 15;
+         if (Blocks.liquid(var4.getBlock(var5, var2, var6))) {
+            var4.setBlockRaw(var5, var2, var6, 0);
+            var4.setFlow(var5, var2, var6, 0);
+            var4.markDirty();
+            this.world.voxelDirty.add(Chunk.key(var4.cx, var4.cz));
+            this.world.enqueueRelight(var1, var2, var3);
+            if (this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 + 1, var3))
+               || this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 - 1, var3))) {
+               this.world.electrical.enqueueSeed(var1, var2, var3);
             }
-            return;
-        }
-        if (!Blocks.liquid(id)) return;
 
-        int flowTicks = Blocks.flowTicks(id);
-        int lvl = levelAt(x, y, z);
-        boolean falling = Blocks.liquid(world.getBlock(x, y + 1, z));
-        boolean source = lvl == 8 && !falling;
+            this.scheduleFluid(var1, var2 - 1, var3, 1);
+            this.scheduleFluid(var1 + 1, var2, var3, 1);
+            this.scheduleFluid(var1 - 1, var2, var3, 1);
+            this.scheduleFluid(var1, var2, var3 + 1, 1);
+            this.scheduleFluid(var1, var2, var3 - 1, 1);
+         }
+      }
+   }
 
-        // ---- thermal interaction (kept from the Phase 3 rules) ----
-        if (id == Blocks.LAVA || id == Blocks.WATER) {
-            int other = id == Blocks.LAVA ? Blocks.WATER : Blocks.LAVA;
-            for (int[] d : DIRS6) {
-                if (world.getBlock(x + d[0], y + d[1], z + d[2]) == other) {
-                    if (id == Blocks.LAVA) {
-                        world.setBlock(x, y, z, lvl == 8 ? Blocks.OBSIDIAN : Blocks.STONE, true);
+   public float getFlowSpeed(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      if (var4 > 0 && Blocks.liquid(var4)) {
+         int var5 = this.world.getFlowAt(var1, var2, var3);
+         if (var5 <= 0) {
+            var5 = 8;
+         }
+
+         float var6 = 0.0F;
+         int var7 = this.world.getBlock(var1, var2 - 1, var3);
+         if (var7 == 0 || Blocks.replaceable(var7) && !Blocks.liquid(var7)) {
+            var6 = (float)var5;
+         }
+
+         for (int[] var11 : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int var12 = this.world.getBlock(var1 + var11[0], var2, var3 + var11[1]);
+            if (var12 == var4) {
+               int var13 = this.world.getFlowAt(var1 + var11[0], var2, var3 + var11[1]);
+               if (var13 <= 0) {
+                  var13 = 8;
+               }
+
+               var6 = Math.max(var6, (float)(var5 - var13));
+            } else if (var12 == 0 || Blocks.replaceable(var12) && !Blocks.liquid(var12)) {
+               var6 = Math.max(var6, (float)var5 * 0.5F);
+            }
+         }
+
+         return var6;
+      } else {
+         return 0.0F;
+      }
+   }
+
+   public float[] flowVector(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      if (var4 > 0 && Blocks.liquid(var4)) {
+         int var5 = this.world.getFlowAt(var1, var2, var3);
+         if (var5 <= 0) {
+            var5 = 8;
+         }
+
+         float var6 = 0.0F;
+         float var7 = 0.0F;
+         int var8 = this.world.getBlock(var1, var2 - 1, var3);
+         float var9 = 0.0F;
+         if (var8 == 0 || Blocks.replaceable(var8) && !Blocks.liquid(var8)) {
+            var9 = (float)var5;
+         }
+
+         for (int[] var13 : H4) {
+            int var14 = var1 + var13[0];
+            int var15 = var3 + var13[1];
+            int var16 = this.world.getBlock(var14, var2, var15);
+            if (var16 == var4) {
+               int var17 = this.world.getFlowAt(var14, var2, var15);
+               if (var17 <= 0) {
+                  var17 = 8;
+               }
+
+               if (var5 - var17 > 0) {
+                  var6 += (float)(var13[0] * (var5 - var17));
+                  var7 += (float)(var13[1] * (var5 - var17));
+                  var9 = Math.max(var9, (float)(var5 - var17));
+               }
+            } else if (var16 == 0 || Blocks.replaceable(var16) && !Blocks.liquid(var16)) {
+               var6 += (float)(var13[0] * var5) * 0.5F;
+               var7 += (float)(var13[1] * var5) * 0.5F;
+               var9 = Math.max(var9, (float)var5 * 0.5F);
+            }
+         }
+
+         float var18 = (float)Math.sqrt((double)(var6 * var6 + var7 * var7));
+         if (var18 > 1.0E-4F) {
+            var6 /= var18;
+            var7 /= var18;
+         }
+
+         return new float[]{var6, 0.0F, var7, var9};
+      } else {
+         return new float[]{0.0F, 0.0F, 0.0F, 0.0F};
+      }
+   }
+
+   private int levelAt(int var1, int var2, int var3) {
+      int var4 = this.world.getFlowAt(var1, var2, var3);
+      if (var4 <= 0) {
+         Chunk var5 = this.world.chunkAt(var1, var3);
+         if (var5 != null && Blocks.liquid(this.world.getBlock(var1, var2, var3))) {
+            var5.setFlow(var1 & 15, var2, var3 & 15, 8);
+            var5.markDirty();
+            var4 = 8;
+         }
+      }
+
+      return var4;
+   }
+
+   private void setLevel(int var1, int var2, int var3, int var4) {
+      Chunk var5 = this.world.chunkAt(var1, var3);
+      if (var5 != null) {
+         var5.setFlow(var1 & 15, var2, var3 & 15, var4);
+         var5.markDirty();
+         this.world.voxelDirty.add(Chunk.key(var5.cx, var5.cz));
+      }
+   }
+
+   private boolean canEnter(int var1, int var2, int var3, int var4) {
+      int var5 = this.world.getBlock(var1, var2, var3);
+      if (var5 == 0 || var5 == -1) {
+         return var5 == 0;
+      } else {
+         return Blocks.liquid(var5) ? var5 == var4 : Blocks.replaceable(var5) && !Blocks.liquid(var5);
+      }
+   }
+
+   private int pour(int var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+      if (var7 <= 0) {
+         return 0;
+      } else {
+         int var8 = this.world.getBlock(var1, var2, var3);
+         int var9 = this.levelAt(var1, var2, var3);
+         boolean var10 = var9 == 8 && !Blocks.liquid(this.world.getBlock(var1, var2 + 1, var3));
+         int var11 = var10 ? var7 : Math.min(var7, var9);
+         if (var11 <= 0) {
+            return 0;
+         } else {
+            int var12 = this.world.getBlock(var4, var5, var6);
+            int var13 = Blocks.liquid(var12) && var12 == var8 ? this.levelAt(var4, var5, var6) : 0;
+            int var14 = 7 - var13;
+            if (var14 <= 0) {
+               return 0;
+            } else {
+               int var15 = Math.min(var11, var14);
+               if (var13 == 0) {
+                  this.setFluid(var4, var5, var6, var8, Math.min(7, var15));
+               } else {
+                  this.setLevel(var4, var5, var6, var13 + var15);
+               }
+
+               this.movedMass += (long)var15;
+               if (!var10) {
+                  int var16 = var9 - var15;
+                  if (var16 <= 0) {
+                     this.removeFluid(var1, var2, var3);
+                  } else {
+                     this.setLevel(var1, var2, var3, var16);
+                  }
+               }
+
+               this.scheduleFluid(var4, var5, var6, 2);
+               return var15;
+            }
+         }
+      }
+   }
+
+   private void updateFluid(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      if (var4 != -1) {
+         if (var4 == 0) {
+            int var18 = this.world.getBlock(var1, var2 + 1, var3);
+            if (Blocks.liquid(var18)) {
+               int var19 = this.levelAt(var1, var2 + 1, var3);
+               if (var19 < 8) {
+                  this.removeFluid(var1, var2 + 1, var3);
+                  this.setFluid(var1, var2, var3, var18, Math.min(7, var19));
+                  this.movedMass = this.movedMass + (long)Math.min(7, var19);
+                  this.scheduleFluid(var1, var2, var3, 2);
+               } else {
+                  this.setFluid(var1, var2, var3, var18, 7);
+                  this.scheduleFluid(var1, var2, var3, 2);
+               }
+            }
+         } else if (Blocks.liquid(var4)) {
+            int var5 = Blocks.flowTicks(var4);
+            int var6 = this.levelAt(var1, var2, var3);
+            boolean var7 = Blocks.liquid(this.world.getBlock(var1, var2 + 1, var3));
+            boolean var8 = var6 == 8 && !var7;
+            if (var4 == 75 || var4 == 9) {
+               int var9 = var4 == 75 ? 9 : 75;
+
+               for (int[] var13 : DIRS6) {
+                  if (this.world.getBlock(var1 + var13[0], var2 + var13[1], var3 + var13[2]) == var9) {
+                     if (var4 == 75) {
+                        this.world.setBlock(var1, var2, var3, var6 == 8 ? 33 : 3, true);
                         return;
-                    } else {
-                        world.setBlock(x + d[0], y + d[1], z + d[2], lvl == 8 ? Blocks.OBSIDIAN : Blocks.COBBLESTONE, true);
-                    }
-                }
+                     }
+
+                     this.world.setBlock(var1 + var13[0], var2 + var13[1], var3 + var13[2], var6 == 8 ? 33 : 4, true);
+                  }
+               }
             }
-        }
 
-        // ---- rule 1: GRAVITY transfer first (clean vertical waterfalls) ----
-        int below = world.getBlock(x, y - 1, z);
-        if (below == 0 || (Blocks.replaceable(below) && !Blocks.liquid(below))) {
-            pour(x, y, z, x, y - 1, z, source ? 7 : lvl);
-            return;                                    // falls instead of spreading
-        }
-        if (Blocks.liquid(below) && below == id) {
-            // top up the liquid column below (bounded, conserved); a flowing
-            // cell that actually moved mass down this tick is done, one that
-            // found the column full falls through to sideways equalization
-            int mv = pour(x, y, z, x, y - 1, z, source ? 7 : lvl);
-            if (!source && mv > 0) return;
-        }
+            int var20 = this.world.getBlock(var1, var2 - 1, var3);
+            if (var20 != 0 && (!Blocks.replaceable(var20) || Blocks.liquid(var20))) {
+               if (Blocks.liquid(var20) && var20 == var4) {
+                  int var21 = this.pour(var1, var2, var3, var1, var2 - 1, var3, var8 ? 7 : var6);
+                  if (!var8 && var21 > 0) {
+                     return;
+                  }
+               }
 
-        // ---- rule 2: horizontal 4-neighbor equalization (hydrostatic) ----
-        if (lvl > 1 || (source && lvl >= 8)) {
-            int bestDir = -1, bestLvl = Integer.MAX_VALUE;
-            for (int i = 0; i < 4; i++) {
-                int[] d = H4[i];
-                int nx = x + d[0], nz = z + d[1];
-                int nb = world.getBlock(nx, y, nz);
-                int nLvl;
-                if (nb == id) nLvl = levelAt(nx, y, nz);
-                else if (canEnter(nx, y, nz, id)) nLvl = 0;
-                else continue;                          // impermeable: blocks flow + holds pressure
-                if (nLvl < bestLvl) { bestLvl = nLvl; bestDir = i; }
+               if (var6 > 1 || var8 && var6 >= 8) {
+                  int var22 = -1;
+                  int var24 = Integer.MAX_VALUE;
+
+                  for (int var26 = 0; var26 < 4; var26++) {
+                     int[] var29 = H4[var26];
+                     int var14 = var1 + var29[0];
+                     int var15 = var3 + var29[1];
+                     int var16 = this.world.getBlock(var14, var2, var15);
+                     int var17;
+                     if (var16 == var4) {
+                        var17 = this.levelAt(var14, var2, var15);
+                     } else {
+                        if (!this.canEnter(var14, var2, var15, var4)) {
+                           continue;
+                        }
+
+                        var17 = 0;
+                     }
+
+                     if (var17 < var24) {
+                        var24 = var17;
+                        var22 = var26;
+                     }
+                  }
+
+                  if (var22 >= 0 && var24 < var6 - 1) {
+                     int var28 = Math.max(1, (var6 - var24) / 2);
+                     if (var8) {
+                        var28 = Math.min(7, Math.max(var28, 2));
+                     }
+
+                     int[] var31 = H4[var22];
+                     this.pour(var1, var2, var3, var1 + var31[0], var2, var3 + var31[1], var28);
+                     this.scheduleFluid(var1 + 1, var2, var3, var5);
+                     this.scheduleFluid(var1 - 1, var2, var3, var5);
+                     this.scheduleFluid(var1, var2, var3 + 1, var5);
+                     this.scheduleFluid(var1, var2, var3 - 1, var5);
+                     return;
+                  }
+               }
+
+               if (!var8 && var6 <= 1 && !var7 && !Blocks.liquid(var20)) {
+                  boolean var23 = false;
+
+                  for (int[] var32 : H4) {
+                     int var33 = this.world.getBlock(var1 + var32[0], var2, var3 + var32[1]);
+                     if (var33 == var4) {
+                        int var34 = this.levelAt(var1 + var32[0], var2, var3 + var32[1]);
+                        if (var34 > 1) {
+                           var23 = true;
+                           break;
+                        }
+                     }
+                  }
+
+                  if (!var23) {
+                     this.removeFluid(var1, var2, var3);
+                  } else {
+                     this.scheduleFluid(var1, var2, var3, 80);
+                  }
+               } else {
+                  if (this.canMoveMass(var1, var2, var3, var4, var6)) {
+                     this.scheduleFluid(var1, var2, var3, var5 + 10);
+                  }
+               }
+            } else {
+               this.pour(var1, var2, var3, var1, var2 - 1, var3, var8 ? 7 : var6);
             }
-            if (bestDir >= 0 && bestLvl < lvl - 1) {
-                // transfer half the height delta (fast equalization, bounded)
-                int give = Math.max(1, (lvl - bestLvl) / 2);
-                if (source) give = Math.min(7, Math.max(give, 2));   // sources push a strong stream
-                int[] d = H4[bestDir];
-                pour(x, y, z, x + d[0], y, z + d[1], give);
-                // wake the rest of the local basin
-                scheduleFluid(x + 1, y, z, flowTicks); scheduleFluid(x - 1, y, z, flowTicks);
-                scheduleFluid(x, y, z + 1, flowTicks); scheduleFluid(x, y, z - 1, flowTicks);
-                return;
+         }
+      }
+   }
+
+   private boolean canMoveMass(int var1, int var2, int var3, int var4, int var5) {
+      int var6 = this.world.getBlock(var1, var2 - 1, var3);
+      if (var6 != 0 && (!Blocks.replaceable(var6) || Blocks.liquid(var6))) {
+         for (int[] var10 : H4) {
+            int var11 = this.world.getBlock(var1 + var10[0], var2, var3 + var10[1]);
+            if (var11 == 0 || Blocks.replaceable(var11) && !Blocks.liquid(var11)) {
+               return true;
             }
-        }
 
-        // ---- rule 3: thin-film evaporation below the minimum mass threshold ----
-        if (!source && lvl <= 1 && !falling && !Blocks.liquid(below)) {
-            // no higher neighbor can feed it: the film evaporates
-            boolean fed = false;
-            for (int[] d : H4) {
-                int nb = world.getBlock(x + d[0], y, z + d[1]);
-                if (nb == id) {
-                    int nl = levelAt(x + d[0], y, z + d[1]);
-                    if (nl > 1) { fed = true; break; }
-                }
+            if (var11 == var4) {
+               int var12 = this.world.getFlowAt(var1 + var10[0], var2, var3 + var10[1]);
+               if (var12 < var5 - 1) {
+                  return true;
+               }
             }
-            if (!fed) { removeFluid(x, y, z); return; }
-            scheduleFluid(x, y, z, 80);   // re-check later
-            return;
-        }
+         }
 
-        // ---- Phase 9 SLEEP GUARD: a cell that can still MOVE mass (horizontal
-        // air / lower-level neighbor, or free fall below) must NEVER stay asleep.
-        // Air ABOVE a full cell does nothing, so ocean surfaces stay dormant. ----
-        if (canMoveMass(x, y, z, id, lvl)) {
-            scheduleFluid(x, y, z, flowTicks + 10);
-        }
-    }
+         return false;
+      } else {
+         return true;
+      }
+   }
 
-    /** Phase 9: true when this cell still has a live escape route (horizontal
-     *  spill into air/permeable, a lower-level neighbor, or free fall below). */
-    private boolean canMoveMass(int x, int y, int z, int id, int lvl) {
-        int below = world.getBlock(x, y - 1, z);
-        if (below == 0 || (Blocks.replaceable(below) && !Blocks.liquid(below))) return true;   // free fall
-        for (int[] d : H4) {
-            int nb = world.getBlock(x + d[0], y, z + d[1]);
-            if (nb == 0 || (Blocks.replaceable(nb) && !Blocks.liquid(nb))) return true;        // spill edge
-            if (nb == id) {
-                int nl = world.getFlowAt(x + d[0], y, z + d[1]);
-                if (nl < lvl - 1) return true;                                                 // gradient
+   public void wakeGeneratedWater(Chunk var1, boolean var2) {
+      if (var1 != null && var1.stage != Chunk.Stage.EMPTY) {
+         this.scanGeneratedWater(var1, 0, 16, 0, 16);
+         if (var2) {
+            int[][] var3 = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+            for (int[] var7 : var3) {
+               Chunk var8 = this.world.chunk(var1.cx + var7[0], var1.cz + var7[1]);
+               if (var8 != null && var8.stage != Chunk.Stage.EMPTY) {
+                  if (var7[0] == 1) {
+                     this.scanGeneratedWater(var8, 0, 1, 0, 16);
+                  } else if (var7[0] == -1) {
+                     this.scanGeneratedWater(var8, 15, 16, 0, 16);
+                  } else if (var7[1] == 1) {
+                     this.scanGeneratedWater(var8, 0, 16, 0, 1);
+                  } else {
+                     this.scanGeneratedWater(var8, 0, 16, 15, 16);
+                  }
+               }
             }
-        }
-        return false;
-    }
+         }
+      }
+   }
 
-    private static final int[][] H4 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+   private void scanGeneratedWater(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var1.cx * 16;
+      int var7 = var1.cz * 16;
 
-    // ------------------------------------------------------------------ generated water wake-up (moved from World)
-
-    /**
-     * EDGE-AWARE generated water scheduling. World-generated oceans/lakes/rivers
-     * are STATIC by construction: only liquid cells bordering open air or a
-     * lower-level liquid cell are enqueued (hash-staggered); everything else
-     * stays dormant until a player edit wakes it through World.setBlock().
-     */
-    public void wakeGeneratedWater(Chunk c, boolean includeNeighbors) {
-        if (c == null || c.stage == Chunk.Stage.EMPTY) return;
-        scanGeneratedWater(c, 0, 16, 0, 16);
-        if (!includeNeighbors) return;
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] d : dirs) {
-            Chunk n = world.chunk(c.cx + d[0], c.cz + d[1]);
-            if (n == null || n.stage == Chunk.Stage.EMPTY) continue;
-            if (d[0] == 1) scanGeneratedWater(n, 0, 1, 0, 16);
-            else if (d[0] == -1) scanGeneratedWater(n, 15, 16, 0, 16);
-            else if (d[1] == 1) scanGeneratedWater(n, 0, 16, 0, 1);
-            else scanGeneratedWater(n, 0, 16, 15, 16);
-        }
-    }
-
-    private void scanGeneratedWater(Chunk c, int lx0, int lx1, int lz0, int lz1) {
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (int lx = lx0; lx < lx1; lx++)
-            for (int lz = lz0; lz < lz1; lz++)
-                for (int y = 0; y < Chunk.SY; y++) {
-                    int id = c.blocks[Chunk.idx(lx, y, lz)] & 0xFF;
-                    if (id == 0 || !Blocks.liquid(id)) continue;
-                    int x = bx + lx, z = bz + lz;
-                    if (borderActiveLiquid(x, y, z, id)) {
-                        scheduleFluid(x, y, z, 5 + (int) (Math.abs(World.hash2(x, z)) * 20.0));
-                    }
-                }
-    }
-
-    private boolean borderActiveLiquid(int x, int y, int z, int id) {
-        int my = world.getFlowAt(x, y, z);
-        int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (int[] d : dirs) {
-            int nb = world.getBlock(x + d[0], y + d[1], z + d[2]);
-            if (nb == 0) return true;
-            if (nb == -1) continue;
-            if (Blocks.liquid(nb) && nb == id) {
-                int fl = world.getFlowAt(x + d[0], y + d[1], z + d[2]);
-                if (fl < my) return true;
+      for (int var8 = var2; var8 < var3; var8++) {
+         for (int var9 = var4; var9 < var5; var9++) {
+            for (int var10 = 0; var10 < 256; var10++) {
+               int var11 = var1.blocks[Chunk.idx(var8, var10, var9)] & 255;
+               if (var11 != 0 && Blocks.liquid(var11)) {
+                  int var12 = var6 + var8;
+                  int var13 = var7 + var9;
+                  if (this.borderActiveLiquid(var12, var10, var13, var11)) {
+                     this.scheduleFluid(var12, var10, var13, 5 + (int)(Math.abs(World.hash2(var12, var13)) * 20.0));
+                  }
+               }
             }
-        }
-        return false;
-    }
+         }
+      }
+   }
 
-    private static final int[][] DIRS6 = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   private boolean borderActiveLiquid(int var1, int var2, int var3, int var4) {
+      int var5 = this.world.getFlowAt(var1, var2, var3);
+      int[][] var6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+      for (int[] var10 : var6) {
+         int var11 = this.world.getBlock(var1 + var10[0], var2 + var10[1], var3 + var10[2]);
+         if (var11 == 0) {
+            return true;
+         }
+
+         if (var11 != -1 && Blocks.liquid(var11) && var11 == var4) {
+            int var12 = this.world.getFlowAt(var1 + var10[0], var2 + var10[1], var3 + var10[2]);
+            if (var12 < var5) {
+               return true;
+            }
+         }
+      }
+
+      return false;
+   }
+
+   public boolean isLiquid(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      return var4 > 0 && Blocks.liquid(var4);
+   }
 }

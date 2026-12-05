@@ -2,184 +2,219 @@ package bf.audio;
 
 import bf.game.Blocks;
 import bf.world.World;
-
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * STRATA Phase 8: VOXEL SOUND PHYSICS - the acoustic simulation side of the
- * Sound Physics architecture (LWJGL OpenAL EFX + HRTF blueprint).
- *
- * Implements the full physics layer headlessly-testable WITHOUT any audio
- * dependency:
- *  - DIRECT OCCLUSION (wall muffling): a 3D DDA voxel raycast from a sound
- *    source to the listener, summing each traversed block's occlusion value,
- *    mapped to an OpenAL EFX low-pass cutoff/gain;
- *  - MULTI-BOUNCE REVERB (room size + material): 16 Fibonacci-sphere rays
- *    with up to 2 bounces, weighted by each struck block's reflectivity;
- *    rays escaping into open sky contribute zero reverb (outdoor plains stay
- *    dry). The weighted energy classifies one of 4 EAXReverb slots (tight
- *    room 0.4 s / stone hall 1.1 s / cavern 2.4 s / vast chasm 4.2 s);
- *  - DIFFRACTION centroid: when the direct ray is heavily occluded, the
- *    weighted centroid of secondary rays that DID reach the listener gives
- *    the apparent source position shift (sounds localize to the doorway);
- *  - MATERIAL ACOUSTIC TABLE: per material class reflectivity + occlusion
- *    (stone 0.85/1.00, metal 0.90/0.95, glass 0.80/0.65, wood 0.45/0.55,
- *    dirt 0.25/0.75, foliage 0.10/0.35, open grates 0.00/0.05).
- *
- * The AUDIO BACKEND (bf.audio.AudioBus.Backend) receives these per-event
- * parameters; the shipped default backend is SILENT because the local jar
- * set has no org.lwjgl.openal artifact - wiring OpenAL Soft (EFX sends +
- * HRTF) is a drop-in Backend implementation once lwjgl-openal + natives
- * join the dependency set (documented in PHASE8_HANDOFF.md).
- */
 public final class Acoustics {
+   private static final Mat STONE = new Mat(0.85F, 1.0F);
+   private static final Mat METAL = new Mat(0.9F, 0.95F);
+   private static final Mat GLASS = new Mat(0.8F, 0.65F);
+   private static final Mat WOOD = new Mat(0.45F, 0.55F);
+   private static final Mat DIRT = new Mat(0.25F, 0.75F);
+   private static final Mat FOLIAGE = new Mat(0.1F, 0.35F);
+   private static final Mat OPEN = new Mat(0.0F, 0.05F);
 
-    /** Material acoustic pair {reflectivity, occlusion} by class. */
-    public static final class Mat {
-        public final float reflectivity, occlusion;
-        Mat(float r, float o) { reflectivity = r; occlusion = o; }
-    }
+   public static Mat acousticAt(int var0) {
+      if (var0 <= 0) {
+         return OPEN;
+      } else {
+         String var1 = Blocks.category(var0);
 
-    private static final Mat STONE  = new Mat(0.85f, 1.00f);
-    private static final Mat METAL  = new Mat(0.90f, 0.95f);
-    private static final Mat GLASS  = new Mat(0.80f, 0.65f);
-    private static final Mat WOOD   = new Mat(0.45f, 0.55f);
-    private static final Mat DIRT   = new Mat(0.25f, 0.75f);
-    private static final Mat FOLIAGE = new Mat(0.10f, 0.35f);
-    private static final Mat OPEN   = new Mat(0.00f, 0.05f);
-
-    /** Per-block acoustic material (category-driven - the blocks.json classes). */
-    public static Mat acousticAt(int blockId) {
-        if (blockId <= 0) return OPEN;
-        String cat = Blocks.category(blockId);
-        return switch (cat) {
+         return switch (var1) {
             case "metal", "machine" -> METAL;
             case "decor" -> GLASS;
             case "natural" -> DIRT;
             case "flora" -> FOLIAGE;
-            default -> STONE;   // stone / structure / built / archive...
-        };
-    }
+            default -> STONE;
+         };
+      }
+   }
 
-    // ------------------------------------------------------------------ direct occlusion (3D DDA)
+   public static float directOcclusion(World var0, double var1, double var3, double var5, double var7, double var9, double var11) {
+      double var13 = var7 - var1;
+      double var15 = var9 - var3;
+      double var17 = var11 - var5;
+      double var19 = Math.sqrt(var13 * var13 + var15 * var15 + var17 * var17);
+      if (var19 < 1.0E-4) {
+         return 0.0F;
+      } else {
+         double var21 = var13 / var19;
+         double var23 = var15 / var19;
+         double var25 = var17 / var19;
+         double var27 = intbound(var1, var21);
+         double var29 = intbound(var3, var23);
+         double var31 = intbound(var5, var25);
+         double var33 = Math.abs(1.0 / var21);
+         double var35 = Math.abs(1.0 / var23);
+         double var37 = Math.abs(1.0 / var25);
+         int var39 = var21 > 0.0 ? 1 : -1;
+         int var40 = var23 > 0.0 ? 1 : -1;
+         int var41 = var25 > 0.0 ? 1 : -1;
+         int var42 = (int)Math.floor(var1);
+         int var43 = (int)Math.floor(var3);
+         int var44 = (int)Math.floor(var5);
+         double var45 = 0.0;
+         float var47 = 0.0F;
+         int var48 = 0;
 
-    /**
-     * Direct-ray occlusion from source to listener: a 3D voxel DDA traversal
-     * summing per-block occlusion. Low-pass mapping on the backend:
-     * cutoff ~ 22050 * exp(-sum * 1.1), gainHF ~ exp(-sum * 0.8).
-     */
-    public static float directOcclusion(World w, double sx, double sy, double sz,
-                                        double lx, double ly, double lz) {
-        double dx = lx - sx, dy = ly - sy, dz = lz - sz;
-        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1e-4) return 0f;
-        double idx = dx / len, idy = dy / len, idz = dz / len;
-        double tMaxX = intbound(sx, idx), tMaxY = intbound(sy, idy), tMaxZ = intbound(sz, idz);
-        double tDeltaX = Math.abs(1.0 / idx), tDeltaY = Math.abs(1.0 / idy), tDeltaZ = Math.abs(1.0 / idz);
-        int stepX = idx > 0 ? 1 : -1, stepY = idy > 0 ? 1 : -1, stepZ = idz > 0 ? 1 : -1;
-        int cx = (int) Math.floor(sx), cy = (int) Math.floor(sy), cz = (int) Math.floor(sz);
-        double t = 0;
-        float occ = 0;
-        int guard = 0;
-        while (t <= len && guard++ < 128) {
-            int id = w.getBlock(cx, cy, cz);
-            if (id > 0 && Blocks.solid(id) && !Blocks.liquid(id))
-                occ += acousticAt(id).occlusion;
-            if (tMaxX < tMaxY && tMaxX < tMaxZ) { t = tMaxX; tMaxX += tDeltaX; cx += stepX; }
-            else if (tMaxY < tMaxZ) { t = tMaxY; tMaxY += tDeltaY; cy += stepY; }
-            else { t = tMaxZ; tMaxZ += tDeltaZ; cz += stepZ; }
-        }
-        return occ;
-    }
-
-    private static double intbound(double s, double ds) {
-        if (ds == 0) return Double.MAX_VALUE;
-        if (ds > 0) return (Math.floor(s) + 1 - s) / ds;
-        return (s - Math.floor(s)) / -ds;
-    }
-
-    // ------------------------------------------------------------------ multi-bounce reverb probe
-
-    public static final class ReverbProbe {
-        public float energy;           // 0..1 weighted reflective energy
-        public int slot;               // 0 tight / 1 stone hall / 2 cavern / 3 vast chasm
-        public double centroidX, centroidY, centroidZ;  // diffraction centroid
-        public boolean directBlocked;
-        public float directOcclusion;
-    }
-
-    /** 16-ray Fibonacci-sphere reverb probe (2 bounces, 40-block cap). */
-    public static ReverbProbe probe(World w, double sx, double sy, double sz,
-                                    double lx, double ly, double lz) {
-        ReverbProbe out = new ReverbProbe();
-        out.directOcclusion = directOcclusion(w, sx, sy, sz, lx, ly, lz);
-        out.directBlocked = out.directOcclusion > 1.8f;
-        double cx = 0, cy = 0, cz = 0, wsum = 0;
-        for (int i = 0; i < 16; i++) {
-            // Fibonacci sphere direction
-            double y = 1.0 - 2.0 * (i + 0.5) / 16.0;
-            double r = Math.sqrt(Math.max(0, 1 - y * y));
-            double phi = i * 2.39996323;
-            double dx = Math.cos(phi) * r, dy = y, dz = Math.sin(phi) * r;
-            double energy = 1.0;
-            double px = sx, py = sy, pz = sz;
-            for (int bounce = 0; bounce < 2; bounce++) {
-                double[] hit = marchToSolid(w, px, py, pz, dx, dy, dz, 40);
-                if (hit == null) break;                       // escaped to open sky: no reverb
-                px = hit[0]; py = hit[1]; pz = hit[2];
-                int id = w.getBlock((int) Math.floor(px), (int) Math.floor(py), (int) Math.floor(pz));
-                energy *= acousticAt(id).reflectivity;
-                if (energy < 0.02) break;
-                // secondary ray reaching the listener (diffraction door)
-                if (directOcclusion(w, px, py, pz, lx, ly, lz) < 0.8) {
-                    double dist = Math.sqrt((lx - px) * (lx - px) + (ly - py) * (ly - py) + (lz - pz) * (lz - pz));
-                    double rayW = energy / (1.0 + dist * 0.06);
-                    cx += px * rayW; cy += py * rayW; cz += pz * rayW; wsum += rayW;
-                }
-                // reflect the direction (flip the dominant axis)
-                if (hit[3] == 0) dx = -dx; else if (hit[3] == 1) dy = -dy; else dz = -dz;
+         while (var45 <= var19 && var48++ < 128) {
+            int var49 = var0.getBlock(var42, var43, var44);
+            if (var49 > 0 && Blocks.solid(var49) && !Blocks.liquid(var49)) {
+               var47 += acousticAt(var49).occlusion;
             }
-            out.energy += energy * 0.5;
-        }
-        out.energy = Math.min(1f, out.energy);
-        out.slot = out.energy < 0.12 ? 0 : out.energy < 0.35 ? 1 : out.energy < 0.65 ? 2 : 3;
-        if (wsum > 1e-6) { out.centroidX = cx / wsum; out.centroidY = cy / wsum; out.centroidZ = cz / wsum; }
-        else { out.centroidX = sx; out.centroidY = sy; out.centroidZ = sz; }
-        return out;
-    }
 
-    /** Simple ray march to the first solid cell (max `dist` blocks). */
-    private static double[] marchToSolid(World w, double ox, double oy, double oz,
-                                          double dx, double dy, double dz, double dist) {
-        for (double t = 0; t < dist; t += 1.0) {
-            double px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
-            int id = w.getBlock((int) Math.floor(px), (int) Math.floor(py), (int) Math.floor(pz));
-            if (id > 0 && Blocks.solid(id) && !Blocks.liquid(id)) {
-                int axis = 0;
-                if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > Math.abs(dz)) axis = 1;
-                else if (Math.abs(dz) > Math.abs(dx)) axis = 2;
-                return new double[]{px, py, pz, axis};
+            if (var27 < var29 && var27 < var31) {
+               var45 = var27;
+               var27 += var33;
+               var42 += var39;
+            } else if (var29 < var31) {
+               var45 = var29;
+               var29 += var35;
+               var43 += var40;
+            } else {
+               var45 = var31;
+               var31 += var37;
+               var44 += var41;
             }
-        }
-        return null;
-    }
+         }
 
-    // ------------------------------------------------------------------ /sounddebug telemetry
+         return var47;
+      }
+   }
 
-    /** /sounddebug HUD overlay lines. */
-    public static List<String> debugReport(World w, double lx, double ly, double lz) {
-        List<String> out = new ArrayList<>();
-        int bx = (int) Math.floor(lx), by = (int) Math.floor(ly), bz = (int) Math.floor(lz);
-        int under = w.getBlock(bx, by, bz);
-        Mat m = acousticAt(under <= 0 ? -1 : under);
-        out.add("acoustics @ " + bx + "," + by + "," + bz);
-        out.add("  listener cell occl=" + String.format("%.2f", m.occlusion)
-                + " reflect=" + String.format("%.2f", m.reflectivity));
-        ReverbProbe rp = probe(w, lx, ly + 0.2, lz, lx, ly, lz);
-        out.add("  room slot=" + rp.slot + " energy=" + String.format("%.2f", rp.energy)
-                + " directOccl=" + String.format("%.2f", rp.directOcclusion));
-        out.add("  reverb slots: 0=tight 1=hall 2=cavern 3=chasm");
-        return out;
-    }
+   private static double intbound(double var0, double var2) {
+      if (var2 == 0.0) {
+         return Double.MAX_VALUE;
+      } else {
+         return var2 > 0.0 ? (Math.floor(var0) + 1.0 - var0) / var2 : (var0 - Math.floor(var0)) / -var2;
+      }
+   }
+
+   public static ReverbProbe probe(World var0, double var1, double var3, double var5, double var7, double var9, double var11) {
+      ReverbProbe var13 = new ReverbProbe();
+      var13.directOcclusion = directOcclusion(var0, var1, var3, var5, var7, var9, var11);
+      var13.directBlocked = var13.directOcclusion > 1.8F;
+      double var14 = 0.0;
+      double var16 = 0.0;
+      double var18 = 0.0;
+      double var20 = 0.0;
+
+      for (int var22 = 0; var22 < 16; var22++) {
+         double var23 = 1.0 - 2.0 * ((double)var22 + 0.5) / 16.0;
+         double var25 = Math.sqrt(Math.max(0.0, 1.0 - var23 * var23));
+         double var27 = (double)var22 * 2.39996323;
+         double var29 = Math.cos(var27) * var25;
+         double var31 = var23;
+         double var33 = Math.sin(var27) * var25;
+         double var35 = 1.0;
+         double var37 = var1;
+         double var39 = var3;
+         double var41 = var5;
+
+         for (int var43 = 0; var43 < 2; var43++) {
+            double[] var44 = marchToSolid(var0, var37, var39, var41, var29, var31, var33, 40.0);
+            if (var44 == null) {
+               break;
+            }
+
+            var37 = var44[0];
+            var39 = var44[1];
+            var41 = var44[2];
+            int var45 = var0.getBlock((int)Math.floor(var37), (int)Math.floor(var39), (int)Math.floor(var41));
+            var35 *= (double)acousticAt(var45).reflectivity;
+            if (var35 < 0.02) {
+               break;
+            }
+
+            if ((double)directOcclusion(var0, var37, var39, var41, var7, var9, var11) < 0.8) {
+               double var46 = Math.sqrt((var7 - var37) * (var7 - var37) + (var9 - var39) * (var9 - var39) + (var11 - var41) * (var11 - var41));
+               double var48 = var35 / (1.0 + var46 * 0.06);
+               var14 += var37 * var48;
+               var16 += var39 * var48;
+               var18 += var41 * var48;
+               var20 += var48;
+            }
+
+            if (var44[3] == 0.0) {
+               var29 = -var29;
+            } else if (var44[3] == 1.0) {
+               var31 = -var31;
+            } else {
+               var33 = -var33;
+            }
+         }
+
+         var13.energy = (float)((double)var13.energy + var35 * 0.5);
+      }
+
+      var13.energy = Math.min(1.0F, var13.energy);
+      var13.slot = (double)var13.energy < 0.12 ? 0 : ((double)var13.energy < 0.35 ? 1 : ((double)var13.energy < 0.65 ? 2 : 3));
+      if (var20 > 1.0E-6) {
+         var13.centroidX = var14 / var20;
+         var13.centroidY = var16 / var20;
+         var13.centroidZ = var18 / var20;
+      } else {
+         var13.centroidX = var1;
+         var13.centroidY = var3;
+         var13.centroidZ = var5;
+      }
+
+      return var13;
+   }
+
+   private static double[] marchToSolid(World var0, double var1, double var3, double var5, double var7, double var9, double var11, double var13) {
+      for (double var15 = 0.0; var15 < var13; var15++) {
+         double var17 = var1 + var7 * var15;
+         double var19 = var3 + var9 * var15;
+         double var21 = var5 + var11 * var15;
+         int var23 = var0.getBlock((int)Math.floor(var17), (int)Math.floor(var19), (int)Math.floor(var21));
+         if (var23 > 0 && Blocks.solid(var23) && !Blocks.liquid(var23)) {
+            byte var24 = 0;
+            if (Math.abs(var9) > Math.abs(var7) && Math.abs(var9) > Math.abs(var11)) {
+               var24 = 1;
+            } else if (Math.abs(var11) > Math.abs(var7)) {
+               var24 = 2;
+            }
+
+            return new double[]{var17, var19, var21, (double)var24};
+         }
+      }
+
+      return null;
+   }
+
+   public static List<String> debugReport(World var0, double var1, double var3, double var5) {
+      ArrayList var7 = new ArrayList();
+      int var8 = (int)Math.floor(var1);
+      int var9 = (int)Math.floor(var3);
+      int var10 = (int)Math.floor(var5);
+      int var11 = var0.getBlock(var8, var9, var10);
+      Mat var12 = acousticAt(var11 <= 0 ? -1 : var11);
+      var7.add("acoustics @ " + var8 + "," + var9 + "," + var10);
+      var7.add("  listener cell occl=" + String.format("%.2f", var12.occlusion) + " reflect=" + String.format("%.2f", var12.reflectivity));
+      ReverbProbe var13 = probe(var0, var1, var3 + 0.2, var5, var1, var3, var5);
+      var7.add("  room slot=" + var13.slot + " energy=" + String.format("%.2f", var13.energy) + " directOccl=" + String.format("%.2f", var13.directOcclusion));
+      var7.add("  reverb slots: 0=tight 1=hall 2=cavern 3=chasm");
+      return var7;
+   }
+
+   public static final class Mat {
+      public final float reflectivity;
+      public final float occlusion;
+
+      Mat(float var1, float var2) {
+         this.reflectivity = var1;
+         this.occlusion = var2;
+      }
+   }
+
+   public static final class ReverbProbe {
+      public float energy;
+      public int slot;
+      public double centroidX;
+      public double centroidY;
+      public double centroidZ;
+      public boolean directBlocked;
+      public float directOcclusion;
+   }
 }

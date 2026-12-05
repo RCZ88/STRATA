@@ -1,0 +1,7797 @@
+{
+ "format": 1,
+ "tileSize": 16,
+ "blocks": [
+  {
+   "id": 0,
+   "key": "air",
+   "name": "Air",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "none",
+   "hardness": 0,
+   "textures": {
+    "all": {
+     "paint": "flat",
+     "base": "#000000",
+     "alpha": 0
+    }
+   },
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "replaceable": true,
+   "shapeLayers": 1
+  },
+  {
+   "id": 1,
+   "key": "grass",
+   "name": "Grass Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.6,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#6aa84f",
+     "accent": "#4e7c39",
+     "spread": 16,
+     "seed": 100,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#86603f",
+     "accent": "#6b4a30",
+     "spread": 14,
+     "seed": 102,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "grass_side",
+     "base": "#86603f",
+     "accent": "#6aa84f",
+     "spread": 14,
+     "seed": 101,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.4,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 2,
+   "key": "dirt",
+   "name": "Dirt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#86603f",
+     "accent": "#6b4a30",
+     "spread": 14,
+     "seed": 102,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.4,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 3,
+   "key": "stone",
+   "name": "Stone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#7f7f7f",
+     "accent": "#6a6a6a",
+     "spread": 11,
+     "seed": 103,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.7,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 4,
+   "key": "cobblestone",
+   "name": "Rubblestone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "weathered_cobblestone",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.87,
+   "metallic": 0.02,
+   "emissive": false,
+   "mass": 2.5,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 5,
+   "key": "sand",
+   "name": "Sand",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#dbcfa3",
+     "accent": "#c4b489",
+     "spread": 10,
+     "seed": 105,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 6,
+   "key": "log",
+   "name": "Hewn Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "side": {
+     "paint": "png",
+     "texture": "weathered_timber_bark",
+     "alpha": 255
+    },
+    "top": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#8A7350"
+      },
+      {
+       "kind": "noise",
+       "dark": "#6E5A3C",
+       "light": "#A08A5E",
+       "scale": 3,
+       "amount": 0.5
+      },
+      {
+       "kind": "brick",
+       "color": "#8A7350",
+       "mortar": "#4A3A26",
+       "w": 5,
+       "h": 5,
+       "line": 1,
+       "jitter": 0.5
+      },
+      {
+       "kind": "scatter",
+       "color": "#5C4A30",
+       "size": 1,
+       "amount": 0.08
+      }
+     ],
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#8A7350"
+      },
+      {
+       "kind": "noise",
+       "dark": "#6E5A3C",
+       "light": "#A08A5E",
+       "scale": 3,
+       "amount": 0.5
+      },
+      {
+       "kind": "brick",
+       "color": "#8A7350",
+       "mortar": "#4A3A26",
+       "w": 5,
+       "h": 5,
+       "line": 1,
+       "jitter": 0.5
+      },
+      {
+       "kind": "scatter",
+       "color": "#5C4A30",
+       "size": 1,
+       "amount": 0.08
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 7,
+   "key": "leaves",
+   "name": "Oak Leaves",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "cutout": true,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "overgrown_canopy_leaves",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.88,
+   "metallic": 0.02,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "dropId": "none",
+   "shapeLayers": 1
+  },
+  {
+   "id": 8,
+   "key": "planks",
+   "name": "Sawn Timber",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "salvaged_oak_planks",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.7,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 12.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 9,
+   "key": "water",
+   "name": "Water",
+   "solid": false,
+   "opaque": false,
+   "opacity": 2,
+   "light": 0,
+   "liquid": true,
+   "translucent": true,
+   "category": "liquid",
+   "hardness": -1,
+   "flowTicks": 3,
+   "support": "none",
+   "textures": {
+    "all": {
+     "paint": "water",
+     "base": "#3460da",
+     "accent": "#5a86f0",
+     "spread": 12,
+     "alpha": 175,
+     "seed": 110
+    }
+   },
+   "replaceable": true,
+   "roughness": 0.05,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 10,
+   "key": "glass",
+   "name": "Fused Glass",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "translucent": true,
+   "category": "decor",
+   "hardness": 0.3,
+   "textures": {
+    "all": {
+     "base": "#c8dce6",
+     "accent": "#eaf4fa",
+     "spread": 0,
+     "seed": 111,
+     "alpha": 130,
+     "paint": "glass"
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.12,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "dropId": "none",
+   "shapeLayers": 1
+  },
+  {
+   "id": 11,
+   "key": "bedrock",
+   "name": "Worldstratum",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": -1,
+   "textures": {
+    "all": {
+     "paint": "chaos",
+     "base": "#3a3a3a",
+     "accent": "#6e6e6e",
+     "spread": 40,
+     "seed": 112,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 9.0,
+   "maxHorizontalSupport": -1,
+   "compressiveStrength": 999.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 12,
+   "key": "coal_ore",
+   "name": "Carbon Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "ore",
+     "base": "#7f7f7f",
+     "accent": "#242424",
+     "spread": 11,
+     "seed": 113,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.8,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 40.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 13,
+   "key": "iron_ore",
+   "name": "Ferric Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "ore",
+     "base": "#7f7f7f",
+     "accent": "#d8af93",
+     "spread": 11,
+     "seed": 114,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 42.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 14,
+   "key": "gold_ore",
+   "name": "Auric Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "ore",
+     "base": "#7f7f7f",
+     "accent": "#fcde70",
+     "spread": 11,
+     "seed": 115,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 42.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 15,
+   "key": "diamond_ore",
+   "name": "Resonance Crystal Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "gem",
+     "base": "#7f7f7f",
+     "accent": "#6eece4",
+     "spread": 11,
+     "seed": 116,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.25,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 44.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 16,
+   "key": "redstone_ore",
+   "name": "Voltaic Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 5,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "gem",
+     "base": "#7f7f7f",
+     "accent": "#de2828",
+     "spread": 11,
+     "seed": 117,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.9,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 40.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 17,
+   "key": "lapis_ore",
+   "name": "Azurite Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "ore",
+     "base": "#7f7f7f",
+     "accent": "#2643b4",
+     "spread": 11,
+     "seed": 118,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.9,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 40.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 18,
+   "key": "copper_ore",
+   "name": "Cupric Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "ore",
+     "base": "#7f7f7f",
+     "accent": "#c87d4e",
+     "spread": 11,
+     "seed": 119,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 42.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 19,
+   "key": "emerald_ore",
+   "name": "Verdant Seam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "ore",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "gem",
+     "base": "#7f7f7f",
+     "accent": "#2fd45f",
+     "spread": 11,
+     "seed": 120,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.25,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 44.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 20,
+   "key": "gravel",
+   "name": "Gravel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.6,
+   "textures": {
+    "all": {
+     "paint": "gravel",
+     "base": "#837f7e",
+     "accent": "#5a5450",
+     "spread": 16,
+     "seed": 121,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.6,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 21,
+   "key": "snow_grass",
+   "name": "Snowy Grass",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.6,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#f0f5fa",
+     "accent": "#dbe4ec",
+     "spread": 7,
+     "seed": 122,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#86603f",
+     "accent": "#6b4a30",
+     "spread": 14,
+     "seed": 102,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "snow_side",
+     "base": "#86603f",
+     "accent": "#f0f5fa",
+     "spread": 12,
+     "seed": 123,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.3,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 22,
+   "key": "glowstone",
+   "name": "Lumenstone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "light",
+   "hardness": 0.3,
+   "textures": {
+    "all": {
+     "paint": "glow",
+     "base": "#f9d478",
+     "accent": "#fff0b4",
+     "spread": 20,
+     "seed": 124,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emissive": true,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 23,
+   "key": "brick",
+   "name": "Bricks",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "bricks",
+     "base": "#964a3c",
+     "accent": "#bcafaa",
+     "spread": 10,
+     "seed": 125,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 38.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 24,
+   "key": "deepslate",
+   "name": "Deepslate",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "striated",
+     "base": "#4a4a52",
+     "accent": "#33333a",
+     "spread": 10,
+     "seed": 126,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 25,
+   "key": "granite",
+   "name": "Granite",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#9a6f60",
+     "accent": "#7d5749",
+     "spread": 16,
+     "seed": 127,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.8,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 26,
+   "key": "diorite",
+   "name": "Diorite",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#c8c8c4",
+     "accent": "#8e8e8a",
+     "spread": 20,
+     "seed": 128,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.8,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 27,
+   "key": "andesite",
+   "name": "Andesite",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#8a8c88",
+     "accent": "#6d6f6b",
+     "spread": 14,
+     "seed": 129,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.8,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 28,
+   "key": "sandstone",
+   "name": "Sandstone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 0.8,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#ded3a8",
+     "accent": "#c9bd91",
+     "spread": 8,
+     "seed": 130,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#ded3a8",
+     "accent": "#c9bd91",
+     "spread": 8,
+     "seed": 130,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "striated",
+     "base": "#ded3a8",
+     "accent": "#c2b489",
+     "spread": 8,
+     "seed": 131,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 30.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 29,
+   "key": "red_sand",
+   "name": "Red Sand",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#be6a34",
+     "accent": "#9c5427",
+     "spread": 12,
+     "seed": 132,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 30,
+   "key": "clay",
+   "name": "Clay",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.6,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#a4a8b4",
+     "accent": "#8b8f9c",
+     "spread": 9,
+     "seed": 133,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 31,
+   "key": "ice",
+   "name": "Ice",
+   "solid": true,
+   "opaque": false,
+   "opacity": 2,
+   "light": 0,
+   "translucent": true,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#8fbcf0",
+     "accent": "#b6d6fa",
+     "spread": 12,
+     "alpha": 205,
+     "seed": 134
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.12,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 32,
+   "key": "snow_block",
+   "name": "Snow Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#f4f8fc",
+     "accent": "#e2e9f0",
+     "spread": 6,
+     "seed": 135,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 3.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 33,
+   "key": "obsidian",
+   "name": "Voidglass",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 12.0,
+   "textures": {
+    "all": {
+     "paint": "chaos",
+     "base": "#1a1024",
+     "accent": "#3d2a52",
+     "spread": 22,
+     "seed": 136,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 4.5,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 90.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 34,
+   "key": "mossy_cobble",
+   "name": "Mossy Rubblestone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "mossy",
+     "base": "#8a8a8a",
+     "accent": "#4e7c39",
+     "spread": 18,
+     "seed": 137,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.5,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 36.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 35,
+   "key": "stone_bricks",
+   "name": "Stone Bricks",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "stonebrick",
+     "base": "#7a7a7a",
+     "accent": "#5a5a5a",
+     "spread": 10,
+     "seed": 138,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "dropId": "stone_bricks",
+   "dropCount": 1,
+   "shapeLayers": 15
+  },
+  {
+   "id": 36,
+   "key": "lantern",
+   "name": "Lantern",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "lantern",
+     "base": "#3a3a42",
+     "accent": "#ffcf6a",
+     "spread": 8,
+     "seed": 139,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emissive": true,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 37,
+   "key": "amethyst",
+   "name": "Amethyst Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 10,
+   "category": "decor",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "crystal",
+     "base": "#8a5fd0",
+     "accent": "#c9a6f5",
+     "spread": 18,
+     "seed": 140,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.2,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 20.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 38,
+   "key": "copper_block",
+   "name": "Copper Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 3.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#c87d4e",
+     "accent": "#e0a075",
+     "spread": 10,
+     "seed": 141,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 1.0,
+   "emissive": false,
+   "mass": 4.8,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 80.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 39,
+   "key": "iron_block",
+   "name": "Iron Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 5.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#d8d8d8",
+     "accent": "#f2f2f2",
+     "spread": 8,
+     "seed": 142,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 1.0,
+   "emissive": false,
+   "mass": 5.2,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 90.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 40,
+   "key": "tall_grass",
+   "name": "Tall Grass",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "grass_blades",
+     "base": "#6aa84f",
+     "accent": "#4e7c39",
+     "spread": 22,
+     "seed": 143,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 41,
+   "key": "poppy",
+   "name": "Poppy",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "flower",
+     "base": "#4e7c39",
+     "accent": "#e03a3a",
+     "spread": 14,
+     "seed": 144,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 42,
+   "key": "dandelion",
+   "name": "Dandelion",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "flower",
+     "base": "#4e7c39",
+     "accent": "#f5d442",
+     "spread": 14,
+     "seed": 145,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 43,
+   "key": "blue_orchid",
+   "name": "Blue Orchid",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "flower",
+     "base": "#4e7c39",
+     "accent": "#5ac8f5",
+     "spread": 14,
+     "seed": 146,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 44,
+   "key": "podzol",
+   "name": "Podzol",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#5c4a2a",
+     "accent": "#4a3a20",
+     "spread": 12,
+     "seed": 200,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#86603f",
+     "accent": "#6b4a30",
+     "spread": 14,
+     "seed": 102,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "grass_side",
+     "base": "#86603f",
+     "accent": "#5c4a2a",
+     "spread": 14,
+     "seed": 201,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.4,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 45,
+   "key": "spruce_log",
+   "name": "Hewn Dark Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "top": {
+     "paint": "log_top",
+     "base": "#6b5a3d",
+     "accent": "#4a3f2a",
+     "spread": 8,
+     "seed": 202,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "log_top",
+     "base": "#6b5a3d",
+     "accent": "#4a3f2a",
+     "spread": 8,
+     "seed": 202,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "log_side",
+     "base": "#4a3f2a",
+     "accent": "#3a2f1f",
+     "spread": 10,
+     "seed": 203,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 46,
+   "key": "spruce_leaves",
+   "name": "Spruce Leaves",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "cutout": true,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "pine_needle_leaves",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 47,
+   "key": "spruce_planks",
+   "name": "Sawn Dark Timber",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "planks",
+     "base": "#7a5f3f",
+     "accent": "#5a4530",
+     "spread": 9,
+     "seed": 205,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.7,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 12.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 48,
+   "key": "acacia_log",
+   "name": "Hewn Red Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "top": {
+     "paint": "log_top",
+     "base": "#9a6f4a",
+     "accent": "#6b4f35",
+     "spread": 8,
+     "seed": 206,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "log_top",
+     "base": "#9a6f4a",
+     "accent": "#6b4f35",
+     "spread": 8,
+     "seed": 206,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "log_side",
+     "base": "#6b4f35",
+     "accent": "#4a3625",
+     "spread": 10,
+     "seed": 207,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 49,
+   "key": "acacia_leaves",
+   "name": "Acacia Leaves",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "cutout": true,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "leaves",
+     "base": "#4a7a3a",
+     "accent": "#3a5f2a",
+     "spread": 26,
+     "seed": 208,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 50,
+   "key": "acacia_planks",
+   "name": "Sawn Red Timber",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "planks",
+     "base": "#b87a4f",
+     "accent": "#8a5a3a",
+     "spread": 9,
+     "seed": 209,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.7,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 12.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 51,
+   "key": "terracotta",
+   "name": "Terracotta",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.25,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#9a6f5a",
+     "accent": "#7a5545",
+     "spread": 8,
+     "seed": 210,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.3,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 28.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 52,
+   "key": "red_terracotta",
+   "name": "Red Terracotta",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.25,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#b85a4a",
+     "accent": "#8a4035",
+     "spread": 8,
+     "seed": 211,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.3,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 28.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 53,
+   "key": "orange_terracotta",
+   "name": "Orange Terracotta",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.25,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#c87a4a",
+     "accent": "#9a5f35",
+     "spread": 8,
+     "seed": 212,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.3,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 28.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 54,
+   "key": "yellow_terracotta",
+   "name": "Yellow Terracotta",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.25,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#d8b85a",
+     "accent": "#b89a40",
+     "spread": 8,
+     "seed": 213,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.3,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 28.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 55,
+   "key": "vine",
+   "name": "Vine",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.2,
+   "replaceable": true,
+   "support": "none",
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "mossy_vine_foliage",
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 56,
+   "key": "lily_pad",
+   "name": "Lily Pad",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "support": "waterSurface",
+   "textures": {
+    "all": {
+     "paint": "lily_pad",
+     "base": "#4a8a3a",
+     "accent": "#3a6f2a",
+     "spread": 12,
+     "seed": 215,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 57,
+   "key": "cactus",
+   "name": "Cactus",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.4,
+   "textures": {
+    "top": {
+     "paint": "cactus_top",
+     "base": "#4a8a3a",
+     "accent": "#3a6f2a",
+     "spread": 8,
+     "seed": 216,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "cactus_top",
+     "base": "#4a8a3a",
+     "accent": "#3a6f2a",
+     "spread": 8,
+     "seed": 216,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "cactus_side",
+     "base": "#3a7a2a",
+     "accent": "#2a5a1f",
+     "spread": 10,
+     "seed": 217,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.9,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 58,
+   "key": "sugar_cane",
+   "name": "Sugar Cane",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "sugar_cane",
+     "base": "#7aaa5a",
+     "accent": "#5a8a40",
+     "spread": 14,
+     "seed": 218,
+     "alpha": 255
+    }
+   },
+   "replaceable": true,
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 59,
+   "key": "pumpkin",
+   "name": "Pumpkin",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.0,
+   "textures": {
+    "top": {
+     "paint": "pumpkin_top",
+     "base": "#c87a2a",
+     "accent": "#9a5f1f",
+     "spread": 10,
+     "seed": 219,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "pumpkin_top",
+     "base": "#c87a2a",
+     "accent": "#9a5f1f",
+     "spread": 10,
+     "seed": 219,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "pumpkin_side",
+     "base": "#d88a3a",
+     "accent": "#b86f2a",
+     "spread": 12,
+     "seed": 220,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 60,
+   "key": "melon",
+   "name": "Melon",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.0,
+   "textures": {
+    "top": {
+     "paint": "melon_top",
+     "base": "#5a9a3a",
+     "accent": "#3a7a2a",
+     "spread": 10,
+     "seed": 221,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "melon_top",
+     "base": "#5a9a3a",
+     "accent": "#3a7a2a",
+     "spread": 10,
+     "seed": 221,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "melon_side",
+     "base": "#6aaa4a",
+     "accent": "#4a8a30",
+     "spread": 12,
+     "seed": 222,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 61,
+   "key": "hay_bale",
+   "name": "Hay Bale",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 0.5,
+   "textures": {
+    "top": {
+     "paint": "hay_top",
+     "base": "#d8b85a",
+     "accent": "#b89a40",
+     "spread": 8,
+     "seed": 223,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "hay_top",
+     "base": "#d8b85a",
+     "accent": "#b89a40",
+     "spread": 8,
+     "seed": 223,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "hay_side",
+     "base": "#c8a84a",
+     "accent": "#a88a30",
+     "spread": 10,
+     "seed": 224,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.0,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 62,
+   "key": "wool_white",
+   "name": "White Wool",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "decor",
+   "hardness": 0.8,
+   "textures": {
+    "all": {
+     "paint": "wool",
+     "base": "#e8e8e8",
+     "accent": "#d0d0d0",
+     "spread": 6,
+     "seed": 225,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.4,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 2.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 63,
+   "key": "wool_red",
+   "name": "Red Wool",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "decor",
+   "hardness": 0.8,
+   "textures": {
+    "all": {
+     "paint": "wool",
+     "base": "#b83a3a",
+     "accent": "#9a2a2a",
+     "spread": 6,
+     "seed": 226,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.4,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 2.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 64,
+   "key": "wool_blue",
+   "name": "Blue Wool",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "decor",
+   "hardness": 0.8,
+   "textures": {
+    "all": {
+     "paint": "wool",
+     "base": "#3a5ab8",
+     "accent": "#2a4090",
+     "spread": 6,
+     "seed": 227,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.4,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 2.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 65,
+   "key": "concrete_white",
+   "name": "White Concrete",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "concrete",
+     "base": "#e0e0e0",
+     "accent": "#c8c8c8",
+     "spread": 4,
+     "seed": 228,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.2,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 60.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 66,
+   "key": "concrete_black",
+   "name": "Black Concrete",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "concrete",
+     "base": "#1a1a1a",
+     "accent": "#0a0a0a",
+     "spread": 4,
+     "seed": 229,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.2,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 60.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 67,
+   "key": "prismarine",
+   "name": "Prismarine",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "prismarine",
+     "base": "#5a9aa8",
+     "accent": "#4a8090",
+     "spread": 14,
+     "seed": 230,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.9,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 44.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 68,
+   "key": "sea_lantern",
+   "name": "Tidal Lumen",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "light",
+   "hardness": 0.3,
+   "textures": {
+    "all": {
+     "paint": "sea_lantern",
+     "base": "#7ac8d8",
+     "accent": "#5aa8b8",
+     "spread": 12,
+     "seed": 231,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emissive": true,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 69,
+   "key": "coral_pink",
+   "name": "Pink Coral",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.0,
+   "textures": {
+    "all": {
+     "paint": "coral",
+     "base": "#d87a9a",
+     "accent": "#b85a7a",
+     "spread": 16,
+     "seed": 232,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 70,
+   "key": "coral_blue",
+   "name": "Blue Coral",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.0,
+   "textures": {
+    "all": {
+     "paint": "coral",
+     "base": "#5a8ac8",
+     "accent": "#3a6aa8",
+     "spread": 16,
+     "seed": 233,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 71,
+   "key": "kelp",
+   "name": "Kelp",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "support": "water",
+   "textures": {
+    "all": {
+     "paint": "kelp",
+     "base": "#3a6a4a",
+     "accent": "#2a4a30",
+     "spread": 14,
+     "seed": 234,
+     "alpha": 255
+    }
+   },
+   "replaceable": true,
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 72,
+   "key": "seagrass",
+   "name": "Seagrass",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "support": "water",
+   "textures": {
+    "all": {
+     "paint": "seagrass",
+     "base": "#4a8a5a",
+     "accent": "#3a6a40",
+     "spread": 16,
+     "seed": 235,
+     "alpha": 255
+    }
+   },
+   "replaceable": true,
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 73,
+   "key": "dead_bush",
+   "name": "Dead Bush",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "dead_bush",
+     "base": "#8a6a4a",
+     "accent": "#6a4a30",
+     "spread": 18,
+     "seed": 236,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 74,
+   "key": "fern",
+   "name": "Fern",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.0,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "fern",
+     "base": "#3a7a3a",
+     "accent": "#2a5a2a",
+     "spread": 20,
+     "seed": 237,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 75,
+   "key": "lava",
+   "name": "Lava",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 15,
+   "category": "liquid",
+   "hardness": -1,
+   "liquid": true,
+   "translucent": true,
+   "flowTicks": 14,
+   "emissive": true,
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#1C1716"
+      },
+      {
+       "kind": "brick",
+       "color": "#2E2522",
+       "mortar": "#12100e",
+       "w": 8,
+       "h": 8,
+       "line": 2,
+       "jitter": 0.3
+      },
+      {
+       "kind": "noise",
+       "dark": "#0000005a",
+       "light": "#3a2f2a5a",
+       "scale": 2,
+       "amount": 0.35
+      },
+      {
+       "kind": "veins",
+       "color": "#FF4D00",
+       "scale": 5,
+       "amount": 0.55,
+       "seed": 9
+      },
+      {
+       "kind": "veins",
+       "color": "#FFA600",
+       "scale": 3,
+       "amount": 0.4,
+       "seed": 10
+      },
+      {
+       "kind": "scatter",
+       "color": "#FFF08A",
+       "amount": 0.06,
+       "size": 1,
+       "seed": 11
+      },
+      {
+       "kind": "bevel",
+       "light": "#FFA60050",
+       "dark": "#0d0a08d0",
+       "width": 1
+      }
+     ]
+    }
+   },
+   "replaceable": true,
+   "support": "none",
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 76,
+   "key": "birch_log",
+   "name": "Hewn Pale Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "top": {
+     "paint": "log_top",
+     "base": "#c8b99a",
+     "accent": "#9a8a6a",
+     "spread": 8,
+     "seed": 251,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "log_top",
+     "base": "#c8b99a",
+     "accent": "#9a8a6a",
+     "spread": 8,
+     "seed": 251,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "log_side",
+     "base": "#d8d3c8",
+     "accent": "#3a3a3a",
+     "spread": 10,
+     "seed": 252,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 77,
+   "key": "birch_leaves",
+   "name": "Birch Leaves",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "cutout": true,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "leaves",
+     "base": "#7ab04f",
+     "accent": "#5a8a3a",
+     "spread": 26,
+     "seed": 253,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 78,
+   "key": "birch_planks",
+   "name": "Sawn Pale Timber",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "planks",
+     "base": "#c8b98a",
+     "accent": "#a89a6e",
+     "spread": 9,
+     "seed": 254,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.7,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 12.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 79,
+   "key": "cherry_log",
+   "name": "Cherry Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 2.0,
+   "textures": {
+    "top": {
+     "paint": "log_top",
+     "base": "#c88a9a",
+     "accent": "#a86a7a",
+     "spread": 8,
+     "seed": 255,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "log_top",
+     "base": "#c88a9a",
+     "accent": "#a86a7a",
+     "spread": 8,
+     "seed": 255,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "log_side",
+     "base": "#3a2a30",
+     "accent": "#57333c",
+     "spread": 10,
+     "seed": 256,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 80,
+   "key": "cherry_leaves",
+   "name": "Cherry Blossom",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "cutout": true,
+   "category": "natural",
+   "hardness": 0.2,
+   "textures": {
+    "all": {
+     "paint": "leaves",
+     "base": "#f0a8c0",
+     "accent": "#e08aa8",
+     "spread": 26,
+     "seed": 257,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 81,
+   "key": "moss_block",
+   "name": "Moss Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.3,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "lush_moss_turf",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.9,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 82,
+   "key": "mud",
+   "name": "Mud",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#3d2f26",
+     "accent": "#2e241d",
+     "spread": 10,
+     "seed": 259,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 3.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 83,
+   "key": "packed_mud",
+   "name": "Packed Mud",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#7a5a45",
+     "accent": "#64492f",
+     "spread": 10,
+     "seed": 260,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.0,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 16.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 84,
+   "key": "mycelium",
+   "name": "Mycelium",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.6,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#8a7a8a",
+     "accent": "#6f5f72",
+     "spread": 14,
+     "seed": 261,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#86603f",
+     "accent": "#6b4a30",
+     "spread": 14,
+     "seed": 102,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "grass_side",
+     "base": "#86603f",
+     "accent": "#8a7a8a",
+     "spread": 14,
+     "seed": 262,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.4,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 6.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 85,
+   "key": "basalt",
+   "name": "Basalt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "dressed_basalt_masonry",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.88,
+   "metallic": 0.05,
+   "emissive": false,
+   "mass": 2.9,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 86,
+   "key": "blackstone",
+   "name": "Blackstone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 2.2,
+   "textures": {
+    "all": {
+     "paint": "cobble",
+     "base": "#2e2c33",
+     "accent": "#1c1a20",
+     "spread": 18,
+     "seed": 264,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.9,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 44.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 87,
+   "key": "tuff",
+   "name": "Tuff",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#6e6e64",
+     "accent": "#565650",
+     "spread": 12,
+     "seed": 265,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 88,
+   "key": "calcite",
+   "name": "Calcite",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.2,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#deddd6",
+     "accent": "#c2c1b8",
+     "spread": 8,
+     "seed": 266,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 89,
+   "key": "dripstone_block",
+   "name": "Dripstone Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "striated",
+     "base": "#8a6a5a",
+     "accent": "#6b4f42",
+     "spread": 10,
+     "seed": 267,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.7,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 34.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 90,
+   "key": "red_sandstone",
+   "name": "Red Sandstone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 0.8,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#be6a34",
+     "accent": "#a85a2c",
+     "spread": 8,
+     "seed": 268,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#be6a34",
+     "accent": "#a85a2c",
+     "spread": 8,
+     "seed": 268,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "striated",
+     "base": "#b95f2e",
+     "accent": "#9c4f26",
+     "spread": 8,
+     "seed": 269,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 30.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 91,
+   "key": "smooth_stone",
+   "name": "Smooth Stone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#a0a0a0",
+     "accent": "#8e8e8e",
+     "spread": 4,
+     "seed": 270,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.8,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 15
+  },
+  {
+   "id": 92,
+   "key": "coal_block",
+   "name": "Block of Coal",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 4.0,
+   "textures": {
+    "all": {
+     "paint": "chaos",
+     "base": "#1c1c1c",
+     "accent": "#333333",
+     "spread": 14,
+     "seed": 271,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 3.4,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 56.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 93,
+   "key": "gold_block",
+   "name": "Auric Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 4.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#f0d04a",
+     "accent": "#f8e37a",
+     "spread": 8,
+     "seed": 272,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 1.0,
+   "emissive": false,
+   "mass": 6.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 100.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 94,
+   "key": "diamond_block",
+   "name": "Resonance Crystal Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 4.5,
+   "textures": {
+    "all": {
+     "paint": "gem",
+     "base": "#5adcd4",
+     "accent": "#8ef2ea",
+     "spread": 14,
+     "seed": 273,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.25,
+   "emissive": false,
+   "mass": 5.5,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 95.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 95,
+   "key": "emerald_block",
+   "name": "Verdant Crystal Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 4.5,
+   "textures": {
+    "all": {
+     "paint": "gem",
+     "base": "#2fc45a",
+     "accent": "#6ae89a",
+     "spread": 14,
+     "seed": 274,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.25,
+   "emissive": false,
+   "mass": 5.5,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 95.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 96,
+   "key": "lapis_block",
+   "name": "Azurite Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 3.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#2a4fb4",
+     "accent": "#1d3a8a",
+     "spread": 14,
+     "seed": 275,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 60.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 97,
+   "key": "redstone_block",
+   "name": "Voltaic Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 3.5,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#b42020",
+     "accent": "#8a1818",
+     "spread": 12,
+     "seed": 276,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 60.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 98,
+   "key": "wheat",
+   "name": "Wheat Crop",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "wheat",
+     "base": "#b8a83a",
+     "accent": "#8a7a2a",
+     "spread": 16,
+     "seed": 277,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 99,
+   "key": "cornflower",
+   "name": "Cornflower",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "flower",
+     "base": "#4a7a3a",
+     "accent": "#4a6ad8",
+     "spread": 14,
+     "seed": 278,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 100,
+   "key": "white_tulip",
+   "name": "White Tulip",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "flower",
+     "base": "#4a7a3a",
+     "accent": "#f0f0f0",
+     "spread": 14,
+     "seed": 279,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 101,
+   "key": "mushroom_red",
+   "name": "Red Mushroom",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "mushroom",
+     "base": "#e8dcd0",
+     "accent": "#c83a3a",
+     "spread": 14,
+     "seed": 280,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 102,
+   "key": "mushroom_brown",
+   "name": "Brown Mushroom",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "cutout": true,
+   "cross": true,
+   "category": "flora",
+   "hardness": 0.05,
+   "replaceable": true,
+   "support": "ground",
+   "textures": {
+    "all": {
+     "paint": "mushroom",
+     "base": "#e8dcd0",
+     "accent": "#8a6a4a",
+     "spread": 14,
+     "seed": 281,
+     "alpha": 255
+    }
+   },
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 103,
+   "key": "torch",
+   "name": "Torch",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 14,
+   "cutout": true,
+   "cross": true,
+   "category": "light",
+   "hardness": 0.05,
+   "emissive": true,
+   "support": "none",
+   "textures": {
+    "all": {
+     "paint": "torch",
+     "base": "#6b4a30",
+     "accent": "#f7b23b",
+     "spread": 8,
+     "seed": 282,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "terrainClass": "S",
+   "shapeLayers": 1
+  },
+  {
+   "id": 104,
+   "key": "packed_ice",
+   "name": "Packed Ice",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.7,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#a0c8f0",
+     "accent": "#8ab4e4",
+     "spread": 8,
+     "seed": 283,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.12,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.1,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 10.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 105,
+   "key": "blue_ice",
+   "name": "Blue Ice",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#74a8e8",
+     "accent": "#5a90d8",
+     "spread": 8,
+     "seed": 284,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.12,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.1,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 10.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 106,
+   "key": "mossy_stone_bricks",
+   "name": "Mossy Stone Bricks",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "stonebrick",
+     "base": "#7a7a7a",
+     "accent": "#4e7c39",
+     "spread": 10,
+     "seed": 285,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 40.0,
+   "dropId": "cobblestone",
+   "dropCount": 2,
+   "shapeLayers": 15
+  },
+  {
+   "id": 107,
+   "key": "cracked_stone_bricks",
+   "name": "Cracked Stone Bricks",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "stonebrick",
+     "base": "#6e6e6e",
+     "accent": "#3a3a3a",
+     "spread": 10,
+     "seed": 286,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 28.0,
+   "dropId": "cobblestone",
+   "dropCount": 2,
+   "shapeLayers": 15
+  },
+  {
+   "id": 108,
+   "key": "workbench",
+   "name": "Field Bench",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.6,
+   "textures": {
+    "top": {
+     "paint": "planks",
+     "base": "#9a7444",
+     "accent": "#5a4024",
+     "spread": 8,
+     "seed": 287,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "planks",
+     "base": "#8a663c",
+     "accent": "#5a4024",
+     "spread": 8,
+     "seed": 289,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "planks",
+     "base": "#8a663c",
+     "accent": "#b8a06a",
+     "spread": 10,
+     "seed": 288,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 10.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 109,
+   "key": "monolith_plating",
+   "name": "Monolith Plating",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 5,
+   "category": "structure",
+   "hardness": -1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "monolith_plating",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.35,
+   "metallic": 0.55,
+   "emissive": false,
+   "mass": 8.0,
+   "maxHorizontalSupport": -1,
+   "compressiveStrength": 999.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 110,
+   "key": "rubble",
+   "name": "Rubble",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 0.6,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "rubble",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 12.0,
+   "dropId": "cobblestone",
+   "dropCount": 1,
+   "shapeLayers": 15
+  },
+  {
+   "id": 111,
+   "key": "weathered_iron",
+   "name": "Weathered Iron",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 2.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.72,
+   "metallic": 0.35,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 26.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "weathered_iron_cladding",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 112,
+   "key": "cut_timber",
+   "name": "Cut Timber",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 1.2,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 8.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "cut_timber_deck",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 113,
+   "key": "poured_concrete",
+   "name": "Poured Concrete",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.92,
+   "metallic": 0.03,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 20.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "brutalist_cast_concrete",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 114,
+   "key": "pressure_glass",
+   "name": "Pressure Glass",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "glass",
+   "hardness": 0.9,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.22,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 10.0,
+   "translucent": true,
+   "textures": {
+    "all": {
+     "paint": "glass",
+     "base": "#c8e8f0",
+     "alpha": 150,
+     "accent": "#e8f8ff",
+     "spread": 12,
+     "seed": 74
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 115,
+   "key": "hazard_enamel",
+   "name": "Hazard Enamel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 1.6,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.62,
+   "metallic": 0.15,
+   "emissive": false,
+   "mass": 2.5,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 14.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "hazard_enamel_trim",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 116,
+   "key": "wet_soot",
+   "name": "Wet Soot",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.97,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.0,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "textures": {
+    "all": {
+     "paint": "chaos",
+     "base": "#1c1c20",
+     "alpha": 255,
+     "accent": "#2c2c32",
+     "spread": 22,
+     "seed": 76
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 117,
+   "key": "abyssal_chitin",
+   "name": "Abyssal Chitin",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 3.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.55,
+   "metallic": 0.05,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 18.0,
+   "textures": {
+    "all": {
+     "paint": "striated",
+     "base": "#23303a",
+     "alpha": 255,
+     "accent": "#16202a",
+     "spread": 14,
+     "seed": 77
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 118,
+   "key": "hydro_turbine",
+   "name": "Hydro Turbine",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 3.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.74,
+   "metallic": 0.55,
+   "emissive": false,
+   "mass": 6.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 30.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 78
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 79
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "alpha": 255,
+     "accent": "#7c5a18",
+     "spread": 10,
+     "seed": 80
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 119,
+   "key": "relay_pylon",
+   "name": "Relay Pylon",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.66,
+   "metallic": 0.4,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 16.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#5a6a7a",
+     "alpha": 255,
+     "accent": "#7a8c9c",
+     "spread": 24,
+     "seed": 81
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 24,
+     "seed": 82
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "alpha": 255,
+     "accent": "#7c5a18",
+     "spread": 10,
+     "seed": 83
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 120,
+   "key": "ore_crusher",
+   "name": "Ore Crusher",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 3.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.8,
+   "metallic": 0.35,
+   "emissive": false,
+   "mass": 8.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 34.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#5a4a3a",
+     "alpha": 255,
+     "accent": "#7a6450",
+     "spread": 28,
+     "seed": 84
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a3430",
+     "alpha": 255,
+     "accent": "#554a44",
+     "spread": 28,
+     "seed": 85
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ff6a1a",
+     "alpha": 255,
+     "accent": "#7c2a08",
+     "spread": 10,
+     "seed": 86
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 121,
+   "key": "thermal_smelter",
+   "name": "Thermal Smelter",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 3.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.82,
+   "metallic": 0.3,
+   "emissive": false,
+   "mass": 8.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 34.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a3a30",
+     "alpha": 255,
+     "accent": "#6a5444",
+     "spread": 28,
+     "seed": 87
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a2e28",
+     "alpha": 255,
+     "accent": "#554438",
+     "spread": 28,
+     "seed": 88
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ff6a1a",
+     "alpha": 255,
+     "accent": "#7c2a08",
+     "spread": 10,
+     "seed": 89
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 122,
+   "key": "oxidized_copper",
+   "name": "Oxidized Copper",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 2.2,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.68,
+   "metallic": 0.5,
+   "emissive": false,
+   "mass": 3.5,
+   "maxHorizontalSupport": 7,
+   "compressiveStrength": 22.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "patina_copper_sheet",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 123,
+   "key": "brushed_brass",
+   "name": "Brushed Brass",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 2.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.35,
+   "metallic": 0.8,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 26.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "transformer_coil_face",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 124,
+   "key": "soot_basalt_steel",
+   "name": "Soot Basalt Steel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 2.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.9,
+   "metallic": 0.2,
+   "emissive": false,
+   "mass": 4.2,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 30.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "soot_basalt_masonry",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 125,
+   "key": "spire_ceramic",
+   "name": "Spire Ceramic",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.4,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 16.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "spire_ceramic",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 126,
+   "key": "rubble_skirt",
+   "name": "Rubble Skirt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 0.6,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "renderType": 3,
+   "dropId": "cobblestone",
+   "dropCount": 1,
+   "textures": {
+    "all": {
+     "paint": "rubble",
+     "base": "#6f6f6f",
+     "alpha": 255,
+     "accent": "#4a4a4a",
+     "spread": 18,
+     "seed": 126
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 127,
+   "key": "sediment_fill",
+   "name": "Sediment Fill",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.97,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.8,
+   "maxHorizontalSupport": 1,
+   "compressiveStrength": 4.0,
+   "renderType": 3,
+   "dropId": "dirt",
+   "dropCount": 1,
+   "textures": {
+    "all": {
+     "paint": "chaos",
+     "base": "#5a544a",
+     "alpha": 255,
+     "accent": "#3a352e",
+     "spread": 24,
+     "seed": 127
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 128,
+   "key": "broken_edge_block",
+   "name": "Broken Masonry Edge",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.0,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 16.0,
+   "renderType": 3,
+   "dropId": "cobblestone",
+   "dropCount": 1,
+   "textures": {
+    "all": {
+     "paint": "striated",
+     "base": "#8c8982",
+     "alpha": 255,
+     "accent": "#6a675f",
+     "spread": 10,
+     "seed": 128
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 129,
+   "key": "embedded_fragment",
+   "name": "Embedded Fragment",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.94,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 12.0,
+   "renderType": 3,
+   "dropId": "cobblestone",
+   "dropCount": 1,
+   "textures": {
+    "all": {
+     "paint": "rubble",
+     "base": "#7a776e",
+     "alpha": 255,
+     "accent": "#55524b",
+     "spread": 22,
+     "seed": 129
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 130,
+   "key": "optic_cyan",
+   "name": "Optic Cyan",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "category": "metal",
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.35,
+   "metallic": 0.6,
+   "emissive": true,
+   "mass": 2.5,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 18.0,
+   "textures": {
+    "all": {
+     "paint": "glow",
+     "base": "#32e6ff",
+     "alpha": 255,
+     "accent": "#9af0ff",
+     "spread": 12,
+     "seed": 130
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 131,
+   "key": "floodlight_tower",
+   "name": "Floodlight Tower",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "machine",
+   "hardness": 2.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.62,
+   "metallic": 0.45,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 20.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 131
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 132
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "alpha": 255,
+     "accent": "#7c5a18",
+     "spread": 10,
+     "seed": 133
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 132,
+   "key": "arc_brazier",
+   "name": "Arc Brazier",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "machine",
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.7,
+   "metallic": 0.35,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 16.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 134
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 135
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ff6a1a",
+     "alpha": 255,
+     "accent": "#7c3a10",
+     "spread": 10,
+     "seed": 136
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 133,
+   "key": "conveyor_belt",
+   "name": "Conveyor Belt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.6,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.72,
+   "metallic": 0.4,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 14.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 137
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 138
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#e8a020",
+     "alpha": 255,
+     "accent": "#6c4a10",
+     "spread": 10,
+     "seed": 139
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 134,
+   "key": "capacitor_bank",
+   "name": "Capacitor Bank",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.64,
+   "metallic": 0.5,
+   "emissive": false,
+   "mass": 3.5,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 16.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 140
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 141
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "alpha": 255,
+     "accent": "#7c5a18",
+     "spread": 10,
+     "seed": 142
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 135,
+   "key": "blast_furnace",
+   "name": "Blast Furnace",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.2,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.74,
+   "metallic": 0.55,
+   "emissive": false,
+   "mass": 6.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 30.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 143
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 144
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ff6a1a",
+     "alpha": 255,
+     "accent": "#7c3a10",
+     "spread": 10,
+     "seed": 145
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 136,
+   "key": "dynamo_core",
+   "name": "Dynamo Core",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.7,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.5,
+   "metallic": 0.6,
+   "emissive": false,
+   "mass": 2.5,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 14.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 146
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 147
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#32e6ff",
+     "alpha": 255,
+     "accent": "#106c80",
+     "spread": 10,
+     "seed": 148
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 137,
+   "key": "waterwheel_gen",
+   "name": "Waterwheel Generator",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.9,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.78,
+   "metallic": 0.3,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 10,
+   "compressiveStrength": 20.0,
+   "renderType": 3,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a5a6a",
+     "alpha": 255,
+     "accent": "#66788a",
+     "spread": 26,
+     "seed": 149
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#3a4450",
+     "alpha": 255,
+     "accent": "#55606c",
+     "spread": 26,
+     "seed": 150
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "alpha": 255,
+     "accent": "#7c5a18",
+     "spread": 10,
+     "seed": 151
+    }
+   },
+   "shapeLayers": 1
+  },
+  {
+   "id": 138,
+   "key": "foundry_riveted_steel",
+   "name": "Foundry Riveted Steel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 2.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.75,
+   "metallic": 0.35,
+   "emissive": false,
+   "mass": 6.0,
+   "maxHorizontalSupport": 12,
+   "compressiveStrength": 36.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "foundry_riveted_steel",
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 139,
+   "key": "rusted_pipes",
+   "name": "Rusted Pipes",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "rusted_pipes",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.25,
+   "emissive": false,
+   "mass": 5.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 30.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 140,
+   "key": "conduit_trim",
+   "name": "Conduit Trim",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 1.2,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "conduit_trim",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.45,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 22.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 141,
+   "key": "worn_timber_beam",
+   "name": "Worn Timber Beam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.4,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "worn_timber_beam",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 16.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 142,
+   "key": "cushioned_bulkhead",
+   "name": "Cushioned Bulkhead",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.6,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "cushioned_bulkhead",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.8,
+   "metallic": 0.1,
+   "emissive": false,
+   "mass": 3.5,
+   "maxHorizontalSupport": 7,
+   "compressiveStrength": 26.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 143,
+   "key": "oxidized_copper_plate",
+   "name": "Oxidized Copper Plate",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "metal",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "oxidized_copper_plate",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.4,
+   "emissive": false,
+   "mass": 4.5,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 28.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 144,
+   "key": "untitled_7d59",
+   "name": "Deepstrata Panel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.5,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "untitled_7d59",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.8,
+   "metallic": 0.1,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 20.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 145,
+   "key": "untitled_a874",
+   "name": "Relic Conduit Tile",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "structure",
+   "hardness": 1.3,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#8a8a8a"
+      },
+      {
+       "kind": "noise",
+       "dark": "#7070706a",
+       "light": "#a0a0a06a",
+       "scale": 3,
+       "amount": 0.4
+      },
+      {
+       "kind": "bevel",
+       "light": 0.1,
+       "dark": 0.15
+      },
+      {
+       "kind": "outline",
+       "color": "#555555"
+      }
+     ]
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 18.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 146,
+   "key": "optic_glass",
+   "name": "Optic Glass",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "translucent": true,
+   "category": "decor",
+   "hardness": 0.3,
+   "textures": {
+    "all": {
+     "base": "#7fd9e8",
+     "accent": "#aef2fa",
+     "spread": 6,
+     "seed": 146,
+     "alpha": 92,
+     "paint": "glass"
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.08,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 8.0,
+   "dropId": "none",
+   "shapeLayers": 1
+  },
+  {
+   "id": 147,
+   "key": "archived_tablet",
+   "name": "Archived Tablet",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 8,
+   "category": "archive",
+   "hardness": 0.8,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#3d4756"
+      },
+      {
+       "kind": "brick",
+       "color": "#3d4756",
+       "mortar": "#232830",
+       "w": 16,
+       "h": 5,
+       "line": 1,
+       "jitter": 0.0
+      },
+      {
+       "kind": "veins",
+       "color": "#32e6ff",
+       "scale": 4,
+       "amount": 0.5,
+       "seed": 147
+      },
+      {
+       "kind": "scatter",
+       "color": "#8c8982",
+       "amount": 0.05,
+       "size": 1,
+       "seed": 21
+      },
+      {
+       "kind": "bevel",
+       "light": "#5a6572b0",
+       "dark": "#1a1a1cd0",
+       "width": 1
+      }
+     ]
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.15,
+   "emissive": true,
+   "mass": 1.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 10.0,
+   "dropId": "none",
+   "shapeLayers": 1
+  },
+  {
+   "id": 148,
+   "key": "weathered_basalt",
+   "name": "Weathered Basalt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.3,
+   "textures": {
+    "all": {
+     "paint": "weathered",
+     "base": "#4a4d52",
+     "accent": "#6b6154",
+     "spread": 12,
+     "seed": 148,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 149,
+   "key": "layered_slate",
+   "name": "Layered Slate",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.6,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "oxidized_roof_slate",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.78,
+   "metallic": 0.12,
+   "emissive": false,
+   "mass": 2.7,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 400.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 150,
+   "key": "waterwheel_generator",
+   "name": "Landmark Waterwheel Generator",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.5,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#4e7d70",
+     "accent": "#c79a4b",
+     "spread": 8,
+     "seed": 150,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.5,
+   "metallic": 0.5,
+   "emissive": false,
+   "mass": 6.0,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 30.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 151,
+   "key": "wall_sconce",
+   "name": "Wall Sconce",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 13,
+   "cutout": true,
+   "category": "light",
+   "hardness": 0.4,
+   "emissive": true,
+   "support": "none",
+   "textures": {
+    "all": {
+     "paint": "torch",
+     "base": "#4a4038",
+     "accent": "#FF9B3D",
+     "spread": 7,
+     "seed": 152,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.2,
+   "mass": 0.5,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 152,
+   "key": "ceiling_lamp",
+   "name": "Ceiling Lamp",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "category": "light",
+   "hardness": 0.5,
+   "emissive": true,
+   "support": "none",
+   "textures": {
+    "all": {
+     "paint": "glow",
+     "base": "#FFE6C2",
+     "accent": "#fff8ee",
+     "spread": 14,
+     "seed": 153,
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "flowTicks": 12,
+   "roughness": 0.5,
+   "metallic": 0.1,
+   "mass": 1.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 153,
+   "key": "highbay_sodium_panel",
+   "name": "Highbay Sodium Panel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "highbay_sodium_panel",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.76,
+   "metallic": 0.34,
+   "emissive": true,
+   "mass": 2.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 154,
+   "key": "forge_hearth_grate",
+   "name": "Forge Hearth Grate",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "forge_hearth_grate",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.7,
+   "metallic": 0.2,
+   "emissive": true,
+   "mass": 3.0,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 9.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 155,
+   "key": "arc_conduit_core",
+   "name": "Arc Conduit Core",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 15,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "arc_conduit_core",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.45,
+   "metallic": 0.7,
+   "emissive": true,
+   "mass": 3.0,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 12.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 156,
+   "key": "bulkhead_cage_lamp",
+   "name": "Bulkhead Cage Lamp",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "bulkhead_cage_lamp",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.4,
+   "emissive": true,
+   "mass": 2.0,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 7.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 157,
+   "key": "voltage_strip_panel",
+   "name": "Voltage Strip Panel",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "voltage_strip_panel",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.5,
+   "emissive": true,
+   "mass": 2.0,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 158,
+   "key": "corridor_sconce_block",
+   "name": "Corridor Sconce Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 13,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "corridor_sconce_block",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.65,
+   "metallic": 0.3,
+   "emissive": true,
+   "mass": 1.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 6.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 159,
+   "key": "smolder_slag_vent",
+   "name": "Smolder Slag Vent",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 11,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "slag_crust_vent",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.85,
+   "metallic": 0.15,
+   "emissive": true,
+   "mass": 2.5,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 8.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 160,
+   "key": "gloom_vein_stone",
+   "name": "Gloom Vein Stone",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 11,
+   "category": "stone",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "gloom_vein_stone",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.05,
+   "emissive": true,
+   "mass": 2.5,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 14.0,
+   "shapeLayers": 15
+  },
+  {
+   "id": 161,
+   "key": "hazard_guide_trim",
+   "name": "Hazard Guide Trim",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 5,
+   "category": "light",
+   "hardness": 1.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "hazard_guide_trim",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.35,
+   "emissive": true,
+   "mass": 1.5,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 6.0,
+   "shapeLayers": 1
+  },
+  {
+   "id": 162,
+   "key": "industrial_floor_grate",
+   "name": "Industrial Floor Grate",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "industrial",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "industrial_floor_grate",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.8,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 16.0,
+   "cutout": true,
+   "shapeLayers": 15
+  },
+  {
+   "id": 163,
+   "key": "barred_vent_screen",
+   "name": "Barred Vent Screen",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "industrial",
+   "hardness": 2.2,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "texture": "barred_vent_screen",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.5,
+   "metallic": 0.85,
+   "emissive": false,
+   "mass": 3.5,
+   "maxHorizontalSupport": 5,
+   "compressiveStrength": 18.0,
+   "cutout": true,
+   "shapeLayers": 15
+  },
+  {
+   "id": 164,
+   "key": "field_tether_stake",
+   "name": "Field Tether Stake",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#C79A4B"
+      },
+      {
+       "kind": "stripes",
+       "to": "#3A3F45",
+       "scale": 4,
+       "dir": "v",
+       "from": "#C79A4B"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.45,
+   "metallic": 0.75,
+   "emissive": false,
+   "mass": 4.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 4.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 165,
+   "key": "catenary_power_pylon",
+   "name": "Catenary Power Pylon",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.5,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#3A3F45"
+      },
+      {
+       "kind": "stripes",
+       "to": "#8C8982",
+       "scale": 6,
+       "dir": "v",
+       "from": "#3A3F45"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.8,
+   "emissive": false,
+   "mass": 12.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 166,
+   "key": "oscilloscope_field_console",
+   "name": "Oscilloscope Field Console",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.6,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#3A3F45"
+      },
+      {
+       "kind": "stripes",
+       "to": "#3A3F45",
+       "scale": 3,
+       "dir": "v",
+       "from": "#32E6FF"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.5,
+   "metallic": 0.6,
+   "emissive": false,
+   "mass": 5.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 5.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 167,
+   "key": "camp_sentry_turret",
+   "name": "Camp Sentry Turret",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#3A3F45"
+      },
+      {
+       "kind": "stripes",
+       "to": "#3A3F45",
+       "scale": 5,
+       "dir": "h",
+       "from": "#C79A4B"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.5,
+   "metallic": 0.8,
+   "emissive": false,
+   "mass": 8.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 5.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 168,
+   "key": "camp_transformer_box",
+   "name": "Camp Transformer Box",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.2,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#22252A"
+      },
+      {
+       "kind": "stripes",
+       "to": "#22252A",
+       "scale": 4,
+       "dir": "h",
+       "from": "#C79A4B"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.7,
+   "emissive": false,
+   "mass": 10.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 169,
+   "key": "orbital_loot_pod",
+   "name": "Orbital Loot Pod",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 2.0,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "layers": [
+      {
+       "kind": "fill",
+       "color": "#3A3F45"
+      },
+      {
+       "kind": "stripes",
+       "to": "#3A3F45",
+       "scale": 4,
+       "dir": "h",
+       "from": "#E8A020"
+      }
+     ],
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.65,
+   "emissive": false,
+   "mass": 7.0,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 5.0,
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 170,
+   "key": "mossed_concrete",
+   "name": "Mossed Concrete",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.4,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#7E8A70",
+     "alpha": 255,
+     "accent": "#5E8A52",
+     "spread": 18,
+     "seed": 31
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#8C9194",
+     "alpha": 255,
+     "accent": "#7E8A70",
+     "spread": 12,
+     "seed": 32
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#8C9194",
+     "alpha": 255,
+     "accent": "#7E8A70",
+     "spread": 12,
+     "seed": 32
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 2.4,
+   "maxHorizontalSupport": 48,
+   "compressiveStrength": 2200.0,
+   "terrainClass": "R",
+   "shapeLayers": 15
+  },
+  {
+   "id": 171,
+   "key": "tilted_slab_concrete",
+   "name": "Tilted Slab Concrete",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "built",
+   "hardness": 1.6,
+   "textures": {
+    "all": {
+     "paint": "plate",
+     "base": "#9A9C9A",
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "plate",
+     "base": "#9A9C9A",
+     "alpha": 255
+    },
+    "top": {
+     "paint": "plate",
+     "base": "#9A9C9A",
+     "alpha": 255
+    },
+    "side": {
+     "paint": "plate",
+     "base": "#9A9C9A",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.9,
+   "metallic": 0.05,
+   "emissive": 0.0,
+   "mass": 2.2,
+   "maxHorizontalSupport": 48,
+   "compressiveStrength": 2400.0,
+   "terrainClass": "R",
+   "shapeLayers": 15
+  },
+  {
+   "id": 172,
+   "key": "shelf_loam",
+   "name": "Shelf Loam",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.55,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#7A9B4C",
+     "alpha": 255,
+     "accent": "#5F7D3B",
+     "spread": 16,
+     "seed": 41
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#716040",
+     "alpha": 255,
+     "accent": "#5A4A32",
+     "spread": 12,
+     "seed": 42
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#716040",
+     "alpha": 255,
+     "accent": "#5A4A32",
+     "spread": 12,
+     "seed": 42
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 1.6,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 200.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 173,
+   "key": "river_cobble",
+   "name": "River Cobble",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.2,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#7D8078",
+     "alpha": 255,
+     "accent": "#5E615A",
+     "spread": 20,
+     "seed": 43
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#7D8078",
+     "alpha": 255,
+     "accent": "#5E615A",
+     "spread": 20,
+     "seed": 43
+    },
+    "top": {
+     "paint": "speckle",
+     "base": "#7D8078",
+     "alpha": 255,
+     "accent": "#5E615A",
+     "spread": 20,
+     "seed": 43
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#7D8078",
+     "alpha": 255,
+     "accent": "#5E615A",
+     "spread": 20,
+     "seed": 43
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 2.0,
+   "maxHorizontalSupport": 14,
+   "compressiveStrength": 900.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 174,
+   "key": "buttress_cedar_log",
+   "name": "Buttress Cedar Log",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "wood",
+   "hardness": 1.0,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#8C6B3F",
+     "alpha": 255,
+     "accent": "#75562F",
+     "spread": 10,
+     "seed": 44
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#7A5A34",
+     "alpha": 255,
+     "accent": "#64491F",
+     "spread": 18,
+     "seed": 45
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#7A5A34",
+     "alpha": 255,
+     "accent": "#64491F",
+     "spread": 18,
+     "seed": 45
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 1.5,
+   "maxHorizontalSupport": 40,
+   "compressiveStrength": 800.0,
+   "terrainClass": "R",
+   "shapeLayers": 15
+  },
+  {
+   "id": 175,
+   "key": "ash_soil",
+   "name": "Ash Soil",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.45,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#6E6A66",
+     "alpha": 255,
+     "accent": "#57534F",
+     "spread": 22,
+     "seed": 46
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#615D59",
+     "alpha": 255,
+     "accent": "#4C4845",
+     "spread": 16,
+     "seed": 47
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#615D59",
+     "alpha": 255,
+     "accent": "#4C4845",
+     "spread": 16,
+     "seed": 47
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 1.4,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 160.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 176,
+   "key": "slag_crust",
+   "name": "Slag Crust",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.8,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#5C564E",
+     "alpha": 255,
+     "accent": "#3F3B36",
+     "spread": 24,
+     "seed": 48
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#5C564E",
+     "alpha": 255,
+     "accent": "#3F3B36",
+     "spread": 24,
+     "seed": 48
+    },
+    "top": {
+     "paint": "speckle",
+     "base": "#5C564E",
+     "alpha": 255,
+     "accent": "#3F3B36",
+     "spread": 24,
+     "seed": 48
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#5C564E",
+     "alpha": 255,
+     "accent": "#3F3B36",
+     "spread": 24,
+     "seed": 48
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.7,
+   "metallic": 0.25,
+   "emissive": 0.0,
+   "mass": 2.6,
+   "maxHorizontalSupport": 16,
+   "compressiveStrength": 1500.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 177,
+   "key": "hex_bench_basalt",
+   "name": "Hex Bench Basalt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "stone",
+   "hardness": 1.9,
+   "textures": {
+    "all": {
+     "paint": "plate",
+     "base": "#494E54",
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "plate",
+     "base": "#494E54",
+     "alpha": 255
+    },
+    "top": {
+     "paint": "plate",
+     "base": "#494E54",
+     "alpha": 255
+    },
+    "side": {
+     "paint": "plate",
+     "base": "#494E54",
+     "alpha": 255
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.75,
+   "metallic": 0.05,
+   "emissive": 0.0,
+   "mass": 2.7,
+   "maxHorizontalSupport": 60,
+   "compressiveStrength": 2600.0,
+   "terrainClass": "R",
+   "shapeLayers": 15
+  },
+  {
+   "id": 178,
+   "key": "trench_silt",
+   "name": "Trench Silt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 0.35,
+   "textures": {
+    "top": {
+     "paint": "speckle",
+     "base": "#8D7F5C",
+     "alpha": 255,
+     "accent": "#77694A",
+     "spread": 26,
+     "seed": 49
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#7F7252",
+     "alpha": 255,
+     "accent": "#6A5E42",
+     "spread": 18,
+     "seed": 50
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#7F7252",
+     "alpha": 255,
+     "accent": "#6A5E42",
+     "spread": 18,
+     "seed": 50
+    }
+   },
+   "replaceable": true,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "emissive": 0.0,
+   "mass": 1.2,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 80.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 179,
+   "key": "vent_basalt",
+   "name": "Vent Basalt",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 2.1,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#3E4348",
+     "alpha": 255,
+     "accent": "#2E3236",
+     "spread": 20,
+     "seed": 51
+    },
+    "bottom": {
+     "paint": "speckle",
+     "base": "#3E4348",
+     "alpha": 255,
+     "accent": "#2E3236",
+     "spread": 20,
+     "seed": 51
+    },
+    "top": {
+     "paint": "speckle",
+     "base": "#3E4348",
+     "alpha": 255,
+     "accent": "#2E3236",
+     "spread": 20,
+     "seed": 51
+    },
+    "side": {
+     "paint": "speckle",
+     "base": "#3E4348",
+     "alpha": 255,
+     "accent": "#2E3236",
+     "spread": 20,
+     "seed": 51
+    }
+   },
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.65,
+   "metallic": 0.1,
+   "emissive": 0.0,
+   "mass": 2.8,
+   "maxHorizontalSupport": 24,
+   "compressiveStrength": 2800.0,
+   "terrainClass": "N",
+   "shapeLayers": 1
+  },
+  {
+   "id": 180,
+   "key": "cedar_canopy_plate",
+   "name": "Cedar Canopy Plate",
+   "category": "flora",
+   "terrainClass": "S",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "hardness": 0.2,
+   "replaceable": true,
+   "support": "log",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "cutout": true,
+   "cross": true,
+   "textures": {
+    "all": {
+     "paint": "leaves",
+     "base": "#2F4A2A",
+     "spread": 20,
+     "seed": 180,
+     "alpha": 255,
+     "accent": "#46633B"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 181,
+   "key": "bramble_vine",
+   "name": "Bramble Vine",
+   "category": "flora",
+   "terrainClass": "S",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "hardness": 0.3,
+   "replaceable": true,
+   "support": "wall",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "cutout": true,
+   "cross": true,
+   "textures": {
+    "all": {
+     "paint": "fern",
+     "base": "#2B3A22",
+     "spread": 18,
+     "seed": 181,
+     "alpha": 255,
+     "accent": "#6E4E37"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 182,
+   "key": "sluice_gate_steel",
+   "name": "Sluice Gate Steel",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 2.6,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.85,
+   "emissive": false,
+   "mass": 4.5,
+   "maxHorizontalSupport": 64,
+   "compressiveStrength": 3200.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#3A3F45",
+     "spread": 12,
+     "seed": 182,
+     "alpha": 255,
+     "accent": "#C79A4B"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 183,
+   "key": "frozen_titanium",
+   "name": "Frozen Titanium",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 2.9,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.25,
+   "metallic": 0.95,
+   "emissive": false,
+   "mass": 4.8,
+   "maxHorizontalSupport": 72,
+   "compressiveStrength": 4200.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#9AA3AD",
+     "spread": 10,
+     "seed": 183,
+     "alpha": 255,
+     "accent": "#C9D1D9"
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 184,
+   "key": "cooled_ingot",
+   "name": "Cooled Ingot",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 5,
+   "hardness": 1.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.8,
+   "emissive": true,
+   "mass": 3.2,
+   "maxHorizontalSupport": 12,
+   "compressiveStrength": 900.0,
+   "textures": {
+    "all": {
+     "paint": "machine_glow",
+     "base": "#3A3F45",
+     "spread": 14,
+     "seed": 184,
+     "alpha": 255,
+     "accent": "#FF6A1A"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 185,
+   "key": "coolant_pipe",
+   "name": "Coolant Pipe",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 1.2,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.55,
+   "metallic": 0.75,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 16,
+   "compressiveStrength": 1400.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#4E7D70",
+     "spread": 14,
+     "seed": 185,
+     "alpha": 255,
+     "accent": "#3A3F45"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 186,
+   "key": "cinder_glass",
+   "name": "Cinder Glass",
+   "category": "glass",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "hardness": 0.4,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 1.4,
+   "maxHorizontalSupport": 3,
+   "compressiveStrength": 9.0,
+   "translucent": true,
+   "textures": {
+    "all": {
+     "paint": "glass",
+     "base": "#5C4A3E",
+     "spread": 18,
+     "seed": 186,
+     "alpha": 140,
+     "accent": "#8A7466"
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 187,
+   "key": "riveted_hull_plate",
+   "name": "Riveted Hull Plate",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 2.4,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.85,
+   "emissive": false,
+   "mass": 4.2,
+   "maxHorizontalSupport": 56,
+   "compressiveStrength": 2800.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#3A3F45",
+     "spread": 16,
+     "seed": 187,
+     "alpha": 255,
+     "accent": "#4E7D70"
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 188,
+   "key": "abyssal_kelp",
+   "name": "Abyssal Kelp",
+   "category": "flora",
+   "terrainClass": "S",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 9,
+   "hardness": 0.0,
+   "replaceable": true,
+   "support": "water",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "cutout": true,
+   "cross": true,
+   "textures": {
+    "all": {
+     "paint": "kelp",
+     "base": "#0E3B3A",
+     "spread": 14,
+     "seed": 188,
+     "alpha": 255,
+     "accent": "#1CE8FF"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 189,
+   "key": "spire_ceramic_tile",
+   "name": "Spire Ceramic Tile",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 1.5,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.25,
+   "metallic": 0.05,
+   "emissive": false,
+   "mass": 2.1,
+   "maxHorizontalSupport": 44,
+   "compressiveStrength": 2400.0,
+   "textures": {
+    "all": {
+     "paint": "plate",
+     "base": "#EAE6DF",
+     "spread": 8,
+     "seed": 189,
+     "alpha": 255,
+     "accent": "#C79A4B"
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 190,
+   "key": "mirror_panel",
+   "name": "Mirror Panel",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 1.1,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.05,
+   "metallic": 1.0,
+   "emissive": false,
+   "mass": 2.6,
+   "maxHorizontalSupport": 8,
+   "compressiveStrength": 700.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#C9D1D9",
+     "spread": 6,
+     "seed": 190,
+     "alpha": 255,
+     "accent": "#C79A4B"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 191,
+   "key": "brass_gimbal_block",
+   "name": "Brass Gimbal Block",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 1.6,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.32,
+   "metallic": 0.92,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 24,
+   "compressiveStrength": 1600.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#C79A4B",
+     "spread": 10,
+     "seed": 191,
+     "alpha": 255,
+     "accent": "#8A6A30"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 192,
+   "key": "cloud_moss",
+   "name": "Cloud Moss",
+   "category": "flora",
+   "terrainClass": "S",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "hardness": 0.1,
+   "replaceable": true,
+   "support": "ground",
+   "flowTicks": 12,
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 0.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "cutout": true,
+   "cross": true,
+   "textures": {
+    "all": {
+     "paint": "mossy",
+     "base": "#B8C4C0",
+     "spread": 18,
+     "seed": 192,
+     "alpha": 255,
+     "accent": "#6C8EB8"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 193,
+   "key": "mag_rail_plate",
+   "name": "Mag-Rail Plate",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 2.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.6,
+   "metallic": 0.85,
+   "emissive": false,
+   "mass": 3.6,
+   "maxHorizontalSupport": 32,
+   "compressiveStrength": 2200.0,
+   "textures": {
+    "all": {
+     "paint": "hazard",
+     "base": "#3A3F45",
+     "spread": 12,
+     "seed": 193,
+     "alpha": 255,
+     "accent": "#FFB830"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 194,
+   "key": "buried_conduit",
+   "name": "Buried Conduit",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 1.9,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.7,
+   "metallic": 0.7,
+   "emissive": false,
+   "mass": 3.0,
+   "maxHorizontalSupport": 48,
+   "compressiveStrength": 2600.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#22252A",
+     "spread": 10,
+     "seed": 194,
+     "alpha": 255,
+     "accent": "#C79A4B"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 15
+  },
+  {
+   "id": 195,
+   "key": "grid_lamp",
+   "name": "Grid Lamp",
+   "category": "light",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "hardness": 0.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "emissive": true,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "textures": {
+    "all": {
+     "paint": "glow",
+     "base": "#3A3F45",
+     "spread": 16,
+     "seed": 195,
+     "alpha": 255,
+     "accent": "#FFD9A0"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 196,
+   "key": "grid_lamp_off",
+   "name": "Grid Lamp (Dark)",
+   "category": "light",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 0.8,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 6.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#3A3F45",
+     "spread": 14,
+     "seed": 196,
+     "alpha": 255,
+     "accent": "#2E2421"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 197,
+   "key": "charter_lamp",
+   "name": "Charter Lamp",
+   "category": "light",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 14,
+   "hardness": 0.9,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 12,
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "emissive": true,
+   "mass": 1.4,
+   "maxHorizontalSupport": 2,
+   "compressiveStrength": 7.0,
+   "textures": {
+    "all": {
+     "paint": "lantern",
+     "base": "#C79A4B",
+     "spread": 14,
+     "seed": 197,
+     "alpha": 255,
+     "accent": "#FFB830"
+    }
+   },
+   "renderType": 3,
+   "shapeLayers": 1
+  },
+  {
+   "id": 198,
+   "key": "cast_concrete_brut",
+   "name": "Cast Concrete (Brut)",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "hardness": 2.1,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 0,
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emissive": false,
+   "mass": 2.4,
+   "maxHorizontalSupport": 52,
+   "compressiveStrength": 2800.0,
+   "textures": {
+    "all": {
+     "paint": "concrete",
+     "base": "#6A6D6B",
+     "accent": "#5A5D5B",
+     "spread": 12,
+     "seed": 198,
+     "alpha": 255
+    },
+    "top": {
+     "paint": "concrete",
+     "base": "#6A6D6B",
+     "accent": "#5A5D5B",
+     "spread": 12,
+     "seed": 198,
+     "alpha": 255
+    },
+    "bottom": {
+     "paint": "concrete",
+     "base": "#616463",
+     "accent": "#54575A",
+     "spread": 12,
+     "seed": 199,
+     "alpha": 255
+    },
+    "side": {
+     "paint": "concrete",
+     "base": "#6A6D6B",
+     "accent": "#5A5D5B",
+     "spread": 12,
+     "seed": 198,
+     "alpha": 255
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 199,
+   "key": "mirror_panel_upright",
+   "name": "Mirror Panel (Upright)",
+   "category": "built",
+   "terrainClass": "R",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "hardness": 1.1,
+   "replaceable": false,
+   "support": "wall",
+   "flowTicks": 12,
+   "roughness": 0.05,
+   "metallic": 1.0,
+   "emissive": false,
+   "mass": 1.2,
+   "maxHorizontalSupport": 4,
+   "compressiveStrength": 350.0,
+   "renderType": 3,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#C9D1D9",
+     "spread": 6,
+     "seed": 190,
+     "alpha": 255,
+     "accent": "#C79A4B"
+    }
+   },
+   "shapeLayers": 15
+  },
+  {
+   "id": 200,
+   "key": "arc_calibration_lathe",
+   "name": "Arc Calibration Lathe",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 4.0,
+   "replaceable": false,
+   "support": "none",
+   "flowTicks": 5,
+   "roughness": 0.55,
+   "metallic": 0.8,
+   "emissive": false,
+   "mass": 26.0,
+   "maxHorizontalSupport": 24,
+   "compressiveStrength": 80.0,
+   "renderType": 3,
+   "shapeLayers": 1,
+   "machinePower": 240,
+   "textures": {
+    "top": {
+     "paint": "metal",
+     "base": "#4a4640",
+     "accent": "#6a5f4a",
+     "alpha": 255,
+     "spread": 24,
+     "seed": 900
+    },
+    "bottom": {
+     "paint": "metal",
+     "base": "#2a2a2e",
+     "accent": "#3a3a40",
+     "alpha": 255,
+     "spread": 20,
+     "seed": 901
+    },
+    "side": {
+     "paint": "machine_glow",
+     "base": "#ffb830",
+     "accent": "#7c5a08",
+     "alpha": 255,
+     "spread": 10,
+     "seed": 902
+    }
+   }
+  },
+  {
+   "id": 201,
+   "key": "moss_concrete_deck",
+   "name": "Moss Concrete Deck",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#5c6b58",
+     "alpha": 255,
+     "accent": "#3f4a38",
+     "spread": 14,
+     "seed": 201
+    }
+   },
+   "terrainClass": "N"
+  },
+  {
+   "id": 202,
+   "key": "aqueduct_vine_curtain",
+   "name": "Aqueduct Vine Curtain",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": true,
+   "shapeLayers": 8,
+   "mass": 1.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "textures": {
+    "all": {
+     "paint": "cross",
+     "base": "#3d5a34",
+     "alpha": 255,
+     "accent": "#57744a",
+     "spread": 18,
+     "seed": 202
+    }
+   },
+   "terrainClass": "S"
+  },
+  {
+   "id": 203,
+   "key": "bracket_shelf_fungus",
+   "name": "Bracket Shelf Fungus",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": true,
+   "shapeLayers": 8,
+   "mass": 1.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "textures": {
+    "all": {
+     "paint": "cross",
+     "base": "#8f7f5c",
+     "alpha": 255,
+     "accent": "#b8a986",
+     "spread": 12,
+     "seed": 203
+    }
+   },
+   "terrainClass": "S"
+  },
+  {
+   "id": 204,
+   "key": "quarry_basalt_bench",
+   "name": "Quarry Basalt Bench",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "layers",
+     "base": "#4a4a4e",
+     "alpha": 255,
+     "accent": "#3a3a40",
+     "spread": 10,
+     "seed": 204
+    }
+   },
+   "terrainClass": "N"
+  },
+  {
+   "id": 205,
+   "key": "soot_steel_plate",
+   "name": "Soot Steel Plate",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "base": "#5a5f66",
+     "alpha": 255,
+     "texture": "soot_basalt_masonry"
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 206,
+   "key": "brushed_brass_casing",
+   "name": "Brushed Brass Casing",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "base": "#b8903c",
+     "alpha": 255,
+     "texture": "brushed_brass"
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 207,
+   "key": "pressurized_coolant_pipe",
+   "name": "Pressurized Coolant Pipe",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "machine",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#7c8a94",
+     "alpha": 255,
+     "accent": "#95a3ae",
+     "spread": 22,
+     "seed": 207
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 208,
+   "key": "vitrified_slag_block",
+   "name": "Vitrified Slag Block",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 4,
+   "category": "natural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#5a4a3c",
+     "alpha": 255,
+     "accent": "#8a6a4c",
+     "spread": 20,
+     "seed": 208
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 209,
+   "key": "abyssal_seabed_rock",
+   "name": "Abyssal Seabed Rock",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "base": "#3c4450",
+     "alpha": 255,
+     "texture": "abyssal_chitin"
+    }
+   },
+   "terrainClass": "N"
+  },
+  {
+   "id": 210,
+   "key": "pressure_hull_bulkhead",
+   "name": "Pressure Hull Bulkhead",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#55606c",
+     "alpha": 255,
+     "accent": "#708090",
+     "spread": 18,
+     "seed": 210
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 211,
+   "key": "spire_ceramic_slab",
+   "name": "Spire Ceramic Slab",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "base": "#d9d2c4",
+     "alpha": 255,
+     "texture": "spire_ceramic"
+    }
+   },
+   "terrainClass": "N"
+  },
+  {
+   "id": 212,
+   "key": "spire_ceramic_trim",
+   "name": "Spire Ceramic Trim",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#cfc6b8",
+     "alpha": 255,
+     "accent": "#b0a494",
+     "spread": 10,
+     "seed": 213
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 213,
+   "key": "spire_carbon_truss",
+   "name": "Spire Carbon Truss",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "png",
+     "base": "#2e3238",
+     "alpha": 255,
+     "texture": "shadow_steel"
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 214,
+   "key": "rift_shear_rock",
+   "name": "Rift Shear Rock",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 8,
+   "category": "natural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#6a5a80",
+     "alpha": 255,
+     "accent": "#9a7ac0",
+     "spread": 24,
+     "seed": 215
+    }
+   },
+   "terrainClass": "N"
+  },
+  {
+   "id": 215,
+   "key": "buttress_cedar_root",
+   "name": "Buttress Cedar Root",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#6a5238",
+     "alpha": 255,
+     "accent": "#503c26",
+     "spread": 12,
+     "seed": 216
+    }
+   },
+   "cutout": true
+  },
+  {
+   "id": 216,
+   "key": "iron_pine_trunk",
+   "name": "Iron Pine Trunk",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#5c5248",
+     "alpha": 255,
+     "accent": "#7a6a56",
+     "spread": 16,
+     "seed": 217
+    }
+   },
+   "cutout": true
+  },
+  {
+   "id": 217,
+   "key": "iron_pine_needle",
+   "name": "Iron Pine Needle Frond",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": true,
+   "shapeLayers": 8,
+   "mass": 1.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "textures": {
+    "all": {
+     "paint": "cross",
+     "base": "#8a7060",
+     "alpha": 255,
+     "accent": "#a88a74",
+     "spread": 14,
+     "seed": 218
+    }
+   },
+   "terrainClass": "S"
+  },
+  {
+   "id": 218,
+   "key": "cable_kelp_stem",
+   "name": "Cable Kelp Stem",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#3c5a52",
+     "alpha": 255,
+     "accent": "#54806f",
+     "spread": 10,
+     "seed": 219
+    }
+   },
+   "cutout": true
+  },
+  {
+   "id": 219,
+   "key": "kelp_glow_tip",
+   "name": "Kelp Glow Tip",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 13,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": true,
+   "shapeLayers": 8,
+   "mass": 1.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "textures": {
+    "all": {
+     "paint": "cross",
+     "base": "#68e8c8",
+     "alpha": 255,
+     "accent": "#a8f0e0",
+     "spread": 12,
+     "seed": 220
+    }
+   },
+   "terrainClass": "S"
+  },
+  {
+   "id": 220,
+   "key": "tuning_fork_vane",
+   "name": "Tuning Fork Vane",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#b0a894",
+     "alpha": 255,
+     "accent": "#d0c8b4",
+     "spread": 12,
+     "seed": 221
+    }
+   },
+   "cutout": true
+  },
+  {
+   "id": 221,
+   "key": "us_floor_grate_deck",
+   "name": "Under-Shelf Grate Deck",
+   "solid": true,
+   "opaque": true,
+   "opacity": 15,
+   "light": 0,
+   "category": "architectural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "metal",
+     "base": "#48505a",
+     "alpha": 255,
+     "accent": "#5c6874",
+     "spread": 20,
+     "seed": 222
+    }
+   },
+   "terrainClass": "R"
+  },
+  {
+   "id": 222,
+   "key": "copper_busbar_outcrop",
+   "name": "Copper Busbar Outcrop",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 0,
+   "category": "natural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#b06a30",
+     "alpha": 255,
+     "accent": "#d89050",
+     "spread": 18,
+     "seed": 224
+    }
+   },
+   "cutout": true,
+   "terrainClass": "N"
+  },
+  {
+   "id": 223,
+   "key": "slag_crystal_spire",
+   "name": "Slag Crystal Spire",
+   "solid": true,
+   "opaque": false,
+   "opacity": 1,
+   "light": 3,
+   "category": "natural",
+   "hardness": 1.0,
+   "replaceable": false,
+   "shapeLayers": 15,
+   "mass": 1.0,
+   "maxHorizontalSupport": 6,
+   "compressiveStrength": 12.0,
+   "textures": {
+    "all": {
+     "paint": "speckle",
+     "base": "#8a7080",
+     "alpha": 255,
+     "accent": "#c0a8c0",
+     "spread": 16,
+     "seed": 225
+    }
+   },
+   "cutout": true,
+   "terrainClass": "N"
+  },
+  {
+   "id": 224,
+   "key": "gloom_fracture_bramble",
+   "name": "Gloom Fracture Bramble",
+   "solid": false,
+   "opaque": false,
+   "opacity": 0,
+   "light": 0,
+   "category": "flora",
+   "hardness": 1.0,
+   "replaceable": true,
+   "shapeLayers": 8,
+   "mass": 1.0,
+   "maxHorizontalSupport": 0,
+   "compressiveStrength": 0.0,
+   "textures": {
+    "all": {
+     "paint": "cross",
+     "base": "#4a3c58",
+     "alpha": 255,
+     "accent": "#6a5480",
+     "spread": 14,
+     "seed": 226
+    }
+   },
+   "terrainClass": "S"
+  }
+ ]
+}

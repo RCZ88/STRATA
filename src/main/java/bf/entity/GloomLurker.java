@@ -1,137 +1,173 @@
 package bf.entity;
 
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * STRATA Stage A (Sprint 2A): GLOOM LURKER - the dark-zone predator
- * (boxmodel "gloom_lurker", DesignBridge v5 export v3).
- *
- * Spawns/hunts preferentially in light level <= 7 (gloom_vein_stone /
- * smolder_slag_vent zones) and FLINCHES - recoil + weakness - when the live
- * illumination at its position exceeds {@link #LIGHT_FLINCH_THRESHOLD} (10):
- * voxel light (block + sky*day) drives the headless path, the renderer's
- * dynamic-light list adds the floodlight-cone coupling (same contract as
- * GloomStalker).
- *
- * Clips bound from the shipped JSON: idle / walk / slash_attack / hit / death.
- */
 public final class GloomLurker extends BoxmodelMob {
+   public static final float LIGHT_FLINCH_THRESHOLD = 10.0F;
+   public static final int DARK_LIGHT_CAP = 10;
+   public static final float WEAKNESS_MULT = 0.55F;
+   public static final float RENDER_SCALE = 0.85F;
+   public volatile float illuminated = 0.0F;
+   private int flinchCd;
+   private double retreatX;
+   private double retreatZ;
 
-    /** Illumination level that triggers the flinch/recoil (spec: threshold 10). */
-    public static final float LIGHT_FLINCH_THRESHOLD = 10f;
-    /** Weaken multiplier while recoiling under light. */
-    public static final float WEAKNESS_MULT = 0.55f;
+   public GloomLurker(double var1, double var3, double var5, Rng var7) {
+      super(Kind.GLOOM_LURKER, var1, var3, var5, var7);
+   }
 
-    public static final float RENDER_SCALE = 0.85f;
+   @Override
+   public String modelKey() {
+      return "gloom_lurker";
+   }
 
-    /** Live illumination estimate (voxel light + dynamic-light coupling). */
-    public volatile float illuminated = 0f;
-    private int flinchCd;
-    private double retreatX, retreatZ;
+   @Override
+   public float renderScale() {
+      return 0.85F;
+   }
 
-    public GloomLurker(double x, double y, double z, Rng rng) {
-        super(Kind.GLOOM_LURKER, x, y, z, rng);
-    }
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      if (this.flinchCd > 0) {
+         this.flinchCd--;
+      }
 
-    @Override
-    public String modelKey() { return "gloom_lurker"; }
+      int var9 = (int)Math.floor(this.x);
+      int var10 = (int)Math.floor(this.y + 0.8);
+      int var11 = (int)Math.floor(this.z);
+      int var12 = var1.getBlk(var9, var10, var11);
+      float var13 = (float)var1.getSky(var9, var10, var11) / 15.0F * (var8 ? 1.0F : 0.15F);
+      float var14 = Math.max((float)var12, var13 * 15.0F);
+      if (var14 > 10.0F && this.flinchCd <= 0 && this.staggerTicks <= 0) {
+         this.armFlinch(var14, this.x + 0.01, this.z + 0.01);
+      }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+      double var15 = var2 - this.x;
+      double var17 = var6 - this.z;
+      if (this.flinchCd > 0) {
+         this.yaw = (float)Math.atan2(this.retreatX, -this.retreatZ);
+         this.vx = this.vx + (this.retreatX * 0.75 - this.vx) * 0.2;
+         this.vz = this.vz + (this.retreatZ * 0.75 - this.vz) * 0.2;
+         this.staggerTicks = Math.max(this.staggerTicks, 8);
+      } else if (this.playerVulnerable) {
+         double var19 = var15 * var15 + var17 * var17;
+         if (var19 > 3.61) {
+            this.yaw = (float)Math.atan2(var15, -var17);
+            this.vx = this.vx + (Math.sin((double)this.yaw) * (double)this.moveSpeed - this.vx) * 0.25;
+            this.vz = this.vz + (-Math.cos((double)this.yaw) * (double)this.moveSpeed - this.vz) * 0.25;
+         }
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        if (flinchCd > 0) flinchCd--;
+      this.vy = Math.max(this.vy - 0.08, -3.6);
+      Physics.MoveResult var24 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var24.x;
+      this.y = var24.y;
+      this.z = var24.z;
+      if (var24.hitX) {
+         this.vx = 0.0;
+      }
 
-        // headless light path: voxel blocklight + day-scaled skylight at the body
-        int bx = (int) Math.floor(x), by = (int) Math.floor(y + 0.8), bz = (int) Math.floor(z);
-        int blk = w.getBlk(bx, by, bz);
-        float skyTerm = (w.getSky(bx, by, bz) / 15f) * (day ? 1f : 0.15f);
-        float voxelLight = Math.max(blk, skyTerm * 15f);
-        if (voxelLight > LIGHT_FLINCH_THRESHOLD && flinchCd <= 0 && staggerTicks <= 0)
-            armFlinch(voxelLight, x + 0.01, z + 0.01);
+      if (var24.hitZ) {
+         this.vz = 0.0;
+      }
 
-        double dx = plX - x, dz = plZ - z;
-        if (flinchCd > 0) {
-            // recoil away from the light source + weakened scramble
-            yaw = (float) Math.atan2(retreatX, -retreatZ);
-            vx += (retreatX * 0.75 - vx) * 0.2;
-            vz += (retreatZ * 0.75 - vz) * 0.2;
-            staggerTicks = Math.max(staggerTicks, 8);
-        } else if (playerVulnerable) {   // G2.4: creative never hunted
-            double distSq = dx * dx + dz * dz;
-            if (distSq > 1.9 * 1.9) {
-                yaw = (float) Math.atan2(dx, -dz);
-                vx += (Math.sin(yaw) * moveSpeed - vx) * 0.25;
-                vz += (-Math.cos(yaw) * moveSpeed - vz) * 0.25;
-            }
-        }
+      if (var24.hitY) {
+         this.vy = 0.0;
+      }
 
-        vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      this.onGround = var24.onGround;
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 5.0;
-        if (y < -4) dead = true;
-        double despawnR = 72;
-        if (dx * dx + dz * dz > despawnR * despawnR) dead = true;
-        alive = !dead;
-    }
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-    /**
-     * Renderer/gameplay coupling: entering a lit floodlight cone arms the
-     * flinch + retreat (the dynamic-light path - same contract as GloomStalker).
-     */
-    public void updateLightExposure(float illumination, double lightX, double lightZ) {
-        illuminated = illumination;
-        if (illumination + maxVoxelLight() > LIGHT_FLINCH_THRESHOLD
-                && flinchCd <= 0 && staggerTicks <= 0)
-            armFlinch(illumination, lightX, lightZ);
-    }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-    private float maxVoxelLight() { return illuminated; }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
 
-    private void armFlinch(float level, double lightX, double lightZ) {
-        flinchCd = 70;                     // 3.5 s recoil window
-        staggerTicks = 12;
-        retreatX = x - lightX;
-        retreatZ = z - lightZ;
-        double l2 = Math.sqrt(retreatX * retreatX + retreatZ * retreatZ);
-        if (l2 < 0.01) { retreatX = 1; retreatZ = 0; l2 = 1; }
-        retreatX /= l2;
-        retreatZ /= l2;
-    }
+      double var20 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var20 > 0.005) {
+         this.walkAnim += var20 * 5.0;
+      }
 
-    public boolean flinching() { return flinchCd > 0; }
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
 
-    /** Attack/poise potency multiplier: weakened while recoiling under light. */
-    public float potency() { return flinchCd > 0 ? WEAKNESS_MULT : 1f; }
+      double var22 = 72.0;
+      if (var15 * var15 + var17 * var17 > var22 * var22) {
+         this.dead = true;
+      }
 
-    @Override
-    protected String primaryClip() {
-        if (flinchCd > 0 || hurtFlash > 8) return "hit";
-        if (attackCd > 16) return "slash_attack";
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? "walk" : "idle";
-    }
+      this.alive = !this.dead;
+   }
 
-    @Override
-    protected float clipSpeed() {
-        if (flinchCd > 0) return 1.6f;
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 1.15f : 0.35f;
-    }
+   public void updateLightExposure(float var1, double var2, double var4) {
+      this.illuminated = var1;
+      if (var1 + this.maxVoxelLight() > 10.0F && this.flinchCd <= 0 && this.staggerTicks <= 0) {
+         this.armFlinch(var1, var2, var4);
+      }
+   }
+
+   private float maxVoxelLight() {
+      return this.illuminated;
+   }
+
+   private void armFlinch(float var1, double var2, double var4) {
+      this.flinchCd = 70;
+      this.staggerTicks = 12;
+      this.retreatX = this.x - var2;
+      this.retreatZ = this.z - var4;
+      double var6 = Math.sqrt(this.retreatX * this.retreatX + this.retreatZ * this.retreatZ);
+      if (var6 < 0.01) {
+         this.retreatX = 1.0;
+         this.retreatZ = 0.0;
+         var6 = 1.0;
+      }
+
+      this.retreatX /= var6;
+      this.retreatZ /= var6;
+   }
+
+   public boolean flinching() {
+      return this.flinchCd > 0;
+   }
+
+   public float potency() {
+      return this.flinchCd > 0 ? 0.55F : 1.0F;
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.flinchCd > 0 || this.hurtFlash > 8) {
+         return "hit";
+      } else if (this.attackCd > 16) {
+         return "slash_attack";
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? "walk" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      if (this.flinchCd > 0) {
+         return 1.6F;
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? 1.15F : 0.35F;
+      }
+   }
 }

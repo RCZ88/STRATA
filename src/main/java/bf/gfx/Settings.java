@@ -1,192 +1,249 @@
 package bf.gfx;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
+import com.google.gson.JsonPrimitive;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Map.Entry;
 
-/**
- * STRATA Phase 9: GRAPHICS QUALITY PRESETS + persistent toggles.
- *
- * Playtest fix ("frame rate tanked severely in Phase 8"): every heavy feature
- * (RTGI, POM, SSR, shadows, render scale, render distance) is now a data
- * driven toggle bundled into LOW / MEDIUM / HIGH / ULTRA presets, persisted to
- * settings.json and applied instantly through the Renderer.Rtx seam.
- *
- * The Renderer polls this object once per frame (cheap field reads); preset
- * changes write through apply() into the live Rtx so nothing else changes.
- */
 public final class Settings {
-    private static final Path FILE = Path.of("settings.json");
-    private static final Settings INSTANCE = new Settings();
+   private static final Path FILE = Path.of("settings.json");
+   private static final Settings INSTANCE = new Settings();
+   public static final String[] PRESETS = new String[]{"low", "medium", "high", "ultra"};
+   final Map<String, Boolean> flags = new HashMap<>();
+   final Map<String, Double> nums = new HashMap<>();
+   int scalePct = 100;
+   public final boolean loadedFromFile;
+   // v5.6.1: first-run default is MEDIUM (GI off) - on mid GPUs voxel GI re-uploads
+   // made water/relight frames crawl (~4 fps reports). Players can still pick HIGH/ULTRA.
+   public String presetName = "medium";
+   public boolean manualPreset;
+   public boolean dirty;
 
-    public static Settings get() { return INSTANCE; }
+   public static Settings get() {
+      return INSTANCE;
+   }
 
-    public static final String[] PRESETS = {"low", "medium", "high", "ultra"};
+   private Settings() {
+      this.loadedFromFile = Files.exists(FILE);
+      this.load();
+   }
 
-    /** feature -> enabled. The preset only seeds these; individual toggles win. */
-    final Map<String, Boolean> flags = new HashMap<>();
-    /** G5.1: typed gameplay values (fov, exposure, sens, masterGain, radius, autosave,
-     *  timeOfDay, ...) persisted beside the graphics flags. */
-    final Map<String, Double> nums = new HashMap<>();
-    /** render scale percent (50/67/77/100). */
-    int scalePct = 100;
+   public boolean bool(String var1) {
+      return this.flags.getOrDefault(var1, true);
+   }
 
-    private Settings() {
-        loadedFromFile = Files.exists(FILE);
-        load();
-    }
+   public void set(String var1, boolean var2) {
+      this.flags.put(var1, var2);
+      this.markDirty();
+      this.save();
+   }
 
-    /** True when a settings.json was found on disk at construction. */
-    public final boolean loadedFromFile;
+   public void set(String var1, String var2) {
+      if ("scale".equals(var1)) {
+         try {
+            this.scalePct = Math.max(50, Math.min(100, Integer.parseInt(var2)));
+         } catch (NumberFormatException var4) {
+         }
+      }
 
-    public boolean bool(String key) { return flags.getOrDefault(key, true); }
+      this.markDirty();
+      this.save();
+   }
 
-    public void set(String key, boolean v) {
-        flags.put(key, v);
-        markDirty();
-        save();
-    }
+   public double num(String var1, double var2) {
+      return this.nums.getOrDefault(var1, var2);
+   }
 
-    public void set(String key, String v) {
-        if ("scale".equals(key)) {
-            try { scalePct = Math.max(50, Math.min(100, Integer.parseInt(v))); } catch (NumberFormatException ignored) { }
-        }
-        markDirty();
-        save();
-    }
+   public boolean hasNum(String var1) {
+      return this.nums.containsKey(var1);
+   }
 
-    // ---- G5.1: typed gameplay persistence (all through GameSettings.setAndApply) ----
+   public void setNum(String var1, double var2) {
+      this.nums.put(var1, var2);
+      this.markDirty();
+      this.save();
+   }
 
-    public double num(String key, double def) { return nums.getOrDefault(key, def); }
-    public boolean hasNum(String key) { return nums.containsKey(key); }
-    public void setNum(String key, double v) { nums.put(key, v); markDirty(); save(); }
-    public boolean hasBool(String key) { return flags.containsKey(key); }
-    public void setBool(String key, boolean v) { flags.put(key, v); markDirty(); save(); }
+   public boolean hasBool(String var1) {
+      return this.flags.containsKey(var1);
+   }
 
-    public int scalePct() { return scalePct; }
+   public void setBool(String var1, boolean var2) {
+      this.flags.put(var1, var2);
+      this.markDirty();
+      this.save();
+   }
 
-    public int presetIdx() {
-        for (int i = 0; i < PRESETS.length; i++) if (PRESETS[i].equals(presetName)) return i;
-        return 1;   // default MEDIUM
-    }
+   public int scalePct() {
+      return this.scalePct;
+   }
 
-    // LAG FIX (Stage E): fresh installs default to MEDIUM (SSR+CSM+bloom at
-    // 67% scale, NO ray-traced GI, NO POM). "high" turned RTGI+POM+SSR on for
-    // every out-of-the-box boot - on integrated/mid GPUs that alone is a
-    // 4-8 FPS experience. Users opt back up through the settings menu.
-    public String presetName = "medium";
+   public int presetIdx() {
+      for (int var1 = 0; var1 < PRESETS.length; var1++) {
+         if (PRESETS[var1].equals(this.presetName)) {
+            return var1;
+         }
+      }
 
-    /** True when no settings.json exists yet (fresh install defaults apply). */
-    public boolean freshInstall() { return !loadedFromFile; }
+      return 1;
+   }
 
-    /** Next preset DOWN the ladder ("low" has nowhere to go: null). */
-    public String stepDownName() {
-        int i = presetIdx();
-        return i > 0 ? PRESETS[i - 1] : null;
-    }
+   public boolean freshInstall() {
+      return !this.loadedFromFile;
+   }
 
-    /** Cycles LOW -> MEDIUM -> HIGH -> ULTRA and applies. */
-    public void cyclePreset() {
-        int i = presetIdx();
-        presetName = PRESETS[(i + 1) % PRESETS.length];
-        applyPreset(presetName);
-        markDirty();
-        save();
-    }
+   public String stepDownName() {
+      int var1 = this.presetIdx();
+      return var1 > 0 ? PRESETS[var1 - 1] : null;
+   }
 
-    /** Applies a named preset to the individual flags (software GL stays degraded). */
-    public void applyPreset(String name) {
-        presetName = name;
-        markDirty();
-        switch (name) {
-            case "low" -> {
-                flags.put("rtgi", false); flags.put("pom", false); flags.put("ssr", false);
-                flags.put("shadows", false); flags.put("denoise", true); flags.put("bloom", false);
-                scalePct = 50;
-            }
-            case "medium" -> {
-                flags.put("rtgi", false); flags.put("pom", false); flags.put("ssr", true);
-                flags.put("shadows", true); flags.put("denoise", true); flags.put("bloom", true);
-                scalePct = 67;
-            }
-            case "high" -> {
-                flags.put("rtgi", true); flags.put("pom", true); flags.put("ssr", true);
-                flags.put("shadows", true); flags.put("denoise", true); flags.put("bloom", true);
-                scalePct = 77;
-            }
-            default -> {   // ultra
-                flags.put("rtgi", true); flags.put("pom", true); flags.put("ssr", true);
-                flags.put("shadows", true); flags.put("denoise", true); flags.put("bloom", true);
-                scalePct = 100;
-            }
-        }
-    }
+   public void cyclePreset() {
+      int var1 = this.presetIdx();
+      this.presetName = PRESETS[(var1 + 1) % PRESETS.length];
+      this.applyPreset(this.presetName);
+      this.markUserPreset();
+   }
 
-    /** Pushes the current flags into the live renderer settings. Returns true
-     *  when the render scale changed (caller requests a resize). */
-    public boolean apply(Renderer r) {
-        Renderer.Rtx rtx = r.rtx;
-        rtx.gi = bool("rtgi") ? (presetName.equals("ultra") ? 2 : 1) : 0;
-        // software GL caps the voxel RT pass off entirely (playability)
-        if (r.softwareGL) rtx.gi = 0;
-        rtx.ssr = bool("ssr") && !r.softwareGL;
-        rtx.shadows = bool("shadows");
-        rtx.denoise = bool("denoise");
-        rtx.bloom = bool("bloom");
-        r.pom = bool("pom");
-        boolean scaleChanged = rtx.renderScale != scalePct;
-        rtx.renderScale = r.softwareGL ? 50 : scalePct;
-        if (scaleChanged) r.requestResize();
-        return scaleChanged;
-    }
+   public void markUserPreset() {
+      this.manualPreset = true;
+      this.flags.put("manualPreset", true);
+      this.markDirty();
+      this.save();
+   }
 
-    /** True when a flag/preset changed since the last poll (Renderer picks it up). */
-    public boolean dirty;
+   public void setScalePct(int var1) {
+      this.scalePct = Math.max(50, Math.min(100, var1));
+      this.markDirty();
+      this.save();
+   }
 
-    private void markDirty() { dirty = true; }
+   public void applyPreset(String var1) {
+      this.presetName = var1;
+      this.markDirty();
+      switch (var1) {
+         case "low":
+            this.flags.put("rtgi", false);
+            this.flags.put("pom", false);
+            this.flags.put("ssr", false);
+            this.flags.put("shadows", false);
+            this.flags.put("denoise", true);
+            this.flags.put("bloom", false);
+            break;
+         case "medium":
+            this.flags.put("rtgi", false);
+            this.flags.put("pom", false);
+            this.flags.put("ssr", true);
+            this.flags.put("shadows", true);
+            this.flags.put("denoise", true);
+            this.flags.put("bloom", true);
+            break;
+         case "high":
+            this.flags.put("rtgi", true);
+            this.flags.put("pom", true);
+            this.flags.put("ssr", true);
+            this.flags.put("shadows", true);
+            this.flags.put("denoise", true);
+            this.flags.put("bloom", true);
+            break;
+         default:
+            this.flags.put("rtgi", true);
+            this.flags.put("pom", true);
+            this.flags.put("ssr", true);
+            this.flags.put("shadows", true);
+            this.flags.put("denoise", true);
+            this.flags.put("bloom", true);
+      }
+      // v5.6.1: presets NO LONGER touch renderScale - graphics quality and
+      // resolution are two separate settings (user request). scalePct stays
+      // exactly what the user set in the RENDER SCALE row.
+   }
 
-    /** Per-frame hook from Renderer.render: applies pending changes instantly. */
-    public void poll(Renderer r) {
-        if (!dirty) return;
-        dirty = false;
-        apply(r);
-    }
+   public boolean apply(Renderer var1) {
+      Renderer.Rtx var2 = var1.rtx;
+      var2.gi = this.bool("rtgi") ? (this.presetName.equals("ultra") ? 2 : 1) : 0;
+      if (var1.softwareGL) {
+         var2.gi = 0;
+      }
 
-    // ------------------------------------------------------------------ persistence
+      var2.ssr = this.bool("ssr") && !var1.softwareGL;
+      var2.shadows = this.bool("shadows");
+      var2.denoise = this.bool("denoise");
+      var2.bloom = this.bool("bloom");
+      var2.bloomHigh = this.bool("bloomHigh");
+      var1.pom = this.bool("pom");
+      boolean var3 = var2.renderScale != this.scalePct;
+      var2.renderScale = var1.softwareGL ? 50 : this.scalePct;
+      if (var3) {
+         var1.requestResize();
+      }
 
-    private void load() {
-        try {
-            if (Files.exists(FILE)) {
-                JsonObject o = new Gson().fromJson(Files.readString(FILE), JsonObject.class);
-                if (o != null) {
-                    for (var e : o.entrySet()) {
-                        if (e.getValue().isJsonPrimitive()) {
-                            var p = e.getValue().getAsJsonPrimitive();
-                            if (p.isBoolean()) flags.put(e.getKey(), p.getAsBoolean());
-                            else if (p.isNumber()) {
-                                if ("scalePct".equals(e.getKey())) scalePct = p.getAsInt();
-                                else if ("renderDistance".equals(e.getKey())) flags.put("renderDistanceRd", p.getAsInt() > 0);
-                                else nums.put(e.getKey(), p.getAsDouble());   // G5.1 gameplay values
-                            } else if (p.isString() && "preset".equals(e.getKey())) presetName = p.getAsString();
+      return var3;
+   }
+
+   private void markDirty() {
+      this.dirty = true;
+   }
+
+   public void poll(Renderer var1) {
+      if (this.dirty) {
+         this.dirty = false;
+         this.apply(var1);
+      }
+   }
+
+   private void load() {
+      try {
+         if (Files.exists(FILE)) {
+            JsonObject var1 = (JsonObject)new Gson().fromJson(Files.readString(FILE), JsonObject.class);
+            if (var1 != null) {
+               for (Entry var3 : var1.entrySet()) {
+                  if (((JsonElement)var3.getValue()).isJsonPrimitive()) {
+                     JsonPrimitive var4 = ((JsonElement)var3.getValue()).getAsJsonPrimitive();
+                     if (var4.isBoolean()) {
+                        this.flags.put((String)var3.getKey(), var4.getAsBoolean());
+                        if ("manualPreset".equals(var3.getKey())) {
+                           this.manualPreset = var4.getAsBoolean();
                         }
-                    }
-                }
+                     } else if (var4.isNumber()) {
+                        if ("scalePct".equals(var3.getKey())) {
+                           this.scalePct = var4.getAsInt();
+                        } else if ("renderDistance".equals(var3.getKey())) {
+                           this.flags.put("renderDistanceRd", var4.getAsInt() > 0);
+                        } else {
+                           this.nums.put((String)var3.getKey(), var4.getAsDouble());
+                        }
+                     } else if (var4.isString() && "preset".equals(var3.getKey())) {
+                        this.presetName = var4.getAsString();
+                     }
+                  }
+               }
             }
-        } catch (Exception ignored) { }
-    }
+         }
+      } catch (Exception var5) {
+      }
+   }
 
-    private void save() {
-        try {
-            JsonObject o = new JsonObject();
-            for (var e : flags.entrySet()) o.addProperty(e.getKey(), e.getValue());
-            for (var e : nums.entrySet()) o.addProperty(e.getKey(), e.getValue());   // G5.1
-            o.addProperty("preset", presetName);
-            o.addProperty("scalePct", scalePct);
-            Files.writeString(FILE, new Gson().toJson(o));
-        } catch (Exception ignored) { }
-    }
+   private void save() {
+      try {
+         JsonObject var1 = new JsonObject();
+
+         for (Entry var3 : this.flags.entrySet()) {
+            var1.addProperty((String)var3.getKey(), (Boolean)var3.getValue());
+         }
+
+         for (Entry var6 : this.nums.entrySet()) {
+            var1.addProperty((String)var6.getKey(), (Number)var6.getValue());
+         }
+
+         var1.addProperty("preset", this.presetName);
+         var1.addProperty("scalePct", this.scalePct);
+         Files.writeString(FILE, new Gson().toJson(var1));
+      } catch (Exception var4) {
+      }
+   }
 }

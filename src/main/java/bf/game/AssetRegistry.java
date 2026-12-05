@@ -3,7 +3,6 @@ package bf.game;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -11,170 +10,199 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * STRATA Stage B: the CANONICAL ASSET ID MANIFEST, loaded from
- * /worldgen/asset_registry.json - the one translation layer between
- * Region-Bible lore names (cast_concrete_brut, Moss-Stag, The Great Sluice
- * Dam) and the file/block keys that actually exist on disk
- * (poured_concrete, boxmodels/moss_stalker.json, ...).
- *
- * Worldgen, prefab loaders and spawners resolve assets ONLY through role
- * tags here - never hardcoded lore names - so the naming drift between the
- * Region Bible and the generated DesignBridge exports can never break
- * spawning again. The registry also carries the texture-stem alias map the
- * structure loader uses to resolve Studio export texture fields to engine
- * block keys, and the explicit BACKLOG list (assets that are known-planned
- * but do not exist yet - code must fall back gracefully when one is
- * requested, and the validator never requires them).
- */
 public final class AssetRegistry {
+   private final Map<String, String> textureAliases = new LinkedHashMap<>();
+   private final List<Entry> materials = new ArrayList<>();
+   private final List<Entry> mobs = new ArrayList<>();
+   private final List<Entry> structures = new ArrayList<>();
+   private final List<Entry> textures = new ArrayList<>();
+   private final List<Entry> electrical = new ArrayList<>();
+   private static AssetRegistry instance;
 
-    /** One registry entry (any section). */
-    public static final class Entry {
-        public String role = "", bible = "", status = "shipped";
-        public String block = "", boxmodel = "", file = "", entity = "";
-    }
+   public static AssetRegistry get() {
+      if (instance == null) {
+         instance = load();
+      }
 
-    private final Map<String, String> textureAliases = new LinkedHashMap<>();
-    private final List<Entry> materials = new ArrayList<>();
-    private final List<Entry> mobs = new ArrayList<>();
-    private final List<Entry> structures = new ArrayList<>();
-    private final List<Entry> textures = new ArrayList<>();
-    private final List<Entry> electrical = new ArrayList<>();
+      return instance;
+   }
 
-    private static AssetRegistry instance;
+   public static AssetRegistry load() {
+      AssetRegistry var0 = new AssetRegistry();
 
-    // ------------------------------------------------------------------ loading
+      try (InputStream var1 = AssetRegistry.class.getResourceAsStream("/worldgen/asset_registry.json")) {
+         if (var1 == null) {
+            throw new IllegalStateException("asset_registry.json missing from classpath");
+         }
 
-    /** Loads (once) and returns the shared registry. */
-    public static AssetRegistry get() {
-        if (instance == null) instance = load();
-        return instance;
-    }
+         JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
 
-    public static AssetRegistry load() {
-        AssetRegistry reg = new AssetRegistry();
-        try (InputStream in = AssetRegistry.class.getResourceAsStream("/worldgen/asset_registry.json")) {
-            if (in == null) throw new IllegalStateException("asset_registry.json missing from classpath");
-            JsonObject root = new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("texture_aliases").entrySet())
-                reg.textureAliases.put(e.getKey(), e.getValue().getAsString());
-            readEntries(root, "materials", reg.materials);
-            readEntries(root, "mobs", reg.mobs);
-            readEntries(root, "structures", reg.structures);
-            readEntries(root, "textures", reg.textures);
-            readEntries(root, "electrical", reg.electrical);
-        } catch (Exception e) {
-            System.err.println("[asset-registry] load failed: " + e);
-        }
-        return reg;
-    }
+         for (Map.Entry var4 : var2.getAsJsonObject("texture_aliases").entrySet()) {
+            var0.textureAliases.put((String)var4.getKey(), ((JsonElement)var4.getValue()).getAsString());
+         }
 
-    private static void readEntries(JsonObject root, String section, List<Entry> out) {
-        if (!root.has(section)) return;
-        for (JsonElement el : root.getAsJsonArray(section)) {
-            JsonObject o = el.getAsJsonObject();
-            Entry e = new Entry();
-            e.role = o.has("role") ? o.get("role").getAsString() : "";
-            e.bible = o.has("bible") ? o.get("bible").getAsString() : "";
-            e.status = o.has("status") ? o.get("status").getAsString() : "shipped";
-            e.block = o.has("block") ? o.get("block").getAsString() : "";
-            e.boxmodel = o.has("boxmodel") ? o.get("boxmodel").getAsString() : "";
-            e.file = o.has("file") ? o.get("file").getAsString() : "";
-            e.entity = o.has("entity") ? o.get("entity").getAsString() : "";
-            out.add(e);
-        }
-    }
+         readEntries(var2, "materials", var0.materials);
+         readEntries(var2, "mobs", var0.mobs);
+         readEntries(var2, "structures", var0.structures);
+         readEntries(var2, "textures", var0.textures);
+         readEntries(var2, "electrical", var0.electrical);
+      } catch (Exception var7) {
+         System.err.println("[asset-registry] load failed: " + var7);
+      }
 
-    // ------------------------------------------------------------------ queries
+      return var0;
+   }
 
-    /** Texture stem -> canonical block key (identity when the stem IS a block key). */
-    public String blockKeyForTexture(String stem) {
-        if (stem == null || stem.isBlank()) return "";
-        return textureAliases.getOrDefault(stem, stem);
-    }
+   private static void readEntries(JsonObject var0, String var1, List<Entry> var2) {
+      if (var0.has(var1)) {
+         for (JsonElement var4 : var0.getAsJsonArray(var1)) {
+            JsonObject var5 = var4.getAsJsonObject();
+            Entry var6 = new Entry();
+            var6.role = var5.has("role") ? var5.get("role").getAsString() : "";
+            var6.bible = var5.has("bible") ? var5.get("bible").getAsString() : "";
+            var6.status = var5.has("status") ? var5.get("status").getAsString() : "shipped";
+            var6.block = var5.has("block") ? var5.get("block").getAsString() : "";
+            var6.boxmodel = var5.has("boxmodel") ? var5.get("boxmodel").getAsString() : "";
+            var6.file = var5.has("file") ? var5.get("file").getAsString() : "";
+            var6.entity = var5.has("entity") ? var5.get("entity").getAsString() : "";
+            var2.add(var6);
+         }
+      }
+   }
 
-    /** Texture stem -> resolved block id (0 = no mapping; callers fall back). */
-    public int blockForTexture(String stem) {
-        String key = blockKeyForTexture(stem);
-        int id = BlockRegistry.get().id(key);
-        return id;
-    }
+   public String blockKeyForTexture(String var1) {
+      return var1 != null && !var1.isBlank() ? this.textureAliases.getOrDefault(var1, var1) : "";
+   }
 
-    public Map<String, String> textureAliases() { return textureAliases; }
-    public List<Entry> materials() { return materials; }
-    public List<Entry> mobs() { return mobs; }
-    public List<Entry> structures() { return structures; }
-    public List<Entry> textures() { return textures; }
-    public List<Entry> electrical() { return electrical; }
-    public int textureAliasCount() { return textureAliases.size(); }
+   public int blockForTexture(String var1) {
+      String var2 = this.blockKeyForTexture(var1);
+      return BlockRegistry.get().id(var2);
+   }
 
-    /** Entries with status "backlog" in a section. */
-    public List<Entry> backlog(List<Entry> section) {
-        List<Entry> out = new ArrayList<>();
-        for (Entry e : section) if (e.status.equals("backlog")) out.add(e);
-        return out;
-    }
+   public Map<String, String> textureAliases() {
+      return this.textureAliases;
+   }
 
-    /** Look up one entry by role tag. */
-    public Entry byRole(List<Entry> section, String role) {
-        for (Entry e : section) if (e.role.equals(role)) return e;
-        return null;
-    }
+   public List<Entry> materials() {
+      return this.materials;
+   }
 
-    // ------------------------------------------------------------------ validation
+   public List<Entry> mobs() {
+      return this.mobs;
+   }
 
-    /**
-     * Exhaustive validation used by HeadlessTest: every shipped entry must
-     * resolve against the real game - block keys via the registry, boxmodel
-     * and structure files via the classpath. Backlog entries are skipped by
-     * design. Returns the list of problems (empty = healthy).
-     */
-    public List<String> validate() {
-        List<String> problems = new ArrayList<>();
-        // texture aliases: every mapped key must be a real block
-        for (Map.Entry<String, String> e : textureAliases.entrySet()) {
-            int id = BlockRegistry.get().id(e.getValue());
-            if (id <= 0) problems.add("texture alias " + e.getKey() + " -> " + e.getValue() + " is not a block");
-        }
-        // materials + electrical: block keys must resolve
-        for (Entry e : materials) if (e.status.equals("shipped")) {
-            int id = BlockRegistry.get().id(e.block);
-            if (id <= 0) problems.add("material " + e.role + " -> " + e.block + " is not a block");
-        }
-        for (Entry e : electrical) if (e.status.equals("shipped")) {
-            int id = BlockRegistry.get().id(e.block);
-            if (id <= 0) problems.add("fixture " + e.role + " -> " + e.block + " is not a block");
-        }
-        // mobs: shipped boxmodel files must exist on the classpath
-        for (Entry e : mobs) if (e.status.equals("shipped") && !e.boxmodel.isBlank()) {
-            if (AssetRegistry.class.getResourceAsStream("/" + e.boxmodel) == null)
-                problems.add("mob " + e.role + " -> " + e.boxmodel + " missing");
-        }
-        // structures: shipped files must exist on the classpath (Stage C
-        // procedural prefabs - "procedural: <class>#<site>" - are stamped from
-        // code and carry no classpath file)
-        for (Entry e : structures) if (e.status.equals("shipped") && !e.file.isBlank()
-                && !e.file.startsWith("procedural:")) {
-            if (AssetRegistry.class.getResourceAsStream("/" + e.file) == null)
-                problems.add("structure " + e.role + " -> " + e.file + " missing");
-        }
-        // backlog entries must be clearly marked, never silently required
-        for (Entry e : structures) if (!e.status.equals("backlog") && e.file.startsWith("(backlog"))
-            problems.add("structure " + e.role + " uses a backlog file but status says " + e.status);
-        // Stage C: a texture marked shipped must name a real block stem - either
-        // an authored PNG tile on the classpath ("textures/<stem>.png") or a
-        // blocks.json layer recipe ("procedural: blocks.json layer recipe -> <stem>")
-        for (Entry e : textures) if (e.status.equals("shipped")) {
-            if (e.file.startsWith("textures/")) {
-                if (AssetRegistry.class.getResourceAsStream("/" + e.file) == null)
-                    problems.add("texture " + e.role + " -> " + e.file + " missing");
-            } else if (e.file.startsWith("procedural: blocks.json layer recipe -> ")) {
-                String stem = e.file.substring(e.file.lastIndexOf(" -> ") + 4);
-                if (BlockRegistry.get().id(stem) <= 0)
-                    problems.add("texture " + e.role + " -> " + stem + " is not a block");
+   public List<Entry> structures() {
+      return this.structures;
+   }
+
+   public List<Entry> textures() {
+      return this.textures;
+   }
+
+   public List<Entry> electrical() {
+      return this.electrical;
+   }
+
+   public int textureAliasCount() {
+      return this.textureAliases.size();
+   }
+
+   public List<Entry> backlog(List<Entry> var1) {
+      ArrayList var2 = new ArrayList();
+
+      for (Entry var4 : var1) {
+         if (var4.status.equals("backlog")) {
+            var2.add(var4);
+         }
+      }
+
+      return var2;
+   }
+
+   public Entry byRole(List<Entry> var1, String var2) {
+      for (Entry var4 : var1) {
+         if (var4.role.equals(var2)) {
+            return var4;
+         }
+      }
+
+      return null;
+   }
+
+   public List<String> validate() {
+      ArrayList var1 = new ArrayList();
+
+      for (Map.Entry var3 : this.textureAliases.entrySet()) {
+         int var4 = BlockRegistry.get().id((String)var3.getValue());
+         if (var4 <= 0) {
+            var1.add("texture alias " + (String)var3.getKey() + " -> " + (String)var3.getValue() + " is not a block");
+         }
+      }
+
+      for (Entry var11 : this.materials) {
+         if (var11.status.equals("shipped")) {
+            int var17 = BlockRegistry.get().id(var11.block);
+            if (var17 <= 0) {
+               var1.add("material " + var11.role + " -> " + var11.block + " is not a block");
             }
-        }
-        return problems;
-    }
+         }
+      }
+
+      for (Entry var12 : this.electrical) {
+         if (var12.status.equals("shipped")) {
+            int var18 = BlockRegistry.get().id(var12.block);
+            if (var18 <= 0) {
+               var1.add("fixture " + var12.role + " -> " + var12.block + " is not a block");
+            }
+         }
+      }
+
+      for (Entry var13 : this.mobs) {
+         if (var13.status.equals("shipped") && !var13.boxmodel.isBlank() && AssetRegistry.class.getResourceAsStream("/" + var13.boxmodel) == null) {
+            var1.add("mob " + var13.role + " -> " + var13.boxmodel + " missing");
+         }
+      }
+
+      for (Entry var14 : this.structures) {
+         if (var14.status.equals("shipped")
+            && !var14.file.isBlank()
+            && !var14.file.startsWith("procedural:")
+            && AssetRegistry.class.getResourceAsStream("/" + var14.file) == null) {
+            var1.add("structure " + var14.role + " -> " + var14.file + " missing");
+         }
+      }
+
+      for (Entry var15 : this.structures) {
+         if (!var15.status.equals("backlog") && var15.file.startsWith("(backlog")) {
+            var1.add("structure " + var15.role + " uses a backlog file but status says " + var15.status);
+         }
+      }
+
+      for (Entry var16 : this.textures) {
+         if (var16.status.equals("shipped")) {
+            if (var16.file.startsWith("textures/")) {
+               if (AssetRegistry.class.getResourceAsStream("/" + var16.file) == null) {
+                  var1.add("texture " + var16.role + " -> " + var16.file + " missing");
+               }
+            } else if (var16.file.startsWith("procedural: blocks.json layer recipe -> ")) {
+               String var19 = var16.file.substring(var16.file.lastIndexOf(" -> ") + 4);
+               if (BlockRegistry.get().id(var19) <= 0) {
+                  var1.add("texture " + var16.role + " -> " + var19 + " is not a block");
+               }
+            }
+         }
+      }
+
+      return var1;
+   }
+
+   public static final class Entry {
+      public String role = "";
+      public String bible = "";
+      public String status = "shipped";
+      public String block = "";
+      public String boxmodel = "";
+      public String file = "";
+      public String entity = "";
+   }
 }
