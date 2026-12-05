@@ -82,6 +82,13 @@ public final class Atlas {
       return this.layers;
    }
 
+   /** v5.6.3: headless debug accessor - lets bf.debug.BootProbe dump the baked
+    * atlas as a PNG contact sheet (and HeadlessTest count flat-color tiles)
+    * without any GL context. Array length is layers * 16 * 16, 0xAARRGGBB. */
+   public int[] debugAlbedo() {
+      return this.albedo;
+   }
+
    public int albedoTexture() {
       return this.albedoTex;
    }
@@ -1148,6 +1155,9 @@ public final class Atlas {
       int var29 = 0;
 
       for (BlockRegistry.Def var8 : var1.all()) {
+         // v5.6.2: final invariant guard - even a hand-edited / third-party
+         // blocks.json with missing texture faces can never NPE the bake again
+         BlockRegistry.ensureTextures(var8);
          boolean var9 = var8.top != var8.side || var8.bottom != var8.side;
          if (!var9) {
             this.captureMaterialCompanion(var8.top, var29);

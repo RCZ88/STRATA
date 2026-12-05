@@ -84,6 +84,11 @@ public final class Renderer {
    private Shader blurShader;
    private Shader hudShader;
    private Shader particleShader;
+   private Shader rainShader;
+   private int rainVao;
+   private float rainClock;
+   private float weatherFogMul = 1.0F;
+   private final Vector3f rainCamRight = new Vector3f();
    private Shader lineShader;
    private Shader rtShader;
    private Shader denoiseShader;
@@ -317,6 +322,8 @@ public final class Renderer {
       this.hudShader = new Shader("hud");
       step(var1, "SHADERS 7/20 - HUD", 24);
       this.particleShader = new Shader("particle");
+      this.rainShader = new Shader("rain");
+      this.rainVao = GL45C.glGenVertexArrays();
       step(var1, "SHADERS 8/20 - PARTICLE", 24);
       this.lineShader = new Shader("line");
       step(var1, "SHADERS 9/20 - LINE", 24);
@@ -947,7 +954,7 @@ public final class Renderer {
       GL45C.glBindTexture(32879, 0);
    }
 
-   private void computeSky(double var1, boolean var3, int var4) {
+   private void computeSky(World var0, double var1, boolean var3, int var4) {
       this.timeOfDay = (float)var1;
       double var5 = var1 * Math.PI * 2.0;
       double var7 = Math.sin(var5);
@@ -978,6 +985,67 @@ public final class Renderer {
          this.fogColor.z = this.fogColor.z + (0.075F - this.fogColor.z) * 0.72F * this.gloom;
          this.skyAmbient.mul(1.0F - 0.2F * this.gloom);
       }
+
+      // v5.6.2 weather: rain dims the sun/sky, storms more so, and the fog
+      // drifts toward a flat grey; lightning flashes push everything to white.
+      float var13w = var0.weather.darken();
+      this.weatherFogMul = 1.0F + var0.weather.fogBoost() * 2.5F;
+      if (var13w > 0.001F && !var3) {
+         this.sunColor.mul(1.0F - 0.55F * var13w);
+         this.skyAmbient.mul(1.0F - 0.38F * var13w);
+         this.groundBounce.mul(1.0F - 0.3F * var13w);
+         float var14w = 0.5F * var13w;
+         this.fogColor.x += (0.33F - this.fogColor.x) * var14w;
+         this.fogColor.y += (0.36F - this.fogColor.y) * var14w;
+         this.fogColor.z += (0.41F - this.fogColor.z) * var14w;
+      }
+
+      float var15w = var0.weather.flash();
+      if (var15w > 0.001F) {
+         this.sunColor.add(2.2F * var15w, 2.2F * var15w, 2.6F * var15w);
+         this.skyAmbient.add(1.5F * var15w, 1.5F * var15w, 1.8F * var15w);
+         this.groundBounce.add(1.2F * var15w, 1.2F * var15w, 1.4F * var15w);
+         this.fogColor.x += (1.0F - this.fogColor.x) * var15w * 0.85F;
+         this.fogColor.y += (1.0F - this.fogColor.y) * var15w * 0.85F;
+         this.fogColor.z += (1.0F - this.fogColor.z) * var15w * 0.85F;
+      }
+   }
+
+   /**
+    * v5.6.2 weather: procedural rain-streak pass. 800 drops fully derived in
+    * the vertex shader from gl_VertexID (empty VAO, zero per-frame allocation).
+    * Skipped entirely while clear; alpha fades to near-zero when the camera
+    * stands under cover (skylight gate) so it never rains indoors.
+    */
+   private void drawRain(World var1, Player var2, Matrix4f var3, double var4, double var6, double var8) {
+      float var10 = var1.weather.rainAmount();
+      if (this.rainShader == null || var10 <= 0.01F) {
+         return;
+      }
+
+      int var11 = (int)Math.floor(var4);
+      int var12 = (int)Math.floor(var6);
+      int var13 = (int)Math.floor(var8);
+      int var14 = var1.getSky(var11, var12, var13);
+      float var15 = var14 >= 14 ? 0.0F : (float)(14 - Math.min(14, var14)) / 14.0F * 0.85F;
+      this.rainCamRight.set(this.view.m00(), this.view.m10(), this.view.m20()).normalize();
+      this.rainShader.bind();
+      this.rainShader.set("uVP", var3);
+      this.rainShader.set("uCamPos", (float)var4, (float)var6, (float)var8);
+      this.rainShader.set("uCamRight", this.rainCamRight);
+      this.rainShader.set("uTime", this.rainClock);
+      this.rainShader.set("uAmount", var10);
+      this.rainShader.set("uStorm", var1.weather.weather == 2 ? var1.weather.intensity : 0.0F);
+      this.rainShader.set("uIndoor", var15);
+      this.rainShader.set("uTint", 0.62F, 0.7F, 0.82F);
+      GL45C.glBindVertexArray(this.rainVao);
+      GL45C.glEnable(3042);
+      GL45C.glBlendFunc(770, 771);
+      GL45C.glDepthMask(false);
+      GL45C.glDrawArrays(4, 0, 4800);
+      GL45C.glDepthMask(true);
+      GL45C.glDisable(3042);
+      GL45C.glBindVertexArray(0);
    }
 
    private void updateFrustum(Matrix4f var1) {
@@ -1088,11 +1156,12 @@ public final class Renderer {
       HandRenderer var16
    ) {
       this.frame++;
+      this.rainClock += var3;
       trace("F0-render-start");
       this.profT0 = System.nanoTime();
       boolean var17 = var2.headUnder();
       int var18 = var2.headInLava() ? 2 : (var17 ? 1 : 0);
-      this.computeSky(var4, var17, var18);
+      this.computeSky(var1, var4, var17, var18);
       double var19 = var2.px + (var2.x - var2.px) * (double)var3;
       double var21 = var2.py + (var2.y - var2.py) * (double)var3 + var2.eyeH() + (double)var2.eyeOffsetY;
       double var23 = var2.pz + (var2.z - var2.pz) * (double)var3;
@@ -1183,7 +1252,7 @@ public final class Renderer {
          var14.gloom = var14.gloom + (var74 - var14.gloom) * 0.055F;
       }
 
-      float var85 = this.rtx.fog ? (var17 ? 0.016F : 2.6E-5F * (1.0F + 9.0F * this.gloom)) : 0.0F;
+      float var85 = this.rtx.fog ? (var17 ? 0.016F : 2.6E-5F * (1.0F + 9.0F * this.gloom) * this.weatherFogMul) : 0.0F;
       this.curFogDensity = var85;
       if (this.rtx.shadows) {
          this.csm
@@ -1796,6 +1865,7 @@ public final class Renderer {
       this.particleShader.set("uRes", (float)this.sceneW, (float)this.sceneH);
       this.particleShader.set("uCamPos", (float)var19, (float)var21, (float)var23);
       this.particles.render(var126, (float)this.sceneW, (float)this.sceneH, var19, var21, var23);
+      this.drawRain(var1, var2, var126, var19, var21, var23);
       this.probe("Z1-post-particles");
       if (var8 != null && var11) {
          this.drawSelection(var8);

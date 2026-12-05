@@ -108,7 +108,46 @@ final class BrigadierCommands {
             .then(LiteralArgumentBuilder.literal("landmark").then(arg("landmark_id", BrigadierCommands::landmarkIds).executes(var0x -> 1)))
       );
       var0.register((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("regions").executes(var0x -> 1));
+      // v5.6.2: weather + time-cycle autocomplete
+      LiteralArgumentBuilder<Object> varWx = LiteralArgumentBuilder.literal("weather");
+      varWx.then(weatherState("clear"));
+      varWx.then(weatherState("rain"));
+      varWx.then(weatherState("storm"));
+      varWx.then(
+         LiteralArgumentBuilder.literal("cycle")
+            .then(LiteralArgumentBuilder.literal("on").executes(var0x -> 1))
+            .then(LiteralArgumentBuilder.literal("off").executes(var0x -> 1))
+      );
+      varWx.then(LiteralArgumentBuilder.literal("next").executes(var0x -> 1));
+      varWx.then(LiteralArgumentBuilder.literal("status").executes(var0x -> 1));
+      varWx.executes(var0x -> 1);
+      var0.register(varWx);
+      LiteralArgumentBuilder<Object> varTs = LiteralArgumentBuilder.literal("time");
+      varTs.then(LiteralArgumentBuilder.literal("freeze").executes(var0x -> 1));
+      varTs.then(LiteralArgumentBuilder.literal("unfreeze").executes(var0x -> 1));
+      varTs.then(LiteralArgumentBuilder.literal("status").executes(var0x -> 1));
+      varTs.then(
+         LiteralArgumentBuilder.literal("speed")
+            .then(
+               RequiredArgumentBuilder.argument("mult", IntegerArgumentType.integer(1, 50))
+                  .suggests((var0x, var1x) -> suggest(var1x, List.of("1", "2", "5", "10", "20")))
+                  .executes(var0x -> 1)
+            )
+            .executes(var0x -> 1)
+      );
+      var0.register(varTs);
       return var0;
+   }
+
+   private static ArgumentBuilder<Object, ?> weatherState(String var0) {
+      return LiteralArgumentBuilder.literal(var0)
+         .executes(var1x -> 1)
+         .then(
+            RequiredArgumentBuilder.argument("minutes", IntegerArgumentType.integer(1, 720))
+               .suggests((var1x, var2) -> suggest(var2, List.of("1", "5", "10", "30", "60")))
+               .executes(var1x -> 1)
+         )
+         .then(LiteralArgumentBuilder.literal("forever").executes(var1x -> 1));
    }
 
    private static ArgumentBuilder<Object, ?> arg(String var0, Supplier<List<String>> var1) {

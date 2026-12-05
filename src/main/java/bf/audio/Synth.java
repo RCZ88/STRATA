@@ -128,9 +128,67 @@ public final class Synth {
             short[] var5 = bubblePop(var1, 0.003F, 0.6F);
             short[] var6 = waterChurn(var1, 0.16, 0.5, 0);
             return mix(mix(var4, var5), var6);
+         // v5.6.2 weather: 6 s seamlessly-looping rain bed (integer LFO cycles so
+         // the loop point is inaudible), thunder + wind one-shots
+         case "rain_loop":
+            return rainLoop(var1, 6.0);
+         case "thunder_close":
+            return mix(slam(var1, 1.6), crack(var1));
+         case "thunder_far":
+            return rumble(var1, 2.4);
+         case "wind_gust":
+            return whoosh(var1, 1.7, 900.0, 240.0, 0.6);
          default:
             return blip(hash(var0));
       }
+   }
+
+   private static short[] rainLoop(Random var0, double var1) {
+      int var3 = n(var1);
+      short[] var4 = alloc(var3);
+      double var5 = 0.0;
+      double var7 = 0.0;
+      double var9 = 0.0;
+
+      for (int var11 = 0; var11 < var3; var11++) {
+         double var12 = (double)var11 / 22050.0;
+         // 3 full LFO cycles over the buffer -> amplitude matches at both ends
+         double var14 = 0.72 + 0.28 * Math.sin((Math.PI * 2) * 3.0 * var12 / var1);
+         double var16 = var0.nextDouble() * 2.0 - 1.0;
+         // hiss band (broadband -> slight LP) + body band (deep LP)
+         var5 += 0.24 * (var16 - var5);
+         var7 += 0.035 * (var5 - var7);
+         var9 += 0.012 * (var7 - var9);
+         double var18 = var5 - var7 * 1.6;
+         double var20 = (var18 * 0.4 + var9 * 2.2) * var14 * 0.8;
+         // sparse droplet ticks riding the bed
+         if (var0.nextInt(97) == 0) {
+            var20 += (var0.nextDouble() * 2.0 - 1.0) * 0.16;
+         }
+
+         var4[var11] = clamp16(var20);
+      }
+
+      return var4;
+   }
+
+   private static short[] crack(Random var0) {
+      int var2 = n(0.5);
+      short[] var3 = alloc(var2);
+      double var4 = 0.0;
+      double var6 = 0.0;
+
+      for (int var8 = 0; var8 < var2; var8++) {
+         double var10 = (double)var8 / 22050.0;
+         double var12 = Math.exp(-var10 * 7.0);
+         double var14 = var0.nextDouble() * 2.0 - 1.0;
+         var4 += 0.55 * (var14 - var4);
+         var6 += 0.05 * (var4 - var6);
+         double var16 = (var4 - var6 * 0.8) * 2.2 * var12;
+         var3[var8] = clamp16(var16);
+      }
+
+      return var3;
    }
 
    private static short[] bubblePop(Random var0, float var1, float var2) {

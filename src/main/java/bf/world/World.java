@@ -24,6 +24,12 @@ public final class World implements BlockView {
    public long seed;
    public WorldGen gen;
    public double dayTime = 0.25;
+   // v5.6.2: /time freeze + /time speed <mult> session controls (1.0 = vanilla
+   // 20-minute day at 20 TPS; frozen stops the sun/moon but not the simulation)
+   public boolean timeFrozen;
+   public float timeScale = 1.0F;
+   // v5.6.2: gameplay weather (rain/storm cycle) - presentation only
+   public final WeatherSystem weather = new WeatherSystem(this);
 
    // v5.6.1: difficulty now lives in GameState (CALM/STANDARD/HARSH) and also
    // drives hostile spawns + damage. Bridge kept here for engine-side checks.

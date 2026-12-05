@@ -316,6 +316,9 @@ public final class SaveManager {
             this.putMeta("schema_version", "7");
             this.putMeta("seed", Long.toString(var1.seed));
             this.putMeta("day_time", Double.toString(var1.dayTime));
+            this.putMeta("weather", var1.weather.name());
+            this.putMeta("weather_intensity", Float.toString(var1.weather.intensity));
+            this.putMeta("weather_auto", Boolean.toString(var1.weather.autoCycle));
             this.putMeta("px", Double.toString(var2.x));
             this.putMeta("py", Double.toString(var2.y));
             this.putMeta("pz", Double.toString(var2.z));
@@ -914,6 +917,9 @@ public final class SaveManager {
       var4.put("schema_version", "7");
       var4.put("seed", Long.toString(var0.seed));
       var4.put("day_time", Double.toString(var0.dayTime));
+      var4.put("weather", var0.weather.name());
+      var4.put("weather_intensity", Float.toString(var0.weather.intensity));
+      var4.put("weather_auto", Boolean.toString(var0.weather.autoCycle));
       var4.put("px", Double.toString(var1.x));
       var4.put("py", Double.toString(var1.y));
       var4.put("pz", Double.toString(var1.z));

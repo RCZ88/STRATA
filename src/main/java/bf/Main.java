@@ -306,6 +306,18 @@ public final class Main {
                }
             }
 
+            if (var14.containsKey("weather")) {
+               try {
+                  world.weather.restore(
+                     (String)var14.get("weather"),
+                     Float.parseFloat((String)var14.getOrDefault("weather_intensity", "0")),
+                     Boolean.parseBoolean((String)var14.getOrDefault("weather_auto", "true"))
+                  );
+               } catch (Exception var79w) {
+                  System.out.println("[save] weather meta unreadable, starting clear (" + var79w + ")");
+               }
+            }
+
             try {
                if (System.getenv("BF_TIME") != null) {
                   world.dayTime = Math.clamp(Double.parseDouble(System.getenv("BF_TIME")), 0.0, 0.999);
@@ -1270,7 +1282,28 @@ public final class Main {
                         var27 -= 0.05;
                         var108++;
                      } else {
-                        world.dayTime = (world.dayTime + 4.166666666666667E-5) % 1.0;
+                        if (!world.timeFrozen) {
+                           world.dayTime = (world.dayTime + 4.166666666666667E-5 * (double)world.timeScale) % 1.0;
+                        }
+
+                        world.weather.tick();
+                        String var174w = world.weather.consumeThunder();
+                        if (var174w != null) {
+                           // storm audio: 0-2.8 s delay after the flash for far strikes
+                           state.audio.play(world, var174w, player.x, player.y + 6.0, player.z, var174w.equals("thunder_close") ? 0.9F : 0.55F);
+                        }
+
+                        String var175w = world.weather.consumeAnnouncement();
+                        if (var175w != null) {
+                           state.toast(
+                              switch (var175w) {
+                                  case "storm" -> "Storm rolling in - sky darkening";
+                                  case "rain" -> "Rain moving in";
+                                  default -> "Skies clearing";
+                              }
+                           );
+                        }
+
                         journal.advance();
                         boolean var52 = player.onGround;
                         double var53 = player.vy;
@@ -1287,6 +1320,8 @@ public final class Main {
                         int var124r = world.relightQueueSize();
                         world.processRelights(var124r > 8000 ? 24 : (var124r > 1000 ? 8 : 3));
                         state.audio.updateListener(world, player.x, player.y + 1.6, player.z);
+                        // v5.6.2: looping rain/storm ambience follows the weather state
+                        state.audio.setWeatherAmbient(world.weather.rainAmount(), world.weather.weather == 2 ? world.weather.intensity : 0.0F);
                         if (!world.pendingLoot.isEmpty()) {
                            for (long[] var56 : world.pendingLoot) {
                               if (var56[5] == 0L) {
@@ -2156,6 +2191,18 @@ public final class Main {
             world.electrical.restoreMachines(save.readMachines(world.seed));
             if (var0.containsKey("day_time")) {
                world.dayTime = Math.clamp(Double.parseDouble((String)var0.get("day_time")), 0.0, 0.999);
+            }
+
+            if (var0.containsKey("weather")) {
+               try {
+                  world.weather.restore(
+                     (String)var0.get("weather"),
+                     Float.parseFloat((String)var0.getOrDefault("weather_intensity", "0")),
+                     Boolean.parseBoolean((String)var0.getOrDefault("weather_auto", "true"))
+                  );
+               } catch (Exception var6w) {
+                  System.out.println("[save] weather meta unreadable on /load (" + var6w + ")");
+               }
             }
 
             applyPlayerMeta(var0);

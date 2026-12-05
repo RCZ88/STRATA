@@ -332,15 +332,39 @@ public final class Keybinds {
          BINDS.put("HEIGHT_STEP", 89);
       }
 
-      for (String var14 : new String[]{"SPRINT", "SPRINT_ALT", "SNEAK", "JUMP", "DODGE"}) {
-         int var4 = BINDS.getOrDefault(var14, 0);
-         if (var4 == 341 || var4 == 345) {
-            int var15 = var14.equals("SNEAK") ? 67 : (var14.equals("SPRINT") ? 340 : (var14.equals("SPRINT_ALT") ? 344 : 32));
-            System.out.println("[keybinds] " + var14 + " was on CTRL - moved to " + var15
-               + " (CTRL triggers OS shortcuts like Ctrl+W while playing)");
-            BINDS.put(var14, var15);
-            save();
+      // v5.6.3: CANON CONTROL LAW (Track 1). Left Ctrl = SPRINT (ground + flight
+      // boost), Left Shift = CROUCH on ground / DESCEND (-Y) while flying, Space =
+      // JUMP on ground / ASCEND (+Y) while flying. LEFT SHIFT MUST NEVER SPRINT.
+      // controls.json written by older builds ("scheme" < 2, or no scheme field at
+      // all) is migrated ONCE to the canon defaults; every other custom bind the
+      // player made is preserved untouched.
+      if (BINDS.getOrDefault("scheme", 0) < 2) {
+         boolean var16 = false;
+         if (BINDS.getOrDefault("SPRINT", 340) == 340) {
+            BINDS.put("SPRINT", 341);
+            var16 = true;
          }
+
+         if (BINDS.getOrDefault("SNEAK", 67) == 67) {
+            BINDS.put("SNEAK", 340);
+            var16 = true;
+         }
+
+         // anything still sitting on Left Shift can never sprint (canon law)
+         if (BINDS.getOrDefault("SPRINT", 341) == 340) {
+            BINDS.put("SPRINT", 341);
+            var16 = true;
+         }
+
+         if (BINDS.getOrDefault("SPRINT_ALT", 344) == 340) {
+            BINDS.put("SPRINT_ALT", 344);
+            var16 = true;
+         }
+
+         BINDS.put("scheme", 2);
+         save();
+         System.out.println("[keybinds] control scheme v2 (canon): LEFT CTRL = sprint, LEFT SHIFT = crouch/descend"
+            + (var16 ? " - your file was migrated from the old Shift-sprint scheme" : ""));
       }
    }
 
@@ -350,8 +374,8 @@ public final class Keybinds {
       LEFT("A"),
       RIGHT("D"),
       JUMP("SPACE"),
-      SNEAK("C"),
-      SPRINT("LEFT_SHIFT"),
+      SNEAK("LEFT_SHIFT"),
+      SPRINT("LEFT_CONTROL"),
       SPRINT_ALT("RIGHT_SHIFT"),
       DODGE("Q"),
       STEP_ASSIST("O"),

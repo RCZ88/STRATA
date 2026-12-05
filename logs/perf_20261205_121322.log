@@ -1,0 +1,94 @@
+=== STRATA perf log Sat Dec 05 12:13:22 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=3072MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=ultra renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 153 ms in phase=idle (phase for 153 ms, frame gap 153 ms) stack top:
+    at java.base/java.lang.StrictMath.floor(StrictMath.java:434)
+    at java.base/java.lang.Math.floor(Math.java:523)
+    at bf.util.Noise.grad3(Noise.java:114)
+    at bf.util.Noise.fbm3(Noise.java:162)
+    at bf.world.WorldGen.caveAt(WorldGen.java:372)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:287)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:349)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:380)
+    at bf.Main.main(Main.java:891)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=148MB max=3072MB [gc] collections=2 time=9ms [q] mesher=0 upload=0 dirty=15%n[thread] thread=main state=RUNNABLE
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.opacity(Blocks.java:491)
+    at bf.world.World.bfsSpread(World.java:503)
+    at bf.world.World.initLight(World.java:452)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:389)
+    at bf.Main.main(Main.java:891)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=8 avgMs=127.3 p95=348.5 max=348.5 | poll=0.0 tick=53.2 gen=0.0 light=0.0 meshUp=5.3 upload=2.4 save=0.0 render=65.7 swap=0.7 | gpu: sky=18 terr=0 water=1 post=7 total=0 | heap=374/3072MB gc=1/8ms | q: mesher=26 upload=7 dirty=134 loaded=137 | cpu=53% hitches=1
+[hb] fps=10 avgMs=98.8 p95=146.5 max=348.5 | poll=0.1 tick=46.9 gen=0.0 light=0.0 meshUp=7.0 upload=2.6 save=0.0 render=41.6 swap=0.7 | gpu: sky=13 terr=1 water=6 post=9 total=0 | heap=904/3072MB gc=0/0ms | q: mesher=104 upload=104 dirty=239 loaded=291 | cpu=5% hitches=1
+[hb] fps=14 avgMs=69.8 p95=126.6 max=146.5 | poll=0.1 tick=28.1 gen=0.0 light=0.0 meshUp=4.0 upload=2.7 save=0.0 render=34.3 swap=0.7 | gpu: sky=9 terr=2 water=5 post=7 total=0 | heap=570/3072MB gc=1/3ms | q: mesher=6 upload=6 dirty=159 loaded=291 | cpu=11% hitches=1
+[hb] fps=22 avgMs=45.4 p95=54.5 max=65.0 | poll=0.1 tick=6.3 gen=0.0 light=0.0 meshUp=3.0 upload=1.8 save=0.0 render=33.5 swap=0.6 | gpu: sky=9 terr=2 water=4 post=4 total=0 | heap=726/3072MB gc=0/0ms | q: mesher=8 upload=0 dirty=159 loaded=291 | cpu=29% hitches=1
+[hb] fps=25 avgMs=39.2 p95=44.8 max=46.7 | poll=0.1 tick=2.4 gen=0.0 light=0.0 meshUp=3.6 upload=1.6 save=0.0 render=30.9 swap=0.6 | gpu: sky=11 terr=2 water=4 post=6 total=0 | heap=498/3072MB gc=0/0ms | q: mesher=6 upload=6 dirty=154 loaded=291 | cpu=10% hitches=1
+[hb] fps=27 avgMs=37.3 p95=42.6 max=46.7 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=3.9 upload=1.7 save=0.0 render=29.2 swap=0.6 | gpu: sky=12 terr=1 water=4 post=6 total=0 | heap=932/3072MB gc=0/0ms | q: mesher=7 upload=7 dirty=143 loaded=291 | cpu=9% hitches=1
+=== final summary Sat Dec 05 12:13:35 WIB 2026 ===
+[sum] uptime=13.1s frames=296 avgFps=17.2 hitches=1 freezes=1
+[sum] phase totals: glfwPollEvents=20ms simTick=4410ms meshSnapshot=1199ms vboUpload=603ms autosave=1ms renderSubmit=10066ms glfwSwapBuffers=184ms 
+[tail] last 60 frames:
+  f=   42.24 gpu=  0.0 heap=679/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   34.67 gpu=  0.0 heap=747/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   34.01 gpu=  0.0 heap=825/3072MB gc=0/0ms q=6/4 hitch=false
+  f=   39.20 gpu=  0.0 heap=899/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   35.67 gpu=  0.0 heap=957/3072MB gc=0/0ms q=4/4 hitch=false
+  f=   31.61 gpu=  0.0 heap=392/3072MB gc=1/3ms q=6/5 hitch=false
+  f=   30.46 gpu=  0.0 heap=462/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   33.86 gpu=  0.0 heap=540/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   36.23 gpu=  0.0 heap=614/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   36.91 gpu=  0.0 heap=684/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   40.24 gpu=  0.0 heap=762/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   37.14 gpu=  0.0 heap=832/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   38.62 gpu=  0.0 heap=900/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   33.53 gpu=  0.0 heap=972/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   28.30 gpu=  0.0 heap=403/3072MB gc=1/1ms q=5/5 hitch=false
+  f=   30.07 gpu=  0.0 heap=483/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   34.10 gpu=  0.0 heap=569/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   31.89 gpu=  0.0 heap=621/3072MB gc=0/0ms q=4/4 hitch=false
+  f=   33.61 gpu=  0.0 heap=699/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   33.18 gpu=  0.0 heap=783/3072MB gc=0/0ms q=6/5 hitch=false
+  f=   38.43 gpu=  0.0 heap=869/3072MB gc=0/0ms q=7/7 hitch=false
+  f=   34.91 gpu=  0.0 heap=897/3072MB gc=0/0ms q=4/4 hitch=false
+  f=   37.84 gpu=  0.0 heap=951/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   35.12 gpu=  0.0 heap=411/3072MB gc=1/2ms q=7/7 hitch=false
+  f=   40.24 gpu=  0.0 heap=463/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   35.30 gpu=  0.0 heap=531/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   34.32 gpu=  0.0 heap=571/3072MB gc=0/0ms q=3/3 hitch=false
+  f=   29.55 gpu=  0.0 heap=651/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   33.68 gpu=  0.0 heap=739/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   27.37 gpu=  0.0 heap=753/3072MB gc=0/0ms q=1/1 hitch=false
+  f=   36.03 gpu=  0.0 heap=831/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   39.12 gpu=  0.0 heap=905/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   38.76 gpu=  0.0 heap=985/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   40.72 gpu=  0.0 heap=436/3072MB gc=1/3ms q=7/7 hitch=false
+  f=   31.95 gpu=  0.0 heap=450/3072MB gc=0/0ms q=1/1 hitch=false
+  f=   38.04 gpu=  0.0 heap=526/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   36.48 gpu=  0.0 heap=614/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   41.75 gpu=  0.0 heap=690/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   39.70 gpu=  0.0 heap=780/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   33.25 gpu=  0.0 heap=780/3072MB gc=0/0ms q=0/0 hitch=false
+  f=   37.51 gpu=  0.0 heap=860/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   41.05 gpu=  0.0 heap=932/3072MB gc=0/0ms q=7/7 hitch=false
+  f=   38.99 gpu=  0.0 heap=1002/3072MB gc=0/0ms q=7/7 hitch=false
+  f=   41.93 gpu=  0.0 heap=431/3072MB gc=1/2ms q=6/6 hitch=false
+  f=   39.16 gpu=  0.0 heap=499/3072MB gc=0/0ms q=5/5 hitch=false
+  f=   30.94 gpu=  0.0 heap=513/3072MB gc=0/0ms q=1/1 hitch=false
+  f=   37.35 gpu=  0.0 heap=593/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   38.66 gpu=  0.0 heap=679/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   39.66 gpu=  0.0 heap=757/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   39.22 gpu=  0.0 heap=845/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   31.43 gpu=  0.0 heap=847/3072MB gc=0/0ms q=0/0 hitch=false
+  f=   36.49 gpu=  0.0 heap=925/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   38.90 gpu=  0.0 heap=1013/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   40.55 gpu=  0.0 heap=426/3072MB gc=1/4ms q=4/4 hitch=false
+  f=   33.57 gpu=  0.0 heap=464/3072MB gc=0/0ms q=3/3 hitch=false
+  f=   38.95 gpu=  0.0 heap=546/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   37.94 gpu=  0.0 heap=630/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   39.52 gpu=  0.0 heap=712/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   36.98 gpu=  0.0 heap=798/3072MB gc=0/0ms q=6/6 hitch=false
+  f=   41.40 gpu=  0.0 heap=880/3072MB gc=0/0ms q=6/6 hitch=false
+=== end of log ===

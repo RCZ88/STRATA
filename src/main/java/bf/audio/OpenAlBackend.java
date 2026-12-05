@@ -26,6 +26,9 @@ public final class OpenAlBackend implements AudioBus.Backend {
    public int buffersCreated;
    public volatile String deviceName = "uninitialized";
    private static final int MAX_SOURCES = 28;
+   /** v5.6.2: source index 27 is reserved for the looping weather ambience bed */
+   private static final int ONE_SHOT_SOURCES = 27;
+   private static final int WEATHER_SOURCE = 27;
 
    public synchronized boolean init() {
       if (this.ok) {
@@ -167,7 +170,7 @@ public final class OpenAlBackend implements AudioBus.Backend {
                }
 
                int var23 = this.sources[this.cursor];
-               this.cursor = (this.cursor + 1) % 28;
+               this.cursor = (this.cursor + 1) % ONE_SHOT_SOURCES;
                AL10.alSourceStop(var23);
                AL10.alSourcei(var23, 4105, var16);
                double var24 = var17 - this.lx;
@@ -208,6 +211,35 @@ public final class OpenAlBackend implements AudioBus.Backend {
          try {
             AL10.alListenerf(4106, Math.max(0.0F, Math.min(1.0F, var1)));
          } catch (Throwable var3) {
+         }
+      }
+   }
+
+   /** v5.6.2: looping weather bed on the reserved source; null id stops it. */
+   @Override
+   public synchronized void setWeatherLoop(String var1, float var2) {
+      if (this.ok) {
+         try {
+            int var3 = this.sources[WEATHER_SOURCE];
+            if (var1 == null || var2 <= 0.005F) {
+               AL10.alSourceStop(var3);
+            } else {
+               int var4 = this.bufferFor(var1);
+               if (var4 != 0) {
+                  if (AL10.alGetSourcei(var3, 4105) != var4) {
+                     AL10.alSourceStop(var3);
+                     AL10.alSourcei(var3, 4105, var4);
+                     AL10.alSourcei(var3, 4103, 1);
+                     AL10.alSourcei(var3, 514, 1);
+                     AL10.alSource3f(var3, 4100, 0.0F, 0.0F, 0.0F);
+                     AL10.alSourcef(var3, 4099, 1.0F);
+                     AL10.alSourcePlay(var3);
+                  }
+
+                  AL10.alSourcef(var3, 4106, Math.max(0.0F, Math.min(1.0F, var2)));
+               }
+            }
+         } catch (Throwable var5) {
          }
       }
    }

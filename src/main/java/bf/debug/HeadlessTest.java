@@ -5108,21 +5108,24 @@ public final class HeadlessTest {
       }
 
       try {
+         // v5.6.3 canon control law (Track 1): LEFT CTRL = sprint is the one
+         // deliberate Ctrl bind; everything else movement-related must stay off
+         // Ctrl so OS shortcuts (Ctrl+W, Ctrl+Q...) are never shadowed.
          short var34 = 341;
          short var44 = 345;
          boolean var52 = true;
 
-         for (String var110 : new String[]{"sprint", "sprintAlt", "sneak", "jump", "dodge"}) {
+         for (String var110 : new String[]{"sneak", "jump", "dodge", "forward", "back", "left", "right", "fly"}) {
             int var122 = Keybinds.key(var110);
             if (var122 == var34 || var122 == var44) {
                var52 = false;
             }
          }
 
-         check("p9 keybinds: NO default movement action binds Ctrl (Linux IME-safe)", var52);
+         check("p9 keybinds: only SPRINT sits on Ctrl - no other movement action does", var52);
          check(
-            "p9 keybinds: sprint = LEFT_SHIFT, sneak = C, jump = SPACE",
-            Keybinds.key("sprint") == 340 && Keybinds.key("sneak") == 67 && Keybinds.key("jump") == 32
+            "p9 keybinds: canon law - sprint = LEFT_CTRL, sneak = LEFT_SHIFT, jump = SPACE",
+            Keybinds.key("sprint") == 341 && Keybinds.key("sneak") == 340 && Keybinds.key("jump") == 32
          );
       } catch (Exception var30) {
          check("p9 keybind checks threw: " + var30, false);
@@ -8676,20 +8679,25 @@ public final class HeadlessTest {
             Arrays.stream(Keybinds.InputAction.values()).allMatch(var0x -> Keybinds.key(var0x) != -1)
          );
          check(
-            "keybinds: defaults are the documented set (WASD + SPACE + LEFT_SHIFT...)",
+            "keybinds: defaults are the canon control law (LEFT CTRL sprint / LEFT SHIFT sneak / SPACE jump)",
             Keybinds.key(Keybinds.InputAction.FORWARD) == 87
                && Keybinds.key(Keybinds.InputAction.JUMP) == 32
-               && Keybinds.key(Keybinds.InputAction.SPRINT) == 340
+               && Keybinds.key(Keybinds.InputAction.SPRINT) == 341
+               && Keybinds.key(Keybinds.InputAction.SNEAK) == 340
          );
          check(
-            "keybinds: no Control key default anywhere (Linux IME-safe)",
-            Arrays.stream(Keybinds.InputAction.values()).noneMatch(var0x -> Keybinds.key(var0x) == 341 || Keybinds.key(var0x) == 345)
+            "keybinds: LEFT SHIFT never triggers sprint (Track 1 canon, sprint/alt are never GLFW#340)",
+            Keybinds.key(Keybinds.InputAction.SPRINT) != 340 && Keybinds.key(Keybinds.InputAction.SPRINT_ALT) != 340
+         );
+         check(
+            "keybinds: controls.json carries the scheme v2 marker (one-time canon migration applied)",
+            Keybinds.all().getOrDefault("scheme", 0) >= 2
          );
          check(
             "keybinds: keyName round-trips table names (SPACE/LEFT ALT/MOUSE RIGHT)",
             "SPACE".equals(Keybinds.keyName(32)) && "LEFT ALT".equals(Keybinds.keyName(342)) && "MOUSE RIGHT".equals(Keybinds.keyName(1))
          );
-         check("keybinds: legacy string aliases resolve (jump/sprint like the old file)", Keybinds.key("jump") == 32 && Keybinds.key("sprint") == 340);
+         check("keybinds: legacy string aliases resolve (jump/sprint like the old file)", Keybinds.key("jump") == 32 && Keybinds.key("sprint") == 341);
          int var0 = Keybinds.key(Keybinds.InputAction.DODGE);
          Keybinds.remap(Keybinds.InputAction.DODGE, 32);
          boolean var1 = Keybinds.conflicts().contains(Keybinds.InputAction.DODGE) && Keybinds.conflicts().contains(Keybinds.InputAction.JUMP);
@@ -9822,10 +9830,10 @@ public final class HeadlessTest {
             var25.tick();
          }
 
-         // v5.6.1: new flight contract - SHIFT (sprint) BOOSTS fly speed and no
-         // longer descends; vertical is jump=up / sneak=down only.
+         // v5.6.3 (canon Track 1) flight contract - SPRINT (LEFT CTRL) BOOSTS fly speed
+         // and never descends; vertical is SPACE=up / LEFT SHIFT (sneak)=down only.
          check(
-            "g2.4 flight: holding SHIFT while flying does NOT descend (vy="
+            "g2.4 flight: holding SPRINT (LEFT CTRL) while flying does NOT descend (vy="
                + String.format("%.3f", var25.vy)
                + ")",
             Math.abs(var25.vy) < 0.05
@@ -9857,7 +9865,7 @@ public final class HeadlessTest {
          }
 
          check(
-            "g2.4 flight: SNEAK descends while flying (vy="
+            "g2.4 flight: SNEAK (LEFT SHIFT) descends while flying (vy="
                + String.format("%.3f", var25.vy)
                + ")",
             var25.vy < -0.05
@@ -10911,9 +10919,299 @@ public final class HeadlessTest {
          var65.setText("/time midnight");
          var65.submit();
          check("g5.1 commands: /time midnight resolves (deep night)", Math.abs(var49.dayTime - 0.78) < 1.0E-4);
+         // v5.6.2: /time freeze | unfreeze | speed day-cycle controls
+         var65.setText("/time freeze");
+         var65.submit();
+         check("v5.6.2 /time freeze pins the day cycle (world.timeFrozen)", var49.timeFrozen);
+         var65.setText("/time speed 3");
+         var65.submit();
+         check("v5.6.2 /time speed 3 -> timeScale = 3x", Math.abs(var49.timeScale - 3.0F) < 1.0E-4);
+         var65.setText("/time unfreeze");
+         var65.submit();
+         check("v5.6.2 /time unfreeze resumes the cycle (freeze + speed are independent)", !var49.timeFrozen && Math.abs(var49.timeScale - 3.0F) < 1.0E-4);
+         var65.setText("/time speed 1");
+         var65.submit();
+         // v5.6.2: /weather commands drive the gameplay weather system
+         var65.setText("/weather storm 2");
+         var65.submit();
+         check(
+            "v5.6.2 /weather storm 2 -> STORM pinned for 2400 ticks (2 min)",
+            var49.weather.weather == 2 && var49.weather.ticksLeft == 2400
+         );
+         var65.setText("/weather clear forever");
+         var65.submit();
+         check("v5.6.2 /weather clear forever -> CLEAR held (auto-cycle suspended)", var49.weather.weather == 0 && !var49.weather.autoCycle);
+         var65.setText("/weather cycle on");
+         var65.submit();
+         check("v5.6.2 /weather cycle on re-enables the auto cycle", var49.weather.autoCycle);
+         var65.setText("/weather rain");
+         var65.submit();
+         check("v5.6.2 /weather rain (no duration) pins 10 min by default", var49.weather.weather == 1 && var49.weather.ticksLeft == 12000);
+         var65.setText("/we");
+         check("console: '/we' autocompletes to weather", var65.suggestionWindow().contains("weather"));
+         var65.setText("/weather");
+         check("console: '/weather' is a registered console command", var65.inputValid());
       } catch (Throwable var46) {
          check("g5.1 command checks threw: " + var46, false);
          var46.printStackTrace();
+      }
+
+      try {
+         // v5.6.2: WeatherSystem unit behavior (no GL needed - presentation hooks
+         // live in Renderer, the state machine is pure simulation state)
+         World varW1 = new World(20260604L);
+         check("weather: new world starts CLEAR with intensity 0", varW1.weather.weather == 0 && varW1.weather.intensity == 0.0F);
+         varW1.weather.apply(1, -1, true);
+
+         for (int varWi = 0; varWi < 800; varWi++) {
+            varW1.weather.tick();
+         }
+
+         check("weather: 800 ticks of RAIN ramps intensity above 0.9", varW1.weather.intensity > 0.9F);
+         check("weather: rain darken/fog factors engage with intensity", varW1.weather.darken() > 0.2F && varW1.weather.fogBoost() > 0.5F);
+         check("weather: rainAmount follows intensity while raining", Math.abs(varW1.weather.rainAmount() - varW1.weather.intensity) < 1.0E-4F);
+         varW1.weather.apply(2, 300, true);
+         check("weather: manual pin stores exact tick budget", varW1.weather.ticksLeft == 300 && Math.abs(varW1.weather.minutesLeft() - 0.25) < 0.01);
+         varW1.weather.apply(2, 3600, true);
+         boolean varThunder = false;
+         boolean varFlash = false;
+
+         for (int varWi = 0; varWi < 3600; varWi++) {
+            varW1.weather.tick();
+            if (varW1.weather.flash() > 0.0F) {
+               varFlash = true;
+            }
+
+            if (varW1.weather.consumeThunder() != null) {
+               varThunder = true;
+            }
+         }
+
+         check("weather: a storm eventually flashes lightning (bounded 300 s)", varFlash);
+         check("weather: lightning pairs with a thunder sound event", varThunder);
+         varW1.weather.apply(0, -1, true);
+
+         for (int varWi = 0; varWi < 1200; varWi++) {
+            varW1.weather.tick();
+         }
+
+         check("weather: clearing decays intensity back toward 0", varW1.weather.intensity < 0.05F && varW1.weather.rainAmount() == 0.0F);
+         World varW2 = new World(20260604L);
+         World varW3 = new World(20260604L);
+
+         for (int varWi = 0; varWi < 50; varWi++) {
+            varW2.weather.tick();
+            varW3.weather.tick();
+         }
+
+         check(
+            "weather: same seed -> identical auto-cycle rollout (deterministic presentation)",
+            varW2.weather.weather == varW3.weather.weather && varW2.weather.ticksLeft == varW3.weather.ticksLeft
+         );
+         varW2.weather.restore("storm", 0.5F, true);
+         check("weather: restore() rebuilds state from save meta", varW2.weather.weather == 2 && Math.abs(varW2.weather.intensity - 0.5F) < 1.0E-4);
+         check(
+            "weather: synth renders the rain loop + thunder banks without failing",
+            Synth.render("rain_loop").length > 22050
+               && Synth.render("thunder_close").length > 0
+               && Synth.render("thunder_far").length > 0
+               && Synth.render("wind_gust").length > 0
+         );
+      } catch (Throwable var46w) {
+         check("v5.6.2 weather checks threw: " + var46w, false);
+         var46w.printStackTrace();
+      }
+
+      try {
+         // v5.6.2: blocks.json crash regression. The v5.6 REGISTRY_SAVE wrote a
+         // TRIMMED file (no textures); on the next boot every Def.top was null
+         // and Atlas.bake died with "Cannot read field 'paint' because
+         // 'var8.top' is null". Verify BOTH defenses: (1) a texture-less local
+         // blocks.json boots with textures recovered from the packaged
+         // resource, (2) save() is now a lossless round trip.
+         Path varBjPath = Path.of("blocks.json");
+         Path varBjBackup = Path.of("blocks.json.headless.bak");
+         boolean varBjHadLocal = Files.exists(varBjPath);
+         if (varBjHadLocal) {
+            Files.copy(varBjPath, varBjBackup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+         }
+
+         try {
+            StringBuilder varBjBroken = new StringBuilder("{\n  \"format\": 1,\n  \"tileSize\": 16,\n  \"blocks\": [\n");
+            int varBjN = BlockRegistry.get().count();
+
+            for (int varBjI = 0; varBjI < varBjN; varBjI++) {
+               BlockRegistry.Def varBjDef = BlockRegistry.get().def(varBjI);
+               varBjBroken
+                  .append("    { \"id\": ")
+                  .append(varBjI)
+                  .append(", \"key\": \"")
+                  .append(varBjDef.key)
+                  .append("\", \"name\": \"")
+                  .append(varBjDef.name)
+                  .append("\", \"solid\": ")
+                  .append(varBjDef.solid)
+                  .append(", \"opaque\": ")
+                  .append(varBjDef.opaque)
+                  .append(", \"hardness\": ")
+                  .append(varBjDef.hardness)
+                  .append(" }")
+                  .append(varBjI < varBjN - 1 ? "," : "")
+                  .append('\n');
+            }
+
+            varBjBroken.append("  ]\n}\n");
+            Files.writeString(varBjPath, varBjBroken.toString());
+            BlockRegistry.load();
+            int varBjNullFaces = 0;
+            int varBjMagenta = 0;
+
+            for (BlockRegistry.Def varBjDef : BlockRegistry.get().all()) {
+               if (varBjDef.top == null || varBjDef.bottom == null || varBjDef.side == null) {
+                  varBjNullFaces++;
+               }
+
+               if (varBjDef.top != null && varBjDef.top.base == 0xFFFF00FF && varBjDef.top.accent == 65280) {
+                  varBjMagenta++;
+               }
+            }
+
+            check("registry: texture-less local blocks.json boots WITHOUT the Atlas NPE (0 null faces)", varBjNullFaces == 0);
+            check(
+               "registry: missing faces are RECOVERED from the packaged resource (0 magenta debug tiles across "
+                  + varBjN
+                  + " blocks)",
+               varBjMagenta == 0
+            );
+            check(
+               "registry: v5.6.3 auto-heal - the trimmed local file is MOVED ASIDE to blocks.json.trimmed.bak (packaged art wins on every boot)",
+               Files.exists(Path.of("blocks.json.trimmed.bak"))
+                  && !Files.exists(varBjPath)
+            );
+            check(
+               "registry: recovered art matches the packaged paint (stone keeps its paint)",
+               "layers".equals(BlockRegistry.get().def(1).top.paint) || BlockRegistry.get().def(1).top.base != 0xFFFF00FF
+            );
+            BlockRegistry.get().save();
+            // snapshot the SAVED generation before reloading over the singleton
+            BlockRegistry.Def[] varBjBefore = BlockRegistry.get().all().toArray(new BlockRegistry.Def[0]);
+            BlockRegistry.load();
+            int varBjMismatch = 0;
+            int varBjLayersLost = 0;
+
+            for (int varBjI = 0; varBjI < varBjN; varBjI++) {
+               BlockRegistry.Def varBjA = varBjBefore[varBjI];
+               BlockRegistry.Def varBjB = BlockRegistry.get().def(varBjI);
+               if (!varBjA.key.equals(varBjB.key)
+                  || varBjB.top == null
+                  || varBjB.bottom == null
+                  || varBjB.side == null
+                  || !varBjA.top.paint.equals(varBjB.top.paint)
+                  || varBjA.top.base != varBjB.top.base
+                  || varBjA.top.accent != varBjB.top.accent
+                  || varBjA.liquid != varBjB.liquid
+                  || varBjA.cross != varBjB.cross
+                  || varBjA.emissive != varBjB.emissive) {
+                  varBjMismatch++;
+               }
+
+               if (varBjA.top.layers.size() != varBjB.top.layers.size()) {
+                  varBjLayersLost++;
+               } else if (!varBjA.top.layers.isEmpty()) {
+                  Object varBjLa = varBjA.top.layers.get(0);
+                  Object varBjLb = varBjB.top.layers.get(0);
+                  if (varBjLa.getClass().getField("color").getInt(varBjLa) != varBjLb.getClass().getField("color").getInt(varBjLb)
+                     || Math.abs(varBjLa.getClass().getField("colorAlpha").getFloat(varBjLa) - varBjLb.getClass().getField("colorAlpha").getFloat(varBjLb)) > 0.01F) {
+                     varBjLayersLost++;
+                  }
+               }
+            }
+
+            check("registry: REGISTRY_SAVE round trip keeps every face non-null (was the v5.6 crash)", varBjMismatch == 0);
+            check("registry: round trip preserves multi-layer paints", varBjLayersLost == 0);
+         } finally {
+            Files.deleteIfExists(varBjPath);
+            Files.deleteIfExists(Path.of("blocks.json.trimmed.bak"));
+            if (varBjHadLocal) {
+               Files.move(varBjBackup, varBjPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            BlockRegistry.load();
+         }
+
+         check("registry: local blocks.json cleaned up after the regression test", !Files.exists(varBjPath) || varBjHadLocal);
+      } catch (Throwable var46b) {
+         check("v5.6.2 blocks.json regression checks threw: " + var46b, false);
+         var46b.printStackTrace();
+      }
+
+      try {
+         // v5.6.3: the launcher now probes class-set integrity before booting (the
+         // StallWatchdog$QueueDepths NoClassDefFoundError the player hit came from
+         // a partially copied build/classes). Verify the probe itself works against
+         // the currently running, known-good class set.
+         List<String> varPbBroken = BootProbe.verifyOwnClassesDir();
+         check(
+            "boot probe: the RUNNING class set is internally consistent - 0 broken classes (StallWatchdog$QueueDepths guard)",
+            varPbBroken != null && varPbBroken.isEmpty()
+         );
+         int varPbCount = BootProbe.countOwnClassFiles();
+         check("boot probe: probe sees the full class set (" + varPbCount + " classes >= 280)", varPbCount >= 280);
+      } catch (Throwable varPbT) {
+         check("boot probe checks threw: " + varPbT, false);
+         varPbT.printStackTrace();
+      }
+
+      try {
+         // v5.6.3: direct answer to "is EVERYTHING the same red texture?" - bake the
+         // real boot atlas headlessly and prove color variety + zero debug tiles.
+         Atlas varPaAtlas = new Atlas();
+         varPaAtlas.bake(BlockRegistry.get());
+         int[] varPaPx = varPaAtlas.debugAlbedo();
+         int varPaLayers = varPaAtlas.layers();
+         HashSet<Integer> varPaColors = new HashSet<>();
+         int varPaMagenta = 0;
+         int varPaUniform = 0;
+
+         for (int varPaL = 0; varPaL < varPaLayers; varPaL++) {
+            int varPaFirst = -1;
+            boolean varPaFlat = true;
+            int varPaOpaque = 0;
+
+            for (int varPaP = 0; varPaP < 256; varPaP++) {
+               int varPaC = varPaPx[varPaL * 256 + varPaP];
+               varPaColors.add(varPaC & 0xFFFFFF);
+               if (varPaC >>> 24 != 0) {
+                  varPaOpaque++;
+                  if (varPaFirst < 0) {
+                     varPaFirst = varPaC & 0xFFFFFF;
+                  } else if ((varPaC & 0xFFFFFF) != varPaFirst) {
+                     varPaFlat = false;
+                  }
+               }
+            }
+
+            if (varPaOpaque == 256 && varPaFlat) {
+               varPaUniform++;
+               if (varPaFirst == 0xFF00FF) {
+                  varPaMagenta++;
+               }
+            }
+         }
+
+         check("atlas: bake produces the full atlas (" + varPaLayers + " layers >= 250)", varPaLayers >= 250);
+         check(
+            "atlas: rich color variety (" + varPaColors.size() + " distinct colors >= 500) - the world is NOT one flat color",
+            varPaColors.size() >= 500
+         );
+         check("atlas: ZERO magenta 'missing art' debug tiles bake (the everything-red bug cannot recur)", varPaMagenta == 0);
+         check(
+            "atlas: only " + varPaUniform + " uniform tiles (legit flat paints; an all-red world would be 250+)",
+            varPaUniform <= 24
+         );
+      } catch (Throwable varPaT) {
+         check("atlas bake checks threw: " + varPaT, false);
+         varPaT.printStackTrace();
       }
 
       try {

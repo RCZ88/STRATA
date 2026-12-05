@@ -263,6 +263,8 @@ public final class CommandDispatcher {
                   this.console.say("/fx <damage|stun|blind|gloom> <0..1>  (sensory FX QA)");
                   this.console.say("/rt on|off  /gi off|low|high  /ssr on|off  /bloom on|off");
                   this.console.say("/fog on|off /rd <2..32>   /fov <55..110>  /biome  /brightness <0.5..2.5>  /difficulty <p|e|n|h>  /gamemode <c|s>  /time <day|noon|night|set N>");
+                  this.console.say("/time freeze|unfreeze|speed <0.05..50>|status   (day-cycle control)");
+                  this.console.say("/weather clear|rain|storm [minutes|forever]   /weather cycle on|off   /weather next");
                   this.console.say("/heal  /kill (respawn)  /mobs (census)  /boss (summon)");
                   this.console.say("/scale <50|67|77|100>   /denoise on|off   /sharp on|off");
                   this.console.say("/vsync on|off   /darkout on|off   /save   /load   /autosave <seconds|off>");
@@ -685,9 +687,13 @@ public final class CommandDispatcher {
                   break;
                case "keybind":
                   if (var2.length < 2 || var2[1].equalsIgnoreCase("list")) {
-                     this.console.say("keybinds (Linux note: sprint also holds LEFT_ALT so Ctrl+Space IME users never need Ctrl):");
+                     this.console.say("keybinds (canon: LEFT CTRL = sprint, LEFT SHIFT = crouch/descend, SPACE = jump/ascend):");
 
                      for (Entry var99 : Keybinds.all().entrySet()) {
+                        if ("scheme".equals(var99.getKey())) {
+                           continue;
+                        }
+
                         this.console
                            .say("  " + (String)var99.getKey() + " -> GLFW#" + var99.getValue() + " (" + Keybinds.nameOf((Integer)var99.getValue()) + ")");
                      }
@@ -926,8 +932,100 @@ public final class CommandDispatcher {
                         .say("canvas -> 49x49 m deck at y=" + var195 + " (" + var188 + " cells cleared) - /canvas palette <1-5>, /canvas export <name>");
                   }
                   break;
-               case "time":
+               case "weather":
                   if (var2.length < 2) {
+                     this.console.say(this.weatherStatus());
+                  } else {
+                     String varWxSub = var2[1].toLowerCase();
+                     switch (varWxSub) {
+                        case "clear":
+                        case "rain":
+                        case "storm": {
+                           int varWxId = varWxSub.equals("clear") ? 0 : (varWxSub.equals("rain") ? 1 : 2);
+                           int varWxTicks = 12000;
+                           boolean varWxForever = false;
+                           if (var2.length >= 3) {
+                              if (var2[2].equalsIgnoreCase("forever") || var2[2].equalsIgnoreCase("hold")) {
+                                 varWxForever = true;
+                              } else {
+                                 try {
+                                    varWxTicks = (int)Math.round(Math.clamp(Double.parseDouble(var2[2]) * 1200.0, 1.0, 14400.0));
+                                 } catch (NumberFormatException var31) {
+                                    this.console.say("/weather clear|rain|storm [minutes|forever]");
+                                    return;
+                                 }
+                              }
+                           }
+
+                           this.world.weather.apply(varWxId, varWxForever ? -1 : varWxTicks, !varWxForever);
+                           this.console
+                              .say(
+                                 "weather -> "
+                                    + varWxSub.toUpperCase()
+                                    + (varWxForever
+                                       ? " (held until you change it)"
+                                       : String.format(" (%.1f min, then the auto cycle resumes)", (double)varWxTicks / 1200.0))
+                              );
+                           break;
+                        }
+                        case "cycle":
+                           if (var2.length >= 3 && var2[2].equalsIgnoreCase("off")) {
+                              this.world.weather.autoCycle = false;
+                              this.console.say("weather auto-cycle OFF (current weather holds)");
+                           } else {
+                              this.world.weather.autoCycle = true;
+                              this.console.say("weather auto-cycle ON (clear 12-30 min, rain 4-10 min, storm 2-6 min)");
+                           }
+                           break;
+                        case "next":
+                           this.world.weather.skip();
+                           this.console.say("weather -> " + this.world.weather.name().toUpperCase() + " (forced roll)");
+                           break;
+                        case "status":
+                           this.console.say(this.weatherStatus());
+                           break;
+                        default:
+                           this.console.say("/weather clear|rain|storm [minutes|forever]   /weather cycle on|off   /weather next   /weather status");
+                     }
+                  }
+                  break;
+               case "time": {
+                  String varTsSub = var2.length >= 2 ? var2[1].toLowerCase() : "";
+                  if (varTsSub.equals("freeze") || varTsSub.equals("pause")) {
+                     this.world.timeFrozen = true;
+                     this.console
+                        .say("day cycle FROZEN at tick " + (int)Math.round(this.world.dayTime * 24000.0) + " (/time unfreeze to resume - the simulation itself keeps running)");
+                  } else if (varTsSub.equals("unfreeze") || varTsSub.equals("resume")) {
+                     this.world.timeFrozen = false;
+                     this.console.say("day cycle resumed");
+                  } else if (varTsSub.equals("speed") || varTsSub.equals("timescale")) {
+                     if (var2.length < 3) {
+                        this.console.say(String.format("time scale = %.2fx (1.00 = vanilla 20-minute day)", this.world.timeScale));
+                     } else {
+                        try {
+                           this.world.timeScale = (float)Math.clamp(Double.parseDouble(var2[2]), 0.05, 50.0);
+                           this.console
+                              .say(
+                                 String.format(
+                                    "time scale -> %.2fx (a full day-cycle now takes %.1f minutes)", this.world.timeScale, 20.0 / (double)this.world.timeScale
+                                 )
+                              );
+                        } catch (NumberFormatException var30) {
+                           this.console.say("/time speed <0.05..50>   (1 = vanilla speed)");
+                        }
+                     }
+                  } else if (varTsSub.equals("status")) {
+                     this.console
+                        .say(
+                           String.format(
+                              "dayTime = %.3f (tick %d)  %s  scale %.2fx",
+                              this.world.dayTime,
+                              (int)Math.round(this.world.dayTime * 24000.0),
+                              this.world.timeFrozen ? "FROZEN" : "running",
+                              this.world.timeScale
+                           )
+                        );
+                  } else if (var2.length < 2) {
                      this.console.say(String.format("dayTime = %.3f (tick %d)", this.world.dayTime, (int)Math.round(this.world.dayTime * 24000.0)));
                   } else {
                      Function<String, Double> var156 = var0 -> {
@@ -985,6 +1083,7 @@ public final class CommandDispatcher {
                      }
                   }
                   break;
+               }
                case "seed":
                   if (var2.length < 2) {
                      this.console.say("seed = " + this.world.seed);
@@ -1549,6 +1648,17 @@ public final class CommandDispatcher {
             this.console.say("error: " + var39);
          }
       }
+   }
+
+   private String weatherStatus() {
+      return String.format(
+         "weather: %s (intensity %d%%, %s, auto-cycle %s)",
+         this.world.weather.name().toUpperCase(),
+         (int)(this.world.weather.intensity * 100.0F),
+         this.world.weather.ticksLeft < 0 ? "held" : String.format("%.1f min left", this.world.weather.minutesLeft()),
+         this.world.weather.autoCycle ? "ON" : "OFF"
+      )
+         + "   -   /weather clear|rain|storm [minutes|forever]   /weather cycle on|off   /weather next";
    }
 
    private double[] safeArrivalDeck(int var1, int var2, int var3) {

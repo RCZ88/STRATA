@@ -551,7 +551,7 @@ public final class Player extends Entity {
          this.staminaDelay = Math.max(this.staminaDelay, 25);
       }
 
-      // v5.6.1: sprint (Shift) now boosts FLIGHT speed too (x2.1) - previously flying ignored
+      // v5.6.3 (canon Track 1): sprint (LEFT CTRL) boosts FLIGHT speed too - previously flying ignored
       // sprint entirely, and holding sprint while flying actually DESCENDED (bug).
       double var13 = this.flying ? (this.sprint ? 1.15 : 0.55) : (var1 ? 0.115 : (this.sneak ? 0.07 : (var12 ? 0.285 : 0.19)));
       if (this.staggerTicks > 0 && !this.flying) {

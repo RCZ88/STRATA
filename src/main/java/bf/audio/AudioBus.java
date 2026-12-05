@@ -34,6 +34,20 @@ public final class AudioBus {
       return this.backend;
    }
 
+   /**
+    * v5.6.2 weather ambience: drives a single dedicated looping source in the
+    * backend. rainGain 0 stops the loop; wind adds gain during storms. Called
+    * once per sim tick - cheap no-op on the silent backend.
+    */
+   public void setWeatherAmbient(float var1, float var2) {
+      float var3 = Math.max(0.0F, Math.min(1.0F, Math.max(var1, var2 * 0.7F)));
+      if (var3 <= 0.005F) {
+         this.backend.setWeatherLoop(null, 0.0F);
+      } else {
+         this.backend.setWeatherLoop("rain_loop", var3 * 0.55F);
+      }
+   }
+
    public int eventsPlayed() {
       return this.dispatched;
    }
@@ -170,6 +184,10 @@ public final class AudioBus {
       }
 
       default void setMaster(float var1) {
+      }
+
+      /** v5.6.2: looping weather ambience (null id = stop). Default = silent. */
+      default void setWeatherLoop(String var1, float var2) {
       }
    }
 

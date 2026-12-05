@@ -771,6 +771,16 @@ public final class Hud {
                String.format("XYZ %.2f / %.2f / %.2f", var3.x, var3.y, var3.z),
                "BLOCK " + var114 + " " + var123 + " " + var133 + "  CHUNK " + (var139 == null ? "-" : var139.cx + " " + var139.cz),
                "BIOME " + (var144 >= 0 ? WorldGen.name(var144) : "-"),
+               "WEATHER "
+                  + var8.weather.name().toUpperCase()
+                  + " "
+                  + (int)(var8.weather.intensity * 100.0F)
+                  + "%"
+                  + (var8.weather.ticksLeft >= 0 ? String.format("  (%.1f MIN)", var8.weather.minutesLeft()) : "")
+                  + "  TIME "
+                  + (int)Math.round(var8.dayTime * 24000.0)
+                  + (var8.timeFrozen ? " [FROZEN]" : "")
+                  + (Math.abs(var8.timeScale - 1.0F) > 0.01F ? String.format(" [%.1fx]", var8.timeScale) : ""),
                "LIGHT SKY " + var8.getSky(var114, var123, var133) + " BLK " + var8.getBlk(var114, var123, var133) + "  UNDER " + var3.diagUnder,
                "MESHER "
                   + (this.managerAsync() ? "ASYNC" : "SYNC")
