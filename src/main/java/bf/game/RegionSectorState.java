@@ -2,137 +2,162 @@ package bf.game;
 
 import bf.world.gen.StrataLayout;
 import bf.world.save.WorldStateLedger;
-
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * STRATA Stage B: Module 3 - REGION SECTOR STATE. Each stratum ring is
- * divided into NAMED TACTICAL SECTORS (S1_VALLEY_DAM, S2_FOUNDRY_RING,
- * S3_VALVE_WEST, ...) loaded from /worldgen/sectors.json; a world position
- * resolves to its sector by (stratum, theta) around World Origin.
- *
- * Runtime state - powered / reclaimed / waterLevelOverride / bossDefeated -
- * persists in the WorldStateLedger under sector.&lt;ID&gt;.&lt;field&gt; inside the
- * same SQLite transaction as chunks (no new tables, no new files):
- *   powered        - the sector's Substation/Dam/Turbine feeds an active grid
- *   reclaimed      - Gloom recession: raised ambient clarity, hostile camps
- *                    convert to safe build zones, gloom_lurker (light<=7)
- *                    spawns disable
- *   waterLevel     - nullable int override; powering an anchor_water_pump
- *                    animates the drawdown (e.g. S3_VALVE_WEST 62 -> 28) and
- *                    exposes dry factory floors WITHOUT regenerating chunks
- *   bossDefeated   - prevents respawn-on-load of cleared arena bosses
- */
 public final class RegionSectorState {
+   private final List<Sector> sectors = new ArrayList<>();
 
-    /** One tactical sector. */
-    public static final class Sector {
-        public String id, name;
-        public int stratum;
-        public double thetaMin, thetaMax;      // degrees, half-open [min, max)
-        public int waterLevelDefault = 62;
-        public int drainTarget = -1;           // -1 = not drainable
-    }
+   private RegionSectorState() {
+   }
 
-    private final List<Sector> sectors = new ArrayList<>();
+   public static RegionSectorState load() {
+      RegionSectorState var0 = new RegionSectorState();
 
-    private RegionSectorState() { }
+      try (InputStream var1 = RegionSectorState.class.getResourceAsStream("/worldgen/sectors.json")) {
+         if (var1 == null) {
+            throw new IllegalStateException("sectors.json missing from classpath");
+         }
 
-    // ------------------------------------------------------------------ loading
+         JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
 
-    public static RegionSectorState load() {
-        RegionSectorState rss = new RegionSectorState();
-        try (InputStream in = RegionSectorState.class.getResourceAsStream("/worldgen/sectors.json")) {
-            if (in == null) throw new IllegalStateException("sectors.json missing from classpath");
-            JsonObject root = new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            for (JsonElement el : root.getAsJsonArray("sectors")) {
-                JsonObject o = el.getAsJsonObject();
-                Sector s = new Sector();
-                s.id = o.get("id").getAsString();
-                s.name = o.has("name") ? o.get("name").getAsString() : s.id;
-                s.stratum = o.get("stratum").getAsInt();
-                JsonArray th = o.getAsJsonArray("thetaDeg");
-                s.thetaMin = th.get(0).getAsDouble();
-                s.thetaMax = th.get(1).getAsDouble();
-                if (o.has("waterLevelDefault")) s.waterLevelDefault = o.get("waterLevelDefault").getAsInt();
-                if (o.has("drainTarget")) s.drainTarget = o.get("drainTarget").getAsInt();
-                rss.sectors.add(s);
+         for (JsonElement var4 : var2.getAsJsonArray("sectors")) {
+            JsonObject var5 = var4.getAsJsonObject();
+            Sector var6 = new Sector();
+            var6.id = var5.get("id").getAsString();
+            var6.name = var5.has("name") ? var5.get("name").getAsString() : var6.id;
+            var6.stratum = var5.get("stratum").getAsInt();
+            JsonArray var7 = var5.getAsJsonArray("thetaDeg");
+            var6.thetaMin = var7.get(0).getAsDouble();
+            var6.thetaMax = var7.get(1).getAsDouble();
+            if (var5.has("waterLevelDefault")) {
+               var6.waterLevelDefault = var5.get("waterLevelDefault").getAsInt();
             }
-        } catch (Exception e) {
-            System.err.println("[sectors] JSON failed: " + e);
-        }
-        return rss;
-    }
 
-    // ------------------------------------------------------------------ queries
+            if (var5.has("drainTarget")) {
+               var6.drainTarget = var5.get("drainTarget").getAsInt();
+            }
 
-    public int count() { return sectors.size(); }
-    public List<Sector> all() { return sectors; }
-    public Sector sector(String id) {
-        for (Sector s : sectors) if (s.id.equals(id)) return s;
-        return null;
-    }
-    public List<Sector> sectorsof(int stratum) {
-        List<Sector> out = new ArrayList<>();
-        for (Sector s : sectors) if (s.stratum == stratum) out.add(s);
-        return out;
-    }
+            var0.sectors.add(var6);
+         }
+      } catch (Exception var10) {
+         System.err.println("[sectors] JSON failed: " + var10);
+      }
 
-    /**
-     * Resolves a world position to its tactical sector by stratum +
-     * polar angle around World Origin (0,0). The FIRST sector of a stratum
-     * also covers the wraparound wedge.
-     */
-    public Sector sectorAt(StrataLayout layout, int x, int z) {
-        int stratum = layout.stratumAt(x, z);
-        double theta = Math.toDegrees(Math.atan2(z, x));
-        List<Sector> ring = sectorsof(stratum);
-        if (ring.isEmpty()) return null;
-        for (Sector s : ring) {
-            if (inWedge(s, theta)) return s;
-        }
-        return ring.get(0);   // full-circle rings (e.g. S5) always match
-    }
+      return var0;
+   }
 
-    private static boolean inWedge(Sector s, double theta) {
-        double t = ((theta % 360.0) + 360.0) % 360.0;
-        if (s.thetaMin <= s.thetaMax) return t >= s.thetaMin && t < s.thetaMax;
-        return t >= s.thetaMin || t < s.thetaMax;   // wraparound wedge
-    }
+   public int count() {
+      return this.sectors.size();
+   }
 
-    // ------------------------------------------------------------------ state (WorldStateLedger-backed)
+   public List<Sector> all() {
+      return this.sectors;
+   }
 
-    public static String key(String sectorId, String field) { return "sector." + sectorId + "." + field; }
+   public Sector sector(String var1) {
+      for (Sector var3 : this.sectors) {
+         if (var3.id.equals(var1)) {
+            return var3;
+         }
+      }
 
-    public boolean powered(WorldStateLedger led, String id) { return led.getBool(key(id, "powered")); }
-    public void setPowered(WorldStateLedger led, String id, boolean v) { led.setBool(key(id, "powered"), v); }
+      return null;
+   }
 
-    public boolean reclaimed(WorldStateLedger led, String id) { return led.getBool(key(id, "reclaimed")); }
-    public void setReclaimed(WorldStateLedger led, String id, boolean v) { led.setBool(key(id, "reclaimed"), v); }
+   public List<Sector> sectorsof(int var1) {
+      ArrayList var2 = new ArrayList();
 
-    public boolean bossDefeated(WorldStateLedger led, String id) { return led.getBool(key(id, "bossDefeated")); }
-    public void setBossDefeated(WorldStateLedger led, String id, boolean v) { led.setBool(key(id, "bossDefeated"), v); }
+      for (Sector var4 : this.sectors) {
+         if (var4.stratum == var1) {
+            var2.add(var4);
+         }
+      }
 
-    /** Nullable water level override (null = use worldgen default). */
-    public Integer waterLevelOverride(WorldStateLedger led, String id) {
-        return led.has(key(id, "waterLevel")) ? led.getInt(key(id, "waterLevel"), 62) : null;
-    }
+      return var2;
+   }
 
-    public void setWaterLevel(WorldStateLedger led, String id, int y) { led.setInt(key(id, "waterLevel"), y); }
+   public Sector sectorAt(StrataLayout var1, int var2, int var3) {
+      int var4 = var1.stratumAt(var2, var3);
+      double var5 = Math.toDegrees(Math.atan2((double)var3, (double)var2));
+      List<Sector> var7 = this.sectorsof(var4);
+      if (var7.isEmpty()) {
+         return null;
+      } else {
+         for (Sector var9 : var7) {
+            if (inWedge(var9, var5)) {
+               return var9;
+            }
+         }
 
-    /** Effective water plane for a position: override if set, else the sector default. */
-    public int waterLevelAt(StrataLayout layout, WorldStateLedger led, int x, int z) {
-        Sector s = sectorAt(layout, x, z);
-        if (s == null) return 62;
-        Integer o = waterLevelOverride(led, s.id);
-        return o == null ? s.waterLevelDefault : o;
-    }
+         return (Sector)var7.get(0);
+      }
+   }
+
+   private static boolean inWedge(Sector var0, double var1) {
+      double var3 = (var1 % 360.0 + 360.0) % 360.0;
+      return var0.thetaMin <= var0.thetaMax ? var3 >= var0.thetaMin && var3 < var0.thetaMax : var3 >= var0.thetaMin || var3 < var0.thetaMax;
+   }
+
+   public static String key(String var0, String var1) {
+      return "sector." + var0 + "." + var1;
+   }
+
+   public boolean powered(WorldStateLedger var1, String var2) {
+      return var1.getBool(key(var2, "powered"));
+   }
+
+   public void setPowered(WorldStateLedger var1, String var2, boolean var3) {
+      var1.setBool(key(var2, "powered"), var3);
+   }
+
+   public boolean reclaimed(WorldStateLedger var1, String var2) {
+      return var1.getBool(key(var2, "reclaimed"));
+   }
+
+   public void setReclaimed(WorldStateLedger var1, String var2, boolean var3) {
+      var1.setBool(key(var2, "reclaimed"), var3);
+   }
+
+   public boolean bossDefeated(WorldStateLedger var1, String var2) {
+      return var1.getBool(key(var2, "bossDefeated"));
+   }
+
+   public void setBossDefeated(WorldStateLedger var1, String var2, boolean var3) {
+      var1.setBool(key(var2, "bossDefeated"), var3);
+   }
+
+   public Integer waterLevelOverride(WorldStateLedger var1, String var2) {
+      return var1.has(key(var2, "waterLevel")) ? var1.getInt(key(var2, "waterLevel"), 62) : null;
+   }
+
+   public void setWaterLevel(WorldStateLedger var1, String var2, int var3) {
+      var1.setInt(key(var2, "waterLevel"), var3);
+   }
+
+   public int waterLevelAt(StrataLayout var1, WorldStateLedger var2, int var3, int var4) {
+      Sector var5 = this.sectorAt(var1, var3, var4);
+      if (var5 == null) {
+         return 62;
+      } else {
+         Integer var6 = this.waterLevelOverride(var2, var5.id);
+         return var6 == null ? var5.waterLevelDefault : var6;
+      }
+   }
+
+   public static final class Sector {
+      public String id;
+      public String name;
+      public int stratum;
+      public double thetaMin;
+      public double thetaMax;
+      public int waterLevelDefault = 62;
+      public int drainTarget = -1;
+   }
 }

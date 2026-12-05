@@ -1,0 +1,78 @@
+{
+ "format": "strata.bosses.v1",
+ "comment": "G7 JSON boss catalog: the ONE data source for boss stats (health, damage, poise, knockback resist). Aliases resolve like spawnBossById. Missing file or entry = the code defaults stand.",
+ "bosses": [
+  {
+   "id": "husk_king",
+   "name": "HUSK KING",
+   "kind": "husk_king",
+   "aliases": [],
+   "stratum": "S1",
+   "health": 120, "damage": 5, "poise": 80, "knockbackResist": 0.75,
+   "title": "THE HUSK KING RISES. FELL HIM."
+  },
+  {
+   "id": "valkor",
+   "name": "VALKOR",
+   "kind": "valkor",
+   "aliases": ["valkor_boss"],
+   "stratum": "S2",
+   "health": 240, "damage": 7, "poise": 120, "knockbackResist": 0.85,
+   "title": "VALKOR TAKES THE COLD FORGE"
+  },
+  {
+   "id": "iron_colossus",
+   "name": "IRON COLOSSUS",
+   "kind": "iron_colossus",
+   "aliases": [],
+   "stratum": "S2",
+   "health": 200, "damage": 9, "poise": 100, "knockbackResist": 0.9,
+   "title": "THE IRON COLOSSUS GUARDS THE BLAST HALL"
+  },
+  {
+   "id": "kiln_warden",
+   "name": "KILN WARDEN",
+   "kind": "kiln_warden",
+   "aliases": [],
+   "stratum": "S2",
+   "health": 90, "damage": 6, "poise": 60, "knockbackResist": 0.5,
+   "title": "THE KILN WARDEN WAKES"
+  },
+  {
+   "id": "valkor_iron_colossus",
+   "name": "VALKOR, THE IRON COLOSSUS",
+   "kind": "valkor_iron_colossus",
+   "aliases": [],
+   "stratum": "S3",
+   "health": 520, "damage": 10, "poise": 160, "knockbackResist": 0.92,
+   "title": "VALKOR, THE IRON COLOSSUS TAKES THE KILN FLOOR"
+  },
+  {
+   "id": "ophir",
+   "name": "OPHIR, THE ABYSSAL LEVIATHAN",
+   "kind": "ophir_abyssal_leviathan",
+   "aliases": ["ophir_abyssal_leviathan"],
+   "stratum": "S3",
+   "health": 650, "damage": 11, "poise": 200, "knockbackResist": 0.95,
+   "title": "OPHIR, THE ABYSSAL LEVIATHAN COILS IN THE VAULT"
+  },
+  {
+   "id": "solis_zero",
+   "name": "SOLIS ZERO",
+   "kind": "solis_zero_broken_relay",
+   "aliases": ["solis_zero_broken_relay"],
+   "stratum": "S4",
+   "health": 380, "damage": 8, "poise": 140, "knockbackResist": 0.88,
+   "title": "SOLIS ZERO SPLITS THE DOME LIGHT"
+  },
+  {
+   "id": "bramble_sentinel",
+   "name": "THE BRAMBLE SENTINEL",
+   "kind": "bramble_sentinel",
+   "aliases": [],
+   "stratum": "S1",
+   "health": 200, "damage": 6, "poise": 100, "knockbackResist": 0.8,
+   "title": "THE BRAMBLE SENTINEL RISES FROM THE SPILLWAY"
+  }
+ ]
+}

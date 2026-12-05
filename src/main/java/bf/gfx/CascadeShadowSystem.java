@@ -4,97 +4,71 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-/**
- * STRATA Phase 7: 3-cascade directional shadow-map (CSM) fitting.
- *
- * For every cascade the camera frustum slice [prevSplit, split] is bounded by
- * a rotation-invariant sphere; the light view aims at the sphere center from
- * pullBack = radius + 96 along the sun direction (captures tall occluders
- * behind the frustum), and the ortho window is TEXEL-SNAPPED in light-view
- * space so the shadow map never swims while the camera translates:
- *  - bounding SPHERE (not AABB) -> zero rotational swimming,
- *  - texel snapping (worldUnitsPerTexel = 2r / mapSize) -> zero translational
- *    swimming,
- *  - GL_DEPTH_CLAMP in the render pass handles the near-plane clip.
- */
 public final class CascadeShadowSystem {
-    public static final int CASCADES = 3;
-    /** View-distance splits (blocks): near detail -> mid -> far. */
-    public static final float[] SPLITS = {18.0f, 52.0f, 150.0f};
+   public static final int CASCADES = 3;
+   public static final float[] SPLITS = new float[]{18.0F, 52.0F, 150.0F};
+   private final Matrix4f invViewProj = new Matrix4f();
+   private final Matrix4f lightView = new Matrix4f();
+   private final Matrix4f lightProj = new Matrix4f();
+   private final Vector3f[] corners = new Vector3f[8];
+   private final Vector3f center = new Vector3f();
+   private final Vector3f up = new Vector3f();
+   private final Vector3f eye = new Vector3f();
+   private final Vector4f tmp = new Vector4f();
 
-    private final Matrix4f invViewProj = new Matrix4f();
-    private final Matrix4f lightView = new Matrix4f();
-    private final Matrix4f lightProj = new Matrix4f();
-    private final Vector3f[] corners = new Vector3f[8];
-    private final Vector3f center = new Vector3f();
-    private final Vector3f up = new Vector3f();
-    private final Vector3f eye = new Vector3f();
-    private final Vector4f tmp = new Vector4f();
+   public CascadeShadowSystem() {
+      for (int var1 = 0; var1 < 8; var1++) {
+         this.corners[var1] = new Vector3f();
+      }
+   }
 
-    public CascadeShadowSystem() {
-        for (int i = 0; i < 8; i++) corners[i] = new Vector3f();
-    }
+   public void updateCascades(Matrix4f var1, float var2, float var3, float var4, Vector3f var5, int var6, Matrix4f[] var7, float[] var8) {
+      float var9 = Math.max(var4, 0.05F);
 
-    /**
-     * Computes the per-cascade light view-projection matrices + texel world size.
-     *
-     * @param camView       camera view matrix (unjittered)
-     * @param fovRad       vertical FOV (radians)
-     * @param aspect        width / height
-     * @param camNear       camera near plane
-     * @param sunDir       NORMALIZED direction TO the sun
-     * @param shadowMapSize cascade map resolution (2048 hardware, 1024 software)
-     * @param outLightVP    output[CASCADES] matrices (reused, not reallocated)
-     * @param outTexelWorld output[CASCADES] world units per shadow texel
-     */
-    public void updateCascades(Matrix4f camView, float fovRad, float aspect, float camNear,
-                              Vector3f sunDir, int shadowMapSize,
-                              Matrix4f[] outLightVP, float[] outTexelWorld) {
-        float prevNear = Math.max(camNear, 0.05f);
-        for (int c = 0; c < CASCADES; c++) {
-            float cFar = SPLITS[c];
+      for (int var10 = 0; var10 < 3; var10++) {
+         float var11 = SPLITS[var10];
+         new Matrix4f().perspective(var2, var3, var9, var11).mul(var1, this.invViewProj).invert();
+         this.center.zero();
+         int var12 = 0;
 
-            // 1. frustum corners of [prevNear, cFar] in world space
-            new Matrix4f().perspective(fovRad, aspect, prevNear, cFar).mul(camView, invViewProj).invert();
-            center.zero();
-            int idx = 0;
-            for (int x = 0; x < 2; x++)
-                for (int y = 0; y < 2; y++)
-                    for (int z = 0; z < 2; z++) {
-                        tmp.set(x * 2f - 1f, y * 2f - 1f, z * 2f - 1f, 1f).mul(invViewProj);
-                        corners[idx].set(tmp.x / tmp.w, tmp.y / tmp.w, tmp.z / tmp.w);
-                        center.add(corners[idx]);
-                        idx++;
-                    }
-            center.div(8.0f);
+         for (int var13 = 0; var13 < 2; var13++) {
+            for (int var14 = 0; var14 < 2; var14++) {
+               for (int var15 = 0; var15 < 2; var15++) {
+                  this.tmp.set((float)var13 * 2.0F - 1.0F, (float)var14 * 2.0F - 1.0F, (float)var15 * 2.0F - 1.0F, 1.0F).mul(this.invViewProj);
+                  this.corners[var12].set(this.tmp.x / this.tmp.w, this.tmp.y / this.tmp.w, this.tmp.z / this.tmp.w);
+                  this.center.add(this.corners[var12]);
+                  var12++;
+               }
+            }
+         }
 
-            // 2. rotation-invariant bounding sphere radius (16ths to kill fp drift)
-            float radius = 0.0f;
-            for (int i = 0; i < 8; i++) radius = Math.max(radius, corners[i].distance(center));
-            radius = (float) (Math.ceil(radius * 16.0) / 16.0);
+         this.center.div(8.0F);
+         float var20 = 0.0F;
 
-            // 3. light view: eye pulled back along the sun so tall cliffs behind
-            //    the frustum still land inside the ortho near bound
-            if (Math.abs(sunDir.y) > 0.98f) up.set(0f, 0f, 1f);
-            else up.set(0f, 1f, 0f);
-            float pullBack = radius + 96.0f;
-            eye.set(center).fma(pullBack, sunDir);
-            lightView.setLookAt(eye, center, up);
+         for (int var22 = 0; var22 < 8; var22++) {
+            var20 = Math.max(var20, this.corners[var22].distance(this.center));
+         }
 
-            // 4. texel snapping in light-view space (zero translational swimming)
-            float worldUnitsPerTexel = (radius * 2.0f) / shadowMapSize;
-            outTexelWorld[c] = worldUnitsPerTexel;
-            tmp.set(center.x, center.y, center.z, 1.0f).mul(lightView);
-            float snapX = (float) Math.floor(tmp.x / worldUnitsPerTexel) * worldUnitsPerTexel;
-            float snapY = (float) Math.floor(tmp.y / worldUnitsPerTexel) * worldUnitsPerTexel;
-            float dx = tmp.x - snapX;
-            float dy = tmp.y - snapY;
+         var20 = (float)(Math.ceil((double)var20 * 16.0) / 16.0);
+         if (Math.abs(var5.y) > 0.98F) {
+            this.up.set(0.0F, 0.0F, 1.0F);
+         } else {
+            this.up.set(0.0F, 1.0F, 0.0F);
+         }
 
-            lightProj.setOrtho(-radius - dx, radius - dx,
-                    -radius - dy, radius - dy,
-                    0.5f, pullBack + radius + 64.0f);
-            lightProj.mul(lightView, outLightVP[c]);
-            prevNear = cFar;
-        }
-    }
+         float var23 = var20 + 96.0F;
+         this.eye.set(this.center).fma(var23, var5);
+         this.lightView.setLookAt(this.eye, this.center, this.up);
+         float var24 = var20 * 2.0F / (float)var6;
+         var8[var10] = var24;
+         this.tmp.set(this.center.x, this.center.y, this.center.z, 1.0F).mul(this.lightView);
+         float var16 = (float)Math.floor((double)(this.tmp.x / var24)) * var24;
+         float var17 = (float)Math.floor((double)(this.tmp.y / var24)) * var24;
+         float var18 = this.tmp.x - var16;
+         float var19 = this.tmp.y - var17;
+         this.lightProj.setOrtho(-var20 - var18, var20 - var18, -var20 - var19, var20 - var19, 0.5F, var23 + var20 + 64.0F);
+         this.lightProj.mul(this.lightView, var7[var10]);
+         var9 = var11;
+      }
+   }
 }

@@ -1,103 +1,131 @@
 package bf.entity;
 
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * STRATA Stage A (Sprint 2A): MOSS STALKER - the ambush forest/ruin stalker
- * (boxmodel "moss_stalker", DesignBridge v5 export v3).
- *
- * Low-profile quadruped that closes distance in a stealth crouch, then
- * LUNGES: the lunge carries poise impact - a landed lunge steals a chunk of
- * the player's poise bar (combat synergy: dodge (Q) sidesteps the charge).
- *
- * Clips bound from the shipped JSON: idle / run / lunge_attack / hit / death.
- * Rendered as a posed entity-anchored boxmodel (feet anchor, local-origin yaw).
- */
 public final class MossStalker extends BoxmodelMob {
+   public static final int LUNGE_COOLDOWN = 34;
+   public static final double LUNGE_RANGE = 4.2;
+   public static final float RENDER_SCALE = 1.0F;
+   private int lungeCd;
+   private boolean lunging;
 
-    /** Ticks between lunges after the stealth approach closes to range. */
-    public static final int LUNGE_COOLDOWN = 34;
-    /** Range band where the crouch turns into a lunge (blocks). */
-    public static final double LUNGE_RANGE = 4.2;
+   public MossStalker(double var1, double var3, double var5, Rng var7) {
+      super(Kind.MOSS_STALKER, var1, var3, var5, var7);
+   }
 
-    public static final float RENDER_SCALE = 1.0f;
+   @Override
+   public String modelKey() {
+      return "moss_stalker";
+   }
 
-    private int lungeCd;
-    private boolean lunging;
+   @Override
+   public float renderScale() {
+      return 1.0F;
+   }
 
-    public MossStalker(double x, double y, double z, Rng rng) {
-        super(Kind.MOSS_STALKER, x, y, z, rng);
-    }
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      if (this.lungeCd > 0) {
+         this.lungeCd--;
+      }
 
-    @Override
-    public String modelKey() { return "moss_stalker"; }
+      this.lunging = this.lungeCd > 26;
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      if (this.staggerTicks <= 0 && this.playerVulnerable) {
+         double var15 = var13 < 17.64 ? 0.1 : (double)this.moveSpeed * 0.62;
+         this.yaw = (float)Math.atan2(var9, -var11);
+         this.vx = this.vx + (Math.sin((double)this.yaw) * var15 - this.vx) * 0.22;
+         this.vz = this.vz + (-Math.cos((double)this.yaw) * var15 - this.vz) * 0.22;
+         if (var13 < 17.64 && var13 > 1.9599999999999997 && this.lungeCd <= 0 && this.attackCd <= 0) {
+            this.lungeCd = 34;
+            this.lunging = true;
+            this.vx = this.vx + Math.sin((double)this.yaw) * 0.42;
+            this.vz = this.vz + -Math.cos((double)this.yaw) * 0.42;
+            this.vy = Math.max(this.vy, 0.16);
+         }
+      }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+      this.vy = Math.max(this.vy - 0.08, -3.6);
+      Physics.MoveResult var20 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var20.x;
+      this.y = var20.y;
+      this.z = var20.z;
+      if (var20.hitX) {
+         this.vx = 0.0;
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        if (lungeCd > 0) lungeCd--;
-        lunging = lungeCd > LUNGE_COOLDOWN - 8;      // the burst window at the end of cooldown
+      if (var20.hitZ) {
+         this.vz = 0.0;
+      }
 
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
+      if (var20.hitY) {
+         this.vy = 0.0;
+      }
 
-        if (staggerTicks <= 0 && playerVulnerable) {   // G2.4: creative never stalked
-            // stealth approach: slower than run speed until inside lunge range
-            double approach = distSq < LUNGE_RANGE * LUNGE_RANGE ? 0.10 : moveSpeed * 0.62;
-            yaw = (float) Math.atan2(dx, -dz);
-            vx += (Math.sin(yaw) * approach - vx) * 0.22;
-            vz += (-Math.cos(yaw) * approach - vz) * 0.22;
-            // LUNGE: burst toward the player once the crouch closes the gap
-            if (distSq < LUNGE_RANGE * LUNGE_RANGE && distSq > 1.4 * 1.4 && lungeCd <= 0 && attackCd <= 0) {
-                lungeCd = LUNGE_COOLDOWN;
-                lunging = true;
-                vx += Math.sin(yaw) * 0.42;
-                vz += -Math.cos(yaw) * 0.42;
-                vy = Math.max(vy, 0.16);
-            }
-        }
+      this.onGround = var20.onGround;
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-        vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 5.0;
-        if (y < -4) dead = true;
-        double despawnR = boss ? 110 : 72;
-        if (distSq > despawnR * despawnR) dead = true;
-        alive = !dead;
-    }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-    /** True inside the active lunge burst (extra contact damage + poise steal). */
-    public boolean lunging() { return lunging; }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
 
-    @Override
-    protected String primaryClip() {
-        if (hurtFlash > 8) return "hit";
-        if (lunging) return "lunge_attack";
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? "run" : "idle";
-    }
+      double var16 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var16 > 0.005) {
+         this.walkAnim += var16 * 5.0;
+      }
 
-    @Override
-    protected float clipSpeed() {
-        if (lunging) return 1.8f;
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 1.2f : 0.35f;
-    }
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
+
+      double var18 = this.boss ? 110.0 : 72.0;
+      if (var13 > var18 * var18) {
+         this.dead = true;
+      }
+
+      this.alive = !this.dead;
+   }
+
+   public boolean lunging() {
+      return this.lunging;
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.hurtFlash > 8) {
+         return "hit";
+      } else if (this.lunging) {
+         return "lunge_attack";
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? "run" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      if (this.lunging) {
+         return 1.8F;
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? 1.2F : 0.35F;
+      }
+   }
 }

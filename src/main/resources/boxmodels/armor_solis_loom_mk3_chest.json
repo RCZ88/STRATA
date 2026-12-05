@@ -1,0 +1,1377 @@
+{
+  "name": "armor_solis_loom_mk3_chest",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "torso_anchor",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            12.0,
+            12.0,
+            8.0
+          ],
+          "color": "#20262b"
+        }
+      ]
+    },
+    {
+      "name": "ceramic_cuirass",
+      "parent": "torso_anchor",
+      "pivot": [
+        0.0,
+        18.0,
+        -3.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            16.0,
+            -5.75
+          ],
+          "size": [
+            12.0,
+            7.0,
+            3.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -6.5,
+            19.0,
+            -4.5
+          ],
+          "size": [
+            3.5,
+            3.0,
+            1.1
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            3.0,
+            19.0,
+            -4.5
+          ],
+          "size": [
+            3.5,
+            3.0,
+            1.1
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            -4.0,
+            13.0,
+            -5.2
+          ],
+          "size": [
+            8.0,
+            4.0,
+            2.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -4.5,
+            21.875,
+            -5.825
+          ],
+          "size": [
+            9.0,
+            2.25,
+            2.25
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "backpack_gimbal",
+      "parent": "torso_anchor",
+      "pivot": [
+        0.0,
+        20.0,
+        5.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.0,
+            16.0,
+            3.5
+          ],
+          "size": [
+            6.0,
+            8.0,
+            3.0
+          ],
+          "color": "#20262b"
+        },
+        {
+          "origin": [
+            -3.0,
+            32.0,
+            5.5
+          ],
+          "size": [
+            6.0,
+            3.0,
+            3.0
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "halo_core",
+      "parent": "backpack_gimbal",
+      "pivot": [
+        0.0,
+        24.0,
+        6.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.0,
+            22.5,
+            5.5
+          ],
+          "size": [
+            4.0,
+            3.0,
+            1.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            -1.0,
+            23.0,
+            6.5
+          ],
+          "size": [
+            2.0,
+            2.0,
+            0.5
+          ],
+          "color": "#dfffff"
+        }
+      ]
+    },
+    {
+      "name": "halo_outer",
+      "parent": "backpack_gimbal",
+      "pivot": [
+        0.0,
+        24.0,
+        2.25
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9.0,
+            28.5,
+            0.0
+          ],
+          "size": [
+            18.0,
+            4.5,
+            4.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -9.0,
+            15.0,
+            0.0
+          ],
+          "size": [
+            18.0,
+            4.5,
+            4.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -9.0,
+            19.5,
+            0.0
+          ],
+          "size": [
+            4.5,
+            9.0,
+            4.5
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            4.5,
+            19.5,
+            0.0
+          ],
+          "size": [
+            4.5,
+            9.0,
+            4.5
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "halo_mid",
+      "parent": "backpack_gimbal",
+      "pivot": [
+        0.0,
+        24.0,
+        6.25
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -7.0,
+            27.5,
+            4.5
+          ],
+          "size": [
+            14.0,
+            3.5,
+            3.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -7.0,
+            17.0,
+            4.5
+          ],
+          "size": [
+            14.0,
+            3.5,
+            3.5
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            -7.0,
+            20.5,
+            4.5
+          ],
+          "size": [
+            3.5,
+            7.0,
+            3.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            3.5,
+            20.5,
+            4.5
+          ],
+          "size": [
+            3.5,
+            7.0,
+            3.5
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "halo_inner",
+      "parent": "backpack_gimbal",
+      "pivot": [
+        0.0,
+        24.0,
+        9.25
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            26.5,
+            8.0
+          ],
+          "size": [
+            10.0,
+            2.5,
+            2.5
+          ],
+          "color": "#b89b5e"
+        },
+        {
+          "origin": [
+            -5.0,
+            19.0,
+            8.0
+          ],
+          "size": [
+            10.0,
+            2.5,
+            2.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -5.0,
+            21.5,
+            8.0
+          ],
+          "size": [
+            2.5,
+            5.0,
+            2.5
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            2.5,
+            21.5,
+            8.0
+          ],
+          "size": [
+            2.5,
+            5.0,
+            2.5
+          ],
+          "color": "#b89b5e"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_l",
+      "parent": "torso_anchor",
+      "pivot": [
+        6.0,
+        23.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            6.0,
+            22.0,
+            -2.0
+          ],
+          "size": [
+            1.0,
+            2.0,
+            4.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            6.2,
+            22.5,
+            -2.5
+          ],
+          "size": [
+            0.5999999999999996,
+            1.0,
+            0.7
+          ],
+          "color": "#ffae42"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_seg_l1",
+      "parent": "pauldron_l",
+      "pivot": [
+        7.5,
+        24.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            8.5,
+            23.875,
+            -3.5
+          ],
+          "size": [
+            2.5,
+            1.75,
+            7.0
+          ],
+          "color": "#eae6df"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_seg_l2",
+      "parent": "pauldron_l",
+      "pivot": [
+        7.5,
+        21.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            8.5,
+            19.375,
+            -3.5
+          ],
+          "size": [
+            2.5,
+            1.75,
+            7.0
+          ],
+          "color": "#e6e4dc"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_r",
+      "parent": "torso_anchor",
+      "pivot": [
+        -6.0,
+        23.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -7.0,
+            22.0,
+            -2.0
+          ],
+          "size": [
+            1.0,
+            2.0,
+            4.0
+          ],
+          "color": "#171b20"
+        },
+        {
+          "origin": [
+            -6.8,
+            22.5,
+            -2.5
+          ],
+          "size": [
+            0.5999999999999996,
+            1.0,
+            0.7
+          ],
+          "color": "#ffae42"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_seg_r1",
+      "parent": "pauldron_r",
+      "pivot": [
+        -7.5,
+        24.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11.0,
+            23.875,
+            -3.5
+          ],
+          "size": [
+            2.5,
+            1.75,
+            7.0
+          ],
+          "color": "#eae6df"
+        }
+      ]
+    },
+    {
+      "name": "pauldron_seg_r2",
+      "parent": "pauldron_r",
+      "pivot": [
+        -7.5,
+        21.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11.0,
+            19.375,
+            -3.5
+          ],
+          "size": [
+            2.5,
+            1.75,
+            7.0
+          ],
+          "color": "#e6e4dc"
+        }
+      ]
+    },
+    {
+      "name": "arm_l_anchor",
+      "parent": "torso_anchor",
+      "pivot": [
+        5.0,
+        18.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            4.5,
+            12.0,
+            -2.5
+          ],
+          "size": [
+            2.0,
+            8.0,
+            6.0
+          ],
+          "color": "#20262b"
+        }
+      ]
+    },
+    {
+      "name": "prism_gauntlet_l",
+      "parent": "arm_l_anchor",
+      "pivot": [
+        5.5,
+        15.0,
+        -2.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            5.0,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            1.5,
+            4.0,
+            1.0
+          ],
+          "color": "#dfffff"
+        },
+        {
+          "origin": [
+            6.0,
+            13.0,
+            -4.4
+          ],
+          "size": [
+            0.5999999999999996,
+            2.0,
+            0.7000000000000002
+          ],
+          "color": "#4cf2ff"
+        }
+      ]
+    },
+    {
+      "name": "arm_r_anchor",
+      "parent": "torso_anchor",
+      "pivot": [
+        -5.0,
+        18.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.5,
+            12.0,
+            -2.5
+          ],
+          "size": [
+            2.0,
+            8.0,
+            6.0
+          ],
+          "color": "#20262b"
+        }
+      ]
+    },
+    {
+      "name": "prism_gauntlet_r",
+      "parent": "arm_r_anchor",
+      "pivot": [
+        -5.5,
+        15.0,
+        -2.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            1.5,
+            4.0,
+            1.0
+          ],
+          "color": "#dfffff"
+        },
+        {
+          "origin": [
+            -6.6,
+            13.0,
+            -4.4
+          ],
+          "size": [
+            0.5999999999999996,
+            2.0,
+            0.7000000000000002
+          ],
+          "color": "#4cf2ff"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_l1",
+      "parent": "halo_core",
+      "pivot": [
+        7.5,
+        19.5,
+        5.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            6.25,
+            19.5,
+            4.25
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.5
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            6.95,
+            19.5,
+            5.05
+          ],
+          "size": [
+            2.499999999999999,
+            10.0,
+            2.5
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_l2",
+      "parent": "halo_core",
+      "pivot": [
+        7.9,
+        19.5,
+        6.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            6.65,
+            19.5,
+            5.25
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.5
+          ],
+          "color": "#dfffff"
+        },
+        {
+          "origin": [
+            7.35,
+            19.5,
+            6.05
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.500000000000001
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_l3",
+      "parent": "halo_core",
+      "pivot": [
+        7.9,
+        19.5,
+        7.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            7.05,
+            19.5,
+            6.25
+          ],
+          "size": [
+            2.500000000000001,
+            10.0,
+            2.5
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            7.75,
+            19.5,
+            7.05
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.500000000000001
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_r1",
+      "parent": "halo_core",
+      "pivot": [
+        -7.5,
+        19.5,
+        5.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -8.75,
+            19.5,
+            4.25
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.5
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            -9.45,
+            19.5,
+            5.05
+          ],
+          "size": [
+            2.499999999999999,
+            10.0,
+            2.5
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_r2",
+      "parent": "halo_core",
+      "pivot": [
+        -7.9,
+        19.5,
+        6.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9.15,
+            19.5,
+            5.25
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.5
+          ],
+          "color": "#dfffff"
+        },
+        {
+          "origin": [
+            -9.85,
+            19.5,
+            6.05
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.500000000000001
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "wing_vane_r3",
+      "parent": "halo_core",
+      "pivot": [
+        -7.9,
+        19.5,
+        7.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9.55,
+            19.5,
+            6.25
+          ],
+          "size": [
+            2.500000000000001,
+            10.0,
+            2.5
+          ],
+          "color": "#4cf2ff"
+        },
+        {
+          "origin": [
+            -10.25,
+            19.5,
+            7.05
+          ],
+          "size": [
+            2.5,
+            10.0,
+            2.500000000000001
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "Idle_Gyro": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "halo_outer",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 1.5,
+          "bone": "halo_outer",
+          "rot": [
+            0.0,
+            0.0,
+            180.0
+          ]
+        },
+        {
+          "t": 3.0,
+          "bone": "halo_outer",
+          "rot": [
+            0.0,
+            0.0,
+            360.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "halo_mid",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 1.5,
+          "bone": "halo_mid",
+          "rot": [
+            -180.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 3.0,
+          "bone": "halo_mid",
+          "rot": [
+            -360.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "halo_inner",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 1.5,
+          "bone": "halo_inner",
+          "rot": [
+            0.0,
+            180.0,
+            0.0
+          ]
+        },
+        {
+          "t": 3.0,
+          "bone": "halo_inner",
+          "rot": [
+            0.0,
+            360.0,
+            0.0
+          ]
+        }
+      ],
+      "fps": 30.0
+    },
+    "Jump_Glide_Deploy": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            0.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            0.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            0.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            0.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            0.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            0.0,
+            65.0
+          ]
+        }
+      ],
+      "fps": 30.0
+    },
+    "Air_Dash_Burst": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.333,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        }
+      ],
+      "events": [
+        {
+          "t": 0.0,
+          "type": "fx",
+          "name": "left_prism_trail",
+          "bone": "wing_vane_l2",
+          "socket": "vfx_wing_l",
+          "params": {
+            "fx": "prism_trail"
+          }
+        },
+        {
+          "t": 0.0,
+          "type": "fx",
+          "name": "right_prism_trail",
+          "bone": "wing_vane_r2",
+          "socket": "vfx_wing_r",
+          "params": {
+            "fx": "prism_trail"
+          }
+        }
+      ],
+      "fps": 30.0
+    },
+    "Land_Fold": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_l1",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_l2",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            35.0,
+            -65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_l3",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_r1",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_r2",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            -35.0,
+            65.0
+          ]
+        },
+        {
+          "t": 0.467,
+          "bone": "wing_vane_r3",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "fps": 30.0
+    }
+  },
+  "sockets": {
+    "vfx_halo_core": {
+      "bone": "halo_core",
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "vfx_wing_l": {
+      "bone": "wing_vane_l2",
+      "offset": [
+        0.0,
+        5.0,
+        0.0
+      ]
+    },
+    "vfx_wing_r": {
+      "bone": "wing_vane_r2",
+      "offset": [
+        0.0,
+        5.0,
+        0.0
+      ]
+    },
+    "light_halo": {
+      "bone": "halo_core",
+      "offset": [
+        0.0,
+        0.0,
+        2.0
+      ]
+    }
+  },
+  "fx": {
+    "prism_trail": {
+      "kind": "trail",
+      "color": "#4cf2ff",
+      "count": 16
+    }
+  }
+}

@@ -4,38 +4,46 @@ import bf.entity.Player;
 import bf.phys.Physics;
 import bf.world.World;
 
-/** Headless physics assertions: jump height, step assist, collision integrity. */
 public final class PhysicsProbe {
-    private PhysicsProbe() { }
+   private PhysicsProbe() {
+   }
 
-    public static void run(World world, double sx, double sy, double sz) {
-        System.out.println("=== PHYSICS PROBE ===");
-        Player p = new Player(world);
-        p.setPosition(sx, sy + 0.02, sz);
-        // let it settle
-        for (int i = 0; i < 40; i++) p.tick();
-        boolean groundBefore = p.onGround;
-        // jump
-        p.jump = true;
-        p.tick();
-        p.jump = false;
-        double peak = p.y;
-        int ticks = 0;
-        while (ticks++ < 100) {
-            p.tick();
-            peak = Math.max(peak, p.y);
-            if (p.onGround && ticks > 5) break;
-        }
-        double apex = peak - (sy + 0.02);
-        System.out.printf("jump apex: %.3f blocks (need >= 1.24)%n", apex);
-        check("jump clears 1.25-block ledge", apex >= 1.24 && apex <= 1.42);
-        check("player grounded before/after", groundBefore && p.onGround);
-        check("player not in solid", !Physics.collides(world, p.aabb(), false, null));
-        System.out.println("=== PHYSICS PROBE DONE ===");
-    }
+   public static void run(World var0, double var1, double var3, double var5) {
+      System.out.println("=== PHYSICS PROBE ===");
+      Player var7 = new Player(var0);
+      var7.setPosition(var1, var3 + 0.02, var5);
 
-    static void check(String name, boolean ok) {
-        System.out.println((ok ? "PASS  " : "FAIL  ") + name);
-        if (!ok) throw new AssertionError(name);
-    }
+      for (int var8 = 0; var8 < 40; var8++) {
+         var7.tick();
+      }
+
+      boolean var14 = var7.onGround;
+      var7.jump = true;
+      var7.tick();
+      var7.jump = false;
+      double var9 = var7.y;
+      int var11 = 0;
+
+      while (var11++ < 100) {
+         var7.tick();
+         var9 = Math.max(var9, var7.y);
+         if (var7.onGround && var11 > 5) {
+            break;
+         }
+      }
+
+      double var12 = var9 - (var3 + 0.02);
+      System.out.printf("jump apex: %.3f blocks (need >= 1.24)%n", var12);
+      check("jump clears 1.25-block ledge", var12 >= 1.24 && var12 <= 1.42);
+      check("player grounded before/after", var14 && var7.onGround);
+      check("player not in solid", !Physics.collides(var0, var7.aabb(), false, null));
+      System.out.println("=== PHYSICS PROBE DONE ===");
+   }
+
+   static void check(String var0, boolean var1) {
+      System.out.println((var1 ? "PASS  " : "FAIL  ") + var0);
+      if (!var1) {
+         throw new AssertionError(var0);
+      }
+   }
 }

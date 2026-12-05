@@ -2,10 +2,8 @@ package bf.game;
 
 import bf.world.save.WorldStateLedger;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -13,154 +11,150 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-/**
- * STRATA PHASE 10: THE BARK SYSTEM - the 24 lines of hub dialogue
- * (Story and Script canon) delivered as diegetic subtitles.
- *
- * Canon rules implemented here:
- *  - each bark fires ONCE per seed, the first time its trigger is true
- *    (the fire-once flag is the ledger key {@code bark.heard.<id>}, so it
- *    persists across saves);
- *  - two barks never talk over each other - lines queue and play serially;
- *  - every line is short (canon cap: 12 words) and holds on screen roughly
- *    2.2 s + 0.22 s per word;
- *  - the hub NPC bodies do not exist yet (npc_kaelen / npc_unit07 /
- *    npc_okafor are Design Bridge briefs), so every line plays over the rig
- *    radio with the static-burst mark - the subtitle layer is exactly where
- *    spoken-aloud lines land once the bodies arrive.
- *
- * Triggers: {@code world_start} (fresh seeds), {@code ledger_bool},
- * {@code int_at_least} (Night Debt tiers, turbine repairs, reservoir
- * stages). Evaluation rides the ledger pub/sub bus, so a milestone firing
- * instantly queues its bark.
- */
 public final class Barks {
+   private static List<Bark> barks = new ArrayList<>();
+   private static final Deque<Line> queue = new ArrayDeque<>();
+   private static Line current;
+   private static WorldStateLedger ledger;
+   private static DoubleSupplierCompat clock;
 
-    public record Bark(String id, String speaker, String kind, String key, int value, String line) { }
+   public static void load() {
+      ArrayList var0 = new ArrayList();
 
-    /** One rendered subtitle line. */
-    public static final class Line {
-        public final String speaker, text;
-        public final boolean radio;
-        public final double showUntil;
-        Line(String speaker, String text, boolean radio, double now, double durationSec) {
-            this.speaker = speaker;
-            this.text = text;
-            this.radio = radio;
-            this.showUntil = now + durationSec;
-        }
-    }
+      try {
+         InputStream var2 = Barks.class.getResourceAsStream("/barks.json");
+         if (var2 == null) {
+            throw new IllegalStateException("barks.json not found");
+         }
 
-    private static List<Bark> barks = new ArrayList<>();
-    private static final Deque<Line> queue = new ArrayDeque<>();
-    private static Line current;
-    private static WorldStateLedger ledger;
-    private static DoubleSupplierCompat clock;
+         String var1 = new String(var2.readAllBytes(), StandardCharsets.UTF_8);
+         JsonObject var3 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
 
-    /** Minimal time source so headless tests can drive the queue. */
-    public interface DoubleSupplierCompat { double getAsDouble(); }
+         for (JsonElement var6 : var3.getAsJsonArray("barks")) {
+            JsonObject var7 = var6.getAsJsonObject();
+            var0.add(
+               new Bark(
+                  var7.get("id").getAsString(),
+                  var7.has("speaker") ? var7.get("speaker").getAsString() : "RADIO",
+                  var7.has("kind") ? var7.get("kind").getAsString() : "ledger_bool",
+                  var7.has("key") ? var7.get("key").getAsString() : "",
+                  var7.has("value") ? var7.get("value").getAsInt() : 0,
+                  var7.get("line").getAsString()
+               )
+            );
+         }
+      } catch (Exception var8) {
+         System.err.println("[barks] barks.json load failed: " + var8);
+      }
 
-    // ------------------------------------------------------------------ loading
+      barks = var0;
+   }
 
-    /** Loads barks.json. Never throws - a broken file means a silent radio. */
-    public static void load() {
-        List<Bark> out = new ArrayList<>();
-        try {
-            String json;
-            InputStream in = Barks.class.getResourceAsStream("/barks.json");
-            if (in == null) throw new IllegalStateException("barks.json not found");
-            json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            JsonObject root = new Gson().fromJson(json, JsonObject.class);
-            JsonArray arr = root.getAsJsonArray("barks");
-            for (JsonElement el : arr) {
-                JsonObject o = el.getAsJsonObject();
-                out.add(new Bark(
-                        o.get("id").getAsString(),
-                        o.has("speaker") ? o.get("speaker").getAsString() : "RADIO",
-                        o.has("kind") ? o.get("kind").getAsString() : "ledger_bool",
-                        o.has("key") ? o.get("key").getAsString() : "",
-                        o.has("value") ? o.get("value").getAsInt() : 0,
-                        o.get("line").getAsString()));
+   public static List<Bark> all() {
+      return barks;
+   }
+
+   public static int count() {
+      return barks.size();
+   }
+
+   public static void attach(WorldStateLedger var0, DoubleSupplierCompat var1) {
+      ledger = var0;
+      clock = var1;
+      evaluate();
+   }
+
+   public static void evaluate() {
+      if (ledger != null) {
+         for (Bark var1 : barks) {
+            if (!ledger.getBool("bark.heard." + var1.id) && triggerMet(var1)) {
+               fire(var1);
             }
-        } catch (Exception e) {
-            System.err.println("[barks] barks.json load failed: " + e);
-        }
-        barks = out;
-    }
+         }
+      }
+   }
 
-    public static List<Bark> all() { return barks; }
+   public static void onWorldStart() {
+      if (ledger != null) {
+         for (Bark var1 : barks) {
+            if ("world_start".equals(var1.kind) && !ledger.getBool("bark.heard." + var1.id)) {
+               fire(var1);
+            }
+         }
+      }
+   }
 
-    public static int count() { return barks.size(); }
+   private static boolean triggerMet(Bark var0) {
+      String var1 = var0.kind;
+      switch (var1) {
+         case "world_start":
+            return false;
+         case "ledger_bool":
+            return ledger.getBool(var0.key);
+         case "int_at_least":
+            return ledger.getInt(var0.key, 0) >= var0.value;
+         default:
+            return false;
+      }
+   }
 
-    // ------------------------------------------------------------------ wiring
+   private static void fire(Bark var0) {
+      ledger.setBool("bark.heard." + var0.id, true);
+      double var1 = clock != null ? clock.getAsDouble() : 0.0;
+      int var3 = var0.line.trim().split("\\s+").length;
+      queue.add(new Line(var0.speaker, var0.line, true, var1, 2.2 + 0.22 * (double)var3));
+      System.out.println("[bark] " + var0.id + " (" + var0.speaker + ")");
+   }
 
-    /** Binds the ledger + clock and evaluates immediately (boot restore). */
-    public static void attach(WorldStateLedger led, DoubleSupplierCompat time) {
-        ledger = led;
-        clock = time;
-        evaluate();
-    }
+   public static void pushRadio(String var0, String var1, double var2) {
+      double var4 = clock != null ? clock.getAsDouble() : 0.0;
+      int var6 = var1.trim().split("\\s+").length;
+      double var7 = 2.2 + 0.22 * (double)var6;
+      queue.add(new Line(var0, var1, true, var4, Math.max(var7, var2)));
+   }
 
-    /** Evaluates every armed trigger; fires those satisfied (once each). */
-    public static void evaluate() {
-        if (ledger == null) return;
-        for (Bark b : barks) {
-            if (ledger.getBool("bark.heard." + b.id)) continue;
-            if (!triggerMet(b)) continue;
-            fire(b);
-        }
-    }
+   public static Line poll(double var0) {
+      if (current != null && var0 > current.showUntil) {
+         current = null;
+      }
 
-    /** A fresh seed: fires the game-start bark once per save. */
-    public static void onWorldStart() {
-        if (ledger == null) return;
-        for (Bark b : barks) {
-            if (!"world_start".equals(b.kind)) continue;
-            if (ledger.getBool("bark.heard." + b.id)) continue;
-            fire(b);
-        }
-    }
+      if (current == null && !queue.isEmpty()) {
+         current = queue.poll();
+      }
 
-    private static boolean triggerMet(Bark b) {
-        switch (b.kind) {
-            case "world_start": return false;   // only via onWorldStart()
-            case "ledger_bool": return ledger.getBool(b.key);
-            case "int_at_least": return ledger.getInt(b.key, 0) >= b.value;
-            default: return false;
-        }
-    }
+      return current;
+   }
 
-    private static void fire(Bark b) {
-        ledger.setBool("bark.heard." + b.id, true);
-        double now = clock != null ? clock.getAsDouble() : 0;
-        int words = b.line.trim().split("\\s+").length;
-        queue.add(new Line(b.speaker, b.line, true, now, 2.2 + 0.22 * words));   // radio until hub bodies exist
-        System.out.println("[bark] " + b.id + " (" + b.speaker + ")");
-    }
+   public static void clearForTest() {
+      queue.clear();
+      current = null;
+   }
 
-    /** Queues an arbitrary radio line (relay-console logs use it).
-     *  {@code minDuration} never shortens the canonical word-rate duration. */
-    public static void pushRadio(String speaker, String text, double minDuration) {
-        double now = clock != null ? clock.getAsDouble() : 0;
-        int words = text.trim().split("\\s+").length;
-        double dur = 2.2 + 0.22 * words;
-        queue.add(new Line(speaker, text, true, now, Math.max(dur, minDuration)));
-    }
+   public static int queuedForTest() {
+      return queue.size();
+   }
 
-    // ------------------------------------------------------------------ render pull
+   private Barks() {
+   }
 
-    /** Advances the queue; returns the line to draw right now (or null). */
-    public static Line poll(double now) {
-        if (current != null && now > current.showUntil) current = null;
-        if (current == null && !queue.isEmpty()) current = queue.poll();
-        return current;
-    }
+   public static record Bark(String id, String speaker, String kind, String key, int value, String line) {
+   }
 
-    /** Test hook: clears the queue and the active line. */
-    public static void clearForTest() { queue.clear(); current = null; }
+   public interface DoubleSupplierCompat {
+      double getAsDouble();
+   }
 
-    /** Test hook: number of lines still waiting. */
-    public static int queuedForTest() { return queue.size(); }
+   public static final class Line {
+      public final String speaker;
+      public final String text;
+      public final boolean radio;
+      public final double showUntil;
 
-    private Barks() { }
+      Line(String var1, String var2, boolean var3, double var4, double var6) {
+         this.speaker = var1;
+         this.text = var2;
+         this.radio = var3;
+         this.showUntil = var4 + var6;
+      }
+   }
 }

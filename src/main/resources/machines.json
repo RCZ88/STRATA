@@ -39,7 +39,9 @@
      "outCount": 1,
      "ticks": 80
     }
-   ]
+   ],
+   "visualScale": 1.15,
+   "hint": "Feed ORE (key 1) - crushes it into processed output (key 2 extracts). Needs grid power."
   },
   {
    "key": "thermal_smelter",
@@ -87,27 +89,39 @@
      "outCount": 4,
      "ticks": 80
     }
-   ]
+   ],
+   "visualScale": 1.35,
+   "hint": "Feed raw ingots/ore (key 1); the smelter bakes them at temperature (key 2 extracts). Draws watts while smelting."
   },
   {
    "key": "floodlight_tower",
-   "power": 90
+   "power": 90,
+   "visualScale": 1.5,
+   "hint": "GRID LAMP: wire to a live network - shines at full authored level while powered, goes dark on brownout."
   },
   {
    "key": "arc_brazier",
-   "power": 60
+   "power": 60,
+   "visualScale": 0.85,
+   "hint": "GRID LAMP: the arc flame burns only while the network delivers power. Constant draw."
   },
   {
    "key": "conveyor_belt",
-   "power": 150
+   "power": 150,
+   "visualScale": 1.0,
+   "hint": "Place in a line to move item entities. Feeds machines it runs into."
   },
   {
    "key": "capacitor_bank",
-   "power": 40
+   "power": 40,
+   "visualScale": 1.3,
+   "hint": "Buffers surplus watts. Its charge bars mirror the live network ratio."
   },
   {
    "key": "dynamo_core",
-   "power": 180
+   "power": 180,
+   "visualScale": 1.2,
+   "hint": "Fuel-burning source: load fuel (key 1) - it burns watts into the grid."
   },
   {
    "key": "blast_furnace",
@@ -141,40 +155,58 @@
      "outCount": 1,
      "ticks": 220
     }
-   ]
+   ],
+   "visualScale": 1.6,
+   "hint": "Heavy alloy smelting. Feed ore + fuel (key 1), extract alloys (key 2). Hungry draw."
   },
   {
    "key": "waterwheel_gen",
-   "power": 0
+   "power": 0,
+   "visualScale": 1.8,
+   "hint": "SOURCE: needs a water head above the wheel - deeper column = more watts."
   },
   {
    "key": "waterwheel_generator",
-   "power": 0
+   "power": 0,
+   "visualScale": 2.2,
+   "hint": "The Great Sluice macro turbine. Massive head-pressure source; repair with RMB when broken."
   },
   {
    "key": "field_tether_stake",
-   "power": 0
+   "power": 0,
+   "visualScale": 1.25,
+   "hint": "Anchors a tether field when powered. Pair stakes to fence hostile spawns."
   },
   {
    "key": "catenary_power_pylon",
-   "power": 0
+   "power": 0,
+   "visualScale": 1.9,
+   "hint": "Carries power across long distances (hops cost loss %). Chain pylons between networks."
   },
   {
    "key": "oscilloscope_field_console",
-   "power": 20
+   "power": 20,
+   "visualScale": 1.0,
+   "hint": "Powered console: right-click plays archived RELAY LOGS (a dark console stays silent)."
   },
   {
    "key": "camp_sentry_turret",
-   "power": 120
+   "power": 120,
+   "visualScale": 1.15,
+   "hint": "Armed camp defense: auto-fires at hostiles while the camp transformer feeds it."
   },
   {
    "key": "camp_transformer_box",
-   "power": 0
+   "power": 0,
+   "visualScale": 1.1,
+   "hint": "Raider-camp generator source. Right-click trips/resets its manual breaker."
   },
   {
    "key": "arc_calibration_lathe",
    "power": 240,
-   "recipes": []
+   "recipes": [],
+   "visualScale": 1.25,
+   "hint": "The gear forge: right-click opens calibration (E enhance, R reforge, K/V keep/revert, P pin, O surge)."
   }
  ]
 }

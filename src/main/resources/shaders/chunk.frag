@@ -339,18 +339,23 @@ void main() {
     vec3 indirectSpec = envSpecColor * vSky * F_ibl * mix(0.25, 1.0, totalAO);
 
     // ---- warm physically-scaled block light (torches, furnaces, lava) ----
-    float bl = pow(vBlk, 2.2) * 2.6;
-    vec3 blockContrib = vec3(1.0, 0.62, 0.28) * bl * (diffuse / PI) * mix(0.45, 1.0, totalAO);
+    // G7 LIGHTING OVERHAUL v2 (user report: "light blocks too dark, don't emit
+    // enough"): v1 kept a 1.7 gamma + 3.0 scalar which still left the mid-distance
+    // pool at ~10% albedo. v2 lifts the scalar to 4.4, softens the gamma to 1.5
+    // (the <=7 band no longer collapses), raises the AO floor to 0.72 and boosts
+    // the emissive self-light term so the emitter's own faces read as lit.
+    float bl = pow(vBlk, 1.5) * 4.4;
+    vec3 blockContrib = vec3(1.0, 0.67, 0.34) * bl * (diffuse / PI) * mix(0.72, 1.0, totalAO);
 
     // ---- Phase 7: dynamic socket-anchored lights (floodlights, braziers) ----
     vec3 dynLight = dynamicLightContribution(vPos, Ng, albedo, metallic);
 
     vec3 ambient = indirectDiffuse + indirectSpec + blockContrib + dynLight;
 
-    vec3 color = direct + ambient + diffuse * vEmis * 2.2;
+    vec3 color = direct + ambient + diffuse * vEmis * 3.0;
     // calibrated ambient floor: deep-indigo minimum so shadows stay moody but
     // NEVER pure #000000 (paired with the gloom rule in post.frag)
-    color = max(color, vec3(0.008, 0.010, 0.018));
+    color = max(color, vec3(0.014, 0.016, 0.026));
 
     // Phase 3A: graceful strain warnings - hairline stress cracks on cells in
     // the strained band (0.75 <= ratio < 1.0). Subtle dark veins, not black.
@@ -415,6 +420,15 @@ void main() {
     // Phase 3A: reconstruction ghost overlay - translucent cyan blueprint shell
     if (uGhost == 1) {
         fragColor = vec4(mix(color * 0.25, vec3(0.30, 0.85, 0.95), 0.72), 0.42);
+        return;
+    }
+    // G5.3: the build-ghost validity tints (2 = crimson OBSTRUCTED, 3 = amber FORM-LOCKED)
+    if (uGhost == 2) {
+        fragColor = vec4(mix(color * 0.25, vec3(0.86, 0.16, 0.22), 0.80), 0.46);
+        return;
+    }
+    if (uGhost == 3) {
+        fragColor = vec4(mix(color * 0.25, vec3(0.92, 0.66, 0.19), 0.80), 0.46);
         return;
     }
 

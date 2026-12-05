@@ -1,221 +1,251 @@
 package bf.gfx;
 
-/**
- * STRATA Phase 7: dynamic socket-anchored light list.
- *
- * Pure-Java (no GL) live light registry - the renderer fills it every frame
- * from DesignBridge sockets (light_origin / light_target / vfx_* origins)
- * modulated by the ElectricalSystem power ratio, then:
- *  - uploads it to the binding-1 DynamicLightsUBO for chunk.frag / box.frag /
- *    water.frag (colored point + spot light shading), and
- *  - gameplay queries it headlessly (gloom_stalker light-flinch triggers when
- *    it steps into a lit floodlight cone - HeadlessTest drives the same math).
- *
- * Light model (CPU + GLSL mirror):
- *  - smooth window falloff: (1 - (d/r)^2)^2, hard zero at r,
- *  - spot lights add a cone term (dot(L, dir) >= coneCos),
- *  - three authored emissive channels inject distinct colored light:
- *    thermal #FF6A1A, voltage #FFB830, optic #32E6FF.
- */
+import java.util.Arrays;
+
 public final class DynamicLights {
-    /** Bounded light budget (UBO binding 1 arrays are MAX_LIGHTS long). */
-    public static final int MAX_LIGHTS = 16;
+   public static final int MAX_LIGHTS = 16;
+   public static final int MAX_CANDIDATES = 64;
+   public final float[] x = new float[16];
+   public final float[] y = new float[16];
+   public final float[] z = new float[16];
+   public final float[] r = new float[16];
+   public final float[] g = new float[16];
+   public final float[] b = new float[16];
+   public final float[] intensity = new float[16];
+   public final float[] radius = new float[16];
+   public final float[] dirX = new float[16];
+   public final float[] dirY = new float[16];
+   public final float[] dirZ = new float[16];
+   public final float[] coneCos = new float[16];
+   public int count;
+   private final float[] cX = new float[64];
+   private final float[] cY = new float[64];
+   private final float[] cZ = new float[64];
+   private final float[] cR = new float[64];
+   private final float[] cG = new float[64];
+   private final float[] cB = new float[64];
+   private final float[] cI = new float[64];
+   private final float[] cRad = new float[64];
+   private final float[] cDx = new float[64];
+   private final float[] cDy = new float[64];
+   private final float[] cDz = new float[64];
+   private final float[] cCone = new float[64];
+   private final float[] cDistSq = new float[64];
+   private int candidates;
+   private boolean lanternStaged;
+   private float lX;
+   private float lY;
+   private float lZ;
+   private float lR;
+   private float lG;
+   private float lB;
+   private float lI;
+   private float lRad;
+   private float eyeX;
+   private float eyeY;
+   private float eyeZ;
+   public static final float[] THERMAL = new float[]{1.0F, 0.36F, 0.08F};
+   public static final float[] VOLTAGE = new float[]{1.0F, 0.62F, 0.15F};
+   public static final float[] OPTIC = new float[]{0.25F, 0.85F, 1.0F};
+   public static final float RADIUS_FLOODLIGHT = 26.0F;
+   public static final float RADIUS_BRAZIER = 9.0F;
+   public static final float RADIUS_MACHINE = 5.0F;
 
-    /** Candidate staging budget per frame ( eviction trims to MAX_LIGHTS). */
-    public static final int MAX_CANDIDATES = 64;
+   public void beginFrame(float var1, float var2, float var3) {
+      this.candidates = 0;
+      this.lanternStaged = false;
+      this.count = 0;
+      this.eyeX = var1;
+      this.eyeY = var2;
+      this.eyeZ = var3;
+   }
 
-    // flat packed arrays (one update per frame, zero per-frame allocation)
-    public final float[] x = new float[MAX_LIGHTS];
-    public final float[] y = new float[MAX_LIGHTS];
-    public final float[] z = new float[MAX_LIGHTS];
-    public final float[] r = new float[MAX_LIGHTS];
-    public final float[] g = new float[MAX_LIGHTS];
-    public final float[] b = new float[MAX_LIGHTS];
-    public final float[] intensity = new float[MAX_LIGHTS];
-    public final float[] radius = new float[MAX_LIGHTS];
-    public final float[] dirX = new float[MAX_LIGHTS];
-    public final float[] dirY = new float[MAX_LIGHTS];
-    public final float[] dirZ = new float[MAX_LIGHTS];
-    /** Cone cosine threshold; <= -1.0 marks an OMNI light. */
-    public final float[] coneCos = new float[MAX_LIGHTS];
-    public int count;
+   public void clear() {
+      this.count = 0;
+      this.candidates = 0;
+      this.lanternStaged = false;
+   }
 
-    // ---- Sprint 2B: candidate staging for the 16-slot eviction policy ----
-    // Slot 0 = the player lantern (priority); slots 1..15 = the closest active
-    // emitters by squared distance to the player eye. Distant tether stakes
-    // yield cleanly to nearby machines and combat VFX without overflowing
-    // the frozen 16-light Binding-1 UBO.
-    private final float[] cX = new float[MAX_CANDIDATES];
-    private final float[] cY = new float[MAX_CANDIDATES];
-    private final float[] cZ = new float[MAX_CANDIDATES];
-    private final float[] cR = new float[MAX_CANDIDATES];
-    private final float[] cG = new float[MAX_CANDIDATES];
-    private final float[] cB = new float[MAX_CANDIDATES];
-    private final float[] cI = new float[MAX_CANDIDATES];
-    private final float[] cRad = new float[MAX_CANDIDATES];
-    private final float[] cDx = new float[MAX_CANDIDATES];
-    private final float[] cDy = new float[MAX_CANDIDATES];
-    private final float[] cDz = new float[MAX_CANDIDATES];
-    private final float[] cCone = new float[MAX_CANDIDATES];
-    private final float[] cDistSq = new float[MAX_CANDIDATES];
-    private int candidates;
-    private boolean lanternStaged;
-    private float lX, lY, lZ, lR, lG, lB, lI, lRad;
-    private float eyeX, eyeY, eyeZ;
+   public void addLantern(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8) {
+      this.lX = var1;
+      this.lY = var2;
+      this.lZ = var3;
+      this.lR = var4;
+      this.lG = var5;
+      this.lB = var6;
+      this.lI = var7;
+      this.lRad = var8;
+      this.lanternStaged = true;
+   }
 
-    /** Starts a collection frame with the player eye position (eviction sort key). */
-    public void beginFrame(float eyeX, float eyeY, float eyeZ) {
-        candidates = 0;
-        lanternStaged = false;
-        count = 0;
-        this.eyeX = eyeX;
-        this.eyeY = eyeY;
-        this.eyeZ = eyeZ;
-    }
+   public boolean add(
+      float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9, float var10, float var11, float var12
+   ) {
+      if (this.candidates >= 64) {
+         return false;
+      } else {
+         int var13 = this.candidates++;
+         this.cX[var13] = var1;
+         this.cY[var13] = var2;
+         this.cZ[var13] = var3;
+         this.cR[var13] = var4;
+         this.cG[var13] = var5;
+         this.cB[var13] = var6;
+         this.cI[var13] = var7;
+         this.cRad[var13] = var8;
+         this.cDx[var13] = var9;
+         this.cDy[var13] = var10;
+         this.cDz[var13] = var11;
+         this.cCone[var13] = var12;
+         float var14 = var1 - this.eyeX;
+         float var15 = var2 - this.eyeY;
+         float var16 = var3 - this.eyeZ;
+         this.cDistSq[var13] = var14 * var14 + var15 * var15 + var16 * var16;
+         return true;
+      }
+   }
 
-    /** Backward-compatible clear(): clears BOTH staging and committed lists. */
-    public void clear() {
-        count = 0;
-        candidates = 0;
-        lanternStaged = false;
-    }
+   public void commitBudget() {
+      this.count = 0;
+      if (this.lanternStaged) {
+         this.x[0] = this.lX;
+         this.y[0] = this.lY;
+         this.z[0] = this.lZ;
+         this.r[0] = this.lR;
+         this.g[0] = this.lG;
+         this.b[0] = this.lB;
+         this.intensity[0] = this.lI;
+         this.radius[0] = this.lRad;
+         this.dirX[0] = 0.0F;
+         this.dirY[0] = 0.0F;
+         this.dirZ[0] = 0.0F;
+         this.coneCos[0] = -1.0F;
+         this.count = 1;
+      }
 
-    /** Stages the PLAYER LANTERN - it claims slot 0 unconditionally (priority). */
-    public void addLantern(float px, float py, float pz,
-                           float cr, float cg, float cb, float inten, float rad) {
-        lX = px; lY = py; lZ = pz;
-        lR = cr; lG = cg; lB = cb; lI = inten; lRad = rad;
-        lanternStaged = true;
-    }
+      if (this.candidates != 0) {
+         Integer[] var1 = new Integer[this.candidates];
 
-    /** Stages one candidate light (omni: coneCos <= -1). Returns false when the
-     *  staging budget is full. Committed by {@link #commitBudget()}. */
-    public boolean add(float px, float py, float pz,
-                       float cr, float cg, float cb, float inten, float rad,
-                       float dx, float dy, float dz, float cone) {
-        if (candidates >= MAX_CANDIDATES) return false;
-        int i = candidates++;
-        cX[i] = px; cY[i] = py; cZ[i] = pz;
-        cR[i] = cr; cG[i] = cg; cB[i] = cb;
-        cI[i] = inten; cRad[i] = rad;
-        cDx[i] = dx; cDy[i] = dy; cDz[i] = dz;
-        cCone[i] = cone;
-        float ddx = px - eyeX, ddy = py - eyeY, ddz = pz - eyeZ;
-        cDistSq[i] = ddx * ddx + ddy * ddy + ddz * ddz;
-        return true;
-    }
+         for (int var2 = 0; var2 < this.candidates; var2++) {
+            var1[var2] = var2;
+         }
 
-    /**
-     * Sprint 2B 16-light Binding-1 eviction policy (deterministic):
-     *  - slot 0 = the player lantern (when lit),
-     *  - slots 1..15 = the closest staged emitters sorted by squared distance
-     *    to the player eye (stable insertion order breaks ties), so the
-     *    nearest combat VFX and machines always survive and the most distant
-     *    staged light is evicted first.
-     */
-    public void commitBudget() {
-        count = 0;
-        if (lanternStaged) {
-            x[0] = lX; y[0] = lY; z[0] = lZ;
-            r[0] = lR; g[0] = lG; b[0] = lB;
-            intensity[0] = lI; radius[0] = lRad;
-            dirX[0] = 0; dirY[0] = 0; dirZ[0] = 0; coneCos[0] = -1f;
-            count = 1;
-        }
-        if (candidates == 0) return;
-        // stable distance-ascending index order
-        Integer[] order = new Integer[candidates];
-        for (int i = 0; i < candidates; i++) order[i] = i;
-        java.util.Arrays.sort(order, (a, b2) -> {
-            int c = Float.compare(cDistSq[a], cDistSq[b2]);
-            return c != 0 ? c : Integer.compare(a, b2);
-        });
-        for (int k = 0; k < order.length && count < MAX_LIGHTS; k++) {
-            int i = order[k], slot = count++;
-            x[slot] = cX[i]; y[slot] = cY[i]; z[slot] = cZ[i];
-            r[slot] = cR[i]; g[slot] = cG[i]; b[slot] = cB[i];
-            intensity[slot] = cI[i]; radius[slot] = cRad[i];
-            dirX[slot] = cDx[i]; dirY[slot] = cDy[i]; dirZ[slot] = cDz[i];
-            coneCos[slot] = cCone[i];
-        }
-    }
+         Arrays.sort(var1, (var1x, var2x) -> {
+            int var3x = Float.compare(this.cDistSq[var1x], this.cDistSq[var2x]);
+            return var3x != 0 ? var3x : Integer.compare(var1x, var2x);
+         });
 
-    /** Number of staged candidates this frame (pre-eviction, diagnostics/tests). */
-    public int stagedCandidates() { return candidates; }
+         for (int var5 = 0; var5 < var1.length && this.count < 16; var5++) {
+            int var3 = var1[var5];
+            int var4 = this.count++;
+            this.x[var4] = this.cX[var3];
+            this.y[var4] = this.cY[var3];
+            this.z[var4] = this.cZ[var3];
+            this.r[var4] = this.cR[var3];
+            this.g[var4] = this.cG[var3];
+            this.b[var4] = this.cB[var3];
+            this.intensity[var4] = this.cI[var3];
+            this.radius[var4] = this.cRad[var3];
+            this.dirX[var4] = this.cDx[var3];
+            this.dirY[var4] = this.cDy[var3];
+            this.dirZ[var4] = this.cDz[var3];
+            this.coneCos[var4] = this.cCone[var3];
+         }
+      }
+   }
 
-    /** Smooth window falloff (mirrored in the shaders): (1-(d/r)^2)^2. */
-    public static float falloff(float dist, float radius) {
-        if (radius <= 1e-4f || dist >= radius) return 0f;
-        float q = dist / radius;
-        float w = 1f - q * q;
-        return w * w;
-    }
+   public int stagedCandidates() {
+      return this.candidates;
+   }
 
-    /**
-     * Total scalar illumination estimate at a world point (cone-weighted,
-     * falloff-attenuated intensity sum). Gameplay threshold reference: a
-     * fully-lit floodlight cone delivers ~1.4+; open noon sky is not counted
-     * here (callers add the voxel sky light separately).
-     */
-    public float illuminationAt(float px, float py, float pz) {
-        float sum = 0f;
-        for (int i = 0; i < count; i++) {
-            float dx = px - x[i], dy = py - y[i], dz = pz - z[i];
-            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            float f = falloff(d, radius[i]);
-            if (f <= 0f) continue;
-            if (coneCos[i] > -1f) {           // spot: cone membership test
-                float inv = 1f / Math.max(d, 1e-4f);
-                float dot = (dx * dirX[i] + dy * dirY[i] + dz * dirZ[i]) * inv;
-                if (dot < coneCos[i]) continue;
-                f *= (dot - coneCos[i]) / Math.max(1e-3f, 1f - coneCos[i]) * 0.6f + 0.4f;
+   public static float falloff(float var0, float var1) {
+      if (!(var1 <= 1.0E-4F) && !(var0 >= var1)) {
+         float var2 = var0 / var1;
+         float var3 = 1.0F - var2 * var2;
+         return var3 * var3;
+      } else {
+         return 0.0F;
+      }
+   }
+
+   public float illuminationAt(float var1, float var2, float var3) {
+      float var4 = 0.0F;
+
+      for (int var5 = 0; var5 < this.count; var5++) {
+         float var6 = var1 - this.x[var5];
+         float var7 = var2 - this.y[var5];
+         float var8 = var3 - this.z[var5];
+         float var9 = (float)Math.sqrt((double)(var6 * var6 + var7 * var7 + var8 * var8));
+         float var10 = falloff(var9, this.radius[var5]);
+         if (!(var10 <= 0.0F)) {
+            if (this.coneCos[var5] > -1.0F) {
+               float var11 = 1.0F / Math.max(var9, 1.0E-4F);
+               float var12 = (var6 * this.dirX[var5] + var7 * this.dirY[var5] + var8 * this.dirZ[var5]) * var11;
+               if (var12 < this.coneCos[var5]) {
+                  continue;
+               }
+
+               var10 *= (var12 - this.coneCos[var5]) / Math.max(0.001F, 1.0F - this.coneCos[var5]) * 0.6F + 0.4F;
             }
-            sum += intensity[i] * f;
-        }
-        return sum;
-    }
 
-    /** True when the point sits inside any active spot cone with falloff > 0. */
-    public boolean inAnyCone(float px, float py, float pz) {
-        for (int i = 0; i < count; i++) {
-            if (coneCos[i] <= -1f) continue;
-            float dx = px - x[i], dy = py - y[i], dz = pz - z[i];
-            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (falloff(d, radius[i]) <= 0f) continue;
-            float inv = 1f / Math.max(d, 1e-4f);
-            float dot = (dx * dirX[i] + dy * dirY[i] + dz * dirZ[i]) * inv;
-            if (dot >= coneCos[i]) return true;
-        }
-        return false;
-    }
+            var4 += this.intensity[var5] * var10;
+         }
+      }
 
-    /** Strongest contributing light at a point: {x, z, contribution} (0,0,0 when none). */
-    public float[] strongestLightAt(float px, float py, float pz) {
-        float best = 0f, bx = 0f, bz = 0f;
-        for (int i = 0; i < count; i++) {
-            float dx = px - x[i], dy = py - y[i], dz = pz - z[i];
-            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            float f = falloff(d, radius[i]);
-            if (f <= 0f) continue;
-            if (coneCos[i] > -1f) {
-                float inv = 1f / Math.max(d, 1e-4f);
-                float dot = (dx * dirX[i] + dy * dirY[i] + dz * dirZ[i]) * inv;
-                if (dot < coneCos[i]) continue;
-                f *= (dot - coneCos[i]) / Math.max(1e-3f, 1f - coneCos[i]) * 0.6f + 0.4f;
+      return var4;
+   }
+
+   public boolean inAnyCone(float var1, float var2, float var3) {
+      for (int var4 = 0; var4 < this.count; var4++) {
+         if (!(this.coneCos[var4] <= -1.0F)) {
+            float var5 = var1 - this.x[var4];
+            float var6 = var2 - this.y[var4];
+            float var7 = var3 - this.z[var4];
+            float var8 = (float)Math.sqrt((double)(var5 * var5 + var6 * var6 + var7 * var7));
+            if (!(falloff(var8, this.radius[var4]) <= 0.0F)) {
+               float var9 = 1.0F / Math.max(var8, 1.0E-4F);
+               float var10 = (var5 * this.dirX[var4] + var6 * this.dirY[var4] + var7 * this.dirZ[var4]) * var9;
+               if (var10 >= this.coneCos[var4]) {
+                  return true;
+               }
             }
-            float c = intensity[i] * f;
-            if (c > best) { best = c; bx = x[i]; bz = z[i]; }
-        }
-        return new float[]{bx, bz, best};
-    }
+         }
+      }
 
-    // ---- authored emissive channel colors (linear RGB) ----
-    public static final float[] THERMAL = {1.00f, 0.36f, 0.08f};   // #FF6A1A
-    public static final float[] VOLTAGE = {1.00f, 0.62f, 0.15f};    // #FFB830
-    public static final float[] OPTIC   = {0.25f, 0.85f, 1.00f};    // #32E6FF
+      return false;
+   }
 
-    /** Typical authored radii (blocks) per light class. */
-    public static final float RADIUS_FLOODLIGHT = 26f;
-    public static final float RADIUS_BRAZIER = 9f;
-    public static final float RADIUS_MACHINE = 5f;
+   public float[] strongestLightAt(float var1, float var2, float var3) {
+      float var4 = 0.0F;
+      float var5 = 0.0F;
+      float var6 = 0.0F;
+
+      for (int var7 = 0; var7 < this.count; var7++) {
+         float var8 = var1 - this.x[var7];
+         float var9 = var2 - this.y[var7];
+         float var10 = var3 - this.z[var7];
+         float var11 = (float)Math.sqrt((double)(var8 * var8 + var9 * var9 + var10 * var10));
+         float var12 = falloff(var11, this.radius[var7]);
+         if (!(var12 <= 0.0F)) {
+            if (this.coneCos[var7] > -1.0F) {
+               float var13 = 1.0F / Math.max(var11, 1.0E-4F);
+               float var14 = (var8 * this.dirX[var7] + var9 * this.dirY[var7] + var10 * this.dirZ[var7]) * var13;
+               if (var14 < this.coneCos[var7]) {
+                  continue;
+               }
+
+               var12 *= (var14 - this.coneCos[var7]) / Math.max(0.001F, 1.0F - this.coneCos[var7]) * 0.6F + 0.4F;
+            }
+
+            float var15 = this.intensity[var7] * var12;
+            if (var15 > var4) {
+               var4 = var15;
+               var5 = this.x[var7];
+               var6 = this.z[var7];
+            }
+         }
+      }
+
+      return new float[]{var5, var6, var4};
+   }
 }

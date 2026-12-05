@@ -1,48 +1,47 @@
 package bf.game;
 
+import java.util.Arrays;
 import java.util.function.DoubleSupplier;
+import org.lwjgl.glfw.GLFW;
 
-import static org.lwjgl.glfw.GLFW.glfwGetTime;
-
-/**
- * STRATA Phase 2B: a small 150 ms input buffer for moment-to-moment actions.
- * Presses that land slightly early (mid-swing, mid-dodge, mid-stagger) are
- * remembered and consumed on the first tick the action becomes legal, so
- * combat feels responsive instead of eating inputs.
- */
 public final class InputBuffer {
-    public enum Action { JUMP, ATTACK, DODGE, BLOCK }
+   public static final double WINDOW_SEC = 0.15;
+   private final double[] pressAt = new double[Action.values().length];
+   private DoubleSupplier clock = () -> GLFW.glfwGetTime();
 
-    public static final double WINDOW_SEC = 0.150;
+   public InputBuffer() {
+      Arrays.fill(this.pressAt, -1.0E9);
+   }
 
-    private final double[] pressAt = new double[Action.values().length];
-    private DoubleSupplier clock = () -> glfwGetTime();
+   public void setClock(DoubleSupplier var1) {
+      this.clock = var1;
+   }
 
-    public InputBuffer() {
-        java.util.Arrays.fill(pressAt, -1e9);
-    }
+   public void press(Action var1) {
+      this.pressAt[var1.ordinal()] = this.clock.getAsDouble();
+   }
 
-    /** Tests inject a deterministic clock; production uses glfwGetTime(). */
-    public void setClock(DoubleSupplier seconds) { clock = seconds; }
+   public boolean pending(Action var1) {
+      return this.clock.getAsDouble() - this.pressAt[var1.ordinal()] <= 0.15;
+   }
 
-    /** Record a press edge. */
-    public void press(Action a) {
-        pressAt[a.ordinal()] = clock.getAsDouble();
-    }
+   public boolean consume(Action var1) {
+      if (this.pending(var1)) {
+         this.pressAt[var1.ordinal()] = -1.0E9;
+         return true;
+      } else {
+         return false;
+      }
+   }
 
-    /** True when the action was pressed within the 150 ms window (not consumed). */
-    public boolean pending(Action a) {
-        return clock.getAsDouble() - pressAt[a.ordinal()] <= WINDOW_SEC;
-    }
+   public void clear() {
+      Arrays.fill(this.pressAt, -1.0E9);
+   }
 
-    /** Consume a buffered press: true exactly once per press. */
-    public boolean consume(Action a) {
-        if (pending(a)) {
-            pressAt[a.ordinal()] = -1e9;
-            return true;
-        }
-        return false;
-    }
-
-    public void clear() { java.util.Arrays.fill(pressAt, -1e9); }
+   public static enum Action {
+      JUMP,
+      ATTACK,
+      DODGE,
+      BLOCK;
+   }
 }

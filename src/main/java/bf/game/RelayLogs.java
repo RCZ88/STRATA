@@ -2,75 +2,70 @@ package bf.game;
 
 import bf.world.save.WorldStateLedger;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * STRATA PHASE 10: THE 12 BLACK-BOX LOGS (Story canon, verbatim text).
- *
- * One Relay Console per log. A console plays only when its local grid is
- * powered - every log is a reward for engineering. Reading a console plays
- * the next unheard log (ascending stratum order) as a subtitle and marks it
- * heard in the ledger ({@code log.heard.<id>}, persisted). Re-reading a
- * console with everything heard replays the last stratum-appropriate log.
- */
 public final class RelayLogs {
+   private static List<LogEntry> logs = new ArrayList<>();
 
-    public record LogEntry(String id, String speaker, String line) { public String logId() { return id; } }
+   public static void load() {
+      ArrayList var0 = new ArrayList();
 
-    private static List<LogEntry> logs = new ArrayList<>();
+      try {
+         InputStream var1 = RelayLogs.class.getResourceAsStream("/relay_logs.json");
+         if (var1 == null) {
+            throw new IllegalStateException("relay_logs.json not found");
+         }
 
-    /** Loads relay_logs.json. Never throws - a broken file means a quiet grid. */
-    public static void load() {
-        List<LogEntry> out = new ArrayList<>();
-        try {
-            InputStream in = RelayLogs.class.getResourceAsStream("/relay_logs.json");
-            if (in == null) throw new IllegalStateException("relay_logs.json not found");
-            JsonObject root = new Gson().fromJson(
-                    new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            JsonArray arr = root.getAsJsonArray("logs");
-            for (JsonElement el : arr) {
-                JsonObject o = el.getAsJsonObject();
-                out.add(new LogEntry(o.get("id").getAsString(),
-                        o.get("speaker").getAsString(), o.get("line").getAsString()));
-            }
-        } catch (Exception e) {
-            System.err.println("[logs] relay_logs.json load failed: " + e);
-        }
-        logs = out;
-    }
+         JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
 
-    public static List<LogEntry> all() { return logs; }
+         for (JsonElement var5 : var2.getAsJsonArray("logs")) {
+            JsonObject var6 = var5.getAsJsonObject();
+            var0.add(new LogEntry(var6.get("id").getAsString(), var6.get("speaker").getAsString(), var6.get("line").getAsString()));
+         }
+      } catch (Exception var7) {
+         System.err.println("[logs] relay_logs.json load failed: " + var7);
+      }
 
-    public static int count() { return logs.size(); }
+      logs = var0;
+   }
 
-    /**
-     * The next unheard log for a console, or (when everything is heard) the
-     * final log - consoles are replayable archives.
-     *
-     * @param heardStratumMax the highest stratum the console may draw from
-     *                        (relay pylons read their own stratum; field
-     *                        consoles read everything heard so far)
-     */
-    public static LogEntry nextFor(WorldStateLedger ledger) {
-        for (LogEntry l : logs)
-            if (!ledger.getBool("log.heard." + l.id)) return l;
-        return logs.isEmpty() ? null : logs.get(logs.size() - 1);
-    }
+   public static List<LogEntry> all() {
+      return logs;
+   }
 
-    /** Marks a log heard (ledger-persisted) and queues its subtitle. */
-    public static void play(LogEntry l, WorldStateLedger ledger) {
-        if (l == null || ledger == null) return;
-        ledger.setBool("log.heard." + l.id, true);
-        Barks.pushRadio(l.speaker, l.line, 4.0);
-        System.out.println("[log] playing " + l.id);
-    }
+   public static int count() {
+      return logs.size();
+   }
 
-    private RelayLogs() { }
+   public static LogEntry nextFor(WorldStateLedger var0) {
+      for (LogEntry var2 : logs) {
+         if (!var0.getBool("log.heard." + var2.id)) {
+            return var2;
+         }
+      }
+
+      return logs.isEmpty() ? null : logs.get(logs.size() - 1);
+   }
+
+   public static void play(LogEntry var0, WorldStateLedger var1) {
+      if (var0 != null && var1 != null) {
+         var1.setBool("log.heard." + var0.id, true);
+         Barks.pushRadio(var0.speaker, var0.line, 4.0);
+         System.out.println("[log] playing " + var0.id);
+      }
+   }
+
+   private RelayLogs() {
+   }
+
+   public static record LogEntry(String id, String speaker, String line) {
+      public String logId() {
+         return this.id;
+      }
+   }
 }

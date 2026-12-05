@@ -3,364 +3,501 @@ package bf.gfx;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * PART 3 (Settings UI fix): PURE geometry for the tabbed settings panel - no
- * OpenGL, no GLFW, fully headless-testable. Every number the panel draws or
- * hit-tests with comes from here, so HeadlessTest can assert the layout
- * contract at 1280x720 / 1600x900 / 1920x1080 for every tab:
- *
- *  - panel = clamp(vw*0.74, 680, 980) x clamp(vh*0.80, 480, 720), centered;
- *  - two HARD columns inside the padded content box: the left 0..54% carries
- *    the title + WORD-WRAPPED description (never past contentLeft+leftColW),
- *    the right 54%+gap..100% carries the control, right-aligned to
- *    contentRight;
- *  - segmented buttons split the right column evenly:
- *    btnW = (rightColW - (n-1)*btnGap) / n - no hardcoded widths anywhere;
- *  - row height is dynamic: max(controlH, titleH + wrappedLines*lineH) +
- *    rowPadY, so long descriptions can never collide with the next row;
- *  - the scrolling viewport sits strictly between the tab header and the
- *    APPLY/RESET/BACK footer; the GL scissor rect (bottom-left origin) is
- *    precomputed here as {@link #scissorX..scissorH}.
- *
- * Fonts: the Ui2D cell font is 5x7 with 6px advance, so a string of n chars
- * at scale sc is exactly n*6*sc wide - the wrap math below uses that exact
- * metric (same one Ui2D.textWidth uses), keeping tests and rendering honest.
- */
 public final class SettingsLayout {
+   public static final float PAD_X = 24.0F;
+   public static final float PAD_Y = 18.0F;
+   public static final float GAP = 20.0F;
+   public static final float LEFT_COL_FRAC = 0.54F;
+   public static final float TAB_H = 36.0F;
+   public static final float FOOTER_H = 46.0F;
+   public static final float ROW_PAD_Y = 10.0F;
+   public static final float CTRL_H = 28.0F;
+   public static final float BTN_GAP = 8.0F;
+   public static final float SCROLLBAR_W = 10.0F;
+   public static final float TITLE_SC = 0.78F;
+   public static final float DESC_SC = 0.66F;
+   public static final float LINE_H = 10.0F;
+   public final float vw;
+   public final float vh;
+   public final float panelX;
+   public final float panelY;
+   public final float panelW;
+   public final float panelH;
+   public final float contentLeft;
+   public final float contentTop;
+   public final float contentRight;
+   public final float contentBottom;
+   public final float contentW;
+   public final float leftColW;
+   public final float rightColX;
+   public final float rightColW;
+   public final float tabY;
+   public final float footerY;
+   public final float scissorX;
+   public final float scissorY;
+   public final float scissorW;
+   public final float scissorH;
 
-    public static final float PAD_X = 24f, PAD_Y = 18f;
-    public static final float GAP = 20f;            // column gap
-    public static final float LEFT_COL_FRAC = 0.54f;
-    public static final float TAB_H = 36f;           // tab header strip
-    public static final float FOOTER_H = 46f;       // APPLY/RESET/BACK strip
-    public static final float ROW_PAD_Y = 10f;      // extra breathing per row
-    public static final float CTRL_H = 28f;         // control height (segment/pill/track)
-    public static final float BTN_GAP = 8f;         // gap between segmented buttons
-    public static final float SCROLLBAR_W = 10f;
-    public static final float TITLE_SC = 0.78f;     // title text scale factor (x sc)
-    public static final float DESC_SC = 0.66f;      // description text scale factor (x sc)
-    public static final float LINE_H = 10f;          // per wrapped desc line
+   private SettingsLayout(float var1, float var2) {
+      this.vw = var1;
+      this.vh = var2;
+      this.panelW = Math.clamp(var1 * 0.74F, 680.0F, 980.0F);
+      this.panelH = Math.clamp(var2 * 0.8F, 480.0F, 720.0F);
+      this.panelX = (var1 - this.panelW) / 2.0F;
+      this.panelY = (var2 - this.panelH) / 2.0F;
+      this.contentLeft = this.panelX + 24.0F;
+      this.contentTop = this.panelY + 18.0F;
+      this.contentRight = this.panelX + this.panelW - 24.0F;
+      this.contentBottom = this.panelY + this.panelH - 18.0F;
+      this.contentW = this.contentRight - this.contentLeft;
+      this.leftColW = this.contentW * 0.54F;
+      this.rightColX = this.contentLeft + this.leftColW + 20.0F;
+      this.rightColW = this.contentRight - this.rightColX;
+      this.tabY = this.contentTop;
+      this.footerY = this.contentBottom - 46.0F;
+      this.scissorX = this.panelX;
+      this.scissorW = this.panelW;
+      this.scissorH = this.footerY - (this.tabY + 36.0F);
+      this.scissorY = var2 - this.footerY;
+   }
 
-    // ---------------------------------------------------------------- panel + columns
+   public static SettingsLayout of(float var0, float var1) {
+      return new SettingsLayout(var0, var1);
+   }
 
-    public final float vw, vh;
-    public final float panelX, panelY, panelW, panelH;
-    public final float contentLeft, contentTop, contentRight, contentBottom;
-    public final float contentW;
-    public final float leftColW;
-    public final float rightColX, rightColW;
-    /** Top of the tab header strip (screen y-down). */
-    public final float tabY;
-    /** Top of the footer strip (screen y-down). */
-    public final float footerY;
-    /** GL scissor rect for the scrolling viewport (bottom-left origin!). */
-    public final float scissorX, scissorY, scissorW, scissorH;
+   public float viewportTop() {
+      return this.tabY + 36.0F;
+   }
 
-    private SettingsLayout(float vw, float vh) {
-        this.vw = vw; this.vh = vh;
-        panelW = Math.clamp(vw * 0.74f, 680f, 980f);
-        panelH = Math.clamp(vh * 0.80f, 480f, 720f);
-        panelX = (vw - panelW) / 2f;
-        panelY = (vh - panelH) / 2f;
-        contentLeft = panelX + PAD_X;
-        contentTop = panelY + PAD_Y;
-        contentRight = panelX + panelW - PAD_X;
-        contentBottom = panelY + panelH - PAD_Y;
-        contentW = contentRight - contentLeft;
-        leftColW = contentW * LEFT_COL_FRAC;
-        rightColX = contentLeft + leftColW + GAP;
-        rightColW = contentRight - rightColX;
-        tabY = contentTop;
-        footerY = contentBottom - FOOTER_H;
-        // viewport: between the tab strip and the footer; GL y is measured from
-        // the BOTTOM-left, so the clip's bottom edge = vh - footerY and its
-        // height = footerY - (tabY + TAB_H).
-        scissorX = panelX;
-        scissorW = panelW;
-        scissorH = footerY - (tabY + TAB_H);
-        scissorY = vh - footerY;
-    }
+   public float viewportBottom() {
+      return this.footerY;
+   }
 
-    public static SettingsLayout of(float vw, float vh) { return new SettingsLayout(vw, vh); }
+   public static List<RowLayout> layoutRows(SettingsLayout var0, List<Row> var1, float var2) {
+      ArrayList<RowLayout> var3 = new ArrayList<>(var1.size());
+      float var4 = 0.0F;
+      float var5 = 10.0F * var2;
 
-    /** Top of the scrollable content area (below the tab strip). */
-    public float viewportTop() { return tabY + TAB_H; }
+      for (Row var7 : var1) {
+         String[] var8 = wrap(var7.desc, var0.leftColW, 0.66F * var2);
+         float var9 = var5 + (float)var8.length * 10.0F * var2;
+         float var10 = Math.max(28.0F * var2, var9) + 10.0F * var2;
+         float var11 = var4 + (var10 - 28.0F * var2) / 2.0F;
+         float[] var12 = null;
+         float var13 = 0.0F;
+         float var14 = 0.0F;
+         float var15 = 0.0F;
+         float var16 = 0.0F;
+         float var17 = 0.0F;
+         float var18 = 0.0F;
+         float var19 = 0.0F;
+         float var20 = 0.0F;
+         float var21 = 0.0F;
+         float var22 = 0.0F;
+         float var23 = 0.0F;
+         float var24 = 0.0F;
+         float var25 = 0.0F;
+         float var26 = 0.0F;
+         float var27 = 0.0F;
+         float var28 = 0.0F;
+         float var29 = 0.0F;
+         float var30 = 0.0F;
+         float var31 = 0.0F;
+         float var32 = 0.0F;
+         float var33 = 0.0F;
+         float var34 = 0.0F;
+         switch (Kind.valueOf(var7.kind)) {
+            case SEGMENT:
+               int var37 = var7.options.length;
+               var13 = (var0.rightColW - (float)(var37 - 1) * 8.0F * var2) / (float)var37;
+               var12 = new float[var37];
 
-    /** Bottom of the scrollable content area (top of the footer). */
-    public float viewportBottom() { return footerY; }
+               for (int var38 = 0; var38 < var37; var38++) {
+                  var12[var38] = var0.rightColX + (float)var38 * (var13 + 8.0F * var2);
+               }
 
-    // ---------------------------------------------------------------- rows
+               var14 = var11;
+               var15 = 28.0F * var2;
+               break;
+            case TOGGLE:
+               var18 = 64.0F * var2;
+               var19 = 28.0F * var2;
+               var16 = var0.contentRight - var18;
+               var17 = var11;
+               break;
+            case SLIDER:
+               float var35 = (float)textW(var7.valueText, 0.7F * var2) + 6.0F * var2;
+               var22 = var0.rightColW - var35 - 8.0F * var2;
+               var20 = var0.rightColX;
+               var21 = var11 + (28.0F * var2 - 10.0F * var2) / 2.0F;
+               var23 = 10.0F * var2;
+               float var36 = var7.sliderMax > var7.sliderMin
+                  ? Math.clamp((var7.sliderValue - var7.sliderMin) / (var7.sliderMax - var7.sliderMin), 0.0F, 1.0F)
+                  : 0.0F;
+               var24 = var20 + var36 * Math.max(0.0F, var22 - 14.0F * var2);
+               var25 = var0.rightColX + var22 + 8.0F * var2;
+               var26 = var11 + 10.0F * var2;
+               break;
+            case TEXT_APPLY:
+               var33 = Math.max(90.0F * var2, Math.min(140.0F * var2, var0.rightColW * 0.38F));
+               var29 = var0.rightColW - var33 - 8.0F * var2;
+               var30 = 28.0F * var2;
+               var27 = var0.rightColX;
+               var28 = var11;
+               var31 = var0.rightColX + var29 + 8.0F * var2;
+               var32 = var11;
+               var34 = 28.0F * var2;
+               break;
+            case ACTION:
+               var18 = Math.min(190.0F * var2, var0.rightColW);
+               var19 = 28.0F * var2;
+               var16 = var0.contentRight - var18;
+               var17 = var11;
+            case INFO:
+         }
 
-    /** Control kinds the panel supports. INFO = label-only row; ACTION = one
-     *  full-width button in the right column (PHASE 1.1 GPU panel). */
-    public enum Kind { SEGMENT, TOGGLE, SLIDER, TEXT_APPLY, ACTION, INFO }
+         var3.add(
+            new RowLayout(
+               var7,
+               var4,
+               var10,
+               var8,
+               var12,
+               var13,
+               var14,
+               var15,
+               var16,
+               var17,
+               var18,
+               var19,
+               var20,
+               var21,
+               var22,
+               var23,
+               var24,
+               var25,
+               var26,
+               var27,
+               var28,
+               var29,
+               var30,
+               var31,
+               var32,
+               var33,
+               var34
+            )
+         );
+         var4 += var10;
+      }
 
-    /** One settings row's pure data - labels, options, current value. */
-    public static final class Row {
-        public final String title, desc, kind;
-        public final String[] options;      // SEGMENT labels
-        public final int selected;          // SEGMENT index
-        public final boolean on;            // TOGGLE
-        public final float sliderMin, sliderMax, sliderValue;   // SLIDER
-        public final String valueText;       // SLIDER readout ("" = none)
-        public final String text;            // TEXT_APPLY field content
+      return var3;
+   }
 
-        private Row(String title, String desc, String kind, String[] options, int selected,
-                    boolean on, float sMin, float sMax, float sVal, String valueText, String text) {
-            this.title = title; this.desc = desc; this.kind = kind; this.options = options;
-            this.selected = selected; this.on = on;
-            this.sliderMin = sMin; this.sliderMax = sMax; this.sliderValue = sVal;
-            this.valueText = valueText; this.text = text;
-        }
+   public static float contentHeight(List<RowLayout> var0) {
+      float var1 = 0.0F;
 
-        public static Row segment(String t, String d, String[] opts, int sel) {
-            return new Row(t, d, "SEGMENT", opts, sel, false, 0, 0, 0, "", "");
-        }
-        public static Row toggle(String t, String d, boolean on) {
-            return new Row(t, d, "TOGGLE", null, 0, on, 0, 0, 0, "", "");
-        }
-        public static Row slider(String t, String d, float min, float max, float val, String readout) {
-            return new Row(t, d, "SLIDER", null, 0, false, min, max, val, readout, "");
-        }
-        public static Row textApply(String t, String d, String text) {
-            return new Row(t, d, "TEXT_APPLY", null, 0, false, 0, 0, 0, "", text);
-        }
-        /** PHASE 1.1: a single button (right column) - e.g. SAVE + RESTART GPU. */
-        public static Row action(String t, String d) {
-            return new Row(t, d, "ACTION", null, 0, false, 0, 0, 0, "", "");
-        }
-        /** PHASE 1.1: label-only row (diagnostics text - ACTIVE GPU). */
-        public static Row info(String t, String d) {
-            return new Row(t, d, "INFO", null, 0, false, 0, 0, 0, "", "");
-        }
-    }
+      for (RowLayout var3 : var0) {
+         var1 += var3.h;
+      }
 
-    /** A row placed in the viewport: every rect the renderer draws and the
-     *  click handler hit-tests, in CONTENT space (y grows downward from
-     *  viewportTop() - subtract the scroll offset at draw/hit time). */
-    public static final class RowLayout {
-        public final Row row;
-        public final float top, h;             // row rect in content space
-        public final String[] descLines;       // wrapped description lines
-        public final float[] segX;      // SEGMENT button x positions
-        public final float segW;       // SEGMENT button rects (y shared)
-        public final float segY, segH;
-        public final float pillX, pillY, pillW, pillH;      // TOGGLE pill
-        public final float trackX, trackY, trackW, trackH; // SLIDER track
-        public final float knobX;                              // SLIDER knob left
-        public final float valueX, valueY;                    // SLIDER readout
-        public final float fieldX, fieldY, fieldW, fieldH;    // TEXT_APPLY input
-        public final float applyX, applyY, applyW, applyH;     // TEXT_APPLY button
+      return var1;
+   }
 
-        RowLayout(Row r, float top, float h, String[] descLines, float[] segX, float segW,
-                  float segY, float segH, float pillX, float pillY, float pillW, float pillH,
-                  float trackX, float trackY, float trackW, float trackH, float knobX,
-                  float valueX, float valueY, float fieldX, float fieldY, float fieldW, float fieldH,
-                  float applyX, float applyY, float applyW, float applyH) {
-            this.row = r; this.top = top; this.h = h; this.descLines = descLines;
-            this.segX = segX; this.segW = segW; this.segY = segY; this.segH = segH;
-            this.pillX = pillX; this.pillY = pillY; this.pillW = pillW; this.pillH = pillH;
-            this.trackX = trackX; this.trackY = trackY; this.trackW = trackW; this.trackH = trackH;
-            this.knobX = knobX; this.valueX = valueX; this.valueY = valueY;
-            this.fieldX = fieldX; this.fieldY = fieldY; this.fieldW = fieldW; this.fieldH = fieldH;
-            this.applyX = applyX; this.applyY = applyY; this.applyW = applyW; this.applyH = applyH;
-        }
-    }
+   public static int textW(String var0, float var1) {
+      return (int)((float)(var0.length() * 6) * var1);
+   }
 
-    /**
-     * Places the rows vertically from {@code startY} (content space), wrapping
-     * descriptions to the left column. Pure function of (layout, rows, sc).
-     */
-    public static List<RowLayout> layoutRows(SettingsLayout L, List<Row> rows, float sc) {
-        List<RowLayout> out = new ArrayList<>(rows.size());
-        float y = 0f;   // content space; caller adds viewportTop() - scroll
-        float titleH = LINE_H * sc;
-        for (Row r : rows) {
-            String[] descLines = wrap(r.desc, L.leftColW, DESC_SC * sc);
-            float textH = titleH + descLines.length * LINE_H * sc;
-            float h = Math.max(CTRL_H * sc, textH) + ROW_PAD_Y * sc;
-            float ctrlY = y + (h - CTRL_H * sc) / 2f;   // vertically centered in the row
+   public static String[] wrap(String var0, float var1, float var2) {
+      if (var0 != null && !var0.isEmpty()) {
+         ArrayList<String> var3 = new ArrayList<>();
 
-            float[] segX = null; float segW = 0, segY = 0, segH = 0;
-            float pillX = 0, pillY = 0, pillW = 0, pillH = 0;
-            float trackX = 0, trackY = 0, trackW = 0, trackH = 0, knobX = 0;
-            float valueX = 0, valueY = 0;
-            float fieldX = 0, fieldY = 0, fieldW = 0, fieldH = 0;
-            float applyX = 0, applyY = 0, applyW = 0, applyH = 0;
+         for (String var7 : var0.split("\\s+")) {
+            if (!var7.isEmpty()) {
+               int var8 = Math.max(1, (int)(var1 / (6.0F * var2)));
+               ArrayList<String> var9 = new ArrayList();
+               if (var7.length() <= var8) {
+                  var9.add(var7);
+               } else {
+                  for (int var10 = 0; var10 < var7.length(); var10 += var8) {
+                     var9.add(var7.substring(var10, Math.min(var7.length(), var10 + var8)));
+                  }
+               }
 
-            switch (Kind.valueOf(r.kind)) {
-                case SEGMENT -> {
-                    int n = r.options.length;
-                    segW = (L.rightColW - (n - 1) * BTN_GAP * sc) / n;
-                    segX = new float[n];
-                    for (int i = 0; i < n; i++)
-                        segX[i] = L.rightColX + i * (segW + BTN_GAP * sc);
-                    segY = ctrlY; segH = CTRL_H * sc;
-                }
-                case TOGGLE -> {
-                    pillW = 64f * sc; pillH = CTRL_H * sc;
-                    pillX = L.contentRight - pillW;   // right-aligned to the panel edge
-                    pillY = ctrlY;
-                }
-                case SLIDER -> {
-                    float valueW = textW(r.valueText, 0.7f * sc) + 6 * sc;
-                    trackW = L.rightColW - valueW - 8f * sc;
-                    trackX = L.rightColX;
-                    trackY = ctrlY + (CTRL_H * sc - 10f * sc) / 2f;
-                    trackH = 10f * sc;
-                    float frac = r.sliderMax > r.sliderMin
-                            ? Math.clamp((r.sliderValue - r.sliderMin) / (r.sliderMax - r.sliderMin), 0, 1) : 0;
-                    knobX = trackX + frac * Math.max(0, trackW - 14f * sc);
-                    valueX = L.rightColX + trackW + 8f * sc;
-                    valueY = ctrlY + 10f * sc;
-                }
-                case TEXT_APPLY -> {
-                    applyW = Math.max(90f * sc, Math.min(140f * sc, L.rightColW * 0.38f));
-                    fieldW = L.rightColW - applyW - BTN_GAP * sc;
-                    fieldH = CTRL_H * sc;
-                    fieldX = L.rightColX; fieldY = ctrlY;
-                    applyX = L.rightColX + fieldW + BTN_GAP * sc;
-                    applyY = ctrlY; applyH = CTRL_H * sc;
-                }
-                case ACTION -> {
-                    pillW = Math.min(190f * sc, L.rightColW);
-                    pillH = CTRL_H * sc;
-                    pillX = L.contentRight - pillW;   // right-aligned button
-                    pillY = ctrlY;
-                }
-                case INFO -> { /* label-only row: no control rect */ }
+               for (String var11 : var9) {
+                  boolean var12 = false;
+                  if (!var3.isEmpty()) {
+                     String var13 = (String)var3.get(var3.size() - 1);
+                     if (!var13.isEmpty() && (float)(var13.length() + 1 + var11.length()) * 6.0F * var2 <= var1) {
+                        var3.set(var3.size() - 1, var13 + " " + var11);
+                        var12 = true;
+                     }
+                  }
+
+                  if (!var12) {
+                     var3.add(var11);
+                  }
+               }
             }
-            out.add(new RowLayout(r, y, h, descLines, segX, segW, segY, segH,
-                    pillX, pillY, pillW, pillH, trackX, trackY, trackW, trackH, knobX,
-                    valueX, valueY, fieldX, fieldY, fieldW, fieldH, applyX, applyY, applyW, applyH));
-            y += h;
-        }
-        return out;
-    }
+         }
 
-    /** Total content height of the laid-out rows (scroll extent). */
-    public static float contentHeight(List<RowLayout> rows) {
-        float h = 0;
-        for (RowLayout r : rows) h += r.h;
-        return h;
-    }
+         return var3.toArray(new String[0]);
+      } else {
+         return new String[0];
+      }
+   }
 
-    // ---------------------------------------------------------------- text metrics (matches Ui2D exactly)
+   public static String validate(SettingsLayout var0, float var1, List<RowLayout>... var2) {
+      if (var0.panelX < 0.0F || var0.panelY < 0.0F || var0.panelX + var0.panelW > var0.vw + 0.5F || var0.panelY + var0.panelH > var0.vh + 0.5F) {
+         return "panel " + (int)var0.panelW + "x" + (int)var0.panelH + " off-screen at " + (int)var0.vw + "x" + (int)var0.vh;
+      } else if (var0.scissorH <= 0.0F) {
+         return "scissor height " + var0.scissorH + " <= 0";
+      } else if (!(var0.scissorY < -0.5F) && !(var0.scissorY + var0.scissorH > var0.vh + 0.5F)) {
+         for (List<RowLayout> var6 : var2) {
+            float var7 = 0.0F;
 
-    /** n chars at 6px advance: the same metric Ui2D.textWidth uses. */
-    public static int textW(String s, float sc) { return (int) (s.length() * 6 * sc); }
+            for (RowLayout var9 : var6) {
+               String var10 = validateRow(var0, var9, var7, var1);
+               if (var10 != null) {
+                  return var10;
+               }
 
-    /**
-     * Greedy word wrap to {@code widthPx}. Pure; honors the exact 6*sc advance.
-     * Words longer than the line are hard-split at character granularity.
-     */
-    public static String[] wrap(String text, float widthPx, float sc) {
-        if (text == null || text.isEmpty()) return new String[0];
-        List<String> lines = new ArrayList<>();
-        for (String para : text.split("\\s+")) {
-            if (para.isEmpty()) continue;
-            int maxChars = Math.max(1, (int) (widthPx / (6f * sc)));
-            // hard-split overlong words
-            List<String> pieces = new ArrayList<>();
-            if (para.length() <= maxChars) pieces.add(para);
-            else for (int i = 0; i < para.length(); i += maxChars)
-                pieces.add(para.substring(i, Math.min(para.length(), i + maxChars)));
-            for (String piece : pieces) {
-                boolean placed = false;
-                if (!lines.isEmpty()) {
-                    String last = lines.get(lines.size() - 1);
-                    if (!last.isEmpty() && (last.length() + 1 + piece.length()) * 6f * sc <= widthPx) {
-                        lines.set(lines.size() - 1, last + " " + piece);
-                        placed = true;
-                    }
-                }
-                if (!placed) lines.add(piece);
+               var7 = var9.top + var9.h;
             }
-        }
-        return lines.toArray(new String[0]);
-    }
+         }
 
-    // ---------------------------------------------------------------- validation (used by HeadlessTest)
+         return null;
+      } else {
+         return "scissor exceeds viewport";
+      }
+   }
 
-    /**
-     * The layout contract, as one boolean: every control sits inside the right
-     * column and inside the panel, every wrapped description line fits the
-     * left column, no row overlaps another, and the panel is on screen.
-     * Returns a human-readable violation on the first failure, null when OK.
-     * {@code sc} is the SAME UI scale the renderer uses (so wrap/validate
-     * agree with what lands on screen).
-     */
-    public static String validate(SettingsLayout L, float sc, List<RowLayout>... tabs) {
-        if (L.panelX < 0 || L.panelY < 0 || L.panelX + L.panelW > L.vw + 0.5f
-                || L.panelY + L.panelH > L.vh + 0.5f)
-            return "panel " + (int) L.panelW + "x" + (int) L.panelH + " off-screen at "
-                    + (int) L.vw + "x" + (int) L.vh;
-        if (L.scissorH <= 0) return "scissor height " + L.scissorH + " <= 0";
-        if (L.scissorY < -0.5f || L.scissorY + L.scissorH > L.vh + 0.5f)
-            return "scissor exceeds viewport";
-        for (List<RowLayout> rows : tabs) {
-            float lastBottom = 0f;
-            for (RowLayout r : rows) {
-                String v = validateRow(L, r, lastBottom, sc);
-                if (v != null) return v;
-                lastBottom = r.top + r.h;
-            }
-        }
-        return null;
-    }
+   private static String validateRow(SettingsLayout var0, RowLayout var1, float var2, float var3) {
+      String var4 = var1.row.title;
 
-    private static String validateRow(SettingsLayout L, RowLayout r, float lastBottom, float sc) {
-        String name = r.row.title;
-        // left column: every wrapped line fits, measured at the same scale
-        for (String line : r.descLines)
-            if (line.length() * 6f * DESC_SC * sc > L.leftColW + 0.5f)
-                return name + ": description line overflows left column (" + line + ")";
-        if (r.row.title.length() * 6f * TITLE_SC * sc > L.leftColW + 0.5f)
-            return name + ": title overflows left column";
-        // vertical: rows stack without overlap
-        if (r.top + 0.5f < lastBottom) return name + ": overlaps previous row";
-        // right column controls
-        switch (Kind.valueOf(r.row.kind)) {
-            case SEGMENT -> {
-                for (int i = 0; i < r.segX.length; i++)
-                    if (r.segX[i] < L.rightColX - 0.5f || r.segX[i] + r.segW > L.contentRight + 0.5f)
-                        return name + ": segment " + i + " escapes right column";
-                for (int i = 1; i < r.segX.length; i++)
-                    if (r.segX[i] < r.segX[i - 1] + r.segW - 0.5f)
-                        return name + ": segments overlap";
-            }
-            case TOGGLE -> {
-                if (r.pillX + r.pillW > L.contentRight + 0.5f) return name + ": pill past right edge";
-                if (r.pillX < L.rightColX - 0.5f) return name + ": pill before right column";
-            }
-            case SLIDER -> {
-                if (r.trackX + r.trackW > L.contentRight + 0.5f) return name + ": track past right edge";
-                if (r.valueX + textW(r.row.valueText, 0.7f * sc) > L.contentRight + 0.5f)
-                    return name + ": value readout past right edge";
-                if (r.knobX < r.trackX - 0.5f || r.knobX + 14f * sc > r.trackX + r.trackW + 0.5f)
-                    return name + ": knob escapes track";
-            }
-            case TEXT_APPLY -> {
-                if (r.fieldX + r.fieldW + BTN_GAP * sc + r.applyW > L.contentRight + 0.5f)
-                    return name + ": field+apply past right edge";
-                if (r.fieldW < 40f) return name + ": field too narrow";
-            }
-            case ACTION -> {
-                if (r.pillX + r.pillW > L.contentRight + 0.5f) return name + ": action button past right edge";
-                if (r.pillX < L.rightColX - 0.5f) return name + ": action button before right column";
-            }
-            case INFO -> { /* label-only row: no control rect */ }
-        }
-        float ctrlY = switch (Kind.valueOf(r.row.kind)) {
-            case SEGMENT -> r.segY;
-            case TOGGLE -> r.pillY;
-            case SLIDER -> r.trackY;
-            case TEXT_APPLY -> r.fieldY;
-            case ACTION -> r.pillY;
-            case INFO -> r.top;
-        };
-        if (ctrlY < r.top - 0.5f || ctrlY > r.top + r.h + 0.5f)
-            return name + ": control escapes its row vertically";
-        return null;
-    }
+      for (String var8 : var1.descLines) {
+         if ((float)var8.length() * 6.0F * 0.66F * var3 > var0.leftColW + 0.5F) {
+            return var4 + ": description line overflows left column (" + var8 + ")";
+         }
+      }
+
+      if ((float)var1.row.title.length() * 6.0F * 0.78F * var3 > var0.leftColW + 0.5F) {
+         return var4 + ": title overflows left column";
+      } else if (var1.top + 0.5F < var2) {
+         return var4 + ": overlaps previous row";
+      } else {
+         switch (Kind.valueOf(var1.row.kind)) {
+            case SEGMENT:
+               for (int var9 = 0; var9 < var1.segX.length; var9++) {
+                  if (var1.segX[var9] < var0.rightColX - 0.5F || var1.segX[var9] + var1.segW > var0.contentRight + 0.5F) {
+                     return var4 + ": segment " + var9 + " escapes right column";
+                  }
+               }
+
+               for (int var10 = 1; var10 < var1.segX.length; var10++) {
+                  if (var1.segX[var10] < var1.segX[var10 - 1] + var1.segW - 0.5F) {
+                     return var4 + ": segments overlap";
+                  }
+               }
+               break;
+            case TOGGLE:
+               if (var1.pillX + var1.pillW > var0.contentRight + 0.5F) {
+                  return var4 + ": pill past right edge";
+               }
+
+               if (var1.pillX < var0.rightColX - 0.5F) {
+                  return var4 + ": pill before right column";
+               }
+               break;
+            case SLIDER:
+               if (var1.trackX + var1.trackW > var0.contentRight + 0.5F) {
+                  return var4 + ": track past right edge";
+               }
+
+               if (var1.valueX + (float)textW(var1.row.valueText, 0.7F * var3) > var0.contentRight + 0.5F) {
+                  return var4 + ": value readout past right edge";
+               }
+
+               if (var1.knobX < var1.trackX - 0.5F || var1.knobX + 14.0F * var3 > var1.trackX + var1.trackW + 0.5F) {
+                  return var4 + ": knob escapes track";
+               }
+               break;
+            case TEXT_APPLY:
+               if (var1.fieldX + var1.fieldW + 8.0F * var3 + var1.applyW > var0.contentRight + 0.5F) {
+                  return var4 + ": field+apply past right edge";
+               }
+
+               if (var1.fieldW < 40.0F) {
+                  return var4 + ": field too narrow";
+               }
+               break;
+            case ACTION:
+               if (var1.pillX + var1.pillW > var0.contentRight + 0.5F) {
+                  return var4 + ": action button past right edge";
+               }
+
+               if (var1.pillX < var0.rightColX - 0.5F) {
+                  return var4 + ": action button before right column";
+               }
+            case INFO:
+         }
+         float var11 = switch (Kind.valueOf(var1.row.kind)) {
+            case SEGMENT -> var1.segY;
+            case TOGGLE -> var1.pillY;
+            case SLIDER -> var1.trackY;
+            case TEXT_APPLY -> var1.fieldY;
+            case ACTION -> var1.pillY;
+            case INFO -> var1.top;
+         };
+         return !(var11 < var1.top - 0.5F) && !(var11 > var1.top + var1.h + 0.5F) ? null : var4 + ": control escapes its row vertically";
+      }
+   }
+
+   public static enum Kind {
+      SEGMENT,
+      TOGGLE,
+      SLIDER,
+      TEXT_APPLY,
+      ACTION,
+      INFO;
+   }
+
+   public static final class Row {
+      public final String title;
+      public final String desc;
+      public final String kind;
+      public final String[] options;
+      public final int selected;
+      public final boolean on;
+      public final float sliderMin;
+      public final float sliderMax;
+      public final float sliderValue;
+      public final String valueText;
+      public final String text;
+
+      private Row(String var1, String var2, String var3, String[] var4, int var5, boolean var6, float var7, float var8, float var9, String var10, String var11) {
+         this.title = var1;
+         this.desc = var2;
+         this.kind = var3;
+         this.options = var4;
+         this.selected = var5;
+         this.on = var6;
+         this.sliderMin = var7;
+         this.sliderMax = var8;
+         this.sliderValue = var9;
+         this.valueText = var10;
+         this.text = var11;
+      }
+
+      public static Row segment(String var0, String var1, String[] var2, int var3) {
+         return new Row(var0, var1, "SEGMENT", var2, var3, false, 0.0F, 0.0F, 0.0F, "", "");
+      }
+
+      public static Row toggle(String var0, String var1, boolean var2) {
+         return new Row(var0, var1, "TOGGLE", null, 0, var2, 0.0F, 0.0F, 0.0F, "", "");
+      }
+
+      public static Row slider(String var0, String var1, float var2, float var3, float var4, String var5) {
+         return new Row(var0, var1, "SLIDER", null, 0, false, var2, var3, var4, var5, "");
+      }
+
+      public static Row textApply(String var0, String var1, String var2) {
+         return new Row(var0, var1, "TEXT_APPLY", null, 0, false, 0.0F, 0.0F, 0.0F, "", var2);
+      }
+
+      public static Row action(String var0, String var1) {
+         return new Row(var0, var1, "ACTION", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
+      }
+
+      public static Row info(String var0, String var1) {
+         return new Row(var0, var1, "INFO", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
+      }
+   }
+
+   public static final class RowLayout {
+      public final Row row;
+      public final float top;
+      public final float h;
+      public final String[] descLines;
+      public final float[] segX;
+      public final float segW;
+      public final float segY;
+      public final float segH;
+      public final float pillX;
+      public final float pillY;
+      public final float pillW;
+      public final float pillH;
+      public final float trackX;
+      public final float trackY;
+      public final float trackW;
+      public final float trackH;
+      public final float knobX;
+      public final float valueX;
+      public final float valueY;
+      public final float fieldX;
+      public final float fieldY;
+      public final float fieldW;
+      public final float fieldH;
+      public final float applyX;
+      public final float applyY;
+      public final float applyW;
+      public final float applyH;
+
+      RowLayout(
+         Row var1,
+         float var2,
+         float var3,
+         String[] var4,
+         float[] var5,
+         float var6,
+         float var7,
+         float var8,
+         float var9,
+         float var10,
+         float var11,
+         float var12,
+         float var13,
+         float var14,
+         float var15,
+         float var16,
+         float var17,
+         float var18,
+         float var19,
+         float var20,
+         float var21,
+         float var22,
+         float var23,
+         float var24,
+         float var25,
+         float var26,
+         float var27
+      ) {
+         this.row = var1;
+         this.top = var2;
+         this.h = var3;
+         this.descLines = var4;
+         this.segX = var5;
+         this.segW = var6;
+         this.segY = var7;
+         this.segH = var8;
+         this.pillX = var9;
+         this.pillY = var10;
+         this.pillW = var11;
+         this.pillH = var12;
+         this.trackX = var13;
+         this.trackY = var14;
+         this.trackW = var15;
+         this.trackH = var16;
+         this.knobX = var17;
+         this.valueX = var18;
+         this.valueY = var19;
+         this.fieldX = var20;
+         this.fieldY = var21;
+         this.fieldW = var22;
+         this.fieldH = var23;
+         this.applyX = var24;
+         this.applyY = var25;
+         this.applyW = var26;
+         this.applyH = var27;
+      }
+   }
 }

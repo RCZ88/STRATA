@@ -3,252 +3,281 @@ package bf.ui.layout;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * PHASE 2: the FLEXBOX LAYOUT ENGINE - two passes, pure Java, deterministic
- * and headless-testable (the published layout-contract tests run here):
- *
- *  1. MEASURE (bottom-up): every text leaf word-wraps at the proposed width
- *     and reports its intrinsic CONTENT dimensions
- *     ({@code intrinsicW} = widest wrapped line, {@code intrinsicH} = line
- *     count x line height); containers sum/max their children along BOTH
- *     axes so the parent can map them onto its own main/cross orientation
- *     (a ROW child's main size is its intrinsicW, a COLUMN child's is its
- *     intrinsicH).
- *  2. LAYOUT (top-down): the container distributes free main-axis space among
- *     children by grow factor, places them by justify, aligns the cross axis
- *     (STRETCH shares the cross extent), applies padding + gap. Scrollable
- *     containers keep their measured content size (content taller than the
- *     viewport scrolls; the renderer scissor-clips, the hit tester offsets).
- *
- * When lwjgl-yoga natives are present, {@link YogaBackend} computes the SAME
- * tree (identical subset semantics) and this class verifies it agrees within
- * 1 px; any disagreement or missing native falls back to this pure engine -
- * the engine in this file is the reference and the fallback at once.
- */
 public final class FlexLayout {
+   public static final int CHAR_W = 6;
+   public static final int CHAR_H = 7;
 
-    /** Character cell metrics - MUST match Ui2D.textWidth (6px advance). */
-    public static final int CHAR_W = 6, CHAR_H = 7;
+   public static void layout(FlexNode var0, float var1, float var2) {
+      if (var0 != null) {
+         if (!YogaBackend.layout(var0, var1, var2)) {
+            layoutPure(var0, var1, var2);
+         }
+      }
+   }
 
-    // ---------------------------------------------------------------- public entry
+   public static void layoutPure(FlexNode var0, float var1, float var2) {
+      if (var0 != null) {
+         var0.x = 0.0F;
+         var0.y = 0.0F;
+         var0.w = Math.max(0.0F, var1);
+         var0.h = Math.max(0.0F, var2);
+         measure(var0, var0.w, var0.h);
+         place(var0, 0.0F, 0.0F, var0.w, var0.h);
+      }
+   }
 
-    /** Lays the tree out into the viewport (vw x vh); the root fills it.
-     *  Routes through the lwjgl-yoga backend when its natives are loaded
-     *  (build.gradle ships them per-OS); otherwise this pure engine is the
-     *  reference AND the fallback. */
-    public static void layout(FlexNode root, float vw, float vh) {
-        if (root == null) return;
-        if (YogaBackend.layout(root, vw, vh)) return;
-        layoutPure(root, vw, vh);
-    }
+   private static void measure(FlexNode var0, float var1, float var2) {
+      if (!var0.text) {
+         float var16 = Math.max(0.0F, var1 - var0.padLeft - var0.padRight);
+         float var17 = Math.max(0.0F, var2 - var0.padTop - var0.padBottom);
+         boolean var18 = var0.dir == FlexNode.Dir.ROW;
+         float var19 = 0.0F;
+         float var7 = 0.0F;
+         float var8 = (float)var0.children.size();
+         float var9 = 0.0F;
 
-    /** PURE-ENGINE layout (no yoga) - the deterministic test path. */
-    public static void layoutPure(FlexNode root, float vw, float vh) {
-        if (root == null) return;
-        root.x = 0;
-        root.y = 0;
-        root.w = Math.max(0, vw);
-        root.h = Math.max(0, vh);
-        measure(root, root.w, root.h);
-        place(root, 0, 0, root.w, root.h);
-    }
+         for (FlexNode var11 : var0.children) {
+            float var12 = var18 ? var16 / Math.max(1.0F, var8) : var16;
+            float var13 = var18 ? var17 : var17 / Math.max(1.0F, var8);
+            measure(var11, var12, var13);
+            float var14 = var18 ? var11.intrinsicW : var11.intrinsicH;
+            if (var11.basis > 0.0F && var11.grow <= 0.0F) {
+               var14 = Math.max(var14, var11.basis);
+            }
 
-    // ---------------------------------------------------------------- pass 1: measure (intrinsic content sizes)
+            float var15 = var18 ? var11.intrinsicH : var11.intrinsicW;
+            if (var11.crossSize > 0.0F) {
+               var15 = var11.crossSize;
+            }
 
-    /** Fills intrinsicW/intrinsicH (content box) and measuredMain/measuredCross
-     *  (this node's SELF size along its OWN main/cross axes). */
-    private static void measure(FlexNode n, float availW, float availH) {
-        if (n.text) {
-            n.lines.clear();
-            float innerW = Math.max(8, availW - n.padLeft - n.padRight);
-            wrapText(n.label, innerW, n.scale, n.lines);
-            float widest = 0;
-            for (String s : n.lines) widest = Math.max(widest, width(s, n.scale));
-            n.intrinsicW = widest + n.padLeft + n.padRight;
-            n.intrinsicH = n.lines.size() * lineHeight(n.scale) + n.padTop + n.padBottom;
-            n.measuredMain = n.intrinsicH;                 // own axis = COLUMN by default
-            n.measuredCross = (n.crossSize > 0 ? n.crossSize : n.intrinsicW);
-            return;
-        }
-        float innerW = Math.max(0, availW - n.padLeft - n.padRight);
-        float innerH = Math.max(0, availH - n.padTop - n.padBottom);
-        boolean row = n.dir == FlexNode.Dir.ROW;
-        float main = 0, cross = 0;
-        float count = n.children.size();
-        // content extent (for scroll containers): full stacked size
-        float stackedMain = 0;
-        for (FlexNode c : n.children) {
-            float childAvailW = row ? innerW / Math.max(1, count) : innerW;
-            float childAvailH = row ? innerH : innerH / Math.max(1, count);
-            measure(c, childAvailW, childAvailH);
-            // map the child's content dims onto THIS container's axes
-            float childMain = (row ? c.intrinsicW : c.intrinsicH);
-            if (c.basis > 0 && c.grow <= 0) childMain = Math.max(childMain, c.basis);
-            float childCross = (row ? c.intrinsicH : c.intrinsicW);
-            if (c.crossSize > 0) childCross = c.crossSize;
-            main += childMain;
-            cross = Math.max(cross, childCross);
-            stackedMain += childMain;
-        }
-        main += Math.max(0, count - 1) * n.gap;
-        stackedMain += Math.max(0, count - 1) * n.gap;
-        n.intrinsicW = (row ? main : cross) + (row ? n.padLeft + n.padRight : n.padLeft + n.padRight);
-        n.intrinsicH = (row ? cross : stackedMain) + n.padTop + n.padBottom;
-        if (row) {
-            n.measuredMain = Math.max(main + n.padLeft + n.padRight, n.basis > 0 ? n.basis : 0);
-            n.measuredCross = (n.crossSize > 0 ? n.crossSize : cross + n.padTop + n.padBottom);
-        } else {
-            n.measuredMain = Math.max(n.intrinsicH, n.basis > 0 ? n.basis : 0);
-            n.measuredCross = (n.crossSize > 0 ? n.crossSize : n.intrinsicW);
-        }
-    }
+            var19 += var14;
+            var7 = Math.max(var7, var15);
+            var9 += var14;
+         }
 
-    // ---------------------------------------------------------------- pass 2: place
+         var19 += Math.max(0.0F, var8 - 1.0F) * var0.gap;
+         var9 += Math.max(0.0F, var8 - 1.0F) * var0.gap;
+         var0.intrinsicW = (var18 ? var19 : var7) + (var18 ? var0.padLeft + var0.padRight : var0.padLeft + var0.padRight);
+         var0.intrinsicH = (var18 ? var7 : var9) + var0.padTop + var0.padBottom;
+         if (var18) {
+            var0.measuredMain = Math.max(var19 + var0.padLeft + var0.padRight, var0.basis > 0.0F ? var0.basis : 0.0F);
+            var0.measuredCross = var0.crossSize > 0.0F ? var0.crossSize : var7 + var0.padTop + var0.padBottom;
+         } else {
+            var0.measuredMain = Math.max(var0.intrinsicH, var0.basis > 0.0F ? var0.basis : 0.0F);
+            var0.measuredCross = var0.crossSize > 0.0F ? var0.crossSize : var0.intrinsicW;
+         }
+      } else {
+         var0.lines.clear();
+         float var3 = Math.max(8.0F, var1 - var0.padLeft - var0.padRight);
+         wrapText(var0.label, var3, var0.scale, var0.lines);
+         float var4 = 0.0F;
 
-    private static void place(FlexNode n, float x, float y, float w, float h) {
-        n.x = x;
-        n.y = y;
-        n.w = Math.max(0, w);
-        n.h = Math.max(0, h);
-        if (n.text || n.children.isEmpty()) return;
-        boolean row = n.dir == FlexNode.Dir.ROW;
-        float innerMain = (row ? n.w : n.h) - (row ? n.padLeft + n.padRight : n.padTop + n.padBottom);
-        float innerCross = (row ? n.h : n.w) - (row ? n.padTop + n.padBottom : n.padLeft + n.padRight);
-        // base sizes along the main axis (from each child's CONTENT dims mapped
-        // onto this container's orientation)
-        List<Float> bases = new ArrayList<>(n.children.size());
-        float fixed = 0, totalGrow = 0;
-        for (FlexNode c : n.children) {
-            float contentMain = (row ? c.intrinsicW : c.intrinsicH);
-            float b = (c.grow > 0) ? Math.max(0, c.basis) : (c.basis > 0 ? c.basis : contentMain);
-            bases.add(b);
-            if (c.grow > 0) totalGrow += c.grow;
-            else fixed += b;
-        }
-        float gaps = Math.max(0, n.children.size() - 1) * n.gap;
-        float free = innerMain - fixed - gaps;
-        float[] finals = new float[n.children.size()];
-        for (int i = 0; i < n.children.size(); i++) {
-            FlexNode c = n.children.get(i);
-            float b = bases.get(i);
-            if (c.grow > 0 && totalGrow > 0 && free > 0)
-                b += free * (c.grow / totalGrow);
-            finals[i] = Math.max(0, b);
-        }
-        float used = 0;
-        for (float f : finals) used += f;
-        used += gaps;
-        float slack = innerMain - used;
-        float between = n.justify == FlexNode.Justify.BETWEEN && n.children.size() > 1
-                ? Math.max(0, slack / (n.children.size() - 1)) : 0;
-        float cursorMain = row ? n.padLeft : n.padTop;
-        for (int i = 0; i < n.children.size(); i++) {
-            FlexNode c = n.children.get(i);
-            float extra = switch (n.justify) {
-                case CENTER -> Math.max(0, slack) * 0.5f;
-                case END -> Math.max(0, slack);
-                default -> 0f;
-            };
-            if (i == 0) cursorMain += extra;
-            float mainSize = finals[i];
-            // cross extent: explicit crossSize, else the content cross, else stretch
-            float contentCross = (row ? c.intrinsicH : c.intrinsicW);
-            float cross = c.crossSize > 0 ? c.crossSize
-                    : (n.align == FlexNode.Align.STRETCH ? innerCross : contentCross);
-            if (c.crossSize > 0) cross = Math.min(cross, innerCross > 0 ? innerCross : cross);
-            else cross = Math.min(cross, innerCross > 0 ? Math.max(innerCross, cross) : cross);
-            cross = Math.max(0, cross);
-            float crossAlign = switch (n.align) {
-                case CENTER -> (innerCross - cross) * 0.5f;
-                case END -> innerCross - cross;
-                default -> 0f;
-            };
-            if (row) {
-                place(c, n.x + cursorMain, n.y + n.padTop + crossAlign, mainSize, cross);
-                cursorMain += mainSize + n.gap + between;
+         for (String var6 : var0.lines) {
+            var4 = Math.max(var4, width(var6, var0.scale));
+         }
+
+         var0.intrinsicW = var4 + var0.padLeft + var0.padRight;
+         var0.intrinsicH = (float)var0.lines.size() * lineHeight(var0.scale) + var0.padTop + var0.padBottom;
+         var0.measuredMain = var0.intrinsicH;
+         var0.measuredCross = var0.crossSize > 0.0F ? var0.crossSize : var0.intrinsicW;
+      }
+   }
+
+   private static void place(FlexNode var0, float var1, float var2, float var3, float var4) {
+      var0.x = var1;
+      var0.y = var2;
+      var0.w = Math.max(0.0F, var3);
+      var0.h = Math.max(0.0F, var4);
+      if (!var0.text && !var0.children.isEmpty()) {
+         boolean var5 = var0.dir == FlexNode.Dir.ROW;
+         float var6 = (var5 ? var0.w : var0.h) - (var5 ? var0.padLeft + var0.padRight : var0.padTop + var0.padBottom);
+         float var7 = (var5 ? var0.h : var0.w) - (var5 ? var0.padTop + var0.padBottom : var0.padLeft + var0.padRight);
+         ArrayList var8 = new ArrayList(var0.children.size());
+         float var9 = 0.0F;
+         float var10 = 0.0F;
+
+         for (FlexNode var12 : var0.children) {
+            float var13 = var5 ? var12.intrinsicW : var12.intrinsicH;
+            float var14 = var12.grow > 0.0F ? Math.max(0.0F, var12.basis) : (var12.basis > 0.0F ? var12.basis : var13);
+            var8.add(var14);
+            if (var12.grow > 0.0F) {
+               var10 += var12.grow;
             } else {
-                place(c, n.x + n.padLeft + crossAlign, n.y + cursorMain, cross, mainSize);
-                cursorMain += mainSize + n.gap + between;
+               var9 += var14;
             }
-        }
-    }
+         }
 
-    // ---------------------------------------------------------------- text metrics (identical to Ui2D)
+         float var25 = (float)Math.max(0, var0.children.size() - 1) * var0.gap;
+         float var26 = var6 - var9 - var25;
+         float[] var27 = new float[var0.children.size()];
 
-    public static float width(String s, float sc) { return s.length() * CHAR_W * sc; }
-
-    public static float lineHeight(float sc) { return (CHAR_H + 2) * sc; }
-
-    /**
-     * Greedy word wrap to {@code availPx}: words longer than the line are
-     * hard-split at character granularity. Pure; matches SettingsLayout.wrap's
-     * behavior (same 6*sc advance).
-     */
-    public static List<String> wrapText(String text, float availPx, float sc, List<String> out) {
-        out.clear();
-        if (text == null || text.isEmpty()) { out.add(""); return out; }
-        int maxChars = Math.max(1, (int) (availPx / (CHAR_W * sc)));
-        List<String> words = new ArrayList<>();
-        for (String para : text.split("\\s+")) {
-            if (para.isEmpty()) continue;
-            if (para.length() <= maxChars) words.add(para);
-            else for (int i = 0; i < para.length(); i += maxChars)
-                words.add(para.substring(i, Math.min(para.length(), i + maxChars)));
-        }
-        for (String word : words) {
-            boolean placed = false;
-            if (!out.isEmpty()) {
-                String last = out.get(out.size() - 1);
-                if (!last.isEmpty() && (last.length() + 1 + word.length()) <= maxChars) {
-                    out.set(out.size() - 1, last + " " + word);
-                    placed = true;
-                }
+         for (int var28 = 0; var28 < var0.children.size(); var28++) {
+            FlexNode var15 = var0.children.get(var28);
+            float var16 = (Float)var8.get(var28);
+            if (var15.grow > 0.0F && var10 > 0.0F && var26 > 0.0F) {
+               var16 += var26 * (var15.grow / var10);
             }
-            if (!placed) out.add(word);
-        }
-        if (out.isEmpty()) out.add("");
-        return out;
-    }
 
-    // ---------------------------------------------------------------- contract validation (tests)
+            var27[var28] = Math.max(0.0F, var16);
+         }
 
-    /**
-     * The layout contract for a finished tree: every node's rect sits inside
-     * its parent's content box (padding honored), no sibling overlap along
-     * the main axis, every text line fits its node width, and scroll
-     * containers report a non-negative scroll extent. Returns the first
-     * violation as text, null when clean.
-     */
-    public static String validate(FlexNode root) {
-        return validateNode(root, 0, 0, Float.MAX_VALUE, Float.MAX_VALUE);
-    }
+         float var29 = 0.0F;
 
-    private static String validateNode(FlexNode n, float ox, float oy, float vw, float vh) {
-        String name = n.id.isEmpty() ? n.label.isEmpty() ? "node" : "'" + n.label + "'" : n.id;
-        if (n.x < ox - 0.5f || n.y < oy - 0.5f || n.x + n.w > ox + vw + 0.5f || n.y + n.h > oy + vh + 0.5f)
-            return name + " escapes its viewport (" + (int) n.x + "," + (int) n.y + " " + (int) n.w + "x" + (int) n.h
-                    + " vs " + (int) vw + "x" + (int) vh + ")";
-        if (n.text)
-            for (String line : n.lines)
-                if (width(line, n.scale) > n.w - n.padLeft - n.padRight + 0.5f)
-                    return name + ": wrapped line overflows node (" + line + ")";
-        // siblings must not overlap
-        FlexNode prev = null;
-        for (FlexNode c : n.children) {
-            if (prev != null && n.dir == FlexNode.Dir.COLUMN
-                    && c.y < prev.y + prev.h - 0.5f)
-                return c.id + " overlaps previous sibling " + prev.id;
-            if (prev != null && n.dir == FlexNode.Dir.ROW
-                    && c.x < prev.x + prev.w - 0.5f)
-                return c.id + " overlaps previous sibling " + prev.id;
-            prev = c;
-        }
-        for (FlexNode c : n.children) {
-            String v = validateNode(c, c.x, c.y, c.w, c.h);
-            if (v != null) return v;
-        }
-        return null;
-    }
+         for (float var18 : var27) {
+            var29 += var18;
+         }
 
-    private FlexLayout() { }
+         var29 += var25;
+         float var32 = var6 - var29;
+         float var34 = var0.justify == FlexNode.Justify.BETWEEN && var0.children.size() > 1 ? Math.max(0.0F, var32 / (float)(var0.children.size() - 1)) : 0.0F;
+         float var35 = var5 ? var0.padLeft : var0.padTop;
+
+         for (int var36 = 0; var36 < var0.children.size(); var36++) {
+            FlexNode var19 = var0.children.get(var36);
+
+            float var20 = switch (var0.justify) {
+               case CENTER -> Math.max(0.0F, var32) * 0.5F;
+               case END -> Math.max(0.0F, var32);
+               default -> 0.0F;
+            };
+            if (var36 == 0) {
+               var35 += var20;
+            }
+
+            float var21 = var27[var36];
+            float var22 = var5 ? var19.intrinsicH : var19.intrinsicW;
+            float var23 = var19.crossSize > 0.0F ? var19.crossSize : (var0.align == FlexNode.Align.STRETCH ? var7 : var22);
+            if (var19.crossSize > 0.0F) {
+               var23 = Math.min(var23, var7 > 0.0F ? var7 : var23);
+            } else {
+               var23 = Math.min(var23, var7 > 0.0F ? Math.max(var7, var23) : var23);
+            }
+
+            var23 = Math.max(0.0F, var23);
+
+            float var24 = switch (var0.align) {
+               case CENTER -> (var7 - var23) * 0.5F;
+               case END -> var7 - var23;
+               default -> 0.0F;
+            };
+            if (var5) {
+               place(var19, var0.x + var35, var0.y + var0.padTop + var24, var21, var23);
+               var35 += var21 + var0.gap + var34;
+            } else {
+               place(var19, var0.x + var0.padLeft + var24, var0.y + var35, var23, var21);
+               var35 += var21 + var0.gap + var34;
+            }
+         }
+      }
+   }
+
+   public static float width(String var0, float var1) {
+      return (float)(var0.length() * 6) * var1;
+   }
+
+   public static float lineHeight(float var0) {
+      return 9.0F * var0;
+   }
+
+   public static List<String> wrapText(String var0, float var1, float var2, List<String> var3) {
+      var3.clear();
+      if (var0 != null && !var0.isEmpty()) {
+         int var4 = Math.max(1, (int)(var1 / (6.0F * var2)));
+         ArrayList<String> var5 = new ArrayList();
+
+         for (String var9 : var0.split("\\s+")) {
+            if (!var9.isEmpty()) {
+               if (var9.length() <= var4) {
+                  var5.add(var9);
+               } else {
+                  for (int var10 = 0; var10 < var9.length(); var10 += var4) {
+                     var5.add(var9.substring(var10, Math.min(var9.length(), var10 + var4)));
+                  }
+               }
+            }
+         }
+
+         for (String var12 : var5) {
+            boolean var13 = false;
+            if (!var3.isEmpty()) {
+               String var14 = (String)var3.get(var3.size() - 1);
+               if (!var14.isEmpty() && var14.length() + 1 + var12.length() <= var4) {
+                  var3.set(var3.size() - 1, var14 + " " + var12);
+                  var13 = true;
+               }
+            }
+
+            if (!var13) {
+               var3.add(var12);
+            }
+         }
+
+         if (var3.isEmpty()) {
+            var3.add("");
+         }
+
+         return var3;
+      } else {
+         var3.add("");
+         return var3;
+      }
+   }
+
+   public static String validate(FlexNode var0) {
+      return validateNode(var0, 0.0F, 0.0F, Float.MAX_VALUE, Float.MAX_VALUE);
+   }
+
+   private static String validateNode(FlexNode var0, float var1, float var2, float var3, float var4) {
+      String var5 = var0.id.isEmpty() ? (var0.label.isEmpty() ? "node" : "'" + var0.label + "'") : var0.id;
+      if (!(var0.x < var1 - 0.5F) && !(var0.y < var2 - 0.5F) && !(var0.x + var0.w > var1 + var3 + 0.5F) && !(var0.y + var0.h > var2 + var4 + 0.5F)) {
+         if (var0.text) {
+            for (String var7 : var0.lines) {
+               if (width(var7, var0.scale) > var0.w - var0.padLeft - var0.padRight + 0.5F) {
+                  return var5 + ": wrapped line overflows node (" + var7 + ")";
+               }
+            }
+         }
+
+         FlexNode var10 = null;
+
+         for (FlexNode var8 : var0.children) {
+            if (var10 != null && var0.dir == FlexNode.Dir.COLUMN && var8.y < var10.y + var10.h - 0.5F) {
+               return var8.id + " overlaps previous sibling " + var10.id;
+            }
+
+            if (var10 != null && var0.dir == FlexNode.Dir.ROW && var8.x < var10.x + var10.w - 0.5F) {
+               return var8.id + " overlaps previous sibling " + var10.id;
+            }
+
+            var10 = var8;
+         }
+
+         for (FlexNode var13 : var0.children) {
+            String var9 = validateNode(var13, var13.x, var13.y, var13.w, var13.h);
+            if (var9 != null) {
+               return var9;
+            }
+         }
+
+         return null;
+      } else {
+         return var5
+            + " escapes its viewport ("
+            + (int)var0.x
+            + ","
+            + (int)var0.y
+            + " "
+            + (int)var0.w
+            + "x"
+            + (int)var0.h
+            + " vs "
+            + (int)var3
+            + "x"
+            + (int)var4
+            + ")";
+      }
+   }
+
+   private FlexLayout() {
+   }
 }

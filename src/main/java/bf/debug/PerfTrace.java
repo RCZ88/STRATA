@@ -1,280 +1,304 @@
 package bf.debug;
 
+import com.sun.management.OperatingSystemMXBean;
+import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * PART 1 (Stage E lag investigation): the single main-thread phase tracker that
- * feeds all three diagnostics built on top of it:
- *
- *  1. {@link StallWatchdog} - a 50 ms daemon watching {@link #phaseStartNs} /
- *     {@link #lastFrameHeartbeatNs} for >150 ms hitches and >500 ms freezes,
- *     reporting the exact phase + main-thread stack.
- *  2. {@link PerfLogger} - a 2.0 s heartbeat aggregating the per-frame phase
- *     durations from this ring into logs/perf_*.log.
- *  3. The F3/F4 profiler overlay - the 180-frame ring drawn as stacked
- *     frame-time / GPU / heap graphs.
- *
- * Contract (single writer = main thread, many readers):
- *  - enter()/exit() bracket each measured phase. Flat, never nested: entering a
- *    new phase while another is open ends nothing implicitly; the watchdog only
- *    ever needs "where is the main thread RIGHT NOW", which is the volatile
- *    phase + phaseStartNs pair.
- *  - enter/exit cost is two System.nanoTime() calls + two volatile writes
- *    (~100 ns); the frame end pushes one Stats row into the ring.
- *  - The ring itself is guarded (lock held for a struct copy only) so the
- *    logger thread and the watchdog read consistent snapshots.
- *
- * Phase set (PART 1 spec): GLFW_POLL, SIM_TICK, CHUNK_GEN, LIGHTING,
- * MESH_SNAPSHOT, VBO_UPLOAD, AUTOSAVE, RENDER_SUBMIT, GLFW_SWAP, SHADER_COMPILE.
- */
 public final class PerfTrace {
+   public static final int IDLE = 0;
+   public static final int GLFW_POLL = 1;
+   public static final int SIM_TICK = 2;
+   public static final int CHUNK_GEN = 3;
+   public static final int LIGHTING = 4;
+   public static final int MESH_SNAPSHOT = 5;
+   public static final int VBO_UPLOAD = 6;
+   public static final int AUTOSAVE = 7;
+   public static final int RENDER_SUBMIT = 8;
+   public static final int GLFW_SWAP = 9;
+   public static final int SHADER_COMPILE = 10;
+   public static final String[] PHASE_NAMES = new String[]{
+      "idle", "glfwPollEvents", "simTick", "chunkGen", "lighting", "meshSnapshot", "vboUpload", "autosave", "renderSubmit", "glfwSwapBuffers", "shaderCompile"
+   };
+   public static final PerfTrace I = new PerfTrace();
+   public static final int RING = 180;
+   public volatile long phaseStartNs = System.nanoTime();
+   public volatile int phase = 0;
+   public volatile long lastFrameHeartbeatNs = System.nanoTime();
+   public volatile long frameNo;
+   private final long[] accNs = new long[PHASE_NAMES.length];
+   private volatile long lastThreadId = -1L;
+   private long gcCountBase;
+   private long gcTimeBase;
+   private final Stats[] ring = new Stats[180];
+   private int head;
+   private final Stats scratch = new Stats();
+   private static final OperatingSystemMXBean OS_BEAN = (OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
 
-    // ------------------------------------------------------------------ phases
+   private PerfTrace() {
+   }
 
-    public static final int IDLE = 0, GLFW_POLL = 1, SIM_TICK = 2, CHUNK_GEN = 3,
-            LIGHTING = 4, MESH_SNAPSHOT = 5, VBO_UPLOAD = 6, AUTOSAVE = 7,
-            RENDER_SUBMIT = 8, GLFW_SWAP = 9, SHADER_COMPILE = 10;
+   public static void enter(int var0) {
+      PerfTrace var1 = I;
+      var1.phaseStartNs = System.nanoTime();
+      var1.phase = var0;
+   }
 
-    public static final String[] PHASE_NAMES = {
-            "idle", "glfwPollEvents", "simTick", "chunkGen", "lighting",
-            "meshSnapshot", "vboUpload", "autosave", "renderSubmit", "glfwSwapBuffers", "shaderCompile"
-    };
+   public static long exit(int var0) {
+      PerfTrace var1 = I;
+      long var2 = System.nanoTime();
+      long var4 = var2 - var1.phaseStartNs;
+      var1.accNs[var0] = var1.accNs[var0] + var4;
+      var1.phase = 0;
+      var1.phaseStartNs = var2;
+      return var4;
+   }
 
-    // ------------------------------------------------------------------ singleton
+   public double phaseMsSoFar(int var1) {
+      return (double)this.accNs[var1] / 1000000.0;
+   }
 
-    public static final PerfTrace I = new PerfTrace();
-    private PerfTrace() { }
+   public void frameEnd(float var1, float var2, float var3, float var4, float var5, int var6, long var7, int var9, int var10, int var11, int var12) {
+      long var13 = System.nanoTime();
+      Stats var15 = this.scratch;
+      long var16 = 0L;
 
-    /** Frames kept in the ring (matches the 180-frame overlay spec). */
-    public static final int RING = 180;
+      for (int var18 = 1; var18 < this.accNs.length; var18++) {
+         var16 += this.accNs[var18];
+      }
 
-    // ------------------------------------------------------------------ watchdog-visible live state
+      var15.wallNs = var13;
+      var15.frameMs = (float)var16 / 1000000.0F;
+      var15.pollMs = this.ns(1);
+      var15.tickMs = this.ns(2);
+      var15.chunkGenMs = this.ns(3);
+      var15.lightMs = this.ns(4);
+      var15.meshSnapMs = this.ns(5);
+      var15.uploadMs = this.ns(6);
+      var15.saveMs = this.ns(7);
+      var15.renderMs = this.ns(8);
+      var15.swapMs = this.ns(9);
+      var15.shaderMs = this.ns(10);
+      var15.gpuSkyMs = var1;
+      var15.gpuTerrainMs = var2;
+      var15.gpuWaterMs = var3;
+      var15.gpuPostMs = var4;
+      var15.gpuTotalMs = var5;
+      var15.drawCalls = var6;
+      var15.tris = var7;
+      var15.mesherQ = var9;
+      var15.uploadQ = var10;
+      var15.dirtyChunks = var11;
+      var15.loadedChunks = var12;
+      List<GarbageCollectorMXBean> var27 = ManagementFactory.getGarbageCollectorMXBeans();
+      long var19 = 0L;
+      long var21 = 0L;
 
-    /** NanoTime when the current phase was entered (volatile: watchdog reads it).
-     *  Initialized to "watchdog start" so the pre-loop boot window (registry
-     *  loading, first GL init) never reads as a 5000 s stale phase. */
-    public volatile long phaseStartNs = System.nanoTime();
-    /** Current phase ordinal (volatile: watchdog reads it). */
-    public volatile int phase = IDLE;
-    /** NanoTime of the last completed frame - the "frame heartbeat". */
-    public volatile long lastFrameHeartbeatNs = System.nanoTime();
-    /** Monotonic frame counter (also lets the watchdog spot a fully stuck loop). */
-    public volatile long frameNo;
+      for (GarbageCollectorMXBean var24 : var27) {
+         var19 += Math.max(0L, var24.getCollectionCount());
+         var21 += Math.max(0L, var24.getCollectionTime());
+      }
 
-    // ------------------------------------------------------------------ per-frame accumulators (main thread only)
+      var15.gcCount = (int)(var19 - this.gcCountBase);
+      var15.gcTimeMs = (int)(var21 - this.gcTimeBase);
+      this.gcCountBase = var19;
+      this.gcTimeBase = var21;
+      MemoryUsage var28 = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+      var15.heapUsedMb = (int)(var28.getUsed() >> 20);
+      var15.heapMaxMb = (int)(var28.getMax() >> 20);
+      var15.cpuPct = cpuPct();
+      var15.hitch = false;
+      synchronized (this.ring) {
+         this.ring[this.head] = copy(var15);
+         this.head = (this.head + 1) % 180;
+      }
 
-    private final long[] accNs = new long[PHASE_NAMES.length];
-    /** Live thread-stack snapshot read by PerfLogger.getThreadCounts (probe API). */
-    private volatile long lastThreadId = -1;
+      Arrays.fill(this.accNs, 0L);
+      this.lastFrameHeartbeatNs = var13;
+      this.frameNo++;
+      this.lastThreadId = Thread.currentThread().getId();
+   }
 
-    /** GC baseline (updated per frame; deltas computed at heartbeat time). */
-    private long gcCountBase, gcTimeBase;
+   public void flagLastFrame() {
+      synchronized (this.ring) {
+         int var2 = (this.head - 1 + 180) % 180;
+         if (this.ring[var2] != null) {
+            this.ring[var2].hitch = true;
+         }
+      }
+   }
 
-    // ------------------------------------------------------------------ ring
+   private float ns(int var1) {
+      return (float)this.accNs[var1] / 1000000.0F;
+   }
 
-    /** One frame of telemetry. Plain fields; copied under the ring lock. */
-    public static final class Stats {
-        public long wallNs;
-        public float frameMs, pollMs, tickMs, chunkGenMs, lightMs, meshSnapMs,
-                uploadMs, saveMs, renderMs, swapMs, shaderMs, otherMs;
-        public float gpuSkyMs, gpuTerrainMs, gpuWaterMs, gpuPostMs, gpuTotalMs;
-        public int heapUsedMb, heapMaxMb, gcCount, gcTimeMs;
-        public int mesherQ, uploadQ, dirtyChunks, loadedChunks, drawCalls;
-        public long tris;
-        public float cpuPct;
-        public boolean hitch;   // watchdog flagged this frame
-    }
+   private static Stats copy(Stats var0) {
+      Stats var1 = new Stats();
+      var1.wallNs = var0.wallNs;
+      var1.frameMs = var0.frameMs;
+      var1.pollMs = var0.pollMs;
+      var1.tickMs = var0.tickMs;
+      var1.chunkGenMs = var0.chunkGenMs;
+      var1.lightMs = var0.lightMs;
+      var1.meshSnapMs = var0.meshSnapMs;
+      var1.uploadMs = var0.uploadMs;
+      var1.saveMs = var0.saveMs;
+      var1.renderMs = var0.renderMs;
+      var1.swapMs = var0.swapMs;
+      var1.shaderMs = var0.shaderMs;
+      var1.otherMs = var0.otherMs;
+      var1.gpuSkyMs = var0.gpuSkyMs;
+      var1.gpuTerrainMs = var0.gpuTerrainMs;
+      var1.gpuWaterMs = var0.gpuWaterMs;
+      var1.gpuPostMs = var0.gpuPostMs;
+      var1.gpuTotalMs = var0.gpuTotalMs;
+      var1.heapUsedMb = var0.heapUsedMb;
+      var1.heapMaxMb = var0.heapMaxMb;
+      var1.gcCount = var0.gcCount;
+      var1.gcTimeMs = var0.gcTimeMs;
+      var1.mesherQ = var0.mesherQ;
+      var1.uploadQ = var0.uploadQ;
+      var1.dirtyChunks = var0.dirtyChunks;
+      var1.loadedChunks = var0.loadedChunks;
+      var1.drawCalls = var0.drawCalls;
+      var1.tris = var0.tris;
+      var1.cpuPct = var0.cpuPct;
+      var1.hitch = var0.hitch;
+      return var1;
+   }
 
-    private final Stats[] ring = new Stats[RING];
-    private int head;   // next write slot
+   public int snapshot(int var1, List<Stats> var2) {
+      synchronized (this.ring) {
+         int var4 = 0;
 
-    /** Scratch Stats the main thread fills before publishing (reused, zero-GC). */
-    private final Stats scratch = new Stats();
-
-    // ------------------------------------------------------------------ phase marking API (main thread)
-
-    /** Marks the start of a phase (and publishes it for the watchdog). */
-    public static void enter(int p) {
-        PerfTrace t = I;
-        t.phaseStartNs = System.nanoTime();
-        t.phase = p;
-    }
-
-    /** Ends a phase, accumulating its duration into the current frame. */
-    public static long exit(int p) {
-        PerfTrace t = I;
-        long now = System.nanoTime();
-        long dt = now - t.phaseStartNs;
-        t.accNs[p] += dt;
-        t.phase = IDLE;
-        t.phaseStartNs = now;
-        return dt;
-    }
-
-    /** Accumulator read (overlay uses it mid-frame for the "now" column). */
-    public double phaseMsSoFar(int p) { return accNs[p] / 1e6; }
-
-    // ------------------------------------------------------------------ frame end (main thread, once per frame)
-
-    /** Publishes the finished frame into the ring and resets the accumulators.
-     *  Call on the main thread exactly once per frame, after glfwSwapBuffers.
-     *  The extra telemetry (GPU passes, queues, draw stats) is passed in here so
-     *  PerfTrace stays free of Renderer dependencies. */
-    public void frameEnd(float gpuSky, float gpuTerrain, float gpuWater, float gpuPost, float gpuTotal,
-                         int drawCalls, long tris, int mesherQ, int uploadQ, int dirty, int loaded) {
-        long now = System.nanoTime();
-        Stats s = scratch;
-        long total = 0;
-        for (int i = 1; i < accNs.length; i++) total += accNs[i];
-        s.wallNs = now;
-        s.frameMs = total / 1e6f;
-        s.pollMs = ns(1); s.tickMs = ns(2); s.chunkGenMs = ns(3); s.lightMs = ns(4);
-        s.meshSnapMs = ns(5); s.uploadMs = ns(6); s.saveMs = ns(7); s.renderMs = ns(8);
-        s.swapMs = ns(9); s.shaderMs = ns(10);
-        s.gpuSkyMs = gpuSky; s.gpuTerrainMs = gpuTerrain; s.gpuWaterMs = gpuWater;
-        s.gpuPostMs = gpuPost; s.gpuTotalMs = gpuTotal;
-        s.drawCalls = drawCalls; s.tris = tris;
-        s.mesherQ = mesherQ; s.uploadQ = uploadQ; s.dirtyChunks = dirty; s.loadedChunks = loaded;
-        List<java.lang.management.GarbageCollectorMXBean> gcs =
-                ManagementFactory.getGarbageCollectorMXBeans();
-        long cnt = 0, time = 0;
-        for (java.lang.management.GarbageCollectorMXBean g : gcs) {
-            cnt += Math.max(0, g.getCollectionCount());
-            time += Math.max(0, g.getCollectionTime());
-        }
-        s.gcCount = (int) (cnt - gcCountBase);
-        s.gcTimeMs = (int) (time - gcTimeBase);
-        gcCountBase = cnt; gcTimeBase = time;
-        MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        s.heapUsedMb = (int) (heap.getUsed() >> 20);
-        s.heapMaxMb = (int) (heap.getMax() >> 20);
-        s.cpuPct = PerfTrace.cpuPct();
-        s.hitch = false;
-
-        synchronized (ring) {
-            ring[head] = copy(s);
-            head = (head + 1) % RING;
-        }
-        java.util.Arrays.fill(accNs, 0);
-        lastFrameHeartbeatNs = now;
-        frameNo++;
-        lastThreadId = Thread.currentThread().getId();
-    }
-
-    /** Flags the most recently published frame as a hitch (watchdog calls this). */
-    public void flagLastFrame() {
-        synchronized (ring) {
-            int last = (head - 1 + RING) % RING;
-            if (ring[last] != null) ring[last].hitch = true;
-        }
-    }
-
-    private float ns(int i) { return accNs[i] / 1e6f; }
-
-    private static Stats copy(Stats s) {
-        Stats c = new Stats();
-        c.wallNs = s.wallNs;
-        c.frameMs = s.frameMs; c.pollMs = s.pollMs; c.tickMs = s.tickMs;
-        c.chunkGenMs = s.chunkGenMs; c.lightMs = s.lightMs; c.meshSnapMs = s.meshSnapMs;
-        c.uploadMs = s.uploadMs; c.saveMs = s.saveMs; c.renderMs = s.renderMs;
-        c.swapMs = s.swapMs; c.shaderMs = s.shaderMs; c.otherMs = s.otherMs;
-        c.gpuSkyMs = s.gpuSkyMs; c.gpuTerrainMs = s.gpuTerrainMs; c.gpuWaterMs = s.gpuWaterMs;
-        c.gpuPostMs = s.gpuPostMs; c.gpuTotalMs = s.gpuTotalMs;
-        c.heapUsedMb = s.heapUsedMb; c.heapMaxMb = s.heapMaxMb;
-        c.gcCount = s.gcCount; c.gcTimeMs = s.gcTimeMs;
-        c.mesherQ = s.mesherQ; c.uploadQ = s.uploadQ;
-        c.dirtyChunks = s.dirtyChunks; c.loadedChunks = s.loadedChunks;
-        c.drawCalls = s.drawCalls; c.tris = s.tris;
-        c.cpuPct = s.cpuPct; c.hitch = s.hitch;
-        return c;
-    }
-
-    // ------------------------------------------------------------------ reader API (watchdog / logger / overlay)
-
-    /** Copies up to n newest frames, oldest first, into the given list. */
-    public int snapshot(int n, List<Stats> out) {
-        synchronized (ring) {
-            int count = 0;
-            for (int k = 0; k < RING && count < n; k++) {
-                int idx = (head - 1 - k + RING * 2) % RING;   // newest backwards
-                Stats s = ring[idx];
-                if (s == null) continue;
-                out.add(0, s);
-                count++;
+         for (int var5 = 0; var5 < 180 && var4 < var1; var5++) {
+            int var6 = (this.head - 1 - var5 + 360) % 180;
+            Stats var7 = this.ring[var6];
+            if (var7 != null) {
+               var2.add(0, var7);
+               var4++;
             }
-            return count;
-        }
-    }
+         }
 
-    /** How many frames have been published (monotonic counter). */
-    public long frames() { return frameNo; }
+         return var4;
+      }
+   }
 
-    // ------------------------------------------------------------------ process CPU%
+   public long frames() {
+      return this.frameNo;
+   }
 
-    private static final com.sun.management.OperatingSystemMXBean OS_BEAN =
-            (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+   public static float cpuPct() {
+      double var0 = OS_BEAN.getProcessCpuLoad();
+      return var0 < 0.0 ? -1.0F : (float)Math.round(var0 * 100.0);
+   }
 
-    /** Process CPU load 0..100 (rounded), or -1 when unavailable. */
-    public static float cpuPct() {
-        double load = OS_BEAN.getProcessCpuLoad();
-        if (load < 0) return -1;
-        return (float) Math.round(load * 100.0);
-    }
+   public static double[] aggregate(List<Stats> var0) {
+      double[] var1 = new double[15];
+      if (var0 != null && !var0.isEmpty()) {
+         int var2 = var0.size();
+         double var3 = 0.0;
+         double[] var5 = new double[var2];
 
-    // ------------------------------------------------------------------ aggregation (pure; unit-tested)
+         for (int var6 = 0; var6 < var2; var6++) {
+            Stats var7 = (Stats)var0.get(var6);
+            var3 += (double)var7.frameMs;
+            var5[var6] = (double)var7.frameMs;
+            var1[4] += (double)var7.pollMs;
+            var1[5] += (double)var7.tickMs;
+            var1[6] += (double)var7.chunkGenMs;
+            var1[7] += (double)var7.lightMs;
+            var1[8] += (double)var7.meshSnapMs;
+            var1[9] += (double)var7.uploadMs;
+            var1[10] += (double)var7.saveMs;
+            var1[11] += (double)var7.renderMs;
+            var1[12] += (double)var7.swapMs;
+            var1[13] += (double)var7.shaderMs;
+         }
 
-    /**
-     * Aggregates a frame window for the heartbeat line. Pure static so
-     * HeadlessTest can verify the math: fps, avg, p95, max, per-phase sums.
-     */
-    public static double[] aggregate(List<Stats> frames) {
-        // [0]=fps [1]=avgMs [2]=p95Ms [3]=maxMs [4..14]=phase sums ms
-        // (poll, tick, chunkGen, light, meshSnap, upload, save, render, swap, shader, other)
-        double[] out = new double[15];
-        if (frames == null || frames.isEmpty()) return out;
-        int n = frames.size();
-        double total = 0;
-        double[] maxes = new double[n];
-        for (int i = 0; i < n; i++) {
-            Stats s = frames.get(i);
-            total += s.frameMs;
-            maxes[i] = s.frameMs;
-            out[4] += s.pollMs; out[5] += s.tickMs; out[6] += s.chunkGenMs;
-            out[7] += s.lightMs; out[8] += s.meshSnapMs; out[9] += s.uploadMs;
-            out[10] += s.saveMs; out[11] += s.renderMs; out[12] += s.swapMs;
-            out[13] += s.shaderMs;
-        }
-        out[1] = total / n;
-        out[0] = n > 0 && total > 0 ? 1000.0 / out[1] : 0;
-        java.util.Arrays.sort(maxes);
-        out[2] = maxes[Math.min(n - 1, (int) Math.floor(n * 0.95))];
-        out[3] = maxes[n - 1];
-        out[14] = Math.max(0, out[1] * n - (out[4] + out[5] + out[6] + out[7] + out[8]
-                + out[9] + out[10] + out[11] + out[12] + out[13]));
-        return out;
-    }
+         var1[1] = var3 / (double)var2;
+         var1[0] = var2 > 0 && var3 > 0.0 ? 1000.0 / var1[1] : 0.0;
+         Arrays.sort(var5);
+         var1[2] = var5[Math.min(var2 - 1, (int)Math.floor((double)var2 * 0.95))];
+         var1[3] = var5[var2 - 1];
+         var1[14] = Math.max(
+            0.0, var1[1] * (double)var2 - (var1[4] + var1[5] + var1[6] + var1[7] + var1[8] + var1[9] + var1[10] + var1[11] + var1[12] + var1[13])
+         );
+         return var1;
+      } else {
+         return var1;
+      }
+   }
 
-    /** Formats one heartbeat line from the aggregate (pure; unit-tested). */
-    public static String heartbeatLine(double[] a, int frames, Stats last, int hitches) {
-        int n = Math.max(1, frames);
-        return String.format(java.util.Locale.ROOT,
-                "[hb] fps=%d avgMs=%.1f p95=%.1f max=%.1f | poll=%.1f tick=%.1f gen=%.1f light=%.1f "
-                        + "meshUp=%.1f upload=%.1f save=%.1f render=%.1f swap=%.1f | gpu: sky=%.0f terr=%.0f "
-                        + "water=%.0f post=%.0f total=%.0f | heap=%d/%dMB gc=%d/%dms | q: mesher=%d upload=%d "
-                        + "dirty=%d loaded=%d | cpu=%d%% hitches=%d",
-                (int) Math.round(a[0]), a[1], a[2], a[3],
-                a[4] / n, a[5] / n, a[6] / n, a[7] / n, a[8] / n, a[9] / n,
-                a[10] / n, a[11] / n, a[12] / n,
-                last == null ? 0 : last.gpuSkyMs, last == null ? 0 : last.gpuTerrainMs,
-                last == null ? 0 : last.gpuWaterMs, last == null ? 0 : last.gpuPostMs,
-                last == null ? 0 : last.gpuTotalMs,
-                last == null ? 0 : last.heapUsedMb, last == null ? 0 : last.heapMaxMb,
-                last == null ? 0 : last.gcCount, last == null ? 0 : last.gcTimeMs,
-                last == null ? 0 : last.mesherQ, last == null ? 0 : last.uploadQ,
-                last == null ? 0 : last.dirtyChunks, last == null ? 0 : last.loadedChunks,
-                last == null ? -1 : (int) last.cpuPct, hitches);
-    }
+   public static String heartbeatLine(double[] var0, int var1, Stats var2, int var3) {
+      int var4 = Math.max(1, var1);
+      return String.format(
+         Locale.ROOT,
+         "[hb] fps=%d avgMs=%.1f p95=%.1f max=%.1f | poll=%.1f tick=%.1f gen=%.1f light=%.1f meshUp=%.1f upload=%.1f save=%.1f render=%.1f swap=%.1f | gpu: sky=%.0f terr=%.0f water=%.0f post=%.0f total=%.0f | heap=%d/%dMB gc=%d/%dms | q: mesher=%d upload=%d dirty=%d loaded=%d | cpu=%d%% hitches=%d",
+         (int)Math.round(var0[0]),
+         var0[1],
+         var0[2],
+         var0[3],
+         var0[4] / (double)var4,
+         var0[5] / (double)var4,
+         var0[6] / (double)var4,
+         var0[7] / (double)var4,
+         var0[8] / (double)var4,
+         var0[9] / (double)var4,
+         var0[10] / (double)var4,
+         var0[11] / (double)var4,
+         var0[12] / (double)var4,
+         var2 == null ? 0.0F : var2.gpuSkyMs,
+         var2 == null ? 0.0F : var2.gpuTerrainMs,
+         var2 == null ? 0.0F : var2.gpuWaterMs,
+         var2 == null ? 0.0F : var2.gpuPostMs,
+         var2 == null ? 0.0F : var2.gpuTotalMs,
+         var2 == null ? 0 : var2.heapUsedMb,
+         var2 == null ? 0 : var2.heapMaxMb,
+         var2 == null ? 0 : var2.gcCount,
+         var2 == null ? 0 : var2.gcTimeMs,
+         var2 == null ? 0 : var2.mesherQ,
+         var2 == null ? 0 : var2.uploadQ,
+         var2 == null ? 0 : var2.dirtyChunks,
+         var2 == null ? 0 : var2.loadedChunks,
+         var2 == null ? -1 : (int)var2.cpuPct,
+         var3
+      );
+   }
+
+   public static final class Stats {
+      public long wallNs;
+      public float frameMs;
+      public float pollMs;
+      public float tickMs;
+      public float chunkGenMs;
+      public float lightMs;
+      public float meshSnapMs;
+      public float uploadMs;
+      public float saveMs;
+      public float renderMs;
+      public float swapMs;
+      public float shaderMs;
+      public float otherMs;
+      public float gpuSkyMs;
+      public float gpuTerrainMs;
+      public float gpuWaterMs;
+      public float gpuPostMs;
+      public float gpuTotalMs;
+      public int heapUsedMb;
+      public int heapMaxMb;
+      public int gcCount;
+      public int gcTimeMs;
+      public int mesherQ;
+      public int uploadQ;
+      public int dirtyChunks;
+      public int loadedChunks;
+      public int drawCalls;
+      public long tris;
+      public float cpuPct;
+      public boolean hitch;
+   }
 }

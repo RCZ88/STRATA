@@ -1,198 +1,240 @@
 package bf.phys;
 
 import bf.game.Blocks;
-import bf.world.Chunk;
 import bf.world.ShapeMesher;
 import bf.world.World;
 
-import java.util.List;
-
-/**
- * Sub-stepped, axis-separated collision (block mode: full cubes, shaped
- * sub-block AABBs and Wave-3 fractional terrain tops). Includes
- * surefooted step-assist.
- *
- * Movement constants (20 TPS):
- *   GRAVITY = 0.08 blocks/tick^2
- *   JUMP_V  = 0.42 blocks/tick  ->  discrete apex = 1.32 blocks (MC clears 1.25)
- * The old 0.52 velocity paired with unknown gravity peaked at ~0.96 blocks -
- * the "can't jump onto a ledge" bug. 0.42 clears a full block with margin.
- *
- * Wave 2: the smooth-mode density sampler is gone - collides() always uses
- * the exact block-path (the `smooth` flag is kept in the move signature for
- * API stability until the Wave 3 physics rework and is ignored).
- */
 public final class Physics {
-    public static final double GRAVITY = 0.08;
-    public static final double JUMP_V = 0.42;
-    public static final double TERMINAL = 3.6;
-    public static final double STEP_HEIGHT = 1.05;
+   public static final double GRAVITY = 0.08;
+   public static final double JUMP_V = 0.42;
+   public static final double TERMINAL = 3.6;
+   public static final double STEP_HEIGHT = 1.05;
+   private static Aabb steppedBox;
 
-    public static final class MoveResult {
-        public double x, y, z;
-        public boolean hitX, hitY, hitZ;
-        public boolean onGround;
-        public int boxesChecked;
-        public boolean stepped;
-    }
+   private Physics() {
+   }
 
-    private Physics() { }
+   public static boolean collidesBlocks(World var0, Aabb var1, int[] var2) {
+      int var3 = (int)Math.floor(var1.x1);
+      int var4 = (int)Math.floor(var1.x2);
+      int var5 = (int)Math.floor(var1.y1);
+      int var6 = (int)Math.floor(var1.y2);
+      int var7 = (int)Math.floor(var1.z1);
+      int var8 = (int)Math.floor(var1.z2);
 
-    /** Block-mode collision test against solid cells. Phase 9: shaped cells
-     *  collide as their ACTUAL sub-block AABBs (slabs stop you at half height,
-     *  stairs/slopes become walkable steps) instead of full cubes. */
-    public static boolean collidesBlocks(World w, Aabb box, int[] counter) {
-        int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
-        int y0 = (int) Math.floor(box.y1), y1 = (int) Math.floor(box.y2);
-        int z0 = (int) Math.floor(box.z1), z1 = (int) Math.floor(box.z2);
-        for (int x = x0; x <= x1; x++)
-            for (int y = y0; y <= y1; y++)
-                for (int z = z0; z <= z1; z++) {
-                    if (counter != null) counter[0]++;
-                    if (y < 0) return true;
-                    if (cellSolid(w, x, y, z, box)) return true;
-                }
-        return false;
-    }
+      for (int var9 = var3; var9 <= var4; var9++) {
+         for (int var10 = var5; var10 <= var6; var10++) {
+            for (int var11 = var7; var11 <= var8; var11++) {
+               if (var2 != null) {
+                  var2[0]++;
+               }
 
-    /** Wave 2: the exact block-path collider (the smooth-mode density sampler
-     *  was deleted with SurfaceNets; the legacy `smooth` flag is ignored). */
-    public static boolean collides(World w, Aabb box, boolean smooth, int[] counter) {
-        return collidesBlocks(w, box, counter);
-    }
+               if (var10 < 0) {
+                  return true;
+               }
 
-    /** Phase 9: one cell's collision against a box - full cube OR shape AABBs.
-     *  Wave 3: a natural (N-class) cell with fractional height steps < 8 only
-     *  blocks the squat box [y, y+steps/8] - the air above it inside the cell
-     *  is walk-through, so 1/8..7/8 terrain ledges collide exactly where the
-     *  mesher draws them. */
-    private static boolean cellSolid(World w, int x, int y, int z, Aabb box) {
-        int id = w.getBlock(x, y, z);
-        if (id <= 0 || !Blocks.solid(id)) return false;
-        int shape = w.shapeAt(x, y, z);
-        if (shape == 0) {
-            int steps = w.fracStepsAt(x, y, z);
-            if (steps < 8 && Blocks.isNatural(id)) {
-                float h = steps / 8.0f;
-                return box.y1 < y + h && box.y2 > y;   // x/z overlap already proven
+               if (cellSolid(var0, var9, var10, var11, var1)) {
+                  return true;
+               }
             }
-            return true;   // the cell test already proved overlap
-        }
-        for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
-            if (cb.intersects(box)) return true;
-        return false;
-    }
+         }
+      }
 
-    /** Wave 3: exact top surface of one cell in world Y - full cube, shape
-     *  boxes' highest top, or the fractional natural top. Public for the mob
-     *  jump probe and diagnostics. */
-    public static double topAt(World w, int x, int y, int z) {
-        int id = w.getBlock(x, y, z);
-        if (id <= 0 || !Blocks.solid(id)) return -1;
-        int shape = w.shapeAt(x, y, z);
-        if (shape == 0) {
-            int steps = w.fracStepsAt(x, y, z);
-            if (steps < 8 && Blocks.isNatural(id)) return y + steps / 8.0;
-            return y + 1;
-        }
-        double top = -1;
-        for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
-            top = Math.max(top, cb.y2);
-        return top;
-    }
+      return false;
+   }
 
-    /** Highest solid top within the box footprint up to yTop (for step assist).
-     *  Phase 9: shaped cells contribute their actual box tops. */
-    private static double obstacleTop(World w, Aabb box, double yTop) {
-        int x0 = (int) Math.floor(box.x1), x1 = (int) Math.floor(box.x2);
-        int y0 = Math.max(0, (int) Math.floor(box.y1));
-        int y1 = Math.min(Chunk.SY - 1, (int) Math.floor(yTop));
-        int z0 = (int) Math.floor(box.z1), z1 = (int) Math.floor(box.z2);
-        double top = -1;
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++)
-                for (int y = y0; y <= y1; y++) {
-                    int id = w.getBlock(x, y, z);
-                    if (id <= 0 || !Blocks.solid(id)) continue;
-                    int shape = w.shapeAt(x, y, z);
-                    if (shape == 0) {
-                        // Wave 3: fractional natural tops lift only steps/8
-                        int steps = w.fracStepsAt(x, y, z);
-                        if (steps < 8 && Blocks.isNatural(id)) top = Math.max(top, y + steps / 8.0);
-                        else top = Math.max(top, y + 1);
-                        continue;
-                    }
-                    for (Aabb cb : ShapeMesher.worldBoxes(x, y, z, shape))
-                        top = Math.max(top, cb.y2);
-                }
-        return top;
-    }
+   public static boolean collides(World var0, Aabb var1, boolean var2, int[] var3) {
+      return collidesBlocks(var0, var1, var3);
+   }
 
-    private static Aabb steppedBox;
-
-    /**
-     * Moves the box with collision. Substeps at <= 0.25 per axis to avoid
-     * tunneling at high fall speeds.
-     */
-    public static MoveResult move(World w, Aabb box, double dx, double dy, double dz,
-                                  boolean smooth, boolean allowStep) {
-        MoveResult r = new MoveResult();
-        int[] counter = new int[1];
-        int sub = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) / 0.25));
-        double sdx = dx / sub, sdy = dy / sub, sdz = dz / sub;
-        Aabb cur = box;
-        Aabb stepped = null;
-
-        for (int i = 0; i < sub; i++) {
-            if (sdx != 0) {
-                Aabb test = cur.offset(sdx, 0, 0);
-                if (!collides(w, test, smooth, counter)) cur = test;
-                else if (allowStep && tryStep(w, cur, test, r)) { cur = steppedBox; stepped = steppedBox; }
-                else { r.hitX = true; cur = refine(w, cur, sdx, 0, 0, smooth, counter); }
+   private static boolean cellSolid(World var0, int var1, int var2, int var3, Aabb var4) {
+      int var5 = var0.getBlock(var1, var2, var3);
+      if (var5 > 0 && Blocks.solid(var5)) {
+         int var6 = var0.shapeAt(var1, var2, var3);
+         if (var6 != 0) {
+            for (Aabb var10 : ShapeMesher.worldBoxes(var1, var2, var3, var6)) {
+               if (var10.intersects(var4)) {
+                  return true;
+               }
             }
-            if (sdz != 0) {
-                Aabb test = cur.offset(0, 0, sdz);
-                if (!collides(w, test, smooth, counter)) cur = test;
-                else if (allowStep && tryStep(w, cur, test, r)) { cur = steppedBox; stepped = steppedBox; }
-                else { r.hitZ = true; cur = refine(w, cur, 0, 0, sdz, smooth, counter); }
+
+            return false;
+         } else {
+            int var7 = var0.fracStepsAt(var1, var2, var3);
+            if (var7 < 8 && Blocks.isNatural(var5)) {
+               float var8 = (float)var7 / 8.0F;
+               return var4.y1 < (double)((float)var2 + var8) && var4.y2 > (double)var2;
+            } else {
+               return true;
             }
-            if (sdy != 0) {
-                Aabb test = cur.offset(0, sdy, 0);
-                if (!collides(w, test, smooth, counter)) cur = test;
-                else { r.hitY = true; cur = refine(w, cur, 0, sdy, 0, smooth, counter); }
+         }
+      } else {
+         return false;
+      }
+   }
+
+   public static double topAt(World var0, int var1, int var2, int var3) {
+      int var4 = var0.getBlock(var1, var2, var3);
+      if (var4 > 0 && Blocks.solid(var4)) {
+         int var5 = var0.shapeAt(var1, var2, var3);
+         if (var5 == 0) {
+            int var10 = var0.fracStepsAt(var1, var2, var3);
+            return var10 < 8 && Blocks.isNatural(var4) ? (double)var2 + (double)var10 / 8.0 : (double)(var2 + 1);
+         } else {
+            double var6 = -1.0;
+
+            for (Aabb var9 : ShapeMesher.worldBoxes(var1, var2, var3, var5)) {
+               var6 = Math.max(var6, var9.y2);
             }
-        }
 
-        r.x = cur.centerX(); r.y = cur.y1; r.z = cur.centerZ();
-        r.boxesChecked = counter[0];
-        r.stepped = stepped != null;
-        Aabb probe = cur.offset(0, -0.02, 0);
-        r.onGround = collides(w, probe, smooth, counter);
-        return r;
-    }
+            return var6;
+         }
+      } else {
+         return -1.0;
+      }
+   }
 
-    /** Binary-refines a blocked axis move so the box rests ~0.001 from the surface. */
-    private static Aabb refine(World w, Aabb cur, double dx, double dy, double dz, boolean smooth, int[] counter) {
-        double lo = 0, hi = 1;
-        for (int k = 0; k < 6; k++) {
-            double mid = (lo + hi) * 0.5;
-            if (!collides(w, cur.offset(dx * mid, dy * mid, dz * mid), smooth, counter)) lo = mid;
-            else hi = mid;
-        }
-        if (lo < 1e-5) return cur;
-        return cur.offset(dx * lo, dy * lo, dz * lo);
-    }
+   private static double obstacleTop(World var0, Aabb var1, double var2) {
+      int var4 = (int)Math.floor(var1.x1);
+      int var5 = (int)Math.floor(var1.x2);
+      int var6 = Math.max(0, (int)Math.floor(var1.y1));
+      int var7 = Math.min(255, (int)Math.floor(var2));
+      int var8 = (int)Math.floor(var1.z1);
+      int var9 = (int)Math.floor(var1.z2);
+      double var10 = -1.0;
 
-    private static boolean tryStep(World w, Aabb cur, Aabb blocked, MoveResult r) {
-        double feet = cur.y1;
-        double top = obstacleTop(w, blocked.grow(0.002, 0, 0.002), feet + STEP_HEIGHT + 0.6);
-        if (top < 0) return false;
-        double lift = top - feet;
-        if (lift <= 0.01 || lift > STEP_HEIGHT) return false;
-        Aabb lifted = blocked.offset(0, lift + 0.002, 0);
-        if (collides(w, lifted, false, null)) return false;
-        if (collides(w, cur.offset(0, lift + 0.002, 0), false, null)) return false;
-        steppedBox = lifted;
-        return true;
-    }
+      for (int var12 = var4; var12 <= var5; var12++) {
+         for (int var13 = var8; var13 <= var9; var13++) {
+            for (int var14 = var6; var14 <= var7; var14++) {
+               int var15 = var0.getBlock(var12, var14, var13);
+               if (var15 > 0 && Blocks.solid(var15)) {
+                  int var16 = var0.shapeAt(var12, var14, var13);
+                  if (var16 == 0) {
+                     int var19 = var0.fracStepsAt(var12, var14, var13);
+                     if (var19 < 8 && Blocks.isNatural(var15)) {
+                        var10 = Math.max(var10, (double)var14 + (double)var19 / 8.0);
+                     } else {
+                        var10 = Math.max(var10, (double)(var14 + 1));
+                     }
+                  } else {
+                     for (Aabb var18 : ShapeMesher.worldBoxes(var12, var14, var13, var16)) {
+                        var10 = Math.max(var10, var18.y2);
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      return var10;
+   }
+
+   public static MoveResult move(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, boolean var9) {
+      MoveResult var10 = new MoveResult();
+      int[] var11 = new int[1];
+      int var12 = Math.max(1, (int)Math.ceil(Math.max(Math.abs(var2), Math.max(Math.abs(var4), Math.abs(var6))) / 0.25));
+      double var13 = var2 / (double)var12;
+      double var15 = var4 / (double)var12;
+      double var17 = var6 / (double)var12;
+      Aabb var19 = var1;
+      Aabb var20 = null;
+
+      for (int var21 = 0; var21 < var12; var21++) {
+         if (var13 != 0.0) {
+            Aabb var22 = var19.offset(var13, 0.0, 0.0);
+            if (!collides(var0, var22, var8, var11)) {
+               var19 = var22;
+            } else if (var9 && tryStep(var0, var19, var22, var10)) {
+               var19 = steppedBox;
+               var20 = steppedBox;
+            } else {
+               var10.hitX = true;
+               var19 = refine(var0, var19, var13, 0.0, 0.0, var8, var11);
+            }
+         }
+
+         if (var17 != 0.0) {
+            Aabb var24 = var19.offset(0.0, 0.0, var17);
+            if (!collides(var0, var24, var8, var11)) {
+               var19 = var24;
+            } else if (var9 && tryStep(var0, var19, var24, var10)) {
+               var19 = steppedBox;
+               var20 = steppedBox;
+            } else {
+               var10.hitZ = true;
+               var19 = refine(var0, var19, 0.0, 0.0, var17, var8, var11);
+            }
+         }
+
+         if (var15 != 0.0) {
+            Aabb var25 = var19.offset(0.0, var15, 0.0);
+            if (!collides(var0, var25, var8, var11)) {
+               var19 = var25;
+            } else {
+               var10.hitY = true;
+               var19 = refine(var0, var19, 0.0, var15, 0.0, var8, var11);
+            }
+         }
+      }
+
+      var10.x = var19.centerX();
+      var10.y = var19.y1;
+      var10.z = var19.centerZ();
+      var10.boxesChecked = var11[0];
+      var10.stepped = var20 != null;
+      Aabb var23 = var19.offset(0.0, -0.02, 0.0);
+      var10.onGround = collides(var0, var23, var8, var11);
+      return var10;
+   }
+
+   private static Aabb refine(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, int[] var9) {
+      double var10 = 0.0;
+      double var12 = 1.0;
+
+      for (int var14 = 0; var14 < 6; var14++) {
+         double var15 = (var10 + var12) * 0.5;
+         if (!collides(var0, var1.offset(var2 * var15, var4 * var15, var6 * var15), var8, var9)) {
+            var10 = var15;
+         } else {
+            var12 = var15;
+         }
+      }
+
+      return var10 < 1.0E-5 ? var1 : var1.offset(var2 * var10, var4 * var10, var6 * var10);
+   }
+
+   private static boolean tryStep(World var0, Aabb var1, Aabb var2, MoveResult var3) {
+      double var4 = var1.y1;
+      double var6 = obstacleTop(var0, var2.grow(0.002, 0.0, 0.002), var4 + 1.05 + 0.6);
+      if (var6 < 0.0) {
+         return false;
+      } else {
+         double var8 = var6 - var4;
+         if (!(var8 <= 0.01) && !(var8 > 1.05)) {
+            Aabb var10 = var2.offset(0.0, var8 + 0.002, 0.0);
+            if (collides(var0, var10, false, null)) {
+               return false;
+            } else if (collides(var0, var1.offset(0.0, var8 + 0.002, 0.0), false, null)) {
+               return false;
+            } else {
+               steppedBox = var10;
+               return true;
+            }
+         } else {
+            return false;
+         }
+      }
+   }
+
+   public static final class MoveResult {
+      public double x;
+      public double y;
+      public double z;
+      public boolean hitX;
+      public boolean hitY;
+      public boolean hitZ;
+      public boolean onGround;
+      public int boxesChecked;
+      public boolean stepped;
+   }
 }

@@ -2,385 +2,611 @@ package bf.world;
 
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
-
+import bf.phys.Aabb;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * STRATA Phase 9: NON-CUBE SHAPE MESHER + shape geometry library.
- *
- * Phase 8 decoded the 12 authored structure forms but stamped full cubes
- * (documented deviation). This class implements the REAL geometry for every
- * authored form across all orientations (yaw 0/90/180/270 + vertical flip +
- * mirror), used by:
- *  - Mesher/ShapeMesher mesh emission (true boxes + wedge surfaces),
- *  - Physics collision (stair/slope walk-up boxes),
- *  - Raycast selection (shape-fitted AABBs),
- *  - HandRenderer (held 3D shapes).
- *
- * Contracts:
- *  - Non-cube cells NEVER cull adjacent full-cube faces (no void holes).
- *  - Faces carry proper normals + box-proportionate atlas UVs + light from
- *    the air side. Wave 2: every sub-box face maps its texture to the box's
- *    own width/height/depth (a 1/8-thin rail face shows 1/8 of the tile) so
- *    rails, pipes and ribs never stretch texels.
- *  - Wedge forms (slope_45/slope_corner) render TRUE ramp surfaces and
- *    collide as quarter-height steps (walk-up without jumping).
- *  - Wave 2: every form derives BOTH its rendered quads and its collision
- *    AABBs from the ONE form definition (render list + collision list) -
- *    no separate .boxmodel.json needed for functional blocks.
- *
- * Form ids follow the structure decode (bits 0..5 of the shape word):
- *  0 cube, 1 slab_half, 2 plate_quarter, 3 stair, 4 slope_45, 5 slope_corner,
- *  6 chamfer_edge, 7 column, 8 girder, 9 corbel_arch, 10 channel_trough,
- *  11 trim_edge, and the Wave 2 1/8 m-grid functional forms:
- *  12 twin_pipe, 13 ingot_bar, 14 ribbed_gate, 15 bulkhead_lamp,
- *  16 stepped_lantern, 17 recessed_tile, 18 wall_rail_plate, 19 carpet_plate.
- * Orientation (bits 6..11): quarter 0..3 (yaw 0/90/180/270), bit2 vertical
- * flip, bit3 mirror.
- *
- * Face index order (single source of truth inside this class, matching
- * Box.flush and emitBoxFace): 0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z.
- */
 public final class ShapeMesher {
+   private static final int[][] FACE_N = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   private static final FormDef[] FORM_DEFS = buildFormDefs();
+   public static final int FORMS = 20;
 
-    // ------------------------------------------------------------------ geometry library
+   private static Box e(int var0, int var1, int var2, int var3, int var4, int var5) {
+      return new Box((double)var0 / 8.0, (double)var1 / 8.0, (double)var2 / 8.0, (double)var3 / 8.0, (double)var4 / 8.0, (double)var5 / 8.0);
+   }
 
-    /** A collision/render box in cell-local coordinates. */
-    public static final class Box {
-        public final double x0, y0, z0, x1, y1, z1;
-        public Box(double x0, double y0, double z0, double x1, double y1, double z1) {
-            this.x0 = x0; this.y0 = y0; this.z0 = z0; this.x1 = x1; this.y1 = y1; this.z1 = z1;
-        }
-        public boolean flush(int face) {
-            return switch (face) {
-                case 0 -> x1 >= 1.0; case 1 -> x0 <= 0.0;
-                case 2 -> y1 >= 1.0; case 3 -> y0 <= 0.0;
-                case 4 -> z1 >= 1.0; default -> z0 <= 0.0;
-            };
-        }
-    }
+   private static FormDef[] buildFormDefs() {
+      ArrayList<FormDef> var0 = new ArrayList<>(20);
+      var0.add(null);
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
+               new Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
+               new Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
+               new Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
+            },
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
+               new Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
+               new Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
+               new Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
+            },
+            true
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
+               new Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
+               new Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
+               new Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
+               new Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
+            },
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
+               new Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
+               new Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
+               new Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
+               new Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
+            },
+            true
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
+            new Box[]{new Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
+            new Box[]{new Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
+               new Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
+            },
+            new Box[]{
+               new Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
+               new Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
+            },
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
+               new Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
+               new Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
+               new Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
+            },
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
+               new Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
+               new Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
+               new Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
+            },
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(0, 1, 1, 8, 4, 3), e(0, 1, 5, 8, 4, 7), e(0, 0, 0, 1, 5, 8), e(7, 0, 0, 8, 5, 8), e(3, 4, 3, 5, 6, 5)},
+            new Box[]{e(0, 0, 0, 8, 5, 8)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(0, 0, 1, 8, 8, 7), e(0, 0, 0, 1, 8, 8), e(3, 0, 0, 5, 8, 8), e(7, 0, 0, 8, 8, 8)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
+            new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(0, 0, 1, 8, 8, 8), e(0, 0, 0, 8, 7, 1)}, new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)}, false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{e(0, 0, 0, 8, 8, 1), e(1, 0, 1, 2, 8, 2), e(6, 0, 1, 7, 8, 2)}, new Box[]{e(0, 0, 0, 8, 8, 2)}, false
+         )
+      );
+      var0.add(new FormDef(new Box[]{e(0, 0, 0, 8, 1, 8)}, new Box[]{e(0, 0, 0, 8, 1, 8)}, false));
+      return var0.toArray(new FormDef[0]);
+   }
 
-    /** Face normals in THIS class's face order: 0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z. */
-    private static final int[][] FACE_N = {
-            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   private static void baseBoxes(int var0, List<Box> var1) {
+      if (var0 > 0 && var0 < FORM_DEFS.length) {
+         for (Box var5 : FORM_DEFS[var0].collide) {
+            var1.add(var5);
+         }
+      } else {
+         var1.add(new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
+      }
+   }
 
-    /** One authored form: render boxes + collision boxes from the SAME
-     *  definition (Wave 2 single-source-of-truth contract) and the wedge flag
-     *  for the true ramp surfaces. */
-    private record FormDef(Box[] render, Box[] collide, boolean wedge) { }
+   private static double[] rotXZ(double var0, double var2, int var4) {
+      return switch (var4 & 3) {
+         case 1 -> new double[]{var2, 1.0 - var0};
+         case 2 -> new double[]{1.0 - var0, 1.0 - var2};
+         case 3 -> new double[]{1.0 - var2, var0};
+         default -> new double[]{var0, var2};
+      };
+   }
 
-    private static final FormDef[] FORM_DEFS = buildFormDefs();
+   private static List<Box> applyOrientation(List<Box> var0, int var1, int var2) {
+      int var3 = var2 & 3;
+      boolean var4 = (var2 & 4) != 0;
+      boolean var5 = (var2 & 8) != 0;
+      if (var1 != 0 && (var3 != 0 || var4 || var5)) {
+         ArrayList var6 = new ArrayList(var0.size());
 
-    // convenience: box helper on the 1/8 m grid (eighths in, cell units out)
-    private static Box e(int x0, int y0, int z0, int x1, int y1, int z1) {
-        return new Box(x0 / 8.0, y0 / 8.0, z0 / 8.0, x1 / 8.0, y1 / 8.0, z1 / 8.0);
-    }
-
-    private static FormDef[] buildFormDefs() {
-        List<FormDef> f = new ArrayList<>(20);
-        f.add(null);   // 0 = full cube (handled inline)
-        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.5, 1)}, new Box[]{new Box(0, 0, 0, 1, 0.5, 1)}, false)); // 1 slab
-        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.25, 1)}, new Box[]{new Box(0, 0, 0, 1, 0.25, 1)}, false)); // 2 quarter plate
-        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.5, 1), new Box(0, 0.5, 0.5, 1, 1, 1)},  // 3 stair rising toward +Z
-                new Box[]{new Box(0, 0, 0, 1, 0.5, 1), new Box(0, 0.5, 0.5, 1, 1, 1)}, false));
-        f.add(new FormDef(   // 4 slope 45: quarter-height steps rising toward +Z (walk-up collision)
-                new Box[]{new Box(0, 0, 0, 1, 0.25, 0.25), new Box(0, 0, 0.25, 1, 0.5, 0.5),
-                        new Box(0, 0, 0.5, 1, 0.75, 0.75), new Box(0, 0, 0.75, 1, 1, 1)},
-                new Box[]{new Box(0, 0, 0, 1, 0.25, 0.25), new Box(0, 0, 0.25, 1, 0.5, 0.5),
-                        new Box(0, 0, 0.5, 1, 0.75, 0.75), new Box(0, 0, 0.75, 1, 1, 1)},
-                true));
-        f.add(new FormDef(   // 5 slope corner: rises toward +X and +Z diagonally
-                new Box[]{new Box(0, 0, 0, 0.5, 0.25, 0.5), new Box(0.25, 0, 0.25, 0.75, 0.5, 0.75),
-                        new Box(0.5, 0, 0.5, 1, 0.75, 1), new Box(0.5, 0, 0.5, 1, 1, 1),
-                        new Box(0, 0, 0.5, 0.5, 0.5, 1), new Box(0.5, 0, 0, 1, 0.5, 0.5)},
-                new Box[]{new Box(0, 0, 0, 0.5, 0.25, 0.5), new Box(0.25, 0, 0.25, 0.75, 0.5, 0.75),
-                        new Box(0.5, 0, 0.5, 1, 0.75, 1), new Box(0.5, 0, 0.5, 1, 1, 1),
-                        new Box(0, 0, 0.5, 0.5, 0.5, 1), new Box(0.5, 0, 0, 1, 0.5, 0.5)},
-                true));
-        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.75, 1), new Box(0, 0.75, 0, 1, 1, 0.5)},  // 6 chamfer
-                new Box[]{new Box(0, 0, 0, 1, 0.75, 1), new Box(0, 0.75, 0, 1, 1, 0.5)}, false));
-        f.add(new FormDef(new Box[]{new Box(0.25, 0, 0.25, 0.75, 1, 0.75)},  // 7 column
-                new Box[]{new Box(0.25, 0, 0.25, 0.75, 1, 0.75)}, false));
-        f.add(new FormDef(new Box[]{new Box(0, 0.375, 0.375, 1, 0.625, 0.625)},  // 8 girder (X beam)
-                new Box[]{new Box(0, 0.375, 0.375, 1, 0.625, 0.625)}, false));
-        f.add(new FormDef(   // 9 corbel arch: crown + side brackets
-                new Box[]{new Box(0, 0.5, 0, 1, 1, 1), new Box(0, 0.25, 0, 0.25, 0.5, 1), new Box(0.75, 0.25, 0, 1, 0.5, 1)},
-                new Box[]{new Box(0, 0.5, 0, 1, 1, 1), new Box(0, 0.25, 0, 0.25, 0.5, 1), new Box(0.75, 0.25, 0, 1, 0.5, 1)},
-                false));
-        f.add(new FormDef(   // 10 channel trough: slab with a center groove
-                new Box[]{new Box(0, 0, 0, 1, 0.5, 0.25), new Box(0, 0, 0.75, 1, 0.5, 1),
-                        new Box(0, 0, 0.25, 0.25, 0.5, 0.75), new Box(0.75, 0, 0.25, 1, 0.5, 0.75)},
-                new Box[]{new Box(0, 0, 0, 1, 0.5, 0.25), new Box(0, 0, 0.75, 1, 0.5, 1),
-                        new Box(0, 0, 0.25, 0.25, 0.5, 0.75), new Box(0.75, 0, 0.25, 1, 0.5, 0.75)},
-                false));
-        f.add(new FormDef(new Box[]{new Box(0, 0, 0, 1, 0.125, 1), new Box(0, 0, 0, 0.125, 0.5, 1)},  // 11 trim L
-                new Box[]{new Box(0, 0, 0, 1, 0.125, 1), new Box(0, 0, 0, 0.125, 0.5, 1)}, false));
-        // ---- Wave 2: 1/8 m-grid functional forms (render + collision from
-        //      one definition; the named blocks arrive with the Stratum kit) ----
-        f.add(new FormDef(   // 12 twin_pipe (coolant_pipe): twin pipes + end flanges + top gauge
-                new Box[]{e(0, 1, 1, 8, 4, 3), e(0, 1, 5, 8, 4, 7),
-                        e(0, 0, 0, 1, 5, 8), e(7, 0, 0, 8, 5, 8), e(3, 4, 3, 5, 6, 5)},
-                new Box[]{e(0, 0, 0, 8, 5, 8)}, false));
-        f.add(new FormDef(   // 13 ingot_bar (cooled_ingot): tapered base + top
-                new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)},
-                new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, false));
-        f.add(new FormDef(   // 14 ribbed_gate (sluice_gate_steel): recessed slab + 3 vertical ribs, collision full cube
-                new Box[]{e(0, 0, 1, 8, 8, 7), e(0, 0, 0, 1, 8, 8), e(3, 0, 0, 5, 8, 8), e(7, 0, 0, 8, 8, 8)},
-                new Box[]{new Box(0, 0, 0, 1, 1, 1)}, false));
-        f.add(new FormDef(   // 15 bulkhead_lamp (grid_lamp, 6-way mountable): frame + recessed lens
-                new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)},
-                new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, false));
-        f.add(new FormDef(   // 16 stepped_lantern (charter_lamp): collar + dome + finial
-                new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
-                new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)}, false));
-        f.add(new FormDef(   // 17 recessed_tile (mirror_panel/buried_conduit): cube with 1/8-deep top+front inset
-                new Box[]{e(0, 0, 1, 8, 8, 8), e(0, 0, 0, 8, 7, 1)},
-                new Box[]{new Box(0, 0, 0, 1, 1, 1)}, false));
-        f.add(new FormDef(   // 18 wall_rail_plate (mag_rail_plate, 4-way wall-mounted): plate + twin rails
-                new Box[]{e(0, 0, 0, 8, 8, 1), e(1, 0, 1, 2, 8, 2), e(6, 0, 1, 7, 8, 2)},
-                new Box[]{e(0, 0, 0, 8, 8, 2)}, false));
-        f.add(new FormDef(   // 19 carpet_plate (cloud_moss/cedar canopy/bramble vine): 1/8-thick sheet
-                new Box[]{e(0, 0, 0, 8, 1, 8)},
-                new Box[]{e(0, 0, 0, 8, 1, 8)}, false));
-        return f.toArray(new FormDef[0]);
-    }
-
-    /** Base (unrotated) collision boxes for a form. */
-    private static void baseBoxes(int form, List<Box> out) {
-        if (form <= 0 || form >= FORM_DEFS.length) { out.add(new Box(0, 0, 0, 1, 1, 1)); return; }
-        for (Box b : FORM_DEFS[form].collide) out.add(b);
-    }
-
-    /** Rotates a local coordinate in the XZ plane around the cell center by quarter turns. */
-    private static double[] rotXZ(double x, double z, int quarter) {
-        return switch (quarter & 3) {
-            case 1 -> new double[]{z, 1 - x};
-            case 2 -> new double[]{1 - x, 1 - z};
-            case 3 -> new double[]{1 - z, x};
-            default -> new double[]{x, z};
-        };
-    }
-
-    /** Applies yaw/mirror/flipY orientation to a base box list. */
-    private static List<Box> applyOrientation(List<Box> base, int form, int orient) {
-        int quarter = orient & 3;
-        boolean flipY = (orient & 4) != 0;
-        boolean mirror = (orient & 8) != 0;
-        if (form == 0 || (quarter == 0 && !flipY && !mirror)) return base;
-        List<Box> out = new ArrayList<>(base.size());
-        for (Box b : base) {
-            double x0 = b.x0, x1 = b.x1, z0 = b.z0, z1 = b.z1;
-            if (mirror) { double t = 1 - x0; x0 = 1 - x1; x1 = t; }
-            // rotate the 4 XZ corners and take the new AABB
-            double[] c0 = rotXZ(x0, z0, quarter), c1 = rotXZ(x1, z0, quarter),
-                    c2 = rotXZ(x1, z1, quarter), c3 = rotXZ(x0, z1, quarter);
-            double nx0 = Math.min(Math.min(c0[0], c1[0]), Math.min(c2[0], c3[0]));
-            double nx1 = Math.max(Math.max(c0[0], c1[0]), Math.max(c2[0], c3[0]));
-            double nz0 = Math.min(Math.min(c0[1], c1[1]), Math.min(c2[1], c3[1]));
-            double nz1 = Math.max(Math.max(c0[1], c1[1]), Math.max(c2[1], c3[1]));
-            double y0 = b.y0, y1 = b.y1;
-            if (flipY && form != 4 && form != 5) { double t = 1 - y0; y0 = 1 - y1; y1 = t; }
-            out.add(new Box(nx0, y0, nz0, nx1, y1, nz1));
-        }
-        return out;
-    }
-
-    /** Collision boxes for a shape word, orientation applied. Cell-local coords. */
-    public static List<Box> boxes(int shapeWord) {
-        int form = shapeWord & 0x3F;
-        int orient = (shapeWord >> 6) & 0x3F;
-        return boxes(form, orient);
-    }
-
-    /** Collision boxes for form + orientation. */
-    public static List<Box> boxes(int form, int orient) {
-        List<Box> base = new ArrayList<>(6);
-        baseBoxes(form, base);
-        return applyOrientation(base, form, orient);
-    }
-
-    /** Render boxes for form + orientation (the SAME form definition the
-     *  collision boxes come from; twin_pipe/ribbed_gate and friends carry a
-     *  simplified collision hull by design). */
-    public static List<Box> renderBoxes(int form, int orient) {
-        if (form <= 0 || form >= FORM_DEFS.length) {
-            List<Box> cube = new ArrayList<>(1);
-            cube.add(new Box(0, 0, 0, 1, 1, 1));
-            return cube;
-        }
-        List<Box> base = new ArrayList<>(FORM_DEFS[form].render.length);
-        for (Box b : FORM_DEFS[form].render) base.add(b);
-        return applyOrientation(base, form, orient);
-    }
-
-    /** True when the form's render boxes double as the true ramp surface. */
-    public static boolean isWedge(int form) {
-        return form > 0 && form < FORM_DEFS.length && FORM_DEFS[form].wedge;
-    }
-
-    // ------------------------------------------------------------------ mesh emission
-
-    /** True when a cell is a full-cube FACE OCCLUDER (a shaped cell never is). */
-    public static boolean fullOccluderAt(BlockView w, int x, int y, int z) {
-        int id = w.getBlock(x, y, z);
-        if (id <= 0) return false;
-        return Blocks.occluder(id) && w.shapeAt(x, y, z) == 0;
-    }
-
-    /** Emits the shape mesh for one cell into `b` (13-float chunk layout). */
-    public static void emitShape(BlockView w, Mesher.Buf b, int x, int y, int z, BlockRegistry.Def def, int shapeWord) {
-        int form = shapeWord & 0x3F;
-        int orient = (shapeWord >> 6) & 0x3F;
-        List<Box> boxes = renderBoxes(form, orient);
-        boolean wedge = isWedge(form);
-        int layerSide = def.layerSide >= 0 ? def.layerSide : def.layerTop;
-        int layerTop = def.layerTop >= 0 ? def.layerTop : layerSide;
-        int layerBottom = def.layerBottom >= 0 ? def.layerBottom : layerSide;
-        float emis = def.emissive ? 1f : 0f;
-
-        // light: sample the cell above (air side) like the cross renderer
-        int sky = w.getSky(x, y + 1, z), blk = w.getBlk(x, y + 1, z);
-        float skyF = Math.max(sky / 15f, w.getSky(x, y, z) / 15f * 0.8f);
-        float blkF = Math.max(blk / 15f, w.getBlk(x, y, z) / 15f * 0.8f);
-
-        for (int bi = 0; bi < boxes.size(); bi++) {
-            Box box = boxes.get(bi);
-            for (int f = 0; f < 6; f++) {
-                if (!faceVisible(w, x, y, z, box, f, boxes, bi, wedge)) continue;
-                int layer = f == 2 ? layerTop : f == 3 ? layerBottom : layerSide;
-                emitBoxFace(b, x, y, z, box, f, layer, skyF, blkF, emis);
+         for (Box var8 : var0) {
+            double var9 = var8.x0;
+            double var11 = var8.x1;
+            double var13 = var8.z0;
+            double var15 = var8.z1;
+            if (var5) {
+               double var17 = 1.0 - var9;
+               var9 = 1.0 - var11;
+               var11 = var17;
             }
-        }
-        // wedge forms: the true ramp surface replaces the stair-top look
-        if (wedge) emitWedgeSurface(b, x, y, z, form, orient, layerTop, skyF, blkF, emis);
-    }
 
-    /** Face visibility: culled only against full-cube occluder neighbors flush
-     *  to the cell boundary (in THIS class's face order), or an identical
-     *  coplanar sibling box. */
-    private static boolean faceVisible(BlockView w, int x, int y, int z, Box box, int face, List<Box> boxes, int self, boolean wedge) {
-        if (!box.flush(face)) return true;   // interior faces of this shape are hidden anyway
-        int[] n = FACE_N[face];
-        int nx = x + n[0], ny = y + n[1], nz = z + n[2];
-        int nb = w.getBlock(nx, ny, nz);
-        if (nb == -1) return false;          // never mesh against unloaded space
-        if (fullOccluderAt(w, nx, ny, nz)) return false;
-        // coplanar sibling box in the same shape (e.g. stair step seams)
-        for (int i = 0; i < boxes.size(); i++) {
-            if (i == self) continue;
-            Box o = boxes.get(i);
-            switch (face) {
-                case 0 -> { if (box.x1 >= 1.0 && o.x0 >= box.x1 - 1e-6 && o.x1 > box.x1 && coversY(o, box) && coversZ(o, box)) return false; }
-                case 1 -> { if (box.x0 <= 0.0 && o.x1 <= box.x0 + 1e-6 && o.x0 < box.x0 && coversY(o, box) && coversZ(o, box)) return false; }
-                case 4 -> { if (box.z1 >= 1.0 && o.z0 >= box.z1 - 1e-6 && o.z1 > box.z1 && coversY(o, box) && coversX(o, box)) return false; }
-                case 5 -> { if (box.z0 <= 0.0 && o.z1 <= box.z0 + 1e-6 && o.z0 < box.z0 && coversY(o, box) && coversX(o, box)) return false; }
-                case 2 -> { if (box.y1 >= 1.0 && o.y0 >= box.y1 - 1e-6 && o.y1 > box.y1 && coversX(o, box) && coversZ(o, box)) return false; }
-                case 3 -> { if (box.y0 <= 0.0 && o.y1 <= box.y0 + 1e-6 && o.y0 < box.y0 && coversX(o, box) && coversZ(o, box)) return false; }
+            double[] var35 = rotXZ(var9, var13, var3);
+            double[] var18 = rotXZ(var11, var13, var3);
+            double[] var19 = rotXZ(var11, var15, var3);
+            double[] var20 = rotXZ(var9, var15, var3);
+            double var21 = Math.min(Math.min(var35[0], var18[0]), Math.min(var19[0], var20[0]));
+            double var23 = Math.max(Math.max(var35[0], var18[0]), Math.max(var19[0], var20[0]));
+            double var25 = Math.min(Math.min(var35[1], var18[1]), Math.min(var19[1], var20[1]));
+            double var27 = Math.max(Math.max(var35[1], var18[1]), Math.max(var19[1], var20[1]));
+            double var29 = var8.y0;
+            double var31 = var8.y1;
+            if (var4 && var1 != 4 && var1 != 5) {
+               double var33 = 1.0 - var29;
+               var29 = 1.0 - var31;
+               var31 = var33;
             }
-        }
-        return true;
-    }
 
-    private static boolean coversX(Box a, Box b) { return a.x0 <= b.x0 + 1e-6 && a.x1 >= b.x1 - 1e-6; }
-    private static boolean coversY(Box a, Box b) { return a.y0 <= b.y0 + 1e-6 && a.y1 >= b.y1 - 1e-6; }
-    private static boolean coversZ(Box a, Box b) { return a.z0 <= b.z0 + 1e-6 && a.z1 >= b.z1 - 1e-6; }
+            var6.add(new Box(var21, var29, var25, var23, var31, var27));
+         }
 
-    /** Emits one box face with box-proportionate UVs (Wave 2): U/V map to the
-     *  face's own extents so thin rails/pipes/ribs never stretch texels. */
-    private static void emitBoxFace(Mesher.Buf b, int x, int y, int z, Box box, int face, int layer,
-                                     float sky, float blk, float emis) {
-        double x0 = x + box.x0, x1 = x + box.x1, y0 = y + box.y0, y1 = y + box.y1, z0 = z + box.z0, z1 = z + box.z1;
-        double nx = 0, ny = 0, nz = 0;
-        double[][] p;
-        switch (face) {
-            case 0 -> { nx = 1; p = new double[][]{{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}}; }
-            case 1 -> { nx = -1; p = new double[][]{{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}}; }
-            case 2 -> { ny = 1; p = new double[][]{{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}}; }
-            case 3 -> { ny = -1; p = new double[][]{{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}}; }
-            case 4 -> { nz = 1; p = new double[][]{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}}; }
-            default -> { nz = -1; p = new double[][]{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}}; }
-        }
-        int vi = b.vn / b.vertFloats;
-        // box-proportionate UVs: each corner's offset inside the face rectangle
-        float[] us = new float[4], vs = new float[4];
-        for (int k = 0; k < 4; k++) {
-            double px = p[k][0], py = p[k][1], pz = p[k][2];
-            switch (face) {
-                case 0, 1 -> { us[k] = (float) (pz - z0); vs[k] = (float) (py - y0); }
-                case 2, 3 -> { us[k] = (float) (px - x0); vs[k] = (float) (pz - z0); }
-                default   -> { us[k] = (float) (px - x0); vs[k] = (float) (py - y0); }
+         return var6;
+      } else {
+         return var0;
+      }
+   }
+
+   public static List<Box> boxes(int var0) {
+      int var1 = var0 & 63;
+      int var2 = var0 >> 6 & 63;
+      return boxes(var1, var2);
+   }
+
+   public static List<Box> boxes(int var0, int var1) {
+      ArrayList var2 = new ArrayList(6);
+      baseBoxes(var0, var2);
+      return applyOrientation(var2, var0, var1);
+   }
+
+   public static List<Box> renderBoxes(int var0, int var1) {
+      if (var0 > 0 && var0 < FORM_DEFS.length) {
+         ArrayList var7 = new ArrayList(FORM_DEFS[var0].render.length);
+
+         for (Box var6 : FORM_DEFS[var0].render) {
+            var7.add(var6);
+         }
+
+         return applyOrientation(var7, var0, var1);
+      } else {
+         ArrayList var2 = new ArrayList(1);
+         var2.add(new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
+         return var2;
+      }
+   }
+
+   public static boolean isWedge(int var0) {
+      return var0 > 0 && var0 < FORM_DEFS.length && FORM_DEFS[var0].wedge;
+   }
+
+   public static boolean fullOccluderAt(BlockView var0, int var1, int var2, int var3) {
+      int var4 = var0.getBlock(var1, var2, var3);
+      return var4 <= 0 ? false : Blocks.occluder(var4) && var0.shapeAt(var1, var2, var3) == 0;
+   }
+
+   public static void emitShape(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6) {
+      int var7 = var6 & 63;
+      int var8 = var6 >> 6 & 63;
+      List var9 = renderBoxes(var7, var8);
+      boolean var10 = isWedge(var7);
+      int var11 = var5.layerSide >= 0 ? var5.layerSide : var5.layerTop;
+      int var12 = var5.layerTop >= 0 ? var5.layerTop : var11;
+      int var13 = var5.layerBottom >= 0 ? var5.layerBottom : var11;
+      float var14 = var5.emissive ? 1.0F : 0.0F;
+      int var15 = var0.getSky(var2, var3 + 1, var4);
+      int var16 = var0.getBlk(var2, var3 + 1, var4);
+      float var17 = Math.max((float)var15 / 15.0F, (float)var0.getSky(var2, var3, var4) / 15.0F * 0.8F);
+      float var18 = Math.max((float)var16 / 15.0F, (float)var0.getBlk(var2, var3, var4) / 15.0F * 0.8F);
+
+      for (int var19 = 0; var19 < var9.size(); var19++) {
+         Box var20 = (Box)var9.get(var19);
+
+         for (int var21 = 0; var21 < 6; var21++) {
+            if (faceVisible(var0, var2, var3, var4, var20, var21, var9, var19, var10)) {
+               int var22 = var21 == 2 ? var12 : (var21 == 3 ? var13 : var11);
+               emitBoxFace(var1, var2, var3, var4, var20, var21, var22, var17, var18, var14);
             }
-        }
-        for (int k = 0; k < 4; k++)
-            b.vert((float) p[k][0], (float) p[k][1], (float) p[k][2],
-                    us[k], vs[k], layer, (float) nx, (float) ny, (float) nz,
-                    sky, blk, 1.0f, emis);
-        b.quad(vi, vi + 1, vi + 2, vi + 3);
-    }
+         }
+      }
 
-    /** The true 45-degree ramp triangle pair on top of the stepped collision boxes. */
-    private static void emitWedgeSurface(Mesher.Buf b, int x, int y, int z, int form, int orient,
-                                          int layer, float sky, float blk, float emis) {
-        int quarter = orient & 3;
-        boolean flipY = (orient & 4) != 0;
-        boolean mirror = (orient & 8) != 0;
-        // slope_45: quad (0,0,*)..(1,1,*) rising toward +Z before rotation
-        double[][] base = form == 4
-                ? new double[][]{{0, 0, 0}, {1, 0, 0}, {1, 1, 1}, {0, 1, 1}}
-                : new double[][]{{0, 0, 0}, {1, 0, 0}, {1, 1, 1}, {0, 0, 1}};
-        double[] xy = new double[2];
-        double[][] pts = new double[4][3];
-        for (int k = 0; k < 4; k++) {
-            double lx = base[k][0], ly = base[k][1], lz = base[k][2];
-            if (mirror) lx = 1 - lx;
-            if (flipY && form == 4) ly = 1 - ly;
-            xy = rotXZ(lx, lz, quarter);
-            pts[k][0] = x + xy[0];
-            pts[k][1] = y + ly;
-            pts[k][2] = z + xy[1];
-        }
-        // face normal: cross(v1-v0, v2-v0) oriented upward/outward
-        double ux = pts[1][0] - pts[0][0], uy = pts[1][1] - pts[0][1], uz = pts[1][2] - pts[0][2];
-        double vx = pts[3][0] - pts[0][0], vy = pts[3][1] - pts[0][1], vz = pts[3][2] - pts[0][2];
-        double cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-        double len = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        if (len < 1e-9) return;
-        if (cy < 0) { cx = -cx; cy = -cy; cz = -cz; }   // keep the ramp face lit from above
-        cx /= len; cy /= len; cz /= len;
-        int vi = b.vn / b.vertFloats;
-        float[] us = {0, 1, 1, 0}, vs = {0, 0, 1, 1};
-        for (int k = 0; k < 4; k++)
-            b.vert((float) pts[k][0], (float) pts[k][1], (float) pts[k][2],
-                    us[k], vs[k], layer, (float) cx, (float) cy, (float) cz,
-                    sky, blk, 1.0f, emis);
-        b.quad(vi, vi + 1, vi + 2, vi + 3);
-    }
+      if (var10) {
+         emitWedgeSurface(var1, var2, var3, var4, var7, var8, var12, var17, var18, var14);
+      }
+   }
 
-    // ------------------------------------------------------------------ collision / raycast helpers
+   private static boolean faceVisible(
+           BlockView var0, int var1, int var2, int var3, Box var4, int var5, List<Box> var6, int var7, boolean var8
+   ) {
+      if (!var4.flush(var5)) {
+         return true;
+      } else {
+         int[] var9 = FACE_N[var5];
+         int var10 = var1 + var9[0];
+         int var11 = var2 + var9[1];
+         int var12 = var3 + var9[2];
+         int var13 = var0.getBlock(var10, var11, var12);
+         if (var13 == -1) {
+            return false;
+         } else if (fullOccluderAt(var0, var10, var11, var12)) {
+            return false;
+         } else {
+            for (int var14 = 0; var14 < var6.size(); var14++) {
+               if (var14 != var7) {
+                  Box var15 = (Box)var6.get(var14);
+                  switch (var5) {
+                     case 0:
+                        if (var4.x1 >= 1.0 && var15.x0 >= var4.x1 - 1.0E-6 && var15.x1 > var4.x1 && coversY(var15, var4) && coversZ(var15, var4)) {
+                           return false;
+                        }
+                        break;
+                     case 1:
+                        if (var4.x0 <= 0.0 && var15.x1 <= var4.x0 + 1.0E-6 && var15.x0 < var4.x0 && coversY(var15, var4) && coversZ(var15, var4)) {
+                           return false;
+                        }
+                        break;
+                     case 2:
+                        if (var4.y1 >= 1.0 && var15.y0 >= var4.y1 - 1.0E-6 && var15.y1 > var4.y1 && coversX(var15, var4) && coversZ(var15, var4)) {
+                           return false;
+                        }
+                        break;
+                     case 3:
+                        if (var4.y0 <= 0.0 && var15.y1 <= var4.y0 + 1.0E-6 && var15.y0 < var4.y0 && coversX(var15, var4) && coversZ(var15, var4)) {
+                           return false;
+                        }
+                        break;
+                     case 4:
+                        if (var4.z1 >= 1.0 && var15.z0 >= var4.z1 - 1.0E-6 && var15.z1 > var4.z1 && coversY(var15, var4) && coversX(var15, var4)) {
+                           return false;
+                        }
+                        break;
+                     case 5:
+                        if (var4.z0 <= 0.0 && var15.z1 <= var4.z0 + 1.0E-6 && var15.z0 < var4.z0 && coversY(var15, var4) && coversX(var15, var4)) {
+                           return false;
+                        }
+                  }
+               }
+            }
 
-    /** World-space AABBs for a shaped cell (Physics + raycast). */
-    public static List<bf.phys.Aabb> worldBoxes(int x, int y, int z, int shapeWord) {
-        List<Box> boxes = boxes(shapeWord);
-        List<bf.phys.Aabb> out = new ArrayList<>(boxes.size());
-        for (Box b : boxes)
-            out.add(new bf.phys.Aabb(x + b.x0, y + b.y0, z + b.z0, x + b.x1, y + b.y1, z + b.z1));
-        return out;
-    }
+            return true;
+         }
+      }
+   }
 
-    /** Human-readable form name (Codex + toasts). */
-    public static String formName(int form) {
-        return switch (form) {
-            case 1 -> "HALF SLAB"; case 2 -> "QUARTER PLATE"; case 3 -> "STAIR";
-            case 4 -> "SLOPE 45"; case 5 -> "SLOPE CORNER"; case 6 -> "CHAMFER";
-            case 7 -> "COLUMN"; case 8 -> "GIRDER"; case 9 -> "CORBEL ARCH";
-            case 10 -> "CHANNEL TROUGH"; case 11 -> "TRIM EDGE";
-            case 12 -> "TWIN PIPE"; case 13 -> "INGOT BAR"; case 14 -> "RIBBED GATE";
-            case 15 -> "BULKHEAD LAMP"; case 16 -> "STEPPED LANTERN"; case 17 -> "RECESSED TILE";
-            case 18 -> "WALL RAIL PLATE"; case 19 -> "CARPET PLATE";
-            default -> "FULL CUBE";
-        };
-    }
+   private static boolean coversX(Box var0, Box var1) {
+      return var0.x0 <= var1.x0 + 1.0E-6 && var0.x1 >= var1.x1 - 1.0E-6;
+   }
 
-    public static final int FORMS = 20;
+   private static boolean coversY(Box var0, Box var1) {
+      return var0.y0 <= var1.y0 + 1.0E-6 && var0.y1 >= var1.y1 - 1.0E-6;
+   }
+
+   private static boolean coversZ(Box var0, Box var1) {
+      return var0.z0 <= var1.z0 + 1.0E-6 && var0.z1 >= var1.z1 - 1.0E-6;
+   }
+
+   private static void emitBoxFace(Mesher.Buf var0, int var1, int var2, int var3, Box var4, int var5, int var6, float var7, float var8, float var9) {
+      double var10 = (double)var1 + var4.x0;
+      double var12 = (double)var1 + var4.x1;
+      double var14 = (double)var2 + var4.y0;
+      double var16 = (double)var2 + var4.y1;
+      double var18 = (double)var3 + var4.z0;
+      double var20 = (double)var3 + var4.z1;
+      double var22 = 0.0;
+      double var24 = 0.0;
+      double var26 = 0.0;
+      double[][] var28;
+      switch (var5) {
+         case 0:
+            var22 = 1.0;
+            var28 = new double[][]{{var12, var14, var20}, {var12, var14, var18}, {var12, var16, var18}, {var12, var16, var20}};
+            break;
+         case 1:
+            var22 = -1.0;
+            var28 = new double[][]{{var10, var14, var18}, {var10, var14, var20}, {var10, var16, var20}, {var10, var16, var18}};
+            break;
+         case 2:
+            var24 = 1.0;
+            var28 = new double[][]{{var10, var16, var20}, {var12, var16, var20}, {var12, var16, var18}, {var10, var16, var18}};
+            break;
+         case 3:
+            var24 = -1.0;
+            var28 = new double[][]{{var10, var14, var18}, {var12, var14, var18}, {var12, var14, var20}, {var10, var14, var20}};
+            break;
+         case 4:
+            var26 = 1.0;
+            var28 = new double[][]{{var10, var14, var20}, {var12, var14, var20}, {var12, var16, var20}, {var10, var16, var20}};
+            break;
+         default:
+            var26 = -1.0;
+            var28 = new double[][]{{var12, var14, var18}, {var10, var14, var18}, {var10, var16, var18}, {var12, var16, var18}};
+      }
+
+      int var29 = var0.vn / var0.vertFloats;
+      float[] var30 = new float[4];
+      float[] var31 = new float[4];
+
+      for (int var32 = 0; var32 < 4; var32++) {
+         double var33 = var28[var32][0];
+         double var35 = var28[var32][1];
+         double var37 = var28[var32][2];
+         switch (var5) {
+            case 0:
+            case 1:
+               var30[var32] = (float)(var37 - var18);
+               var31[var32] = (float)(var35 - var14);
+               break;
+            case 2:
+            case 3:
+               var30[var32] = (float)(var33 - var10);
+               var31[var32] = (float)(var37 - var18);
+               break;
+            default:
+               var30[var32] = (float)(var33 - var10);
+               var31[var32] = (float)(var35 - var14);
+         }
+      }
+
+      for (int var39 = 0; var39 < 4; var39++) {
+         var0.vert(
+            (float)var28[var39][0],
+            (float)var28[var39][1],
+            (float)var28[var39][2],
+            var30[var39],
+            var31[var39],
+            (float)var6,
+            (float)var22,
+            (float)var24,
+            (float)var26,
+            var7,
+            var8,
+            1.0F,
+            var9
+         );
+      }
+
+      var0.quad(var29, var29 + 1, var29 + 2, var29 + 3);
+   }
+
+   private static void emitWedgeSurface(Mesher.Buf var0, int var1, int var2, int var3, int var4, int var5, int var6, float var7, float var8, float var9) {
+      int var10 = var5 & 3;
+      boolean var11 = (var5 & 4) != 0;
+      boolean var12 = (var5 & 8) != 0;
+      double[][] var13 = var4 == 4
+         ? new double[][]{{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {1.0, 1.0, 1.0}, {0.0, 1.0, 1.0}}
+         : new double[][]{{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {1.0, 1.0, 1.0}, {0.0, 0.0, 1.0}};
+      double[] var14 = new double[2];
+      double[][] var15 = new double[4][3];
+
+      for (int var16 = 0; var16 < 4; var16++) {
+         double var17 = var13[var16][0];
+         double var19 = var13[var16][1];
+         double var21 = var13[var16][2];
+         if (var12) {
+            var17 = 1.0 - var17;
+         }
+
+         if (var11 && var4 == 4) {
+            var19 = 1.0 - var19;
+         }
+
+         var14 = rotXZ(var17, var21, var10);
+         var15[var16][0] = (double)var1 + var14[0];
+         var15[var16][1] = (double)var2 + var19;
+         var15[var16][2] = (double)var3 + var14[1];
+      }
+
+      double var41 = var15[1][0] - var15[0][0];
+      double var18 = var15[1][1] - var15[0][1];
+      double var20 = var15[1][2] - var15[0][2];
+      double var22 = var15[3][0] - var15[0][0];
+      double var24 = var15[3][1] - var15[0][1];
+      double var26 = var15[3][2] - var15[0][2];
+      double var28 = var18 * var26 - var20 * var24;
+      double var30 = var20 * var22 - var41 * var26;
+      double var32 = var41 * var24 - var18 * var22;
+      double var34 = Math.sqrt(var28 * var28 + var30 * var30 + var32 * var32);
+      if (!(var34 < 1.0E-9)) {
+         if (var30 < 0.0) {
+            var28 = -var28;
+            var30 = -var30;
+            var32 = -var32;
+         }
+
+         var28 /= var34;
+         var30 /= var34;
+         var32 /= var34;
+         int var36 = var0.vn / var0.vertFloats;
+         float[] var37 = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
+         float[] var38 = new float[]{0.0F, 0.0F, 1.0F, 1.0F};
+
+         for (int var39 = 0; var39 < 4; var39++) {
+            var0.vert(
+               (float)var15[var39][0],
+               (float)var15[var39][1],
+               (float)var15[var39][2],
+               var37[var39],
+               var38[var39],
+               (float)var6,
+               (float)var28,
+               (float)var30,
+               (float)var32,
+               var7,
+               var8,
+               1.0F,
+               var9
+            );
+         }
+
+         var0.quad(var36, var36 + 1, var36 + 2, var36 + 3);
+      }
+   }
+
+   public static List<Aabb> worldBoxes(int var0, int var1, int var2, int var3) {
+      List<Box> var4 = boxes(var3);
+      ArrayList var5 = new ArrayList(var4.size());
+
+      for (Box var7 : var4) {
+         var5.add(
+            new Aabb(
+               (double)var0 + var7.x0, (double)var1 + var7.y0, (double)var2 + var7.z0, (double)var0 + var7.x1, (double)var1 + var7.y1, (double)var2 + var7.z1
+            )
+         );
+      }
+
+      return var5;
+   }
+
+   public static String formName(int var0) {
+      return switch (var0) {
+         case 1 -> "HALF SLAB";
+         case 2 -> "QUARTER PLATE";
+         case 3 -> "STAIR";
+         case 4 -> "SLOPE 45";
+         case 5 -> "SLOPE CORNER";
+         case 6 -> "CHAMFER";
+         case 7 -> "COLUMN";
+         case 8 -> "GIRDER";
+         case 9 -> "CORBEL ARCH";
+         case 10 -> "CHANNEL TROUGH";
+         case 11 -> "TRIM EDGE";
+         case 12 -> "TWIN PIPE";
+         case 13 -> "INGOT BAR";
+         case 14 -> "RIBBED GATE";
+         case 15 -> "BULKHEAD LAMP";
+         case 16 -> "STEPPED LANTERN";
+         case 17 -> "RECESSED TILE";
+         case 18 -> "WALL RAIL PLATE";
+         case 19 -> "CARPET PLATE";
+         default -> "FULL CUBE";
+      };
+   }
+
+   public static final class Box {
+      public final double x0;
+      public final double y0;
+      public final double z0;
+      public final double x1;
+      public final double y1;
+      public final double z1;
+
+      public Box(double var1, double var3, double var5, double var7, double var9, double var11) {
+         this.x0 = var1;
+         this.y0 = var3;
+         this.z0 = var5;
+         this.x1 = var7;
+         this.y1 = var9;
+         this.z1 = var11;
+      }
+
+      public boolean flush(int var1) {
+         return switch (var1) {
+            case 0 -> this.x1 >= 1.0;
+            case 1 -> this.x0 <= 0.0;
+            case 2 -> this.y1 >= 1.0;
+            case 3 -> this.y0 <= 0.0;
+            case 4 -> this.z1 >= 1.0;
+            default -> this.z0 <= 0.0;
+         };
+      }
+   }
+
+   private static record FormDef(Box[] render, Box[] collide, boolean wedge) {
+   }
 }

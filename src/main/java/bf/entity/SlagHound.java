@@ -1,108 +1,130 @@
 package bf.entity;
 
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * STRATA Stage A (Sprint 2A): SLAG HOUND - the fast forge/kiln pack predator
- * (boxmodel "slag_hound", DesignBridge v5 export v4).
- *
- * Heat-resistant sprinter with molten emissive accents (dorsal_vents +
- * neck_collar ride the thermal emissive channel). Packs coordinate loosely:
- * each hound speeds up when another hound is already engaged on the player
- * (pack rush). Immune to lava country - it spawns and hunts around
- * forge/kiln structures and near-lava zones.
- *
- * Clips bound from the shipped JSON: idle / run / bite_charge / hit / death.
- */
 public final class SlagHound extends BoxmodelMob {
+   public static final float PACK_RUSH_MULT = 1.28F;
+   public static final float RENDER_SCALE = 1.0F;
+   public boolean packRush;
 
-    /** Pack-rush speed bonus while another hound is engaged (sprint multiplier). */
-    public static final float PACK_RUSH_MULT = 1.28f;
+   public SlagHound(double var1, double var3, double var5, Rng var7) {
+      super(Kind.SLAG_HOUND, var1, var3, var5, var7);
+   }
 
-    public static final float RENDER_SCALE = 1.0f;
+   @Override
+   public String modelKey() {
+      return "slag_hound";
+   }
 
-    /** Live pack flag (set by MobManager when >= 2 hounds target the player). */
-    public boolean packRush;
+   @Override
+   public float renderScale() {
+      return 1.0F;
+   }
 
-    public SlagHound(double x, double y, double z, Rng rng) {
-        super(Kind.SLAG_HOUND, x, y, z, rng);
-    }
+   @Override
+   public float emisMult() {
+      boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+      return var1 ? 2.2F : 1.1F;
+   }
 
-    @Override
-    public String modelKey() { return "slag_hound"; }
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      if (this.staggerTicks <= 0 && this.playerVulnerable) {
+         double var15 = (double)(this.moveSpeed * (this.packRush ? 1.28F : 1.0F));
+         if (var13 > 2.5600000000000005) {
+            this.yaw = (float)Math.atan2(var9, -var11);
+            this.vx = this.vx + (Math.sin((double)this.yaw) * var15 - this.vx) * 0.3;
+            this.vz = this.vz + (-Math.cos((double)this.yaw) * var15 - this.vz) * 0.3;
+         }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+         if (var13 < 10.240000000000002 && var13 > 1.44 && this.attackCd <= 0) {
+            this.vx = this.vx + Math.sin((double)this.yaw) * 0.18;
+            this.vz = this.vz + -Math.cos((double)this.yaw) * 0.18;
+         }
+      }
 
-    /** Molten emissive accents breathe while running (thermal channel). */
-    @Override
-    public float emisMult() {
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 2.2f : 1.1f;
-    }
+      boolean var21 = var1.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + 0.3), (int)Math.floor(this.z)) == 75;
+      if (var21) {
+         this.vy = Math.max(this.vy, 0.04);
+         this.vx *= 0.86;
+         this.vz *= 0.86;
+      } else {
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
+      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var16.x;
+      this.y = var16.y;
+      this.z = var16.z;
+      if (var16.hitX) {
+         this.vx = 0.0;
+      }
 
-        if (staggerTicks <= 0 && playerVulnerable) {   // G2.4: creative never hunted
-            double spd = moveSpeed * (packRush ? PACK_RUSH_MULT : 1f);
-            if (distSq > 1.6 * 1.6) {
-                yaw = (float) Math.atan2(dx, -dz);
-                vx += (Math.sin(yaw) * spd - vx) * 0.3;
-                vz += (-Math.cos(yaw) * spd - vz) * 0.3;
-            }
-            // bite charge: a short burst when closing in
-            if (distSq < 3.2 * 3.2 && distSq > 1.2 * 1.2 && attackCd <= 0) {
-                vx += Math.sin(yaw) * 0.18;
-                vz += -Math.cos(yaw) * 0.18;
-            }
-        }
+      if (var16.hitZ) {
+         this.vz = 0.0;
+      }
 
-        boolean inLava = w.getBlock((int) Math.floor(x), (int) Math.floor(y + 0.3), (int) Math.floor(z)) == bf.game.Blocks.LAVA;
-        if (inLava) {
-            vy = Math.max(vy, 0.04);      // heat-resistant: lava buoyancy, no burn
-            vx *= 0.86;
-            vz *= 0.86;
-        } else {
-            vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        }
+      if (var16.hitY) {
+         this.vy = 0.0;
+      }
 
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      this.onGround = var16.onGround;
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 6.5;
-        if (y < -4) dead = true;
-        double despawnR = 72;
-        if (distSq > despawnR * despawnR) dead = true;
-        alive = !dead;
-    }
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-    @Override
-    protected String primaryClip() {
-        if (hurtFlash > 8) return "hit";
-        if (attackCd > 16) return "bite_charge";
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? "run" : "idle";
-    }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-    @Override
-    protected float clipSpeed() {
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 1.5f : 0.4f;
-    }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
+
+      double var17 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var17 > 0.005) {
+         this.walkAnim += var17 * 6.5;
+      }
+
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
+
+      double var19 = 72.0;
+      if (var13 > var19 * var19) {
+         this.dead = true;
+      }
+
+      this.alive = !this.dead;
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.hurtFlash > 8) {
+         return "hit";
+      } else if (this.attackCd > 16) {
+         return "bite_charge";
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? "run" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+      return var1 ? 1.5F : 0.4F;
+   }
 }

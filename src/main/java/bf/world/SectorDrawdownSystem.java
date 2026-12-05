@@ -1,13 +1,12 @@
 package bf.world;
 
-import bf.game.Blocks;
 import bf.game.RegionSectorState;
 import bf.world.gen.StrataLayout;
 import bf.world.save.WorldStateLedger;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -15,394 +14,406 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 
-/**
- * STRATA Stage C1 -> D1: the ANIMATED SECTOR DRAWDOWN + the deterministic
- * staged RESERVOIRS.
- *
- * Stage C1 (unchanged behavior): a ledger listener enqueues a drain on every
- * {@code sector.<ID>.waterLevel} write; {@code tick()} sinks the surface ONE
- * CELL PER COLUMN PER TICK through {@code World.setBlock} (relight + remesh +
- * fluid wake fire) until a full sweep runs dry. {@code WorldGen}'s
- * WaterPlane provider floods chunks generated AFTER a drain to the drained
- * level.
- *
- * Stage D1 (v5.2 §3.5 - the drawdown is AUTHORED, never simulated):
- *  - Named {@link Reservoir} definitions (worldgen/reservoirs.json) with an
- *    explicit AABB footprint and authored stage heights (62 -> 50 -> 39 -> 28
- *    for the West Valve trench), keyed {@code reservoir.<id>.stage} in the
- *    ledger. A stage write enqueues a bounded, budgeted drain of the
- *    footprint; {@code sector.<ID>.waterLevel} writes keep their legacy
- *    sector-wide path (milestone-5 back-compat stays green);
- *  - the cellular-automaton {@code FluidSystem} wakes and propagation are
- *    DISABLED strictly inside an active Reservoir's AABB - draining a canyon
- *    never triggers a CA fluid storm (the CA keeps handling local water);
- *  - a strict per-tick chunk + block-edit budget
- *    ({@link #maxChunksPerTick} / {@link #maxBlockEditsPerTick}) keeps the
- *    animation smooth without frame spikes;
- *  - entity safety: a drain only ever REMOVES WATER CELLS (never solids),
- *    so players/mobs standing or swimming inside a draining Reservoir can
- *    never clip or fall through newly exposed solid floor layers;
- *  - mid-drain persistence: {@code configure()} scans the footprint for the
- *    live water surface and RESUMES the drain toward the ledger stage
- *    deterministically - no phantom water sheets, no stalling cursor.
- */
 public final class SectorDrawdownSystem {
+   private final List<Reservoir> reservoirs = new ArrayList<>();
+   private final Map<String, int[]> reservoirDrains = new HashMap<>();
+   private final Map<String, Integer> reservoirStage = new HashMap<>();
+   public int maxBlockEditsPerTick = 4096;
+   public int editsThisTick;
+   private final Map<String, int[]> draining = new HashMap<>();
+   private final Map<String, Integer> current = new HashMap<>();
+   private final World world;
+   private RegionSectorState sectors;
+   private StrataLayout layout;
+   private WorldStateLedger ledger;
+   public int maxChunksPerTick = 16;
+   public long removedCells;
 
-    // ------------------------------------------------------------------ reservoirs (Stage D1)
+   public SectorDrawdownSystem(World var1) {
+      this.world = var1;
+   }
 
-    /** One named reservoir: an AABB footprint + authored stage heights. */
-    public static final class Reservoir {
-        public String id = "";
-        /** Optional owning sector id (documentation + water-plane back-compat). */
-        public String sector = "";
-        public int minX, maxX, minZ, maxZ;
-        public int[] stageHeights = {62, 50, 39, 28};
-        /** True while a drain of this reservoir is animating (CA suppressed). */
-        boolean draining;
-
-        public boolean contains(int x, int z) {
-            return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
-        }
-
-        public int stageCount() { return stageHeights.length; }
-
-        /** Stage height for an index (clamped), or -1 when the index is invalid. */
-        public int stageHeight(int stage) {
-            if (stage < 0 || stage >= stageHeights.length) return -1;
-            return stageHeights[stage];
-        }
-
-        @Override public String toString() { return id + " [" + minX + ".." + maxX + " x " + minZ + ".." + maxZ + "]"; }
-    }
-
-    /** The loaded named reservoirs (worldgen/reservoirs.json + addReservoir). */
-    private final List<Reservoir> reservoirs = new ArrayList<>();
-    /** Active reservoir drains: id -> {cursorY, targetY}. */
-    private final Map<String, int[]> reservoirDrains = new HashMap<>();
-    /** Live per-reservoir stage index view (ledger is the authority). */
-    private final Map<String, Integer> reservoirStage = new HashMap<>();
-
-    /** Strict per-tick block-edit budget across every drain (frame-spike guard). */
-    public int maxBlockEditsPerTick = 4096;
-    /** Block edits performed this tick (telemetry + tests). */
-    public int editsThisTick;
-
-    // ------------------------------------------------------------------ sector drains (Stage C1, unchanged)
-
-    /** One active drain: {startLevel, targetLevel}. */
-    private final Map<String, int[]> draining = new HashMap<>();
-    /** Live plane per sector (animation cursor; configure() seeds it from the
-     *  ledger override, the listener animates it toward new targets). */
-    private final Map<String, Integer> current = new HashMap<>();
-    private final World world;
-    private RegionSectorState sectors;
-    private StrataLayout layout;
-    private WorldStateLedger ledger;
-
-    /** Max member chunks processed per tick (bounded work per frame). */
-    public int maxChunksPerTick = 16;
-
-    public SectorDrawdownSystem(World world) { this.world = world; }
-
-    /** Telemetry: total water cells removed by the animation. */
-    public long removedCells;
-
-    /** Stage-C/D wiring: sector state + ledger access + change listeners. */
-    public void configure(RegionSectorState sectors, StrataLayout layout, WorldStateLedger ledger) {
-        this.sectors = sectors;
-        this.layout = layout;
-        this.ledger = ledger;
-        loadReservoirs();
-        if (ledger == null) return;
-        // restored saves: honour persisted overrides with NO animation (the
-        // plane is already where the ledger left it)
-        for (RegionSectorState.Sector s : sectors.all()) {
-            Integer o = sectors.waterLevelOverride(ledger, s.id);
-            current.put(s.id, o != null ? o : s.waterLevelDefault);
-            if (o != null && o < s.waterLevelDefault)
-                draining.put(s.id, new int[]{o, o});          // already at target
-        }
-        ledger.addListener((k, t, v, s) -> {
-            if (k.startsWith("sector.") && k.endsWith(".waterLevel")) {
-                String id = k.substring("sector.".length(), k.length() - ".waterLevel".length());
-                int target = (int) v;
-                RegionSectorState.Sector sec = sectors.sector(id);
-                if (sec == null) return;
-                // IMPORTANT: the milestone writes the override BEFORE this listener
-                // runs, so the previous plane must come from the ANIMATION cursor -
-                // never from the (already-new) ledger override.
-                int cur = current.getOrDefault(id, sec.waterLevelDefault);
-                if (target != cur) draining.put(id, new int[]{cur, target});
-            } else if (k.startsWith("reservoir.") && k.endsWith(".stage")) {
-                // ---- Stage D1: a reservoir stage write enqueues the bounded
-                //      staged drain of its footprint
-                String id = k.substring("reservoir.".length(), k.length() - ".stage".length());
-                int stage = (int) v;
-                Reservoir r = reservoir(id);
-                if (r != null) enqueueReservoirStage(r, stage);
+   public void configure(RegionSectorState var1, StrataLayout var2, WorldStateLedger var3) {
+      this.sectors = var1;
+      this.layout = var2;
+      this.ledger = var3;
+      this.loadReservoirs();
+      if (var3 != null) {
+         for (RegionSectorState.Sector var5 : var1.all()) {
+            Integer var6 = var1.waterLevelOverride(var3, var5.id);
+            this.current.put(var5.id, var6 != null ? var6 : var5.waterLevelDefault);
+            if (var6 != null && var6 < var5.waterLevelDefault) {
+               this.draining.put(var5.id, new int[]{var6, var6});
             }
-        });
-        // ---- Stage D1 mid-drain persistence: resume any reservoir whose
-        //      live water surface sits above its persisted stage target
-        //      (deterministic self-heal - no phantom sheets, no stalling)
-        reconcileReservoirs();
-    }
+         }
 
-    // ------------------------------------------------------------------ reservoir API
+         var3.addListener((var2x, var3x, var4, var6x) -> {
+            if (var2x.startsWith("sector.") && var2x.endsWith(".waterLevel")) {
+               String var11 = var2x.substring("sector.".length(), var2x.length() - ".waterLevel".length());
+               int var12 = (int)var4;
+               RegionSectorState.Sector var13 = var1.sector(var11);
+               if (var13 == null) {
+                  return;
+               }
 
-    /** The reservoir with this id, or null. */
-    public Reservoir reservoir(String id) {
-        for (Reservoir r : reservoirs) if (r.id.equals(id)) return r;
-        return null;
-    }
-
-    /** All loaded reservoirs (tests + telemetry). */
-    public List<Reservoir> reservoirs() { return reservoirs; }
-
-    /** Registers a runtime reservoir (tests stamp isolated test reservoirs). */
-    public void addReservoir(Reservoir r) {
-        if (reservoir(r.id) == null) reservoirs.add(r);
-    }
-
-    /** Loads worldgen/reservoirs.json (the shipped named reservoirs). */
-    private void loadReservoirs() {
-        try (InputStream in = SectorDrawdownSystem.class.getResourceAsStream("/worldgen/reservoirs.json")) {
-            if (in == null) return;    // no shipped reservoirs: pure sector mode
-            JsonObject root = new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            if (!root.has("reservoirs")) return;
-            for (JsonElement el : root.getAsJsonArray("reservoirs")) {
-                JsonObject o = el.getAsJsonObject();
-                Reservoir r = new Reservoir();
-                r.id = o.get("id").getAsString();
-                if (o.has("sector")) r.sector = o.get("sector").getAsString();
-                JsonObject fp = o.getAsJsonObject("footprint");
-                r.minX = fp.get("minX").getAsInt();
-                r.maxX = fp.get("maxX").getAsInt();
-                r.minZ = fp.get("minZ").getAsInt();
-                r.maxZ = fp.get("maxZ").getAsInt();
-                if (o.has("stageHeights")) {
-                    var arr = o.getAsJsonArray("stageHeights");
-                    r.stageHeights = new int[arr.size()];
-                    for (int i = 0; i < arr.size(); i++) r.stageHeights[i] = arr.get(i).getAsInt();
-                }
-                addReservoir(r);
+               int var10 = this.current.getOrDefault(var11, var13.waterLevelDefault);
+               if (var12 != var10) {
+                  this.draining.put(var11, new int[]{var10, var12});
+               }
+            } else if (var2x.startsWith("reservoir.") && var2x.endsWith(".stage")) {
+               String var7 = var2x.substring("reservoir.".length(), var2x.length() - ".stage".length());
+               int var8 = (int)var4;
+               Reservoir var9 = this.reservoir(var7);
+               if (var9 != null) {
+                  this.enqueueReservoirStage(var9, var8);
+               }
             }
-            System.out.println("[reservoir] " + reservoirs.size() + " named reservoir(s) loaded");
-        } catch (Exception e) {
-            System.err.println("[reservoir] reservoirs.json failed: " + e);
-        }
-    }
+         });
+         this.reconcileReservoirs();
+      }
+   }
 
-    /** Ledger stage key for a reservoir. */
-    public static String stageKey(Reservoir r) { return "reservoir." + r.id + ".stage"; }
+   public Reservoir reservoir(String var1) {
+      for (Reservoir var3 : this.reservoirs) {
+         if (var3.id.equals(var1)) {
+            return var3;
+         }
+      }
 
-    /** The persisted stage index of a reservoir (ledger authority). */
-    public int reservoirStage(Reservoir r) {
-        return reservoirStage.getOrDefault(r.id, ledger != null ? ledger.getInt(stageKey(r), 0) : 0);
-    }
+      return null;
+   }
 
-    /** True when (x,z) sits inside a reservoir that is actively draining -
-     *  the FluidSystem CA suppresses wakes/propagation strictly inside it. */
-    public boolean caSuppressed(int x, int z) {
-        for (Reservoir r : reservoirs)
-            if (r.draining && r.contains(x, z)) return true;
-        return false;
-    }
+   public List<Reservoir> reservoirs() {
+      return this.reservoirs;
+   }
 
-    /** The effective water plane at a column: the RESERVOIR stage plane when
-     *  inside a footprint with a persisted stage > 0, else the sector rule.
-     *  Main's WorldGen WaterPlane provider consults this so chunks generated
-     *  during/after a staged drain flood to the authored stage level. */
-    public int effectiveWaterPlane(RegionSectorState sectors, StrataLayout layout,
-                                   WorldStateLedger ledger, int x, int z) {
-        for (Reservoir r : reservoirs) {
-            if (!r.contains(x, z)) continue;
-            int stage = reservoirStage(r);
-            if (stage > 0) {
-                int h = r.stageHeight(stage);
-                if (h > 0) return h;
+   public void addReservoir(Reservoir var1) {
+      if (this.reservoir(var1.id) == null) {
+         this.reservoirs.add(var1);
+      }
+   }
+
+   private void loadReservoirs() {
+      try {
+         try (InputStream var1 = SectorDrawdownSystem.class.getResourceAsStream("/worldgen/reservoirs.json")) {
+            if (var1 != null) {
+               JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+               if (!var2.has("reservoirs")) {
+                  return;
+               }
+
+               for (JsonElement var4 : var2.getAsJsonArray("reservoirs")) {
+                  JsonObject var5 = var4.getAsJsonObject();
+                  Reservoir var6 = new Reservoir();
+                  var6.id = var5.get("id").getAsString();
+                  if (var5.has("sector")) {
+                     var6.sector = var5.get("sector").getAsString();
+                  }
+
+                  JsonObject var7 = var5.getAsJsonObject("footprint");
+                  var6.minX = var7.get("minX").getAsInt();
+                  var6.maxX = var7.get("maxX").getAsInt();
+                  var6.minZ = var7.get("minZ").getAsInt();
+                  var6.maxZ = var7.get("maxZ").getAsInt();
+                  if (var5.has("stageHeights")) {
+                     JsonArray var8 = var5.getAsJsonArray("stageHeights");
+                     var6.stageHeights = new int[var8.size()];
+
+                     for (int var9 = 0; var9 < var8.size(); var9++) {
+                        var6.stageHeights[var9] = var8.get(var9).getAsInt();
+                     }
+                  }
+
+                  this.addReservoir(var6);
+               }
+
+               System.out.println("[reservoir] " + this.reservoirs.size() + " named reservoir(s) loaded");
+               return;
             }
-        }
-        return sectors.waterLevelAt(layout, ledger, x, z);
-    }
+         }
+      } catch (Exception var12) {
+         System.err.println("[reservoir] reservoirs.json failed: " + var12);
+      }
+   }
 
-    /** Enqueues the drain toward a reservoir's stage height from the live
-     *  water surface, then records the stage index. Returns true when a drain
-     *  was actually enqueued. */
-    public boolean enqueueReservoirStage(Reservoir r, int stage) {
-        if (r == null || stage < 0 || stage >= r.stageCount()) return false;
-        reservoirStage.put(r.id, stage);
-        int target = r.stageHeight(stage);
-        int top = liveWaterSurface(r);
-        if (top <= target) return false;
-        reservoirDrains.put(r.id, new int[]{top, target});
-        r.draining = true;
-        return true;
-    }
+   public static String stageKey(Reservoir var0) {
+      return "reservoir." + var0.id + ".stage";
+   }
 
-    /** The live topmost water level inside a reservoir's loaded footprint. */
-    public int liveWaterSurface(Reservoir r) {
-        int top = 0;
-        for (Chunk c : world.map.values()) {
-            if (c.stage == Chunk.Stage.EMPTY) continue;
-            // intersect the chunk box with the reservoir AABB
-            int x0 = Math.max(c.cx * 16, r.minX), x1 = Math.min(c.cx * 16 + 15, r.maxX);
-            int z0 = Math.max(c.cz * 16, r.minZ), z1 = Math.min(c.cz * 16 + 15, r.maxZ);
-            if (x0 > x1 || z0 > z1) continue;
-            for (int x = x0; x <= x1; x += 2)
-                for (int z = z0; z <= z1; z += 2)
-                    for (int y = Chunk.SY - 1; y > 0; y--)
-                        if (c.getBlock(x & 15, y, z & 15) == Blocks.WATER) {
-                            top = Math.max(top, y);
-                            y = 0;
+   public int reservoirStage(Reservoir var1) {
+      return this.reservoirStage.getOrDefault(var1.id, this.ledger != null ? this.ledger.getInt(stageKey(var1), 0) : 0);
+   }
+
+   public boolean caSuppressed(int var1, int var2) {
+      for (Reservoir var4 : this.reservoirs) {
+         if (var4.draining && var4.contains(var1, var2)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   public int effectiveWaterPlane(RegionSectorState var1, StrataLayout var2, WorldStateLedger var3, int var4, int var5) {
+      for (Reservoir var7 : this.reservoirs) {
+         if (var7.contains(var4, var5)) {
+            int var8 = this.reservoirStage(var7);
+            if (var8 > 0) {
+               int var9 = var7.stageHeight(var8);
+               if (var9 > 0) {
+                  return var9;
+               }
+            }
+         }
+      }
+
+      return var1.waterLevelAt(var2, var3, var4, var5);
+   }
+
+   public boolean enqueueReservoirStage(Reservoir var1, int var2) {
+      if (var1 != null && var2 >= 0 && var2 < var1.stageCount()) {
+         this.reservoirStage.put(var1.id, var2);
+         int var3 = var1.stageHeight(var2);
+         int var4 = this.liveWaterSurface(var1);
+         if (var4 <= var3) {
+            return false;
+         } else {
+            this.reservoirDrains.put(var1.id, new int[]{var4, var3});
+            var1.draining = true;
+            return true;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   public int liveWaterSurface(Reservoir var1) {
+      int var2 = 0;
+
+      for (Chunk var4 : this.world.map.values()) {
+         if (var4.stage != Chunk.Stage.EMPTY) {
+            int var5 = Math.max(var4.cx * 16, var1.minX);
+            int var6 = Math.min(var4.cx * 16 + 15, var1.maxX);
+            int var7 = Math.max(var4.cz * 16, var1.minZ);
+            int var8 = Math.min(var4.cz * 16 + 15, var1.maxZ);
+            if (var5 <= var6 && var7 <= var8) {
+               for (int var9 = var5; var9 <= var6; var9 += 2) {
+                  for (int var10 = var7; var10 <= var8; var10 += 2) {
+                     for (int var11 = 255; var11 > 0; var11--) {
+                        if (var4.getBlock(var9 & 15, var11, var10 & 15) == 9) {
+                           var2 = Math.max(var2, var11);
+                           var11 = 0;
                         }
-        }
-        return top;
-    }
-
-    /** Post-load reconciliation: resumes any reservoir drain left mid-flight
-     *  by a save (the live surface sits above the persisted stage target). */
-    private void reconcileReservoirs() {
-        for (Reservoir r : reservoirs) {
-            int stage = ledger.getInt(stageKey(r), 0);
-            reservoirStage.put(r.id, stage);
-            if (stage <= 0) continue;
-            int target = r.stageHeight(stage);
-            int top = liveWaterSurface(r);
-            if (top > target) {
-                reservoirDrains.put(r.id, new int[]{top, target});
-                r.draining = true;
-                System.out.println("[reservoir] " + r.id + " resuming drain " + top + " -> " + target);
+                     }
+                  }
+               }
             }
-        }
-    }
+         }
+      }
 
-    // ------------------------------------------------------------------ queries
+      return var2;
+   }
 
-    /** Current animated plane of a sector (override, animation level or default). */
-    public int currentLevel(String sectorId, RegionSectorState.Sector fallback) {
-        int[] d = draining.get(sectorId);
-        if (d != null) return d[0];
-        Integer o = ledger == null ? null : sectors.waterLevelOverride(ledger, sectorId);
-        return o != null ? o : fallback.waterLevelDefault;
-    }
+   private void reconcileReservoirs() {
+      for (Reservoir var2 : this.reservoirs) {
+         int var3 = this.ledger.getInt(stageKey(var2), 0);
+         this.reservoirStage.put(var2.id, var3);
+         if (var3 > 0) {
+            int var4 = var2.stageHeight(var3);
+            int var5 = this.liveWaterSurface(var2);
+            if (var5 > var4) {
+               this.reservoirDrains.put(var2.id, new int[]{var5, var4});
+               var2.draining = true;
+               System.out.println("[reservoir] " + var2.id + " resuming drain " + var5 + " -> " + var4);
+            }
+         }
+      }
+   }
 
-    /** True while the sector's drain animation is still running. */
-    public boolean isDraining(String sectorId) {
-        int[] d = draining.get(sectorId);
-        return d != null && d[0] > d[1];
-    }
+   public int currentLevel(String var1, RegionSectorState.Sector var2) {
+      int[] var3 = this.draining.get(var1);
+      if (var3 != null) {
+         return var3[0];
+      } else {
+         Integer var4 = this.ledger == null ? null : this.sectors.waterLevelOverride(this.ledger, var1);
+         return var4 != null ? var4 : var2.waterLevelDefault;
+      }
+   }
 
-    /** True while any reservoir drain is animating. */
-    public boolean anyReservoirDraining() { return !reservoirDrains.isEmpty(); }
+   public boolean isDraining(String var1) {
+      int[] var2 = this.draining.get(var1);
+      return var2 != null && var2[0] > var2[1];
+   }
 
-    /** True while the named reservoir drain is animating. */
-    public boolean isReservoirDraining(String id) {
-        int[] d = reservoirDrains.get(id);
-        return d != null && d[0] > d[1];
-    }
+   public boolean anyReservoirDraining() {
+      return !this.reservoirDrains.isEmpty();
+   }
 
-    // ------------------------------------------------------------------ tick
+   public boolean isReservoirDraining(String var1) {
+      int[] var2 = this.reservoirDrains.get(var1);
+      return var2 != null && var2[0] > var2[1];
+   }
 
-    /** Runs once per game tick. Sinks every column of a draining sector or
-     *  reservoir by one water cell (bounded by the chunk + block-edit
-     *  budgets), completing when a full sweep runs dry. */
-    public void tick() {
-        editsThisTick = 0;
-        if (sectors == null || layout == null) { reservoirTick(); return; }
-        if (draining.isEmpty() && reservoirDrains.isEmpty()) return;
-        // ---- Stage C1: sector drains (legacy behavior, now budget-limited)
-        Iterator<Map.Entry<String, int[]>> it = draining.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, int[]> e = it.next();
-            int[] d = e.getValue();
-            if (d[0] <= d[1]) { it.remove(); continue; }
-            int removed = 0, members = 0, processed = 0;
-            for (Chunk c : world.map.values()) {
-                if (c.stage == Chunk.Stage.EMPTY) continue;
-                int bx = c.cx * 16, bz = c.cz * 16;
-                if (!e.getKey().equals(idAt(bx + 8, bz + 8))) continue;
-                members++;
-                if (processed >= maxChunksPerTick) continue;
-                processed++;
-                for (int lx = 0; lx < 16; lx++)
-                    for (int lz = 0; lz < 16; lz++) {
-                        // sink the topmost water cell above the target (1 cell/column/tick)
-                        for (int y = d[0]; y > d[1]; y--) {
-                            if (c.getBlock(lx, y, lz) == Blocks.WATER) {
-                                if (editsThisTick >= maxBlockEditsPerTick) return;
-                                world.setBlock(bx + lx, y, bz + lz, 0, true);
-                                removedCells++;
-                                removed++;
-                                editsThisTick++;
-                                break;
-                            }
+   public void tick() {
+      this.editsThisTick = 0;
+      if (this.sectors != null && this.layout != null) {
+         if (!this.draining.isEmpty() || !this.reservoirDrains.isEmpty()) {
+            Iterator var1 = this.draining.entrySet().iterator();
+
+            while (var1.hasNext()) {
+               Entry var2 = (Entry)var1.next();
+               int[] var3 = (int[])var2.getValue();
+               if (var3[0] <= var3[1]) {
+                  var1.remove();
+               } else {
+                  int var4 = 0;
+                  int var5 = 0;
+                  int var6 = 0;
+
+                  for (Chunk var8 : this.world.map.values()) {
+                     if (var8.stage != Chunk.Stage.EMPTY) {
+                        int var9 = var8.cx * 16;
+                        int var10 = var8.cz * 16;
+                        if (((String)var2.getKey()).equals(this.idAt(var9 + 8, var10 + 8))) {
+                           var5++;
+                           if (var6 < this.maxChunksPerTick) {
+                              var6++;
+
+                              for (int var11 = 0; var11 < 16; var11++) {
+                                 for (int var12 = 0; var12 < 16; var12++) {
+                                    for (int var13 = var3[0]; var13 > var3[1]; var13--) {
+                                       if (var8.getBlock(var11, var13, var12) == 9) {
+                                          if (this.editsThisTick >= this.maxBlockEditsPerTick) {
+                                             return;
+                                          }
+
+                                          this.world.setBlock(var9 + var11, var13, var10 + var12, 0, true);
+                                          this.removedCells++;
+                                          var4++;
+                                          this.editsThisTick++;
+                                          break;
+                                       }
+                                    }
+                                 }
+                              }
+                           }
                         }
-                    }
-            }
-            // track the animation cursor (the live plane as it sinks)
-            if (d[0] > d[1]) current.put(e.getKey(), d[0] - 1);
-            // a full sweep that removed nothing above the target: complete
-            if (removed == 0 && members > 0 && members <= processed) it.remove();
-        }
-        reservoirTick();
-    }
+                     }
+                  }
 
-    /** Stage D1: the reservoir drains - bounded to the AABB footprint, one
-     *  cell per column per sweep, under the strict block-edit budget. Only
-     *  WATER cells are ever removed (entity safety: the solid floor stays).
-     *  The plane cursor sinks ONE cell only after a FULL unthrottled sweep -
-     *  when the budget pauses mid-sweep the cursor HOLDS, so no column is ever
-     *  skipped above the cursor (no phantom water sheets, no stalling). */
-    private void reservoirTick() {
-        Iterator<Map.Entry<String, int[]>> it = reservoirDrains.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, int[]> e = it.next();
-            Reservoir r = reservoir(e.getKey());
-            int[] d = e.getValue();
-            if (r == null || d[0] <= d[1]) { finishReservoir(r); it.remove(); continue; }
-            int removed = 0;
-            boolean budgetHit = false;
-            sweep:
-            for (Chunk c : world.map.values()) {
-                if (c.stage == Chunk.Stage.EMPTY) continue;
-                int bx = c.cx * 16, bz = c.cz * 16;
-                // chunk-box / reservoir-AABB intersection (strictly inside)
-                int x0 = Math.max(bx, r.minX), x1 = Math.min(bx + 15, r.maxX);
-                int z0 = Math.max(bz, r.minZ), z1 = Math.min(bz + 15, r.maxZ);
-                if (x0 > x1 || z0 > z1) continue;
-                for (int x = x0; x <= x1; x++)
-                    for (int z = z0; z <= z1; z++) {
-                        // sink the topmost water cell above the target (1 cell/column/sweep)
-                        for (int y = d[0]; y > d[1]; y--) {
-                            if (c.getBlock(x & 15, y, z & 15) == Blocks.WATER) {
-                                if (editsThisTick >= maxBlockEditsPerTick) { budgetHit = true; break sweep; }
-                                world.setBlock(x, y, z, 0, true);
-                                removedCells++;
-                                removed++;
-                                editsThisTick++;
-                                break;
-                            }
+                  if (var3[0] > var3[1]) {
+                     this.current.put((String)var2.getKey(), var3[0] - 1);
+                  }
+
+                  if (var4 == 0 && var5 > 0 && var5 <= var6) {
+                     var1.remove();
+                  }
+               }
+            }
+
+            this.reservoirTick();
+         }
+      } else {
+         this.reservoirTick();
+      }
+   }
+
+   private void reservoirTick() {
+      Iterator var1 = this.reservoirDrains.entrySet().iterator();
+
+      while (var1.hasNext()) {
+         Entry var2 = (Entry)var1.next();
+         Reservoir var3 = this.reservoir((String)var2.getKey());
+         int[] var4 = (int[])var2.getValue();
+         if (var3 != null && var4[0] > var4[1]) {
+            int var5 = 0;
+            boolean var6 = false;
+
+            label84:
+            for (Chunk var8 : this.world.map.values()) {
+               if (var8.stage != Chunk.Stage.EMPTY) {
+                  int var9 = var8.cx * 16;
+                  int var10 = var8.cz * 16;
+                  int var11 = Math.max(var9, var3.minX);
+                  int var12 = Math.min(var9 + 15, var3.maxX);
+                  int var13 = Math.max(var10, var3.minZ);
+                  int var14 = Math.min(var10 + 15, var3.maxZ);
+                  if (var11 <= var12 && var13 <= var14) {
+                     for (int var15 = var11; var15 <= var12; var15++) {
+                        for (int var16 = var13; var16 <= var14; var16++) {
+                           for (int var17 = var4[0]; var17 > var4[1]; var17--) {
+                              if (var8.getBlock(var15 & 15, var17, var16 & 15) == 9) {
+                                 if (this.editsThisTick >= this.maxBlockEditsPerTick) {
+                                    var6 = true;
+                                    break label84;
+                                 }
+
+                                 this.world.setBlock(var15, var17, var16, 0, true);
+                                 this.removedCells++;
+                                 var5++;
+                                 this.editsThisTick++;
+                                 break;
+                              }
+                           }
                         }
-                    }
+                     }
+                  }
+               }
             }
-            // the animation cursor sinks one cell only after a FULL sweep;
-            // a budget-paused sweep holds the cursor until the next tick
-            if (!budgetHit && d[0] > d[1]) d[0] = d[0] - 1;
-            // completion: the cursor passed the target OR the live surface is
-            // dry above it (the real footprint scan - catches chunks generated
-            // mid-drain too)
-            if (d[0] <= d[1] || liveWaterSurface(r) <= d[1]) { finishReservoir(r); it.remove(); }
-        }
-    }
 
-    private void finishReservoir(Reservoir r) {
-        if (r != null) r.draining = false;
-    }
+            if (!var6 && var4[0] > var4[1]) {
+               var4[0]--;
+            }
 
-    private String idAt(int x, int z) {
-        RegionSectorState.Sector s = sectors.sectorAt(layout, x, z);
-        return s == null ? "" : s.id;
-    }
+            if (var4[0] <= var4[1] || this.liveWaterSurface(var3) <= var4[1]) {
+               this.finishReservoir(var3);
+               var1.remove();
+            }
+         } else {
+            this.finishReservoir(var3);
+            var1.remove();
+         }
+      }
+   }
+
+   private void finishReservoir(Reservoir var1) {
+      if (var1 != null) {
+         var1.draining = false;
+      }
+   }
+
+   private String idAt(int var1, int var2) {
+      RegionSectorState.Sector var3 = this.sectors.sectorAt(this.layout, var1, var2);
+      return var3 == null ? "" : var3.id;
+   }
+
+   public static final class Reservoir {
+      public String id = "";
+      public String sector = "";
+      public int minX;
+      public int maxX;
+      public int minZ;
+      public int maxZ;
+      public int[] stageHeights = new int[]{62, 50, 39, 28};
+      boolean draining;
+
+      public boolean contains(int var1, int var2) {
+         return var1 >= this.minX && var1 <= this.maxX && var2 >= this.minZ && var2 <= this.maxZ;
+      }
+
+      public int stageCount() {
+         return this.stageHeights.length;
+      }
+
+      public int stageHeight(int var1) {
+         return var1 >= 0 && var1 < this.stageHeights.length ? this.stageHeights[var1] : -1;
+      }
+
+      @Override
+      public String toString() {
+         return this.id + " [" + this.minX + ".." + this.maxX + " x " + this.minZ + ".." + this.maxZ + "]";
+      }
+   }
 }

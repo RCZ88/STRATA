@@ -3,706 +3,801 @@ package bf.phys;
 import bf.game.Blocks;
 import bf.world.Chunk;
 import bf.world.World;
-
-
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * STRATA Phase 3A: event-driven structural integrity solver (v3.0 §2.2).
- *
- * ZERO idle CPU cost: nothing runs unless a dirty seed is enqueued - block
- * place/break (World.setBlock), fluid erosion, explosions, or the /stress
- * command. Each seed revalidates a bounded subgraph around itself:
- *
- *  1. Anchors: structural cells at y <= SEA, cells with maxHorizontalSupport
- *     == -1 (bedrock / monolith plating), and every structural cell touching
- *     the validation box edge (conservative: unvalidated space counts as
- *     supported, so streaming chunk borders never trigger collapse storms).
- *  2. 0-1 BFS from the anchors over 6-connected structural cells: vertical
- *     steps cost 0, horizontal steps cost 1 -> hDist = cantilever distance
- *     from the last vertical anchor path.
- *  3. Load accumulation top-down: each cell's carried mass splits across all
- *     of its potential supports, so bulk terrain stays safe while true pillars
- *     and cantilevers concentrate load (the classic engineering approximation).
- *  4. stressRatio = max(hDist / maxHorizontalSupport, carried / compressiveStrength),
- *     cached per chunk as byte[] 0..255 in Chunk.stress (viser heatmap +
- *     hairline strain cracks read it at mesh time).
- *
- * Graceful strain (0.75 <= ratio < 1.0): nothing collapses; the shader draws
- * hairline stress cracks and a throttled creak warning fires. Failure
- * (ratio >= 1.0): blocks detach as a RATE-LIMITED cascade (max 16 blocks per
- * 20-TPS tick) into FallingBlockEntity instances via Listener.onBlockCollapsed.
- */
 public final class StructuralSystem {
+   public static final float STRAIN_THRESHOLD = 0.75F;
+   public static final int MAX_COLLAPSES_PER_TICK = 16;
+   public static final int FRACTURE_WARN_TICKS = 60;
+   private static final int BOX_H = 16;
+   private static final int BOX_V = 20;
+   public static final float RECOVERY_RATIO = 0.9F;
+   private final World world;
+   private Listener listener;
+   public volatile boolean autoCollapse = true;
+   private final Deque<long[]> dirtyQ = new ArrayDeque<>();
+   private final Set<Long> dirtySet = new HashSet<>();
+   private final Deque<long[]> collapseQ = new ArrayDeque<>();
+   private final Set<Long> collapseSet = new HashSet<>();
+   private volatile boolean async;
+   private Thread worker;
+   private final AtomicBoolean running = new AtomicBoolean();
+   private final ConcurrentLinkedQueue<Object[]> events = new ConcurrentLinkedQueue<>();
+   private final ConcurrentLinkedQueue<long[]> pending = new ConcurrentLinkedQueue<>();
+   private final Set<Long> pendingSet = ConcurrentHashMap.newKeySet();
+   public int eventsLastTick;
+   private volatile double lastCreakAt = -10.0;
+   private long revalidations;
+   public long currentTick;
+   private byte[] idsBox;
+   private byte[] solidBox;
+   private final LongIntMap hDist = new LongIntMap();
+   private final LongFloatMap carried = new LongFloatMap();
+   private LongFifo bfsCur = new LongFifo(256);
+   private LongFifo bfsNext = new LongFifo(256);
+   private long[] cellKeys;
+   private long[] sortScratch;
+   private int[] cellIdx;
+   private static final int[][] DIRS6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    public interface Listener {
-        /** A cell entered the strained band - show hairline cracks + creak cue. */
-        void onStrainWarning(int x, int y, int z, float stressRatio);
-        /** A cell failed: the engine detaches it (spawn FallingBlockEntity + ghost). */
-        void onBlockCollapsed(int x, int y, int z, int blockId);
-        /** Throttled one-line HUD warnings ("structural creak"). */
-        void toast(String message);
-        /** Sprint 3A: a cell entered the 60-tick FRACTURE WARNING window -
-         *  dust puffs + the first creak (hairline cracks already render from
-         *  the stress cache while the block holds). */
-        default void onFractureWarning(int x, int y, int z) { }
-        /** Sprint 3A: escalating creak during the warning window (intensity
-         *  0..1 = elapsed fraction of the 60-tick window). */
-        default void onFractureCreak(int x, int y, int z, float intensity) { }
-    }
+   public StructuralSystem(World var1) {
+      this.world = var1;
+   }
 
-    public static final float STRAIN_THRESHOLD = 0.75f;
-    public static final int MAX_COLLAPSES_PER_TICK = 16;
-    /** Sprint 3A: Fracture Warning window - failed blocks hold for 60 ticks
-     *  (3.0 s at the 20 TPS fixed step) before releasing into the cascade. */
-    public static final int FRACTURE_WARN_TICKS = 60;
-    /** Validation box half-extents around each dirty seed. */
-    private static final int BOX_H = 16, BOX_V = 20;
-    /** Hysteresis: a cell must fall below this to leave the collapse queue. */
-    public static final float RECOVERY_RATIO = 0.9f;
+   public synchronized void enableAsyncWorker() {
+      if (!this.async && !this.running.get()) {
+         this.async = true;
+         this.worker = new Thread(this::workerLoop, "strata-structural");
+         this.worker.setDaemon(true);
+         this.worker.setPriority(4);
+         this.worker.start();
+      }
+   }
 
-    private final World world;
-    private Listener listener;
-
-    /** GROUP 1.1 (playtest lockdown): automatic structural collapse is
-     *  OPT-IN. The live game boots with this OFF - block edits, fluid erosion
-     *  and machine shakes can NEVER queue revalidations around stamped
-     *  landmarks or player builds (the playtest's "buildings collapse for no
-     *  reason" + 3-second fracture-warning freezes + dark stress veins
-     *  seeping over structures). Structural hazard gameplay is reachable
-     *  ONLY through explicit QA hooks (/stress, validateNow in HeadlessTest,
-     *  the pre-bake stress-cache pass at stamp time which writes the cache
-     *  but never queues events while this is off). */
-    public volatile boolean autoCollapse = true;
-
-    private final Deque<long[]> dirtyQ = new ArrayDeque<>();
-    private final Set<Long> dirtySet = new HashSet<>();
-    private final Deque<long[]> collapseQ = new ArrayDeque<>();   // {packedPos, blockId, scheduledAt}
-    private final Set<Long> collapseSet = new HashSet<>();
-
-    /** PHASE 1.2 (fracture-freeze fix): background worker mode - the 44k-cell
-     *  revalidation BFS runs on a daemon "strata-structural" thread instead of
-     *  the main sim tick (the old path spent 5-15 ms EVERY tick while a cascade
-     *  ran, which read as multi-second full-game freezes). The worker only READS
-     *  the world and writes the benign stress cache; every listener event
-     *  (fracture/creak/strain) and the collapse release queue are handed to
-     *  {@link #tick()} through a concurrent event queue so the main thread stays
-     *  the sole mutator. Headless/test construction stays synchronous and
-     *  deterministic. */
-    private volatile boolean async;
-    private Thread worker;
-    private final AtomicBoolean running = new AtomicBoolean();
-    private final ConcurrentLinkedQueue<Object[]> events = new ConcurrentLinkedQueue<>();
-    /** Worker-side dirty queue (drained off-thread). */
-    private final ConcurrentLinkedQueue<long[]> pending = new ConcurrentLinkedQueue<>();
-    private final Set<Long> pendingSet = ConcurrentHashMap.newKeySet();
-    /** Events delivered to the main thread this tick (bounded drain). */
-    public int eventsLastTick;
-    private volatile double lastCreakAt = -10;
-    private long revalidations;
-    /** Sprint 3A: the 20 TPS tick counter that stamps {@code scheduledAt}. */
-    public long currentTick;
-
-    public StructuralSystem(World world) { this.world = world; }
-
-    /** Enables the background solver thread (Main calls this once at boot). */
-    public synchronized void enableAsyncWorker() {
-        if (async || running.get()) return;
-        async = true;
-        worker = new Thread(this::workerLoop, "strata-structural");
-        worker.setDaemon(true);
-        worker.setPriority(Thread.NORM_PRIORITY - 1);
-        worker.start();
-    }
-
-    private void workerLoop() {
-        while (running.get()) {
-            long[] seed = pending.poll();
-            if (seed == null) {
-                try { Thread.sleep(1); } catch (InterruptedException e) { return; }
-                continue;
-            }
-            pendingSet.remove(seed[0]);
+   private void workerLoop() {
+      while (this.running.get()) {
+         long[] var1 = this.pending.poll();
+         if (var1 == null) {
             try {
-                revalidate(World.unpackX(seed[0]), World.unpackY(seed[0]), World.unpackZ(seed[0]));
-            } catch (Throwable t) {
-                System.err.println("[structural] worker revalidate failed: " + t);
+               Thread.sleep(1L);
+            } catch (InterruptedException var3) {
+               return;
             }
-        }
-    }
+         } else {
+            this.pendingSet.remove(var1[0]);
 
-    public void setListener(Listener l) { this.listener = l; }
-
-    public long revalidationCount() { return revalidations; }
-    public int pendingCollapses() { return collapseQ.size(); }
-    /** PHASE 1.2: backlog size (dirty queue + undelivered events) for the F3 overlay. */
-    public int backlog() { return (async ? pending.size() : dirtyQ.size()) + events.size(); }
-    /** Compat alias for the [perf] telemetry line (queue backlog by mode). */
-    public int dirtySeeds() { return async ? pending.size() + events.size() : dirtyQ.size(); }
-
-    // ------------------------------------------------------------------ event intake
-
-    /** Enqueue a position whose support neighborhood changed (block edit, erosion).
-     *  GROUP 1.1: inert while autoCollapse is OFF - worldgen/player edits never
-     *  seed a revalidation cascade in the live game. */
-    public void enqueue(int x, int y, int z) {
-        if (!autoCollapse) return;
-        if (y < 0 || y >= Chunk.SY) return;
-        if (!world.isLoaded(x, z)) return;
-        long p = World.pack(x, y, z);
-        if (async) {
-            if (pendingSet.add(p)) pending.add(new long[]{p});
-        } else if (dirtySet.add(p)) {
-            dirtyQ.add(new long[]{p});
-        }
-    }
-
-    /** Debug/QA: force a full revalidation now (used by /stress). PHASE 1.2:
-     *  routes through the worker when async (the scratch state is worker-owned). */
-    public void forceValidate(int x, int y, int z) {
-        if (async) {
-            long p = World.pack(x, y, z);
-            if (pendingSet.add(p)) pending.add(new long[]{p});
-            return;
-        }
-        dirtySet.remove(World.pack(x, y, z));
-        revalidate(x, y, z);
-    }
-
-    // ------------------------------------------------------------------ per-tick driver
-
-    /** Runs once per game tick. PHASE 1.2: in async mode this only DELIVERS
-     *  worker events (bounded, <1 ms) + releases the collapse cascade - the
-     *  heavy 0-1 BFS revalidation itself ran on the worker thread between
-     *  ticks. Costs nothing when idle. */
-    public void tick() {
-        currentTick++;
-        if (!async) {
-            if (!dirtyQ.isEmpty()) {
-                long[] seed = dirtyQ.poll();
-                int x = World.unpackX(seed[0]), y = World.unpackY(seed[0]), z = World.unpackZ(seed[0]);
-                dirtySet.remove(seed[0]);
-                revalidate(x, y, z);
+            try {
+               this.revalidate(World.unpackX(var1[0]), World.unpackY(var1[0]), World.unpackZ(var1[0]));
+            } catch (Throwable var4) {
+               System.err.println("[structural] worker revalidate failed: " + var4);
             }
-        } else {
-            // bounded event delivery: the main thread stays the sole mutator
-            eventsLastTick = 0;
-            long deadline = System.nanoTime() + 500_000L;
-            Object[] ev;
-            while (eventsLastTick < 64 && (ev = events.poll()) != null) {
-                deliver(ev);
-                eventsLastTick++;
-                if ((eventsLastTick & 7) == 0 && System.nanoTime() >= deadline) break;
+         }
+      }
+   }
+
+   public void setListener(Listener var1) {
+      this.listener = var1;
+   }
+
+   public long revalidationCount() {
+      return this.revalidations;
+   }
+
+   public int pendingCollapses() {
+      return this.collapseQ.size();
+   }
+
+   public int backlog() {
+      return (this.async ? this.pending.size() : this.dirtyQ.size()) + this.events.size();
+   }
+
+   public int dirtySeeds() {
+      return this.async ? this.pending.size() + this.events.size() : this.dirtyQ.size();
+   }
+
+   public void enqueue(int var1, int var2, int var3) {
+      if (this.autoCollapse) {
+         if (var2 >= 0 && var2 < 256) {
+            if (this.world.isLoaded(var1, var3)) {
+               long var4 = World.pack(var1, var2, var3);
+               if (this.async) {
+                  if (this.pendingSet.add(var4)) {
+                     this.pending.add(new long[]{var4});
+                  }
+               } else if (this.dirtySet.add(var4)) {
+                  this.dirtyQ.add(new long[]{var4});
+               }
             }
-        }
-        // escalating creak for cells sitting inside their warning window
-        if (listener != null && !collapseQ.isEmpty()) {
-            int creaks = 0;
-            for (long[] e : collapseQ) {
-                long dueIn = e[2] - currentTick;
-                long elapsed = FRACTURE_WARN_TICKS - dueIn;
-                if (elapsed > 0 && elapsed % 15 == 0) {
-                    int x = World.unpackX(e[0]), y = World.unpackY(e[0]), z = World.unpackZ(e[0]);
-                    listener.onFractureCreak(x, y, z, Math.min(1f, elapsed / (float) FRACTURE_WARN_TICKS));
-                    // PHASE 1.2: cap creak events per tick (a 200-cell warning
-                    // window fired 200 creaks per 15 ticks - audio spam). 8/tick
-                    // keeps small multi-cell windows fully audible.
-                    if (++creaks >= 8) break;
-                }
+         }
+      }
+   }
+
+   public void forceValidate(int var1, int var2, int var3) {
+      if (this.async) {
+         long var4 = World.pack(var1, var2, var3);
+         if (this.pendingSet.add(var4)) {
+            this.pending.add(new long[]{var4});
+         }
+      } else {
+         this.dirtySet.remove(World.pack(var1, var2, var3));
+         this.revalidate(var1, var2, var3);
+      }
+   }
+
+   public void tick() {
+      this.currentTick++;
+      if (!this.async) {
+         if (!this.dirtyQ.isEmpty()) {
+            long[] var1 = this.dirtyQ.poll();
+            int var2 = World.unpackX(var1[0]);
+            int var3 = World.unpackY(var1[0]);
+            int var4 = World.unpackZ(var1[0]);
+            this.dirtySet.remove(var1[0]);
+            this.revalidate(var2, var3, var4);
+         }
+      } else {
+         this.eventsLastTick = 0;
+         long var11 = System.nanoTime() + 500000L;
+
+         Object[] var16;
+         while (this.eventsLastTick < 64 && (var16 = this.events.poll()) != null) {
+            this.deliver(var16);
+            this.eventsLastTick++;
+            if ((this.eventsLastTick & 7) == 0 && System.nanoTime() >= var11) {
+               break;
             }
-        }
-        int budget = MAX_COLLAPSES_PER_TICK;
-        while (budget > 0 && !collapseQ.isEmpty()) {
-            long[] e = collapseQ.peekFirst();
-            if (currentTick < e[2]) {
-                // head not due yet: rotate any DUE entry forward, else wait
-                boolean anyDue = false;
-                for (long[] q : collapseQ)
-                    if (currentTick >= q[2]) { anyDue = true; break; }
-                if (!anyDue) break;
-                collapseQ.pollFirst();
-                collapseQ.addLast(e);
-                continue;
+         }
+      }
+
+      if (this.listener != null && !this.collapseQ.isEmpty()) {
+         int var12 = 0;
+
+         for (long[] var17 : this.collapseQ) {
+            long var20 = var17[2] - this.currentTick;
+            long var6 = 60L - var20;
+            if (var6 > 0L && var6 % 15L == 0L) {
+               int var8 = World.unpackX(var17[0]);
+               int var9 = World.unpackY(var17[0]);
+               int var10 = World.unpackZ(var17[0]);
+               this.listener.onFractureCreak(var8, var9, var10, Math.min(1.0F, (float)var6 / 60.0F));
+               if (++var12 >= 8) {
+                  break;
+               }
             }
-            collapseQ.pollFirst();
-            long p = e[0];
-            collapseSet.remove(p);
-            int x = World.unpackX(p), y = World.unpackY(p), z = World.unpackZ(p);
-            int id = world.getBlock(x, y, z);
-            if (id <= 0 || !Blocks.structural(id)) continue;
-            float ratio = stressAt(x, y, z);
-            if (ratio < RECOVERY_RATIO && ratio < 1.0f) continue;   // recovered meanwhile
-            if (listener != null) listener.onBlockCollapsed(x, y, z, id);
-            budget--;
-        }
-    }
+         }
+      }
 
-    /** PHASE 1.2: main-thread delivery of one worker event (sole mutator). */
-    private void deliver(Object[] ev) {
-        if (listener == null) return;
-        String kind = (String) ev[0];
-        int x = (Integer) ev[1], y = (Integer) ev[2], z = (Integer) ev[3];
-        switch (kind) {
-            case "fracture" -> {
-                long p = World.pack(x, y, z);
-                if (collapseSet.add(p)) {
-                    collapseQ.add(new long[]{p, ((Integer) ev[4]).longValue(), currentTick + FRACTURE_WARN_TICKS});
-                    listener.onFractureWarning(x, y, z);
-                }
+      int var13 = 16;
+
+      while (var13 > 0 && !this.collapseQ.isEmpty()) {
+         long[] var15 = this.collapseQ.peekFirst();
+         if (this.currentTick >= var15[2]) {
+            this.collapseQ.pollFirst();
+            long var19 = var15[0];
+            this.collapseSet.remove(var19);
+            int var22 = World.unpackX(var19);
+            int var23 = World.unpackY(var19);
+            int var7 = World.unpackZ(var19);
+            int var24 = this.world.getBlock(var22, var23, var7);
+            if (var24 > 0 && Blocks.structural(var24)) {
+               float var25 = this.stressAt(var22, var23, var7);
+               if (!(var25 < 0.9F) || !(var25 < 1.0F)) {
+                  if (this.listener != null) {
+                     this.listener.onBlockCollapsed(var22, var23, var7, var24);
+                  }
+
+                  var13--;
+               }
             }
-            case "strain" -> {
-                double now = netNow();
-                if (now - lastCreakAt > 4.0) {
-                    lastCreakAt = now;
-                    listener.onStrainWarning(x, y, z, (Float) ev[4]);
-                }
+         } else {
+            boolean var18 = false;
+
+            for (long[] var5 : this.collapseQ) {
+               if (this.currentTick >= var5[2]) {
+                  var18 = true;
+                  break;
+               }
             }
-            default -> { }
-        }
-    }
 
-    // ------------------------------------------------------------------ core solver
-
-    /** Reads the cached stress ratio (0..1+) for one cell. */
-    public float stressAt(int x, int y, int z) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null || y < 0 || y >= Chunk.SY) return 0f;
-        return (c.stress[Chunk.idx(x & 15, y, z & 15)] & 0xFF) / 255f;
-    }
-
-    /** Cached stress of the block the player is looking at (F3/visor telemetry). */
-    public String describe(int x, int y, int z) {
-        int id = world.getBlock(x, y, z);
-        if (id <= 0) return "air";
-        float s = stressAt(x, y, z);
-        float carried = carriedAt(x, y, z);
-        return Blocks.name(id) + "  mass=" + Blocks.mass(id)
-                + "  cantilever=" + Blocks.maxHorizontalSupport(id)
-                + "  compressive=" + Blocks.compressiveStrength(id)
-                + String.format("  stress=%.2f", s) + String.format("  carried=%.1f", carried)
-                + (Blocks.maxHorizontalSupport(id) < 0 ? "  [ANCHOR]" : "")
-                + (s >= 1.0f ? "  FAILING" : s >= STRAIN_THRESHOLD ? "  STRAINED" : "");
-    }
-
-    private float carriedAt(int x, int y, int z) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null || y < 0 || y >= Chunk.SY) return 0f;
-        int i = Chunk.idx(x & 15, y, z & 15);
-        return Float.intBitsToFloat(c.stressLoad[i]);
-    }
-
-    /**
-     * Revalidates the bounded box around (x,y,z): anchors -> 0-1 BFS -> load
-     * flow -> stress cache + strain/collapse classification.
-     *
-     * LAG FIX (Stage E): the old implementation allocated ~44k-cell
-     * HashMap<Long,Integer>/HashMap<Long,Float> entries per call (Long/Integer/
-     * Float boxing + tree-node churn) plus two boxed long[] per cell - the
-     * profiler showed this as the #1 main-thread hotspot (42% of Java CPU) and
-     * the #1 GC feed (590 collections / 95 s of play). This version keeps the
-     * EXACT algorithm (same anchors, same 0-1 BFS distances, same load-flow
-     * order, same classification) but runs on primitive open-addressing tables
-     * and reused scratch arrays: no boxing, no steady-state allocation. The
-     * dead write-only `parent` map is gone.
-     */
-    private void revalidate(int sx, int sy, int sz) {
-        // G1.3: pre-bake validation now runs on strata-gen workers (chunk
-        // decoration) - the primitive scratch tables (idsBox/hDist/carried/
-        //  bfs FIFOs) are single-owner, so every entry point into the solver
-        // is serialized on this monitor (validateNow + the async worker loop).
-        synchronized (this) { revalidateLocked(sx, sy, sz); }
-    }
-
-    private void revalidateLocked(int sx, int sy, int sz) {
-        revalidations++;
-        int x0 = sx - BOX_H, x1 = sx + BOX_H;
-        int y0 = Math.max(sy - BOX_V, 0), y1 = Math.min(sy + BOX_V, Chunk.SY - 1);
-        int z0 = sz - BOX_H, z1 = sz + BOX_H;
-        if (x1 < x0 || z1 < z0 || y1 < y0) return;
-
-        final int nx = x1 - x0 + 1, ny = y1 - y0 + 1, nz = z1 - z0 + 1;
-        final int boxCells = nx * ny * nz;
-        final int plane = nx * nz;
-
-        // ---- one-pass box snapshot into reused scratch (ids + solid flags) ----
-        if (idsBox == null || idsBox.length < boxCells) {
-            idsBox = new byte[Math.max(boxCells, 64 * 1024)];
-            solidBox = new byte[idsBox.length];
-        }
-        final byte[] ids = idsBox;
-        final byte[] solid = solidBox;
-        for (int x = x0; x <= x1; x++) {
-            final int ix = (x - x0) * plane;
-            for (int z = z0; z <= z1; z++) {
-                Chunk c = world.chunkAt(x, z);
-                final int xz = ix + (z - z0) * ny;
-                if (c == null) {
-                    // unloaded column: world.getBlock() == -1 (non-structural air)
-                    for (int y = y0; y <= y1; y++) {
-                        final int i = xz + (y - y0);
-                        ids[i] = -1;
-                        solid[i] = 0;
-                    }
-                    continue;
-                }
-                final int base = Chunk.idx(x & 15, 0, z & 15);
-                for (int y = y0; y <= y1; y++) {
-                    final int i = xz + (y - y0);
-                    int id = c.blocks[base + (y << 8)] & 0xFF;
-                    ids[i] = (byte) id;
-                    solid[i] = (byte) (Blocks.structural(id) ? 1 : 0);
-                }
+            if (!var18) {
+               break;
             }
-        }
 
-        // ---- anchors: sea level, infinite-support blocks, box edges ----
-        hDist.clear();
-        bfsCur.clear();
-        bfsNext.clear();
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++) {
-                final int xzBase = (x - x0) * plane + (z - z0) * ny;
-                for (int y = y0; y <= y1; y++) {
-                    final int i = xzBase + (y - y0);
-                    if (solid[i] == 0) continue;
-                    boolean anchor = y <= bf.world.WorldGen.SEA
-                            || Blocks.maxHorizontalSupport(ids[i] & 0xFF) < 0
-                            || x == x0 || x == x1 || z == z0 || z == z1;
-                    if (anchor) {
-                        long p = World.pack(x, y, z);
-                        hDist.put(p, 0);
-                        bfsCur.addLast(p);
-                    }
-                }
+            this.collapseQ.pollFirst();
+            this.collapseQ.addLast(var15);
+         }
+      }
+   }
+
+   private void deliver(Object[] var1) {
+      if (this.listener != null) {
+         String var2 = (String)var1[0];
+         int var3 = (Integer)var1[1];
+         int var4 = (Integer)var1[2];
+         int var5 = (Integer)var1[3];
+         switch (var2) {
+            case "fracture":
+               long var10 = World.pack(var3, var4, var5);
+               if (this.collapseSet.add(var10)) {
+                  this.collapseQ.add(new long[]{var10, ((Integer)var1[4]).longValue(), this.currentTick + 60L});
+                  this.listener.onFractureWarning(var3, var4, var5);
+               }
+               break;
+            case "strain":
+               double var8 = this.netNow();
+               if (var8 - this.lastCreakAt > 4.0) {
+                  this.lastCreakAt = var8;
+                  this.listener.onStrainWarning(var3, var4, var5, (Float)var1[4]);
+               }
+         }
+      }
+   }
+
+   public float stressAt(int var1, int var2, int var3) {
+      Chunk var4 = this.world.chunkAt(var1, var3);
+      return var4 != null && var2 >= 0 && var2 < 256 ? (float)(var4.stress[Chunk.idx(var1 & 15, var2, var3 & 15)] & 255) / 255.0F : 0.0F;
+   }
+
+   public String describe(int var1, int var2, int var3) {
+      int var4 = this.world.getBlock(var1, var2, var3);
+      if (var4 <= 0) {
+         return "air";
+      } else {
+         float var5 = this.stressAt(var1, var2, var3);
+         float var6 = this.carriedAt(var1, var2, var3);
+         return Blocks.name(var4)
+            + "  mass="
+            + Blocks.mass(var4)
+            + "  cantilever="
+            + Blocks.maxHorizontalSupport(var4)
+            + "  compressive="
+            + Blocks.compressiveStrength(var4)
+            + String.format("  stress=%.2f", var5)
+            + String.format("  carried=%.1f", var6)
+            + (Blocks.maxHorizontalSupport(var4) < 0 ? "  [ANCHOR]" : "")
+            + (var5 >= 1.0F ? "  FAILING" : (var5 >= 0.75F ? "  STRAINED" : ""));
+      }
+   }
+
+   private float carriedAt(int var1, int var2, int var3) {
+      Chunk var4 = this.world.chunkAt(var1, var3);
+      if (var4 != null && var2 >= 0 && var2 < 256) {
+         int var5 = Chunk.idx(var1 & 15, var2, var3 & 15);
+         return Float.intBitsToFloat(var4.stressLoad[var5]);
+      } else {
+         return 0.0F;
+      }
+   }
+
+   private void revalidate(int var1, int var2, int var3) {
+      synchronized (this) {
+         this.revalidateLocked(var1, var2, var3);
+      }
+   }
+
+   private void revalidateLocked(int var1, int var2, int var3) {
+      this.revalidations++;
+      int var4 = var1 - 16;
+      int var5 = var1 + 16;
+      int var6 = Math.max(var2 - 20, 0);
+      int var7 = Math.min(var2 + 20, 255);
+      int var8 = var3 - 16;
+      int var9 = var3 + 16;
+      if (var5 >= var4 && var9 >= var8 && var7 >= var6) {
+         int var10 = var5 - var4 + 1;
+         int var11 = var7 - var6 + 1;
+         int var12 = var9 - var8 + 1;
+         int var13 = var10 * var11 * var12;
+         int var14 = var10 * var12;
+         if (this.idsBox == null || this.idsBox.length < var13) {
+            this.idsBox = new byte[Math.max(var13, 65536)];
+            this.solidBox = new byte[this.idsBox.length];
+         }
+
+         byte[] var15 = this.idsBox;
+         byte[] var16 = this.solidBox;
+
+         for (int var17 = var4; var17 <= var5; var17++) {
+            int var18 = (var17 - var4) * var14;
+
+            for (int var19 = var8; var19 <= var9; var19++) {
+               Chunk var20 = this.world.chunkAt(var17, var19);
+               int var21 = var18 + (var19 - var8) * var11;
+               if (var20 == null) {
+                  for (int var58 = var6; var58 <= var7; var58++) {
+                     int var66 = var21 + (var58 - var6);
+                     var15[var66] = -1;
+                     var16[var66] = 0;
+                  }
+               } else {
+                  int var22 = Chunk.idx(var17 & 15, 0, var19 & 15);
+
+                  for (int var23 = var6; var23 <= var7; var23++) {
+                     int var24 = var21 + (var23 - var6);
+                     int var25 = var20.blocks[var22 + (var23 << 8)] & 255;
+                     var15[var24] = (byte)var25;
+                     var16[var24] = (byte)(Blocks.structural(var25) ? 1 : 0);
+                  }
+               }
             }
-        if (hDist.isEmpty()) { clearStress(x0, x1, y0, y1, z0, z1); return; }
+         }
 
-        // ---- 0-1 BFS: vertical = free, horizontal = 1. Two FIFOs hold the
-        //      current distance class and the next one; relaxation only ever
-        //      appends to the current or next class, so draining cur then
-        //      swapping reproduces the deque's nondecreasing-distance order.
-        //      Distances only ever improve, so the final hDist is identical. ----
-        while (!bfsCur.isEmpty() || !bfsNext.isEmpty()) {
-            if (bfsCur.isEmpty()) {
-                LongFifo t = bfsCur; bfsCur = bfsNext; bfsNext = t;
-                continue;
+         this.hDist.clear();
+         this.bfsCur.clear();
+         this.bfsNext.clear();
+
+         for (int var40 = var4; var40 <= var5; var40++) {
+            for (int var44 = var8; var44 <= var9; var44++) {
+               int var47 = (var40 - var4) * var14 + (var44 - var8) * var11;
+
+               for (int var51 = var6; var51 <= var7; var51++) {
+                  int var55 = var47 + (var51 - var6);
+                  if (var16[var55] != 0) {
+                     boolean var59 = var51 <= 62
+                        || Blocks.maxHorizontalSupport(var15[var55] & 255) < 0
+                        || var40 == var4
+                        || var40 == var5
+                        || var44 == var8
+                        || var44 == var9;
+                     if (var59) {
+                        long var67 = World.pack(var40, var51, var44);
+                        this.hDist.put(var67, 0);
+                        this.bfsCur.addLast(var67);
+                     }
+                  }
+               }
             }
-            long p = bfsCur.poll();
-            int x = World.unpackX(p), y = World.unpackY(p), z = World.unpackZ(p);
-            int d = hDist.get(p);
-            int xzBase = (x - x0) * plane + (z - z0) * ny + (y - y0);
-            for (int[] dir : DIRS6) {
-                int dx = dir[0], dy = dir[1], dz = dir[2];
-                int ax = x + dx, ay = y + dy, az = z + dz;
-                if (ax < x0 || ax > x1 || ay < y0 || ay > y1 || az < z0 || az > z1) continue;
-                if (solid[xzBase + dx * plane + (dz * ny) + dy] == 0) continue;
-                int cost = (dy == 0 && (dx != 0 || dz != 0)) ? 1 : 0;
-                int nd = d + cost;
-                long np = World.pack(ax, ay, az);
-                int old = hDist.get(np);
-                if (old == IntMap.MISSING || nd < old) {
-                    hDist.put(np, nd);
-                    if (cost == 0) bfsCur.addLast(np); else bfsNext.addLast(np);
-                }
+         }
+
+         if (this.hDist.isEmpty()) {
+            this.clearStress(var4, var5, var6, var7, var8, var9);
+         } else {
+            while (!this.bfsCur.isEmpty() || !this.bfsNext.isEmpty()) {
+               if (this.bfsCur.isEmpty()) {
+                  LongFifo var42 = this.bfsCur;
+                  this.bfsCur = this.bfsNext;
+                  this.bfsNext = var42;
+               } else {
+                  long var41 = this.bfsCur.poll();
+                  int var48 = World.unpackX(var41);
+                  int var52 = World.unpackY(var41);
+                  int var56 = World.unpackZ(var41);
+                  int var60 = this.hDist.get(var41);
+                  int var68 = (var48 - var4) * var14 + (var56 - var8) * var11 + (var52 - var6);
+
+                  for (int[] var27 : DIRS6) {
+                     int var28 = var27[0];
+                     int var29 = var27[1];
+                     int var30 = var27[2];
+                     int var31 = var48 + var28;
+                     int var32 = var52 + var29;
+                     int var33 = var56 + var30;
+                     if (var31 >= var4
+                        && var31 <= var5
+                        && var32 >= var6
+                        && var32 <= var7
+                        && var33 >= var8
+                        && var33 <= var9
+                        && var16[var68 + var28 * var14 + var30 * var11 + var29] != 0) {
+                        int var34 = var29 != 0 || var28 == 0 && var30 == 0 ? 0 : 1;
+                        int var35 = var60 + var34;
+                        long var36 = World.pack(var31, var32, var33);
+                        int var38 = this.hDist.get(var36);
+                        if (var38 == Integer.MIN_VALUE || var35 < var38) {
+                           this.hDist.put(var36, var35);
+                           if (var34 == 0) {
+                              this.bfsCur.addLast(var36);
+                           } else {
+                              this.bfsNext.addLast(var36);
+                           }
+                        }
+                     }
+                  }
+               }
             }
-        }
 
-        // ---- collect the validated cells into reused parallel arrays ----
-        int n = hDist.size();
-        if (cellKeys == null || cellKeys.length < n) {
-            int cap = Math.max(n, 1024);
-            cellKeys = new long[cap];
-            cellIdx = new int[cap];
-            sortScratch = new long[cap];
-        }
-        int m = 0;
-        for (int b = 0; b < hDist.capacity(); b++) {
-            if (!hDist.isUsed(b)) continue;
-            long p = hDist.keyAt(b);
-            int d = hDist.valAt(b);
-            cellKeys[m] = p;
-            cellIdx[m] = indexOf(x0, y0, z0, plane, ny, p);
-            // ascending sort key == (hDist desc, then y desc): complement the
-            // packed (dist<<8|y); low 24 bits carry the scratch slot index
-            int y = World.unpackY(p);
-            sortScratch[m] = ((long) (0x7FFFFF - ((d << 8) | y)) << 24) | m;
-            m++;
-        }
-        java.util.Arrays.sort(sortScratch, 0, n);
-        long[] sortedKeys = new long[n];
-        int[] sortedIdx = new int[n];
-        int[] sortedDist = new int[n];
-        for (int i2 = 0; i2 < n; i2++) {
-            int slot = (int) (sortScratch[i2] & 0xFFFFFF);
-            sortedKeys[i2] = cellKeys[slot];
-            sortedIdx[i2] = cellIdx[slot];
-            sortedDist[i2] = hDist.get(cellKeys[slot]);
-        }
-
-        // ---- load flow top-down (children always processed before parents) ----
-        carried.clear();
-        for (int i2 = 0; i2 < n; i2++)
-            carried.put(sortedKeys[i2], Blocks.mass(ids[sortedIdx[i2]] & 0xFF));
-        // children (higher hDist / higher y at equal hDist) are processed first and
-        // split their accumulated load across their potential supports
-        for (int i2 = 0; i2 < n; i2++) {
-            long p = sortedKeys[i2];
-            int x = World.unpackX(p), y = World.unpackY(p), z = World.unpackZ(p);
-            int d = sortedDist[i2];
-            // count this cell's potential supports AND push its load into them
-            int supports = 0;
-            for (int[] dir : DIRS6) {
-                int nd = hDist.get(World.pack(x + dir[0], y + dir[1], z + dir[2]));
-                if (nd == IntMap.MISSING) continue;
-                boolean bears = nd < d || (nd == d && dir[1] < 0);
-                if (bears) supports++;
+            int var43 = this.hDist.size();
+            if (this.cellKeys == null || this.cellKeys.length < var43) {
+               int var45 = Math.max(var43, 1024);
+               this.cellKeys = new long[var45];
+               this.cellIdx = new int[var45];
+               this.sortScratch = new long[var45];
             }
-            if (supports == 0) supports = 1;   // floating fragment: it carries itself
-            float l = carried.get(p);
-            float share = l / supports;
-            if (share == 0f) continue;
-            for (int[] dir : DIRS6) {
-                long np = World.pack(x + dir[0], y + dir[1], z + dir[2]);
-                int nd = hDist.get(np);
-                if (nd == IntMap.MISSING) continue;
-                boolean bears = nd < d || (nd == d && dir[1] < 0);
-                if (bears) carried.put(np, carried.get(np) + share);
+
+            int var46 = 0;
+
+            for (int var49 = 0; var49 < this.hDist.capacity(); var49++) {
+               if (this.hDist.isUsed(var49)) {
+                  long var53 = this.hDist.keyAt(var49);
+                  int var61 = this.hDist.valAt(var49);
+                  this.cellKeys[var46] = var53;
+                  this.cellIdx[var46] = indexOf(var4, var6, var8, var14, var11, var53);
+                  int var69 = World.unpackY(var53);
+                  this.sortScratch[var46] = (long)(8388607 - (var61 << 8 | var69)) << 24 | (long)var46;
+                  var46++;
+               }
             }
-        }
 
-        // ---- classification + cache ----
-        double now = netNow();
-        boolean creaked = false;
-        for (int i2 = 0; i2 < n; i2++) {
-            long p = sortedKeys[i2];
-            int x = World.unpackX(p), y = World.unpackY(p), z = World.unpackZ(p);
-            int id = ids[sortedIdx[i2]] & 0xFF;
-            if (id <= 0 || !Blocks.structural(id)) continue;
-            int hD = sortedDist[i2];
-            float hRatio = hD >= 0 && Blocks.maxHorizontalSupport(id) < 0 ? 0f
-                    : Math.min(1.25f, (float) hD / Math.max(1, Blocks.maxHorizontalSupport(id)));
-            float load = carried.get(p);
-            float vRatio = Blocks.compressiveStrength(id) <= 0 ? 0f
-                    : Math.min(1.25f, load / Blocks.compressiveStrength(id));
-            float ratio = Math.max(hRatio, vRatio);
-            writeStress(x, y, z, ratio, load);
+            Arrays.sort(this.sortScratch, 0, var43);
+            long[] var50 = new long[var43];
+            int[] var54 = new int[var43];
+            int[] var57 = new int[var43];
 
-            if (ratio >= 1.0f) {
-                // GROUP 1.1: with autoCollapse OFF the solver still computes the
-                // stress cache (visor telemetry + pre-bake), but never queues a
-                // Fracture Warning window, creak, strain toast or collapse.
-                if (!autoCollapse) {
-                    // stress cache only - no gameplay events on generated/player
-                    // structures.
-                } else if (async) {
-                    events.add(new Object[]{"fracture", x, y, z, id});
-                } else if (collapseSet.add(p)) {
-                    collapseQ.add(new long[]{p, id, currentTick + FRACTURE_WARN_TICKS});
-                    if (listener != null) listener.onFractureWarning(x, y, z);
-                }
-            } else if (ratio >= STRAIN_THRESHOLD) {
-                if (!autoCollapse) {
-                    // stress cache only.
-                } else if (async) {
-                    events.add(new Object[]{"strain", x, y, z, ratio});   // throttled at delivery
-                } else if (listener != null && now - lastCreakAt > 4.0 && !creaked) {
-                    lastCreakAt = now;
-                    creaked = true;
-                    listener.onStrainWarning(x, y, z, ratio);
-                }
-            } else {
-                if (!async) collapseSet.remove(p);
+            for (int var62 = 0; var62 < var43; var62++) {
+               int var70 = (int)(this.sortScratch[var62] & 16777215L);
+               var50[var62] = this.cellKeys[var70];
+               var54[var62] = this.cellIdx[var70];
+               var57[var62] = this.hDist.get(this.cellKeys[var70]);
             }
-        }
-    }
 
-    /** Scratch index of a packed position inside the box snapshot arrays. */
-    private static int indexOf(int x0, int y0, int z0, int plane, int ny, long p) {
-        int x = World.unpackX(p), y = World.unpackY(p), z = World.unpackZ(p);
-        return (x - x0) * plane + (z - z0) * ny + (y - y0);
-    }
+            this.carried.clear();
 
-    // ------------------------------------------------------------------ LAG FIX: primitive scratch containers
-
-    /** Reused box snapshot: block ids and structural flags. */
-    private byte[] idsBox, solidBox;
-    /** Reused open-addressing distance / load tables (no boxing). */
-    private final LongIntMap hDist = new LongIntMap();
-    private final LongFloatMap carried = new LongFloatMap();
-    /** Two distance-class FIFOs for the 0-1 BFS (fields so buffers persist). */
-    private LongFifo bfsCur = new LongFifo(256), bfsNext = new LongFifo(256);
-    /** Reused cell collection scratch. */
-    private long[] cellKeys, sortScratch;
-    private int[] cellIdx;
-
-    /** Open-addressing long->int map with a MISSING sentinel; linear probing. */
-    static final class LongIntMap {
-        static final int MISSING = Integer.MIN_VALUE;
-        long[] keys = new long[1024];
-        int[] vals = new int[1024];
-        boolean[] used = new boolean[1024];
-        int size;
-
-        void clear() { java.util.Arrays.fill(used, false); size = 0; }
-        int size() { return size; }
-        boolean isEmpty() { return size == 0; }
-        int capacity() { return keys.length; }
-        boolean isUsed(int slot) { return used[slot]; }
-        long keyAt(int slot) { return keys[slot]; }
-        int valAt(int slot) { return vals[slot]; }
-
-        int get(long key) {
-            int mask = keys.length - 1;
-            int slot = (int) (mix(key) & mask);
-            while (used[slot]) {
-                if (keys[slot] == key) return vals[slot];
-                slot = (slot + 1) & mask;
+            for (int var63 = 0; var63 < var43; var63++) {
+               this.carried.put(var50[var63], Blocks.mass(var15[var54[var63]] & 255));
             }
-            return MISSING;
-        }
 
-        void put(long key, int val) {
-            int mask = keys.length - 1;
-            int slot = (int) (mix(key) & mask);
-            while (used[slot]) {
-                if (keys[slot] == key) { vals[slot] = val; return; }
-                slot = (slot + 1) & mask;
+            for (int var64 = 0; var64 < var43; var64++) {
+               long var71 = var50[var64];
+               int var75 = World.unpackX(var71);
+               int var77 = World.unpackY(var71);
+               int var79 = World.unpackZ(var71);
+               int var80 = var57[var64];
+               int var82 = 0;
+
+               for (int[] var93 : DIRS6) {
+                  int var96 = this.hDist.get(World.pack(var75 + var93[0], var77 + var93[1], var79 + var93[2]));
+                  if (var96 != Integer.MIN_VALUE) {
+                     boolean var99 = var96 < var80 || var96 == var80 && var93[1] < 0;
+                     if (var99) {
+                        var82++;
+                     }
+                  }
+               }
+
+               if (var82 == 0) {
+                  var82 = 1;
+               }
+
+               float var85 = this.carried.get(var71);
+               float var88 = var85 / (float)var82;
+               if (var88 != 0.0F) {
+                  for (int[] var100 : DIRS6) {
+                     long var102 = World.pack(var75 + var100[0], var77 + var100[1], var79 + var100[2]);
+                     int var104 = this.hDist.get(var102);
+                     if (var104 != Integer.MIN_VALUE) {
+                        boolean var39 = var104 < var80 || var104 == var80 && var100[1] < 0;
+                        if (var39) {
+                           this.carried.put(var102, this.carried.get(var102) + var88);
+                        }
+                     }
+                  }
+               }
             }
-            used[slot] = true; keys[slot] = key; vals[slot] = val;
-            if (++size > keys.length * 7 / 10) grow();
-        }
 
-        private void grow() {
-            long[] ok = keys; int[] ov = vals; boolean[] ou = used;
-            int cap = keys.length * 2;
-            keys = new long[cap]; vals = new int[cap]; used = new boolean[cap];
-            for (int i = 0; i < ok.length; i++)
-                if (ou[i]) {
-                    int mask = cap - 1;
-                    int slot = (int) (mix(ok[i]) & mask);
-                    while (used[slot]) slot = (slot + 1) & mask;
-                    used[slot] = true; keys[slot] = ok[i]; vals[slot] = ov[i];
-                }
-        }
+            double var65 = this.netNow();
+            boolean var73 = false;
 
-        private static long mix(long key) {
-            long h = key * 0x9E3779B97F4A7C15L;
-            h ^= h >>> 30; h *= 0xBF58476D1CE4E5B9L;
-            h ^= h >>> 27; h *= 0x94D049BB133111EBL;
-            return h ^ (h >>> 31);
-        }
-    }
-
-    /** Open-addressing long->float map (missing reads as 0f). */
-    static final class LongFloatMap {
-        long[] keys = new long[1024];
-        float[] vals = new float[1024];
-        boolean[] used = new boolean[1024];
-        int size;
-
-        void clear() { java.util.Arrays.fill(used, false); size = 0; }
-
-        float get(long key) {
-            int mask = keys.length - 1;
-            int slot = (int) (LongIntMap.mix(key) & mask);
-            while (used[slot]) {
-                if (keys[slot] == key) return vals[slot];
-                slot = (slot + 1) & mask;
+            for (int var76 = 0; var76 < var43; var76++) {
+               long var78 = var50[var76];
+               int var81 = World.unpackX(var78);
+               int var83 = World.unpackY(var78);
+               int var86 = World.unpackZ(var78);
+               int var89 = var15[var54[var76]] & 255;
+               if (var89 > 0 && Blocks.structural(var89)) {
+                  int var92 = var57[var76];
+                  float var95 = var92 >= 0 && Blocks.maxHorizontalSupport(var89) < 0
+                     ? 0.0F
+                     : Math.min(1.25F, (float)var92 / (float)Math.max(1, Blocks.maxHorizontalSupport(var89)));
+                  float var98 = this.carried.get(var78);
+                  float var101 = Blocks.compressiveStrength(var89) <= 0.0F ? 0.0F : Math.min(1.25F, var98 / Blocks.compressiveStrength(var89));
+                  float var103 = Math.max(var95, var101);
+                  this.writeStress(var81, var83, var86, var103, var98);
+                  if (var103 >= 1.0F) {
+                     if (this.autoCollapse) {
+                        if (this.async) {
+                           this.events.add(new Object[]{"fracture", var81, var83, var86, var89});
+                        } else if (this.collapseSet.add(var78)) {
+                           this.collapseQ.add(new long[]{var78, (long)var89, this.currentTick + 60L});
+                           if (this.listener != null) {
+                              this.listener.onFractureWarning(var81, var83, var86);
+                           }
+                        }
+                     }
+                  } else if (var103 >= 0.75F) {
+                     if (this.autoCollapse) {
+                        if (this.async) {
+                           this.events.add(new Object[]{"strain", var81, var83, var86, var103});
+                        } else if (this.listener != null && var65 - this.lastCreakAt > 4.0 && !var73) {
+                           this.lastCreakAt = var65;
+                           var73 = true;
+                           this.listener.onStrainWarning(var81, var83, var86, var103);
+                        }
+                     }
+                  } else if (!this.async) {
+                     this.collapseSet.remove(var78);
+                  }
+               }
             }
-            return 0f;
-        }
+         }
+      }
+   }
 
-        void put(long key, float val) {
-            int mask = keys.length - 1;
-            int slot = (int) (LongIntMap.mix(key) & mask);
-            while (used[slot]) {
-                if (keys[slot] == key) { vals[slot] = val; return; }
-                slot = (slot + 1) & mask;
+   private static int indexOf(int var0, int var1, int var2, int var3, int var4, long var5) {
+      int var7 = World.unpackX(var5);
+      int var8 = World.unpackY(var5);
+      int var9 = World.unpackZ(var5);
+      return (var7 - var0) * var3 + (var9 - var2) * var4 + (var8 - var1);
+   }
+
+   private void writeStress(int var1, int var2, int var3, float var4, float var5) {
+      Chunk var6 = this.world.chunkAt(var1, var3);
+      if (var6 != null && var2 >= 0 && var2 < 256) {
+         int var7 = Chunk.idx(var1 & 15, var2, var3 & 15);
+         int var8 = var6.stress[var7] & 255;
+         int var9 = Math.min(255, Math.max(0, Math.round(var4 * 255.0F)));
+         var6.stress[var7] = (byte)var9;
+         var6.stressLoad[var7] = Float.floatToIntBits(var5);
+         if (var8 >> 4 != var9 >> 4) {
+            var6.markDirty();
+         }
+      }
+   }
+
+   private void clearStress(int var1, int var2, int var3, int var4, int var5, int var6) {
+      for (int var7 = var1; var7 <= var2; var7++) {
+         for (int var8 = var3; var8 <= var4; var8++) {
+            for (int var9 = var5; var9 <= var6; var9++) {
+               this.writeStress(var7, var8, var9, 0.0F, 0.0F);
             }
-            used[slot] = true; keys[slot] = key; vals[slot] = val;
-            if (++size > keys.length * 7 / 10) grow();
-        }
+         }
+      }
+   }
 
-        private void grow() {
-            long[] ok = keys; float[] ov = vals; boolean[] ou = used;
-            int cap = keys.length * 2;
-            keys = new long[cap]; vals = new float[cap]; used = new boolean[cap];
-            for (int i = 0; i < ok.length; i++)
-                if (ou[i]) {
-                    int mask = cap - 1;
-                    int slot = (int) (LongIntMap.mix(ok[i]) & mask);
-                    while (used[slot]) slot = (slot + 1) & mask;
-                    used[slot] = true; keys[slot] = ok[i]; vals[slot] = ov[i];
-                }
-        }
-    }
+   private double netNow() {
+      return (double)System.nanoTime() * 1.0E-9;
+   }
 
-    /** Growable ring FIFO of primitive longs. */
-    static final class LongFifo {
-        long[] data;
-        int head, tail, count;
-        LongFifo(int cap) { data = new long[Math.max(16, Integer.highestOneBit(cap * 2 - 1))]; }
+   public float validateNow(int var1, int var2, int var3) {
+      this.revalidate(var1, var2, var3);
+      return this.stressAt(var1, var2, var3);
+   }
 
-        void addLast(long v) {
-            if (count == data.length) {
-                long[] nd = new long[data.length * 2];
-                for (int i = 0; i < count; i++) nd[i] = data[(head + i) % data.length];
-                data = nd; head = 0; tail = count;
+   private static final class IntMap {
+      static final int MISSING = Integer.MIN_VALUE;
+   }
+
+   public interface Listener {
+      void onStrainWarning(int var1, int var2, int var3, float var4);
+
+      void onBlockCollapsed(int var1, int var2, int var3, int var4);
+
+      void toast(String var1);
+
+      default void onFractureWarning(int var1, int var2, int var3) {
+      }
+
+      default void onFractureCreak(int var1, int var2, int var3, float var4) {
+      }
+   }
+
+   static final class LongFifo {
+      long[] data;
+      int head;
+      int tail;
+      int count;
+
+      LongFifo(int var1) {
+         this.data = new long[Math.max(16, Integer.highestOneBit(var1 * 2 - 1))];
+      }
+
+      void addLast(long var1) {
+         if (this.count == this.data.length) {
+            long[] var3 = new long[this.data.length * 2];
+
+            for (int var4 = 0; var4 < this.count; var4++) {
+               var3[var4] = this.data[(this.head + var4) % this.data.length];
             }
-            data[tail] = v;
-            tail = (tail + 1) % data.length;
-            count++;
-        }
 
-        long poll() {
-            long v = data[head];
-            head = (head + 1) % data.length;
-            count--;
-            return v;
-        }
+            this.data = var3;
+            this.head = 0;
+            this.tail = this.count;
+         }
 
-        boolean isEmpty() { return count == 0; }
-        void clear() { head = tail = count = 0; }
-    }
+         this.data[this.tail] = var1;
+         this.tail = (this.tail + 1) % this.data.length;
+         this.count++;
+      }
 
-    /** Sentinel holder for the int map's missing value. */
-    private static final class IntMap { static final int MISSING = LongIntMap.MISSING; }
+      long poll() {
+         long var1 = this.data[this.head];
+         this.head = (this.head + 1) % this.data.length;
+         this.count--;
+         return var1;
+      }
 
-    private void writeStress(int x, int y, int z, float ratio, float load) {
-        Chunk c = world.chunkAt(x, z);
-        if (c == null || y < 0 || y >= Chunk.SY) return;
-        int i = Chunk.idx(x & 15, y, z & 15);
-        int old = c.stress[i] & 0xFF;
-        int now = (int) Math.min(255, Math.max(0, Math.round(ratio * 255f)));
-        c.stress[i] = (byte) now;
-        c.stressLoad[i] = Float.floatToIntBits(load);
-        // remesh only when the quantized stress band changed (16 bands): keeps
-        // the visor heatmap + hairline cracks fresh without remesh storms
-        if ((old >> 4) != (now >> 4)) c.markDirty();
-    }
+      boolean isEmpty() {
+         return this.count == 0;
+      }
 
-    private void clearStress(int x0, int x1, int y0, int y1, int z0, int z1) {
-        for (int x = x0; x <= x1; x++)
-            for (int y = y0; y <= y1; y++)
-                for (int z = z0; z <= z1; z++) writeStress(x, y, z, 0f, 0f);
-    }
+      void clear() {
+         this.head = this.tail = this.count = 0;
+      }
+   }
 
-    /** Deterministic time source for throttle windows (seconds). */
-    private double netNow() { return System.nanoTime() * 1e-9; }
+   static final class LongFloatMap {
+      long[] keys = new long[1024];
+      float[] vals = new float[1024];
+      boolean[] used = new boolean[1024];
+      int size;
 
-    private static final int[][] DIRS6 = {
-            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+      void clear() {
+         Arrays.fill(this.used, false);
+         this.size = 0;
+      }
 
-    /** Test/QA hook: runs the solver on demand and returns the region's max ratio. */
-    public float validateNow(int x, int y, int z) {
-        revalidate(x, y, z);
-        return stressAt(x, y, z);
-    }
+      float get(long var1) {
+         int var3 = this.keys.length - 1;
+
+         for (int var4 = (int)(LongIntMap.mix(var1) & (long)var3); this.used[var4]; var4 = var4 + 1 & var3) {
+            if (this.keys[var4] == var1) {
+               return this.vals[var4];
+            }
+         }
+
+         return 0.0F;
+      }
+
+      void put(long var1, float var3) {
+         int var4 = this.keys.length - 1;
+
+         int var5;
+         for (var5 = (int)(LongIntMap.mix(var1) & (long)var4); this.used[var5]; var5 = var5 + 1 & var4) {
+            if (this.keys[var5] == var1) {
+               this.vals[var5] = var3;
+               return;
+            }
+         }
+
+         this.used[var5] = true;
+         this.keys[var5] = var1;
+         this.vals[var5] = var3;
+         if (++this.size > this.keys.length * 7 / 10) {
+            this.grow();
+         }
+      }
+
+      private void grow() {
+         long[] var1 = this.keys;
+         float[] var2 = this.vals;
+         boolean[] var3 = this.used;
+         int var4 = this.keys.length * 2;
+         this.keys = new long[var4];
+         this.vals = new float[var4];
+         this.used = new boolean[var4];
+
+         for (int var5 = 0; var5 < var1.length; var5++) {
+            if (var3[var5]) {
+               int var6 = var4 - 1;
+               int var7 = (int)(LongIntMap.mix(var1[var5]) & (long)var6);
+
+               while (this.used[var7]) {
+                  var7 = var7 + 1 & var6;
+               }
+
+               this.used[var7] = true;
+               this.keys[var7] = var1[var5];
+               this.vals[var7] = var2[var5];
+            }
+         }
+      }
+   }
+
+   static final class LongIntMap {
+      static final int MISSING = Integer.MIN_VALUE;
+      long[] keys = new long[1024];
+      int[] vals = new int[1024];
+      boolean[] used = new boolean[1024];
+      int size;
+
+      void clear() {
+         Arrays.fill(this.used, false);
+         this.size = 0;
+      }
+
+      int size() {
+         return this.size;
+      }
+
+      boolean isEmpty() {
+         return this.size == 0;
+      }
+
+      int capacity() {
+         return this.keys.length;
+      }
+
+      boolean isUsed(int var1) {
+         return this.used[var1];
+      }
+
+      long keyAt(int var1) {
+         return this.keys[var1];
+      }
+
+      int valAt(int var1) {
+         return this.vals[var1];
+      }
+
+      int get(long var1) {
+         int var3 = this.keys.length - 1;
+
+         for (int var4 = (int)(mix(var1) & (long)var3); this.used[var4]; var4 = var4 + 1 & var3) {
+            if (this.keys[var4] == var1) {
+               return this.vals[var4];
+            }
+         }
+
+         return Integer.MIN_VALUE;
+      }
+
+      void put(long var1, int var3) {
+         int var4 = this.keys.length - 1;
+
+         int var5;
+         for (var5 = (int)(mix(var1) & (long)var4); this.used[var5]; var5 = var5 + 1 & var4) {
+            if (this.keys[var5] == var1) {
+               this.vals[var5] = var3;
+               return;
+            }
+         }
+
+         this.used[var5] = true;
+         this.keys[var5] = var1;
+         this.vals[var5] = var3;
+         if (++this.size > this.keys.length * 7 / 10) {
+            this.grow();
+         }
+      }
+
+      private void grow() {
+         long[] var1 = this.keys;
+         int[] var2 = this.vals;
+         boolean[] var3 = this.used;
+         int var4 = this.keys.length * 2;
+         this.keys = new long[var4];
+         this.vals = new int[var4];
+         this.used = new boolean[var4];
+
+         for (int var5 = 0; var5 < var1.length; var5++) {
+            if (var3[var5]) {
+               int var6 = var4 - 1;
+               int var7 = (int)(mix(var1[var5]) & (long)var6);
+
+               while (this.used[var7]) {
+                  var7 = var7 + 1 & var6;
+               }
+
+               this.used[var7] = true;
+               this.keys[var7] = var1[var5];
+               this.vals[var7] = var2[var5];
+            }
+         }
+      }
+
+      private static long mix(long var0) {
+         long var2 = var0 * -7046029254386353131L;
+         var2 ^= var2 >>> 30;
+         var2 *= -4658895280553007687L;
+         var2 ^= var2 >>> 27;
+         var2 *= -7723592293110705685L;
+         return var2 ^ var2 >>> 31;
+      }
+   }
 }

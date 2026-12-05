@@ -1,0 +1,116 @@
+{
+ "format": "strata.weapons.v1",
+ "comment": "G7 STRATA weapon catalog: 10 physics-native tools (one per region), each with a data-driven projectile verb and the Mk I -> Mk IV model-growth ladder installed on the arc_calibration_lathe. Mks: 1 SALVAGED CORE, 2 MECHANICAL RIG (+0.15 stats), 3 STRATUM OVERDRIVE (+0.30), 4 LATHE REFORGE SPLIT (+0.50).",
+ "weapons": [
+  {
+   "key": "kinetic_rim_caster", "name": "Kinetic Rim-Caster", "stratum": "S1",
+   "verb": "MOMENTUM HARVEST - the flywheel disc ricochets between walls; damage scales with remaining RPM",
+   "category": "WEAPON", "stack": 1, "maxDurability": 320,
+   "paintBase": "#7a5a3a", "paintAccent": "#c8783a",
+   "weapon": { "damage": 4.5, "poiseDamage": 22, "staminaCost": 9, "reach": 3.2, "critRate": 0.05, "critDmg": 0.5 },
+   "projectile": "rim_disc",
+   "mk2": { "socket": "sock_flank", "unlock": "Twin gyro-stabilizers: wall-ride ricochets keep RPM" },
+   "mk3": { "socket": "sock_spine", "unlock": "Magnetic return-arch: wet discs throw conductive arcs" },
+   "mk4": { "branchA": "TRACTION CLAW", "branchB": "TWIN-SHEAR GUILLOTINE" }
+  },
+  {
+   "key": "seam_pinner", "name": "Seam-Pinner", "stratum": "S1",
+   "verb": "PHYSICAL PINNING - girders lodge in voxels as climbable rungs and pin enemies to geometry",
+   "category": "WEAPON", "stack": 1, "maxDurability": 260,
+   "paintBase": "#5a6068", "paintAccent": "#b8863a",
+   "weapon": { "damage": 4.0, "poiseDamage": 34, "staminaCost": 11, "reach": 3.4, "critRate": 0.05, "critDmg": 0.5 },
+   "projectile": "seam_pin",
+   "mk2": { "socket": "sock_flank", "unlock": "Capacitor brick: planted girders arc-tether between spans" },
+   "mk3": { "socket": "sock_core", "unlock": "Slam-collar: remote chain-detonation of all planted pins" },
+   "mk4": { "branchA": "RUNG-LAYER ARRAY", "branchB": "FOUNDATION PILE-DRIVER" }
+  },
+  {
+   "key": "induction_arc_bola", "name": "Induction Arc-Bola", "stratum": "US",
+   "verb": "CENTRIFUGAL ORBIT - spun weights swat projectiles and siphon enemy charge into your capacitor",
+   "category": "WEAPON", "stack": 1, "maxDurability": 300,
+   "paintBase": "#3a4750", "paintAccent": "#41e0ff",
+   "weapon": { "damage": 3.6, "poiseDamage": 26, "staminaCost": 10, "reach": 3.8, "critRate": 0.06, "critDmg": 0.55 },
+   "projectile": "",
+   "mk2": { "socket": "sock_flank", "unlock": "Counterbalance guide-forks + ceramic insulator guards" },
+   "mk3": { "socket": "sock_core", "unlock": "Dorsal transformer cage: the orbit becomes a continuous arc-lasso" },
+   "mk4": { "branchA": "SNARE BOLAS", "branchB": "FARADAY CAGE RIG" }
+  },
+  {
+   "key": "crucible_vacuum_forge", "name": "Crucible Vacuum-Forge", "stratum": "S2",
+   "verb": "PHASE-CHANGE - inhales fire and rubble, extrudes hardening slag bridges and brittle armor coats",
+   "category": "WEAPON", "stack": 1, "maxDurability": 340,
+   "paintBase": "#4a3a30", "paintAccent": "#ff6a1a",
+   "weapon": { "damage": 5.0, "poiseDamage": 20, "staminaCost": 12, "reach": 3.0, "critRate": 0.05, "critDmg": 0.5 },
+   "projectile": "",
+   "mk2": { "socket": "sock_core", "unlock": "Belly crucible tank with a molten level window" },
+   "mk3": { "socket": "sock_flank", "unlock": "Steam thruster ducts: controlled recoil dashes cross chasms" },
+   "mk4": { "branchA": "KILN EXTRUDER", "branchB": "VORTEX FURNACE CANNON" }
+  },
+  {
+   "key": "hydraulic_anvil_clamp", "name": "Hydraulic Anvil-Clamp", "stratum": "S2",
+   "verb": "HYDRAULIC CLAMP - grabs shields and pylons, pumps pressure, vents a superheated blast",
+   "category": "WEAPON", "stack": 1, "maxDurability": 400,
+   "paintBase": "#33383d", "paintAccent": "#ff8c1a",
+   "weapon": { "damage": 6.5, "poiseDamage": 40, "staminaCost": 14, "reach": 2.9, "critRate": 0.05, "critDmg": 0.6 },
+   "projectile": "",
+   "mk2": { "socket": "sock_flank", "unlock": "Twin ram-pistons double the crush force" },
+   "mk3": { "socket": "sock_core", "unlock": "Slag-core hinge + exhaust collar: recoil-escape blasts" },
+   "mk4": { "branchA": "GIRDER SHEARS", "branchB": "SEISMIC FORGE-FOOT" }
+  },
+  {
+   "key": "cavitation_implosion_bell", "name": "Cavitation Implosion Bell", "stratum": "S3",
+   "verb": "VACUUM IMPLOSION - bubbles expand then crush inward; underwater it doubles as active sonar",
+   "category": "WEAPON", "stack": 1, "maxDurability": 300,
+   "paintBase": "#7a6a2a", "paintAccent": "#41e0ff",
+   "weapon": { "damage": 4.8, "poiseDamage": 38, "staminaCost": 12, "reach": 3.3, "critRate": 0.06, "critDmg": 0.55 },
+   "projectile": "cavitation_pulse",
+   "mk2": { "socket": "sock_fore", "unlock": "Baffled focus rings double the range" },
+   "mk3": { "socket": "sock_spine", "unlock": "Coolant tanks + resonance fins: chained double implosions" },
+   "mk4": { "branchA": "DEPTH-CHARGE LOOM", "branchB": "ACOUSTIC BREACHER" }
+  },
+  {
+   "key": "ballast_winch_pendulum", "name": "Ballast Winch-Pendulum", "stratum": "S3",
+   "verb": "MASS SHIFTING - the anchor floods mid-flight: a fast toss becomes a multi-ton wrecking ball",
+   "category": "WEAPON", "stack": 1, "maxDurability": 360,
+   "paintBase": "#2a3038", "paintAccent": "#b8b8c0",
+   "weapon": { "damage": 5.5, "poiseDamage": 44, "staminaCost": 15, "reach": 3.6, "critRate": 0.05, "critDmg": 0.6 },
+   "projectile": "",
+   "mk2": { "socket": "sock_fore", "unlock": "Folding flukes + motorized cable-tension rail" },
+   "mk3": { "socket": "sock_core", "unlock": "Hydro-jet nozzles: mid-flight curve steering" },
+   "mk4": { "branchA": "LEVIATHAN DROGUE", "branchB": "PLUMMET FLAIL" }
+  },
+  {
+   "key": "heliostat_prism_loom", "name": "Heliostat Prism-Loom", "stratum": "S4",
+   "verb": "OPTICAL GEOMETRY - deploys prism beacons and bounces an amplifying solar beam around cover",
+   "category": "WEAPON", "stack": 1, "maxDurability": 280,
+   "paintBase": "#e8e4da", "paintAccent": "#41e0ff",
+   "weapon": { "damage": 5.2, "poiseDamage": 16, "staminaCost": 10, "reach": 4.2, "critRate": 0.08, "critDmg": 0.7 },
+   "projectile": "",
+   "mk2": { "socket": "sock_spine", "unlock": "Triple-bay puck carousel + trajectory preview" },
+   "mk3": { "socket": "sock_fore", "unlock": "Petal-lens shrouds: beams split at every prism node" },
+   "mk4": { "branchA": "LASER LOOM", "branchB": "SOLAR CRUCIBLE LENS" }
+  },
+  {
+   "key": "harmonic_gyro_vane", "name": "Harmonic Gyro-Vane", "stratum": "S4",
+   "verb": "FREQUENCY MATCHING - tune the vanes to shatter resonance shields; hover-spin rides updrafts",
+   "category": "WEAPON", "stack": 1, "maxDurability": 320,
+   "paintBase": "#1d2126", "paintAccent": "#e8e4da",
+   "weapon": { "damage": 4.6, "poiseDamage": 24, "staminaCost": 9, "reach": 3.5, "critRate": 0.09, "critDmg": 0.65 },
+   "projectile": "",
+   "mk2": { "socket": "sock_fore", "unlock": "Ceramic halo-ring unlocks aerial gliding" },
+   "mk3": { "socket": "sock_core", "unlock": "Resonance chimes pulse visible sonic rings" },
+   "mk4": { "branchA": "SHEAR-WAVE FORK", "branchB": "HOVERING HALO-SAW" }
+  },
+  {
+   "key": "fold_axis_singularity", "name": "Fold-Axis Singularity Frame", "stratum": "S5",
+   "verb": "SPATIAL FOLDING - tags two points and snaps them together; replays your position as a phase echo",
+   "category": "WEAPON", "stack": 1, "maxDurability": 300,
+   "paintBase": "#5a4a6a", "paintAccent": "#b060ff",
+   "weapon": { "damage": 6.0, "poiseDamage": 46, "staminaCost": 13, "reach": 3.4, "critRate": 0.07, "critDmg": 0.75 },
+   "projectile": "",
+   "mk2": { "socket": "sock_flank", "unlock": "Nested gimbal ring: two active Fold Anchors" },
+   "mk3": { "socket": "sock_core", "unlock": "Obsidian prism crown unlocks the Phase-Echo pincer" },
+   "mk4": { "branchA": "COLLAPSE LOOM", "branchB": "GATE-SLIT FRAME" }
+  }
+ ]
+}

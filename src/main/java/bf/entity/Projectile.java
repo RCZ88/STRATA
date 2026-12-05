@@ -4,51 +4,53 @@ import bf.phys.Aabb;
 import bf.phys.Physics;
 import bf.world.World;
 
-/**
- * STRATA Phase 2B: minimal projectile base, ready for Phase 5 ranged attacks
- * and turret emplacements. Straight ballistics + gravity + world collision +
- * lifetime; subclasses override hitEntity()/hitBlock() to add gameplay.
- */
 public abstract class Projectile extends Entity {
-    public double life = 200;      // ticks
-    public Entity owner;           // who fired it (friendly-fire decisions)
+   public double life = 200.0;
+   public Entity owner;
 
-    public Projectile(double x, double y, double z, double vx, double vy, double vz) {
-        this.x = px = x;
-        this.y = py = y;
-        this.z = pz = z;
-        this.vx = vx; this.vy = vy; this.vz = vz;
-    }
+   public Projectile(double var1, double var3, double var5, double var7, double var9, double var11) {
+      this.x = this.px = var1;
+      this.y = this.py = var3;
+      this.z = this.pz = var5;
+      this.vx = var7;
+      this.vy = var9;
+      this.vz = var11;
+   }
 
-    @Override
-    public Aabb aabb() {
-        return new Aabb(x - 0.08, y - 0.08, z - 0.08, x + 0.08, y + 0.08, z + 0.08);
-    }
+   @Override
+   public Aabb aabb() {
+      return new Aabb(this.x - 0.08, this.y - 0.08, this.z - 0.08, this.x + 0.08, this.y + 0.08, this.z + 0.08);
+   }
 
-    @Override
-    public void tick() {
-        age++;
-        px = x; py = y; pz = z;
-        if (--life <= 0) { alive = false; return; }
-        vy = Math.max(vy - Physics.GRAVITY, -0.6);
+   @Override
+   public void tick() {
+      this.age++;
+      this.px = this.x;
+      this.py = this.y;
+      this.pz = this.z;
+      if (--this.life <= 0.0) {
+         this.alive = false;
+      } else {
+         this.vy = Math.max(this.vy - 0.08, -0.6);
+         World var1 = this.world();
+         Physics.MoveResult var2 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+         this.x = var2.x;
+         this.y = var2.y;
+         this.z = var2.z;
+         if (!var2.hitX && !var2.hitZ && !var2.hitY) {
+            this.hitTick();
+         } else {
+            this.hitBlock((int)Math.floor(this.x), (int)Math.floor(this.y), (int)Math.floor(this.z));
+            this.alive = false;
+         }
+      }
+   }
 
-        World w = world();
-        Physics.MoveResult r = Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX || r.hitZ || r.hitY) {
-            hitBlock((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-            alive = false;
-            return;
-        }
-        hitTick();
-    }
+   protected abstract World world();
 
-    /** The world the projectile flies in (EntityManager injects it). */
-    protected abstract World world();
+   protected void hitTick() {
+   }
 
-    /** Called every tick while flying (subclass: entity proximity checks). */
-    protected void hitTick() { }
-
-    /** Called once when the projectile strikes a block. */
-    protected void hitBlock(int bx, int by, int bz) { }
+   protected void hitBlock(int var1, int var2, int var3) {
+   }
 }

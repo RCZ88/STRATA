@@ -5,226 +5,260 @@ import bf.util.Rng;
 import bf.world.Chunk;
 import bf.world.World;
 import bf.world.WorldGen;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-/**
- * STRATA Stage C: CAMP SOCKETS become SPAWNABLE ENEMY CAMPS. Stage B's
- * MacroSiteRegistry already computes the deterministic per-stratum camp
- * socket rings (30 sockets); this pass stamps each socket's footprint as a
- * real raider camp during decorate():
- *   - a 13x13 graded pad with a gravel/stone yard,
- *   - a sentry turret on a weathered-iron pedestal + a camp transformer box
- *     (the ElectricalSystem's machine cells - the camp's own gear),
- *   - two plank/log crew tents with slab roofs,
- *   - a girder fence ring + torch posts,
- *   - an orbital loot pod stash at the center,
- * and registers the camp center into world.campCenters {x, y, z, stratum,
- * socketIdx} for the runtime CampSystem (guard spawns + poi.cleared.camp_<n>
- * ledger keys on clear). Sockets whose structure field names a shipped
- * landmark (per macro_sites.json) keep the region placement system's stamp
- * instead - the socket only stamps when the region roll didn't place the
- * structure there.
- */
 public final class CampSpawner {
+   private final WorldGen gen;
+   private final World world;
+   public final Map<Integer, Integer> stamped = new LinkedHashMap<>();
 
-    private final WorldGen gen;
-    private final World world;
-    /** Telemetry: stamped camps per stratum. */
-    public final java.util.Map<Integer, Integer> stamped = new java.util.LinkedHashMap<>();
+   public CampSpawner(World var1, WorldGen var2) {
+      this.world = var1;
+      this.gen = var2;
+   }
 
-    public CampSpawner(World world, WorldGen gen) {
-        this.world = world;
-        this.gen = gen;
-    }
+   public void stampForChunk(Chunk var1) {
+      int var2 = var1.cx * 16;
+      int var3 = var1.cz * 16;
+      int[] var4 = new int[]{1, 2};
+      int var5 = var4.length;
 
-    /** Called from WorldGen.decorate AFTER macro prefabs: stamps every camp
-     *  socket whose disk intersects this chunk. */
-    public void stampForChunk(Chunk c) {
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (Integer stratum : new int[]{1, 2}) {
-            java.util.List<MacroSiteRegistry.CampSocket> sockets = gen.macroSites.campSockets(stratum);
-            for (int idx = 0; idx < sockets.size(); idx++) {
-                MacroSiteRegistry.CampSocket s = sockets.get(idx);
-                int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-                int r = (int) Math.ceil(s.radius) + 3;
-                if (cx + r < bx || cx - r > bx + 15 || cz + r < bz || cz - r > bz + 15) continue;
-                stampCamp(s, idx, c);
+      for (int var6 = 0; var6 < var5; var6++) {
+         Integer var7 = var4[var6];
+         List var8 = this.gen.macroSites.campSockets(var7);
+
+         for (int var9 = 0; var9 < var8.size(); var9++) {
+            MacroSiteRegistry.CampSocket var10 = (MacroSiteRegistry.CampSocket)var8.get(var9);
+            int var11 = (int)Math.round(var10.cx);
+            int var12 = (int)Math.round(var10.cz);
+            int var13 = (int)Math.ceil(var10.radius) + 3;
+            if (var11 + var13 >= var2 && var11 - var13 <= var2 + 15 && var12 + var13 >= var3 && var12 - var13 <= var3 + 15) {
+               this.stampCamp(var10, var9, var1);
             }
-        }
-    }
+         }
+      }
+   }
 
-    private void stampCamp(MacroSiteRegistry.CampSocket s, int idx, Chunk c) {
-        int cx = (int) Math.round(s.cx), cz = (int) Math.round(s.cz);
-        int bx = c.cx * 16, bz = c.cz * 16;
-        // camp pad at the socket's median terrain height (graded pad)
-        int padY = Math.max(WorldGen.SEA + 2, gen.heightAt(cx, cz));
-        Rng rng = Rng.seed2(gen.seed(), 0xC4A9, siteSalt(s.cx), siteSalt(s.cz));
-        boolean stampedAny = false;
+   private void stampCamp(MacroSiteRegistry.CampSocket var1, int var2, Chunk var3) {
+      int var4 = (int)Math.round(var1.cx);
+      int var5 = (int)Math.round(var1.cz);
+      int var6 = var3.cx * 16;
+      int var7 = var3.cz * 16;
+      int var8 = Math.max(64, this.gen.heightAt(var4, var5));
+      Rng var9 = Rng.seed2(this.gen.seed(), 50345, siteSalt(var1.cx), siteSalt(var1.cz));
+      boolean var10 = false;
 
-        for (int x = bx; x < bx + 16; x++)
-            for (int z = bz; z < bz + 16; z++) {
-                int lx = x - cx, lz = z - cz;
-                double d = Math.hypot(lx, lz);
-                if (d > s.radius + 4) continue;
-                noFeature(c, x, z);
-                stampedAny = true;
-                // ---- Wave 4 skirt: a 4-block ring blends the flat padY into the
-                // natural fractional terrain with smoothstep(0,1,t); pure (wx,wz)
-                // math (no per-chunk state) so the blend is seam-free across the
-                // camp's boundary chunks.
-                if (d > s.radius) {
-                    double t = Math.clamp((d - s.radius) / 4.0, 0, 1);
-                    t = t * t * (3 - 2 * t);
-                    skirtColumn(c, x, z, padY * (1 - t) + gen.exactHeightAt(x, z) * t);
-                    continue;
-                }
+      for (int var11 = var6; var11 < var6 + 16; var11++) {
+         for (int var12 = var7; var12 < var7 + 16; var12++) {
+            int var13 = var11 - var4;
+            int var14 = var12 - var5;
+            double var15 = Math.hypot((double)var13, (double)var14);
+            if (!(var15 > var1.radius + 4.0)) {
+               this.noFeature(var3, var11, var12);
+               var10 = true;
+               if (var15 > var1.radius) {
+                  double var26 = Math.clamp((var15 - var1.radius) / 4.0, 0.0, 1.0);
+                  var26 = var26 * var26 * (3.0 - 2.0 * var26);
+                  this.skirtColumn(var3, var11, var12, (double)var8 * (1.0 - var26) + this.gen.exactHeightAt(var11, var12) * var26);
+               } else {
+                  this.put(var3, var11, var8, var12, var15 < 6.5 ? 162 : 4);
+                  this.foundation(var3, var11, var8, var12, 4);
+                  if (var15 > var1.radius - 2.0 && var15 < var1.radius) {
+                     if ((var13 + var14) % 3 == 0) {
+                        this.putForm(var3, var11, var8 + 1, var12, 111, 8, 0);
+                     } else if ((var13 + var14) % 6 == 3) {
+                        this.put(var3, var11, var8 + 1, var12, 103);
+                     }
+                  }
 
-                // graded pad + gravel yard
-                put(c, x, padY, z, d < 6.5 ? Blocks.INDUSTRIAL_FLOOR_GRATE : Blocks.COBBLESTONE);
-                foundation(c, x, padY, z, Blocks.COBBLESTONE);
+                  if (Math.abs(var13 - 5) < 2 && Math.abs(var14 - 5) < 2) {
+                     for (int var17 = var8 + 1; var17 <= var8 + 3; var17++) {
+                        this.put(var3, var11, var17, var12, 111);
+                     }
 
-                // girder fence ring (posts every 3 m) + torch posts every 6
-                if (d > s.radius - 2 && d < s.radius) {
-                    if ((lx + lz) % 3 == 0) putForm(c, x, padY + 1, z, Blocks.WEATHERED_IRON, 8, 0);
-                    else if ((lx + lz) % 6 == 3) put(c, x, padY + 1, z, Blocks.TORCH);
-                }
+                     if (var13 == 5 && var14 == 5) {
+                        this.put(var3, var11, var8 + 4, var12, 167);
+                        if (this.ownsCell(var3, var11, var12)) {
+                           boolean var23 = false;
 
-                // sentry turret on a 3-high pedestal at the pad edge
-                if (Math.abs(lx - 5) < 2 && Math.abs(lz - 5) < 2) {
-                    for (int y = padY + 1; y <= padY + 3; y++)
-                        put(c, x, y, z, Blocks.WEATHERED_IRON);
-                    if (lx == 5 && lz == 5) {
-                        put(c, x, padY + 4, z, Blocks.CAMP_SENTRY_TURRET);
-                        // G3.4: register the turret cell for the runtime system
-                        if (ownsCell(c, x, z)) {
-                            boolean known = false;
-                            for (int[] t : world.campTurrets)
-                                if (t[0] == x && t[1] == padY + 4 && t[2] == z) { known = true; break; }
-                            if (!known) world.campTurrets.add(new int[]{x, padY + 4, z, s.stratum, idx});
+                           for (int[] var19 : this.world.campTurrets) {
+                              if (var19[0] == var11 && var19[1] == var8 + 4 && var19[2] == var12) {
+                                 var23 = true;
+                                 break;
+                              }
+                           }
+
+                           if (!var23) {
+                              this.world.campTurrets.add(new int[]{var11, var8 + 4, var12, var1.stratum, var2});
+                           }
                         }
-                    }
-                }
-                // camp transformer box behind the turret
-                if (lx == 6 && lz == 6) put(c, x, padY + 1, z, Blocks.CAMP_TRANSFORMER_BOX);
-                // G3.4: buried-conduit riser linking the transformer box into
-                // the sentry turret cell - the camp's defense circuit. Break
-                // the conduit or the transformer and the turret disarms.
-                if (lx == 5 && lz == 6)
-                    for (int y = padY + 1; y <= padY + 4; y++) put(c, x, y, z, Blocks.BURIED_CONDUIT);
+                     }
+                  }
 
-                // two crew tents (planks + log ridge, slab roofs)
-                if (inTent(lx, lz, -6, -3) || inTent(lx, lz, -6, 3)) {
-                    for (int y = padY + 1; y <= padY + 3; y++) {
-                        boolean wall = y == padY + 1 || Math.abs(lz % 5) == 2 || y == padY + 3;
-                        put(c, x, y, z, wall ? Blocks.PLANKS : 0);
-                    }
-                    putForm(c, x, padY + 3, z, Blocks.PLANKS, 1, 0);            // slab tent roof
-                }
-                // log ridge beams
-                if ((lz == -3 || lz == 3) && Math.abs(lx + 6) <= 1 && lx % 2 == 0)
-                    put(c, x, padY + 4, z, Blocks.LOG);
+                  if (var13 == 6 && var14 == 6) {
+                     this.put(var3, var11, var8 + 1, var12, 168);
+                  }
 
-                // orbital loot pod stash at the center
-                if (lx == 0 && lz == 0) put(c, x, padY + 1, z, Blocks.ORBITAL_LOOT_POD);
-                // soot weathering (S2 camps read ash-stained)
-                if (s.stratum == 2 && d < 6 && rng.chance(0.2))
-                    putIfAir(c, x, padY + 1, z, Blocks.WET_SOOT);
+                  if (var13 == 5 && var14 == 6) {
+                     for (int var24 = var8 + 1; var24 <= var8 + 4; var24++) {
+                        this.put(var3, var11, var24, var12, 194);
+                     }
+                  }
+
+                  if (inTent(var13, var14, -6, -3) || inTent(var13, var14, -6, 3)) {
+                     for (int var25 = var8 + 1; var25 <= var8 + 3; var25++) {
+                        boolean var28 = var25 == var8 + 1 || Math.abs(var14 % 5) == 2 || var25 == var8 + 3;
+                        this.put(var3, var11, var25, var12, var28 ? 8 : 0);
+                     }
+
+                     this.putForm(var3, var11, var8 + 3, var12, 8, 1, 0);
+                  }
+
+                  if ((var14 == -3 || var14 == 3) && Math.abs(var13 + 6) <= 1 && var13 % 2 == 0) {
+                     this.put(var3, var11, var8 + 4, var12, 6);
+                  }
+
+                  if (var13 == 0 && var14 == 0) {
+                     this.put(var3, var11, var8 + 1, var12, 169);
+                  }
+
+                  if (var1.stratum == 2 && var15 < 6.0 && var9.chance(0.2)) {
+                     this.putIfAir(var3, var11, var8 + 1, var12, 116);
+                  }
+               }
+            }
+         }
+      }
+
+      if (var10 && this.ownsCell(var3, var4, var5)) {
+         boolean var20 = false;
+
+         for (int[] var22 : this.world.campCenters) {
+            if (var22[4] == var2 && var22[3] == var1.stratum) {
+               var20 = true;
+               break;
+            }
+         }
+
+         if (!var20) {
+            this.world.campCenters.add(new int[]{var4, var8 + 1, var5, var1.stratum, var2});
+            this.stamped.merge(var1.stratum, 1, Integer::sum);
+         }
+      }
+   }
+
+   private static int siteSalt(double var0) {
+      return (int)(Double.doubleToLongBits(var0) & 65535L);
+   }
+
+   private static boolean inTent(int var0, int var1, int var2, int var3) {
+      return var0 >= var2 && var0 <= var2 + 4 && var1 >= var3 - 2 && var1 <= var3 + 2;
+   }
+
+   private void put(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 > 0 && var3 < 255) {
+         var1.setBlockRaw(var6, var3, var7, var5);
+         if (var5 != 0) {
+            var1.setFracRaw(var6, var3, var7, (byte)16);
+         } else {
+            var1.setFracRaw(var6, var3, var7, (byte)0);
+         }
+      }
+   }
+
+   private void putForm(Chunk var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+      this.put(var1, var2, var3, var4, var5);
+      int var8 = var2 - var1.cx * 16;
+      int var9 = var4 - var1.cz * 16;
+      if (var8 >= 0 && var8 <= 15 && var9 >= 0 && var9 <= 15 && var3 > 0 && var3 < 255) {
+         if (var5 != 0 && var6 > 0 && var6 <= 12) {
+            var1.setShape(var8, var3, var9, var6 | var7 << 6);
+         }
+      }
+   }
+
+   private void putIfAir(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 > 0 && var3 < 255) {
+         if (var1.getBlock(var6, var3, var7) == 0) {
+            var1.setBlockRaw(var6, var3, var7, var5);
+         }
+      }
+   }
+
+   private void foundation(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15) {
+         int var8 = this.gen.heightAt(var2, var4);
+
+         for (int var9 = Math.min(var3 - 1, Math.max(var8, 1)); var9 > 0; var9--) {
+            int var10 = var1.getBlock(var6, var9, var7);
+            if (var10 != 0 && Blocks.solid(var10) && !Blocks.liquid(var10)) {
+               break;
             }
 
-        // register the camp center once for the runtime guard system
-        if (stampedAny && ownsCell(c, cx, cz)) {
-            boolean known = false;
-            for (int[] cc : world.campCenters)
-                if (cc[4] == idx && cc[3] == s.stratum) { known = true; break; }
-            if (!known) {
-                world.campCenters.add(new int[]{cx, padY + 1, cz, s.stratum, idx});
-                stamped.merge(s.stratum, 1, Integer::sum);
+            var1.setBlockRaw(var6, var9, var7, var5);
+            var1.setFracRaw(var6, var9, var7, (byte)16);
+         }
+      }
+   }
+
+   private void skirtColumn(Chunk var1, int var2, int var3, double var4) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var3 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15) {
+         int var8 = (int)Math.round(var4 * 8.0);
+         int var9 = Math.max(1, var8 - 1 >> 3);
+         int var10 = Math.max(1, Math.min(8, var8 - (var9 << 3)));
+         int var11 = Math.min(254, var9 + 12);
+         int var12 = -1;
+         int var13 = 2;
+
+         for (int var14 = var11; var14 > 0; var14--) {
+            int var15 = var1.getBlock(var6, var14, var7);
+            if (var15 != 0 && Blocks.solid(var15)) {
+               var12 = var14;
+               if (Blocks.isNatural(var15)) {
+                  var13 = var15;
+               }
+               break;
             }
-        }
-    }
+         }
 
-    /** Deterministic site salt from a double coordinate. */
-    private static int siteSalt(double v) {
-        return (int) (Double.doubleToLongBits(v) & 0xFFFF);
-    }
-
-    private static boolean inTent(int lx, int lz, int tx, int tz) {
-        return lx >= tx && lx <= tx + 4 && lz >= tz - 2 && lz <= tz + 2;
-    }
-
-    // ------------------------------------------------------------------ helpers (same contracts as MacroPrefabStamper)
-
-    private void put(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        c.setBlockRaw(lx, wy, lz, id);
-        // Wave 4: rigid camp material is a full cube - pin the fractional word
-        // so pads stamped onto fractional terrain read flat everywhere.
-        if (id != 0) c.setFracRaw(lx, wy, lz, Chunk.FLAG_PINNED_FULL);
-        else c.setFracRaw(lx, wy, lz, (byte) 0);
-    }
-
-    private void putForm(Chunk c, int wx, int wy, int wz, int id, int form, int yawQuarter) {
-        put(c, wx, wy, wz, id);
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        if (id != 0 && form > 0 && form <= 12) c.setShape(lx, wy, lz, form | (yawQuarter << 6));
-    }
-
-    private void putIfAir(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY - 1) return;
-        if (c.getBlock(lx, wy, lz) == 0) c.setBlockRaw(lx, wy, lz, id);
-    }
-
-    private void foundation(Chunk c, int wx, int wy, int wz, int material) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
-        int ground = gen.heightAt(wx, wz);
-        for (int y = Math.min(wy - 1, Math.max(ground, 1)); y > 0; y--) {
-            int cur = c.getBlock(lx, y, lz);
-            if (cur != 0 && Blocks.solid(cur) && !Blocks.liquid(cur)) break;
-            c.setBlockRaw(lx, y, lz, material);
-            c.setFracRaw(lx, y, lz, Chunk.FLAG_PINNED_FULL);   // Wave 4: pinned full under pads
-        }
-    }
-
-    /** Wave 4: rebuilds one skirt column's surface at the blended height with
-     *  the column's own natural material and the exact fractional top - the
-     *  visual + physics edge between a rigid pad and fractional terrain. */
-    private void skirtColumn(Chunk c, int wx, int wz, double targetH) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
-        int te = (int) Math.round(targetH * 8);
-        int topY = Math.max(1, (te - 1) >> 3);
-        int steps = Math.max(1, Math.min(8, te - (topY << 3)));
-        int scanTop = Math.min(Chunk.SY - 2, topY + 12);
-        int oldTop = -1;
-        int surfId = Blocks.DIRT;
-        for (int y = scanTop; y > 0; y--) {
-            int id = c.getBlock(lx, y, lz);
-            if (id != 0 && Blocks.solid(id)) {
-                oldTop = y;
-                if (Blocks.isNatural(id)) surfId = id;
-                break;
+         if (var12 >= 0) {
+            if (var9 >= var12) {
+               for (int var16 = var12 + 1; var16 < var9; var16++) {
+                  var1.setBlockRaw(var6, var16, var7, 3);
+               }
+            } else {
+               for (int var17 = var9 + 1; var17 <= var12; var17++) {
+                  var1.setBlockRaw(var6, var17, var7, 0);
+               }
             }
-        }
-        if (oldTop < 0) return;
-        if (topY >= oldTop) {
-            for (int y = oldTop + 1; y < topY; y++) c.setBlockRaw(lx, y, lz, Blocks.STONE);
-        } else {
-            for (int y = topY + 1; y <= oldTop; y++) c.setBlockRaw(lx, y, lz, 0);
-        }
-        c.setBlockRaw(lx, topY, lz, surfId);
-        c.setFracSteps(lx, topY, lz, steps, false);
-    }
 
-    private void noFeature(Chunk c, int wx, int wz) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx >= 0 && lx <= 15 && lz >= 0 && lz <= 15) c.markNoFeature(lx, lz);
-    }
+            var1.setBlockRaw(var6, var9, var7, var13);
+            var1.setFracSteps(var6, var9, var7, var10, false);
+         }
+      }
+   }
 
-    private boolean ownsCell(Chunk c, int wx, int wz) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        return lx >= 0 && lx <= 15 && lz >= 0 && lz <= 15;
-    }
+   private void noFeature(Chunk var1, int var2, int var3) {
+      int var4 = var2 - var1.cx * 16;
+      int var5 = var3 - var1.cz * 16;
+      if (var4 >= 0 && var4 <= 15 && var5 >= 0 && var5 <= 15) {
+         var1.markNoFeature(var4, var5);
+      }
+   }
+
+   private boolean ownsCell(Chunk var1, int var2, int var3) {
+      int var4 = var2 - var1.cx * 16;
+      int var5 = var3 - var1.cz * 16;
+      return var4 >= 0 && var4 <= 15 && var5 >= 0 && var5 <= 15;
+   }
 }

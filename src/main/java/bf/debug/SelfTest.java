@@ -2,61 +2,70 @@ package bf.debug;
 
 import bf.gfx.Hud;
 import bf.gfx.Renderer;
+import bf.phys.Raycast;
 import bf.ui.Inventory;
-import bf.world.Chunk;
 import bf.world.World;
-import bf.world.WorldGen;
 
-/** In-game self test (--selftest): world integrity checks run with a GL context. */
 public final class SelfTest {
-    private SelfTest() { }
+   private SelfTest() {
+   }
 
-    public static void fieldChecks(World world) {
-        int bedrock = 0;
-        for (int x = -16; x < 16; x++)
-            for (int z = -16; z < 16; z++)
-                if (world.getBlock(x, 0, z) == bf.game.Blocks.BEDROCK) bedrock++;
-        PhysicsProbe.check("bedrock seals world floor (1024/1024)", bedrock == 1024);
-        for (int x = -8; x < 8; x++)
-            for (int z = -8; z < 8; z++) {
-                int top = world.topAt(x, z);
-                if (top < 1) continue;
-                int id = world.getBlock(x, top - 1, z);
-                PhysicsProbe.check("column " + x + "," + z + " top block valid", id >= 0);
+   public static void fieldChecks(World var0) {
+      int var1 = 0;
+
+      for (int var2 = -16; var2 < 16; var2++) {
+         for (int var3 = -16; var3 < 16; var3++) {
+            if (var0.getBlock(var2, 0, var3) == 11) {
+               var1++;
             }
-    }
+         }
+      }
 
-    /** Wave 2 rewrite of the legacy terrain-mode checks: the unified fractional-height terrain
-     *  pipeline - a downward DDA raycast must find the terrain surface, and a
-     *  fractional column's canonical surface must read back through the
-     *  BlockView contract exactly as meshed. */
-    public static void fracChecks(World world) {
-        // block-mode DDA raycast finds terrain from the sky (the one pipeline)
-        bf.phys.Raycast.Hit h = bf.phys.Raycast.cast(world, 0.5, 200, 0.5, 0, -1, 0, 300);
-        PhysicsProbe.check("DDA raycast finds terrain from sky", h != null);
-        // fractional contract: surfaceTopAt = y + steps/8, full cells = y + 1
-        int top = world.topAt(0, 0);
-        if (top > 0) {
-            float topY = world.surfaceTopAt(0, top - 1, 0);
-            PhysicsProbe.check("canonical surface top of the top cell is within [y, y+1]",
-                    topY > top - 1 && topY <= top);
-        }
-        // every loaded column's top cell reports a sane surface height
-        boolean sane = true;
-        for (int x = -8; x < 8; x += 2)
-            for (int z = -8; z < 8; z += 2) {
-                int t = world.topAt(x, z);
-                if (t < 1) continue;
-                float s = world.surfaceTopAt(x, t - 1, z);
-                if (s <= t - 1 || s > t) sane = false;
-                if (world.fracStepsAt(x, t - 1, z) < 1 || world.fracStepsAt(x, t - 1, z) > 8) sane = false;
+      PhysicsProbe.check("bedrock seals world floor (1024/1024)", var1 == 1024);
+
+      for (int var6 = -8; var6 < 8; var6++) {
+         for (int var7 = -8; var7 < 8; var7++) {
+            int var4 = var0.topAt(var6, var7);
+            if (var4 >= 1) {
+               int var5 = var0.getBlock(var6, var4 - 1, var7);
+               PhysicsProbe.check("column " + var6 + "," + var7 + " top block valid", var5 >= 0);
             }
-        PhysicsProbe.check("fractional surface contract holds across the spawn area", sane);
-    }
+         }
+      }
+   }
 
-    public static void run(Renderer renderer, Hud hud, Inventory inv, int width, int height) {
-        // one smoke frame was already drawn by the main loop
-        PhysicsProbe.check("atlas baked with layers", renderer.atlas.layers() > 60);
-        System.out.println("=== SELFTEST OK ===");
-    }
+   public static void fracChecks(World var0) {
+      Raycast.Hit var1 = Raycast.cast(var0, 0.5, 200.0, 0.5, 0.0, -1.0, 0.0, 300.0);
+      PhysicsProbe.check("DDA raycast finds terrain from sky", var1 != null);
+      int var2 = var0.topAt(0, 0);
+      if (var2 > 0) {
+         float var3 = var0.surfaceTopAt(0, var2 - 1, 0);
+         PhysicsProbe.check("canonical surface top of the top cell is within [y, y+1]", var3 > (float)(var2 - 1) && var3 <= (float)var2);
+      }
+
+      boolean var8 = true;
+
+      for (byte var4 = -8; var4 < 8; var4 += 2) {
+         for (byte var5 = -8; var5 < 8; var5 += 2) {
+            int var6 = var0.topAt(var4, var5);
+            if (var6 >= 1) {
+               float var7 = var0.surfaceTopAt(var4, var6 - 1, var5);
+               if (var7 <= (float)(var6 - 1) || var7 > (float)var6) {
+                  var8 = false;
+               }
+
+               if (var0.fracStepsAt(var4, var6 - 1, var5) < 1 || var0.fracStepsAt(var4, var6 - 1, var5) > 8) {
+                  var8 = false;
+               }
+            }
+         }
+      }
+
+      PhysicsProbe.check("fractional surface contract holds across the spawn area", var8);
+   }
+
+   public static void run(Renderer var0, Hud var1, Inventory var2, int var3, int var4) {
+      PhysicsProbe.check("atlas baked with layers", var0.atlas.layers() > 60);
+      System.out.println("=== SELFTEST OK ===");
+   }
 }

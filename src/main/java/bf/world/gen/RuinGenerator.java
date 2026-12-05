@@ -1,14 +1,12 @@
 package bf.world.gen;
 
 import bf.game.Blocks;
+import bf.game.ItemRegistry;
 import bf.util.Rng;
 import bf.world.Chunk;
 import bf.world.World;
 import bf.world.WorldGen;
-
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -16,528 +14,642 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * STRATA Phase 3C: physics-verified procedural ruin & dungeon engine (v3.0 §7).
- *
- * Templates are data-driven JSON in src/main/resources/ruins/*.json (palette,
- * footprint, biomes, per-chunk chance, loot table, lore vignette). Geometry is
- * built by five archetype builders parameterized by the template.
- *
- * The two hard rules of the ruin engine:
- *  1. FOUNDATION EXTRUSION - before a ruin stamps anything, every footprint
- *     column casts load-bearing stone columns down to solid ground, so no
- *     structure ever floats over cliffs or rivers.
- *  2. PRE-BAKE STRUCTURAL VALIDATION - during WorldGen decoration the finished
- *     ruin is stress-checked by the StructuralSystem and every overloaded span
- *     crumbles into rubble BEFORE the chunk reaches Stage.DECORATED: no
- *     chunk-load collapse storms, ever.
- *
- * Multi-chunk ruins (meso/macro) stamp per-chunk intersections deterministically
- * from a region Rng, exactly like the WorldGen Building system.
- */
 public final class RuinGenerator {
+   private final WorldGen gen;
+   private final World world;
+   private final List<Template> templates = new ArrayList<>();
+   private long stampCount;
+   private long crumbledCells;
+   private long foundationCells;
 
-    public static final class Template {
-        public String id, name, tier;
-        public float chance;
-        public String[] biomes;
-        public int[] size;             // [w, h, d] footprint
-        public Map<String, String> palette = new HashMap<>();
-        public String lore = "";
-        public List<Loot> loot = new ArrayList<>();
-        public float damage = 0.3f;
-        public boolean skirt;          // Phase 5C: rubble transition ring at the wall/terrain seam
+   public RuinGenerator(World var1, WorldGen var2) {
+      this.world = var1;
+      this.gen = var2;
+      this.loadTemplates();
+   }
 
-        public static final class Loot { public String item; public int count; }
-    }
+   private void loadTemplates() {
+      String[] var1 = new String[]{
+         "vanguard_stasis_pod", "lattice_relay_pylon", "stone_aqueduct", "collapsed_smelter_hall", "cold_forge_monolith", "cold_forge_foundry"
+      };
+      Gson var2 = new Gson();
 
-    private final WorldGen gen;
-    private final World world;
-    private final List<Template> templates = new ArrayList<>();
-    private long stampCount, crumbledCells, foundationCells;
-
-    public RuinGenerator(World world, WorldGen gen) {
-        this.world = world;
-        this.gen = gen;
-        loadTemplates();
-    }
-
-    private void loadTemplates() {
-        String[] files = {
-                "vanguard_stasis_pod", "lattice_relay_pylon", "stone_aqueduct",
-                "collapsed_smelter_hall", "cold_forge_monolith", "cold_forge_foundry"};
-        Gson gson = new Gson();
-        for (String f : files) {
-            try (InputStream in = RuinGenerator.class.getResourceAsStream("/ruins/" + f + ".json")) {
-                if (in == null) { System.err.println("[ruins] missing template " + f); continue; }
-                templates.add(gson.fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), Template.class));
-            } catch (Exception e) {
-                System.err.println("[ruins] template " + f + " failed: " + e);
+      for (String var6 : var1) {
+         try (InputStream var7 = RuinGenerator.class.getResourceAsStream("/ruins/" + var6 + ".json")) {
+            if (var7 != null) {
+               this.templates.add((Template)var2.fromJson(new String(var7.readAllBytes(), StandardCharsets.UTF_8), Template.class));
+            } else {
+               System.err.println("[ruins] missing template " + var6);
             }
-        }
-        System.out.println("[ruins] " + templates.size() + " templates loaded");
-    }
+         } catch (Exception var12) {
+            System.err.println("[ruins] template " + var6 + " failed: " + var12);
+         }
+      }
 
-    public List<Template> all() { return templates; }
-    public long stampCount() { return stampCount; }
-    public long crumbledCells() { return crumbledCells; }
-    public long foundationCells() { return foundationCells; }
+      System.out.println("[ruins] " + this.templates.size() + " templates loaded");
+   }
 
-    public Template template(String id) {
-        for (Template t : templates) if (t.id.equals(id)) return t;
-        return null;
-    }
+   public List<Template> all() {
+      return this.templates;
+   }
 
-    // ------------------------------------------------------------------ per-chunk stamping
+   public long stampCount() {
+      return this.stampCount;
+   }
 
-    /** Called from WorldGen.decorate AFTER regular features: rolls each template
-     *  deterministically per chunk and stamps the intersection with this chunk. */
-    public void stampForChunk(Chunk c, Rng r) {
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (Template t : templates) {
-            if (r.nextFloat() >= t.chance) continue;
-            int biome = c.biomeAt(8, 8);
-            if (!biomeAllowed(t, WorldGen.name(biome))) continue;
-            // deterministic anchor for multi-chunk ruins: the NW corner of the footprint
-            int anchorX = bx + r.nextInt(Math.max(1, 17 - Math.min(16, t.size[0])));
-            int anchorZ = bz + r.nextInt(Math.max(1, 17 - Math.min(16, t.size[2])));
-            int anchorY = Math.max(WorldGen.SEA + 2, Math.min(Chunk.SY - t.size[1] - 2, gen.heightAt(anchorX + t.size[0] / 2, anchorZ + t.size[2] / 2) + 1));
-            stampIntersection(t, c, anchorX, anchorY, anchorZ, r);
-        }
-    }
+   public long crumbledCells() {
+      return this.crumbledCells;
+   }
 
-    /** QA command: force a specific ruin at the player position. */
-    public String spawnAt(String id, int ax, int ay, int az) {
-        Template t = template(id);
-        if (t == null) return "unknown ruin id (try /ruin list)";
-        Chunk c = world.chunkAt(ax, az);
-        if (c == null) return "chunk not loaded";
-        Rng r = Rng.seed2(world.seed, 0x2EED, ax, az);
-        stampIntersection(t, c, ax - t.size[0] / 2, ay, az - t.size[2] / 2, r);
-        return "stamped " + t.name + " at " + ax + "," + ay + "," + az;
-    }
+   public long foundationCells() {
+      return this.foundationCells;
+   }
 
-    private boolean biomeAllowed(Template t, String biome) {
-        for (String b : t.biomes) if (b.equalsIgnoreCase(biome)) return true;
-        return false;
-    }
+   public Template template(String var1) {
+      for (Template var3 : this.templates) {
+         if (var3.id.equals(var1)) {
+            return var3;
+         }
+      }
 
-    /** Stamps the part of the ruin that intersects chunk c, with foundation
-     *  extrusion + pre-bake structural validation. */
-    private void stampIntersection(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        stampCount++;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        int w = t.size[0], d = t.size[2];
-        int x0 = Math.max(ax, bx), x1 = Math.min(ax + w - 1, bx + 15);
-        int z0 = Math.max(az, bz), z1 = Math.min(az + d - 1, bz + 15);
-        if (x0 > x1 || z0 > z1) return;
+      return null;
+   }
 
-        // foundation extrusion covers the FULL footprint columns owned by this chunk
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++) {
-                int lx = x - bx, lz = z - bz;
-                int ground = gen.heightAt(x, z);
-                int baseY = Math.max(WorldGen.SEA, ground);
-                for (int y = Math.min(baseY, ay - 1); y > 0; y--) {
-                    int cur = c.getBlock(lx, y, lz);
-                    if (cur != 0 && Blocks.solid(cur) && !Blocks.liquid(cur)) break;
-                    c.setBlockRaw(lx, y, lz, Blocks.SMOOTH_STONE);
-                    foundationCells++;
-                }
+   public void stampForChunk(Chunk var1, Rng var2) {
+      int var3 = var1.cx * 16;
+      int var4 = var1.cz * 16;
+
+      for (Template var6 : this.templates) {
+         if (!(var2.nextFloat() >= var6.chance)) {
+            int var7 = var1.biomeAt(8, 8);
+            if (this.biomeAllowed(var6, WorldGen.name(var7))) {
+               int var8 = var3 + var2.nextInt(Math.max(1, 17 - Math.min(16, var6.size[0])));
+               int var9 = var4 + var2.nextInt(Math.max(1, 17 - Math.min(16, var6.size[2])));
+               int var10 = Math.max(64, Math.min(256 - var6.size[1] - 2, this.gen.heightAt(var8 + var6.size[0] / 2, var9 + var6.size[2] / 2) + 1));
+               this.stampIntersection(var6, var1, var8, var10, var9, var2);
+            }
+         }
+      }
+   }
+
+   public String spawnAt(String var1, int var2, int var3, int var4) {
+      Template var5 = this.template(var1);
+      if (var5 == null) {
+         return "unknown ruin id (try /ruin list)";
+      } else {
+         Chunk var6 = this.world.chunkAt(var2, var4);
+         if (var6 == null) {
+            return "chunk not loaded";
+         } else {
+            Rng var7 = Rng.seed2(this.world.seed, 12013, var2, var4);
+            this.stampIntersection(var5, var6, var2 - var5.size[0] / 2, var3, var4 - var5.size[2] / 2, var7);
+            return "stamped " + var5.name + " at " + var2 + "," + var3 + "," + var4;
+         }
+      }
+   }
+
+   private boolean biomeAllowed(Template var1, String var2) {
+      for (String var6 : var1.biomes) {
+         if (var6.equalsIgnoreCase(var2)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   private void stampIntersection(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      this.stampCount++;
+      int var7 = var2.cx * 16;
+      int var8 = var2.cz * 16;
+      int var9 = var1.size[0];
+      int var10 = var1.size[2];
+      int var11 = Math.max(var3, var7);
+      int var12 = Math.min(var3 + var9 - 1, var7 + 15);
+      int var13 = Math.max(var5, var8);
+      int var14 = Math.min(var5 + var10 - 1, var8 + 15);
+      if (var11 <= var12 && var13 <= var14) {
+         for (int var15 = var11; var15 <= var12; var15++) {
+            for (int var16 = var13; var16 <= var14; var16++) {
+               int var17 = var15 - var7;
+               int var18 = var16 - var8;
+               int var19 = this.gen.heightAt(var15, var16);
+               int var20 = Math.max(62, var19);
+
+               for (int var21 = Math.min(var20, var4 - 1); var21 > 0; var21--) {
+                  int var22 = var2.getBlock(var17, var21, var18);
+                  if (var22 != 0 && Blocks.solid(var22) && !Blocks.liquid(var22)) {
+                     break;
+                  }
+
+                  var2.setBlockRaw(var17, var21, var18, 91);
+                  this.foundationCells++;
+               }
+            }
+         }
+
+         String var23 = var1.id;
+         switch (var23) {
+            case "vanguard_stasis_pod":
+               this.stampPod(var1, var2, var3, var4, var5, var6);
+               break;
+            case "lattice_relay_pylon":
+               this.stampPylon(var1, var2, var3, var4, var5, var6);
+               break;
+            case "stone_aqueduct":
+               this.stampAqueduct(var1, var2, var3, var4, var5, var6);
+               break;
+            case "collapsed_smelter_hall":
+               this.stampSmelter(var1, var2, var3, var4, var5, var6);
+               break;
+            case "cold_forge_monolith":
+               this.stampMonolith(var1, var2, var3, var4, var5, var6);
+               break;
+            case "cold_forge_foundry":
+               this.stampFoundry(var1, var2, var3, var4, var5, var6);
+               break;
+            default:
+               this.stampGenericShell(var1, var2, var3, var4, var5, var6);
+         }
+
+         if (var1.id.equals("cold_forge_foundry") || var1.id.equals("collapsed_smelter_hall")) {
+            this.stampFixture(var2, var3 + var9 / 2 + 3, var4 + 1, var5 + var10 / 2, 132);
+            if (var9 >= 8 && var10 >= 8) {
+               this.stampFixture(var2, var3 + 1, var4 + 1, var5 + var10 - 2, 131);
+            }
+         }
+
+         this.rubbleSkirt(var1, var2, var11, var12, var13, var14, var6);
+
+         for (int var24 = Math.max(0, var11 - var7); var24 <= Math.min(15, var12 - var7); var24++) {
+            for (int var26 = Math.max(0, var13 - var8); var26 <= Math.min(15, var14 - var8); var26++) {
+               var2.markNoFeature(var24, var26);
+            }
+         }
+
+         this.preBakeValidation(var1, var2, var3, var4, var5);
+      }
+   }
+
+   private int pal(Template var1, String var2, int var3) {
+      String var4 = var1.palette.getOrDefault(var2, "");
+      int var5 = var4.isEmpty() ? var3 : Blocks.idOf(var4);
+      return var5 > 0 ? var5 : var3;
+   }
+
+   private void lootCache(Template var1, Chunk var2, int var3, int var4, int var5) {
+      if (var3 >= 0 && var3 < 16 && var5 >= 0 && var5 < 16 && var4 > 0 && var4 < 256) {
+         var2.setBlockRaw(var3, var4, var5, 68);
+      }
+
+      ItemRegistry var6 = ItemRegistry.get();
+      int var7 = var2.cx * 16 + var3;
+      int var8 = var2.cz * 16 + var5;
+
+      for (Template.Loot var10 : var1.loot) {
+         int var11 = var6.resolve(var10.item);
+         if (var11 > 0) {
+            this.world.pendingLoot.add(new long[]{(long)var7, (long)var4, (long)var8, (long)var11, (long)Math.max(1, var10.count), 0L});
+         }
+      }
+
+      if (!var1.lore.isEmpty()) {
+         this.world.pendingLoot.add(new long[]{(long)var7, (long)var4, (long)var8, -1L, 0L, 0L});
+      }
+   }
+
+   private void stampFixture(Chunk var1, int var2, int var3, int var4, int var5) {
+      int var6 = var2 - var1.cx * 16;
+      int var7 = var4 - var1.cz * 16;
+      if (var6 >= 0 && var6 <= 15 && var7 >= 0 && var7 <= 15 && var3 > 0 && var3 < 256) {
+         if (var1.getBlock(var6, var3, var7) == 0) {
+            var1.setBlockRaw(var6, var3, var7, var5);
+         }
+      }
+   }
+
+   private void stampPod(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "wall", 39);
+      int var8 = this.pal(var1, "glass", 10);
+      int var9 = this.pal(var1, "floor", 91);
+      int var10 = this.pal(var1, "core", 109);
+      int var11 = var1.size[0];
+      int var12 = var1.size[2];
+
+      for (int var13 = 0; var13 < var11; var13++) {
+         for (int var14 = 0; var14 < var12; var14++) {
+            double var15 = ((double)var13 - (double)(var11 - 1) / 2.0) / ((double)var11 / 2.0);
+            double var17 = ((double)var14 - (double)(var12 - 1) / 2.0) / ((double)var12 / 2.0);
+            double var19 = var15 * var15 + var17 * var17;
+            if (!(var19 > 1.0)) {
+               int var21 = var3 - var2.cx * 16 + var13;
+               int var22 = var5 - var2.cz * 16 + var14;
+               if (var21 >= 0 && var21 <= 15 && var22 >= 0 && var22 <= 15) {
+                  boolean var23 = var19 > 0.42;
+
+                  for (int var24 = 0; var24 < var1.size[1]; var24++) {
+                     int var25;
+                     if (var24 == 0) {
+                        var25 = var9;
+                     } else if (var24 == var1.size[1] - 1 && !var23) {
+                        var25 = var8;
+                     } else if (var23) {
+                        var25 = var7;
+                     } else if (var24 == 2 && var13 == var11 / 2 && var14 == var12 / 2) {
+                        var25 = var10;
+                     } else {
+                        var25 = 0;
+                     }
+
+                     if (var25 != 0 && var6.nextFloat() < var1.damage * 0.25F) {
+                        var25 = 110;
+                     }
+
+                     var2.setBlockRaw(var21, var4 + var24, var22, var25);
+                  }
+               }
+            }
+         }
+      }
+
+      this.lootCache(var1, var2, Math.floorMod(var3 + var11 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + var12 / 2 - var2.cz * 16, 16));
+   }
+
+   private void stampPylon(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "frame", 39);
+      int var8 = this.pal(var1, "tip", 22);
+      int var9 = this.pal(var1, "floor", 91);
+      int var10 = var3 - var2.cx * 16;
+      int var11 = var5 - var2.cz * 16;
+      if (var10 >= 0 && var10 <= 15 && var11 >= 0 && var11 <= 15) {
+         int var12 = var1.size[1];
+         int var13 = 2 + var6.nextInt(Math.max(2, var12 - 4));
+
+         for (int var14 = 0; var14 <= var13; var14++) {
+            var2.setBlockRaw(var10, var4 + var14, var11, var14 == 0 ? var9 : var7);
+            if (var14 > 0 && var14 < 4) {
+               if (var10 + 1 < 16) {
+                  var2.setBlockRaw(var10 + 1, var4 + var14, var11, var6.nextFloat() < 0.4F ? var7 : 0);
+               }
+
+               if (var10 - 1 >= 0) {
+                  var2.setBlockRaw(var10 - 1, var4 + var14, var11, var6.nextFloat() < 0.4F ? var7 : 0);
+               }
+            }
+         }
+
+         int var17 = var12 - var13;
+
+         for (int var15 = 0; var15 < var17; var15++) {
+            int var16 = var10 + 1 + var15;
+            if (var16 > 15) {
+               break;
             }
 
-        switch (t.id) {
-            case "vanguard_stasis_pod" -> stampPod(t, c, ax, ay, az, r);
-            case "lattice_relay_pylon" -> stampPylon(t, c, ax, ay, az, r);
-            case "stone_aqueduct" -> stampAqueduct(t, c, ax, ay, az, r);
-            case "collapsed_smelter_hall" -> stampSmelter(t, c, ax, ay, az, r);
-            case "cold_forge_monolith" -> stampMonolith(t, c, ax, ay, az, r);
-            case "cold_forge_foundry" -> stampFoundry(t, c, ax, ay, az, r);
-            default -> stampGenericShell(t, c, ax, ay, az, r);
-        }
+            var2.setBlockRaw(var16, var4 + 1, var11, var15 == var17 - 1 ? var8 : (var6.nextFloat() < 0.3F ? 110 : var7));
+         }
 
-        // Phase 7: foundry halls + smelter interiors light themselves - an
-        // ARC BRAZIER keeps the interior warm and readable, and big rooms also
-        // carry a FLOODLIGHT TOWER on the perimeter (its sweeping beam + socket
-        // light make the ruin interior a Phase 7 screenshot subject). Fixtures
-        // NEVER touch the 5x5 boss pad (it must stay clear for Valkor).
-        if (t.id.equals("cold_forge_foundry") || t.id.equals("collapsed_smelter_hall")) {
-            // brazier: mid-edge cell off the center pad
-            stampFixture(c, ax + w / 2 + 3, ay + 1, az + d / 2, Blocks.ARC_BRAZIER);
-            if (w >= 8 && d >= 8)
-                stampFixture(c, ax + 1, ay + 1, az + d - 2, Blocks.FLOODLIGHT_TOWER);
-        }
+         this.lootCache(var1, var2, var10, var4 + 1, Math.min(15, var11 + 2));
+      }
+   }
 
-        // Phase 5C: smooth-to-voxel transition kit - a rubble skirt ring where
-        // the ruin walls meet terrain + scattered embedded fragments nearby
-        rubbleSkirt(t, c, x0, x1, z0, z1, r);
+   private void stampAqueduct(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "wall", 35);
+      int var8 = this.pal(var1, "deck", 91);
+      int var9 = this.pal(var1, "pillar", 28);
+      byte var10 = 9;
+      int var11 = var1.size[0];
+      int var12 = var1.size[2];
+      int var13 = var4 + var1.size[1] - 4;
 
-        // noFeature: keep flora from punching through ruin floors
-        for (int lx = Math.max(0, x0 - bx); lx <= Math.min(15, x1 - bx); lx++)
-            for (int lz = Math.max(0, z0 - bz); lz <= Math.min(15, z1 - bz); lz++)
-                c.markNoFeature(lx, lz);
+      for (int var14 = 0; var14 < var12; var14++) {
+         for (int var15 = 0; var15 < var11; var15++) {
+            int var16 = var3 - var2.cx * 16 + var15;
+            int var17 = var5 - var2.cz * 16 + var14;
+            if (var16 >= 0 && var16 <= 15 && var17 >= 0 && var17 <= 15) {
+               boolean var18 = var15 == 0 || var15 == var11 - 1;
+               boolean var19 = var18 || var14 % 5 == 0;
+               var2.setBlockRaw(var16, var13, var17, var8);
+               if (var18) {
+                  var2.setBlockRaw(var16, var13 + 1, var17, var7);
+                  var2.setBlockRaw(var16, var13 + 2, var17, var7);
+               } else if (var15 != 1 && var15 != var11 - 2) {
+                  var2.setBlockRaw(var16, var13 + 1, var17, var10);
+                  var2.setFlow(var16, var13 + 1, var17, 8);
+               } else {
+                  var2.setBlockRaw(var16, var13 + 1, var17, var7);
+               }
 
-        preBakeValidation(t, c, ax, ay, az);
-    }
+               if (var19) {
+                  int var20 = this.gen.heightAt(var2.cx * 16 + var16, var2.cz * 16 + var17);
+                  int var21 = Math.max(62, var20);
+                  int var22 = var13 - 2;
 
-    // ------------------------------------------------------------------ archetype builders
+                  for (int var23 = var22; var23 >= Math.min(var21, var4 - 2); var23--) {
+                     double var24 = (double)(var22 - var23) / (double)Math.max(1, var22 - Math.min(var21, var4 - 2));
+                     boolean var26 = var24 < 0.55 || var18 || var15 >= 2 && var15 <= var11 - 3 && var14 % 10 < 2;
+                     if (var26) {
+                        var2.setBlockRaw(var16, var23, var17, var24 > 0.8 ? var9 : var7);
+                     }
+                  }
+               }
 
-    private int pal(Template t, String key, int fallback) {
-        String k = t.palette.getOrDefault(key, "");
-        int id = k.isEmpty() ? fallback : Blocks.idOf(k);
-        return id > 0 ? id : fallback;
-    }
-
-    private void lootCache(Template t, Chunk c, int lx, int ly, int lz) {
-        // a sea-lantern cache marker + loot registered for first proximity spawn
-        if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16 && ly > 0 && ly < Chunk.SY)
-            c.setBlockRaw(lx, ly, lz, Blocks.SEA_LANTERN);
-        bf.game.ItemRegistry ir = bf.game.ItemRegistry.get();
-        int wx = c.cx * 16 + lx, wz = c.cz * 16 + lz;
-        for (Template.Loot l : t.loot) {
-            int itemId = ir.resolve(l.item);
-            if (itemId > 0)
-                world.pendingLoot.add(new long[]{wx, ly, wz, itemId, Math.max(1, l.count), 0});
-        }
-        if (!t.lore.isEmpty())
-            world.pendingLoot.add(new long[]{wx, ly, wz, -1, 0, 0});   // lore tablet payload marker
-    }
-
-    /** Phase 7: places one light fixture cell inside the owning chunk (bounds
-     *  checked, existing interior cell replaced - they are renderType-3
-     *  non-occluders, so no seam or light-baking concerns). */
-    private void stampFixture(Chunk c, int wx, int wy, int wz, int id) {
-        int lx = wx - c.cx * 16, lz = wz - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || wy <= 0 || wy >= Chunk.SY) return;
-        if (c.getBlock(lx, wy, lz) != 0) return;          // only into open interior cells
-        c.setBlockRaw(lx, wy, lz, id);
-    }
-
-    /** Micro-POI: crashed Vanguard stasis pod - a dented capsule with a loot core. */
-    private void stampPod(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int wall = pal(t, "wall", Blocks.IRON_BLOCK), glass = pal(t, "glass", Blocks.GLASS);
-        int floor = pal(t, "floor", Blocks.SMOOTH_STONE), core = pal(t, "core", Blocks.MONOLITH_PLATING);
-        int w = t.size[0], d = t.size[2];
-        for (int x = 0; x < w; x++)
-            for (int z = 0; z < d; z++) {
-                // ellipse-ish footprint
-                double nx = (x - (w - 1) / 2.0) / (w / 2.0), nz = (z - (d - 1) / 2.0) / (d / 2.0);
-                double e = nx * nx + nz * nz;
-                if (e > 1.0) continue;
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                boolean shell = e > 0.42;
-                for (int y = 0; y < t.size[1]; y++) {
-                    int id;
-                    if (y == 0) id = floor;
-                    else if (y == t.size[1] - 1 && !shell) id = glass;
-                    else if (shell) id = wall;
-                    else if (y == 2 && x == w / 2 && z == d / 2) id = core;
-                    else id = 0;
-                    if (id != 0 && r.nextFloat() < t.damage * 0.25f) id = Blocks.RUBBLE;
-                    c.setBlockRaw(lx, ay + y, lz, id);
-                }
+               if (var6.nextFloat() < var1.damage * 0.3F) {
+                  int var27 = var13 + 1 + var6.nextInt(2);
+                  if (var2.getBlock(var16, var27, var17) != 0) {
+                     var2.setBlockRaw(var16, var27, var17, 110);
+                  }
+               }
             }
-        lootCache(t, c, Math.floorMod(ax + w / 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + d / 2 - c.cz * 16, 16));
-    }
+         }
+      }
 
-    /** Micro-POI: fallen lattice relay pylon - a snapped lattice mast. */
-    private void stampPylon(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int frame = pal(t, "frame", Blocks.IRON_BLOCK), tip = pal(t, "tip", Blocks.GLOWSTONE);
-        int floor = pal(t, "floor", Blocks.SMOOTH_STONE);
-        int lx = ax - c.cx * 16, lz = az - c.cz * 16;
-        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
-        int h = t.size[1];
-        int breakAt = 2 + r.nextInt(Math.max(2, h - 4));   // snapped somewhere up the mast
-        for (int y = 0; y <= breakAt; y++) {
-            c.setBlockRaw(lx, ay + y, lz, y == 0 ? floor : frame);
-            // guy-wire stubs near the base
-            if (y > 0 && y < 4) {
-                if (lx + 1 < 16) c.setBlockRaw(lx + 1, ay + y, lz, r.nextFloat() < 0.4f ? frame : 0);
-                if (lx - 1 >= 0) c.setBlockRaw(lx - 1, ay + y, lz, r.nextFloat() < 0.4f ? frame : 0);
-            }
-        }
-        // toppled upper mast lying beside the stump
-        int fallLen = h - breakAt;
-        for (int i = 0; i < fallLen; i++) {
-            int fx = lx + 1 + i;
-            if (fx > 15) break;
-            c.setBlockRaw(fx, ay + 1, lz, i == fallLen - 1 ? tip : r.nextFloat() < 0.3f ? Blocks.RUBBLE : frame);
-        }
-        lootCache(t, c, lx, ay + 1, Math.min(15, lz + 2));
-    }
+      this.lootCache(var1, var2, Math.floorMod(var3 + var11 / 2 - var2.cx * 16, 16), var13 + 3, Math.floorMod(var5 + var12 / 2 - var2.cz * 16, 16));
+   }
 
-    /** Meso-dungeon: vaulted stone aqueduct - deck on arches with a live water channel. */
-    private void stampAqueduct(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int wall = pal(t, "wall", Blocks.STONE_BRICKS), deck = pal(t, "deck", Blocks.SMOOTH_STONE);
-        int pillar = pal(t, "pillar", Blocks.SANDSTONE), water = Blocks.WATER;
-        int w = t.size[0], d = t.size[2];
-        int deckY = ay + t.size[1] - 4;
-        for (int z = 0; z < d; z++) {
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                boolean pier = x == 0 || x == w - 1;
-                boolean archWall = pier || z % 5 == 0;
-                // deck slab + side walls + water channel
-                c.setBlockRaw(lx, deckY, lz, deck);
-                if (pier) {
-                    c.setBlockRaw(lx, deckY + 1, lz, wall);
-                    c.setBlockRaw(lx, deckY + 2, lz, wall);
-                } else if (x == 1 || x == w - 2) {
-                    c.setBlockRaw(lx, deckY + 1, lz, wall);
-                } else {
-                    c.setBlockRaw(lx, deckY + 1, lz, water);   // channel
-                    c.setFlow(lx, deckY + 1, lz, 8);
-                }
-                // vaulted underside: arch braces every 5 rows, piers down to ground
-                if (archWall) {
-                    int ground = gen.heightAt(c.cx * 16 + lx, c.cz * 16 + lz);
-                    int base = Math.max(WorldGen.SEA, ground);
-                    int archTop = deckY - 2;
-                    for (int y = archTop; y >= Math.min(base, ay - 2); y--) {
-                        // arch profile: full wall low, thin near the top
-                        double f = (double) (archTop - y) / Math.max(1, archTop - Math.min(base, ay - 2));
-                        boolean solidHere = f < 0.55 || pier || (x >= 2 && x <= w - 3 && z % 10 < 2);
-                        if (solidHere) c.setBlockRaw(lx, y, lz, f > 0.8 ? pillar : wall);
-                    }
-                }
-                if (r.nextFloat() < t.damage * 0.3f) {
-                    int dy = deckY + 1 + r.nextInt(2);
-                    if (c.getBlock(lx, dy, lz) != 0) c.setBlockRaw(lx, dy, lz, Blocks.RUBBLE);
-                }
-            }
-        }
-        lootCache(t, c, Math.floorMod(ax + w / 2 - c.cx * 16, 16), deckY + 3, Math.floorMod(az + d / 2 - c.cz * 16, 16));
-    }
+   private void stampSmelter(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "wall", 35);
+      int var8 = this.pal(var1, "arch", 25);
+      int var9 = this.pal(var1, "pillar", 39);
+      int var10 = this.pal(var1, "scorched", 86);
+      int var11 = this.pal(var1, "floor", 107);
+      int var12 = this.pal(var1, "heat", 92);
+      int var13 = var1.size[0];
+      int var14 = var1.size[2];
+      int var15 = var1.size[1];
 
-    /** Meso-dungeon: collapsed smelter hall - ribbed arches, scorched pillars, coal heat beds. */
-    private void stampSmelter(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int wall = pal(t, "wall", Blocks.STONE_BRICKS), arch = pal(t, "arch", Blocks.GRANITE);
-        int pillar = pal(t, "pillar", Blocks.IRON_BLOCK), scorched = pal(t, "scorched", Blocks.BLACKSTONE);
-        int floor = pal(t, "floor", Blocks.CRACKED_STONE_BRICKS), heat = pal(t, "heat", Blocks.COAL_BLOCK);
-        int w = t.size[0], d = t.size[2], h = t.size[1];
-        for (int z = 0; z < d; z++)
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                c.setBlockRaw(lx, ay, lz, r.nextFloat() < t.damage * 0.5f ? Blocks.RUBBLE : floor);
-                boolean perimeter = x == 0 || x == w - 1 || z == 0 || z == d - 1;
-                boolean rib = (z % 3 == 0) && (x % 4 == 0 || x == w / 2);
-                for (int y = 1; y < h; y++) {
-                    int id = 0;
-                    if (perimeter) id = y == h - 1 ? arch : (r.nextFloat() < t.damage * 0.4f ? Blocks.RUBBLE : wall);
-                    else if (rib) id = scorched;
-                    else if (x % 6 == 3 && z % 4 == 2) id = pillar;
-                    if (id != 0) c.setBlockRaw(lx, ay + y, lz, id);
-                }
-                // heat beds: coal seams in the floor center
-                if (!perimeter && x > 2 && x < w - 3 && z % 3 == 1 && r.nextFloat() < 0.35f)
-                    c.setBlockRaw(lx, ay, lz, heat);
-            }
-        lootCache(t, c, Math.floorMod(ax + w / 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + 2 - c.cz * 16, 16));
-    }
+      for (int var16 = 0; var16 < var14; var16++) {
+         for (int var17 = 0; var17 < var13; var17++) {
+            int var18 = var3 - var2.cx * 16 + var17;
+            int var19 = var5 - var2.cz * 16 + var16;
+            if (var18 >= 0 && var18 <= 15 && var19 >= 0 && var19 <= 15) {
+               var2.setBlockRaw(var18, var4, var19, var6.nextFloat() < var1.damage * 0.5F ? 110 : var11);
+               boolean var20 = var17 == 0 || var17 == var13 - 1 || var16 == 0 || var16 == var14 - 1;
+               boolean var21 = var16 % 3 == 0 && (var17 % 4 == 0 || var17 == var13 / 2);
 
-    /** Macro-landmark: The Cold Forge Monolith - resonance-locked Boss 1 arena shell. */
-    private void stampMonolith(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int plate = pal(t, "plate", Blocks.MONOLITH_PLATING), pillar = pal(t, "pillar", Blocks.STONE_BRICKS);
-        int accent = pal(t, "accent", Blocks.AMETHYST), light = pal(t, "light", Blocks.SEA_LANTERN);
-        int w = t.size[0], d = t.size[2], h = t.size[1];
-        for (int z = 0; z < d; z++)
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                boolean perimeter = x < 2 || x >= w - 2 || z < 2 || z >= d - 2;
-                boolean centerPad = Math.abs(x - w / 2) < 3 && Math.abs(z - d / 2) < 3;
-                // resonance-locked floor: the WHOLE arena floor is plating
-                c.setBlockRaw(lx, ay, lz, plate);
-                // foundation plating skirt one below too (anti-dig cheese)
-                c.setBlockRaw(lx, ay - 1, lz, plate);
-                if (perimeter) {
-                    // perimeter wall, 3 high, with light notches
-                    for (int y = 1; y <= 3; y++)
-                        c.setBlockRaw(lx, ay + y, lz, y == 2 && (x + z) % 6 == 0 ? light : plate);
-                } else if (centerPad) {
-                    c.setBlockRaw(lx, ay + 1, lz, accent);
-                } else if (x % 6 == 3 && z % 6 == 3) {
-                    // interior DESTRUCTIBLE stone pillars (climbable, breakable)
-                    for (int y = 1; y <= h - 2; y++)
-                        c.setBlockRaw(lx, ay + y, lz, pillar);
-                    c.setBlockRaw(lx, ay + h - 1, lz, accent);
-                }
-            }
-        lootCache(t, c, Math.floorMod(ax + 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + 2 - c.cz * 16, 16));
-    }
+               for (int var22 = 1; var22 < var15; var22++) {
+                  int var23 = 0;
+                  if (var20) {
+                     var23 = var22 == var15 - 1 ? var8 : (var6.nextFloat() < var1.damage * 0.4F ? 110 : var7);
+                  } else if (var21) {
+                     var23 = var10;
+                  } else if (var17 % 6 == 3 && var16 % 4 == 2) {
+                     var23 = var9;
+                  }
 
-    /**
-     * Phase 5 macro-arena: The Cold Forge Foundry - Valkor's home (Boss 2).
-     *
-     *  - indestructible monolith_plating floor (two deep, anti-dig) + a CLEAR
-     *    boss spawn pad in the exact center (World registers the arena center
-     *    + pad Y so Main can raise Valkor when the player closes in),
-     *  - destructible stone_bricks cover pillars inside (Valkor's slams knock
-     *    them loose through the StructuralSystem),
-     *  - four elevated COOLANT TANKS on the perimeter mid-edges: a hazard
-     *    enamel shell around sealed water sources. The water is dormant
-     *    until a player breaks the shell - then the existing FluidSystem
-     *    floods the arena floor (the THERMAL SHOCK counterplay: phase 2
-     *    Valkor standing in that water is quenched + stunned),
-     *  - no artificial fill lights: recessed optic notches only (the same
-     *    sea-lantern/amethyst accents as the monolith) + Valkor's own
-     *    thermal core once he rises.
-     */
-    private void stampFoundry(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int plate = pal(t, "plate", Blocks.MONOLITH_PLATING), pillar = pal(t, "pillar", Blocks.STONE_BRICKS);
-        int accent = pal(t, "accent", Blocks.AMETHYST), light = pal(t, "light", Blocks.SEA_LANTERN);
-        int shell = pal(t, "tank", Blocks.HAZARD_ENAMEL);
-        int w = t.size[0], d = t.size[2], h = t.size[1];
-        for (int z = 0; z < d; z++)
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                boolean perimeter = x < 2 || x >= w - 2 || z < 2 || z >= d - 2;
-                boolean centerPad = Math.abs(x - w / 2) < 3 && Math.abs(z - d / 2) < 3;
-                // resonance-locked floor, two deep (anti-dig cheese)
-                c.setBlockRaw(lx, ay, lz, plate);
-                c.setBlockRaw(lx, ay - 1, lz, plate);
-                if (perimeter) {
-                    // perimeter wall 3 high with recessed optic notches
-                    for (int y = 1; y <= 3; y++)
-                        c.setBlockRaw(lx, ay + y, lz, y == 2 && (x + z) % 6 == 0 ? light : plate);
-                } else if (centerPad) {
-                    // the boss pad stays CLEAR (Valkor spawns here) - one
-                    // amethyst floor inlay marks the resonance pad center
-                    if (x == w / 2 && z == d / 2) c.setBlockRaw(lx, ay, lz, accent);
-                } else if (x % 6 == 3 && z % 6 == 3) {
-                    // interior DESTRUCTIBLE stone-brick cover pillars
-                    for (int y = 1; y <= h - 2; y++)
-                        c.setBlockRaw(lx, ay + y, lz, pillar);
-                    c.setBlockRaw(lx, ay + h - 1, lz, accent);
-                }
+                  if (var23 != 0) {
+                     var2.setBlockRaw(var18, var4 + var22, var19, var23);
+                  }
+               }
+
+               if (!var20 && var17 > 2 && var17 < var13 - 3 && var16 % 3 == 1 && var6.nextFloat() < 0.35F) {
+                  var2.setBlockRaw(var18, var4, var19, var12);
+               }
             }
-        // 4 elevated coolant tanks at the perimeter mid-edges: a 5x4x3 hazard
-        // enamel shell sitting on the wall top, holding a 3x2x1 water core
-        // that rests ON the tank base. Every shell cell adjacent to the water
-        // row ruptures the tank through the existing FluidSystem (side breaks
-        // pour sideways into the arena, base breaks dump the core downward)
-        for (int i = 0; i < 4; i++) {
-            int tx, tz;   // 5 wide along the wall, 4 deep into the arena
-            if (i < 2) { tx = ax + w / 2 - 2; tz = az + (i == 0 ? 0 : d - 4); }
-            else      { tx = ax + (i == 2 ? 0 : w - 4); tz = az + d / 2 - 2; }
-            for (int x = 0; x < 5; x++)
-                for (int z = 0; z < 4; z++)
-                    for (int y = 0; y < 3; y++) {
-                        int lx = tx - c.cx * 16 + x, lz = tz - c.cz * 16 + z, ly = ay + 4 + y;
-                        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || ly >= Chunk.SY) continue;
-                        boolean border = x == 0 || x == 4 || z == 0 || z == 3 || y == 0 || y == 2;
-                        if (border) {
-                            c.setBlockRaw(lx, ly, lz, shell);
-                        } else {
-                            // sealed water source cells (dormant until the shell
-                            // is broken - the same path aqueduct channels use)
-                            c.setBlockRaw(lx, ly, lz, Blocks.WATER);
-                            c.setFlow(lx, ly, lz, 8);
+         }
+      }
+
+      this.lootCache(var1, var2, Math.floorMod(var3 + var13 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
+   }
+
+   private void stampMonolith(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "plate", 109);
+      int var8 = this.pal(var1, "pillar", 35);
+      int var9 = this.pal(var1, "accent", 37);
+      int var10 = this.pal(var1, "light", 68);
+      int var11 = var1.size[0];
+      int var12 = var1.size[2];
+      int var13 = var1.size[1];
+
+      for (int var14 = 0; var14 < var12; var14++) {
+         for (int var15 = 0; var15 < var11; var15++) {
+            int var16 = var3 - var2.cx * 16 + var15;
+            int var17 = var5 - var2.cz * 16 + var14;
+            if (var16 >= 0 && var16 <= 15 && var17 >= 0 && var17 <= 15) {
+               boolean var18 = var15 < 2 || var15 >= var11 - 2 || var14 < 2 || var14 >= var12 - 2;
+               boolean var19 = Math.abs(var15 - var11 / 2) < 3 && Math.abs(var14 - var12 / 2) < 3;
+               var2.setBlockRaw(var16, var4, var17, var7);
+               var2.setBlockRaw(var16, var4 - 1, var17, var7);
+               if (var18) {
+                  for (int var21 = 1; var21 <= 3; var21++) {
+                     var2.setBlockRaw(var16, var4 + var21, var17, var21 == 2 && (var15 + var14) % 6 == 0 ? var10 : var7);
+                  }
+               } else if (var19) {
+                  var2.setBlockRaw(var16, var4 + 1, var17, var9);
+               } else if (var15 % 6 == 3 && var14 % 6 == 3) {
+                  for (int var20 = 1; var20 <= var13 - 2; var20++) {
+                     var2.setBlockRaw(var16, var4 + var20, var17, var8);
+                  }
+
+                  var2.setBlockRaw(var16, var4 + var13 - 1, var17, var9);
+               }
+            }
+         }
+      }
+
+      this.lootCache(var1, var2, Math.floorMod(var3 + 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
+   }
+
+   private void stampFoundry(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "plate", 109);
+      int var8 = this.pal(var1, "pillar", 35);
+      int var9 = this.pal(var1, "accent", 37);
+      int var10 = this.pal(var1, "light", 68);
+      int var11 = this.pal(var1, "tank", 115);
+      int var12 = var1.size[0];
+      int var13 = var1.size[2];
+      int var14 = var1.size[1];
+
+      for (int var15 = 0; var15 < var13; var15++) {
+         for (int var16 = 0; var16 < var12; var16++) {
+            int var17 = var3 - var2.cx * 16 + var16;
+            int var18 = var5 - var2.cz * 16 + var15;
+            if (var17 >= 0 && var17 <= 15 && var18 >= 0 && var18 <= 15) {
+               boolean var19 = var16 < 2 || var16 >= var12 - 2 || var15 < 2 || var15 >= var13 - 2;
+               boolean var20 = Math.abs(var16 - var12 / 2) < 3 && Math.abs(var15 - var13 / 2) < 3;
+               var2.setBlockRaw(var17, var4, var18, var7);
+               var2.setBlockRaw(var17, var4 - 1, var18, var7);
+               if (var19) {
+                  for (int var36 = 1; var36 <= 3; var36++) {
+                     var2.setBlockRaw(var17, var4 + var36, var18, var36 == 2 && (var16 + var15) % 6 == 0 ? var10 : var7);
+                  }
+               } else if (var20) {
+                  if (var16 == var12 / 2 && var15 == var13 / 2) {
+                     var2.setBlockRaw(var17, var4, var18, var9);
+                  }
+               } else if (var16 % 6 == 3 && var15 % 6 == 3) {
+                  for (int var21 = 1; var21 <= var14 - 2; var21++) {
+                     var2.setBlockRaw(var17, var4 + var21, var18, var8);
+                  }
+
+                  var2.setBlockRaw(var17, var4 + var14 - 1, var18, var9);
+               }
+            }
+         }
+      }
+
+      for (int var25 = 0; var25 < 4; var25++) {
+         int var27;
+         int var29;
+         if (var25 < 2) {
+            var27 = var3 + var12 / 2 - 2;
+            var29 = var5 + (var25 == 0 ? 0 : var13 - 4);
+         } else {
+            var27 = var3 + (var25 == 2 ? 0 : var12 - 4);
+            var29 = var5 + var13 / 2 - 2;
+         }
+
+         for (int var31 = 0; var31 < 5; var31++) {
+            for (int var33 = 0; var33 < 4; var33++) {
+               for (int var35 = 0; var35 < 3; var35++) {
+                  int var37 = var27 - var2.cx * 16 + var31;
+                  int var22 = var29 - var2.cz * 16 + var33;
+                  int var23 = var4 + 4 + var35;
+                  if (var37 >= 0 && var37 <= 15 && var22 >= 0 && var22 <= 15 && var23 < 256) {
+                     boolean var24 = var31 == 0 || var31 == 4 || var33 == 0 || var33 == 3 || var35 == 0 || var35 == 2;
+                     if (var24) {
+                        var2.setBlockRaw(var37, var23, var22, var11);
+                     } else {
+                        var2.setBlockRaw(var37, var23, var22, 9);
+                        var2.setFlow(var37, var23, var22, 8);
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      int var26 = var3 + var12 / 2;
+      int var28 = var5 + var13 / 2;
+      boolean var30 = false;
+
+      for (int[] var34 : this.world.foundryCenters) {
+         if (var34[0] == var26 && var34[2] == var28) {
+            var30 = true;
+            break;
+         }
+      }
+
+      if (!var30) {
+         this.world.foundryCenters.add(new int[]{var26, var4, var28});
+      }
+
+      this.lootCache(var1, var2, Math.floorMod(var3 + 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
+   }
+
+   private void rubbleSkirt(Template var1, Chunk var2, int var3, int var4, int var5, int var6, Rng var7) {
+      if (var1.skirt) {
+         int var8 = var2.cx * 16;
+         int var9 = var2.cz * 16;
+
+         for (int var10 = var3 - 5; var10 <= var4 + 5; var10++) {
+            for (int var11 = var5 - 5; var11 <= var6 + 5; var11++) {
+               int var12 = var10 - var8;
+               int var13 = var11 - var9;
+               if (var12 >= 0 && var12 <= 15 && var13 >= 0 && var13 <= 15 && (var10 < var3 || var10 > var4 || var11 < var5 || var11 > var6)) {
+                  int var14 = Math.max(Math.max(var3 - var10, var10 - var4), Math.max(var5 - var11, var11 - var6));
+                  if (var14 >= 1 && var14 <= 5) {
+                     int var15 = var2.heightAt(var12, var13) - 1;
+                     if (var15 >= 1 && var15 + 1 < 256) {
+                        int var16 = var2.getBlock(var12, var15, var13);
+                        boolean var17 = var16 >= 126 && var16 <= 129;
+                        if (var16 > 0 && !var17 && Blocks.solid(var16) && !Blocks.liquid(var16) && var16 != 110 && var2.getBlock(var12, var15 + 1, var13) == 0) {
+                           if (var14 <= 2) {
+                              if (!(var7.nextFloat() >= 0.55F)) {
+                                 int var18 = var14 == 1 && var7.nextFloat() < 0.4F ? 128 : (var7.nextFloat() < 0.6F ? 126 : 127);
+                                 var2.setBlockRaw(var12, var15, var13, var18);
+                              }
+                           } else if (var7.nextFloat() < 0.08F) {
+                              var2.setBlockRaw(var12, var15, var13, 129);
+                           }
                         }
-                    }
-        }
-        // register the arena center + pad Y (dedup: only one chunk stamps a
-        // foundry this small, but QA /ruin + worldgen may overlap)
-        int cxCenter = ax + w / 2, czCenter = az + d / 2;
-        boolean known = false;
-        for (int[] f : world.foundryCenters)
-            if (f[0] == cxCenter && f[2] == czCenter) { known = true; break; }
-        if (!known) world.foundryCenters.add(new int[]{cxCenter, ay, czCenter});
-        lootCache(t, c, Math.floorMod(ax + 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + 2 - c.cz * 16, 16));
-    }
-
-    /**
-     * Phase 5C/6: the smooth-to-voxel transition kit ("the grid is the mark of
-     * hands"). Templates flagged "skirt": true get a 1-2 cell ring where the
-     * ruin walls meet the natural terrain, plus sparse pieces 3-5 cells out:
-     *  - dist 1: broken_edge_block (masonry stubs that read as wall remains,
-     *    render-time yaw aligns to the neighboring wall normal) or rubble_skirt;
-     *  - dist 2: rubble_skirt / sediment_fill mounds;
-     *  - dist 3..5: sparse embedded_fragment pieces.
-     * All four are renderType 3 DesignBridge boxmodels (non-occluders - never a
-     * void seam behind them) that replace the surface cell (never stacked).
-     * Deterministic via the stamping Rng; ring cells outside the owning chunk
-     * are skipped (each chunk only writes its own cells).
-     */
-    private void rubbleSkirt(Template t, Chunk c, int x0, int x1, int z0, int z1, Rng r) {
-        if (!t.skirt) return;
-        int bx = c.cx * 16, bz = c.cz * 16;
-        for (int x = x0 - 5; x <= x1 + 5; x++)
-            for (int z = z0 - 5; z <= z1 + 5; z++) {
-                int lx = x - bx, lz = z - bz;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;   // inside the footprint
-                int dist = Math.max(Math.max(x0 - x, x - x1), Math.max(z0 - z, z - z1));
-                if (dist < 1 || dist > 5) continue;
-                // embedded: replace the natural surface cell (bounded, no stacking)
-                int surface = c.heightAt(lx, lz) - 1;
-                if (surface < 1 || surface + 1 >= Chunk.SY) continue;
-                int cur = c.getBlock(lx, surface, lz);
-                boolean kit = cur >= Blocks.RUBBLE_SKIRT && cur <= Blocks.EMBEDDED_FRAGMENT;
-                if (cur <= 0 || kit || !Blocks.solid(cur) || Blocks.liquid(cur) || cur == Blocks.RUBBLE) continue;
-                if (c.getBlock(lx, surface + 1, lz) != 0) continue;       // buried under flora/cover
-                if (dist <= 2) {
-                    if (r.nextFloat() >= 0.55f) continue;
-                    // dist 1 against the wall: broken masonry stubs; further out:
-                    // rubble mounds and sediment drifts
-                    int id = (dist == 1 && r.nextFloat() < 0.4f) ? Blocks.BROKEN_EDGE_BLOCK
-                            : (r.nextFloat() < 0.6f ? Blocks.RUBBLE_SKIRT : Blocks.SEDIMENT_FILL);
-                    c.setBlockRaw(lx, surface, lz, id);
-                } else if (r.nextFloat() < 0.08f) {
-                    c.setBlockRaw(lx, surface, lz, Blocks.EMBEDDED_FRAGMENT);
-                }
+                     }
+                  }
+               }
             }
-    }
+         }
+      }
+   }
 
-    /** Fallback: data-driven generic shell for future templates. */
-    private void stampGenericShell(Template t, Chunk c, int ax, int ay, int az, Rng r) {
-        int wall = pal(t, "wall", Blocks.STONE_BRICKS), floor = pal(t, "floor", Blocks.SMOOTH_STONE);
-        int w = t.size[0], d = t.size[2], h = t.size[1];
-        for (int z = 0; z < d; z++)
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                c.setBlockRaw(lx, ay, lz, floor);
-                if (x == 0 || x == w - 1 || z == 0 || z == d - 1)
-                    for (int y = 1; y < h; y++)
-                        c.setBlockRaw(lx, ay + y, lz, r.nextFloat() < t.damage ? Blocks.RUBBLE : wall);
+   private void stampGenericShell(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+      int var7 = this.pal(var1, "wall", 35);
+      int var8 = this.pal(var1, "floor", 91);
+      int var9 = var1.size[0];
+      int var10 = var1.size[2];
+      int var11 = var1.size[1];
+
+      for (int var12 = 0; var12 < var10; var12++) {
+         for (int var13 = 0; var13 < var9; var13++) {
+            int var14 = var3 - var2.cx * 16 + var13;
+            int var15 = var5 - var2.cz * 16 + var12;
+            if (var14 >= 0 && var14 <= 15 && var15 >= 0 && var15 <= 15) {
+               var2.setBlockRaw(var14, var4, var15, var8);
+               if (var13 == 0 || var13 == var9 - 1 || var12 == 0 || var12 == var10 - 1) {
+                  for (int var16 = 1; var16 < var11; var16++) {
+                     var2.setBlockRaw(var14, var4 + var16, var15, var6.nextFloat() < var1.damage ? 110 : var7);
+                  }
+               }
             }
-        lootCache(t, c, Math.floorMod(ax + w / 2 - c.cx * 16, 16), ay + 1, Math.floorMod(az + d / 2 - c.cz * 16, 16));
-    }
+         }
+      }
 
-    // ------------------------------------------------------------------ pre-bake structural validation
+      this.lootCache(var1, var2, Math.floorMod(var3 + var9 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + var10 / 2 - var2.cz * 16, 16));
+   }
 
-    /**
-     * THE COLLAPSE-STORM KILLER: validates the freshly stamped ruin with the
-     * StructuralSystem during decoration and converts every overloaded cell
-     * (stressRatio >= 1) into rubble BEFORE the chunk finishes DECORATED.
-     */
-    private void preBakeValidation(Template t, Chunk c, int ax, int ay, int az) {
-        int cx0 = c.cx * 16 + 8, cz0 = c.cz * 16 + 8;
-        world.structural.validateNow(cx0, ay + t.size[1] / 2, cz0);
-        int bx = c.cx * 16, bz = c.cz * 16;
-        int w = t.size[0], d = t.size[2], h = t.size[1];
-        for (int z = 0; z < d; z++)
-            for (int x = 0; x < w; x++) {
-                int lx = ax - c.cx * 16 + x, lz = az - c.cz * 16 + z;
-                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
-                for (int y = 1; y < h + 4; y++) {
-                    int wy = ay + y;
-                    if (wy < 0 || wy >= Chunk.SY) break;
-                    int id = c.getBlock(lx, wy, lz);
-                    if (id <= 0 || !Blocks.structural(id)) continue;
-                    float stress = world.stressAt(bx + lx, wy, bz + lz);
-                    if (stress >= 1.0f) {
-                        c.setBlockRaw(lx, wy, lz, Blocks.RUBBLE);
-                        c.stress[Chunk.idx(lx, wy, lz)] = 0;
-                        crumbledCells++;
-                    }
-                }
+   private void preBakeValidation(Template var1, Chunk var2, int var3, int var4, int var5) {
+      int var6 = var2.cx * 16 + 8;
+      int var7 = var2.cz * 16 + 8;
+      this.world.structural.validateNow(var6, var4 + var1.size[1] / 2, var7);
+      int var8 = var2.cx * 16;
+      int var9 = var2.cz * 16;
+      int var10 = var1.size[0];
+      int var11 = var1.size[2];
+      int var12 = var1.size[1];
+
+      for (int var13 = 0; var13 < var11; var13++) {
+         for (int var14 = 0; var14 < var10; var14++) {
+            int var15 = var3 - var2.cx * 16 + var14;
+            int var16 = var5 - var2.cz * 16 + var13;
+            if (var15 >= 0 && var15 <= 15 && var16 >= 0 && var16 <= 15) {
+               for (int var17 = 1; var17 < var12 + 4; var17++) {
+                  int var18 = var4 + var17;
+                  if (var18 < 0 || var18 >= 256) {
+                     break;
+                  }
+
+                  int var19 = var2.getBlock(var15, var18, var16);
+                  if (var19 > 0 && Blocks.structural(var19)) {
+                     float var20 = this.world.stressAt(var8 + var15, var18, var9 + var16);
+                     if (var20 >= 1.0F) {
+                        var2.setBlockRaw(var15, var18, var16, 110);
+                        var2.stress[Chunk.idx(var15, var18, var16)] = 0;
+                        this.crumbledCells++;
+                     }
+                  }
+               }
             }
-        world.structural.validateNow(cx0, ay + t.size[1] / 2, cz0);   // settle the pass
-    }
+         }
+      }
+
+      this.world.structural.validateNow(var6, var4 + var1.size[1] / 2, var7);
+   }
+
+   public static final class Template {
+      public String id;
+      public String name;
+      public String tier;
+      public float chance;
+      public String[] biomes;
+      public int[] size;
+      public Map<String, String> palette = new HashMap<>();
+      public String lore = "";
+      public List<Loot> loot = new ArrayList<>();
+      public float damage = 0.3F;
+      public boolean skirt;
+
+      public static final class Loot {
+         public String item;
+         public int count;
+      }
+   }
 }

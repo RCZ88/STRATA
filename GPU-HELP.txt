@@ -1,0 +1,69 @@
+================================================================================
+ STRATA - FORCING THE NVIDIA GPU (Intel Arc + RTX laptops)
+================================================================================
+You set Windows "high performance" and the game still renders on the Intel Arc.
+Windows picks the adapter that OPENS the window, and laptops with a MUX switch
+often ignore the per-app preference until several things line up. Do these in
+order - after each step, start the game and press F3, or type /gpu verify in
+the console (T). Look at GL_RENDERER: it must say "NVIDIA GeForce RTX ...".
+
+STEP 1 - Windows Graphics preference (the one the launcher automates)
+  Settings > System > Display > Graphics
+  > Browse to the EXACT java.exe the game uses (e.g.
+    C:\Program Files\Eclipse Adoptium\jdk-21...\bin\java.exe)
+  > Options > High performance > Save
+  NOTE: the preference is per FULL PATH. If you updated Java, redo it.
+  PLAY_WINDOWS.bat already writes this automatically for its own java.exe.
+
+STEP 2 - NVIDIA Control Panel (the one Windows ignores silently)
+  Right-click desktop > NVIDIA Control Panel > Manage 3D Settings >
+  Program Settings > Add > java.exe (the same full path) >
+  OpenGL rendering GPU = NVIDIA (this row ONLY exists on Optimus/MUX laptops -
+  it is the actual fix for OpenGL games stuck on the iGPU) > Apply.
+  Strata is OpenGL - THIS setting, not "Preferred graphics processor", is the
+  one that routes it.
+
+STEP 3 - Windows "Default high-performance GPU" fallback
+  Settings > System > Display > Graphics > Default graphics settings >
+  "Let Windows decide" OFF + Default = High performance.
+
+STEP 4 - BIOS MUX switch (if the above still shows Intel Arc)
+  Some gaming laptops route the internal display through the iGPU no matter
+  what. Reboot into BIOS and look for "Discrete GPU mode" / "MUX switch" /
+  "Hybrid Graphics" and switch to DISCRETE. After that the RTX renders
+  everything and the Intel Arc is simply out of the loop.
+
+STEP 5 - Verify inside the game
+  - Press F3: the perf overlay shows the adapter string at the top.
+  - Console (T): /gpu verify - prints the live GL_RENDERER, the saved
+    preference, the Windows registry state and the exact remaining action.
+
+WHY IT MIGHT STILL LAG ON THE CORRECT GPU
+  - If GL_RENDERER says "llvmpipe" or "Microsoft Basic Render Driver", the
+    driver stack fell back to software rendering - reinstall the NVIDIA
+    driver with "clean installation" ticked.
+  - Render scale (Settings > GRAPHICS > RENDER SCALE) at 100% + GLOBAL ILLUM
+    HIGH is the heaviest combo; 77% + GI OFF is the sweet spot on mid GPUs.
+  - Render distance (/rd) above 16 chunks costs a lot of memory bandwidth.
+
+================================================================================
+ CONTROLS QUICK REFERENCE (v5.6.1)
+================================================================================
+  MOVE            W A S D
+  JUMP / FLY UP   SPACE          (double-tap SPACE toggles flight in creative)
+  DESCEND (fly)   C
+  SPRINT / FLY BOOST  SHIFT (left or right) - sprint is faster walking AND a
+                  x2.1 flight speed boost. CTRL is intentionally NOT bound to
+                  anything - it triggers OS shortcuts (Ctrl+W, Ctrl+Space).
+  HOTBAR          1..9 or mouse wheel
+  INVENTORY       E              (cursor becomes visible, game input pauses)
+  MACHINE PANEL   right-click a machine (cursor becomes visible)
+  CLOSE PANEL     ESC or E
+  CONSOLE         T or /
+  CHISEL SHAPES   G or V cycles FULL CUBE -> HALF SLAB -> QUARTER PLATE ->
+                  STAIR -> ... ; R rotates the shape; X or ESC exits build mode
+  GAMEMODE        /gamemode creative|survival   (or M)
+  TIME            /time day|noon|dusk|night|midnight   /time set 0..24000
+  DIFFICULTY      /difficulty peaceful|easy|normal|hard
+  RENDER DIST     /rd 2..32
+  BRIGHTNESS      /brightness 0.5..2.5  (also Settings > GRAPHICS > EXPOSURE)

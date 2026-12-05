@@ -5,942 +5,1158 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
+import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.Map.Entry;
+import java.util.stream.Stream;
 
-/**
- * STRATA Phase 6: DesignBridge boxmodel pipeline.
- *
- * Two formats live side by side (full backward compatibility):
- *
- *  [legacy] "strata_boxmodel_v2" (static cuboids) and "strata_boxmodel_v3"
- *  (v2 + named bones + runtime poses + dynamic emissive multiplier). The
- *  Phase 4/5 semantics are preserved EXACTLY - see the v3 block below.
- *
- *  [new]    "designbridge.boxmodel.v1" - the DesignBridge Studio export:
- *  {
- *    "format": "designbridge.boxmodel.v1",
- *    "name": "hydro_turbine",                  // telemetry only; registry key
- *                                               // is the FILE stem (valkor.json -> "valkor")
- *    "bones": [                                // ORDERED array
- *      { "name": "base_frame", "parent": null,
- *        "pivot": [0,0,0],                     // VOXEL units (16 = 1 block)
- *        "cubes": [ { "origin": [-16,0,-16],   // voxel units, model-local
- *                     "size": [32,6,32],
- *                     "color": "#8C8982" } ] } // hex -> PBR palette
- *    ],
- *    "animations": {                          // keyframe clips
- *      "spin_generate": { "loop": true,
- *        "keys": [ { "t": 0.0, "bone": "rotor_wheel",
- *                     "rot": [0,0,0], "pos": [0,0,0] } ] }   // deg / voxel units
- *    }
- *  }
- *
- *  v1 coordinate frame: 16 voxels = 1 block. CELL-anchored models (machines,
- *  ruin transition kit) get the +0.5 block-center alignment on X/Z with
- *  Y=0 at the placement cell floor, so 1x1 / 2x2 / 2x3 footprints sit flush.
- *  The Valkor boss model is ENTITY-anchored (local origin = his feet anchor,
- *  no centering shift) and yaws around local (0,0) instead of the cell center.
- *
- *  Bones with "cubes": [] are empty-bone SOCKETS (vfx_exhaust_L, vfx_slam_origin,
- *  power_in, ...): registered with parent + pivot and queryable in world space
- *  after the full bone-chain transform + entity/block yaw (socketWorld).
- *
- *  Hex -> PBR material atlas mapping (case-insensitive, nearest-RGB fallback
- *  so minor variations never render black/magenta):
- *    #8C8982 poured_concrete  #3A3F45 weathered_iron  #6B5436 cut_timber
- *    #4E7D70 oxidized_copper  #C79A4B brushed_brass    #22252A soot_basalt_steel
- *    #1A1A1C wet_soot         #E8A020 hazard_enamel    #EAE6DF spire_ceramic
- *    #FF6A1A thermal emissive (channel "thermal")     #FFB830 voltage emissive
- *    (channel "voltage") - both ride the dynamic vEmis multiplier, capped 6.0.
- *  Phase 7 adds #32E6FF optic_cyan emissive (channel "optic", block 130) -
- *  three distinct emissive channels now inject colored light into the dynamic
- *  light system (thermal orange / voltage amber / optic cyan).
- *
- *  Keyframe animator: keys grouped per bone, sorted by t, clip duration =
- *  max t; loop clips wrap t % duration, non-loop clips clamp to [0,duration]
- *  and hold the last key. rot interpolates in DEGREES around the bone pivot,
- *  pos in voxel units / 16. The evaluated pose carries float[6]
- *  {rx,ry,rz,tx,ty,tz} per bone (legacy float[3] {rx,ry,rz} stays accepted
- *  everywhere), applied hierarchically leaf -> root, then whole-model yaw.
- *
- * Solid-face-culling rule (never an air gap or see-through seam) - unchanged:
- *  - STATIC axis-aligned cuboids that tile against each other cull their
- *    shared internal faces (sealed volumes);
- *  - rotated OR boned-under-pose cuboids never cull (correctness over overdraw);
- *  - machine/kit BLOCK cells are opaque+solid in blocks.json but renderType 3,
- *    so Blocks.occluder() == false: neighbor terrain faces never cull.
- */
 public final class DesignBridge {
+   private final Map<String, Model> models = new HashMap<>();
+   private final Map<String, Map<String, String>> materialManifests = new HashMap<>();
+   public static final Map<String, String> MODEL_ALIASES = Map.of(
+      "valkor_boss", "valkor_iron_colossus", "valkor", "valkor_iron_colossus", "ophir", "ophir_abyssal_leviathan", "solis_zero", "solis_zero_broken_relay"
+   );
+   public static final Map<String, String> BLOCKMODEL_KEYS = Map.of("mirror_panel", "mirror_panel_floor");
+   private static final Object[][] HEX_PALETTE = new Object[][]{
+      {"8c8982", 140, 137, 130, "poured_concrete", null},
+      {"3a3f45", 58, 63, 69, "weathered_iron", null},
+      {"6b5436", 107, 84, 54, "cut_timber", null},
+      {"4e7d70", 78, 125, 112, "oxidized_copper", null},
+      {"c79a4b", 199, 154, 75, "brushed_brass", null},
+      {"22252a", 34, 37, 42, "soot_basalt_steel", null},
+      {"1a1a1c", 26, 26, 28, "wet_soot", null},
+      {"e8a020", 232, 160, 32, "hazard_enamel", null},
+      {"eae6df", 234, 230, 223, "spire_ceramic", null},
+      {"ff6a1a", 255, 106, 26, "thermal_smelter", "thermal"},
+      {"ffb830", 255, 184, 48, "relay_pylon", "voltage"},
+      {"32e6ff", 50, 230, 255, "optic_cyan", "optic"}
+   };
+   private static final String[] MANIFEST_STEMS = new String[]{
+      "abyssal_kelp",
+      "bramble_vine",
+      "brass_gimbal_block",
+      "buried_conduit",
+      "cedar_canopy_plate",
+      "charter_lamp",
+      "cloud_moss",
+      "coolant_pipe",
+      "cooled_ingot",
+      "grid_lamp",
+      "grid_lamp_off",
+      "mag_rail_plate",
+      "mirror_panel_floor",
+      "mirror_panel_upright",
+      "sluice_gate_steel"
+   };
+   private static final double V1_S = 0.0625;
+   private static final Set<String> ENTITY_ANCHORED = Set.of(
+      "valkor",
+      "gloom_stalker",
+      "iron_colossus",
+      "moss_stalker",
+      "gloom_lurker",
+      "slag_hound",
+      "kiln_warden",
+      "valkor_iron_colossus",
+      "ophir_abyssal_leviathan",
+      "solis_zero_broken_relay"
+   );
+   private static final Map<String, String> SOCKET_BONE_FALLBACK = Map.of(
+      "kiln_warden:weakpoint_drum",
+      "radiator",
+      "field_tether_stake:power_in",
+      "capacitor",
+      "field_tether_stake:light_origin",
+      "lantern_crown",
+      "catenary_power_pylon:cable_anchor_L",
+      "insulator_left",
+      "catenary_power_pylon:cable_anchor_R",
+      "insulator_right",
+      "oscilloscope_field_console:power_in",
+      "rear_junction"
+   );
+   private final Set<String> scaledKeys = new HashSet<>();
+   private static final int[][] FACE_N = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    public static final class Cuboid {
-        public double[] from = {0, 0, 0}, to = {1, 1, 1};
-        public double[] rot = null, pivot = null;
-        public String material;
-        /** PART 1: the ORIGINAL authoring hex color (strata.materials.v1 binds
-         *  textures by this color); null on legacy models. */
-        public String hexColor;
-        public String bone;                            // v3/v1: rides this named bone
-        public float wear;
-        public boolean emissive;
-        public String emissiveChannel;                 // "thermal" | "voltage" (documentation)
-        public int layerTop = -1, layerSide = -1, layerBottom = -1;
-        public double[] rFrom, rTo;   // world-oriented AABB after rotation (for culling/telemetry)
-    }
+   public static String[] hexMaterial(String var0) {
+      String var1 = var0 == null ? "" : var0.trim().toLowerCase();
+      if (var1.startsWith("#")) {
+         var1 = var1.substring(1);
+      }
 
-    /** v3/v1 named bone: pivot in block-local space + optional parent -> hierarchy. */
-    public static final class Bone {
-        public final String name;
-        public double[] pivot = {0.5, 0.5, 0.5};
-        public String parent;          // null = root
-        Bone(String name) { this.name = name; }
-    }
+      int var2 = -1;
+      int var3 = -1;
+      int var4 = -1;
+      if (var1.length() == 6) {
+         try {
+            var2 = Integer.parseInt(var1.substring(0, 2), 16);
+            var3 = Integer.parseInt(var1.substring(2, 4), 16);
+            var4 = Integer.parseInt(var1.substring(4, 6), 16);
+         } catch (NumberFormatException var20) {
+         }
+      }
 
-    /** v1 keyframe clip: per-bone sorted tracks + loop mode + duration (max t). */
-    public static final class Clip {
-        public final String name;
-        public final boolean loop;
-        public final float duration;
-        public final Map<String, Track> tracks = new LinkedHashMap<>();
-        Clip(String name, boolean loop, float duration) { this.name = name; this.loop = loop; this.duration = duration; }
-        public int keyCount() {
-            int n = 0;
-            for (Track t : tracks.values()) n += t.ts.length;
-            return n;
-        }
-    }
+      if (var2 < 0) {
+         return new String[]{"smooth_stone", null};
+      } else {
+         Object[] var5 = null;
+         long var6 = Long.MAX_VALUE;
 
-    /** One bone's sorted keyframe track inside a clip. */
-    public static final class Track {
-        public final String bone;
-        public final float[] ts;        // ascending seconds
-        public final float[][] rot;    // [n][3] degrees
-        public final float[][] pos;    // [n][3] voxel units (may be all zeros)
-        Track(String bone, float[] ts, float[][] rot, float[][] pos) {
-            this.bone = bone; this.ts = ts; this.rot = rot; this.pos = pos;
-        }
-    }
-
-    public static final class Model {
-        public String key;
-        public String name;                                   // v1 telemetry (JSON "name")
-        public final List<Cuboid> cuboids = new ArrayList<>();
-        public final Map<String, Bone> bones = new HashMap<>();      // v3/v1
-        public final List<Bone> boneOrder = new ArrayList<>();       // v1: authoring order
-        public final Map<String, double[]> sockets = new HashMap<>();
-        public final Map<String, String> socketBones = new HashMap<>();  // socket -> riding bone (v1)
-        public final Map<String, Clip> clips = new LinkedHashMap<>();   // v1 keyframe clips
-        public boolean entityAnchored;                        // v1: feet-anchored (Valkor), yaw around local 0
-        public int faces;             // emitted face count (test gate: multiple of 4 verts)
-    }
-
-    private final Map<String, Model> models = new HashMap<>();
-
-    /** PART 1 (Design Bridge ingest): per-model color->texture bindings from
-     *  boxmodels/materials/<stem>.json (strata.materials.v1) - every face of a
-     *  color renders that texture's atlas layer instead of the palette
-     *  nearest-neighbor material. */
-    private final Map<String, Map<String, String>> materialManifests = new HashMap<>();
-
-    /** PART 1: model KEY aliases (the Act II-IV boss registrations): resolves
-     *  valkor_boss/valkor -> valkor_iron_colossus, ophir -> ophir_abyssal_leviathan,
-     *  solis_zero -> solis_zero_broken_relay. A REAL key always wins first. */
-    public static final Map<String, String> MODEL_ALIASES = Map.of(
-            "valkor_boss", "valkor_iron_colossus",
-            "valkor", "valkor_iron_colossus",
-            "ophir", "ophir_abyssal_leviathan",
-            "solis_zero", "solis_zero_broken_relay");
-
-    /** PART 1: block key -> boxmodel stem where the block key differs from the
-     *  exported model name (the dual-state mirror: block 190 'mirror_panel'
-     *  renders the mirror_panel_floor export; block 199 renders the upright). */
-    public static final Map<String, String> BLOCKMODEL_KEYS = Map.of(
-            "mirror_panel", "mirror_panel_floor");
-
-    // ------------------------------------------------------------------ v1 hex -> PBR material palette
-
-    /** {hex, r, g, b, material, emissiveChannel(null = plain)} - the palette
-     *  order doubles as the nearest-RGB fallback candidate list. */
-    private static final Object[][] HEX_PALETTE = {
-            {"8c8982", 0x8C, 0x89, 0x82, "poured_concrete", null},
-            {"3a3f45", 0x3A, 0x3F, 0x45, "weathered_iron", null},
-            {"6b5436", 0x6B, 0x54, 0x36, "cut_timber", null},
-            {"4e7d70", 0x4E, 0x7D, 0x70, "oxidized_copper", null},
-            {"c79a4b", 0xC7, 0x9A, 0x4B, "brushed_brass", null},
-            {"22252a", 0x22, 0x25, 0x2A, "soot_basalt_steel", null},
-            {"1a1a1c", 0x1A, 0x1A, 0x1C, "wet_soot", null},
-            {"e8a020", 0xE8, 0xA0, 0x20, "hazard_enamel", null},
-            {"eae6df", 0xEA, 0xE6, 0xDF, "spire_ceramic", null},
-            {"ff6a1a", 0xFF, 0x6A, 0x1A, "thermal_smelter", "thermal"},
-            {"ffb830", 0xFF, 0xB8, 0x30, "relay_pylon", "voltage"},
-            {"32e6ff", 0x32, 0xE6, 0xFF, "optic_cyan", "optic"},
-    };
-
-    /** Case-insensitive hex -> {material, emissiveChannel|null}. Exact match
-     *  first; otherwise the NEAREST palette RGB by squared distance, so minor
-     *  hex variations never fail to load or render black/magenta. Returns
-     *  {smooth_stone, null} for garbage input (never null). */
-    public static String[] hexMaterial(String hex) {
-        String h = hex == null ? "" : hex.trim().toLowerCase();
-        if (h.startsWith("#")) h = h.substring(1);
-        int r = -1, g = -1, b = -1;
-        if (h.length() == 6) {
-            try {
-                r = Integer.parseInt(h.substring(0, 2), 16);
-                g = Integer.parseInt(h.substring(2, 4), 16);
-                b = Integer.parseInt(h.substring(4, 6), 16);
-            } catch (NumberFormatException ignored) { }
-        }
-        if (r < 0) return new String[]{"smooth_stone", null};
-        Object[] best = null;
-        long bestD = Long.MAX_VALUE;
-        for (Object[] e : HEX_PALETTE) {
-            if (e[0].equals(h)) return new String[]{(String) e[4], (String) e[5]};
-            long dr = r - (Integer) e[1], dg = g - (Integer) e[2], db = b - (Integer) e[3];
-            long d = dr * dr + dg * dg + db * db;
-            if (d < bestD) { bestD = d; best = e; }
-        }
-        return new String[]{(String) best[4], (String) best[5]};
-    }
-
-    // ------------------------------------------------------------------ loading
-
-    /** Loads every boxmodels/*.json resource found on disk or the classpath.
-     *  v1 registry key = FILE stem (valkor.json -> "valkor"); legacy v2/v3
-     *  keep their inline "key" field when present. */
-    public void loadAll() throws Exception {
-        models.clear();
-        Gson gson = new Gson();
-        List<Path> files = new ArrayList<>();
-        Path dir = Path.of("boxmodels");
-        if (Files.isDirectory(dir)) {
-            try (var s = Files.list(dir)) { s.filter(p -> p.toString().endsWith(".json")).forEach(files::add); }
-        }
-        // every model sitting next to the game (dev drops) loads first
-        for (Path p : files) {
-            try {
-                String stem = p.getFileName().toString().replaceFirst("\\.json$", "");
-                Model m = parse(gson.fromJson(Files.readString(p), JsonObject.class), stem);
-                models.put(m.key, m);
-            } catch (Exception bad) {
-                System.err.println("[designbridge] skipping bad model " + p + ": " + bad);
+         for (Object[] var11 : HEX_PALETTE) {
+            if (var11[0].equals(var1)) {
+               return new String[]{(String)var11[4], (String)var11[5]};
             }
-        }
-        // then the packaged set: 4 machines + Valkor + the 4-piece ruin
-        // transition kit (all designbridge.boxmodel.v1 in Phase 6) + the
-        // Phase 7 wave (fixtures, machines, mobs and prop models)
-        for (String name : new String[]{"hydro_turbine", "relay_pylon", "ore_crusher", "thermal_smelter",
-                "valkor", "rubble_skirt", "sediment_fill", "broken_edge_block", "embedded_fragment",
-                "floodlight_tower", "arc_brazier", "conveyor_belt", "capacitor_bank", "blast_furnace",
-                "dynamo_core", "waterwheel_gen", "lantern", "gloom_stalker", "iron_colossus",
-                "blade_foundry_cleaver", "guard_ribbed_collar", "handle_copper_capacitor",
-                // Phase 8 Wave 3: the feral automaton mob (idle_twitch/walk_limp/arc_jab,
-                // dual #FF6A1A/#FFB830 emissive cubes), the landmark waterwheel
-                // generator (idle_dry/spin_generate) and the untitled_45a1 critter.
-                "feral_automaton", "waterwheel_generator", "untitled_45a1",
-                // Stage A (Sprint 2A): the v5 asset wave - 4 rigged mobs + 5 field
-                // machines + the authored orbital loot pod (no export shipped).
-                "moss_stalker", "gloom_lurker", "slag_hound", "kiln_warden",
-                "camp_sentry_turret", "field_tether_stake", "catenary_power_pylon",
-                "camp_transformer_box", "oscilloscope_field_console", "orbital_loot_pod",
-                // PART 1 (Design Bridge batch 2026-11-29): the 15 approved
-                // BlockTypes exports (canonical stems, version suffixes stripped).
-                "coolant_pipe", "cooled_ingot", "sluice_gate_steel", "grid_lamp", "grid_lamp_off",
-                "charter_lamp", "mirror_panel_floor", "mirror_panel_upright", "brass_gimbal_block",
-                "mag_rail_plate", "buried_conduit", "cedar_canopy_plate", "bramble_vine",
-                "abyssal_kelp", "cloud_moss",
-                // PART 1: the Act II-IV boss exports.
-                "valkor_iron_colossus", "ophir_abyssal_leviathan", "solis_zero_broken_relay"}) {
-            if (models.containsKey(name)) continue;
-            String json = null;
-            for (Path p : files) {
-                if (p.getFileName().toString().startsWith(name)) { json = Files.readString(p); break; }
+
+            long var12 = (long)(var2 - (Integer)var11[1]);
+            long var14 = (long)(var3 - (Integer)var11[2]);
+            long var16 = (long)(var4 - (Integer)var11[3]);
+            long var18 = var12 * var12 + var14 * var14 + var16 * var16;
+            if (var18 < var6) {
+               var6 = var18;
+               var5 = var11;
             }
-            if (json == null) {
-                try (InputStream in = DesignBridge.class.getResourceAsStream("/boxmodels/" + name + ".json")) {
-                    if (in != null) json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                }
+         }
+
+         return new String[]{(String)var5[4], (String)var5[5]};
+      }
+   }
+
+   public void loadAll() throws Exception {
+      this.models.clear();
+      Gson var1 = new Gson();
+      ArrayList<Path> var2 = new ArrayList();
+      Path var3 = Path.of("boxmodels");
+      if (Files.isDirectory(var3)) {
+         try (Stream<Path> var4 = Files.list(var3)) {
+            var4.filter(var0 -> var0.toString().endsWith(".json")).forEach(var2::add);
+         }
+      }
+
+      for (Path var5 : var2) {
+         try {
+            String var6 = var5.getFileName().toString().replaceFirst("\\.json$", "");
+            Model var7 = this.parse((JsonObject)var1.fromJson(Files.readString(var5), JsonObject.class), var6);
+            this.models.put(var7.key, var7);
+         } catch (Exception var14) {
+            System.err.println("[designbridge] skipping bad model " + var5 + ": " + var14);
+         }
+      }
+
+      for (String var21 : new String[]{
+         "hydro_turbine",
+         "relay_pylon",
+         "ore_crusher",
+         "thermal_smelter",
+         "valkor",
+         "rubble_skirt",
+         "sediment_fill",
+         "broken_edge_block",
+         "embedded_fragment",
+         "floodlight_tower",
+         "arc_brazier",
+         "conveyor_belt",
+         "capacitor_bank",
+         "blast_furnace",
+         "dynamo_core",
+         "waterwheel_gen",
+         "lantern",
+         "gloom_stalker",
+         "iron_colossus",
+         "blade_foundry_cleaver",
+         "guard_ribbed_collar",
+         "handle_copper_capacitor",
+         "feral_automaton",
+         "waterwheel_generator",
+         "untitled_45a1",
+         "moss_stalker",
+         "gloom_lurker",
+         "slag_hound",
+         "kiln_warden",
+         "camp_sentry_turret",
+         "field_tether_stake",
+         "catenary_power_pylon",
+         "camp_transformer_box",
+         "oscilloscope_field_console",
+         "orbital_loot_pod",
+         "coolant_pipe",
+         "cooled_ingot",
+         "sluice_gate_steel",
+         "grid_lamp",
+         "grid_lamp_off",
+         "charter_lamp",
+         "mirror_panel_floor",
+         "mirror_panel_upright",
+         "brass_gimbal_block",
+         "mag_rail_plate",
+         "buried_conduit",
+         "cedar_canopy_plate",
+         "bramble_vine",
+         "abyssal_kelp",
+         "cloud_moss",
+         "valkor_iron_colossus",
+         "ophir_abyssal_leviathan",
+         "solis_zero_broken_relay"
+      }) {
+         if (!this.models.containsKey(var21)) {
+            String var8 = null;
+
+            for (Path var10 : var2) {
+               if (var10.getFileName().toString().startsWith(var21)) {
+                  var8 = Files.readString(var10);
+                  break;
+               }
             }
-            if (json == null) continue;
-            Model m = parse(gson.fromJson(json, JsonObject.class), name);
-            models.put(m.key, m);
-        }
-        loadMaterialManifests(gson);
-        resolveMaterials();
-    }
 
-    /** PART 1: loads every boxmodels/materials/<stem>.json manifest (disk
-     *  first, then the classpath) into {@link #materialManifests}. */
-    private void loadMaterialManifests(Gson gson) {
-        materialManifests.clear();
-        List<String> stems = new ArrayList<>();
-        Path dir = Path.of("boxmodels", "materials");
-        if (Files.isDirectory(dir)) {
-            try (var s = Files.list(dir)) { s.filter(p -> p.toString().endsWith(".json")).forEach(p -> stems.add(p.getFileName().toString().replaceFirst("\\.json$", ""))); }
-            catch (Exception ignored) { }
-        }
-        if (stems.isEmpty()) {
-            // classpath set (the packaged manifests)
-            for (String stem : MANIFEST_STEMS) {
-                try (InputStream in = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + stem + ".json")) {
-                    if (in != null) stems.add(stem);
-                } catch (Exception ignored) { }
+            if (var8 == null) {
+               try (InputStream var22 = DesignBridge.class.getResourceAsStream("/boxmodels/" + var21 + ".json")) {
+                  if (var22 != null) {
+                     var8 = new String(var22.readAllBytes(), StandardCharsets.UTF_8);
+                  }
+               }
             }
-        }
-        for (String stem : stems) {
-            try {
-                String json;
-                Path p = Path.of("boxmodels", "materials", stem + ".json");
-                if (Files.exists(p)) json = Files.readString(p);
-                else {
-                    try (InputStream in = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + stem + ".json")) {
-                        if (in == null) continue;
-                        json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                    }
-                }
-                JsonObject o = gson.fromJson(json, JsonObject.class);
-                Map<String, String> colorToTexture = new HashMap<>();
-                if (o.has("slots"))
-                    for (var e : o.getAsJsonArray("slots")) {
-                        JsonObject slot = e.getAsJsonObject();
-                        if (slot.has("color") && slot.has("texture")) {
-                            String c = slot.get("color").getAsString().replace("#", "").toLowerCase();
-                            colorToTexture.put(c, slot.get("texture").getAsString());
-                        }
-                    }
-                materialManifests.put(stem, colorToTexture);
-            } catch (Exception bad) {
-                System.err.println("[designbridge] bad materials manifest " + stem + ": " + bad);
+
+            if (var8 == null) {
+               System.err.println("[designbridge] MISSING MODEL '" + var21 + "' - rendering an animated placeholder rig");
+               Model var23 = this.parse((JsonObject)new Gson().fromJson(placeholderV1(var21), JsonObject.class), var21);
+               this.models.put(var23.key, var23);
+            } else {
+               Model var24 = this.parse((JsonObject)var1.fromJson(var8, JsonObject.class), var21);
+               this.models.put(var24.key, var24);
             }
-        }
-        if (!materialManifests.isEmpty())
-            System.out.println("[designbridge] " + materialManifests.size() + " strata.materials.v1 manifests loaded");
-    }
+         }
+      }
 
-    /** PART 1: the packaged per-asset manifest stems. */
-    private static final String[] MANIFEST_STEMS = {
-            "abyssal_kelp", "bramble_vine", "brass_gimbal_block", "buried_conduit",
-            "cedar_canopy_plate", "charter_lamp", "cloud_moss", "coolant_pipe",
-            "cooled_ingot", "grid_lamp", "grid_lamp_off", "mag_rail_plate",
-            "mirror_panel_floor", "mirror_panel_upright", "sluice_gate_steel"
-    };
+      this.loadMaterialManifests(var1);
+      this.resolveMaterials();
+   }
 
-    /** PART 1: the color->texture manifest for a model key (null = none). */
-    public Map<String, String> materialManifest(String modelKey) {
-        return materialManifests.get(modelKey);
-    }
+   private static String placeholderV1(String var0) {
+      return "{\"name\": \""
+         + var0
+         + " (PLACEHOLDER)\",\"format\": \"designbridge.boxmodel.v1\",\"bones\": [ {\"name\": \"body\", \"parent\": null, \"pivot\": [0, 0, 0], \"cubes\": [  {\"origin\": [-6, 0, -6], \"size\": [12, 14, 12], \"color\": \"#3d434b\"},  {\"origin\": [-4, 14, -4], \"size\": [8, 6, 8], \"color\": \"#22252a\"},  {\"origin\": [-4, 15, -4], \"size\": [2, 2, 2], \"color\": \"#41e0ff\"},  {\"origin\": [2, 15, -4], \"size\": [2, 2, 2], \"color\": \"#41e0ff\"} ] }, {\"name\": \"leg_l\", \"parent\": \"body\", \"pivot\": [-4, 0, 0], \"cubes\": [  {\"origin\": [-5, 0, -2], \"size\": [2, 8, 4], \"color\": \"#2e3339\"} ] }, {\"name\": \"leg_r\", \"parent\": \"body\", \"pivot\": [4, 0, 0], \"cubes\": [  {\"origin\": [3, 0, -2], \"size\": [2, 8, 4], \"color\": \"#2e3339\"} ] }]}";
+   }
 
-    /** PART 1: resolve by REAL key first, then the alias table. */
-    public Model modelAny(String keyOrAlias) {
-        Model m = models.get(keyOrAlias);
-        if (m != null) return m;
-        String alias = MODEL_ALIASES.get(keyOrAlias);
-        return alias != null ? models.get(alias) : null;
-    }
+   private void loadMaterialManifests(Gson var1) {
+      this.materialManifests.clear();
+      ArrayList<String> var2 = new ArrayList();
+      Path var3 = Path.of("boxmodels", "materials");
+      if (Files.isDirectory(var3)) {
+         try (Stream<Path> var4 = Files.list(var3)) {
+            var4.filter(var0 -> var0.toString().endsWith(".json")).forEach(var1x -> var2.add(var1x.getFileName().toString().replaceFirst("\\.json$", "")));
+         } catch (Exception var22) {
+         }
+      }
 
-    /** Public test hook: parse a raw JSON document (v1 or legacy v2/v3). */
-    public Model parseJson(String json, String keyHint) {
-        return parse(new Gson().fromJson(json, JsonObject.class), keyHint);
-    }
-
-    private Model parse(JsonObject root, String keyHint) {
-        if (root.has("format") && !root.get("format").isJsonNull()
-                && root.get("format").isJsonPrimitive() && !root.get("format").getAsJsonPrimitive().isNumber()
-                && "designbridge.boxmodel.v1".equals(root.get("format").getAsString()))
-            return parseV1(root, keyHint);
-        Model m = new Model();
-        m.key = root.has("key") ? root.get("key").getAsString() : keyHint;
-        if (root.has("cuboids")) {
-            for (JsonElement e : root.getAsJsonArray("cuboids")) {
-                JsonObject o = e.getAsJsonObject();
-                Cuboid c = new Cuboid();
-                c.from = vec(o, "from", new double[]{0, 0, 0});
-                c.to = vec(o, "to", new double[]{1, 1, 1});
-                c.rot = o.has("rot") ? vec(o, "rot", null) : null;
-                c.pivot = o.has("pivot") ? vec(o, "pivot", null) : null;
-                c.material = o.has("material") ? o.get("material").getAsString() : "smooth_stone";
-                c.bone = o.has("bone") ? o.get("bone").getAsString() : null;
-                c.wear = o.has("wear") ? o.get("wear").getAsFloat() : 0f;
-                c.emissive = o.has("emissive") && o.get("emissive").getAsBoolean();
-                if (o.has("emissiveChannel")) c.emissiveChannel = o.get("emissiveChannel").getAsString();
-                m.cuboids.add(c);
+      if (var2.isEmpty()) {
+         for (String var7 : MANIFEST_STEMS) {
+            try (InputStream var8 = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + var7 + ".json")) {
+               if (var8 != null) {
+                  var2.add(var7);
+               }
+            } catch (Exception var20) {
             }
-        }
-        if (root.has("sockets")) {
-            JsonObject so = root.getAsJsonObject("sockets");
-            for (Map.Entry<String, JsonElement> en : so.entrySet())
-                m.sockets.put(en.getKey(), vecEl(en.getValue()));
-        }
-        if (root.has("bones")) {                    // v3 articulation
-            JsonObject bo = root.getAsJsonObject("bones");
-            for (Map.Entry<String, JsonElement> en : bo.entrySet()) {
-                Bone b = new Bone(en.getKey());
-                JsonObject o = en.getValue().getAsJsonObject();
-                if (o.has("pivot")) b.pivot = vecEl(o.get("pivot"));
-                if (o.has("parent")) b.parent = o.get("parent").getAsString();
-                m.bones.put(b.name, b);
+         }
+      }
+
+      for (String var25 : var2) {
+         try {
+            Path var27 = Path.of("boxmodels", "materials", var25 + ".json");
+            String var26;
+            if (Files.exists(var27)) {
+               var26 = Files.readString(var27);
+            } else {
+               try (InputStream var28 = DesignBridge.class.getResourceAsStream("/boxmodels/materials/" + var25 + ".json")) {
+                  if (var28 == null) {
+                     continue;
+                  }
+
+                  var26 = new String(var28.readAllBytes(), StandardCharsets.UTF_8);
+               }
             }
-        }
-        return m;
-    }
 
-    // ------------------------------------------------------------------ designbridge.boxmodel.v1
-
-    /** Voxel scale: 16 voxels = 1 block. */
-    private static final double V1_S = 1.0 / 16.0;
-
-    /** Entity-anchored v1 models (feet anchor + local-origin yaw). */
-    private static final java.util.Set<String> ENTITY_ANCHORED =
-            java.util.Set.of("valkor", "gloom_stalker", "iron_colossus",
-                    // Stage A (Sprint 2A): the four v5 rigged mobs
-                    "moss_stalker", "gloom_lurker", "slag_hound", "kiln_warden",
-                    // PART 1: the Act II-IV boss exports (feet-anchored rigs)
-                    "valkor_iron_colossus", "ophir_abyssal_leviathan", "solis_zero_broken_relay");
-
-    private Model parseV1(JsonObject root, String fileKey) {
-        Model m = new Model();
-        m.key = fileKey;
-        m.name = root.has("name") && root.get("name").isJsonPrimitive() ? root.get("name").getAsString() : fileKey;
-        // Valkor (Phase 5) and the Phase 7 entity mobs (gloom_stalker,
-        // iron_colossus) are entity-anchored: feet anchor at local 0,0,0,
-        // yaw around local origin; machines + transition kit anchor to their
-        // placement cell (block-center alignment + Y=0 at the cell floor).
-        m.entityAnchored = ENTITY_ANCHORED.contains(fileKey);
-        double shift = m.entityAnchored ? 0.0 : 0.5;
-        JsonArray bones = root.has("bones") ? root.getAsJsonArray("bones") : new JsonArray();
-        for (JsonElement be : bones) {
-            JsonObject bo = be.getAsJsonObject();
-            String name = bo.has("name") ? bo.get("name").getAsString() : "bone";
-            Bone b = new Bone(name);
-            if (bo.has("parent") && !bo.get("parent").isJsonNull())
-                b.parent = bo.get("parent").getAsString();
-            double[] pv = vec(bo, "pivot", new double[]{0, 0, 0});
-            b.pivot = new double[]{pv[0] * V1_S + shift, pv[1] * V1_S, pv[2] * V1_S + shift};
-            m.bones.put(name, b);
-            m.boneOrder.add(b);
-            JsonArray cubes = bo.has("cubes") ? bo.getAsJsonArray("cubes") : new JsonArray();
-            for (JsonElement ce : cubes) {
-                JsonObject co = ce.getAsJsonObject();
-                Cuboid c = new Cuboid();
-                double[] o = vec(co, "origin", new double[]{0, 0, 0});
-                double[] s = vec(co, "size", new double[]{1, 1, 1});
-                // origin/size (voxels) -> min/max bounds (blocks) with the
-                // cell-center XZ alignment + Y=0 floor grounding
-                c.from = new double[]{o[0] * V1_S + shift, o[1] * V1_S, o[2] * V1_S + shift};
-                c.to = new double[]{(o[0] + s[0]) * V1_S + shift, (o[1] + s[1]) * V1_S, (o[2] + s[2]) * V1_S + shift};
-                String color = co.has("color") ? co.get("color").getAsString() : null;
-                String[] mat = hexMaterial(color);
-                c.material = mat[0];
-                c.emissiveChannel = mat[1];
-                c.emissive = mat[1] != null;
-                c.wear = c.emissive ? 0f : 0.15f;
-                // PART 1: keep the AUTHORING color for the materials.json binding
-                c.hexColor = color == null ? null : color.replace("#", "").toLowerCase();
-                c.bone = name;
-                m.cuboids.add(c);
+            JsonObject var29 = (JsonObject)var1.fromJson(var26, JsonObject.class);
+            HashMap var9 = new HashMap();
+            if (var29.has("slots")) {
+               for (JsonElement var11 : var29.getAsJsonArray("slots")) {
+                  JsonObject var12 = var11.getAsJsonObject();
+                  if (var12.has("color") && var12.has("texture")) {
+                     String var13 = var12.get("color").getAsString().replace("#", "").toLowerCase();
+                     var9.put(var13, var12.get("texture").getAsString());
+                  }
+               }
             }
-            if (cubes.isEmpty()) {
-                // empty bone = SOCKET: registered with parent + pivot,
-                // queryable live through socketWorld() after hierarchy + yaw
-                m.sockets.put(name, b.pivot.clone());
-                m.socketBones.put(name, name);
+
+            this.materialManifests.put(var25, var9);
+         } catch (Exception var18) {
+            System.err.println("[designbridge] bad materials manifest " + var25 + ": " + var18);
+         }
+      }
+
+      if (!this.materialManifests.isEmpty()) {
+         System.out.println("[designbridge] " + this.materialManifests.size() + " strata.materials.v1 manifests loaded");
+      }
+   }
+
+   public Map<String, String> materialManifest(String var1) {
+      return this.materialManifests.get(var1);
+   }
+
+   public Model modelAny(String var1) {
+      Model var2 = this.models.get(var1);
+      if (var2 != null) {
+         return var2;
+      } else {
+         String var3 = MODEL_ALIASES.get(var1);
+         return var3 != null ? this.models.get(var3) : null;
+      }
+   }
+
+   public Model parseJson(String var1, String var2) {
+      return this.parse((JsonObject)new Gson().fromJson(var1, JsonObject.class), var2);
+   }
+
+   private Model parse(JsonObject var1, String var2) {
+      if (var1.has("format")
+         && !var1.get("format").isJsonNull()
+         && var1.get("format").isJsonPrimitive()
+         && !var1.get("format").getAsJsonPrimitive().isNumber()
+         && "designbridge.boxmodel.v1".equals(var1.get("format").getAsString())) {
+         return this.parseV1(var1, var2);
+      } else {
+         Model var3 = new Model();
+         var3.key = var1.has("key") ? var1.get("key").getAsString() : var2;
+         if (var1.has("cuboids")) {
+            for (JsonElement var5 : var1.getAsJsonArray("cuboids")) {
+               JsonObject var6 = var5.getAsJsonObject();
+               Cuboid var7 = new Cuboid();
+               var7.from = vec(var6, "from", new double[]{0.0, 0.0, 0.0});
+               var7.to = vec(var6, "to", new double[]{1.0, 1.0, 1.0});
+               var7.rot = var6.has("rot") ? vec(var6, "rot", null) : null;
+               var7.pivot = var6.has("pivot") ? vec(var6, "pivot", null) : null;
+               var7.material = var6.has("material") ? var6.get("material").getAsString() : "smooth_stone";
+               var7.bone = var6.has("bone") ? var6.get("bone").getAsString() : null;
+               var7.wear = var6.has("wear") ? var6.get("wear").getAsFloat() : 0.0F;
+               var7.emissive = var6.has("emissive") && var6.get("emissive").getAsBoolean();
+               if (var6.has("emissiveChannel")) {
+                  var7.emissiveChannel = var6.get("emissiveChannel").getAsString();
+               }
+
+               var3.cuboids.add(var7);
             }
-        }
-        if (root.has("animations")) {
-            JsonObject an = root.getAsJsonObject("animations");
-            for (Map.Entry<String, JsonElement> en : an.entrySet()) {
-                String clipName = en.getKey();
-                JsonObject co = en.getValue().getAsJsonObject();
-                boolean loop = co.has("loop") && co.get("loop").getAsBoolean();
-                JsonArray keys = co.has("keys") ? co.getAsJsonArray("keys") : new JsonArray();
-                // group keys by bone, then sort each group by t
-                Map<String, List<double[]>> byBone = new LinkedHashMap<>();
-                float dur = 0f;
-                for (JsonElement ke : keys) {
-                    JsonObject k = ke.getAsJsonObject();
-                    String bone = k.has("bone") ? k.get("bone").getAsString() : "bone";
-                    double[] rot = vec(k, "rot", new double[]{0, 0, 0});
-                    double[] pos = k.has("pos") ? vec(k, "pos", new double[]{0, 0, 0}) : new double[]{0, 0, 0};
-                    double t = k.has("t") ? k.get("t").getAsDouble() : 0;
-                    dur = Math.max(dur, (float) t);
-                    byBone.computeIfAbsent(bone, bb -> new ArrayList<>()).add(new double[]{t, rot[0], rot[1], rot[2], pos[0], pos[1], pos[2]});
-                }
-                Clip clip = new Clip(clipName, loop, dur);
-                for (Map.Entry<String, List<double[]>> te : byBone.entrySet()) {
-                    List<double[]> k = te.getValue();
-                    k.sort((a, b2) -> Double.compare(a[0], b2[0]));
-                    int n = k.size();
-                    float[] ts = new float[n];
-                    float[][] rot = new float[n][3], pos = new float[n][3];
-                    for (int i = 0; i < n; i++) {
-                        double[] row = k.get(i);
-                        ts[i] = (float) row[0];
-                        rot[i][0] = (float) row[1]; rot[i][1] = (float) row[2]; rot[i][2] = (float) row[3];
-                        pos[i][0] = (float) row[4]; pos[i][1] = (float) row[5]; pos[i][2] = (float) row[6];
-                    }
-                    clip.tracks.put(te.getKey(), new Track(te.getKey(), ts, rot, pos));
-                }
-                m.clips.put(clipName, clip);
+         }
+
+         if (var1.has("sockets")) {
+            JsonObject var9 = var1.getAsJsonObject("sockets");
+
+            for (Entry var13 : var9.entrySet()) {
+               var3.sockets.put((String)var13.getKey(), vecEl((JsonElement)var13.getValue()));
             }
-        }
-        return m;
-    }
+         }
 
-    // ------------------------------------------------------------------ keyframe animator
+         if (var1.has("bones")) {
+            JsonObject var10 = var1.getAsJsonObject("bones");
 
-    /** Evaluates a clip at time t (seconds) into dest (reused map, minimal GC).
-     *  Loop clips wrap t % duration; non-loop clips clamp and hold the last
-     *  key. Each pose value is float[6] {rx,ry,rz,tx,ty,tz} - rot in DEGREES,
-     *  translation in BLOCK units (voxels / 16). Returns dest, or null when
-     *  the model/clip does not exist (caller falls back). */
-    public Map<String, float[]> evaluatePose(String modelKey, String clipName, float t, Map<String, float[]> dest) {
-        Model m = models.get(modelKey);
-        if (m == null) return null;
-        Clip c = m.clips.get(clipName);
-        if (c == null) return null;
-        return evalClip(c, t, dest);
-    }
+            for (Entry var14 : var10.entrySet()) {
+               Bone var15 = new Bone((String)var14.getKey());
+               JsonObject var8 = ((JsonElement)var14.getValue()).getAsJsonObject();
+               if (var8.has("pivot")) {
+                  var15.pivot = vecEl(var8.get("pivot"));
+               }
 
-    /** Static core (Valkor binds the parsed clips without holding a
-     *  DesignBridge instance): samples one clip into dest. */
-    public static Map<String, float[]> evalClip(Clip c, float t, Map<String, float[]> dest) {
-        float ct = c.duration > 1e-6f ? (c.loop ? positiveMod(t, c.duration) : Math.min(Math.max(t, 0f), c.duration)) : 0f;
-        for (Track tr : c.tracks.values()) {
-            float[] pose = dest.get(tr.bone);
-            if (pose == null || pose.length < 6) { pose = new float[6]; dest.put(tr.bone, pose); }
-            int n = tr.ts.length;
-            if (n == 0) continue;
-            // bracketing keys (ts sorted ascending; hold boundaries)
-            int i = 0;
-            while (i < n - 1 && tr.ts[i + 1] < ct) i++;
-            if (i >= n - 1) {                       // at/after the last key: hold
-                pose[0] = tr.rot[n - 1][0]; pose[1] = tr.rot[n - 1][1]; pose[2] = tr.rot[n - 1][2];
-                pose[3] = (float) (tr.pos[n - 1][0] * V1_S); pose[4] = (float) (tr.pos[n - 1][1] * V1_S); pose[5] = (float) (tr.pos[n - 1][2] * V1_S);
-                continue;
+               if (var8.has("parent")) {
+                  var15.parent = var8.get("parent").getAsString();
+               }
+
+               var3.bones.put(var15.name, var15);
             }
-            float t0 = tr.ts[i], t1 = tr.ts[i + 1];
-            float f = t1 > t0 + 1e-6f ? (ct - t0) / (t1 - t0) : 0f;
-            f = Math.max(0f, Math.min(1f, f));
-            for (int a = 0; a < 3; a++) {
-                pose[a] = tr.rot[i][a] + (tr.rot[i + 1][a] - tr.rot[i][a]) * f;
-                pose[3 + a] = (float) ((tr.pos[i][a] + (tr.pos[i + 1][a] - tr.pos[i][a]) * f) * V1_S);
+         }
+
+         return var3;
+      }
+   }
+
+   private Model parseV1(JsonObject var1, String var2) {
+      Model var3 = new Model();
+      var3.key = var2;
+      var3.name = var1.has("name") && var1.get("name").isJsonPrimitive() ? var1.get("name").getAsString() : var2;
+      var3.entityAnchored = ENTITY_ANCHORED.contains(var2);
+      double var4 = var3.entityAnchored ? 0.0 : 0.5;
+
+      for (JsonElement var8 : var1.has("bones") ? var1.getAsJsonArray("bones") : new JsonArray()) {
+         JsonObject var9 = var8.getAsJsonObject();
+         String var10 = var9.has("name") ? var9.get("name").getAsString() : "bone";
+         Bone var11 = new Bone(var10);
+         if (var9.has("parent") && !var9.get("parent").isJsonNull()) {
+            var11.parent = var9.get("parent").getAsString();
+         }
+
+         double[] var12 = vec(var9, "pivot", new double[]{0.0, 0.0, 0.0});
+         var11.pivot = new double[]{var12[0] * 0.0625 + var4, var12[1] * 0.0625, var12[2] * 0.0625 + var4};
+         var3.bones.put(var10, var11);
+         var3.boneOrder.add(var11);
+         JsonArray var13 = var9.has("cubes") ? var9.getAsJsonArray("cubes") : new JsonArray();
+
+         for (JsonElement var15 : var13) {
+            JsonObject var16 = var15.getAsJsonObject();
+            Cuboid var17 = new Cuboid();
+            double[] var18 = vec(var16, "origin", new double[]{0.0, 0.0, 0.0});
+            double[] var19 = vec(var16, "size", new double[]{1.0, 1.0, 1.0});
+            var17.from = new double[]{var18[0] * 0.0625 + var4, var18[1] * 0.0625, var18[2] * 0.0625 + var4};
+            var17.to = new double[]{(var18[0] + var19[0]) * 0.0625 + var4, (var18[1] + var19[1]) * 0.0625, (var18[2] + var19[2]) * 0.0625 + var4};
+            String var20 = var16.has("color") ? var16.get("color").getAsString() : null;
+            String[] var21 = hexMaterial(var20);
+            var17.material = var21[0];
+            var17.emissiveChannel = var21[1];
+            var17.emissive = var21[1] != null;
+            var17.wear = var17.emissive ? 0.0F : 0.15F;
+            var17.hexColor = var20 == null ? null : var20.replace("#", "").toLowerCase();
+            var17.bone = var10;
+            var3.cuboids.add(var17);
+         }
+
+         if (var13.isEmpty()) {
+            var3.sockets.put(var10, (double[])var11.pivot.clone());
+            var3.socketBones.put(var10, var10);
+         }
+      }
+
+      if (var1.has("animations")) {
+         JsonObject var26 = var1.getAsJsonObject("animations");
+
+         for (Entry var28 : var26.entrySet()) {
+            String var29 = (String)var28.getKey();
+            JsonObject var30 = ((JsonElement)var28.getValue()).getAsJsonObject();
+            boolean var31 = var30.has("loop") && var30.get("loop").getAsBoolean();
+            JsonArray var32 = var30.has("keys") ? var30.getAsJsonArray("keys") : new JsonArray();
+            LinkedHashMap<String, List<double[]>> var33 = new LinkedHashMap<>();
+            float var34 = 0.0F;
+
+            for (JsonElement var37 : var32) {
+               JsonObject var39 = var37.getAsJsonObject();
+               String var41 = var39.has("bone") ? var39.get("bone").getAsString() : "bone";
+               double[] var43 = vec(var39, "rot", new double[]{0.0, 0.0, 0.0});
+               double[] var45 = var39.has("pos") ? vec(var39, "pos", new double[]{0.0, 0.0, 0.0}) : new double[]{0.0, 0.0, 0.0};
+               double var22 = var39.has("t") ? var39.get("t").getAsDouble() : 0.0;
+               var34 = Math.max(var34, (float)var22);
+               var33.computeIfAbsent(var41, var0 -> new ArrayList<>()).add(new double[]{var22, var43[0], var43[1], var43[2], var45[0], var45[1], var45[2]});
             }
-        }
-        return dest;
-    }
 
-    private static float positiveMod(float t, float dur) {
-        float m = t % dur;
-        return m < 0 ? m + dur : m;
-    }
+            Clip var36 = new Clip(var29, var31, var34);
 
-    // ------------------------------------------------------------------ sockets
+            for (Entry<String, List<double[]>> var40 : var33.entrySet()) {
+               List<double[]> var42 = var40.getValue();
+               var42.sort((var0, var1x) -> Double.compare(var0[0], var1x[0]));
+               int var44 = var42.size();
+               float[] var46 = new float[var44];
+               float[][] var47 = new float[var44][3];
+               float[][] var23 = new float[var44][3];
 
-    /** Live world-space position of a socket after the full bone-chain pose
-     *  transform + whole-model yaw + world translation (+ optional uniform
-     *  render scale around the anchor). Returns null for unknown sockets. */
-    public double[] socketWorld(String modelKey, String socketName, double wx, double wy, double wz,
-                                float yawDeg, Map<String, float[]> poses, float scale) {
-        Model m = models.get(modelKey);
-        if (m == null) return null;
-        double[] p = m.sockets.get(socketName);
-        String bone = m.socketBones.get(socketName);
-        if (p == null) {
-            // ---- Stage-C ingest: DETERMINISTIC SOCKET FALLBACK CHAIN ----
-            // A raw Studio export without authored "sockets" metadata never
-            // silently fails: the socket resolves to the model's OWN bone of
-            // the same name (Stage A authored socket bones like weakpoint_drum
-            // into the v5 exports), then to a named fallback bone, then null.
-            String fb = null;
-            if (m.bones.containsKey(socketName)) fb = socketName;
-            else fb = SOCKET_BONE_FALLBACK.get(modelKey + ":" + socketName);
-            if (fb != null) {
-                Bone b = m.bones.get(fb);
-                if (b != null) {
-                    p = new double[]{b.pivot[0], b.pivot[1], b.pivot[2]};
-                    bone = fb;
-                }
+               for (int var24 = 0; var24 < var44; var24++) {
+                  double[] var25 = (double[])var42.get(var24);
+                  var46[var24] = (float)var25[0];
+                  var47[var24][0] = (float)var25[1];
+                  var47[var24][1] = (float)var25[2];
+                  var47[var24][2] = (float)var25[3];
+                  var23[var24][0] = (float)var25[4];
+                  var23[var24][1] = (float)var25[5];
+                  var23[var24][2] = (float)var25[6];
+               }
+
+               var36.tracks.put((String)var40.getKey(), new Track((String)var40.getKey(), var46, var47, var23));
             }
-        }
-        if (p == null) return null;
-        if (bone != null && poses != null && !poses.isEmpty())
-            p = boneTransformPoint(m, bone, p, poses);
-        p = rotYAroundPivot(p[0], p[1], p[2], yawDeg,
-                m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5});
-        return new double[]{wx + p[0] * scale, wy + p[1] * scale, wz + p[2] * scale};
-    }
 
-    /** Stage-C ingest: named socket -> fallback bone per model (the task's
-     *  deterministic resolution table; e.g. the Kiln Warden's weakpoint_drum
-     *  falls back to the radiator bone when socket metadata is absent). */
-    private static final Map<String, String> SOCKET_BONE_FALLBACK = Map.of(
-            "kiln_warden:weakpoint_drum", "radiator",
-            "field_tether_stake:power_in", "capacitor",
-            "field_tether_stake:light_origin", "lantern_crown",
-            "catenary_power_pylon:cable_anchor_L", "insulator_left",
-            "catenary_power_pylon:cable_anchor_R", "insulator_right",
-            "oscilloscope_field_console:power_in", "rear_junction");
+            var3.clips.put(var29, var36);
+         }
+      }
 
-    /** Stage-C ingest: true when a socket resolves through authored metadata
-     *  OR the deterministic fallback chain (boot-gate + tests). */
-    public boolean socketResolves(String modelKey, String socketName) {
-        Model m = models.get(modelKey);
-        if (m == null) return false;
-        if (m.sockets.containsKey(socketName)) return true;
-        if (m.bones.containsKey(socketName)) return true;
-        return SOCKET_BONE_FALLBACK.containsKey(modelKey + ":" + socketName);
-    }
+      return var3;
+   }
 
-    // ------------------------------------------------------------------ accessors
-
-    public Model model(String key) { return models.get(key); }
-    public Map<String, Model> models() { return models; }
-
-    private static double[] vec(JsonObject o, String k, double[] def) {
-        if (!o.has(k)) return def;
-        return vecEl(o.get(k));
-    }
-
-    /** Accepts either a JSON array [x,y,z] or an object {"x":..,"y":..,"z":..}. */
-    private static double[] vecEl(JsonElement el) {
-        if (el.isJsonArray()) {
-            JsonArray a = el.getAsJsonArray();
-            return new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()};
-        }
-        JsonObject o = el.getAsJsonObject();
-        return new double[]{o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble()};
-    }
-
-    private void resolveMaterials() {
-        BlockRegistry reg = BlockRegistry.get();
-        for (Model m : models.values()) {
-            // PART 1: the per-model color->texture manifest (strata.materials.v1)
-            Map<String, String> manifest = materialManifests.get(m.key);
-            for (Cuboid c : m.cuboids) {
-                // manifest binding wins when the texture baked as a standalone
-                // material layer - the authored color drives the texture
-                int manifestLayer = -1;
-                if (manifest != null && c.hexColor != null) {
-                    String texture = manifest.get(c.hexColor);
-                    if (texture != null) manifestLayer = Atlas.textureLayerAny(texture);
-                }
-                if (manifestLayer >= 0) {
-                    c.layerTop = c.layerSide = c.layerBottom = manifestLayer;
-                } else {
-                    int id = reg.id(c.material);
-                    BlockRegistry.Def d = id > 0 ? reg.def(id) : null;
-                    if (d != null) {
-                        c.layerTop = d.layerTop;
-                        c.layerSide = d.layerSide;
-                        c.layerBottom = d.layerBottom;
-                    } else {
-                        BlockRegistry.Def fb = reg.def(bf.game.Blocks.STONE);
-                        c.layerTop = fb.layerTop;
-                        c.layerSide = fb.layerSide;
-                        c.layerBottom = fb.layerBottom;
-                    }
-                }
-                c.rFrom = c.from.clone();
-                c.rTo = c.to.clone();
-                if (c.rot != null) {
-                    // rotated cuboid: grow a conservative AABB around the rotated corners
-                    double[] mn = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
-                    double[] mx = {Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE};
-                    for (int i = 0; i < 8; i++) {
-                        double px = (i & 1) == 0 ? c.from[0] : c.to[0];
-                        double py = (i & 2) == 0 ? c.from[1] : c.to[1];
-                        double pz = (i & 4) == 0 ? c.from[2] : c.to[2];
-                        double[] p = rotate(px, py, pz, c);
-                        for (int a = 0; a < 3; a++) {
-                            mn[a] = Math.min(mn[a], p[a]);
-                            mx[a] = Math.max(mx[a], p[a]);
-                        }
-                    }
-                    c.rFrom = mn;
-                    c.rTo = mx;
-                }
+   /** v5.6.1: name of the model's first looping clip (for data-driven machine
+    *  animation fallbacks), or null when the model has no looping clip. */
+   public String firstLoopingClip(String var1) {
+      Model var2 = this.models.get(var1);
+      if (var2 == null) {
+         return null;
+      } else {
+         for (Entry<String, Clip> var4 : var2.clips.entrySet()) {
+            if (var4.getValue().loop) {
+               return var4.getKey();
             }
-        }
-    }
+         }
 
-    private static double[] rotate(double x, double y, double z, Cuboid c) {
-        double[] pivot = c.pivot != null ? c.pivot
-                : new double[]{(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2, (c.from[2] + c.to[2]) / 2};
-        double px = x - pivot[0], py = y - pivot[1], pz = z - pivot[2];
-        double rad = Math.PI / 180.0;
-        if (c.rot[0] != 0) {   // pitch around X
-            double a = c.rot[0] * rad, s = Math.sin(a), co = Math.cos(a);
-            double ny = py * co - pz * s, nz = py * s + pz * co;
-            py = ny; pz = nz;
-        }
-        if (c.rot[1] != 0) {   // yaw around Y
-            double a = c.rot[1] * rad, s = Math.sin(a), co = Math.cos(a);
-            double nx = px * co + pz * s, nz = -px * s + pz * co;
-            px = nx; pz = nz;
-        }
-        if (c.rot[2] != 0) {   // roll around Z
-            double a = c.rot[2] * rad, s = Math.sin(a), co = Math.cos(a);
-            double nx = px * co - py * s, ny = px * s + py * co;
-            px = nx; py = ny;
-        }
-        return new double[]{px + pivot[0], py + pivot[1], pz + pivot[2]};
-    }
+         return null;
+      }
+   }
 
-    // ------------------------------------------------------------------ mesh compile
+   public Map<String, float[]> evaluatePose(String var1, String var2, float var3, Map<String, float[]> var4) {
+      Model var5 = this.models.get(var1);
+      if (var5 == null) {
+         return null;
+      } else {
+         Clip var6 = var5.clips.get(var2);
+         return var6 == null ? null : evalClip(var6, var3, var4);
+      }
+   }
 
-    /** Legacy v2 entry point (static models). */
-    public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
-                           float aoSlot, float sky, float blk) {
-        return appendModel(fb, key, x, y, z, aoSlot, sky, blk, 0f, null, 1f);
-    }
+   public static Map<String, float[]> evalClip(Clip var0, float var1, Map<String, float[]> var2) {
+      float var3 = var0.duration > 1.0E-6F ? (var0.loop ? positiveMod(var1, var0.duration) : Math.min(Math.max(var1, 0.0F), var0.duration)) : 0.0F;
 
-    /** v3/v1: appends the model's triangles (13-float terrain layout) into fb at
-     *  world cell (x,y,z) with a live pose:
-     *   - yawDeg rotates the whole model around its yaw center (cell center
-     *     0.5,0.5 for block-anchored models; local origin for entity-anchored),
-     *   - bonePoses maps bone name -> {rx, ry, rz} DEGREES (+ optional tx,ty,tz
-     *     translation in block units when length >= 6) applied around each
-     *     bone pivot, LEAF first then up the parent chain (parents carry
-     *     children), after the cuboid's static rot,
-     *   - emisMult scales the vEmis glow (capped at 6, floor 0.15).
-     *  aoSlot carries the power band. Returns the appended vertex count. */
-    public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
-                           float aoSlot, float sky, float blk,
-                           float yawDeg, Map<String, float[]> bonePoses, float emisMult) {
-        return appendModel(fb, key, x, y, z, aoSlot, sky, blk, yawDeg, bonePoses, emisMult, null);
-    }
+      for (Track var5 : var0.tracks.values()) {
+         float[] var6 = (float[])var2.get(var5.bone);
+         if (var6 == null || var6.length < 6) {
+            var6 = new float[6];
+            var2.put(var5.bone, var6);
+         }
 
-    /** Phase 7 overload: per-BONE emissive override (bone name -> multiplier).
-     *  Bones absent from the map fall back to the global emisMult - this is how
-     *  capacitor_bank lights its four charge bars individually against the live
-     *  grid charge ratio while the cabinet stays steady. */
-    public int appendModel(java.nio.FloatBuffer fb, String key, float x, float y, float z,
-                           float aoSlot, float sky, float blk,
-                           float yawDeg, Map<String, float[]> bonePoses, float emisMult,
-                           Map<String, Float> boneEmis) {
-        Model m = models.get(key);
-        if (m == null) return 0;
-        boolean posed = bonePoses != null && !bonePoses.isEmpty() && !m.bones.isEmpty();
-        int verts = 0;
-        for (int ci = 0; ci < m.cuboids.size(); ci++) {
-            Cuboid c = m.cuboids.get(ci);
-            ensureBounds(c);
-            // sealed-volume interior culling only for STATIC axis-aligned cuboids:
-            // rotated or boned parts move, so their shared faces may surface
-            boolean movable = c.rot != null || (c.bone != null && posed);
-            for (int f = 0; f < 6; f++) {
-                if (!movable && faceCulled(m, ci, f)) continue;
-                verts += appendFace(fb, m, c, f, x, y, z, aoSlot, sky, blk,
-                        yawDeg, posed ? bonePoses : null, emisMult, boneEmis);
+         int var7 = var5.ts.length;
+         if (var7 != 0) {
+            int var8 = 0;
+
+            while (var8 < var7 - 1 && var5.ts[var8 + 1] < var3) {
+               var8++;
             }
-        }
-        return verts;
-    }
 
-    /** Interior face culling: two axis-aligned cuboids that tile against each
-     *  other drop the shared internal face (a sealed volume, no z-fighting
-     *  seams). Rotated cuboids never cull - correctness over micro-optimization. */
-    private boolean faceCulled(Model m, int ci, int face) {
-        Cuboid self = m.cuboids.get(ci);
-        ensureBounds(self);
-        if (self.rot != null) return false;
-        // face axis: 0/1 = X, 2/3 = Y, 4/5 = Z (from FACE_N semantics)
-        int axis = face / 2;
-        boolean positive = (face % 2) == 0;
-        double boundary = positive ? self.rTo[axis] : self.rFrom[axis];
-        int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
-        for (int j = 0; j < m.cuboids.size(); j++) {
-            if (j == ci) continue;
-            Cuboid o = m.cuboids.get(j);
-            ensureBounds(o);
-            if (o.rot != null) continue;
-            // neighbor on the far side of this face, flush with it
-            boolean flush = positive
-                    ? Math.abs(o.rFrom[axis] - boundary) < 1e-6
-                    : Math.abs(o.rTo[axis] - boundary) < 1e-6;
-            if (!flush) continue;
-            // projections must overlap on BOTH tangent axes
-            if (o.rTo[a1] > self.rFrom[a1] + 1e-6 && o.rFrom[a1] < self.rTo[a1] - 1e-6
-                    && o.rTo[a2] > self.rFrom[a2] + 1e-6 && o.rFrom[a2] < self.rTo[a2] - 1e-6)
-                return true;
-        }
-        return false;
-    }
+            if (var8 >= var7 - 1) {
+               var6[0] = var5.rot[var7 - 1][0];
+               var6[1] = var5.rot[var7 - 1][1];
+               var6[2] = var5.rot[var7 - 1][2];
+               var6[3] = (float)((double)var5.pos[var7 - 1][0] * 0.0625);
+               var6[4] = (float)((double)var5.pos[var7 - 1][1] * 0.0625);
+               var6[5] = (float)((double)var5.pos[var7 - 1][2] * 0.0625);
+            } else {
+               float var9 = var5.ts[var8];
+               float var10 = var5.ts[var8 + 1];
+               float var11 = var10 > var9 + 1.0E-6F ? (var3 - var9) / (var10 - var9) : 0.0F;
+               var11 = Math.max(0.0F, Math.min(1.0F, var11));
 
-    /** Initializes the rotated/world-oriented AABB lazily (manual models skip
-     *  resolveMaterials; production models get it from loadAll). */
-    private static void ensureBounds(Cuboid c) {
-        if (c.rFrom == null || c.rTo == null) {
-            c.rFrom = c.from.clone();
-            c.rTo = c.to.clone();
-        }
-    }
+               for (int var12 = 0; var12 < 3; var12++) {
+                  var6[var12] = var5.rot[var8][var12] + (var5.rot[var8 + 1][var12] - var5.rot[var8][var12]) * var11;
+                  var6[3 + var12] = (float)((double)(var5.pos[var8][var12] + (var5.pos[var8 + 1][var12] - var5.pos[var8][var12]) * var11) * 0.0625);
+               }
+            }
+         }
+      }
 
-    /** FACE_N: {normal axis offsets} - indices 0..5 = +X,-X,+Y,-Y,+Z,-Z. */
-    private static final int[][] FACE_N = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+      return var2;
+   }
 
-    private int appendFace(java.nio.FloatBuffer fb, Model m, Cuboid c, int f,
-                           float x, float y, float z, float aoSlot, float sky, float blk,
-                           float yawDeg, Map<String, float[]> bonePoses, float emisMult,
-                           Map<String, Float> boneEmis) {
-        int[] n = FACE_N[f];
-        int layer = (f == 2) ? c.layerTop : (f == 3) ? c.layerBottom : c.layerSide;
-        if (layer < 0) layer = c.layerSide;
-        // 4 corners of the face in cuboid-local space
-        double[][] corners = faceCorners(c, f);
-        // normal: static rot, then bone chain, then model yaw (directions only)
-        double[] nv = c.rot != null ? rotateNormal(n, c) : new double[]{n[0], n[1], n[2]};
-        if (bonePoses != null && c.bone != null)
-            nv = boneNormal(m, c, nv, bonePoses);
-        if (yawDeg != 0f)
-            nv = rotY(nv[0], nv[1], nv[2], yawDeg);
-        // v3/v1 dynamic emissive: multiplier rides the free vEmis vertex float
-        // (chunk.frag: diffuse * vEmis * 2.2) - no shader/UBO changes needed.
-        // Phase 7: a per-bone override wins over the global multiplier.
-        float emis = c.emissive ? Math.min(6f, Math.max(0.15f,
-                boneEmis != null && c.bone != null && boneEmis.containsKey(c.bone) ? boneEmis.get(c.bone) : emisMult)) : 0f;
-        float ao = c.rot == null && c.bone == null ? Math.max(0.25f, 1f - c.wear * 0.55f) : Math.max(0.30f, 1f - c.wear * 0.45f);
-        float slot = aoSlot > 0 ? aoSlot : ao;
-        double[] yawCtr = m.entityAnchored ? new double[]{0, 0} : new double[]{0.5, 0.5};
-        double[][] w = new double[4][];
-        for (int i = 0; i < 4; i++) {
-            double[] p = corners[i];
-            double[] pt = c.rot != null ? rotate(p[0], p[1], p[2], c) : p;
-            if (bonePoses != null && c.bone != null)
-                pt = boneTransform(m, c, pt, bonePoses);
-            if (yawDeg != 0f)
-                pt = rotYAroundPivot(pt[0], pt[1], pt[2], yawDeg, yawCtr);
-            w[i] = pt;
-        }
-        float[] us = {0, 1, 1, 0}, vs = {0, 0, 1, 1};
-        int[] order = {0, 1, 2, 0, 2, 3};
-        for (int i : order) {
-            fb.put((float) (x + w[i][0])).put((float) (y + w[i][1])).put((float) (z + w[i][2]));
-            fb.put(us[i]).put(vs[i]).put(layer);
-            fb.put((float) nv[0]).put((float) nv[1]).put((float) nv[2]);
-            fb.put(sky).put(blk).put(slot).put(emis);
-        }
-        return 6;
-    }
+   private static float positiveMod(float var0, float var1) {
+      float var2 = var0 % var1;
+      return var2 < 0.0F ? var2 + var1 : var2;
+   }
 
-    // ---- v3/v1 transform helpers (pipeline: static rot -> bone chain leaf->root -> model yaw) ----
+   public double[] socketWorld(String var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11) {
+      Model var12 = this.models.get(var1);
+      if (var12 == null) {
+         return null;
+      } else {
+         double[] var13 = var12.sockets.get(var2);
+         String var14 = var12.socketBones.get(var2);
+         if (var13 == null) {
+            Object var15 = null;
+            if (var12.bones.containsKey(var2)) {
+               var15 = var2;
+            } else {
+               var15 = SOCKET_BONE_FALLBACK.get(var1 + ":" + var2);
+            }
 
-    /** Rotates a block-local point around each bone pivot in the cuboid's chain,
-     *  LEAF first then up the parent links (so parent rotations + translations
-     *  carry children). Pose rows are {rx,ry,rz} or {rx,ry,rz,tx,ty,tz}. */
-    private double[] boneTransform(Model m, Cuboid c, double[] pt, Map<String, float[]> poses) {
-        return boneTransformPoint(m, c.bone, pt, poses);
-    }
+            if (var15 != null) {
+               Bone var16 = var12.bones.get(var15);
+               if (var16 != null) {
+                  var13 = new double[]{var16.pivot[0], var16.pivot[1], var16.pivot[2]};
+                  var14 = (String)var15;
+               }
+            }
+         }
 
-    /** Chain transform of an arbitrary point riding `boneName`. */
-    private double[] boneTransformPoint(Model m, String boneName, double[] pt, Map<String, float[]> poses) {
-        ArrayList<String> chain = new ArrayList<>();
-        String bn = boneName;
-        while (bn != null && m.bones.containsKey(bn)) {
-            chain.add(bn);                       // leaf-first
-            bn = m.bones.get(bn).parent;
-            if (chain.size() > 8) break;        // cycle guard
-        }
-        for (String name : chain) {
-            float[] a = poses.get(name);
-            if (a == null) continue;
-            double[] pivot = m.bones.get(name).pivot;
-            pt = rotXyz(pt[0], pt[1], pt[2], pivot, a[0], a[1], a[2]);
-            if (a.length >= 6)                  // v1 keyframe translation (block units)
-                pt = new double[]{pt[0] + a[3], pt[1] + a[4], pt[2] + a[5]};
-        }
-        return pt;
-    }
+         if (var13 == null) {
+            return null;
+         } else {
+            if (var14 != null && var10 != null && !var10.isEmpty()) {
+               var13 = this.boneTransformPoint(var12, var14, var13, var10);
+            }
 
-    /** Direction-only version for normals (translations do not bend normals). */
-    private double[] boneNormal(Model m, Cuboid c, double[] n, Map<String, float[]> poses) {
-        String bn = c.bone;
-        ArrayList<String> chain = new ArrayList<>();
-        while (bn != null && m.bones.containsKey(bn)) {
-            chain.add(bn);
-            bn = m.bones.get(bn).parent;
-            if (chain.size() > 8) break;
-        }
-        for (String name : chain) {
-            float[] a = poses.get(name);
-            if (a == null) continue;
-            n = rotXyz(n[0], n[1], n[2], new double[]{0, 0, 0}, a[0], a[1], a[2]);
-        }
-        return n;
-    }
+            var13 = rotYAroundPivot(var13[0], var13[1], var13[2], (double)var9, var12.entityAnchored ? new double[]{0.0, 0.0} : new double[]{0.5, 0.5});
+            return new double[]{var3 + var13[0] * (double)var11, var5 + var13[1] * (double)var11, var7 + var13[2] * (double)var11};
+         }
+      }
+   }
 
-    /** Whole-model yaw around an explicit XZ center (cell 0.5/0.5, or local
-     *  origin for entity-anchored bodies like Valkor). */
-    private static double[] rotYAroundPivot(double x, double y, double z, double yawDeg, double[] ctr) {
-        double cx = x - ctr[0], cz = z - ctr[1];
-        double a = yawDeg * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
-        return new double[]{ctr[0] + cx * co + cz * s, y, ctr[1] - cx * s + cz * co};
-    }
+   public boolean socketResolves(String var1, String var2) {
+      Model var3 = this.models.get(var1);
+      if (var3 == null) {
+         return false;
+      } else if (var3.sockets.containsKey(var2)) {
+         return true;
+      } else {
+         return var3.bones.containsKey(var2) ? true : SOCKET_BONE_FALLBACK.containsKey(var1 + ":" + var2);
+      }
+   }
 
-    /** Yaw rotation for a direction vector. */
-    private static double[] rotY(double x, double y, double z, double yawDeg) {
-        double a = yawDeg * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
-        return new double[]{x * co + z * s, y, -x * s + z * co};
-    }
+   public Model model(String var1) {
+      return this.models.get(var1);
+   }
 
-    /** Generic X/Y/Z Euler rotation of a point around an arbitrary pivot (degrees). */
-    private static double[] rotXyz(double x, double y, double z, double[] pivot, double rx, double ry, double rz) {
-        double px = x - pivot[0], py = y - pivot[1], pz = z - pivot[2];
-        if (rx != 0) {
-            double a = rx * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
-            double ny = py * co - pz * s, nz = py * s + pz * co;
-            py = ny; pz = nz;
-        }
-        if (ry != 0) {
-            double a = ry * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
-            double nx = px * co + pz * s, nz = -px * s + pz * co;
-            px = nx; pz = nz;
-        }
-        if (rz != 0) {
-            double a = rz * Math.PI / 180.0, s = Math.sin(a), co = Math.cos(a);
-            double nx = px * co - py * s, ny = px * s + py * co;
-            px = nx; py = ny;
-        }
-        return new double[]{px + pivot[0], py + pivot[1], pz + pivot[2]};
-    }
+   public Map<String, Model> models() {
+      return this.models;
+   }
 
-    private double[] rotateNormal(int[] n, Cuboid c) {
-        double x = n[0], y = n[1], z = n[2];
-        double rad = Math.PI / 180.0;
-        if (c.rot[0] != 0) {
-            double a = c.rot[0] * rad, s = Math.sin(a), co = Math.cos(a);
-            double ny = y * co - z * s, nz = y * s + z * co; y = ny; z = nz;
-        }
-        if (c.rot[1] != 0) {
-            double a = c.rot[1] * rad, s = Math.sin(a), co = Math.cos(a);
-            double nx = x * co + z * s, nz = -x * s + z * co; x = nx; z = nz;
-        }
-        if (c.rot[2] != 0) {
-            double a = c.rot[2] * rad, s = Math.sin(a), co = Math.cos(a);
-            double nx = x * co - y * s, ny = x * s + y * co; x = nx; y = ny;
-        }
-        return new double[]{x, y, z};
-    }
+   private static double[] vec(JsonObject var0, String var1, double[] var2) {
+      return !var0.has(var1) ? var2 : vecEl(var0.get(var1));
+   }
 
-    /** CCW corners (viewed from outside) of face f in cuboid-local coords. */
-    private double[][] faceCorners(Cuboid c, int f) {
-        double x0 = c.from[0], x1 = c.to[0], y0 = c.from[1], y1 = c.to[1], z0 = c.from[2], z1 = c.to[2];
-        return switch (f) {
-            case 0 -> new double[][]{{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}};   // +X
-            case 1 -> new double[][]{{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}};   // -X
-            case 2 -> new double[][]{{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}};   // +Y
-            case 3 -> new double[][]{{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}};   // -Y
-            case 4 -> new double[][]{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}};   // +Z
-            default -> new double[][]{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}};   // -Z
-        };
-    }
+   private static double[] vecEl(JsonElement var0) {
+      if (var0.isJsonArray()) {
+         JsonArray var2 = var0.getAsJsonArray();
+         return new double[]{var2.get(0).getAsDouble(), var2.get(1).getAsDouble(), var2.get(2).getAsDouble()};
+      } else {
+         JsonObject var1 = var0.getAsJsonObject();
+         return new double[]{var1.get("x").getAsDouble(), var1.get("y").getAsDouble(), var1.get("z").getAsDouble()};
+      }
+   }
+
+   private void resolveMaterials() {
+      BlockRegistry var1 = BlockRegistry.get();
+
+      for (Model var3 : this.models.values()) {
+         Map var4 = this.materialManifests.get(var3.key);
+
+         for (Cuboid var6 : var3.cuboids) {
+            int var7 = -1;
+            if (var4 != null && var6.hexColor != null) {
+               String var8 = (String)var4.get(var6.hexColor);
+               if (var8 != null) {
+                  var7 = Atlas.textureLayerAny(var8);
+               }
+            }
+
+            if (var7 >= 0) {
+               var6.layerTop = var6.layerSide = var6.layerBottom = var7;
+            } else {
+               int var19 = var1.id(var6.material);
+               BlockRegistry.Def var9 = var19 > 0 ? var1.def(var19) : null;
+               if (var9 != null) {
+                  var6.layerTop = var9.layerTop;
+                  var6.layerSide = var9.layerSide;
+                  var6.layerBottom = var9.layerBottom;
+               } else {
+                  BlockRegistry.Def var10 = var1.def(3);
+                  var6.layerTop = var10.layerTop;
+                  var6.layerSide = var10.layerSide;
+                  var6.layerBottom = var10.layerBottom;
+               }
+            }
+
+            var6.rFrom = (double[])var6.from.clone();
+            var6.rTo = (double[])var6.to.clone();
+            if (var6.rot != null) {
+               double[] var20 = new double[]{Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
+               double[] var21 = new double[]{Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE};
+
+               for (int var22 = 0; var22 < 8; var22++) {
+                  double var11 = (var22 & 1) == 0 ? var6.from[0] : var6.to[0];
+                  double var13 = (var22 & 2) == 0 ? var6.from[1] : var6.to[1];
+                  double var15 = (var22 & 4) == 0 ? var6.from[2] : var6.to[2];
+                  double[] var17 = rotate(var11, var13, var15, var6);
+
+                  for (int var18 = 0; var18 < 3; var18++) {
+                     var20[var18] = Math.min(var20[var18], var17[var18]);
+                     var21[var18] = Math.max(var21[var18], var17[var18]);
+                  }
+               }
+
+               var6.rFrom = var20;
+               var6.rTo = var21;
+            }
+         }
+      }
+   }
+
+   private static double[] rotate(double var0, double var2, double var4, Cuboid var6) {
+      double[] var7 = var6.pivot != null
+         ? var6.pivot
+         : new double[]{(var6.from[0] + var6.to[0]) / 2.0, (var6.from[1] + var6.to[1]) / 2.0, (var6.from[2] + var6.to[2]) / 2.0};
+      double var8 = var0 - var7[0];
+      double var10 = var2 - var7[1];
+      double var12 = var4 - var7[2];
+      double var14 = Math.PI / 180.0;
+      if (var6.rot[0] != 0.0) {
+         double var16 = var6.rot[0] * var14;
+         double var18 = Math.sin(var16);
+         double var20 = Math.cos(var16);
+         double var22 = var10 * var20 - var12 * var18;
+         double var24 = var10 * var18 + var12 * var20;
+         var10 = var22;
+         var12 = var24;
+      }
+
+      if (var6.rot[1] != 0.0) {
+         double var26 = var6.rot[1] * var14;
+         double var28 = Math.sin(var26);
+         double var30 = Math.cos(var26);
+         double var32 = var8 * var30 + var12 * var28;
+         double var34 = -var8 * var28 + var12 * var30;
+         var8 = var32;
+         var12 = var34;
+      }
+
+      if (var6.rot[2] != 0.0) {
+         double var27 = var6.rot[2] * var14;
+         double var29 = Math.sin(var27);
+         double var31 = Math.cos(var27);
+         double var33 = var8 * var31 - var10 * var29;
+         double var35 = var8 * var29 + var10 * var31;
+         var8 = var33;
+         var10 = var35;
+      }
+
+      return new double[]{var8 + var7[0], var10 + var7[1], var12 + var7[2]};
+   }
+
+   public int appendModel(FloatBuffer var1, String var2, float var3, float var4, float var5, float var6, float var7, float var8) {
+      return this.appendModel(var1, var2, var3, var4, var5, var6, var7, var8, 0.0F, null, 1.0F);
+   }
+
+   public int appendModel(
+      FloatBuffer var1,
+      String var2,
+      float var3,
+      float var4,
+      float var5,
+      float var6,
+      float var7,
+      float var8,
+      float var9,
+      Map<String, float[]> var10,
+      float var11
+   ) {
+      return this.appendModel(var1, var2, var3, var4, var5, var6, var7, var8, var9, var10, var11, null);
+   }
+
+   public int appendModel(
+      FloatBuffer var1,
+      String var2,
+      float var3,
+      float var4,
+      float var5,
+      float var6,
+      float var7,
+      float var8,
+      float var9,
+      Map<String, float[]> var10,
+      float var11,
+      Map<String, Float> var12
+   ) {
+      Model var13 = this.models.get(var2);
+      if (var13 == null) {
+         return 0;
+      } else {
+         boolean var14 = var10 != null && !var10.isEmpty() && !var13.bones.isEmpty();
+         int var15 = 0;
+
+         for (int var16 = 0; var16 < var13.cuboids.size(); var16++) {
+            Cuboid var17 = var13.cuboids.get(var16);
+            ensureBounds(var17);
+            boolean var18 = var17.rot != null || var17.bone != null && var14;
+
+            for (int var19 = 0; var19 < 6; var19++) {
+               if (var18 || !this.faceCulled(var13, var16, var19)) {
+                  var15 += this.appendFace(var1, var13, var17, var19, var3, var4, var5, var6, var7, var8, var9, var14 ? var10 : null, var11, var12);
+               }
+            }
+         }
+
+         return var15;
+      }
+   }
+
+   public void applyInstanceScale(String var1, float var2) {
+      Model var3 = this.models.get(var1);
+      if (var3 != null && !(var2 <= 0.0F) && var2 != 1.0F) {
+         if (this.scaledKeys.add(var1)) {
+            double[] var4 = new double[]{0.5, 0.0, 0.5};
+
+            for (Cuboid var6 : var3.cuboids) {
+               ensureBounds(var6);
+
+               for (int var7 = 0; var7 < 3; var7++) {
+                  var6.from[var7] = var4[var7] + (var6.from[var7] - var4[var7]) * (double)var2;
+                  var6.to[var7] = var4[var7] + (var6.to[var7] - var4[var7]) * (double)var2;
+                  var6.rFrom[var7] = var4[var7] + (var6.rFrom[var7] - var4[var7]) * (double)var2;
+                  var6.rTo[var7] = var4[var7] + (var6.rTo[var7] - var4[var7]) * (double)var2;
+               }
+
+               if (var6.pivot != null) {
+                  for (int var10 = 0; var10 < 3; var10++) {
+                     var6.pivot[var10] = var4[var10] + (var6.pivot[var10] - var4[var10]) * (double)var2;
+                  }
+               }
+            }
+
+            for (Bone var9 : var3.bones.values()) {
+               for (int var11 = 0; var11 < 3; var11++) {
+                  var9.pivot[var11] = var4[var11] + (var9.pivot[var11] - var4[var11]) * (double)var2;
+               }
+            }
+         }
+      }
+   }
+
+   private boolean faceCulled(Model var1, int var2, int var3) {
+      Cuboid var4 = var1.cuboids.get(var2);
+      ensureBounds(var4);
+      if (var4.rot != null) {
+         return false;
+      } else {
+         int var5 = var3 / 2;
+         boolean var6 = var3 % 2 == 0;
+         double var7 = var6 ? var4.rTo[var5] : var4.rFrom[var5];
+         int var9 = (var5 + 1) % 3;
+         int var10 = (var5 + 2) % 3;
+
+         for (int var11 = 0; var11 < var1.cuboids.size(); var11++) {
+            if (var11 != var2) {
+               Cuboid var12 = var1.cuboids.get(var11);
+               ensureBounds(var12);
+               if (var12.rot == null) {
+                  boolean var13 = var6 ? Math.abs(var12.rFrom[var5] - var7) < 1.0E-6 : Math.abs(var12.rTo[var5] - var7) < 1.0E-6;
+                  if (var13
+                     && var12.rTo[var9] > var4.rFrom[var9] + 1.0E-6
+                     && var12.rFrom[var9] < var4.rTo[var9] - 1.0E-6
+                     && var12.rTo[var10] > var4.rFrom[var10] + 1.0E-6
+                     && var12.rFrom[var10] < var4.rTo[var10] - 1.0E-6) {
+                     return true;
+                  }
+               }
+            }
+         }
+
+         return false;
+      }
+   }
+
+   private static void ensureBounds(Cuboid var0) {
+      if (var0.rFrom == null || var0.rTo == null) {
+         var0.rFrom = (double[])var0.from.clone();
+         var0.rTo = (double[])var0.to.clone();
+      }
+   }
+
+   private int appendFace(
+      FloatBuffer var1,
+      Model var2,
+      Cuboid var3,
+      int var4,
+      float var5,
+      float var6,
+      float var7,
+      float var8,
+      float var9,
+      float var10,
+      float var11,
+      Map<String, float[]> var12,
+      float var13,
+      Map<String, Float> var14
+   ) {
+      int[] var15 = FACE_N[var4];
+      int var16 = var4 == 2 ? var3.layerTop : (var4 == 3 ? var3.layerBottom : var3.layerSide);
+      if (var16 < 0) {
+         var16 = var3.layerSide;
+      }
+
+      double[][] var17 = this.faceCorners(var3, var4);
+      double[] var18 = var3.rot != null ? this.rotateNormal(var15, var3) : new double[]{(double)var15[0], (double)var15[1], (double)var15[2]};
+      if (var12 != null && var3.bone != null) {
+         var18 = this.boneNormal(var2, var3, var18, var12);
+      }
+
+      if (var11 != 0.0F) {
+         var18 = rotY(var18[0], var18[1], var18[2], (double)var11);
+      }
+
+      float var19 = var3.emissive
+         ? Math.min(6.0F, Math.max(0.15F, var14 != null && var3.bone != null && var14.containsKey(var3.bone) ? (Float)var14.get(var3.bone) : var13))
+         : 0.0F;
+      float var20 = var3.rot == null && var3.bone == null ? Math.max(0.25F, 1.0F - var3.wear * 0.55F) : Math.max(0.3F, 1.0F - var3.wear * 0.45F);
+      float var21 = var8 > 0.0F ? var8 : var20;
+      double[] var22 = var2.entityAnchored ? new double[]{0.0, 0.0} : new double[]{0.5, 0.5};
+      double[][] var23 = new double[4][];
+
+      for (int var24 = 0; var24 < 4; var24++) {
+         double[] var25 = var17[var24];
+         double[] var26 = var3.rot != null ? rotate(var25[0], var25[1], var25[2], var3) : var25;
+         if (var12 != null && var3.bone != null) {
+            var26 = this.boneTransform(var2, var3, var26, var12);
+         }
+
+         if (var11 != 0.0F) {
+            var26 = rotYAroundPivot(var26[0], var26[1], var26[2], (double)var11, var22);
+         }
+
+         var23[var24] = var26;
+      }
+
+      float[] var31 = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
+      float[] var32 = new float[]{0.0F, 0.0F, 1.0F, 1.0F};
+      int[] var33 = new int[]{0, 1, 2, 0, 2, 3};
+
+      for (int var30 : var33) {
+         var1.put((float)((double)var5 + var23[var30][0])).put((float)((double)var6 + var23[var30][1])).put((float)((double)var7 + var23[var30][2]));
+         var1.put(var31[var30]).put(var32[var30]).put((float)var16);
+         var1.put((float)var18[0]).put((float)var18[1]).put((float)var18[2]);
+         var1.put(var9).put(var10).put(var21).put(var19);
+      }
+
+      return 6;
+   }
+
+   private double[] boneTransform(Model var1, Cuboid var2, double[] var3, Map<String, float[]> var4) {
+      return this.boneTransformPoint(var1, var2.bone, var3, var4);
+   }
+
+   private double[] boneTransformPoint(Model var1, String var2, double[] var3, Map<String, float[]> var4) {
+      ArrayList<String> var5 = new ArrayList();
+      String var6 = var2;
+
+      while (var6 != null && var1.bones.containsKey(var6)) {
+         var5.add(var6);
+         var6 = var1.bones.get(var6).parent;
+         if (var5.size() > 8) {
+            break;
+         }
+      }
+
+      for (String var8 : var5) {
+         float[] var9 = (float[])var4.get(var8);
+         if (var9 != null) {
+            double[] var10 = var1.bones.get(var8).pivot;
+            var3 = rotXyz(var3[0], var3[1], var3[2], var10, (double)var9[0], (double)var9[1], (double)var9[2]);
+            if (var9.length >= 6) {
+               var3 = new double[]{var3[0] + (double)var9[3], var3[1] + (double)var9[4], var3[2] + (double)var9[5]};
+            }
+         }
+      }
+
+      return var3;
+   }
+
+   private double[] boneNormal(Model var1, Cuboid var2, double[] var3, Map<String, float[]> var4) {
+      String var5 = var2.bone;
+      ArrayList<String> var6 = new ArrayList();
+
+      while (var5 != null && var1.bones.containsKey(var5)) {
+         var6.add(var5);
+         var5 = var1.bones.get(var5).parent;
+         if (var6.size() > 8) {
+            break;
+         }
+      }
+
+      for (String var8 : var6) {
+         float[] var9 = (float[])var4.get(var8);
+         if (var9 != null) {
+            var3 = rotXyz(var3[0], var3[1], var3[2], new double[]{0.0, 0.0, 0.0}, (double)var9[0], (double)var9[1], (double)var9[2]);
+         }
+      }
+
+      return var3;
+   }
+
+   private static double[] rotYAroundPivot(double var0, double var2, double var4, double var6, double[] var8) {
+      double var9 = var0 - var8[0];
+      double var11 = var4 - var8[1];
+      double var13 = var6 * Math.PI / 180.0;
+      double var15 = Math.sin(var13);
+      double var17 = Math.cos(var13);
+      return new double[]{var8[0] + var9 * var17 + var11 * var15, var2, var8[1] - var9 * var15 + var11 * var17};
+   }
+
+   private static double[] rotY(double var0, double var2, double var4, double var6) {
+      double var8 = var6 * Math.PI / 180.0;
+      double var10 = Math.sin(var8);
+      double var12 = Math.cos(var8);
+      return new double[]{var0 * var12 + var4 * var10, var2, -var0 * var10 + var4 * var12};
+   }
+
+   private static double[] rotXyz(double var0, double var2, double var4, double[] var6, double var7, double var9, double var11) {
+      double var13 = var0 - var6[0];
+      double var15 = var2 - var6[1];
+      double var17 = var4 - var6[2];
+      if (var7 != 0.0) {
+         double var19 = var7 * Math.PI / 180.0;
+         double var21 = Math.sin(var19);
+         double var23 = Math.cos(var19);
+         double var25 = var15 * var23 - var17 * var21;
+         double var27 = var15 * var21 + var17 * var23;
+         var15 = var25;
+         var17 = var27;
+      }
+
+      if (var9 != 0.0) {
+         double var29 = var9 * Math.PI / 180.0;
+         double var31 = Math.sin(var29);
+         double var33 = Math.cos(var29);
+         double var35 = var13 * var33 + var17 * var31;
+         double var37 = -var13 * var31 + var17 * var33;
+         var13 = var35;
+         var17 = var37;
+      }
+
+      if (var11 != 0.0) {
+         double var30 = var11 * Math.PI / 180.0;
+         double var32 = Math.sin(var30);
+         double var34 = Math.cos(var30);
+         double var36 = var13 * var34 - var15 * var32;
+         double var38 = var13 * var32 + var15 * var34;
+         var13 = var36;
+         var15 = var38;
+      }
+
+      return new double[]{var13 + var6[0], var15 + var6[1], var17 + var6[2]};
+   }
+
+   private double[] rotateNormal(int[] var1, Cuboid var2) {
+      double var3 = (double)var1[0];
+      double var5 = (double)var1[1];
+      double var7 = (double)var1[2];
+      double var9 = Math.PI / 180.0;
+      if (var2.rot[0] != 0.0) {
+         double var11 = var2.rot[0] * var9;
+         double var13 = Math.sin(var11);
+         double var15 = Math.cos(var11);
+         double var17 = var5 * var15 - var7 * var13;
+         double var19 = var5 * var13 + var7 * var15;
+         var5 = var17;
+         var7 = var19;
+      }
+
+      if (var2.rot[1] != 0.0) {
+         double var21 = var2.rot[1] * var9;
+         double var23 = Math.sin(var21);
+         double var25 = Math.cos(var21);
+         double var27 = var3 * var25 + var7 * var23;
+         double var29 = -var3 * var23 + var7 * var25;
+         var3 = var27;
+         var7 = var29;
+      }
+
+      if (var2.rot[2] != 0.0) {
+         double var22 = var2.rot[2] * var9;
+         double var24 = Math.sin(var22);
+         double var26 = Math.cos(var22);
+         double var28 = var3 * var26 - var5 * var24;
+         double var30 = var3 * var24 + var5 * var26;
+         var3 = var28;
+         var5 = var30;
+      }
+
+      return new double[]{var3, var5, var7};
+   }
+
+   private double[][] faceCorners(Cuboid var1, int var2) {
+      double var3 = var1.from[0];
+      double var5 = var1.to[0];
+      double var7 = var1.from[1];
+      double var9 = var1.to[1];
+      double var11 = var1.from[2];
+      double var13 = var1.to[2];
+
+      return switch (var2) {
+         case 0 -> new double[][]{{var5, var7, var13}, {var5, var7, var11}, {var5, var9, var11}, {var5, var9, var13}};
+         case 1 -> new double[][]{{var3, var7, var11}, {var3, var7, var13}, {var3, var9, var13}, {var3, var9, var11}};
+         case 2 -> new double[][]{{var3, var9, var13}, {var5, var9, var13}, {var5, var9, var11}, {var3, var9, var11}};
+         case 3 -> new double[][]{{var3, var7, var11}, {var5, var7, var11}, {var5, var7, var13}, {var3, var7, var13}};
+         case 4 -> new double[][]{{var3, var7, var13}, {var5, var7, var13}, {var5, var9, var13}, {var3, var9, var13}};
+         default -> new double[][]{{var5, var7, var11}, {var3, var7, var11}, {var3, var9, var11}, {var5, var9, var11}};
+      };
+   }
+
+   public static final class Bone {
+      public final String name;
+      public double[] pivot = new double[]{0.5, 0.5, 0.5};
+      public String parent;
+
+      Bone(String var1) {
+         this.name = var1;
+      }
+   }
+
+   public static final class Clip {
+      public final String name;
+      public final boolean loop;
+      public final float duration;
+      public final Map<String, Track> tracks = new LinkedHashMap<>();
+
+      Clip(String var1, boolean var2, float var3) {
+         this.name = var1;
+         this.loop = var2;
+         this.duration = var3;
+      }
+
+      public int keyCount() {
+         int var1 = 0;
+
+         for (Track var3 : this.tracks.values()) {
+            var1 += var3.ts.length;
+         }
+
+         return var1;
+      }
+   }
+
+   public static final class Cuboid {
+      public double[] from = new double[]{0.0, 0.0, 0.0};
+      public double[] to = new double[]{1.0, 1.0, 1.0};
+      public double[] rot = null;
+      public double[] pivot = null;
+      public String material;
+      public String hexColor;
+      public String bone;
+      public float wear;
+      public boolean emissive;
+      public String emissiveChannel;
+      public int layerTop = -1;
+      public int layerSide = -1;
+      public int layerBottom = -1;
+      public double[] rFrom;
+      public double[] rTo;
+   }
+
+   public static final class Model {
+      public String key;
+      public String name;
+      public final List<Cuboid> cuboids = new ArrayList<>();
+      public final Map<String, Bone> bones = new HashMap<>();
+      public final List<Bone> boneOrder = new ArrayList<>();
+      public final Map<String, double[]> sockets = new HashMap<>();
+      public final Map<String, String> socketBones = new HashMap<>();
+      public final Map<String, Clip> clips = new LinkedHashMap<>();
+      public boolean entityAnchored;
+      public int faces;
+   }
+
+   public static final class Track {
+      public final String bone;
+      public final float[] ts;
+      public final float[][] rot;
+      public final float[][] pos;
+
+      Track(String var1, float[] var2, float[][] var3, float[][] var4) {
+         this.bone = var1;
+         this.ts = var2;
+         this.rot = var3;
+         this.pos = var4;
+      }
+   }
 }

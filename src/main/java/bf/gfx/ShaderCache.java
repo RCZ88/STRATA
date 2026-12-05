@@ -1,146 +1,155 @@
 package bf.gfx;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL45C;
+import org.lwjgl.opengl.GLCapabilities;
 
-import static org.lwjgl.opengl.GL45C.*;
-
-/**
- * PHASE 1.2: OpenGL PROGRAM BINARY DISK CACHE (GL_ARB_get_program_binary).
- *
- * Why: hybrid-laptop iGPU drivers (Intel Arc especially) recompile every GLSL
- * program at first use - on the loaded STRATA shader set (20 programs, several
- * heavy compute passes) that is seconds of stutter and the classic "boot looks
- * stuck compiling" feel. Once a program has LINKED once, the driver can hand
- * back a pre-baked binary; caching that binary on disk keyed by
- *
- *     sha256( all GLSL sources + GL_RENDERER + GL_VERSION )
- *
- * lets every subsequent boot skip the compile/link entirely. The key includes
- * the renderer + version so a driver swap or GPU switch invalidates the cache
- * automatically. A cache MISS (or an unsupported driver) silently falls back
- * to the normal compile path - the cache can never break a boot.
- */
 public final class ShaderCache {
-    private static final Path DIR = Path.of("shader_cache");
-    private static final Map<String, Boolean> loaded = new HashMap<>();
-    /** Telemetry: hits/misses/incompatible-driver boots. */
-    public static int hits, misses, restored, incompatible;
+   private static final Path DIR = Path.of("shader_cache");
+   private static final Map<String, Boolean> loaded = new HashMap<>();
+   public static int hits;
+   public static int misses;
+   public static int restored;
+   public static int incompatible;
 
-    /** True when the context supports GL_ARB_get_program_binary. */
-    public static boolean supported() {
-        try {
-            org.lwjgl.opengl.GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
-            return caps != null && caps.GL_ARB_get_program_binary;
-        } catch (Exception e) {
-            return false;
-        }
-    }
+   public static boolean supported() {
+      try {
+         GLCapabilities var0 = GL.getCapabilities();
+         return var0 != null && var0.GL_ARB_get_program_binary;
+      } catch (Exception var1) {
+         return false;
+      }
+   }
 
-    /**
-     * Stable cache key: hex sha256 over the renderer tag + all sources.
-     * Pure - headless tests assert hash stability + renderer sensitivity.
-     */
-    public static String key(String renderer, String glVersion, String... sources) {
-        StringBuilder sb = new StringBuilder();
-        if (renderer != null) sb.append(renderer);
-        sb.append('|');
-        if (glVersion != null) sb.append(glVersion);
-        sb.append('|');
-        for (String s : sources) {
-            if (s != null) sb.append(s.length()).append(':').append(s);
-        }
-        return sha256(sb.toString());
-    }
+   public static String key(String var0, String var1, String... var2) {
+      StringBuilder var3 = new StringBuilder();
+      if (var0 != null) {
+         var3.append(var0);
+      }
 
-    private static String sha256(String s) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] d = md.digest(s.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : d) sb.append(String.format("%02x", b));
-            return sb.toString();
-        } catch (Exception e) {
-            return Integer.toHexString(s.hashCode());
-        }
-    }
+      var3.append('|');
+      if (var1 != null) {
+         var3.append(var1);
+      }
 
-    // ------------------------------------------------------------------ binary load/store
+      var3.append('|');
 
-    /**
-     * Loads a cached program binary for this key and uploads it into a new
-     * program object. Returns the linked program id, or 0 when the cache
-     * misses / the driver refuses the binary (caller falls back to a normal
-     * compile).
-     */
-    public static int loadBinary(String key) {
-        if (key == null) return 0;
-        Boolean seen = loaded.get(key);
-        if (seen != null) return 0;   // already handled this boot - the program exists
-        loaded.put(key, Boolean.TRUE);
-        if (!supported()) { incompatible++; return 0; }
-        try {
-            Path f = DIR.resolve(key + ".bin");
-            if (!Files.exists(f)) { misses++; return 0; }
-            byte[] metaAndBin = Files.readAllBytes(f);
-            if (metaAndBin.length <= 4) { misses++; return 0; }
-            // layout: [int format][binary bytes]
-            int format = ((metaAndBin[0] & 0xFF) << 24) | ((metaAndBin[1] & 0xFF) << 16)
-                    | ((metaAndBin[2] & 0xFF) << 8) | (metaAndBin[3] & 0xFF);
-            ByteBuffer bin = ByteBuffer.allocateDirect(metaAndBin.length - 4).order(java.nio.ByteOrder.nativeOrder());
-            bin.put(metaAndBin, 4, metaAndBin.length - 4);
-            bin.flip();
-            int prog = glCreateProgram();
-            glProgramParameteri(prog, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
-            glProgramBinary(prog, format, bin);
-            if (glGetProgrami(prog, GL_LINK_STATUS) == GL_TRUE) {
-                restored++;
-                return prog;
+      for (String var7 : var2) {
+         if (var7 != null) {
+            var3.append(var7.length()).append(':').append(var7);
+         }
+      }
+
+      return sha256(var3.toString());
+   }
+
+   private static String sha256(String var0) {
+      try {
+         MessageDigest var1 = MessageDigest.getInstance("SHA-256");
+         byte[] var2 = var1.digest(var0.getBytes(StandardCharsets.UTF_8));
+         StringBuilder var3 = new StringBuilder();
+
+         for (byte var7 : var2) {
+            var3.append(String.format("%02x", var7));
+         }
+
+         return var3.toString();
+      } catch (Exception var8) {
+         return Integer.toHexString(var0.hashCode());
+      }
+   }
+
+   public static int loadBinary(String var0) {
+      if (var0 == null) {
+         return 0;
+      } else {
+         Boolean var1 = loaded.get(var0);
+         if (var1 != null) {
+            return 0;
+         } else {
+            loaded.put(var0, Boolean.TRUE);
+            if (!supported()) {
+               incompatible++;
+               return 0;
+            } else {
+               try {
+                  Path var2 = DIR.resolve(var0 + ".bin");
+                  if (!Files.exists(var2)) {
+                     misses++;
+                     return 0;
+                  }
+
+                  byte[] var3 = Files.readAllBytes(var2);
+                  if (var3.length <= 4) {
+                     misses++;
+                     return 0;
+                  }
+
+                  int var4 = (var3[0] & 255) << 24 | (var3[1] & 255) << 16 | (var3[2] & 255) << 8 | var3[3] & 255;
+                  ByteBuffer var5 = ByteBuffer.allocateDirect(var3.length - 4).order(ByteOrder.nativeOrder());
+                  var5.put(var3, 4, var3.length - 4);
+                  var5.flip();
+                  int var6 = GL45C.glCreateProgram();
+                  GL45C.glProgramParameteri(var6, 33367, 1);
+                  GL45C.glProgramBinary(var6, var4, var5);
+                  if (GL45C.glGetProgrami(var6, 35714) == 1) {
+                     restored++;
+                     return var6;
+                  }
+
+                  GL45C.glDeleteProgram(var6);
+               } catch (Exception var7) {
+               }
+
+               misses++;
+               return 0;
             }
-            glDeleteProgram(prog);
-            // stale binary (shader source same key but driver shifted format):
-            // fall through to the compile path
-        } catch (Exception e) {
-            // never let a cache problem break the boot
-        }
-        misses++;
-        return 0;
-    }
+         }
+      }
+   }
 
-    /**
-     * Persists a freshly linked program's binary for this key. Safe no-op when
-     * the driver does not support binary retrieval.
-     */
-    public static void storeBinary(String key, int program) {
-        if (key == null || program == 0 || !supported()) return;
-        try {
-            glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
-            int len = glGetProgrami(program, GL_PROGRAM_BINARY_LENGTH);
-            if (len <= 0) return;
-            java.nio.IntBuffer lenOut = ByteBuffer.allocateDirect(4).order(java.nio.ByteOrder.nativeOrder()).asIntBuffer();
-            java.nio.IntBuffer fmtOut = ByteBuffer.allocateDirect(4).order(java.nio.ByteOrder.nativeOrder()).asIntBuffer();
-            ByteBuffer bin = ByteBuffer.allocateDirect(len).order(java.nio.ByteOrder.nativeOrder());
-            glGetProgramBinary(program, lenOut, fmtOut, bin);
-            int format = fmtOut.get(0);
-            byte[] out = new byte[4 + len];
-            out[0] = (byte) (format >>> 24); out[1] = (byte) (format >>> 16);
-            out[2] = (byte) (format >>> 8); out[3] = (byte) format;
-            bin.get(0, out, 4, len);
+   public static void storeBinary(String var0, int var1) {
+      if (var0 != null && var1 != 0 && supported()) {
+         try {
+            GL45C.glProgramParameteri(var1, 33367, 1);
+            int var2 = GL45C.glGetProgrami(var1, 34625);
+            if (var2 <= 0) {
+               return;
+            }
+
+            IntBuffer var3 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+            IntBuffer var4 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
+            ByteBuffer var5 = ByteBuffer.allocateDirect(var2).order(ByteOrder.nativeOrder());
+            GL45C.glGetProgramBinary(var1, var3, var4, var5);
+            int var6 = var4.get(0);
+            byte[] var7 = new byte[4 + var2];
+            var7[0] = (byte)(var6 >>> 24);
+            var7[1] = (byte)(var6 >>> 16);
+            var7[2] = (byte)(var6 >>> 8);
+            var7[3] = (byte)var6;
+            var5.get(0, var7, 4, var2);
             Files.createDirectories(DIR);
-            Files.write(DIR.resolve(key + ".bin"), out);
-        } catch (Exception ignored) {
-            // cache write is best-effort, never fatal
-        }
-    }
+            Files.write(DIR.resolve(var0 + ".bin"), var7);
+         } catch (Exception var8) {
+         }
+      }
+   }
 
-    /** Boot diagnostics line for the console + /gpu info. */
-    public static String telemetry() {
-        return "shader binary cache: " + restored + " restored, " + misses + " missed"
-                + (supported() ? "" : " (GL_ARB_get_program_binary unsupported on this driver)");
-    }
+   public static String telemetry() {
+      return "shader binary cache: "
+         + restored
+         + " restored, "
+         + misses
+         + " missed"
+         + (supported() ? "" : " (GL_ARB_get_program_binary unsupported on this driver)");
+   }
 }

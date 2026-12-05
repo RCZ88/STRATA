@@ -2,273 +2,315 @@ package bf.gfx;
 
 import bf.debug.PerfTrace;
 import bf.debug.StallWatchdog;
-
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * PART 1 (Stage E lag investigation): the F3/F4 in-game profiler graphs, drawn
- * with the existing immediate-mode 2D quad renderer ({@link Ui2D}) - no new GL
- * objects, one extra translucent panel per graph.
- *
- *  - F3 (text debug overlay) additionally shows graph 1: the last 180 frames
- *    as a STACKED frame-time chart with 16.6 / 33.3 / 50 ms reference lines
- *    (green / yellow / red), smooth auto-scaling once the window max exceeds
- *    60 ms, per-phase coloring, and watchdog-flagged frames marked red with
- *    the name of the phase that dominated them.
- *  - F4 cycles the pages: GPU / SYSTEM / ALL. GPU graph uses the Renderer's
- *    existing GL_TIME_ELAPSED double-buffered query ring (values are always
- *    one-to-two frames old; no glFinish, no pipeline stalls) and shows GPU
- *    Busy% = gpuTotalMs / frameMs * 100, VRAM via NVX/ATI (or N/A), draw
- *    calls + triangle count. SYSTEM graph shows rolling Heap% and process
- *    CPU% lines with GC marks and the mesher/upload/dirty queue depths, plus
- *    the watchdog stall counters; the footer always names the log file
- *    (logs/latest_perf.log).
- *
- * Headless: never constructed unless Hud.render runs (real GL only).
- */
 public final class ProfilerOverlay {
+   public int page;
+   public boolean logLive = true;
+   public static final int PAGE_OFF = 0;
+   public static final int PAGE_GPU = 1;
+   public static final int PAGE_SYS = 2;
+   public static final int PAGE_ALL = 3;
+   public static final String[] PAGE_NAMES = new String[]{"OFF", "GPU", "SYSTEM", "ALL"};
+   private static final int RING = 180;
+   private static final float GW = 368.0F;
+   private static final float G1_H = 150.0F;
+   private static final float G2_H = 130.0F;
+   private static final float G3_H = 130.0F;
+   private static final float GAP = 10.0F;
+   private static final float[] C_TICK = new float[]{0.2F, 0.55F, 0.95F};
+   private static final float[] C_GEN = new float[]{0.98F, 0.56F, 0.1F};
+   private static final float[] C_MESH = new float[]{0.72F, 0.4F, 0.95F};
+   private static final float[] C_SAVE = new float[]{0.95F, 0.22F, 0.28F};
+   private static final float[] C_REND = new float[]{0.25F, 0.85F, 0.45F};
+   private static final float[] C_OTH = new float[]{0.92F, 0.82F, 0.3F};
+   private static final float[] C_REF_OK = new float[]{0.3F, 0.85F, 0.4F};
+   private static final float[] C_REF_WARN = new float[]{0.95F, 0.75F, 0.25F};
+   private static final float[] C_REF_BAD = new float[]{0.95F, 0.3F, 0.3F};
+   private static final float[] C_WHITE = new float[]{0.95F, 0.97F, 1.0F};
+   private static final float[] C_DIM = new float[]{0.5F, 0.55F, 0.62F};
+   private static final float[] C_PANEL = new float[]{0.039F, 0.055F, 0.086F};
+   private float frameScaleMs = 50.0F;
+   private float gpuScaleMs = 40.0F;
+   private final List<PerfTrace.Stats> frames = new ArrayList<>(180);
+   public StallWatchdog watchdog;
 
-    /** F4 page: 0 = off, 1 = GPU, 2 = SYSTEM, 3 = ALL. */
-    public int page;
-    /** Set by Main when the PerfLogger is live so the footer can name the file. */
-    public boolean logLive = true;
-
-    public static final int PAGE_OFF = 0, PAGE_GPU = 1, PAGE_SYS = 2, PAGE_ALL = 3;
-    public static final String[] PAGE_NAMES = {"OFF", "GPU", "SYSTEM", "ALL"};
-
-    private static final int RING = PerfTrace.RING;
-
-    // graph geometry (px, before sc)
-    private static final float GW = 368f;
-    private static final float G1_H = 150f, G2_H = 130f, G3_H = 130f, GAP = 10f;
-
-    // colors
-    private static final float[] C_TICK = {0.20f, 0.55f, 0.95f};     // sim tick - blue
-    private static final float[] C_GEN = {0.98f, 0.56f, 0.10f};      // chunk gen + light - orange
-    private static final float[] C_MESH = {0.72f, 0.40f, 0.95f};      // mesh upload - purple
-    private static final float[] C_SAVE = {0.95f, 0.22f, 0.28f};      // save + I/O - red
-    private static final float[] C_REND = {0.25f, 0.85f, 0.45f};      // render + gpu wait - green
-    private static final float[] C_OTH = {0.92f, 0.82f, 0.30f};       // other + GC - yellow
-    private static final float[] C_REF_OK = {0.30f, 0.85f, 0.40f};
-    private static final float[] C_REF_WARN = {0.95f, 0.75f, 0.25f};
-    private static final float[] C_REF_BAD = {0.95f, 0.30f, 0.30f};
-    private static final float[] C_WHITE = {0.95f, 0.97f, 1.0f};
-    private static final float[] C_DIM = {0.5f, 0.55f, 0.62f};
-    private static final float[] C_PANEL = {0.039f, 0.055f, 0.086f};
-
-    // smoothed y-max for the auto-scale (spec: >60ms frames grow the scale)
-    private float frameScaleMs = 50f, gpuScaleMs = 40f;
-
-    private final List<PerfTrace.Stats> frames = new ArrayList<>(RING);
-    /** Injected per-frame by the Hud (stall counters for the SYSTEM graph). */
-    public StallWatchdog watchdog;
-
-    public ProfilerOverlay() { }
-
-    /** Called from Hud.render inside its Ui2D begin/end block. */
-    public void draw(Ui2D ui, int width, int height, boolean f3on, Renderer rt) {
-        boolean g1 = f3on;
-        boolean g2 = page == PAGE_GPU || page == PAGE_ALL;
-        boolean g3 = page == PAGE_SYS || page == PAGE_ALL;
-        if (!g1 && !g2 && !g3) return;
-
-        frames.clear();
-        PerfTrace.I.snapshot(RING, frames);
-        if (frames.isEmpty()) return;
-
-        float sc = Math.max(1.0f, height / 720f);
-        float x = width - GW * sc - 8 * sc;
-        float y = 8 * sc;
-        if (g1) { drawFrameTimeGraph(ui, x, y, sc); y += (G1_H + GAP) * sc; }
-        if (g2) { drawGpuGraph(ui, x, y, sc, rt); y += (G2_H + GAP) * sc; }
-        if (g3) { drawSystemGraph(ui, x, y, sc, rt); }
-    }
-
-    // ------------------------------------------------------------------ graph 1: stacked frame time
-
-    private void drawFrameTimeGraph(Ui2D ui, float x, float y, float sc) {
-        float w = GW * sc, h = G1_H * sc;
-        panel(ui, x, y, w, h);
-
-        // smooth auto-scale: 50ms window normally; grows once the smoothed max > 60ms
-        float maxMs = 0;
-        for (PerfTrace.Stats s : frames) maxMs = Math.max(maxMs, s.frameMs);
-        frameScaleMs = frameScaleMs * 0.92f + Math.max(50f, maxMs) * 0.08f;
-        float scaleMs = Math.max(50f, frameScaleMs * 1.08f);
-
-        float gx = x + 4 * sc, gy = y + 16 * sc, gw = w - 8 * sc, gh = h - 22 * sc;
-        float colW = gw / RING;
-        for (int i = 0; i < frames.size(); i++) {
-            PerfTrace.Stats s = frames.get(i);
-            float px = gx + i * colW;
-            float px2 = px + Math.max(1f, colW * 0.9f);
-            if (px2 > gx + gw) px2 = gx + gw;
-            stack(ui, s, px, gy, px2, gy + gh, scaleMs, s.hitch);
-        }
-        // reference lines: 16.6 green, 33.3 yellow, 50 red (only when in view)
-        refLine(ui, gx, gy, gw, gh, 16.6f, scaleMs, C_REF_OK, "60FPS");
-        refLine(ui, gx, gy, gw, gh, 33.3f, scaleMs, C_REF_WARN, "30FPS");
-        refLine(ui, gx, gy, gw, gh, 50.0f, scaleMs, C_REF_BAD, "20FPS");
-
-        ui.text(x + 8 * sc, y + 3 * sc, "FRAME TIME " + (int) scaleMs + "MS SCALE", 0.85f, 0.88f, 0.95f, 0.95f, 0.75f * sc);
-        legend(ui, x + 8 * sc, y + h - 9 * sc, sc,
-                new float[][]{C_TICK, C_GEN, C_MESH, C_SAVE, C_REND, C_OTH},
-                new String[]{"TICK", "GEN+LIGHT", "MESHUP", "SAVE", "RENDER", "OTHER"});
-    }
-
-    private void stack(Ui2D ui, PerfTrace.Stats s, float x1, float yTop, float x2, float yBottom, float scaleMs, boolean hitch) {
-        float pxPerMs = (yBottom - yTop) / scaleMs;
-        float[] segs = {
-                s.tickMs, s.chunkGenMs + s.lightMs, s.meshSnapMs + s.uploadMs,
-                s.saveMs, s.renderMs + s.swapMs + s.shaderMs,
-                s.pollMs + Math.max(0, s.frameMs - (s.tickMs + s.chunkGenMs + s.lightMs
-                        + s.meshSnapMs + s.uploadMs + s.saveMs + s.renderMs + s.swapMs + s.shaderMs))
-        };
-        float[][] cols = {C_TICK, C_GEN, C_MESH, C_SAVE, C_REND, C_OTH};
-        float cy = yBottom;
-        for (int k = 0; k < segs.length; k++) {
-            float sh = segs[k] * pxPerMs;
-            if (sh > 0 && cy - sh >= yTop - 0.5f) {
-                float y1 = Math.max(yTop, cy - sh);
-                ui.rect(x1, y1, x2 - x1, cy - y1, cols[k][0], cols[k][1], cols[k][2], 0.78f);
-                cy = y1;
+   public void draw(Ui2D var1, int var2, int var3, boolean var4, Renderer var5) {
+      boolean var7 = this.page == 1 || this.page == 3;
+      boolean var8 = this.page == 2 || this.page == 3;
+      if (var4 || var7 || var8) {
+         this.frames.clear();
+         PerfTrace.I.snapshot(180, this.frames);
+         if (!this.frames.isEmpty()) {
+            float var9 = Math.max(1.0F, (float)var3 / 720.0F);
+            float var10 = (float)var2 - 368.0F * var9 - 8.0F * var9;
+            float var11 = 8.0F * var9;
+            if (var4) {
+               this.drawFrameTimeGraph(var1, var10, var11, var9);
+               var11 += 160.0F * var9;
             }
-            if (cy <= yTop) break;
-        }
-        if (hitch) {   // watchdog spike: red marker through the full column
-            ui.rect(x1, yTop, Math.max(1f, x2 - x1) * 0.5f, yBottom - yTop, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.5f);
-        }
-    }
 
-    // ------------------------------------------------------------------ graph 2: GPU passes
-
-    private void drawGpuGraph(Ui2D ui, float x, float y, float sc, Renderer rt) {
-        float w = GW * sc, h = G2_H * sc;
-        panel(ui, x, y, w, h);
-        float maxMs = 0;
-        for (PerfTrace.Stats s : frames) maxMs = Math.max(maxMs, s.gpuTotalMs);
-        gpuScaleMs = gpuScaleMs * 0.92f + Math.max(16.7f, maxMs) * 0.08f;
-        float scaleMs = Math.max(16.7f, gpuScaleMs * 1.08f);
-
-        float gx = x + 4 * sc, gy = y + 16 * sc, gw = w - 8 * sc, gh = h - 24 * sc;
-        float colW = gw / RING;
-        for (int i = 0; i < frames.size(); i++) {
-            PerfTrace.Stats s = frames.get(i);
-            float px = gx + i * colW;
-            float px2 = Math.min(px + Math.max(1f, colW * 0.9f), gx + gw);
-            float pxPerMs = gh / scaleMs;
-            float cy = gy + gh;
-            // stacked: post (bottom), water, terrain, sky
-            float[] segs = {s.gpuPostMs, s.gpuWaterMs, s.gpuTerrainMs, s.gpuSkyMs};
-            float[][] cols = {{0.55f, 0.35f, 0.95f}, {0.25f, 0.60f, 0.95f}, {0.20f, 0.50f, 0.35f}, {0.60f, 0.75f, 0.95f}};
-            for (int k = 0; k < segs.length; k++) {
-                float sh = segs[k] * pxPerMs;
-                if (sh > 0) {
-                    float y1 = Math.max(gy, cy - sh);
-                    ui.rect(px, y1, px2 - px, cy - y1, cols[k][0], cols[k][1], cols[k][2], 0.8f);
-                    cy = y1;
-                }
+            if (var7) {
+               this.drawGpuGraph(var1, var10, var11, var9, var5);
+               var11 += 140.0F * var9;
             }
-            if (s.hitch) ui.rect(px, gy, Math.max(1f, px2 - px) * 0.5f, gh, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.5f);
-        }
-        refLine(ui, gx, gy, gw, gh, 16.6f, scaleMs, C_REF_OK, "60HZ");
-        refLine(ui, gx, gy, gw, gh, 33.3f, scaleMs, C_REF_WARN, "30HZ");
 
-        PerfTrace.Stats last = frames.get(frames.size() - 1);
-        float busy = last.frameMs > 0.01f ? Math.min(999f, last.gpuTotalMs / last.frameMs * 100f) : 0;
-        String vram = rt.vramTotalMb > 0 ? rt.vramUsedMb + "/" + rt.vramTotalMb + "MB" : "N/A";
-        ui.text(x + 8 * sc, y + 3 * sc, "GPU PASSES  SCALE " + (int) scaleMs + "MS", 0.85f, 0.88f, 0.95f, 0.95f, 0.75f * sc);
-        ui.text(x + 8 * sc, y + h - 9 * sc, String.format(java.util.Locale.ROOT,
-                        "BUSY %d%%   VRAM %s   DRAWS %d   TRIS %d",
-                        (int) busy, vram, last.drawCalls, last.tris),
-                0.8f, 0.85f, 0.92f, 0.95f, 0.75f * sc);
-    }
-
-    // ------------------------------------------------------------------ graph 3: heap / CPU / queues
-
-    private void drawSystemGraph(Ui2D ui, float x, float y, float sc, Renderer rt) {
-        float w = GW * sc, h = G3_H * sc;
-        panel(ui, x, y, w, h);
-        float gx = x + 4 * sc, gy = y + 16 * sc, gw = w - 8 * sc, gh = h - 24 * sc;
-        int n = frames.size();
-
-        // grid: 50% / 100%
-        ui.rect(gx, gy + gh * 0.5f, gw, 1, C_DIM[0], C_DIM[1], C_DIM[2], 0.35f);
-        ui.rect(gx, gy, gw, 1, C_DIM[0], C_DIM[1], C_DIM[2], 0.5f);
-
-        float colW = gw / Math.max(1, n - 1);
-        for (int i = 0; i < n; i++) {
-            PerfTrace.Stats s = frames.get(i);
-            float px = gx + i * colW;
-            if (i > 0) {
-                PerfTrace.Stats p = frames.get(i - 1);
-                // heap % line (cyan)
-                line(ui, px - colW, yOf(p.heapUsedMb, p.heapMaxMb, gy, gh), px, yOf(s.heapUsedMb, s.heapMaxMb, gy, gh),
-                        0.30f, 0.85f, 0.92f);
-                // cpu % line (amber) when available
-                if (p.cpuPct >= 0 && s.cpuPct >= 0)
-                    line(ui, px - colW, yOf((int) p.cpuPct, 100, gy, gh), px, yOf((int) s.cpuPct, 100, gy, gh),
-                            0.95f, 0.70f, 0.25f);
+            if (var8) {
+               this.drawSystemGraph(var1, var10, var11, var9, var5);
             }
-            if (s.gcCount > 0 || s.hitch) {   // GC / stall marks: short top ticks,
-                // not full-height bars (full-height bars buried the rolling lines)
-                ui.rect(px, gy, Math.max(1f, colW * 0.4f), 4f * sc, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.85f);
-                ui.rect(px, gy + gh - 2f * sc, Math.max(1f, colW * 0.4f), 2f * sc, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.6f);
+         }
+      }
+   }
+
+   private void drawFrameTimeGraph(Ui2D var1, float var2, float var3, float var4) {
+      float var5 = 368.0F * var4;
+      float var6 = 150.0F * var4;
+      this.panel(var1, var2, var3, var5, var6);
+      float var7 = 0.0F;
+
+      for (PerfTrace.Stats var9 : this.frames) {
+         var7 = Math.max(var7, var9.frameMs);
+      }
+
+      this.frameScaleMs = this.frameScaleMs * 0.92F + Math.max(50.0F, var7) * 0.08F;
+      float var18 = Math.max(50.0F, this.frameScaleMs * 1.08F);
+      float var19 = var2 + 4.0F * var4;
+      float var10 = var3 + 16.0F * var4;
+      float var11 = var5 - 8.0F * var4;
+      float var12 = var6 - 22.0F * var4;
+      float var13 = var11 / 180.0F;
+
+      for (int var14 = 0; var14 < this.frames.size(); var14++) {
+         PerfTrace.Stats var15 = this.frames.get(var14);
+         float var16 = var19 + (float)var14 * var13;
+         float var17 = var16 + Math.max(1.0F, var13 * 0.9F);
+         if (var17 > var19 + var11) {
+            var17 = var19 + var11;
+         }
+
+         this.stack(var1, var15, var16, var10, var17, var10 + var12, var18, var15.hitch);
+      }
+
+      this.refLine(var1, var19, var10, var11, var12, 16.6F, var18, C_REF_OK, "60FPS");
+      this.refLine(var1, var19, var10, var11, var12, 33.3F, var18, C_REF_WARN, "30FPS");
+      this.refLine(var1, var19, var10, var11, var12, 50.0F, var18, C_REF_BAD, "20FPS");
+      var1.text(var2 + 8.0F * var4, var3 + 3.0F * var4, "FRAME TIME " + (int)var18 + "MS SCALE", 0.85F, 0.88F, 0.95F, 0.95F, 0.75F * var4);
+      this.legend(
+         var1,
+         var2 + 8.0F * var4,
+         var3 + var6 - 9.0F * var4,
+         var4,
+         new float[][]{C_TICK, C_GEN, C_MESH, C_SAVE, C_REND, C_OTH},
+         new String[]{"TICK", "GEN+LIGHT", "MESHUP", "SAVE", "RENDER", "OTHER"}
+      );
+   }
+
+   private void stack(Ui2D var1, PerfTrace.Stats var2, float var3, float var4, float var5, float var6, float var7, boolean var8) {
+      float var9 = (var6 - var4) / var7;
+      float[] var10 = new float[]{
+         var2.tickMs,
+         var2.chunkGenMs + var2.lightMs,
+         var2.meshSnapMs + var2.uploadMs,
+         var2.saveMs,
+         var2.renderMs + var2.swapMs + var2.shaderMs,
+         var2.pollMs
+            + Math.max(
+               0.0F,
+               var2.frameMs
+                  - (var2.tickMs + var2.chunkGenMs + var2.lightMs + var2.meshSnapMs + var2.uploadMs + var2.saveMs + var2.renderMs + var2.swapMs + var2.shaderMs)
+            )
+      };
+      float[][] var11 = new float[][]{C_TICK, C_GEN, C_MESH, C_SAVE, C_REND, C_OTH};
+      float var12 = var6;
+
+      for (int var13 = 0; var13 < var10.length; var13++) {
+         float var14 = var10[var13] * var9;
+         if (var14 > 0.0F && var12 - var14 >= var4 - 0.5F) {
+            float var15 = Math.max(var4, var12 - var14);
+            var1.rect(var3, var15, var5 - var3, var12 - var15, var11[var13][0], var11[var13][1], var11[var13][2], 0.78F);
+            var12 = var15;
+         }
+
+         if (var12 <= var4) {
+            break;
+         }
+      }
+
+      if (var8) {
+         var1.rect(var3, var4, Math.max(1.0F, var5 - var3) * 0.5F, var6 - var4, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.5F);
+      }
+   }
+
+   private void drawGpuGraph(Ui2D var1, float var2, float var3, float var4, Renderer var5) {
+      float var6 = 368.0F * var4;
+      float var7 = 130.0F * var4;
+      this.panel(var1, var2, var3, var6, var7);
+      float var8 = 0.0F;
+
+      for (PerfTrace.Stats var10 : this.frames) {
+         var8 = Math.max(var8, var10.gpuTotalMs);
+      }
+
+      this.gpuScaleMs = this.gpuScaleMs * 0.92F + Math.max(16.7F, var8) * 0.08F;
+      float var26 = Math.max(16.7F, this.gpuScaleMs * 1.08F);
+      float var27 = var2 + 4.0F * var4;
+      float var11 = var3 + 16.0F * var4;
+      float var12 = var6 - 8.0F * var4;
+      float var13 = var7 - 24.0F * var4;
+      float var14 = var12 / 180.0F;
+
+      for (int var15 = 0; var15 < this.frames.size(); var15++) {
+         PerfTrace.Stats var16 = this.frames.get(var15);
+         float var17 = var27 + (float)var15 * var14;
+         float var18 = Math.min(var17 + Math.max(1.0F, var14 * 0.9F), var27 + var12);
+         float var19 = var13 / var26;
+         float var20 = var11 + var13;
+         float[] var21 = new float[]{var16.gpuPostMs, var16.gpuWaterMs, var16.gpuTerrainMs, var16.gpuSkyMs};
+         float[][] var22 = new float[][]{{0.55F, 0.35F, 0.95F}, {0.25F, 0.6F, 0.95F}, {0.2F, 0.5F, 0.35F}, {0.6F, 0.75F, 0.95F}};
+
+         for (int var23 = 0; var23 < var21.length; var23++) {
+            float var24 = var21[var23] * var19;
+            if (var24 > 0.0F) {
+               float var25 = Math.max(var11, var20 - var24);
+               var1.rect(var17, var25, var18 - var17, var20 - var25, var22[var23][0], var22[var23][1], var22[var23][2], 0.8F);
+               var20 = var25;
             }
-        }
-        PerfTrace.Stats last = frames.get(n - 1);
-        String q = "MESHERQ " + last.mesherQ + "  UPLOADQ " + last.uploadQ
-                + "  DIRTY " + last.dirtyChunks + "  LOADED " + last.loadedChunks;
-        if (watchdog != null)
-            q += "  STALLS " + (watchdog.hitches() + watchdog.freezes())
-                    + " (H" + watchdog.hitches() + "/F" + watchdog.freezes() + ")";
-        ui.text(x + 8 * sc, y + 3 * sc, "HEAP % + CPU %", 0.85f, 0.88f, 0.95f, 0.95f, 0.75f * sc);
-        ui.text(x + 8 * sc, y + h - 18 * sc, q.toUpperCase(), 0.8f, 0.85f, 0.92f, 0.95f, 0.75f * sc);
-        ui.text(x + 8 * sc, y + h - 9 * sc,
-                logLive ? "LOG: LOGS/LATEST_PERF.LOG" : "LOG: OFF",
-                C_DIM[0], C_DIM[1], C_DIM[2], 0.95f, 0.75f * sc);
-    }
+         }
 
-    private float yOf(int used, int max, float gy, float gh) {
-        float pct = max > 0 ? Math.clamp(used / (float) max, 0f, 1f) : 0;
-        return gy + gh * (1f - pct);
-    }
+         if (var16.hitch) {
+            var1.rect(var17, var11, Math.max(1.0F, var18 - var17) * 0.5F, var13, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.5F);
+         }
+      }
 
-    // ------------------------------------------------------------------ primitives
+      this.refLine(var1, var27, var11, var12, var13, 16.6F, var26, C_REF_OK, "60HZ");
+      this.refLine(var1, var27, var11, var12, var13, 33.3F, var26, C_REF_WARN, "30HZ");
+      PerfTrace.Stats var28 = this.frames.get(this.frames.size() - 1);
+      float var29 = var28.frameMs > 0.01F ? Math.min(999.0F, var28.gpuTotalMs / var28.frameMs * 100.0F) : 0.0F;
+      String var30 = var5.vramTotalMb > 0 ? var5.vramUsedMb + "/" + var5.vramTotalMb + "MB" : "N/A";
+      var1.text(var2 + 8.0F * var4, var3 + 3.0F * var4, "GPU PASSES  SCALE " + (int)var26 + "MS", 0.85F, 0.88F, 0.95F, 0.95F, 0.75F * var4);
+      var1.text(
+         var2 + 8.0F * var4,
+         var3 + var7 - 9.0F * var4,
+         String.format(Locale.ROOT, "BUSY %d%%   VRAM %s   DRAWS %d   TRIS %d", (int)var29, var30, var28.drawCalls, var28.tris),
+         0.8F,
+         0.85F,
+         0.92F,
+         0.95F,
+         0.75F * var4
+      );
+   }
 
-    private void panel(Ui2D ui, float x, float y, float w, float h) {
-        ui.rect(x, y, w, h, C_PANEL[0], C_PANEL[1], C_PANEL[2], 0.66f);
-        ui.rect(x, y, w, 1, 0.55f, 0.60f, 0.68f, 0.85f);
-        ui.rect(x, y + h - 1, w, 1, 0.3f, 0.33f, 0.38f, 0.7f);
-    }
+   private void drawSystemGraph(Ui2D var1, float var2, float var3, float var4, Renderer var5) {
+      float var6 = 368.0F * var4;
+      float var7 = 130.0F * var4;
+      this.panel(var1, var2, var3, var6, var7);
+      float var8 = var2 + 4.0F * var4;
+      float var9 = var3 + 16.0F * var4;
+      float var10 = var6 - 8.0F * var4;
+      float var11 = var7 - 24.0F * var4;
+      int var12 = this.frames.size();
+      var1.rect(var8, var9 + var11 * 0.5F, var10, 1.0F, C_DIM[0], C_DIM[1], C_DIM[2], 0.35F);
+      var1.rect(var8, var9, var10, 1.0F, C_DIM[0], C_DIM[1], C_DIM[2], 0.5F);
+      float var13 = var10 / (float)Math.max(1, var12 - 1);
 
-    private void refLine(Ui2D ui, float gx, float gy, float gw, float gh, float ms, float scaleMs,
-                         float[] col, String label) {
-        if (ms > scaleMs) return;
-        float yy = gy + gh * (1f - ms / scaleMs);
-        ui.rect(gx, yy, gw, 1, col[0], col[1], col[2], 0.55f);
-        ui.text(gx + gw - ui.textWidth(label, 0.6f) - 2, yy - 6 * 0.6f - 1, label, col[0], col[1], col[2], 0.85f, 0.6f);
-    }
+      for (int var14 = 0; var14 < var12; var14++) {
+         PerfTrace.Stats var15 = this.frames.get(var14);
+         float var16 = var8 + (float)var14 * var13;
+         if (var14 > 0) {
+            PerfTrace.Stats var17 = this.frames.get(var14 - 1);
+            line(
+               var1,
+               var16 - var13,
+               this.yOf(var17.heapUsedMb, var17.heapMaxMb, var9, var11),
+               var16,
+               this.yOf(var15.heapUsedMb, var15.heapMaxMb, var9, var11),
+               0.3F,
+               0.85F,
+               0.92F
+            );
+            if (var17.cpuPct >= 0.0F && var15.cpuPct >= 0.0F) {
+               line(
+                  var1, var16 - var13, this.yOf((int)var17.cpuPct, 100, var9, var11), var16, this.yOf((int)var15.cpuPct, 100, var9, var11), 0.95F, 0.7F, 0.25F
+               );
+            }
+         }
 
-    private void legend(Ui2D ui, float x, float y, float sc, float[][] cols, String[] names) {
-        float cx = x;
-        float sz = 4 * sc;
-        for (int i = 0; i < names.length; i++) {
-            ui.rect(cx, y, sz, sz, cols[i][0], cols[i][1], cols[i][2], 0.9f);
-            ui.text(cx + sz + 3, y - 1.5f, names[i], C_WHITE[0], C_WHITE[1], C_WHITE[2], 0.7f, 0.62f * sc);
-            cx += sz + ui.textWidth(names[i], 0.62f * sc) + 12;
-        }
-    }
+         if (var15.gcCount > 0 || var15.hitch) {
+            var1.rect(var16, var9, Math.max(1.0F, var13 * 0.4F), 4.0F * var4, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.85F);
+            var1.rect(var16, var9 + var11 - 2.0F * var4, Math.max(1.0F, var13 * 0.4F), 2.0F * var4, C_REF_BAD[0], C_REF_BAD[1], C_REF_BAD[2], 0.6F);
+         }
+      }
 
-    /** 1px line as a thin quad. */
-    private static void line(Ui2D ui, float x1, float y1, float x2, float y2, float r, float g, float b) {
-        float len = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
-        if (len < 0.5f) { ui.rect(x1, y1, 1, 1, r, g, b, 0.9f); return; }
-        float t = 1f;   // thickness
-        if (Math.abs(x2 - x1) >= Math.abs(y2 - y1))
-            ui.rect(Math.min(x1, x2), Math.min(y1, y2), Math.max(1f, Math.abs(x2 - x1)), t, r, g, b, 0.9f);
-        else
-            ui.rect(Math.min(x1, x2), Math.min(y1, y2), t, Math.max(1f, Math.abs(y2 - y1)), r, g, b, 0.9f);
-    }
+      PerfTrace.Stats var18 = this.frames.get(var12 - 1);
+      String var19 = "MESHERQ " + var18.mesherQ + "  UPLOADQ " + var18.uploadQ + "  DIRTY " + var18.dirtyChunks + "  LOADED " + var18.loadedChunks;
+      if (this.watchdog != null) {
+         var19 = var19
+            + "  STALLS "
+            + (this.watchdog.hitches() + this.watchdog.freezes())
+            + " (H"
+            + this.watchdog.hitches()
+            + "/F"
+            + this.watchdog.freezes()
+            + ")";
+      }
+
+      var1.text(var2 + 8.0F * var4, var3 + 3.0F * var4, "HEAP % + CPU %", 0.85F, 0.88F, 0.95F, 0.95F, 0.75F * var4);
+      var1.text(var2 + 8.0F * var4, var3 + var7 - 18.0F * var4, var19.toUpperCase(), 0.8F, 0.85F, 0.92F, 0.95F, 0.75F * var4);
+      var1.text(
+         var2 + 8.0F * var4,
+         var3 + var7 - 9.0F * var4,
+         this.logLive ? "LOG: LOGS/LATEST_PERF.LOG" : "LOG: OFF",
+         C_DIM[0],
+         C_DIM[1],
+         C_DIM[2],
+         0.95F,
+         0.75F * var4
+      );
+   }
+
+   private float yOf(int var1, int var2, float var3, float var4) {
+      float var5 = var2 > 0 ? Math.clamp((float)var1 / (float)var2, 0.0F, 1.0F) : 0.0F;
+      return var3 + var4 * (1.0F - var5);
+   }
+
+   private void panel(Ui2D var1, float var2, float var3, float var4, float var5) {
+      var1.rect(var2, var3, var4, var5, C_PANEL[0], C_PANEL[1], C_PANEL[2], 0.66F);
+      var1.rect(var2, var3, var4, 1.0F, 0.55F, 0.6F, 0.68F, 0.85F);
+      var1.rect(var2, var3 + var5 - 1.0F, var4, 1.0F, 0.3F, 0.33F, 0.38F, 0.7F);
+   }
+
+   private void refLine(Ui2D var1, float var2, float var3, float var4, float var5, float var6, float var7, float[] var8, String var9) {
+      if (!(var6 > var7)) {
+         float var10 = var3 + var5 * (1.0F - var6 / var7);
+         var1.rect(var2, var10, var4, 1.0F, var8[0], var8[1], var8[2], 0.55F);
+         var1.text(var2 + var4 - (float)var1.textWidth(var9, 0.6F) - 2.0F, var10 - 3.6000001F - 1.0F, var9, var8[0], var8[1], var8[2], 0.85F, 0.6F);
+      }
+   }
+
+   private void legend(Ui2D var1, float var2, float var3, float var4, float[][] var5, String[] var6) {
+      float var7 = var2;
+      float var8 = 4.0F * var4;
+
+      for (int var9 = 0; var9 < var6.length; var9++) {
+         var1.rect(var7, var3, var8, var8, var5[var9][0], var5[var9][1], var5[var9][2], 0.9F);
+         var1.text(var7 + var8 + 3.0F, var3 - 1.5F, var6[var9], C_WHITE[0], C_WHITE[1], C_WHITE[2], 0.7F, 0.62F * var4);
+         var7 += var8 + (float)var1.textWidth(var6[var9], 0.62F * var4) + 12.0F;
+      }
+   }
+
+   private static void line(Ui2D var0, float var1, float var2, float var3, float var4, float var5, float var6, float var7) {
+      float var8 = Math.max(Math.abs(var3 - var1), Math.abs(var4 - var2));
+      if (var8 < 0.5F) {
+         var0.rect(var1, var2, 1.0F, 1.0F, var5, var6, var7, 0.9F);
+      } else {
+         float var9 = 1.0F;
+         if (Math.abs(var3 - var1) >= Math.abs(var4 - var2)) {
+            var0.rect(Math.min(var1, var3), Math.min(var2, var4), Math.max(1.0F, Math.abs(var3 - var1)), var9, var5, var6, var7, 0.9F);
+         } else {
+            var0.rect(Math.min(var1, var3), Math.min(var2, var4), var9, Math.max(1.0F, Math.abs(var4 - var2)), var5, var6, var7, 0.9F);
+         }
+      }
+   }
 }

@@ -2,444 +2,471 @@ package bf.world.gen;
 
 import bf.util.Noise;
 import bf.util.Rng;
-
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
-/**
- * STRATA Stage B (Sprint 3B): the concentric-strata WORLD TOPOLOGY + alien
- * landform math, loaded from src/main/resources/worldgen/strata_layout.json.
- *
- * Aurelia-IX is a shelved planetary megastructure, NOT a Minecraft biome
- * patchwork: the campaign flows outward through polar stratum rings around
- * World Origin (0,0) -
- *   Stratum 1  Overgrown Shelf      r in [0, 900)      tilted tectonic slabs + flooded spillways
- *   Stratum 2  Ashen Foundry Basin  r in [900, 2100)   quantized hexagonal quarry benches (step 6)
- *   Stratum 3  Abyssal Trench       2 angular sectors  deep below the water plane
- *   Stratum 4  Fractured Spire      r in [2100, 3200)  Voronoi-lifted stepped monoliths
- *   Stratum 5  Rift Strata          r >= 3200          dimensional shear faults
- *
- * Ring geometry is SEED-INDEPENDENT (the campaign pacing contract: minute-1
- * spawn is always Stratum 1, the Dam is always in spawn's sightline, the
- * S4 spire silhouettes are always on the horizon); only the intra-strata
- * noise fields are seeded. Two adjacent strata blend across a 2 * ringBlend
- * Hermite skirt so the height function stays continuous everywhere, and the
- * class enforces the max-1-block height delta budget (&lt;= 8 per block) the
- * mesher/decorator rely on: quantization steps are 6 (S2) and 7 (S4), fault
- * transitions are smoothed, and every field is smooth by construction.
- *
- * Trench sectors OVERRIDE the ring classification inside their angular wedges
- * (the S3 trench cuts through the S2/S4 rings - the sunken reservoir canyons).
- */
 public final class StrataLayout {
+   private final List<Stratum> strata = new ArrayList<>();
+   private final long seed;
+   private final double ringBlend;
+   private final Noise nSlab;
+   private final Noise nPool;
+   private final Noise nWarp;
+   private final Noise nTrenchFloor;
+   private final Noise nFault;
+   private final long cellHashSeed;
 
-    /** One stratum ring config (parsed from JSON). */
-    public static final class Stratum {
-        public int id;
-        public String name = "";
-        public int rInner, rOuter;
-        public int yMin, yMax;
-        public String campaign = "";
-        /** Trench-only strata (S3) classify positions ONLY inside their angular
-         *  wedges - they never participate in the ring sequence (the S4 spire
-         *  ring owns r [2100,3200) and the trench cuts through it). */
-        public boolean trenchOnly;
-        // landform params
-        public double slabWavelength = 190, slabAmplitude = 14, poolThreshold = -6, poolTarget = 61;
-        public int slabOctaves = 2;
-        public double benchStep = 6, windX = 0.83, windZ = 0.55, stretch = 6.0, warpAmplitude = 5;
-        public int trenchFloorMin = 8, trenchFloorMax = 38, trenchFloorWavelength = 260, sectorBlendDeg = 8;
-        public double[][] trenchSectorsDeg = new double[0][];
-        public double spireCell = 220, spireLiftMax = 140, spireQuantStep = 7;
-        public double faultOffset = 30, faultWavelength = 220, faultSharpness = 30;
-        // Stage C4: mega rib-arch landform params (S2 + S4 rings) - giant broken
-        // arch ribs standing over the benches, visible from any horizon
-        public double ribCell = 0, ribTube = 13, ribApex = 0, ribDensity = 0;
-    }
+   private StrataLayout(long var1, double var3) {
+      this.seed = var1;
+      this.ringBlend = var3;
+      this.nSlab = new Noise(var1 ^ 1366402993L);
+      this.nPool = new Noise(var1 ^ 1366402994L);
+      this.nWarp = new Noise(var1 ^ 1366402995L);
+      this.nTrenchFloor = new Noise(var1 ^ 1366402996L);
+      this.nFault = new Noise(var1 ^ 1366402997L);
+      this.cellHashSeed = var1 ^ 1366402998L;
+   }
 
-    private final List<Stratum> strata = new ArrayList<>();
-    private final long seed;
-    private final double ringBlend;
+   public static StrataLayout load(long var0) {
+      double var2 = 60.0;
+      List<Stratum> var4 = new ArrayList<>();
 
-    // seeded intra-strata noise fields (fixed salts - part of the layout contract)
-    private final Noise nSlab, nPool, nWarp, nTrenchFloor, nFault;
-    private final long cellHashSeed;
+      try (InputStream var5 = StrataLayout.class.getResourceAsStream("/worldgen/strata_layout.json")) {
+         if (var5 == null) {
+            throw new IllegalStateException("strata_layout.json missing from classpath");
+         }
 
-    private StrataLayout(long seed, double ringBlend) {
-        this.seed = seed;
-        this.ringBlend = ringBlend;
-        this.nSlab = new Noise(seed ^ 0x5171A7B1L);
-        this.nPool = new Noise(seed ^ 0x5171A7B2L);
-        this.nWarp = new Noise(seed ^ 0x5171A7B3L);
-        this.nTrenchFloor = new Noise(seed ^ 0x5171A7B4L);
-        this.nFault = new Noise(seed ^ 0x5171A7B5L);
-        this.cellHashSeed = seed ^ 0x5171A7B6L;
-    }
+         JsonObject var6 = (JsonObject)new Gson().fromJson(new String(var5.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+         if (var6.has("ringBlend")) {
+            var2 = var6.get("ringBlend").getAsDouble();
+         }
 
-    // ------------------------------------------------------------------ loading
+         for (JsonElement var8 : var6.getAsJsonArray("strata")) {
+            JsonObject var9 = var8.getAsJsonObject();
+            Stratum var10 = new Stratum();
+            var10.id = var9.get("id").getAsInt();
+            var10.name = var9.has("name") ? var9.get("name").getAsString() : "";
+            var10.rInner = var9.get("rInner").getAsInt();
+            var10.rOuter = var9.get("rOuter").getAsInt();
+            var10.yMin = var9.get("yMin").getAsInt();
+            var10.yMax = var9.get("yMax").getAsInt();
+            var10.campaign = var9.has("campaign") ? var9.get("campaign").getAsString() : "";
+            JsonObject var11 = var9.has("landforms") ? var9.getAsJsonObject("landforms") : null;
+            if (var11 != null) {
+               if (var11.has("tiltedSlabs")) {
+                  JsonObject var12 = var11.getAsJsonObject("tiltedSlabs");
+                  var10.slabWavelength = var12.has("wavelength") ? var12.get("wavelength").getAsDouble() : var10.slabWavelength;
+                  var10.slabAmplitude = var12.has("amplitude") ? var12.get("amplitude").getAsDouble() : var10.slabAmplitude;
+                  var10.slabOctaves = var12.has("octaves") ? var12.get("octaves").getAsInt() : var10.slabOctaves;
+                  var10.poolThreshold = var12.has("poolThreshold") ? var12.get("poolThreshold").getAsDouble() : var10.poolThreshold;
+                  var10.poolTarget = var12.has("poolTarget") ? var12.get("poolTarget").getAsDouble() : var10.poolTarget;
+               }
 
-    /** Parses /worldgen/strata_layout.json; falls back to the built-in ring set on any error. */
-    public static StrataLayout load(long seed) {
-        double ringBlend = 60;
-        List<Stratum> parsed = new ArrayList<>();
-        try (InputStream in = StrataLayout.class.getResourceAsStream("/worldgen/strata_layout.json")) {
-            if (in == null) throw new IllegalStateException("strata_layout.json missing from classpath");
-            JsonObject root = new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            if (root.has("ringBlend")) ringBlend = root.get("ringBlend").getAsDouble();
-            for (JsonElement e : root.getAsJsonArray("strata")) {
-                JsonObject o = e.getAsJsonObject();
-                Stratum s = new Stratum();
-                s.id = o.get("id").getAsInt();
-                s.name = o.has("name") ? o.get("name").getAsString() : "";
-                s.rInner = o.get("rInner").getAsInt();
-                s.rOuter = o.get("rOuter").getAsInt();
-                s.yMin = o.get("yMin").getAsInt();
-                s.yMax = o.get("yMax").getAsInt();
-                s.campaign = o.has("campaign") ? o.get("campaign").getAsString() : "";
-                JsonObject lf = o.has("landforms") ? o.getAsJsonObject("landforms") : null;
-                if (lf != null) {
-                    if (lf.has("tiltedSlabs")) {
-                        JsonObject p = lf.getAsJsonObject("tiltedSlabs");
-                        s.slabWavelength = p.has("wavelength") ? p.get("wavelength").getAsDouble() : s.slabWavelength;
-                        s.slabAmplitude = p.has("amplitude") ? p.get("amplitude").getAsDouble() : s.slabAmplitude;
-                        s.slabOctaves = p.has("octaves") ? p.get("octaves").getAsInt() : s.slabOctaves;
-                        s.poolThreshold = p.has("poolThreshold") ? p.get("poolThreshold").getAsDouble() : s.poolThreshold;
-                        s.poolTarget = p.has("poolTarget") ? p.get("poolTarget").getAsDouble() : s.poolTarget;
-                    }
-                    if (lf.has("hexBenches")) {
-                        JsonObject p = lf.getAsJsonObject("hexBenches");
-                        s.benchStep = p.has("step") ? p.get("step").getAsDouble() : s.benchStep;
-                        JsonArray w = p.has("windDir") ? p.getAsJsonArray("windDir") : null;
-                        if (w != null && w.size() == 2) {
-                            double wx = w.get(0).getAsDouble(), wz = w.get(1).getAsDouble();
-                            double len = Math.hypot(wx, wz);
-                            if (len > 1e-6) { s.windX = wx / len; s.windZ = wz / len; }
-                        }
-                        s.stretch = p.has("stretch") ? p.get("stretch").getAsDouble() : s.stretch;
-                        s.warpAmplitude = p.has("warpAmplitude") ? p.get("warpAmplitude").getAsDouble() : s.warpAmplitude;
-                    }
-                    if (lf.has("trench")) {
-                        JsonObject p = lf.getAsJsonObject("trench");
-                        s.trenchFloorMin = p.has("floorMin") ? p.get("floorMin").getAsInt() : s.trenchFloorMin;
-                        s.trenchFloorMax = p.has("floorMax") ? p.get("floorMax").getAsInt() : s.trenchFloorMax;
-                        s.trenchFloorWavelength = p.has("floorWavelength") ? p.get("floorWavelength").getAsInt() : s.trenchFloorWavelength;
-                        s.sectorBlendDeg = p.has("sectorBlendDeg") ? p.get("sectorBlendDeg").getAsInt() : s.sectorBlendDeg;
-                        if (p.has("sectorsDeg")) {
-                            JsonArray a = p.getAsJsonArray("sectorsDeg");
-                            s.trenchSectorsDeg = new double[a.size()][];
-                            s.trenchOnly = a.size() > 0;
-                            for (int i = 0; i < a.size(); i++) {
-                                JsonArray sec = a.get(i).getAsJsonArray();
-                                s.trenchSectorsDeg[i] = new double[]{sec.get(0).getAsDouble(), sec.get(1).getAsDouble()};
-                            }
-                        }
-                    }
-                    if (lf.has("spires")) {
-                        JsonObject p = lf.getAsJsonObject("spires");
-                        s.spireCell = p.has("cell") ? p.get("cell").getAsDouble() : s.spireCell;
-                        s.spireLiftMax = p.has("liftMax") ? p.get("liftMax").getAsDouble() : s.spireLiftMax;
-                        s.spireQuantStep = p.has("quantStep") ? p.get("quantStep").getAsDouble() : s.spireQuantStep;
-                    }
-                    if (lf.has("rift")) {
-                        JsonObject p = lf.getAsJsonObject("rift");
-                        s.faultOffset = p.has("faultOffset") ? p.get("faultOffset").getAsDouble() : s.faultOffset;
-                        s.faultWavelength = p.has("faultFieldWavelength") ? p.get("faultFieldWavelength").getAsDouble() : s.faultWavelength;
-                        s.faultSharpness = p.has("faultSharpness") ? p.get("faultSharpness").getAsDouble() : s.faultSharpness;
-                    }
-                    if (lf.has("ribArches")) {
-                        JsonObject p = lf.getAsJsonObject("ribArches");
-                        s.ribCell = p.has("cell") ? p.get("cell").getAsDouble() : 0;
-                        s.ribTube = p.has("tube") ? p.get("tube").getAsDouble() : 13;
-                        s.ribApex = p.has("apex") ? p.get("apex").getAsDouble() : 40;
-                        s.ribDensity = p.has("density") ? p.get("density").getAsDouble() : 0;
-                    }
-                }
-                parsed.add(s);
+               if (var11.has("hexBenches")) {
+                  JsonObject var24 = var11.getAsJsonObject("hexBenches");
+                  var10.benchStep = var24.has("step") ? var24.get("step").getAsDouble() : var10.benchStep;
+                  JsonArray var13 = var24.has("windDir") ? var24.getAsJsonArray("windDir") : null;
+                  if (var13 != null && var13.size() == 2) {
+                     double var14 = var13.get(0).getAsDouble();
+                     double var16 = var13.get(1).getAsDouble();
+                     double var18 = Math.hypot(var14, var16);
+                     if (var18 > 1.0E-6) {
+                        var10.windX = var14 / var18;
+                        var10.windZ = var16 / var18;
+                     }
+                  }
+
+                  var10.stretch = var24.has("stretch") ? var24.get("stretch").getAsDouble() : var10.stretch;
+                  var10.warpAmplitude = var24.has("warpAmplitude") ? var24.get("warpAmplitude").getAsDouble() : var10.warpAmplitude;
+               }
+
+               if (var11.has("trench")) {
+                  JsonObject var25 = var11.getAsJsonObject("trench");
+                  var10.trenchFloorMin = var25.has("floorMin") ? var25.get("floorMin").getAsInt() : var10.trenchFloorMin;
+                  var10.trenchFloorMax = var25.has("floorMax") ? var25.get("floorMax").getAsInt() : var10.trenchFloorMax;
+                  var10.trenchFloorWavelength = var25.has("floorWavelength") ? var25.get("floorWavelength").getAsInt() : var10.trenchFloorWavelength;
+                  var10.sectorBlendDeg = var25.has("sectorBlendDeg") ? var25.get("sectorBlendDeg").getAsInt() : var10.sectorBlendDeg;
+                  if (var25.has("sectorsDeg")) {
+                     JsonArray var29 = var25.getAsJsonArray("sectorsDeg");
+                     var10.trenchSectorsDeg = new double[var29.size()][];
+                     var10.trenchOnly = var29.size() > 0;
+
+                     for (int var30 = 0; var30 < var29.size(); var30++) {
+                        JsonArray var15 = var29.get(var30).getAsJsonArray();
+                        var10.trenchSectorsDeg[var30] = new double[]{var15.get(0).getAsDouble(), var15.get(1).getAsDouble()};
+                     }
+                  }
+               }
+
+               if (var11.has("spires")) {
+                  JsonObject var26 = var11.getAsJsonObject("spires");
+                  var10.spireCell = var26.has("cell") ? var26.get("cell").getAsDouble() : var10.spireCell;
+                  var10.spireLiftMax = var26.has("liftMax") ? var26.get("liftMax").getAsDouble() : var10.spireLiftMax;
+                  var10.spireQuantStep = var26.has("quantStep") ? var26.get("quantStep").getAsDouble() : var10.spireQuantStep;
+               }
+
+               if (var11.has("rift")) {
+                  JsonObject var27 = var11.getAsJsonObject("rift");
+                  var10.faultOffset = var27.has("faultOffset") ? var27.get("faultOffset").getAsDouble() : var10.faultOffset;
+                  var10.faultWavelength = var27.has("faultFieldWavelength") ? var27.get("faultFieldWavelength").getAsDouble() : var10.faultWavelength;
+                  var10.faultSharpness = var27.has("faultSharpness") ? var27.get("faultSharpness").getAsDouble() : var10.faultSharpness;
+               }
+
+               if (var11.has("ribArches")) {
+                  JsonObject var28 = var11.getAsJsonObject("ribArches");
+                  var10.ribCell = var28.has("cell") ? var28.get("cell").getAsDouble() : 0.0;
+                  var10.ribTube = var28.has("tube") ? var28.get("tube").getAsDouble() : 13.0;
+                  var10.ribApex = var28.has("apex") ? var28.get("apex").getAsDouble() : 40.0;
+                  var10.ribDensity = var28.has("density") ? var28.get("density").getAsDouble() : 0.0;
+               }
             }
-        } catch (Exception e) {
-            System.err.println("[strata] layout JSON failed, using built-in rings: " + e);
-        }
-        if (parsed.isEmpty()) { parsed = defaultStrata(); }
-        parsed.sort((a, b) -> Integer.compare(a.rInner, b.rInner));
-        StrataLayout lay = new StrataLayout(seed, ringBlend);
-        lay.strata.addAll(parsed);
-        return lay;
-    }
 
-    private static List<Stratum> defaultStrata() {
-        List<Stratum> l = new ArrayList<>();
-        double[][] rings = {{1, 0, 900}, {2, 900, 2100}, {3, 1200, 2600}, {4, 2100, 3200}, {5, 3200, 100000}};
-        String[] names = {"Overgrown Shelf", "Ashen Foundry Basin", "Abyssal Trench", "Fractured Spire", "Rift Strata"};
-        for (double[] r : rings) {
-            Stratum s = new Stratum();
-            s.id = (int) r[0];
-            s.name = names[s.id - 1];
-            s.rInner = (int) r[1];
-            s.rOuter = (int) r[2];
-            if (s.id == 3) s.trenchSectorsDeg = new double[][]{{30, 90}, {210, 270}};
-            l.add(s);
-        }
-        return l;
-    }
+            var4.add(var10);
+         }
+      } catch (Exception var22) {
+         System.err.println("[strata] layout JSON failed, using built-in rings: " + var22);
+      }
 
-    // ------------------------------------------------------------------ queries
+      if (var4.isEmpty()) {
+         var4 = defaultStrata();
+      }
 
-    public int size() { return strata.size(); }
-    public Stratum stratum(int idx) { return strata.get(Math.clamp(idx, 0, strata.size() - 1)); }
-    public List<Stratum> all() { return strata; }
+      var4.sort((var0x, var1) -> Integer.compare(var0x.rInner, var1.rInner));
+      StrataLayout var23 = new StrataLayout(var0, var2);
+      var23.strata.addAll((Collection<? extends Stratum>)var4);
+      return var23;
+   }
 
-    /** Ring classification by polar radius only (trench-only strata skipped). */
-    public int ringStratum(double r) {
-        for (Stratum s : strata) {
-            if (s.trenchOnly) continue;
-            if (r >= s.rInner && r < s.rOuter) return s.id;
-        }
-        for (int i = strata.size() - 1; i >= 0; i--) {
-            Stratum s = strata.get(i);
-            if (!s.trenchOnly) return s.id;
-        }
-        return strata.isEmpty() ? 1 : strata.get(strata.size() - 1).id;
-    }
+   private static List<Stratum> defaultStrata() {
+      ArrayList var0 = new ArrayList();
+      double[][] var1 = new double[][]{{1.0, 0.0, 900.0}, {2.0, 900.0, 2100.0}, {3.0, 1200.0, 2600.0}, {4.0, 2100.0, 3200.0}, {5.0, 3200.0, 100000.0}};
+      String[] var2 = new String[]{"Overgrown Shelf", "Ashen Foundry Basin", "Abyssal Trench", "Fractured Spire", "Rift Strata"};
 
-    /** Index into the NON-TRENCH ring sequence for radius r. */
-    private int ringIndex(double r) {
-        int idx = 0;
-        for (Stratum s : strata) {
-            if (s.trenchOnly) continue;
-            if (r >= s.rInner && r < s.rOuter) return idx;
-            idx++;
-        }
-        return Math.max(0, idx - (idx > 0 ? 1 : 0));
-    }
+      for (double[] var6 : var1) {
+         Stratum var7 = new Stratum();
+         var7.id = (int)var6[0];
+         var7.name = var2[var7.id - 1];
+         var7.rInner = (int)var6[1];
+         var7.rOuter = (int)var6[2];
+         if (var7.id == 3) {
+            var7.trenchSectorsDeg = new double[][]{{30.0, 90.0}, {210.0, 270.0}};
+         }
 
-    private Stratum ringRecord(int idx) {
-        int i = 0;
-        for (Stratum s : strata) {
-            if (s.trenchOnly) continue;
-            if (i == idx) return s;
-            i++;
-        }
-        return null;
-    }
+         var0.add(var7);
+      }
 
-    private Stratum stratumById(int id) {
-        for (Stratum s : strata) if (s.id == id) return s;
-        return null;
-    }
+      return var0;
+   }
 
-    /** Full classification: trench sectors override the ring inside their wedges. */
-    public int stratumAt(int x, int z) {
-        double r = Math.hypot(x, z);
-        int ring = ringStratum(r);
-        return trenchMask(x, z, r) > 0.5 ? 3 : ring;
-    }
+   public int size() {
+      return this.strata.size();
+   }
 
-    /** True inside an S3 trench wedge (the sunken reservoir canyons). */
-    public boolean trenchAt(int x, int z) {
-        double r = Math.hypot(x, z);
-        return trenchMask(x, z, r) > 0.5;
-    }
+   public Stratum stratum(int var1) {
+      return this.strata.get(Math.clamp((long)var1, 0, this.strata.size() - 1));
+   }
 
-    public double ringBlend() { return ringBlend; }
-    public long seed() { return seed; }
+   public List<Stratum> all() {
+      return this.strata;
+   }
 
-    // ------------------------------------------------------------------ shaping
+   public int ringStratum(double var1) {
+      for (Stratum var4 : this.strata) {
+         if (!var4.trenchOnly && var1 >= (double)var4.rInner && var1 < (double)var4.rOuter) {
+            return var4.id;
+         }
+      }
 
-    /**
-     * The full landform pipeline over a legacy base height: per-stratum
-     * shaping + ring-boundary Hermite blends (both sides of every boundary)
-     * + trench carve. Pure, continuous, deterministic per seed.
-     */
-    public double shape(int x, int z, double hBase) {
-        double r = Math.hypot(x, z);
-        int idx = ringIndex(r);
-        Stratum cur = ringRecord(idx);
-        if (cur == null) return hBase;
-        double h = shapeFor(cur, x, z, hBase);
+      for (int var5 = this.strata.size() - 1; var5 >= 0; var5--) {
+         Stratum var6 = this.strata.get(var5);
+         if (!var6.trenchOnly) {
+            return var6.id;
+         }
+      }
 
-        // blend toward the PREVIOUS ring just past its boundary
-        if (idx > 0) {
-            Stratum prev = ringRecord(idx - 1);
-            double b = prev.rOuter;
-            if (r < b + ringBlend) {
-                double t = ss(b - ringBlend, b + ringBlend, r);
-                h = lerp(shapeFor(prev, x, z, hBase), h, t);
+      return this.strata.isEmpty() ? 1 : this.strata.get(this.strata.size() - 1).id;
+   }
+
+   private int ringIndex(double var1) {
+      int var3 = 0;
+
+      for (Stratum var5 : this.strata) {
+         if (!var5.trenchOnly) {
+            if (var1 >= (double)var5.rInner && var1 < (double)var5.rOuter) {
+               return var3;
             }
-        }
-        // blend toward the NEXT ring just before the current boundary
-        if (r > cur.rOuter - ringBlend) {
-            Stratum next = ringRecord(idx + 1);
-            if (next != null) {
-                double t = ss(cur.rOuter - ringBlend, cur.rOuter + ringBlend, r);
-                h = lerp(h, shapeFor(next, x, z, hBase), t);
-            }
-        }
 
-        // trench override cuts through whatever ring it crosses
-        double m = trenchMask(x, z, r);
-        if (m > 0) {
-            double floor = trenchFloor(x, z);
-            h = lerp(h, floor, m);
-        }
-        return h;
-    }
+            var3++;
+         }
+      }
 
-    /** Per-stratum landform recipes (the anti-Minecraft look). */
-    private double shapeFor(Stratum s, int x, int z, double hBase) {
-        if (s == null) return hBase;
-        switch (s.id) {
-            case 1: {
-                // Tilted tectonic megastructure slabs: a smooth gradient field at
-                // ~190 m wavelength reads as flat tilted concrete slabs with organic
-                // fracture seams; deep dips flood into spillway pools.
-                double slab = nSlab.fbm2(x / s.slabWavelength, z / s.slabWavelength, 41, s.slabOctaves) * s.slabAmplitude;
-                double h = hBase + slab;
-                double pool = ss(s.poolThreshold, s.poolThreshold * 2, slab);
-                if (pool > 0) {
-                    double target = s.poolTarget + nPool.fbm2(x / 40.0, z / 40.0, 42, 2) * 1.5;
-                    h = lerp(h, target, pool * 0.95);
-                }
-                return h;
+      return Math.max(0, var3 - (var3 > 0 ? 1 : 0));
+   }
+
+   private Stratum ringRecord(int var1) {
+      int var2 = 0;
+
+      for (Stratum var4 : this.strata) {
+         if (!var4.trenchOnly) {
+            if (var2 == var1) {
+               return var4;
             }
-            case 2: {
-                // Quantized hexagonal quarry benches: vertical staircase quantization
-                // (step 6 m, strip-mining cuts) over a 6:1 wind-stretched anisotropic
-                // warp - zero organic hills, every cliff is an abandoned strip-mine.
-                // Stage C4: mega rib-arch ridges rise over the benches (the
-                // excavator ribs the horizon like a frozen mining country).
-                double wx = x * s.windX + z * s.windZ;
-                double wy = -x * s.windZ + z * s.windX;
-                double warp = nWarp.fbm2(wx / 38.0, wy / (38.0 * s.stretch), 43, 3) * s.warpAmplitude;
-                double q = (hBase + warp + ribLift(s, x, z)) / s.benchStep;
-                return s.benchStep * Math.floor(q + 0.5);
+
+            var2++;
+         }
+      }
+
+      return null;
+   }
+
+   private Stratum stratumById(int var1) {
+      for (Stratum var3 : this.strata) {
+         if (var3.id == var1) {
+            return var3;
+         }
+      }
+
+      return null;
+   }
+
+   public int stratumAt(int var1, int var2) {
+      double var3 = Math.hypot((double)var1, (double)var2);
+      int var5 = this.ringStratum(var3);
+      return this.trenchMask(var1, var2, var3) > 0.5 ? 3 : var5;
+   }
+
+   public boolean trenchAt(int var1, int var2) {
+      double var3 = Math.hypot((double)var1, (double)var2);
+      return this.trenchMask(var1, var2, var3) > 0.5;
+   }
+
+   public double ringBlend() {
+      return this.ringBlend;
+   }
+
+   public long seed() {
+      return this.seed;
+   }
+
+   public double shape(int var1, int var2, double var3) {
+      double var5 = Math.hypot((double)var1, (double)var2);
+      int var7 = this.ringIndex(var5);
+      Stratum var8 = this.ringRecord(var7);
+      if (var8 == null) {
+         return var3;
+      } else {
+         double var9 = this.shapeFor(var8, var1, var2, var3);
+         if (var7 > 0) {
+            Stratum var11 = this.ringRecord(var7 - 1);
+            double var12 = (double)var11.rOuter;
+            if (var5 < var12 + this.ringBlend) {
+               double var14 = ss(var12 - this.ringBlend, var12 + this.ringBlend, var5);
+               var9 = lerp(this.shapeFor(var11, var1, var2, var3), var9, var14);
             }
-            case 4: {
-                // Fractured Spire monoliths: per-cell Voronoi lift (bilerped across
-                // cell corners - continuous by construction) + 7 m step quantization.
-                // Stage C4: rib-arch ridges share the ring (the crown strata's
-                // skyline: spires AND broken tether ribs).
-                double lift = spireLift(s, x, z) + ribLift(s, x, z);
-                double h = hBase + lift;
-                return s.spireQuantStep * Math.floor(h / s.spireQuantStep + 0.5);
+         }
+
+         if (var5 > (double)var8.rOuter - this.ringBlend) {
+            Stratum var16 = this.ringRecord(var7 + 1);
+            if (var16 != null) {
+               double var18 = ss((double)var8.rOuter - this.ringBlend, (double)var8.rOuter + this.ringBlend, var5);
+               var9 = lerp(var9, this.shapeFor(var16, var1, var2, var3), var18);
             }
-            case 5: {
-                // Rift shear faults: razor-thin vertical offsets (+/-30 m) driven by a
-                // low-frequency field squeezed through tanh - sheared terraces.
-                double f = nFault.value2(x / s.faultWavelength, z / s.faultWavelength, 44);
-                return hBase + s.faultOffset * Math.tanh(f * s.faultSharpness);
-            }
+         }
+
+         double var17 = this.trenchMask(var1, var2, var5);
+         if (var17 > 0.0) {
+            double var13 = this.trenchFloor(var1, var2);
+            var9 = lerp(var9, var13, var17);
+         }
+
+         return var9;
+      }
+   }
+
+   private double shapeFor(Stratum var1, int var2, int var3, double var4) {
+      if (var1 == null) {
+         return var4;
+      } else {
+         switch (var1.id) {
+            case 1:
+               double var16 = this.nSlab.fbm2((double)var2 / var1.slabWavelength, (double)var3 / var1.slabWavelength, 41, var1.slabOctaves)
+                  * var1.slabAmplitude;
+               double var18 = var4 + var16;
+               double var19 = ss(var1.poolThreshold, var1.poolThreshold * 2.0, var16);
+               if (var19 > 0.0) {
+                  double var20 = var1.poolTarget + this.nPool.fbm2((double)var2 / 40.0, (double)var3 / 40.0, 42, 2) * 1.5;
+                  var18 = lerp(var18, var20, var19 * 0.95);
+               }
+
+               return var18;
+            case 2:
+               double var15 = (double)var2 * var1.windX + (double)var3 * var1.windZ;
+               double var17 = (double)(-var2) * var1.windZ + (double)var3 * var1.windX;
+               double var10 = this.nWarp.fbm2(var15 / 38.0, var17 / (38.0 * var1.stretch), 43, 3) * var1.warpAmplitude;
+               double var12 = (var4 + var10 + this.ribLift(var1, var2, var3)) / var1.benchStep;
+               return var1.benchStep * Math.floor(var12 + 0.5);
+            case 3:
             default:
-                // S3 outside the trench wedges keeps the base ring height; the
-                // trench override handles the abyssal carving.
-                return hBase;
-        }
-    }
+               return var4;
+            case 4:
+               double var14 = this.spireLift(var1, var2, var3) + this.ribLift(var1, var2, var3);
+               double var8 = var4 + var14;
+               return var1.spireQuantStep * Math.floor(var8 / var1.spireQuantStep + 0.5);
+            case 5:
+               double var6 = this.nFault.value2((double)var2 / var1.faultWavelength, (double)var3 / var1.faultWavelength, 44);
+               return var4 + var1.faultOffset * Math.tanh(var6 * var1.faultSharpness);
+         }
+      }
+   }
 
-    /** Voronoi cell lift with bilinear corner blending (continuous spire field). */
-    private double spireLift(Stratum s, int x, int z) {
-        double inv = 1.0 / s.spireCell;
-        double fx = x * inv, fz = z * inv;
-        int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
-        double tx = fx - x0, tz = fz - z0;
-        double v00 = cellLift(s, x0, z0), v10 = cellLift(s, x0 + 1, z0);
-        double v01 = cellLift(s, x0, z0 + 1), v11 = cellLift(s, x0 + 1, z0 + 1);
-        return lerp(lerp(v00, v10, tx), lerp(v01, v11, tx), tz);
-    }
+   private double spireLift(Stratum var1, int var2, int var3) {
+      double var4 = 1.0 / var1.spireCell;
+      double var6 = (double)var2 * var4;
+      double var8 = (double)var3 * var4;
+      int var10 = (int)Math.floor(var6);
+      int var11 = (int)Math.floor(var8);
+      double var12 = var6 - (double)var10;
+      double var14 = var8 - (double)var11;
+      double var16 = this.cellLift(var1, var10, var11);
+      double var18 = this.cellLift(var1, var10 + 1, var11);
+      double var20 = this.cellLift(var1, var10, var11 + 1);
+      double var22 = this.cellLift(var1, var10 + 1, var11 + 1);
+      return lerp(lerp(var16, var18, var12), lerp(var20, var22, var12), var14);
+   }
 
-    private double cellLift(Stratum s, int cx, int cz) {
-        Rng r = Rng.seed2(cellHashSeed, 0x5171, cx, cz);
-        return r.nextDouble() * s.spireLiftMax;
-    }
+   private double cellLift(Stratum var1, int var2, int var3) {
+      Rng var4 = Rng.seed2(this.cellHashSeed, 20849, var2, var3);
+      return var4.nextDouble() * var1.spireLiftMax;
+   }
 
-    // ------------------------------------------------------------------ rib arches (Stage C4)
+   private double ribLift(Stratum var1, int var2, int var3) {
+      if (!(var1.ribCell <= 0.0) && !(var1.ribDensity <= 0.0)) {
+         int var4 = (int)Math.floor((double)var2 / var1.ribCell);
+         int var5 = (int)Math.floor((double)var3 / var1.ribCell);
+         double var6 = 0.0;
 
-    /**
-     * MEGA RIB-ARCH LIFT: an arch-ring SDF evaluated against the hosted arch
-     * of every cell in the 3x3 neighborhood - continuous by construction (a
-     * max of continuous functions), deterministic per seed. Each hosted cell
-     * places one broken arch (center jittered inside the cell, radius up to
-     * 0.55 * cell); points within {@code tube} meters of the ring get up to
-     * {@code apex} meters of lift, falloff (1-d/tube)^1.5, so the rib reads
-     * as a torus cross-section standing over the benches. The downstream
-     * quantization (6 m S2 / 7 m S4) steps the arch into a megastructure.
-     */
-    private double ribLift(Stratum s, int x, int z) {
-        if (s.ribCell <= 0 || s.ribDensity <= 0) return 0;
-        int gx = (int) Math.floor(x / s.ribCell), gz = (int) Math.floor(z / s.ribCell);
-        double best = 0;
-        for (int cxx = gx - 1; cxx <= gx + 1; cxx++)
-            for (int czz = gz - 1; czz <= gz + 1; czz++) {
-                Rng r = Rng.seed2(cellHashSeed, 0x51BA, cxx, czz);
-                if (!r.chance(s.ribDensity)) continue;               // cell hosts no arch
-                double jx = (r.nextDouble() - 0.5) * 0.30 * s.ribCell;
-                double jz = (r.nextDouble() - 0.5) * 0.30 * s.ribCell;
-                double R = s.ribCell * (0.40 + r.nextDouble() * 0.15);
-                double px = cxx * s.ribCell + s.ribCell * 0.5 + jx;
-                double pz = czz * s.ribCell + s.ribCell * 0.5 + jz;
-                double dr = Math.abs(Math.hypot(x - px, z - pz) - R);
-                if (dr < s.ribTube) {
-                    double f = 1.0 - dr / s.ribTube;
-                    best = Math.max(best, s.ribApex * f * Math.sqrt(f));   // ^1.5 falloff
-                }
+         for (int var8 = var4 - 1; var8 <= var4 + 1; var8++) {
+            for (int var9 = var5 - 1; var9 <= var5 + 1; var9++) {
+               Rng var10 = Rng.seed2(this.cellHashSeed, 20922, var8, var9);
+               if (var10.chance(var1.ribDensity)) {
+                  double var11 = (var10.nextDouble() - 0.5) * 0.3 * var1.ribCell;
+                  double var13 = (var10.nextDouble() - 0.5) * 0.3 * var1.ribCell;
+                  double var15 = var1.ribCell * (0.4 + var10.nextDouble() * 0.15);
+                  double var17 = (double)var8 * var1.ribCell + var1.ribCell * 0.5 + var11;
+                  double var19 = (double)var9 * var1.ribCell + var1.ribCell * 0.5 + var13;
+                  double var21 = Math.abs(Math.hypot((double)var2 - var17, (double)var3 - var19) - var15);
+                  if (var21 < var1.ribTube) {
+                     double var23 = 1.0 - var21 / var1.ribTube;
+                     var6 = Math.max(var6, var1.ribApex * var23 * Math.sqrt(var23));
+                  }
+               }
             }
-        return best;
-    }
+         }
 
-    /** Stage-C test hook: the rib-arch lift at a position under its ring's
-     *  stratum parameters (0 outside S2/S4 or when no arch is near). */
-    public double ribLiftAt(int x, int z) {
-        Stratum s = stratumById(stratumAt(x, z));
-        return s == null ? 0 : ribLift(s, x, z);
-    }
+         return var6;
+      } else {
+         return 0.0;
+      }
+   }
 
-    // ------------------------------------------------------------------ trench
+   public double ribLiftAt(int var1, int var2) {
+      Stratum var3 = this.stratumById(this.stratumAt(var1, var2));
+      return var3 == null ? 0.0 : this.ribLift(var3, var1, var2);
+   }
 
-    /** 0..1 angular wedge mask (1 deep inside a trench sector, Hermite to 0 at
-     *  the sector edges; positions outside every wedge read 0). */
-    public double trenchMask(int x, int z, double r) {
-        Stratum s3 = stratumById(3);
-        if (s3 == null || s3.trenchSectorsDeg.length == 0) return 0;
-        if (r < s3.rInner - 40 || r > s3.rOuter + 40) return 0;
-        // radial profile: full inside the band, 40 m Hermite skirts at both edges
-        double mR = ss(s3.rInner - 40, s3.rInner + 40, r) * (1 - ss(s3.rOuter - 40, s3.rOuter + 40, r));
-        if (mR <= 0) return 0;
-        double theta = Math.toDegrees(Math.atan2(z, x));
-        double t = ((theta % 360.0) + 360.0) % 360.0;
-        double best = 0;
-        for (double[] sec : s3.trenchSectorsDeg) {
-            double lo = sec[0], hi = sec[1];
-            boolean inside = (lo <= hi) ? (t >= lo && t < hi) : (t >= lo || t < hi);
-            if (!inside) continue;
-            double edge = Math.min(angDist(t, lo), angDist(t, hi));
-            best = Math.max(best, ss(0, s3.sectorBlendDeg, edge));
-        }
-        return best * mR;
-    }
+   public double trenchMask(int var1, int var2, double var3) {
+      Stratum var5 = this.stratumById(3);
+      if (var5 != null && var5.trenchSectorsDeg.length != 0) {
+         if (!(var3 < (double)(var5.rInner - 40)) && !(var3 > (double)(var5.rOuter + 40))) {
+            double var6 = ss((double)(var5.rInner - 40), (double)(var5.rInner + 40), var3)
+               * (1.0 - ss((double)(var5.rOuter - 40), (double)(var5.rOuter + 40), var3));
+            if (var6 <= 0.0) {
+               return 0.0;
+            } else {
+               double var8 = Math.toDegrees(Math.atan2((double)var2, (double)var1));
+               double var10 = (var8 % 360.0 + 360.0) % 360.0;
+               double var12 = 0.0;
 
-    private static double angDist(double a, double b) {
-        double d = Math.abs(a - b) % 360.0;
-        return Math.min(d, 360.0 - d);
-    }
+               for (double[] var17 : var5.trenchSectorsDeg) {
+                  double var18 = var17[0];
+                  double var20 = var17[1];
+                  boolean var22 = var18 <= var20 ? var10 >= var18 && var10 < var20 : var10 >= var18 || var10 < var20;
+                  if (var22) {
+                     double var23 = Math.min(angDist(var10, var18), angDist(var10, var20));
+                     var12 = Math.max(var12, ss(0.0, (double)var5.sectorBlendDeg, var23));
+                  }
+               }
 
-    private double trenchFloor(int x, int z) {
-        Stratum s3 = stratumById(3);
-        double n = nTrenchFloor.fbm2(x / s3.trenchFloorWavelength, z / s3.trenchFloorWavelength, 45, 2) * 0.5 + 0.5;
-        return s3.trenchFloorMin + (s3.trenchFloorMax - s3.trenchFloorMin) * n;
-    }
+               return var12 * var6;
+            }
+         } else {
+            return 0.0;
+         }
+      } else {
+         return 0.0;
+      }
+   }
 
-    // ------------------------------------------------------------------ math
+   private static double angDist(double var0, double var2) {
+      double var4 = Math.abs(var0 - var2) % 360.0;
+      return Math.min(var4, 360.0 - var4);
+   }
 
-    private static double ss(double a, double b, double x) {
-        double t = Math.clamp((x - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
+   private double trenchFloor(int var1, int var2) {
+      Stratum var3 = this.stratumById(3);
+      double var4 = this.nTrenchFloor.fbm2((double)(var1 / var3.trenchFloorWavelength), (double)(var2 / var3.trenchFloorWavelength), 45, 2) * 0.5 + 0.5;
+      return (double)var3.trenchFloorMin + (double)(var3.trenchFloorMax - var3.trenchFloorMin) * var4;
+   }
 
-    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+   private static double ss(double var0, double var2, double var4) {
+      double var6 = Math.clamp((var4 - var0) / (var2 - var0), 0.0, 1.0);
+      return var6 * var6 * (3.0 - 2.0 * var6);
+   }
+
+   private static double lerp(double var0, double var2, double var4) {
+      return var0 + (var2 - var0) * var4;
+   }
+
+   public static final class Stratum {
+      public int id;
+      public String name = "";
+      public int rInner;
+      public int rOuter;
+      public int yMin;
+      public int yMax;
+      public String campaign = "";
+      public boolean trenchOnly;
+      public double slabWavelength = 190.0;
+      public double slabAmplitude = 14.0;
+      public double poolThreshold = -6.0;
+      public double poolTarget = 61.0;
+      public int slabOctaves = 2;
+      public double benchStep = 6.0;
+      public double windX = 0.83;
+      public double windZ = 0.55;
+      public double stretch = 6.0;
+      public double warpAmplitude = 5.0;
+      public int trenchFloorMin = 8;
+      public int trenchFloorMax = 38;
+      public int trenchFloorWavelength = 260;
+      public int sectorBlendDeg = 8;
+      public double[][] trenchSectorsDeg = new double[0][];
+      public double spireCell = 220.0;
+      public double spireLiftMax = 140.0;
+      public double spireQuantStep = 7.0;
+      public double faultOffset = 30.0;
+      public double faultWavelength = 220.0;
+      public double faultSharpness = 30.0;
+      public double ribCell = 0.0;
+      public double ribTube = 13.0;
+      public double ribApex = 0.0;
+      public double ribDensity = 0.0;
+   }
 }

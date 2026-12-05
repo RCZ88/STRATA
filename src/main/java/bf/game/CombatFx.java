@@ -1,81 +1,93 @@
 package bf.game;
 
 import java.util.function.DoubleSupplier;
+import org.lwjgl.glfw.GLFW;
 
-import static org.lwjgl.glfw.GLFW.glfwGetTime;
-
-/**
- * STRATA Phase 2A: decaying sensory-combat state that drives post.frag
- * through the GameplayStateUBO (u_combatFeedback = damage, stun, blind,
- * damageAngle + u_gloomDensity) and the camera (recoil kick / stun sway).
- *
- * All intensities live in 0..1 and decay exponentially; the 120 ms chromatic
- * aberration pulse rides on top of the damage value. Gloom is NOT decayed
- * here - the renderer feeds it from the player's local light each frame.
- */
 public final class CombatFx {
-    public float damage;          // crimson vignette + pulse
-    public float damageAngle;     // world-space attack direction (atan2, radians)
-    public float stun;            // radial blur + desaturation + camera sway
-    public float blind;           // HDR exposure spike (or dark-out when toggled)
-    public float gloom;           // smoothed 0..1 (render thread feeds target)
-    public float recoilPitch;     // damped spring camera kick
-    public float swayYaw, swayPitch;
+   public float damage;
+   public float damageAngle;
+   public float stun;
+   public float blind;
+   public float gloom;
+   public float recoilPitch;
+   public float swayYaw;
+   public float swayPitch;
+   public float trauma;
+   public float shakeYaw;
+   public float shakePitch;
+   private double damageHitAt = -10.0;
+   private double stunHitAt = -10.0;
+   private double blindAt = -10.0;
+   private DoubleSupplier clock = () -> GLFW.glfwGetTime();
 
-    private double damageHitAt = -10;   // seconds, for the 120 ms pulse
-    private double stunHitAt = -10;
-    private double blindAt = -10;
-    private DoubleSupplier clock = () -> glfwGetTime();
+   public void addTrauma(float var1) {
+      this.trauma = Math.min(1.0F, this.trauma + var1);
+   }
 
-    public void setClock(DoubleSupplier seconds) { clock = seconds; }
+   public void setClock(DoubleSupplier var1) {
+      this.clock = var1;
+   }
 
-    /** The player was just hit from (srcX, srcZ): feeds vignette direction + kick. */
-    public void onDamaged(double srcX, double srcZ, double px, double pz) {
-        float add = Math.min(0.9f, damage + 0.42f);
-        damage = add;
-        damageAngle = (float) Math.atan2(srcX - px, -(srcZ - pz));
-        recoilPitch += 0.035f + 0.02f * damage;
-        if (recoilPitch > 0.09f) recoilPitch = 0.09f;
-        damageHitAt = clock.getAsDouble();
-    }
+   public void onDamaged(double var1, double var3, double var5, double var7) {
+      float var9 = Math.min(0.9F, this.damage + 0.42F);
+      this.damage = var9;
+      this.damageAngle = (float)Math.atan2(var1 - var5, -(var3 - var7));
+      this.recoilPitch = this.recoilPitch + 0.035F + 0.02F * this.damage;
+      if (this.recoilPitch > 0.09F) {
+         this.recoilPitch = 0.09F;
+      }
 
-    /** Poise break / heavy stagger. */
-    public void applyStun(float intensity) {
-        stun = Math.min(1f, stun + intensity);
-        stunHitAt = clock.getAsDouble();
-    }
+      this.damageHitAt = this.clock.getAsDouble();
+   }
 
-    /** HDR flash exposure (bright) - e.g. cinder bursts, /fx blind. */
-    public void applyBlind(float intensity) {
-        blind = Math.min(1f, blind + intensity);
-        blindAt = clock.getAsDouble();
-    }
+   public void applyStun(float var1) {
+      this.stun = Math.min(1.0F, this.stun + var1);
+      this.stunHitAt = this.clock.getAsDouble();
+   }
 
-    /** Advances all decays + camera springs. dt in seconds (clamped inside). */
-    public void update(float dt) {
-        float k = (float) Math.exp(-dt / 0.45f);          // ~450 ms half-life
-        damage *= k;
-        stun *= (float) Math.exp(-dt / 1.1f);
-        blind *= (float) Math.exp(-dt / 0.8f);
-        // recoil: spring back to zero
-        recoilPitch += (0 - recoilPitch) * Math.min(1f, dt * 9f);
-        // stun sway: decaying oscillation while staggered
-        double now = clock.getAsDouble();
-        float swayAmp = stun * (float) Math.exp(-Math.max(0, now - stunHitAt) * 2.2);
-        swayYaw = (float) Math.sin(now * 14.0) * 0.012f * swayAmp;
-        swayPitch = (float) Math.cos(now * 11.0) * 0.010f * swayAmp;
-        if (damage < 0.003f) damage = 0;
-        if (stun < 0.003f) stun = 0;
-        if (blind < 0.003f) blind = 0;
-    }
+   public void applyBlind(float var1) {
+      this.blind = Math.min(1.0F, this.blind + var1);
+      this.blindAt = this.clock.getAsDouble();
+   }
 
-    /** 1 -> 0 over ~120 ms after the last hit (chromatic aberration pulse). */
-    public float aberrPulse() {
-        double t = clock.getAsDouble() - damageHitAt;
-        if (t < 0 || t > 0.120) return 0;
-        return damage * (1.0f - (float) (t / 0.120));
-    }
+   public void update(float var1) {
+      float var2 = (float)Math.exp((double)(-var1 / 0.45F));
+      this.damage *= var2;
+      this.stun = this.stun * (float)Math.exp((double)(-var1 / 1.1F));
+      this.blind = this.blind * (float)Math.exp((double)(-var1 / 0.8F));
+      this.recoilPitch = this.recoilPitch + (0.0F - this.recoilPitch) * Math.min(1.0F, var1 * 9.0F);
+      double var3 = this.clock.getAsDouble();
+      float var5 = this.stun * (float)Math.exp(-Math.max(0.0, var3 - this.stunHitAt) * 2.2);
+      this.swayYaw = (float)Math.sin(var3 * 14.0) * 0.012F * var5;
+      this.swayPitch = (float)Math.cos(var3 * 11.0) * 0.01F * var5;
+      this.trauma = Math.max(0.0F, this.trauma - var1 * 1.35F);
+      float var6 = this.trauma * this.trauma;
+      float var7 = (float)var3;
+      this.shakeYaw = (float)(Math.sin((double)var7 * 31.7) * 0.6 + Math.sin((double)var7 * 57.3 + 1.7) * 0.4) * 0.028F * var6;
+      this.shakePitch = (float)(Math.sin((double)var7 * 43.1 + 0.9) * 0.55 + Math.sin((double)var7 * 71.9 + 2.6) * 0.45) * 0.024F * var6;
+      if (this.trauma < 0.003F) {
+         this.trauma = 0.0F;
+      }
 
-    /** Seconds since the last blind flash (for the eye-adaptation curve). */
-    public double blindAge() { return clock.getAsDouble() - blindAt; }
+      if (this.damage < 0.003F) {
+         this.damage = 0.0F;
+      }
+
+      if (this.stun < 0.003F) {
+         this.stun = 0.0F;
+      }
+
+      if (this.blind < 0.003F) {
+         this.blind = 0.0F;
+      }
+   }
+
+   public float aberrPulse() {
+      double var1 = this.clock.getAsDouble() - this.damageHitAt;
+      return !(var1 < 0.0) && !(var1 > 0.12) ? this.damage * (1.0F - (float)(var1 / 0.12)) : 0.0F;
+   }
+
+   public double blindAge() {
+      return this.clock.getAsDouble() - this.blindAt;
+   }
 }

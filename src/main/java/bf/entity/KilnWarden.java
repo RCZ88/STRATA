@@ -1,180 +1,190 @@
 package bf.entity;
 
+import bf.gfx.DesignBridge;
+import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-/**
- * STRATA Stage A (Sprint 2A): KILN WARDEN - the heavy armored industrial
- * guardian (boxmodel "kiln_warden", DesignBridge v5 export v3).
- *
- * High poise threshold, heavy kinetic OVERHEAD SLAM (poise-breaking AOE),
- * and the WEAKPOINT DRUM: the exported model carries a `weakpoint_drum`
- * socket bone at the rear furnace drum. Hitting within
- * {@link #WEAKPOINT_RADIUS} m of the socket's live world-space position
- * applies {@link #WEAKPOINT_MULT} (2.2x) poise AND HP damage.
- *
- * Clips bound from the shipped JSON: idle / walk / shield_bash /
- * overhead_slam / stagger / death.
- */
 public final class KilnWarden extends BoxmodelMob {
+   public static final String WEAKPOINT_SOCKET = "weakpoint_drum";
+   public static final double WEAKPOINT_RADIUS = 0.65;
+   public static final float WEAKPOINT_MULT = 2.5F;
+   public int heaviesSinceVent;
+   public int ventTicks;
+   public static final float RENDER_SCALE = 0.9F;
+   private volatile double[] weakpointWorld;
+   private int slamWindup;
+   public boolean slammedThisTick;
 
-    /** Weakpoint socket name inside kiln_warden.boxmodel.json. */
-    public static final String WEAKPOINT_SOCKET = "weakpoint_drum";
-    /** Hit window around the socket world position (m). */
-    public static final double WEAKPOINT_RADIUS = 0.65;
-    /** Damage multiplier when the weakpoint is struck (Combat.md canon: 2.5x). */
-    public static final float WEAKPOINT_MULT = 2.5f;
+   public KilnWarden(double var1, double var3, double var5, Rng var7) {
+      super(Kind.KILN_WARDEN, var1, var3, var5, var7);
+   }
 
-    /** PHASE 10: VENT STATE - after 3 heavies (or a wet forced vent) the drum
-     *  opens for 3 s: the warden stands down and the weakpoint is exposed
-     *  without needing the windup (canon "forcedVentOn: [wet, coolant_cut]"). */
-    public int heaviesSinceVent;
-    public int ventTicks;
+   @Override
+   public String modelKey() {
+      return "kiln_warden";
+   }
 
-    public static final float RENDER_SCALE = 0.9f;
+   @Override
+   public float renderScale() {
+      return 0.9F;
+   }
 
-    /** Live world-space weakpoint position (null until a DesignBridge instance resolves it). */
-    private volatile double[] weakpointWorld;
+   @Override
+   public float emisMult() {
+      return this.slamWindup > 0 ? 2.6F : 1.3F;
+   }
 
-    /** Slam windup ticks; the AOE lands when it hits zero. */
-    private int slamWindup;
+   @Override
+   public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      this.snapshotPose();
+      if (this.wetTicks > 0 && this.ventTicks <= 0 && this.slamWindup <= 0) {
+         this.ventTicks = 60;
+      }
 
-    public KilnWarden(double x, double y, double z, Rng rng) {
-        super(Kind.KILN_WARDEN, x, y, z, rng);
-    }
+      if (this.ventTicks > 0) {
+         this.ventTicks--;
+         this.staggerTicks = Math.max(this.staggerTicks, 2);
+         this.vx *= 0.7;
+         this.vz *= 0.7;
+      }
 
-    @Override
-    public String modelKey() { return "kiln_warden"; }
+      double var9 = var2 - this.x;
+      double var11 = var6 - this.z;
+      double var13 = var9 * var9 + var11 * var11;
+      if (this.staggerTicks <= 0 && this.ventTicks <= 0 && this.playerVulnerable) {
+         if (var13 > 5.76) {
+            this.yaw = (float)Math.atan2(var9, -var11);
+            this.vx = this.vx + (Math.sin((double)this.yaw) * (double)this.moveSpeed - this.vx) * 0.15;
+            this.vz = this.vz + (-Math.cos((double)this.yaw) * (double)this.moveSpeed - this.vz) * 0.15;
+         } else if (this.attackCd <= 0) {
+            this.attackCd = 34;
+            this.slamWindup = 14;
+            this.slammedThisTick = false;
+         }
+      }
 
-    @Override
-    public float renderScale() { return RENDER_SCALE; }
+      boolean var15 = var1.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + 0.3), (int)Math.floor(this.z)) == 75;
+      if (!var15) {
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+      } else {
+         this.vy = Math.max(this.vy, 0.03);
+         this.vx *= 0.88;
+         this.vz *= 0.88;
+      }
 
-    /** Furnace-drum thermal emissive breathes with the slam windup. */
-    @Override
-    public float emisMult() {
-        return slamWindup > 0 ? 2.6f : 1.3f;
-    }
+      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      this.x = var16.x;
+      this.y = var16.y;
+      this.z = var16.z;
+      if (var16.hitX) {
+         this.vx = 0.0;
+      }
 
-    @Override
-    public void mobTick(World w, double plX, double plY, double plZ, boolean day) {
-        snapshotPose();
-        // PHASE 10 BUG FIX: the old top-of-tick decrement DOUBLE-burned the
-        // windup (top + fire block), so it expired without ever crossing the
-        // fire check - the overhead slam AOE literally never landed in game.
-        // The single decrement now lives in the fire block below.
-        // PHASE 10: forced vent - standing in water (a cut coolant line is a
-        // sluice away) pops the drum open immediately
-        if (wetTicks > 0 && ventTicks <= 0 && slamWindup <= 0) ventTicks = 60;
-        if (ventTicks > 0) {
-            ventTicks--;
-            staggerTicks = Math.max(staggerTicks, 2);   // the warden stands down while venting
-            vx *= 0.7; vz *= 0.7;
-        }
-        double dx = plX - x, dz = plZ - z;
-        double distSq = dx * dx + dz * dz;
+      if (var16.hitZ) {
+         this.vz = 0.0;
+      }
 
-        if (staggerTicks <= 0 && ventTicks <= 0 && playerVulnerable) {   // G2.4: creative never engaged
-            if (distSq > 2.4 * 2.4) {
-                yaw = (float) Math.atan2(dx, -dz);
-                vx += (Math.sin(yaw) * moveSpeed - vx) * 0.15;
-                vz += (-Math.cos(yaw) * moveSpeed - vz) * 0.15;
-            } else if (attackCd <= 0) {
-                // heavy kinetic slam: long windup, poise-breaking AOE on landing
-                attackCd = 34;
-                slamWindup = 14;
-                slammedThisTick = false;
+      if (var16.hitY) {
+         this.vy = 0.0;
+      }
+
+      this.onGround = var16.onGround;
+      if (this.slamWindup > 0) {
+         this.slamWindup--;
+         this.slammedThisTick = this.slamWindup == 0;
+         if (this.slammedThisTick) {
+            this.heaviesSinceVent++;
+            if (this.heaviesSinceVent >= 3) {
+               this.heaviesSinceVent = 0;
+               this.ventTicks = 60;
             }
-        }
+         }
+      } else {
+         this.slammedThisTick = false;
+      }
 
-        boolean inLava = w.getBlock((int) Math.floor(x), (int) Math.floor(y + 0.3), (int) Math.floor(z)) == bf.game.Blocks.LAVA;
-        if (!inLava) vy = Math.max(vy - bf.phys.Physics.GRAVITY, -bf.phys.Physics.TERMINAL);
-        else { vy = Math.max(vy, 0.03); vx *= 0.88; vz *= 0.88; }
+      this.age++;
+      this.alive = !this.dead;
+      if (this.hurtFlash > 0) {
+         this.hurtFlash--;
+      }
 
-        bf.phys.Physics.MoveResult r = bf.phys.Physics.move(w, aabb(), vx, vy, vz, false, false);
-        x = r.x; y = r.y; z = r.z;
-        if (r.hitX) vx = 0;
-        if (r.hitZ) vz = 0;
-        if (r.hitY) vy = 0;
-        onGround = r.onGround;
+      if (this.attackCd > 0) {
+         this.attackCd--;
+      }
 
-        // the slam fires on the exact tick the windup reaches zero (one-shot consumer)
-        if (slamWindup > 0) {
-            slamWindup--;
-            slammedThisTick = slamWindup == 0;
-            // PHASE 10: the canon heat gauge - after the 3rd heavy the drum
-            // vents open for 3 s (the fight answer: count three, then strike
-            // the drum at 2.5x)
-            if (slammedThisTick) {
-                heaviesSinceVent++;
-                if (heaviesSinceVent >= 3) { heaviesSinceVent = 0; ventTicks = 60; }
-            }
-        } else {
-            slammedThisTick = false;
-        }
+      if (this.hitCd > 0) {
+         this.hitCd--;
+      }
 
-        age++;
-        alive = !dead;
-        if (hurtFlash > 0) hurtFlash--;
-        if (attackCd > 0) attackCd--;
-        if (hitCd > 0) hitCd--;
-        if (staggerTicks > 0) staggerTicks--;
-        double hs = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-        if (hs > 0.005) walkAnim += hs * 4.0;
-        if (y < -4) dead = true;
-        if (dx * dx + dz * dz > 110 * 110) dead = true;
-        alive = !dead;
-    }
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
 
-    /** True on the exact tick the overhead slam lands (one-shot consumer). */
-    public boolean slammedThisTick;
+      double var17 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
+      if (var17 > 0.005) {
+         this.walkAnim += var17 * 4.0;
+      }
 
-    /** Slam AOE damage (heavy kinetic hit, scales with the damage stat). */
-    public int slamDamage() { return Math.round(damage * 1.75f); }
+      if (this.y < -4.0) {
+         this.dead = true;
+      }
 
-    /**
-     * Live world-space weakpoint drum position. Resolves the socket through
-     * the bound DesignBridge model + the live blended pose; null when the
-     * model is not bound (headless fallback: body center, y+1.4).
-     */
-    public double[] weakpointWorld(bf.gfx.DesignBridge bridge) {
-        if (bridge != null && bridge.model("kiln_warden") != null) {
-            double[] p = bridge.socketWorld("kiln_warden", WEAKPOINT_SOCKET,
-                    x, y, z, (float) Math.toDegrees(-yaw), livePose, RENDER_SCALE);
-            if (p != null) {
-                weakpointWorld = p;
-                return p;
-            }
-        }
-        return weakpointWorld != null ? weakpointWorld : new double[]{x, y + 1.4, z};
-    }
+      if (var9 * var9 + var11 * var11 > 12100.0) {
+         this.dead = true;
+      }
 
-    /**
-     * Weakpoint multiplier for a hit at (hx,hy,hz): 2.2 when the strike
-     * lands within {@link #WEAKPOINT_RADIUS} of the live drum position,
-     * otherwise 1.0 (normal hit).
-     */
-    public float weakpointMultiplier(bf.gfx.DesignBridge bridge, double hx, double hy, double hz) {
-        double[] p = weakpointWorld(bridge);
-        double d = Math.sqrt((hx - p[0]) * (hx - p[0])
-                + (hy - p[1]) * (hy - p[1])
-                + (hz - p[2]) * (hz - p[2]));
-        return d <= WEAKPOINT_RADIUS ? WEAKPOINT_MULT : 1.0f;
-    }
+      this.alive = !this.dead;
+   }
 
-    @Override
-    protected String primaryClip() {
-        if (slamWindup > 0) return "overhead_slam";
-        if (hurtFlash > 8) return "hit";
-        if (staggerTicks > 0) return "stagger";
-        if (attackCd > 24) return "shield_bash";
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? "walk" : "idle";
-    }
+   public int slamDamage() {
+      return Math.round((float)this.damage * 1.75F);
+   }
 
-    @Override
-    protected float clipSpeed() {
-        if (slamWindup > 0) return 1.4f;
-        boolean moving = Math.abs(vx) + Math.abs(vz) > 0.02;
-        return moving ? 0.9f : 0.3f;
-    }
+   public double[] weakpointWorld(DesignBridge var1) {
+      if (var1 != null && var1.model("kiln_warden") != null) {
+         double[] var2 = var1.socketWorld(
+            "kiln_warden", "weakpoint_drum", this.x, this.y, this.z, (float)Math.toDegrees((double)(-this.yaw)), this.livePose, 0.9F
+         );
+         if (var2 != null) {
+            this.weakpointWorld = var2;
+            return var2;
+         }
+      }
+
+      return this.weakpointWorld != null ? this.weakpointWorld : new double[]{this.x, this.y + 1.4, this.z};
+   }
+
+   public float weakpointMultiplier(DesignBridge var1, double var2, double var4, double var6) {
+      double[] var8 = this.weakpointWorld(var1);
+      double var9 = Math.sqrt((var2 - var8[0]) * (var2 - var8[0]) + (var4 - var8[1]) * (var4 - var8[1]) + (var6 - var8[2]) * (var6 - var8[2]));
+      return var9 <= 0.65 ? 2.5F : 1.0F;
+   }
+
+   @Override
+   protected String primaryClip() {
+      if (this.slamWindup > 0) {
+         return "overhead_slam";
+      } else if (this.hurtFlash > 8) {
+         return "hit";
+      } else if (this.staggerTicks > 0) {
+         return "stagger";
+      } else if (this.attackCd > 24) {
+         return "shield_bash";
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? "walk" : "idle";
+      }
+   }
+
+   @Override
+   protected float clipSpeed() {
+      if (this.slamWindup > 0) {
+         return 1.4F;
+      } else {
+         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
+         return var1 ? 0.9F : 0.3F;
+      }
+   }
 }

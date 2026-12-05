@@ -1,38 +1,47 @@
 package bf.util;
 
-/** SplitMix64 RNG - deterministic per-seed streams for world features. */
 public final class Rng {
-    private long s;
+   private long s;
 
-    public Rng(long seed) { this.s = seed; }
+   public Rng(long var1) {
+      this.s = var1;
+   }
 
-    public static Rng seed2(long worldSeed, int salt, int x, int z) {
-        long h = worldSeed;
-        h ^= (long) x * 0x9E3779B97F4A7C15L;
-        h ^= (long) z * 0xC2B2AE3D27D4EB4FL;
-        h ^= (long) salt * 0x165667B19E3779F9L;
-        h ^= h >>> 33; h *= 0xff51afd7ed558ccdL; h ^= h >>> 33;
-        return new Rng(h);
-    }
+   public static Rng seed2(long var0, int var2, int var3, int var4) {
+      long var5 = var0 ^ (long)var3 * -7046029254386353131L;
+      var5 ^= (long)var4 * -4417276706812531889L;
+      var5 ^= (long)var2 * 1609587929392839161L;
+      var5 ^= var5 >>> 33;
+      var5 *= -49064778989728563L;
+      var5 ^= var5 >>> 33;
+      return new Rng(var5);
+   }
 
-    public long nextLong() {
-        s += 0x9E3779B97F4A7C15L;
-        long z = s;
-        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-        return z ^ (z >>> 31);
-    }
+   public long nextLong() {
+      this.s += -7046029254386353131L;
+      long var1 = this.s;
+      var1 = (var1 ^ var1 >>> 30) * -4658895280553007687L;
+      var1 = (var1 ^ var1 >>> 27) * -7723592293110705685L;
+      return var1 ^ var1 >>> 31;
+   }
 
-    public int nextInt() { return (int) (nextLong() >>> 32); }
+   public int nextInt() {
+      return (int)(this.nextLong() >>> 32);
+   }
 
-    public int nextInt(int bound) {
-        if (bound <= 0) return 0;
-        return Math.floorMod(nextLong(), bound);
-    }
+   public int nextInt(int var1) {
+      return var1 <= 0 ? 0 : Math.floorMod(this.nextLong(), var1);
+   }
 
-    public double nextDouble() { return (nextLong() >>> 11) * 0x1.0p-53; }
+   public double nextDouble() {
+      return (double)(this.nextLong() >>> 11) * 1.110223E-16F;
+   }
 
-    public float nextFloat() { return (float) nextDouble(); }
+   public float nextFloat() {
+      return (float)this.nextDouble();
+   }
 
-    public boolean chance(double p) { return nextDouble() < p; }
+   public boolean chance(double var1) {
+      return this.nextDouble() < var1;
+   }
 }

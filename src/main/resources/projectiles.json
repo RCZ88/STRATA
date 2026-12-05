@@ -1,0 +1,45 @@
+{
+ "format": "strata.projectiles.v1",
+ "comment": "G7 data-driven projectile schema. Every projectile = pure configuration: kinematics (speed/gravity/drag), payload (damage/poise/knockback), terminal behavior (ricochet/pierce/stick/aoe), element tag. New weapons + enemy attacks need ZERO new physics code.",
+ "projectiles": [
+  {
+   "id": "turret_bolt",
+   "speed": 0.85, "gravityScale": 0.4, "drag": 0.99,
+   "radius": 0.14, "lifeTicks": 100,
+   "damage": 3.0, "poiseDamage": 8, "knockback": 0.2,
+   "ricochetCount": 0, "restitution": 0.0, "pierceCount": 0,
+   "stickToSurface": false, "aoeRadius": 0.0,
+   "element": "kinetic", "trail": "spark"
+  },
+  {
+   "id": "rim_disc",
+   "speed": 1.7, "gravityScale": 0.35, "drag": 0.985,
+   "radius": 0.24, "lifeTicks": 140,
+   "damage": 6.5, "poiseDamage": 18, "knockback": 0.42,
+   "ricochetCount": 3, "restitution": 0.85, "pierceCount": 0,
+   "stickToSurface": false, "aoeRadius": 0.0,
+   "element": "kinetic", "trail": "spark",
+   "comment": "Kinetic Rim-Caster flywheel disc: ricochets between walls, damage scales with remaining speed."
+  },
+  {
+   "id": "seam_pin",
+   "speed": 2.3, "gravityScale": 0.12, "drag": 0.995,
+   "radius": 0.09, "lifeTicks": 600,
+   "damage": 4.5, "poiseDamage": 34, "knockback": 0.1,
+   "ricochetCount": 0, "restitution": 0.0, "pierceCount": 1,
+   "stickToSurface": true, "aoeRadius": 0.0,
+   "element": "kinetic", "trail": "none",
+   "comment": "Seam-Pinner rebar girder: pins into voxels (a climbable rung) or through one enemy into geometry."
+  },
+  {
+   "id": "cavitation_pulse",
+   "speed": 1.05, "gravityScale": 0.0, "drag": 0.94,
+   "radius": 0.4, "lifeTicks": 40,
+   "damage": 5.0, "poiseDamage": 40, "knockback": -0.5,
+   "ricochetCount": 0, "restitution": 0.0, "pierceCount": 99,
+   "stickToSurface": false, "aoeRadius": 2.6,
+   "element": "arc",
+   "comment": "Cavitation Implosion Bell: negative knockback YANKS enemies inward; implodes with an AoE crush."
+  }
+ ]
+}

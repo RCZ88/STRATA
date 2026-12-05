@@ -1,150 +1,150 @@
 package bf.game;
 
 import bf.world.save.WorldStateLedger;
-
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Map.Entry;
 
-/**
- * STRATA Stage B: Module 4 - the CAMPAIGN STATE MACHINE. The whole
- * Act I -> Act V arc is driven by DATA-DRIVEN MILESTONE TRIGGERS loaded
- * from /worldgen/campaign_milestones.json - no scripted cutscenes, the
- * world IS the script. Each milestone declares:
- *   - a trigger condition against the WorldStateLedger (ledger_bool: a
- *     poi.cleared.* / boss.defeated.* key flipped by gameplay, or
- *     int_at_least: a counter crossing a threshold), and
- *   - the ledger keys it SETS when it fires (campaign.milestone.<id> flags,
- *     sector reclaims, clearance tiers, water-level overrides), plus
- *     the unlock keys recorded as bools.
- *
- * Fires at most once per seed: completion is itself a ledger key, so the
- * same world save never double-awards. Persistence rides the existing
- * SQLite ledger transaction (SaveManager.saveAll) - no new tables, no new
- * files. Main can hook {@link #evaluate} to the ledger's pub/sub bus so
- * milestones fire the instant gameplay satisfies them.
- */
 public final class CampaignStateMachine {
+   private final List<Milestone> milestones = new ArrayList<>();
 
-    /** One milestone record. */
-    public static final class Milestone {
-        public String id = "", name = "", flavor = "";
-        public int act = 1;
-        public String triggerKind = "ledger_bool";
-        public String triggerKey = "";
-        public int triggerValue = 1;
-        /** ledger key -> "bool" | "int:N" */
-        public final List<String[]> sets = new ArrayList<>();
-        public final List<String> unlocks = new ArrayList<>();
-    }
+   private CampaignStateMachine() {
+   }
 
-    private final List<Milestone> milestones = new ArrayList<>();
+   public static CampaignStateMachine load() {
+      CampaignStateMachine var0 = new CampaignStateMachine();
 
-    private CampaignStateMachine() { }
+      try (InputStream var1 = CampaignStateMachine.class.getResourceAsStream("/worldgen/campaign_milestones.json")) {
+         if (var1 == null) {
+            throw new IllegalStateException("campaign_milestones.json missing from classpath");
+         }
 
-    // ------------------------------------------------------------------ loading
+         JsonObject var2 = (JsonObject)new Gson().fromJson(new String(var1.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
 
-    public static CampaignStateMachine load() {
-        CampaignStateMachine csm = new CampaignStateMachine();
-        try (InputStream in = CampaignStateMachine.class.getResourceAsStream("/worldgen/campaign_milestones.json")) {
-            if (in == null) throw new IllegalStateException("campaign_milestones.json missing from classpath");
-            JsonObject root = new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-            for (JsonElement el : root.getAsJsonArray("milestones")) {
-                JsonObject o = el.getAsJsonObject();
-                Milestone m = new Milestone();
-                m.id = o.get("id").getAsString();
-                m.name = o.has("name") ? o.get("name").getAsString() : m.id;
-                m.act = o.has("act") ? o.get("act").getAsInt() : 1;
-                m.flavor = o.has("flavor") ? o.get("flavor").getAsString() : "";
-                JsonObject t = o.getAsJsonObject("trigger");
-                m.triggerKind = t.has("kind") ? t.get("kind").getAsString() : "ledger_bool";
-                m.triggerKey = t.has("key") ? t.get("key").getAsString() : "";
-                m.triggerValue = t.has("value") ? t.get("value").getAsInt() : 1;
-                if (o.has("sets"))
-                    for (Map.Entry<String, JsonElement> s : o.getAsJsonObject("sets").entrySet())
-                        m.sets.add(new String[]{s.getKey(), s.getValue().getAsString()});
-                if (o.has("unlocks"))
-                    for (JsonElement u : o.getAsJsonArray("unlocks"))
-                        m.unlocks.add(u.getAsString());
-                csm.milestones.add(m);
+         for (JsonElement var4 : var2.getAsJsonArray("milestones")) {
+            JsonObject var5 = var4.getAsJsonObject();
+            Milestone var6 = new Milestone();
+            var6.id = var5.get("id").getAsString();
+            var6.name = var5.has("name") ? var5.get("name").getAsString() : var6.id;
+            var6.act = var5.has("act") ? var5.get("act").getAsInt() : 1;
+            var6.flavor = var5.has("flavor") ? var5.get("flavor").getAsString() : "";
+            JsonObject var7 = var5.getAsJsonObject("trigger");
+            var6.triggerKind = var7.has("kind") ? var7.get("kind").getAsString() : "ledger_bool";
+            var6.triggerKey = var7.has("key") ? var7.get("key").getAsString() : "";
+            var6.triggerValue = var7.has("value") ? var7.get("value").getAsInt() : 1;
+            if (var5.has("sets")) {
+               for (Entry var9 : var5.getAsJsonObject("sets").entrySet()) {
+                  var6.sets.add(new String[]{(String)var9.getKey(), ((JsonElement)var9.getValue()).getAsString()});
+               }
             }
-        } catch (Exception e) {
-            System.err.println("[campaign] milestone JSON failed: " + e);
-        }
-        return csm;
-    }
 
-    // ------------------------------------------------------------------ queries
-
-    public int size() { return milestones.size(); }
-    public List<Milestone> all() { return milestones; }
-    public Milestone milestone(String id) {
-        for (Milestone m : milestones) if (m.id.equals(id)) return m;
-        return null;
-    }
-    public Milestone milestone(int i) { return milestones.get(Math.clamp(i, 0, milestones.size() - 1)); }
-
-    /** Ledger key that records this milestone's completion. */
-    public static String completionKey(Milestone m) { return "campaign.milestone." + m.id; }
-
-    /** True once the milestone has fired (persisted in the ledger). */
-    public boolean fired(Milestone m, WorldStateLedger led) {
-        return led.getBool(completionKey(m));
-    }
-
-    /** True when the trigger condition is satisfied right now. */
-    public boolean triggerSatisfied(Milestone m, WorldStateLedger led) {
-        switch (m.triggerKind) {
-            case "ledger_bool":
-                return led.getBool(m.triggerKey);
-            case "int_at_least":
-                return led.getInt(m.triggerKey, 0) >= m.triggerValue;
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Evaluates every milestone; fires (once) those whose trigger is
-     * satisfied. Returns the number fired this call.
-     */
-    public int evaluate(WorldStateLedger led) {
-        int firedNow = 0;
-        for (Milestone m : milestones) {
-            if (fired(m, led)) continue;
-            if (triggerSatisfied(m, led)) {
-                fire(m, led);
-                firedNow++;
+            if (var5.has("unlocks")) {
+               for (JsonElement var14 : var5.getAsJsonArray("unlocks")) {
+                  var6.unlocks.add(var14.getAsString());
+               }
             }
-        }
-        return firedNow;
-    }
 
-    /** Applies one milestone: sets its ledger keys and records its unlocks. */
-    public void fire(Milestone m, WorldStateLedger led) {
-        if (fired(m, led)) return;   // at most once per seed
-        for (String[] kv : m.sets) {
-            String key = kv[0], spec = kv[1];
-            if (spec.startsWith("int:")) {
-                led.setInt(key, Integer.parseInt(spec.substring(4)));
-            } else if (spec.startsWith("str:")) {
-                // Stage D1: string sets (night.philosophy, hub.<npc>.routine)
-                led.setString(key, spec.substring(4));
+            var0.milestones.add(var6);
+         }
+      } catch (Exception var12) {
+         System.err.println("[campaign] milestone JSON failed: " + var12);
+      }
+
+      return var0;
+   }
+
+   public int size() {
+      return this.milestones.size();
+   }
+
+   public List<Milestone> all() {
+      return this.milestones;
+   }
+
+   public Milestone milestone(String var1) {
+      for (Milestone var3 : this.milestones) {
+         if (var3.id.equals(var1)) {
+            return var3;
+         }
+      }
+
+      return null;
+   }
+
+   public Milestone milestone(int var1) {
+      return this.milestones.get(Math.clamp((long)var1, 0, this.milestones.size() - 1));
+   }
+
+   public static String completionKey(Milestone var0) {
+      return "campaign.milestone." + var0.id;
+   }
+
+   public boolean fired(Milestone var1, WorldStateLedger var2) {
+      return var2.getBool(completionKey(var1));
+   }
+
+   public boolean triggerSatisfied(Milestone var1, WorldStateLedger var2) {
+      String var3 = var1.triggerKind;
+      switch (var3) {
+         case "ledger_bool":
+            return var2.getBool(var1.triggerKey);
+         case "int_at_least":
+            return var2.getInt(var1.triggerKey, 0) >= var1.triggerValue;
+         default:
+            return false;
+      }
+   }
+
+   public int evaluate(WorldStateLedger var1) {
+      int var2 = 0;
+
+      for (Milestone var4 : this.milestones) {
+         if (!this.fired(var4, var1) && this.triggerSatisfied(var4, var1)) {
+            this.fire(var4, var1);
+            var2++;
+         }
+      }
+
+      return var2;
+   }
+
+   public void fire(Milestone var1, WorldStateLedger var2) {
+      if (!this.fired(var1, var2)) {
+         for (String[] var4 : var1.sets) {
+            String var5 = var4[0];
+            String var6 = var4[1];
+            if (var6.startsWith("int:")) {
+               var2.setInt(var5, Integer.parseInt(var6.substring(4)));
+            } else if (var6.startsWith("str:")) {
+               var2.setString(var5, var6.substring(4));
             } else {
-                led.setBool(key, true);
+               var2.setBool(var5, true);
             }
-        }
-        for (String u : m.unlocks) led.setBool(u, true);
-        led.setBool(completionKey(m), true);
-        // PHASE 10: era unlocks are live - the recipe book re-filters the
-        // moment a milestone raises the era (the ledger keys above are the
-        // persisted form; Crafting.refreshEra is the live one).
-        Crafting.refreshEra(led);
-    }
+         }
+
+         for (String var8 : var1.unlocks) {
+            var2.setBool(var8, true);
+         }
+
+         var2.setBool(completionKey(var1), true);
+         Crafting.refreshEra(var2);
+      }
+   }
+
+   public static final class Milestone {
+      public String id = "";
+      public String name = "";
+      public String flavor = "";
+      public int act = 1;
+      public String triggerKind = "ledger_bool";
+      public String triggerKey = "";
+      public int triggerValue = 1;
+      public final List<String[]> sets = new ArrayList<>();
+      public final List<String> unlocks = new ArrayList<>();
+   }
 }

@@ -1,327 +1,470 @@
 package bf.world;
 
-import bf.game.BlockRegistry;
-import bf.game.Blocks;
-import bf.game.GameState;
 import bf.entity.Player;
+import bf.game.GameState;
+import bf.game.PlayerInventory;
+import bf.world.gen.StructureLoader;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.stream.Stream;
 
-/**
- * STRATA Phase 9: STRUCTURE / MACHINE / AREA TEMPLATE MANAGER.
- *
- * Reusable multi-block templates for Creative (instant ghost-stamp with R
- * rotation + Shift+Wheel vertical offset + 5-level undo) and Survival (a
- * Hologram Blueprint Anchor with a live materials checklist; blocks placed
- * into the ghost OR F on the anchor auto-assembles from the inventory).
- *
- * Ships 4 built-in starter templates (resources/templates/*.json) and
- * persists player-saved regions to templates/<name>.json capturing blocks,
- * NON-CUBE FORMS + ORIENTATIONS and machine cells.
- */
 public final class TemplateManager {
-    private static final TemplateManager INSTANCE = new TemplateManager();
+   private static final TemplateManager INSTANCE = new TemplateManager();
+   private final List<Template> templates = new ArrayList<>();
+   public Template selected;
+   public int ghostRot;
+   public int ghostYOffset;
+   public int[] ghostAt;
+   private final ArrayDeque<Object[]> undo = new ArrayDeque<>();
+   private int[] sel1;
+   private int[] sel2;
 
-    public static TemplateManager get() { return INSTANCE; }
+   public static TemplateManager get() {
+      return INSTANCE;
+   }
 
-    public static final class Template {
-        public String key = "template", name = "Template";
-        public int w, h, d;
-        /** {x, y, z, blockId, shapeWord} - shapeWord 0 = plain cube. */
-        public List<int[]> cells = new ArrayList<>();
-        public boolean builtin;
-    }
-
-    private final List<Template> templates = new ArrayList<>();
-
-    // ---- live selection state (creative ghost + survival blueprint) ----
-    public Template selected;
-    public int ghostRot;          // 0..3 quarter turns
-    public int ghostYOffset;       // Shift+Wheel vertical offset
-    /** Creative cursor-follow ghost preview anchor (world coords) or null. */
-    public int[] ghostAt;
-    /** 5-level undo stack: each entry = {anchorX,anchorY,anchorZ,rot,yOff,templateKey}. */
-    private final ArrayDeque<Object[]> undo = new ArrayDeque<>();
-
-    private TemplateManager() {
-        for (String f : new String[]{"hydro_power_station", "foundry_smelter_bay",
-                "perimeter_floodlight_tower", "starter_workshop"}) {
-            try (InputStream in = TemplateManager.class.getResourceAsStream("/templates/" + f + ".json")) {
-                if (in != null) {
-                    Template t = parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-                    if (t != null) { t.key = f; t.name = f; t.builtin = true; templates.add(t); }
-                }
-            } catch (Exception e) { System.err.println("[templates] built-in " + f + " failed: " + e); }
-        }
-        // player-saved templates from the templates/ dir
-        try {
-            Path dir = Path.of("templates");
-            if (Files.isDirectory(dir)) {
-                try (var s = Files.list(dir)) {
-                    s.filter(p -> p.toString().endsWith(".json")).forEach(p -> {
-                        try {
-                            Template t = parse(Files.readString(p));
-                            if (t != null) templates.add(t);
-                        } catch (Exception ignored) { }
-                    });
-                }
+   private TemplateManager() {
+      for (String var4 : new String[]{"hydro_power_station", "foundry_smelter_bay", "perimeter_floodlight_tower", "starter_workshop"}) {
+         try (InputStream var5 = TemplateManager.class.getResourceAsStream("/templates/" + var4 + ".json")) {
+            if (var5 != null) {
+               Template var6 = this.parse(new String(var5.readAllBytes(), StandardCharsets.UTF_8));
+               if (var6 != null) {
+                  var6.key = var4;
+                  var6.name = var4;
+                  var6.builtin = true;
+                  this.templates.add(var6);
+               }
             }
-        } catch (Exception ignored) { }
-        System.out.println("[templates] " + templates.size() + " templates loaded: " + keys());
-    }
+         } catch (Exception var13) {
+            System.err.println("[templates] built-in " + var4 + " failed: " + var13);
+         }
+      }
 
-    private String keys() {
-        StringBuilder sb = new StringBuilder();
-        for (Template t : templates) { if (sb.length() > 0) sb.append(", "); sb.append(t.key); }
-        return sb.toString();
-    }
-
-    private Template parse(String json) {
-        try {
-            JsonObject o = new Gson().fromJson(json, JsonObject.class);
-            Template t = new Template();
-            if (o.has("key")) t.key = o.get("key").getAsString();
-            if (o.has("name")) t.name = o.get("name").getAsString();
-            JsonArray size = o.getAsJsonArray("size");
-            t.w = size.get(0).getAsInt(); t.h = size.get(1).getAsInt(); t.d = size.get(2).getAsInt();
-            for (var e : o.getAsJsonArray("cells")) {
-                JsonArray c = e.getAsJsonArray();
-                t.cells.add(new int[]{c.get(0).getAsInt(), c.get(1).getAsInt(), c.get(2).getAsInt(),
-                        c.get(3).getAsInt(), c.size() > 4 ? c.get(4).getAsInt() : 0});
+      try {
+         Path var14 = Path.of("templates");
+         if (Files.isDirectory(var14)) {
+            try (Stream<Path> var15 = Files.list(var14)) {
+               var15.filter(var0 -> var0.toString().endsWith(".json")).forEach(var1 -> {
+                  try {
+                     Template var2 = this.parse(Files.readString(var1));
+                     if (var2 != null) {
+                        this.templates.add(var2);
+                     }
+                  } catch (Exception var3) {
+                  }
+               });
             }
-            return t;
-        } catch (Exception e) { return null; }
-    }
+         }
+      } catch (Exception var11) {
+      }
 
-    public List<Template> all() { return templates; }
+      System.out.println("[templates] " + this.templates.size() + " templates loaded: " + this.keys());
+   }
 
-    /** PHASE 4: template by key (the /place + blueprint-egg path). */
-    public Template templateByKey(String key) {
-        for (Template t : templates) if (t.key.equals(key)) return t;
-        return null;
-    }
+   private String keys() {
+      StringBuilder var1 = new StringBuilder();
 
-    /** PHASE 4: converts a loaded LANDMARK into a template (ghost + R-rotate +
-     *  RMB stamp + 5-level /undo all work on templates). Null when the
-     *  landmark is not loaded. */
-    public static Template fromLandmark(World world, String landmarkKey) {
-        if (world == null || world.gen.landmarks == null) return null;
-        var l = world.gen.landmarks.get(landmarkKey);
-        if (l == null) return null;
-        Template t = new Template();
-        t.key = l.key;
-        t.name = l.key;
-        t.w = l.w; t.h = l.h; t.d = l.d;
-        for (int i = 0; i < l.count; i++)
-            t.cells.add(new int[]{l.cellX[i], l.cellY[i], l.cellZ[i],
-                    l.matBlocks[l.cellMat[i]] & 0xFF,
-                    ((l.cellForm[i] & 0x3F) | ((l.cellOrient[i] & 0x3F) << 6))});
-        return t;
-    }
+      for (Template var3 : this.templates) {
+         if (var1.length() > 0) {
+            var1.append(", ");
+         }
 
-    // ------------------------------------------------------------------ /template command
+         var1.append(var3.key);
+      }
 
-    /** Handles /template pos1|pos2|save|load|list|delete|undo|clear. */
-    public String command(String[] a, World world, Player player, GameState state) {
-        String sub = a.length < 2 ? "list" : a[1].toLowerCase();
-        switch (sub) {
-            case "list" -> {
-                StringBuilder sb = new StringBuilder("templates: ");
-                for (Template t : all())
-                    sb.append(t.key).append(t.builtin ? "*" : "").append(" (").append(t.w).append("x")
-                            .append(t.h).append("x").append(t.d).append(")  ");
-                return sb + "| * = built-in  (/template load <name>, pos1/pos2/save <name>)";
+      return var1.toString();
+   }
+
+   private Template parse(String var1) {
+      try {
+         JsonObject var2 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
+         Template var3 = new Template();
+         if (var2.has("key")) {
+            var3.key = var2.get("key").getAsString();
+         }
+
+         if (var2.has("name")) {
+            var3.name = var2.get("name").getAsString();
+         }
+
+         JsonArray var4 = var2.getAsJsonArray("size");
+         var3.w = var4.get(0).getAsInt();
+         var3.h = var4.get(1).getAsInt();
+         var3.d = var4.get(2).getAsInt();
+
+         for (JsonElement var6 : var2.getAsJsonArray("cells")) {
+            JsonArray var7 = var6.getAsJsonArray();
+            var3.cells
+               .add(
+                  new int[]{
+                     var7.get(0).getAsInt(),
+                     var7.get(1).getAsInt(),
+                     var7.get(2).getAsInt(),
+                     var7.get(3).getAsInt(),
+                     var7.size() > 4 ? var7.get(4).getAsInt() : 0
+                  }
+               );
+         }
+
+         return var3;
+      } catch (Exception var8) {
+         return null;
+      }
+   }
+
+   public List<Template> all() {
+      return this.templates;
+   }
+
+   public Template templateByKey(String var1) {
+      for (Template var3 : this.templates) {
+         if (var3.key.equals(var1)) {
+            return var3;
+         }
+      }
+
+      return null;
+   }
+
+   public static Template fromLandmark(World var0, String var1) {
+      if (var0 != null && var0.gen.landmarks != null) {
+         StructureLoader.Landmark var2 = var0.gen.landmarks.get(var1);
+         if (var2 == null) {
+            return null;
+         } else {
+            Template var3 = new Template();
+            var3.key = var2.key;
+            var3.name = var2.key;
+            var3.w = var2.w;
+            var3.h = var2.h;
+            var3.d = var2.d;
+
+            for (int var4 = 0; var4 < var2.count; var4++) {
+               var3.cells
+                  .add(
+                     new int[]{
+                        var2.cellX[var4],
+                        var2.cellY[var4],
+                        var2.cellZ[var4],
+                        var2.matBlocks[var2.cellMat[var4]] & 0xFF,
+                        var2.cellForm[var4] & 63 | (var2.cellOrient[var4] & 63) << 6
+                     }
+                  );
             }
-            case "pos1" -> {
-                int[] p = { (int) Math.floor(player.x), (int) Math.floor(player.y), (int) Math.floor(player.z) };
-                sel1 = p;
-                return "corner 1 set at " + p[0] + "," + p[1] + "," + p[2];
+
+            return var3;
+         }
+      } else {
+         return null;
+      }
+   }
+
+   public String command(String[] var1, World var2, Player var3, GameState var4) {
+      String var5 = var1.length < 2 ? "list" : var1[1].toLowerCase();
+      switch (var5) {
+         case "list":
+            StringBuilder var28 = new StringBuilder("templates: ");
+
+            for (Template var34 : this.all()) {
+               var28.append(var34.key)
+                  .append(var34.builtin ? "*" : "")
+                  .append(" (")
+                  .append(var34.w)
+                  .append("x")
+                  .append(var34.h)
+                  .append("x")
+                  .append(var34.d)
+                  .append(")  ");
             }
-            case "pos2" -> {
-                int[] p = { (int) Math.floor(player.x), (int) Math.floor(player.y), (int) Math.floor(player.z) };
-                sel2 = p;
-                return "corner 2 set at " + p[0] + "," + p[1] + "," + p[2];
+
+            return var28 + "| * = built-in  (/template load <name>, pos1/pos2/save <name>)";
+         case "pos1":
+            int[] var27 = new int[]{(int)Math.floor(var3.x), (int)Math.floor(var3.y), (int)Math.floor(var3.z)};
+            this.sel1 = var27;
+            return "corner 1 set at " + var27[0] + "," + var27[1] + "," + var27[2];
+         case "pos2":
+            int[] var26 = new int[]{(int)Math.floor(var3.x), (int)Math.floor(var3.y), (int)Math.floor(var3.z)};
+            this.sel2 = var26;
+            return "corner 2 set at " + var26[0] + "," + var26[1] + "," + var26[2];
+         case "save":
+            if (var1.length < 3) {
+               return "/template save <name>";
+            } else {
+               if (this.sel1 != null && this.sel2 != null) {
+                  String var25 = var1[2].toLowerCase().replaceAll("[^a-z0-9_]", "");
+                  if (var25.isEmpty()) {
+                     return "bad name";
+                  }
+
+                  Template var30 = this.capture(this.sel1, this.sel2, var2);
+                  if (var30 == null) {
+                     return "region capture failed";
+                  }
+
+                  var30.key = var25;
+                  var30.name = var25;
+                  this.templates.removeIf(var1x -> var1x.key.equals(var25));
+                  this.templates.add(var30);
+
+                  try {
+                     Path var33 = Path.of("templates");
+                     Files.createDirectories(var33);
+                     Files.writeString(var33.resolve(var25 + ".json"), this.serialize(var30));
+                     return "saved '"
+                        + var25
+                        + "' ("
+                        + var30.w
+                        + "x"
+                        + var30.h
+                        + "x"
+                        + var30.d
+                        + ", "
+                        + var30.cells.size()
+                        + " cells, shapes+machines included)";
+                  } catch (Exception var22) {
+                     return "save failed: " + var22;
+                  }
+               }
+
+               return "set both corners first (/template pos1, /template pos2)";
             }
-            case "save" -> {
-                if (a.length < 3) return "/template save <name>";
-                if (sel1 == null || sel2 == null) return "set both corners first (/template pos1, /template pos2)";
-                String name = a[2].toLowerCase().replaceAll("[^a-z0-9_]", "");
-                if (name.isEmpty()) return "bad name";
-                Template t = capture(sel1, sel2, world);
-                if (t == null) return "region capture failed";
-                t.key = name; t.name = name;
-                templates.removeIf(x -> x.key.equals(name));
-                templates.add(t);
-                try {
-                    Path dir = Path.of("templates");
-                    Files.createDirectories(dir);
-                    Files.writeString(dir.resolve(name + ".json"), serialize(t));
-                    return "saved '" + name + "' (" + t.w + "x" + t.h + "x" + t.d + ", " + t.cells.size() + " cells, shapes+machines included)";
-                } catch (Exception e) { return "save failed: " + e; }
+         case "load":
+            if (var1.length < 3) {
+               return "/template load <name>";
+            } else {
+               Template var24 = null;
+
+               for (Template var32 : this.all()) {
+                  if (var32.key.equals(var1[2].toLowerCase())) {
+                     var24 = var32;
+                     break;
+                  }
+               }
+
+               if (var24 == null) {
+                  return "unknown template (see /template list)";
+               } else {
+                  this.selected = var24;
+                  this.ghostRot = 0;
+                  this.ghostYOffset = 0;
+                  return "selected '" + var24.key + "' - RMB (creative) stamps at the cursor; R rotates, Shift+Wheel vertical offset";
+               }
             }
-            case "load" -> {
-                if (a.length < 3) return "/template load <name>";
-                Template t = null;
-                for (Template x : all()) if (x.key.equals(a[2].toLowerCase())) { t = x; break; }
-                if (t == null) return "unknown template (see /template list)";
-                selected = t;
-                ghostRot = 0; ghostYOffset = 0;
-                return "selected '" + t.key + "' - RMB (creative) stamps at the cursor; R rotates, Shift+Wheel vertical offset";
+         case "delete":
+            if (var1.length < 3) {
+               return "/template delete <name>";
+            } else {
+               boolean var23 = this.templates.removeIf(var1x -> var1x.key.equals(var1[2].toLowerCase()));
+               if (var23) {
+                  try {
+                     Files.deleteIfExists(Path.of("templates", var1[2].toLowerCase() + ".json"));
+                  } catch (Exception var21) {
+                  }
+
+                  return "deleted";
+               }
+
+               return "unknown template";
             }
-            case "delete" -> {
-                if (a.length < 3) return "/template delete <name>";
-                boolean removed = templates.removeIf(x -> x.key.equals(a[2].toLowerCase()));
-                if (removed) {
-                    try { Files.deleteIfExists(Path.of("templates", a[2].toLowerCase() + ".json")); } catch (Exception ignored) { }
-                    return "deleted";
-                }
-                return "unknown template";
+         case "undo":
+            if (this.undo.isEmpty()) {
+               return "nothing to undo";
             }
-            case "undo" -> {
-                if (undo.isEmpty()) return "nothing to undo";
-                Object[] entry = undo.pop();
-                Template t = (Template) entry[5];
-                int rot = (int) entry[3], yOff = (int) entry[4];
-                int ax = (int) entry[0], ay = (int) entry[1], az = (int) entry[2];
-                // erase the stamped volume back to air within the template's own bounds
-                for (int x = 0; x < t.w; x++)
-                    for (int z = 0; z < t.d; z++)
-                        for (int y = 0; y < t.h; y++) {
-                            int wx = ax + rotX(x, z, rot, t.w, t.d), wz = az + rotZ(x, z, rot, t.w, t.d);
-                            Chunk c = world.chunkAt(wx, wz);
-                            if (c == null) continue;
-                            c.setBlockRaw(wx & 15, ay + y + yOff, wz & 15, 0);
-                            c.setShape(wx & 15, ay + y + yOff, wz & 15, 0);
-                            c.markDirty();
-                        }
-                return "undone (" + undo.size() + " undo levels left)";
+
+            Object[] var8 = this.undo.pop();
+            Template var9 = (Template)var8[5];
+            int var10 = (Integer)var8[3];
+            int var11 = (Integer)var8[4];
+            int var12 = (Integer)var8[0];
+            int var13 = (Integer)var8[1];
+            int var14 = (Integer)var8[2];
+
+            for (int var15 = 0; var15 < var9.w; var15++) {
+               for (int var16 = 0; var16 < var9.d; var16++) {
+                  for (int var17 = 0; var17 < var9.h; var17++) {
+                     int var18 = var12 + rotX(var15, var16, var10, var9.w, var9.d);
+                     int var19 = var14 + rotZ(var15, var16, var10, var9.w, var9.d);
+                     Chunk var20 = var2.chunkAt(var18, var19);
+                     if (var20 != null) {
+                        var20.setBlockRaw(var18 & 15, var13 + var17 + var11, var19 & 15, 0);
+                        var20.setShape(var18 & 15, var13 + var17 + var11, var19 & 15, 0);
+                        var20.markDirty();
+                     }
+                  }
+               }
             }
-            case "clear" -> {
-                selected = null; ghostAt = null;
-                return "selection cleared";
+
+            return "undone (" + this.undo.size() + " undo levels left)";
+         case "clear":
+            this.selected = null;
+            this.ghostAt = null;
+            return "selection cleared";
+         default:
+            return "usage: /template list|pos1|pos2|save|load|delete|undo|clear";
+      }
+   }
+
+   private Template capture(int[] var1, int[] var2, World var3) {
+      int var4 = Math.min(var1[0], var2[0]);
+      int var5 = Math.max(var1[0], var2[0]);
+      int var6 = Math.max(1, Math.min(var1[1], var2[1]));
+      int var7 = Math.min(254, Math.max(var1[1], var2[1]));
+      int var8 = Math.min(var1[2], var2[2]);
+      int var9 = Math.max(var1[2], var2[2]);
+      if (var5 - var4 <= 48 && var7 - var6 <= 48 && var9 - var8 <= 48) {
+         Template var10 = new Template();
+         var10.w = var5 - var4 + 1;
+         var10.h = var7 - var6 + 1;
+         var10.d = var9 - var8 + 1;
+
+         for (int var11 = var4; var11 <= var5; var11++) {
+            for (int var12 = var6; var12 <= var7; var12++) {
+               for (int var13 = var8; var13 <= var9; var13++) {
+                  int var14 = var3.getBlock(var11, var12, var13);
+                  if (var14 > 0) {
+                     int var15 = var3.shapeAt(var11, var12, var13);
+                     var10.cells.add(new int[]{var11 - var4, var12 - var6, var13 - var8, var14, var15});
+                  }
+               }
             }
-            default -> { return "usage: /template list|pos1|pos2|save|load|delete|undo|clear"; }
-        }
-    }
+         }
 
-    private int[] sel1, sel2;
+         return var10;
+      } else {
+         return null;
+      }
+   }
 
-    /** Captures the region between the two corners (blocks + shapes + machines). */
-    private Template capture(int[] a, int[] b, World world) {
-        int x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
-        int y0 = Math.max(1, Math.min(a[1], b[1])), y1 = Math.min(Chunk.SY - 2, Math.max(a[1], b[1]));
-        int z0 = Math.min(a[2], b[2]), z1 = Math.max(a[2], b[2]);
-        if (x1 - x0 > 48 || y1 - y0 > 48 || z1 - z0 > 48) return null;   // bounded
-        Template t = new Template();
-        t.w = x1 - x0 + 1; t.h = y1 - y0 + 1; t.d = z1 - z0 + 1;
-        for (int x = x0; x <= x1; x++)
-            for (int y = y0; y <= y1; y++)
-                for (int z = z0; z <= z1; z++) {
-                    int id = world.getBlock(x, y, z);
-                    if (id <= 0) continue;
-                    int shape = world.shapeAt(x, y, z);
-                    t.cells.add(new int[]{x - x0, y - y0, z - z0, id, shape});
-                }
-        return t;
-    }
+   private String serialize(Template var1) {
+      JsonObject var2 = new JsonObject();
+      var2.addProperty("key", var1.key);
+      var2.addProperty("name", var1.name);
+      JsonArray var3 = new JsonArray();
+      var3.add(var1.w);
+      var3.add(var1.h);
+      var3.add(var1.d);
+      var2.add("size", var3);
+      JsonArray var4 = new JsonArray();
 
-    private String serialize(Template t) {
-        JsonObject o = new JsonObject();
-        o.addProperty("key", t.key);
-        o.addProperty("name", t.name);
-        JsonArray size = new JsonArray();
-        size.add(t.w); size.add(t.h); size.add(t.d);
-        o.add("size", size);
-        JsonArray cells = new JsonArray();
-        for (int[] c : t.cells) {
-            JsonArray j = new JsonArray();
-            j.add(c[0]); j.add(c[1]); j.add(c[2]); j.add(c[3]); j.add(c[4]);
-            cells.add(j);
-        }
-        o.add("cells", cells);
-        return new Gson().toJson(o);
-    }
+      for (int[] var6 : var1.cells) {
+         JsonArray var7 = new JsonArray();
+         var7.add(var6[0]);
+         var7.add(var6[1]);
+         var7.add(var6[2]);
+         var7.add(var6[3]);
+         var7.add(var6[4]);
+         var4.add(var7);
+      }
 
-    // ------------------------------------------------------------------ stamping
+      var2.add("cells", var4);
+      return new Gson().toJson(var2);
+   }
 
-    /** Rotates a template cell X by quarter turns. */
-    private static int rotX(int x, int z, int quarter, int w, int d) {
-        return switch (quarter & 3) {
-            case 1 -> z;
-            case 2 -> w - 1 - x;
-            case 3 -> d - 1 - z;
-            default -> x;
-        };
-    }
+   private static int rotX(int var0, int var1, int var2, int var3, int var4) {
+      return switch (var2 & 3) {
+         case 1 -> var1;
+         case 2 -> var3 - 1 - var0;
+         case 3 -> var4 - 1 - var1;
+         default -> var0;
+      };
+   }
 
-    private static int rotZ(int x, int z, int quarter, int w, int d) {
-        return switch (quarter & 3) {
-            case 1 -> w - 1 - x;
-            case 2 -> d - 1 - z;
-            case 3 -> z;
-            default -> z;
-        };
-    }
+   private static int rotZ(int var0, int var1, int var2, int var3, int var4) {
+      return switch (var2 & 3) {
+         case 1 -> var3 - 1 - var0;
+         case 2 -> var4 - 1 - var1;
+         case 3 -> var1;
+         default -> var1;
+      };
+   }
 
-    /** Applies the current rotation to a shape orientation word. */
-    private static int rotShape(int shape, int quarter) {
-        if (shape == 0) return 0;
-        int form = shape & 0x3F;
-        int orient = (shape >> 6) & 0x3F;
-        int yaw = (orient + quarter) & 3;
-        orient = (orient & ~3) | yaw;
-        return form | (orient << 6);
-    }
+   private static int rotShape(int var0, int var1) {
+      if (var0 == 0) {
+         return 0;
+      } else {
+         int var2 = var0 & 63;
+         int var3 = var0 >> 6 & 63;
+         int var4 = var3 + var1 & 3;
+         var3 = var3 & -4 | var4;
+         return var2 | var3 << 6;
+      }
+   }
 
-    /** Creative: stamps the selected template at the anchor, pushing an undo level. */
-    public String stampAt(World world, int ax, int ay, int az) {
-        if (selected == null) return "no template selected (/template load <name>)";
-        Template t = selected;
-        int stamped = 0;
-        for (int[] c : t.cells) {
-            int wx = ax + rotX(c[0], c[2], ghostRot, t.w, t.d);
-            int wz = az + rotZ(c[0], c[2], ghostRot, t.w, t.d);
-            int wy = ay + c[1] + ghostYOffset;
-            Chunk ch = world.chunkAt(wx, wz);
-            if (ch == null) continue;
-            int lx = wx & 15, lz = wz & 15;
-            if (wy <= 0 || wy >= Chunk.SY) continue;
-            ch.setBlockRaw(lx, wy, lz, c[3]);
-            ch.setShape(lx, wy, lz, rotShape(c[4], ghostRot));
-            ch.markDirty();
-            world.voxelDirty.add(Chunk.key(ch.cx, ch.cz));
-            stamped++;
-        }
-        if (stamped > 0) {
-            undo.push(new Object[]{ax, ay, az, ghostRot, ghostYOffset, t});
-            while (undo.size() > 5) undo.pop();
-            return "stamped '" + t.key + "' (" + stamped + " cells; /template undo)";
-        }
-        return "chunk not loaded";
-    }
+   public String stampAt(World var1, int var2, int var3, int var4) {
+      if (this.selected == null) {
+         return "no template selected (/template load <name>)";
+      } else {
+         Template var5 = this.selected;
+         int var6 = 0;
 
-    /** Survival: materials checklist - missing {blockId -> count} for the anchor. */
-    public java.util.Map<Integer, int[]> materialsNeeded(Template t, bf.game.PlayerInventory inv) {
-        java.util.Map<Integer, int[]> need = new java.util.HashMap<>();
-        for (int[] c : t.cells) {
-            int id = c[3];
-            need.computeIfAbsent(id, k -> new int[]{0})[0]++;
-        }
-        // subtract what the inventory holds
-        for (var e : new ArrayList<>(need.entrySet())) {
-            int have = inv.countOf(e.getKey());
-            int missing = e.getValue()[0] - have;
-            e.getValue()[0] = Math.max(0, missing);
-        }
-        return need;
-    }
+         for (int[] var8 : var5.cells) {
+            int var9 = var2 + rotX(var8[0], var8[2], this.ghostRot, var5.w, var5.d);
+            int var10 = var4 + rotZ(var8[0], var8[2], this.ghostRot, var5.w, var5.d);
+            int var11 = var3 + var8[1] + this.ghostYOffset;
+            Chunk var12 = var1.chunkAt(var9, var10);
+            if (var12 != null) {
+               int var13 = var9 & 15;
+               int var14 = var10 & 15;
+               if (var11 > 0 && var11 < 256) {
+                  var12.setBlockRaw(var13, var11, var14, var8[3]);
+                  var12.setShape(var13, var11, var14, rotShape(var8[4], this.ghostRot));
+                  var12.markDirty();
+                  var1.voxelDirty.add(Chunk.key(var12.cx, var12.cz));
+                  var6++;
+               }
+            }
+         }
+
+         if (var6 <= 0) {
+            return "chunk not loaded";
+         } else {
+            this.undo.push(new Object[]{var2, var3, var4, this.ghostRot, this.ghostYOffset, var5});
+
+            while (this.undo.size() > 5) {
+               this.undo.pop();
+            }
+
+            return "stamped '" + var5.key + "' (" + var6 + " cells; /template undo)";
+         }
+      }
+   }
+
+   public Map<Integer, int[]> materialsNeeded(Template var1, PlayerInventory var2) {
+      HashMap<Integer, int[]> var3 = new HashMap<>();
+
+      for (int[] var5 : var1.cells) {
+         int var6 = var5[3];
+         var3.computeIfAbsent(var6, var0 -> new int[]{0})[0]++;
+      }
+
+      for (Entry<Integer, int[]> var9 : new ArrayList<>(var3.entrySet())) {
+         int var10 = var2.countOf((Integer)var9.getKey());
+         int var7 = ((int[])var9.getValue())[0] - var10;
+         ((int[])var9.getValue())[0] = Math.max(0, var7);
+      }
+
+      return var3;
+   }
+
+   public static final class Template {
+      public String key = "template";
+      public String name = "Template";
+      public int w;
+      public int h;
+      public int d;
+      public List<int[]> cells = new ArrayList<>();
+      public boolean builtin;
+   }
 }

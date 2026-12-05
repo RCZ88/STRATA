@@ -1,205 +1,217 @@
 package bf.game;
 
+import bf.world.save.WorldStateLedger;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import bf.world.save.WorldStateLedger;
+import java.util.Map.Entry;
 
-/**
- * STRATA Phase 2B: the Field Crafting Drawer data.
- *
- * PHASE 10 OVERHAUL - the recipes.json contract grew from "one flat list"
- * into the real progression ladder:
- *
- *   DRAWER (always, everywhere)  ->  basics: planks, sticks, torches,
- *                                   stone/copper tool heads, workbench.
- *   WORKBENCH (stand near one)   ->  the machine era: pylons, stakes,
- *                                   floodlights, crushers, smelters...
- *   ERA UNLOCKS (campaign)       ->  era1 = restore the Substation Shrine,
- *                                   era2 = the turbine-hall grid,
- *                                   era3 = HV line after Valkor.
- *
- * So the path to a powered factory is explicit: salvage pods and surface
- * scrap -> drawer basics -> craft a workbench -> power the shrine (era 1)
- * -> craft the first grid machines -> restore the turbine (era 2) -> build
- * the ore chain (crusher -> smelter -> billets -> better tools).
- *
- * Every recipe carries: a UI tag (drawer category), a station requirement,
- * an era gate and a one-line description the recipe book shows as a tooltip.
- * recipes.json drives everything; every input/output key resolves through
- * ItemRegistry (blocks, tools, data items - one key namespace).
- */
 public final class Crafting {
+   private static List<Recipe> recipes = new ArrayList<>();
+   private static int unlockedEra = 0;
+   private static volatile EraListener eraListener;
 
-    public enum Station { DRAWER, WORKBENCH }
+   public static void load() {
+      ArrayList var0 = new ArrayList();
 
-    public static final class Recipe {
-        public final int outId, outCount;
-        public final Map<Integer, Integer> inputs = new LinkedHashMap<>();   // itemId -> count
-        public final String outKey;
-        /** Recipe-book tag ("basics" / "tools" / "light" / "grid" / "machines" / "special"). */
-        public final String tag;
-        /** Where this recipe can be executed. */
-        public final Station station;
-        /** Era gate: 0 = always, 1..3 = recipe.unlocked.eraN must be set. */
-        public final int era;
-        /** One-line tooltip description (how it is used). */
-        public final String desc;
+      try {
+         Path var2 = Path.of("recipes.json");
+         String var1;
+         if (Files.exists(var2)) {
+            var1 = Files.readString(var2);
+         } else {
+            try (InputStream var3 = Crafting.class.getResourceAsStream("/recipes.json")) {
+               if (var3 == null) {
+                  throw new IllegalStateException("recipes.json not found");
+               }
 
-        Recipe(String outKey, int outId, int outCount, String tag, Station station, int era, String desc) {
-            this.outKey = outKey;
-            this.outId = outId;
-            this.outCount = outCount;
-            this.tag = tag;
-            this.station = station;
-            this.era = era;
-            this.desc = desc;
-        }
-    }
-
-    private static List<Recipe> recipes = new ArrayList<>();
-    /** Highest unlocked era (0..3). Raised by campaign milestones, refreshed from the ledger at boot. */
-    private static int unlockedEra = 0;
-    /** Registered ledger-mutation callback so a live unlock instantly re-filters the recipe book. */
-    public interface EraListener { void onEraUnlocked(int era); }
-    private static volatile EraListener eraListener;
-
-    /** Loads recipes.json. Never throws - a broken file leaves zero recipes. */
-    public static void load() {
-        List<Recipe> out = new ArrayList<>();
-        try {
-            String json;
-            Path local = Path.of("recipes.json");
-            if (Files.exists(local)) json = Files.readString(local);
-            else {
-                try (InputStream in = Crafting.class.getResourceAsStream("/recipes.json")) {
-                    if (in == null) throw new IllegalStateException("recipes.json not found");
-                    json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                }
+               var1 = new String(var3.readAllBytes(), StandardCharsets.UTF_8);
             }
-            JsonObject root = new Gson().fromJson(json, JsonObject.class);
-            JsonArray arr = root.getAsJsonArray("recipes");
-            for (JsonElement el : arr) {
-                JsonObject o = el.getAsJsonObject();
-                String outKey = o.get("out").getAsString();
-                int outId = ItemRegistry.get().resolve(outKey);
-                if (outId <= 0) {
-                    System.err.println("[recipes] unknown output key: " + outKey + " - skipped");
-                    continue;
-                }
-                int count = o.has("count") ? o.get("count").getAsInt() : 1;
-                String tag = o.has("tag") ? o.get("tag").getAsString() : "basics";
-                Station station = o.has("station") && "workbench".equalsIgnoreCase(o.get("station").getAsString())
-                        ? Station.WORKBENCH : Station.DRAWER;
-                int era = o.has("era") ? o.get("era").getAsInt() : 0;
-                String desc = o.has("desc") ? o.get("desc").getAsString() : "";
-                Recipe r = new Recipe(outKey, outId, count, tag, station, era, desc);
-                boolean ok = true;
-                JsonObject in = o.getAsJsonObject("in");
-                for (Map.Entry<String, JsonElement> e : in.entrySet()) {
-                    int id = ItemRegistry.get().resolve(e.getKey());
-                    if (id <= 0) { ok = false; System.err.println("[recipes] unknown input key: " + e.getKey()); break; }
-                    r.inputs.put(id, e.getValue().getAsInt());
-                }
-                if (ok && !r.inputs.isEmpty()) out.add(r);
+         }
+
+         JsonObject var24 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
+
+         for (JsonElement var6 : var24.getAsJsonArray("recipes")) {
+            JsonObject var7 = var6.getAsJsonObject();
+            String var8 = var7.get("out").getAsString();
+            int var9 = ItemRegistry.get().resolve(var8);
+            if (var9 <= 0) {
+               System.err.println("[recipes] unknown output key: " + var8 + " - skipped");
+            } else {
+               int var10 = var7.has("count") ? var7.get("count").getAsInt() : 1;
+               String var11 = var7.has("tag") ? var7.get("tag").getAsString() : "basics";
+               Station var12 = var7.has("station") && "workbench".equalsIgnoreCase(var7.get("station").getAsString())
+                  ? Station.WORKBENCH
+                  : Station.DRAWER;
+               int var13 = var7.has("era") ? var7.get("era").getAsInt() : 0;
+               String var14 = var7.has("desc") ? var7.get("desc").getAsString() : "";
+               Recipe var15 = new Recipe(var8, var9, var10, var11, var12, var13, var14);
+               boolean var16 = true;
+               JsonObject var17 = var7.getAsJsonObject("in");
+               Iterator var18 = var17.entrySet().iterator();
+
+               while (true) {
+                  if (var18.hasNext()) {
+                     Entry var19 = (Entry)var18.next();
+                     int var20 = ItemRegistry.get().resolve((String)var19.getKey());
+                     if (var20 > 0) {
+                        var15.inputs.put(var20, ((JsonElement)var19.getValue()).getAsInt());
+                        continue;
+                     }
+
+                     var16 = false;
+                     System.err.println("[recipes] unknown input key: " + (String)var19.getKey());
+                  }
+
+                  if (var16 && !var15.inputs.isEmpty()) {
+                     var0.add(var15);
+                  }
+                  break;
+               }
             }
-        } catch (Exception e) {
-            System.err.println("[recipes] recipes.json load failed: " + e);
-        }
-        recipes = out;
-    }
+         }
+      } catch (Exception var23) {
+         System.err.println("[recipes] recipes.json load failed: " + var23);
+      }
 
-    public static List<Recipe> all() { return recipes; }
+      recipes = var0;
+   }
 
-    public static int count() { return recipes.size(); }
+   public static List<Recipe> all() {
+      return recipes;
+   }
 
-    // ---------------------------------------------------------------- era gates
+   public static int count() {
+      return recipes.size();
+   }
 
-    /** Sets the live unlocked era (0..3). */
-    public static void setUnlockedEra(int era) {
-        if (era > unlockedEra) {
-            unlockedEra = Math.min(3, era);
-            EraListener l = eraListener;
-            if (l != null) l.onEraUnlocked(unlockedEra);
-        }
-    }
+   public static void setUnlockedEra(int var0) {
+      if (var0 > unlockedEra) {
+         unlockedEra = Math.min(3, var0);
+         EraListener var1 = eraListener;
+         if (var1 != null) {
+            var1.onEraUnlocked(unlockedEra);
+         }
+      }
+   }
 
-    public static int unlockedEra() { return unlockedEra; }
+   public static int unlockedEra() {
+      return unlockedEra;
+   }
 
-    public static void setEraListener(EraListener l) { eraListener = l; }
+   public static void setEraListener(EraListener var0) {
+      eraListener = var0;
+   }
 
-    /** Refreshes the unlocked era from the campaign ledger (boot restore). */
-    public static void refreshEra(WorldStateLedger led) {
-        if (led == null) return;
-        if (led.getBool("recipe.unlocked.era3_hv_10kv")) setUnlockedEra(3);
-        else if (led.getBool("recipe.unlocked.era2_grid")) setUnlockedEra(2);
-        else if (led.getBool("recipe.unlocked.era1_12v_24v")) setUnlockedEra(1);
-    }
+   public static void refreshEra(WorldStateLedger var0) {
+      if (var0 != null) {
+         if (var0.getBool("recipe.unlocked.era3_hv_10kv")) {
+            setUnlockedEra(3);
+         } else if (var0.getBool("recipe.unlocked.era2_grid")) {
+            setUnlockedEra(2);
+         } else if (var0.getBool("recipe.unlocked.era1_12v_24v")) {
+            setUnlockedEra(1);
+         }
+      }
+   }
 
-    /** True when the era gate is satisfied. */
-    public static boolean eraUnlocked(Recipe r) { return r.era <= 0 || r.era <= unlockedEra; }
+   public static boolean eraUnlocked(Recipe var0) {
+      return var0.era <= 0 || var0.era <= unlockedEra;
+   }
 
-    /** Human phrase for the era gate (recipe-book badge + toast). */
-    public static String eraLabel(Recipe r) {
-        return switch (r.era) {
-            case 1 -> "ERA 1 - POWER THE SUBSTATION SHRINE";
-            case 2 -> "ERA 2 - RESTORE THE TURBINE HALL";
-            case 3 -> "ERA 3 - HV LINE (AFTER VALKOR)";
-            default -> null;
-        };
-    }
+   public static String eraLabel(Recipe var0) {
+      return switch (var0.era) {
+         case 1 -> "ERA 1 - POWER THE SUBSTATION SHRINE";
+         case 2 -> "ERA 2 - RESTORE THE TURBINE HALL";
+         case 3 -> "ERA 3 - HV LINE (AFTER VALKOR)";
+         default -> null;
+      };
+   }
 
-    // ---------------------------------------------------------------- crafting rules
-
-    /** True when the inventory holds every ingredient. */
-    public static boolean canCraft(PlayerInventory inv, Recipe r) {
-        for (Map.Entry<Integer, Integer> e : r.inputs.entrySet())
-            if (inv.countOf(e.getKey()) < e.getValue()) return false;
-        return true;
-    }
-
-    /** True when this recipe may be crafted here and now. */
-    public static boolean canCraftAt(PlayerInventory inv, Recipe r, boolean nearWorkbench) {
-        if (!eraUnlocked(r)) return false;
-        if (r.station == Station.WORKBENCH && !nearWorkbench) return false;
-        return canCraft(inv, r);
-    }
-
-    /** Why the recipe cannot be crafted right now, or null when it can. */
-    public static String lockedReason(PlayerInventory inv, Recipe r, boolean nearWorkbench) {
-        if (!eraUnlocked(r)) return "LOCKED - " + eraLabel(r);
-        if (r.station == Station.WORKBENCH && !nearWorkbench) return "NEEDS A WORKBENCH NEARBY";
-        if (!canCraft(inv, r)) return "MISSING INGREDIENTS";
-        return null;
-    }
-
-    /**
-     * Crafts: consumes ingredients, adds the output. Returns false when
-     * ingredients are missing or the output does not fit.
-     *
-     * PHASE 10 FIX: the old version consumed first and then discovered the
-     * output did not fit - ingredients were destroyed with no refund. Now the
-     * craft runs against a snapshot and rolls back cleanly on failure.
-     */
-    public static boolean craft(PlayerInventory inv, Recipe r) {
-        if (!canCraft(inv, r)) return false;
-        List<ItemStack> snap = inv.snapshot();
-        for (Map.Entry<Integer, Integer> e : r.inputs.entrySet()) inv.consume(e.getKey(), e.getValue());
-        int left = inv.add(r.outId, r.outCount);
-        if (left > 0) {
-            inv.restore(snap);   // full refund - nothing lost, nothing half-crafted
+   public static boolean canCraft(PlayerInventory var0, Recipe var1) {
+      for (Entry var3 : var1.inputs.entrySet()) {
+         if (var0.countOf((Integer)var3.getKey()) < (Integer)var3.getValue()) {
             return false;
-        }
-        return true;
-    }
+         }
+      }
+
+      return true;
+   }
+
+   public static boolean canCraftAt(PlayerInventory var0, Recipe var1, boolean var2) {
+      if (!eraUnlocked(var1)) {
+         return false;
+      } else {
+         return var1.station == Station.WORKBENCH && !var2 ? false : canCraft(var0, var1);
+      }
+   }
+
+   public static String lockedReason(PlayerInventory var0, Recipe var1, boolean var2) {
+      if (!eraUnlocked(var1)) {
+         return "LOCKED - " + eraLabel(var1);
+      } else if (var1.station == Station.WORKBENCH && !var2) {
+         return "NEEDS A WORKBENCH NEARBY";
+      } else {
+         return !canCraft(var0, var1) ? "MISSING INGREDIENTS" : null;
+      }
+   }
+
+   public static boolean craft(PlayerInventory var0, Recipe var1) {
+      if (!canCraft(var0, var1)) {
+         return false;
+      } else {
+         List var2 = var0.snapshot();
+
+         for (Entry var4 : var1.inputs.entrySet()) {
+            var0.consume((Integer)var4.getKey(), (Integer)var4.getValue());
+         }
+
+         int var5 = var0.add(var1.outId, var1.outCount);
+         if (var5 > 0) {
+            var0.restore(var2);
+            return false;
+         } else {
+            return true;
+         }
+      }
+   }
+
+   public interface EraListener {
+      void onEraUnlocked(int var1);
+   }
+
+   public static final class Recipe {
+      public final int outId;
+      public final int outCount;
+      public final Map<Integer, Integer> inputs = new LinkedHashMap<>();
+      public final String outKey;
+      public final String tag;
+      public final Station station;
+      public final int era;
+      public final String desc;
+
+      Recipe(String var1, int var2, int var3, String var4, Station var5, int var6, String var7) {
+         this.outKey = var1;
+         this.outId = var2;
+         this.outCount = var3;
+         this.tag = var4;
+         this.station = var5;
+         this.era = var6;
+         this.desc = var7;
+      }
+   }
+
+   public static enum Station {
+      DRAWER,
+      WORKBENCH;
+   }
 }
