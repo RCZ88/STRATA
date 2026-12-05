@@ -4829,3 +4829,6 @@
     at bf.game.InputController.placeSupportOk(InputController.java:1168)
     at bf.game.InputController.interact(InputController.java:935)
     at bf.Main.main(Main.java:1008)
+
+[crash] thread=main java.lang.RuntimeException: registry
+    at bf.Main.main(Main.java:157)
