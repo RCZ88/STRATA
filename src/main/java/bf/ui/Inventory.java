@@ -41,6 +41,7 @@ public final class Inventory {
    private static final String[] CATS = new String[]{
       "all",
       "tools",
+      "weapons",
       "machine",
       "natural",
       "stone",
@@ -86,7 +87,22 @@ public final class Inventory {
    private Grid sgrid(int var1, int var2) {
       float var3 = (float)var1 / 2.0F - 320.0F;
       float var4 = (float)var2 / 2.0F - 216.0F;
-      return new Grid(var3, var4, var3 + 16.0F, var4 + 30.0F);
+      // v5.8: grid shifted down - a WEAPON RACK strip now lives above it.
+      return new Grid(var3, var4, var3 + 16.0F, var4 + 88.0F);
+   }
+
+   /** v5.8 WEAPON RACK geometry (survival inventory). */
+   private Grid weaponRack(Grid var0) {
+      return new Grid(var0.px + 16.0F, var0.py + 34.0F, var0.px + 16.0F, var0.py + 34.0F);
+   }
+
+   private int rackCellAt(Grid var0, double var1, double var3) {
+      if (var3 >= (double)var0.py && var3 <= (double)(var0.py + 44.0F) && var1 >= (double)(var0.px + 16.0F)) {
+         int var5 = (int)((var1 - (double)(var0.px + 16.0F)) / 46.0);
+         return var5 >= 0 && var5 < 8 ? var5 : -1;
+      } else {
+         return -1;
+      }
    }
 
    private static int drawerX(Grid var0) {
@@ -318,7 +334,7 @@ public final class Inventory {
       float var3 = (float)var0 / 2.0F - 320.0F;
       float var4 = (float)var1 / 2.0F - 216.0F;
       float var5 = var3 + 16.0F;
-      float var6 = var4 + 30.0F;
+      float var6 = var4 + 88.0F;
       int var7;
       int var8;
       if (var2 < 9) {
@@ -399,6 +415,36 @@ public final class Inventory {
    private void clickSurvival(double var1, double var3, int var5, int var6, boolean var7, int var8, GameState var9, Player var10) {
       Grid var11 = this.sgrid(var5, var6);
       PlayerInventory var12 = var9.inventory;
+      // v5.8 WEAPON RACK click: swap the clicked weapon with the selected
+      // hotbar slot - one click to arm a weapon.
+      int var14r = this.rackCellAt(var11, var1, var3);
+      if (var14r >= 0) {
+         int var15r = 0;
+         int var16r = -1;
+
+         for (int var17r = 0; var17r < 36 && var15r <= var14r; var17r++) {
+            ItemStack var18r = var12.get(var17r);
+            if (var18r != null && !var18r.isEmpty() && ItemRegistry.get().category(var18r.itemId) == ItemRegistry.Category.WEAPON) {
+               if (var15r == var14r) {
+                  var16r = var17r;
+                  break;
+               }
+
+               var15r++;
+            }
+         }
+
+         if (var16r >= 0 && var16r != var9.slot) {
+            ItemStack var19r = var12.get(var16r);
+            ItemStack var20r = var12.get(var9.slot);
+            var12.slots[var9.slot] = var19r;
+            var12.slots[var16r] = var20r;
+            var9.toast("Equipped " + ItemRegistry.get().name(var19r.itemId));
+         }
+
+         return;
+      }
+
       int var13 = this.survivalSlotAt(var11, var1, var3);
       if (var13 < 0) {
          this.updateRecipes();
@@ -540,6 +586,22 @@ public final class Inventory {
          for (Tools.Def var4 : Tools.all()) {
             if (this.search.isEmpty() || var4.name.toUpperCase().contains(this.search) || var4.key.toUpperCase().contains(this.search)) {
                var1.add(var4.id);
+            }
+         }
+      } else if (var2.equals("weapons")) {
+         // v5.8 WEAPON SECTION: weapons had NO category of their own - they only
+         // ever appeared mixed into the "all" tab. Every sword/tool-weapon and
+         // all 10 STRATA weapons (weapons.json, Category.WEAPON) list here now.
+         for (Tools.Def var4 : Tools.all()) {
+            if (var4.kind == Tools.Kind.SWORD && (this.search.isEmpty() || var4.name.toUpperCase().contains(this.search) || var4.key.toUpperCase().contains(this.search))) {
+               var1.add(var4.id);
+            }
+         }
+
+         for (ItemRegistry.ItemDef var11 : ItemRegistry.get().explicitItems()) {
+            if (ItemRegistry.get().category(var11.id) == ItemRegistry.Category.WEAPON
+               && (this.search.isEmpty() || var11.name.toUpperCase().contains(this.search) || var11.key.toUpperCase().contains(this.search))) {
+               var1.add(var11.id);
             }
          }
       } else {
@@ -761,7 +823,7 @@ public final class Inventory {
          var5.add(String.format("POTENCY %.0f%%   REGEN %.0fs", var8.potency * 100.0F, (float)var8.durationTicks / 20.0F));
       }
 
-      if (var1 > 0 && var1 < 225) {
+      if (var1 > 0 && var1 < bf.game.Blocks.COUNT) {
          BlockRegistry.Def var16 = BlockRegistry.get().def(var1);
          var5.add(String.format("HARDNESS %.1f   LIGHT %d", var16.hardness(), var16.light()));
          var5.add("MASS " + var16.mass() + "   CATEGORY " + var16.category().toUpperCase());
@@ -821,6 +883,102 @@ public final class Inventory {
       var6.ui.text(var5.px + 16.0F, var5.py + 10.0F, "SURVIVAL INVENTORY", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var8);
       var6.ui.rect(var5.px + 16.0F, var5.py + 24.0F, 130.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
       var6.ui.text(var5.px + 16.0F, var5.py + 20.0F, "L-CLICK PICK/SWAP  R-CLICK SPLIT  SHIFT-CLICK QUICK-MOVE", 0.5F, 0.54F, 0.6F, 0.9F, var8 * 0.7F);
+
+      // v5.8 WEAPON RACK: the dedicated weapon section the game was missing.
+      // Every weapon in the inventory gets a large cell with its MK grade;
+      // clicking a rack cell swings that weapon into the selected hotbar slot.
+      var6.ui.text(var5.px + 16.0F, var5.py + 34.0F, "WEAPON RACK", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var8 * 0.85F);
+      var6.ui.rect(var5.px + 16.0F, var5.py + 46.0F, 110.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      var6.ui.text(var5.px + 132.0F, var5.py + 34.0F, "CLICK = EQUIP TO HOTBAR", 0.5F, 0.54F, 0.6F, 0.8F, var8 * 0.65F);
+      int var45r = 0;
+
+      for (int var46r = 0; var46r < 36 && var45r < 8; var46r++) {
+         ItemStack var47r = var7.get(var46r);
+         if (var47r != null && !var47r.isEmpty() && ItemRegistry.get().category(var47r.itemId) == ItemRegistry.Category.WEAPON) {
+            float var48r = var5.px + 16.0F + (float)var45r * 46.0F;
+            boolean var49r = var46r == var3.slot;
+            var6.ui.rect(var48r, var5.py + 52.0F, 44.0F, 34.0F, 0.085F, 0.095F, 0.115F, 0.92F);
+            if (var49r) {
+               var6.ui.rect(var48r, var5.py + 52.0F, 44.0F, 2.0F, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.9F);
+            }
+
+            this.drawStack(var6, var47r, var48r + 1.0F, var5.py + 53.0F, 32.0F, var8);
+            if (var47r.mk > 0) {
+               var6.ui
+                  .textC(
+                     var48r + 22.0F,
+                     var5.py + 82.0F,
+                     "MK" + (var47r.mk + 1),
+                     Ui2D.VOLTAGE[0],
+                     Ui2D.VOLTAGE[1],
+                     Ui2D.VOLTAGE[2],
+                     0.95F,
+                     var8 * 0.6F
+                  );
+            }
+
+            var45r++;
+         }
+      }
+
+      if (var45r == 0) {
+         var6.ui.text(var5.px + 16.0F, var5.py + 60.0F, "NO WEAPONS - CRAFT A BLADE OR /GIVE ONE", 0.45F, 0.48F, 0.55F, 0.8F, var8 * 0.7F);
+      }
+
+      // v5.9.1 PHASE 3 LOADOUT PANEL: the 4 equipment slots with the paper
+      // doll rig + live DR / poise / hazard totals (armor.json driven).
+      var6.ui.text(var5.px + 16.0F, var5.py + 92.0F, "LOADOUT", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 1.0F, var8 * 0.85F);
+      var6.ui.rect(var5.px + 16.0F, var5.py + 104.0F, 90.0F, 1.0F, Ui2D.BRASS[0] * 0.6F, Ui2D.BRASS[1] * 0.6F, Ui2D.BRASS[2] * 0.6F, 0.8F);
+      String[] varSlotNames = new String[]{"HEAD", "CHEST", "LEGS", "FEET"};
+
+      for (int varSlotI = 0; varSlotI < 4; varSlotI++) {
+         float varSlotX = var5.px + 16.0F + (float)varSlotI * 78.0F;
+         int varSlotItem = var4.equipment.slot(varSlotI);
+         var6.ui.rect(varSlotX, var5.py + 110.0F, 74.0F, 40.0F, 0.085F, 0.095F, 0.115F, 0.92F);
+         var6.ui.text(varSlotX + 4.0F, var5.py + 113.0F, varSlotNames[varSlotI], 0.5F, 0.54F, 0.6F, 0.9F, var8 * 0.62F);
+         if (varSlotItem != 0) {
+            bf.game.ArmorRegistry.Piece varSlotPiece = bf.game.ArmorRegistry.pieceFor(varSlotItem);
+            if (varSlotPiece != null) {
+               var6.ui.text(varSlotX + 4.0F, var5.py + 123.0F, varSlotPiece.set.toUpperCase().substring(0, Math.min(10, varSlotPiece.set.length())), 0.85F, 0.88F, 0.95F, 1.0F, var8 * 0.62F);
+               var6.ui.text(varSlotX + 4.0F, var5.py + 134.0F, "MK" + varSlotPiece.mk + " DR" + Math.round(varSlotPiece.dr * 100.0F) + "%", Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.95F, var8 * 0.62F);
+            }
+         } else {
+            var6.ui.text(varSlotX + 4.0F, var5.py + 128.0F, "-", 0.4F, 0.44F, 0.5F, 0.8F, var8 * 0.7F);
+         }
+      }
+
+      if (!var4.equipment.isEmpty()) {
+         var6.ui.text(
+            var5.px + 336.0F,
+            var5.py + 110.0F,
+            "TOTAL DR " + Math.round(var4.equipment.drTotal() * 100.0F) + "% (CAP 75)   POISE RESIST " + Math.round(var4.equipment.poiseResist() * 100.0F) + "%   SET " + (var4.equipment.dominantSet() == null ? "-" : var4.equipment.dominantSet().toUpperCase()),
+            0.6F,
+            0.65F,
+            0.72F,
+            0.95F,
+            var8 * 0.62F
+         );
+         var6.ui.text(
+            var5.px + 336.0F,
+            var5.py + 122.0F,
+            "THIN AIR " + Math.round(var4.equipment.hazardResist("thin_air") * 100.0F) + "%   PRESSURE " + Math.round(var4.equipment.hazardResist("pressure") * 100.0F) + "%   THERMAL " + Math.round(var4.equipment.hazardResist("thermal") * 100.0F) + "%",
+            0.55F,
+            0.6F,
+            0.68F,
+            0.9F,
+            var8 * 0.62F
+         );
+         var6.ui.text(
+            var5.px + 336.0F,
+            var5.py + 134.0F,
+            "R-CLICK AN ARMOR PIECE IN THE GRID TO EQUIP IT",
+            0.45F,
+            0.48F,
+            0.55F,
+            0.85F,
+            var8 * 0.6F
+         );
+      }
 
       for (int var9 = 0; var9 < 4; var9++) {
          for (int var10 = 0; var10 < 9; var10++) {
@@ -1085,6 +1243,10 @@ public final class Inventory {
 
          if (var7 >= 1000 && var2.enhLevel > 0) {
             var1.ui.textC(var3 + var5 - 9.0F, var4 + 6.0F, "+" + var2.enhLevel, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.95F, var6 * 0.7F);
+         }
+
+         if (var2.mk > 0) {
+            var1.ui.textC(var3 + 9.0F, var4 + 6.0F, "MK" + (var2.mk + 1), 0.98F, 0.72F, 0.2F, 0.95F, var6 * 0.65F);
          }
 
          if (var2.count > 1) {

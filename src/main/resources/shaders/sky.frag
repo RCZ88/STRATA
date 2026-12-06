@@ -45,9 +45,11 @@ void main() {
     col = mix(col, uFogColor * 0.82, smoothstep(0.05, -0.35, up));
 
     // sun disc + glow (HDR emitters - the bright things in frame)
+    // v5.8: disc edge widened slightly - the old 0.9993..0.9998 smoothstep was
+    // sub-pixel at 1080p and shimmered hard under TAA jitter ("sky glitching").
     float s = dot(dir, uSunDir);
-    col += uSunColor * smoothstep(0.9993, 0.9998, s) * 18.0;
-    col += uSunColor * pow(max(s, 0.0), 180.0) * 1.1;
+    col += uSunColor * smoothstep(0.9988, 0.9996, s) * 18.0;
+    col += uSunColor * pow(max(s, 0.0), 140.0) * 1.1;
     col += uSunColor * pow(max(s, 0.0), 8.0) * 0.12;
 
     // moon
@@ -61,7 +63,9 @@ void main() {
         vec3 cell = floor(sd);
         float st = hash13(cell);
         if (st > 0.9975) {
-            float tw = 0.55 + 0.45 * sin(uTime * 3.0 + st * 40.0);
+            // v5.8: twinkle slowed + softened - a 3 Hz 0.45-amplitude flicker
+            // aliases into visible shimmer under the TAA resolve.
+            float tw = 0.75 + 0.25 * sin(uTime * 0.7 + st * 40.0);
             col += vec3(0.9, 0.93, 1.0) * uNight * tw * smoothstep(0.0, 0.25, up);
         }
     }

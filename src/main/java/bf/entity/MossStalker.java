@@ -17,7 +17,10 @@ public final class MossStalker extends BoxmodelMob {
 
    @Override
    public String modelKey() {
-      return "moss_stalker";
+      // STRATA 1.0 PHASE 4: the artist's moss_stalker_d7f2 skin rig (clips
+      // idle/run/lunge_attack/hit/death match 1:1); falls back to the
+      // moss_stalker rig through DesignBridge.MOB_MODEL_FALLBACK.
+      return "moss_stalker_d7f2";
    }
 
    @Override

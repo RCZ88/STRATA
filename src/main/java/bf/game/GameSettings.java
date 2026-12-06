@@ -100,6 +100,12 @@ public final class GameSettings {
       if (var0.hasBool("stepAssist")) {
          setAndApply("stepAssist", var0.bool("stepAssist") ? Boolean.TRUE : Boolean.FALSE);
       }
+
+      // STRATA 1.0: VIEW DISTANCE now restores at boot (it was saved but
+      // never loaded, so the world radius silently reset every session).
+      if (var0.hasNum("radius")) {
+         setAndApply("radius", var0.num("radius", 8.0));
+      }
    }
 
    private static double toDouble(Object var0) {

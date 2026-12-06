@@ -8,6 +8,9 @@ import bf.world.HydroField;
 import bf.world.World;
 
 public final class Player extends Entity {
+   /** v5.8: block/item id currently held in the hotbar (set each tick from
+   * GameState). Used by the renderer to stage a held-torch dynamic light. */
+   public int heldItemId;
    private final World world;
    public float yaw;
    public float pitch;
@@ -22,6 +25,10 @@ public final class Player extends Entity {
    public boolean sprint;
    public double swing;
    public float bob;
+   /** v5.9.1: bob value at the START of the current tick - lets the renderer
+    * interpolate the view bob like px/py/pz instead of snapping it at 20 Hz
+    * (the 20 Hz snap read as a rhythmic vertical judder at 60-144 fps). */
+   public float prevBob;
    public int diagBoxes;
    public String diagUnder = "-";
    public double breakProgress;
@@ -56,10 +63,19 @@ public final class Player extends Entity {
    public float rig = 100.0F;
    public float rigMax = 100.0F;
    public int healCharges = 3;
+   /** v5.9.1 PHASE 3: the 4-slot equipment panel (armor.json driven). */
+   public final bf.item.Equipment equipment = new bf.item.Equipment();
+   public final HazardSystem hazards = new HazardSystem();
    public int healChannelTicks = -1;
    public int parryTicks;
    public boolean blocking;
    public int dimmedTicks;
+   /** v5.9.1 PHASE 3: consecutive ticks in light >= 12 while Gloomed (the
+    * 2 s strip window, driven by HazardSystem). */
+   public int gloomLightTicks;
+   public boolean gloomStrippedCheck() {
+      return this.dimmedTicks > 0;
+   }
    public int relicArcCharges;
    public boolean keystoneEquipped;
    public boolean keystoneAlt;
@@ -160,8 +176,10 @@ public final class Player extends Entity {
 
          this.dodgeVx = var1 / var5 * 0.5;
          this.dodgeVz = var3 / var5 * 0.5;
-         this.dodgeTicks = 9;
-         this.iframes = 10;
+         // v5.9.1 PHASE 2: dodge timing comes from the canon CombatClock
+         // (400 ms dodge, 100-300 ms i-frames) instead of hand-tuned ints.
+         this.dodgeTicks = bf.CombatClock.dodgeTicks();
+         this.iframes = bf.CombatClock.dodgeIframeTicks() + bf.CombatClock.ticksOf(bf.CombatClock.DODGE_IFRAME_START_MS);
          this.vx = this.vx + this.dodgeVx * 0.6;
          this.vz = this.vz + this.dodgeVz * 0.6;
          return true;
@@ -201,6 +219,11 @@ public final class Player extends Entity {
       return this.sneak && !this.flying ? 1.5 : 1.62;
    }
 
+   /** v5.9.1: frame-interpolated view bob for the renderer (partial 0..1). */
+   public float bobAt(float var1) {
+      return this.prevBob + (this.bob - this.prevBob) * var1;
+   }
+
    public boolean sprinting() {
       return this.sprint && this.forward && !this.sneak && !this.inWater();
    }
@@ -218,7 +241,7 @@ public final class Player extends Entity {
       int var4 = (int)Math.floor(this.y + 1.0);
 
       for (int[] var8 : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-         if (this.world.getBlock(var1 + var8[0], var3, var2 + var8[1]) == 193 || this.world.getBlock(var1 + var8[0], var4, var2 + var8[1]) == 193) {
+         if (this.world.getBlock(var1 + var8[0], var3, var2 + var8[1]) == 188 || this.world.getBlock(var1 + var8[0], var4, var2 + var8[1]) == 193) {
             return true;
          }
       }
@@ -284,6 +307,16 @@ public final class Player extends Entity {
             var1 = Math.max(1, var1 - this.armorDefense);
          }
 
+         // v5.9.1 PHASE 3: equipment DR (percentage, canon-capped 0.75) on top
+         // of the legacy flat defense, with poise resistance softening the
+         // stagger window.
+         if (!this.equipment.isEmpty()) {
+            float varDR = this.equipment.drTotal();
+            if (varDR > 0.0F) {
+               var1 = Math.max(1, Math.round((float)var1 * (1.0F - varDR)));
+            }
+         }
+
          this.health -= var1;
          this.noDamageCd = 10;
          this.hurtFlash = 14;
@@ -302,6 +335,14 @@ public final class Player extends Entity {
 
    public void applyPoiseDamage(float var1) {
       if (!(var1 <= 0.0F)) {
+         // v5.9.1 PHASE 3: armor poise resistance (set bonus at 2+ pieces).
+         if (!this.equipment.isEmpty()) {
+            float varPR = this.equipment.poiseResist();
+            if (varPR > 0.0F) {
+               var1 *= 1.0F - Math.min(0.9F, varPR);
+            }
+         }
+
          this.poise -= var1;
          this.noPoiseDamageTicks = 45;
          if (this.poise <= 0.0F) {
@@ -501,6 +542,7 @@ public final class Player extends Entity {
       this.px = this.x;
       this.py = this.y;
       this.pz = this.z;
+      this.prevBob = this.bob;
       this.tickNo++;
       this.swing = Math.max(0.0, this.swing - 0.12);
       this.survivalTick();
@@ -559,7 +601,7 @@ public final class Player extends Entity {
       }
 
       if (this.jump && !this.jumpPrev) {
-         this.jumpBuffer = 7;
+         this.jumpBuffer = bf.CombatClock.bufferTicks();
       }
 
       this.jumpPrev = this.jump;
@@ -694,7 +736,7 @@ public final class Player extends Entity {
 
       if (var18.hitY) {
          if (this.vy < 0.0) {
-            this.coyote = 6;
+            this.coyote = bf.CombatClock.coyoteTicks();
          }
 
          this.vy = 0.0;
@@ -718,11 +760,11 @@ public final class Player extends Entity {
       }
 
       if (!var25 && this.onGround) {
-         this.coyote = 6;
+         this.coyote = bf.CombatClock.coyoteTicks();
       }
 
       if (var25 && !this.onGround && this.vy <= 0.0 && !this.flying && !this.inWater() && this.coyote <= 0) {
-         this.coyote = 6;
+         this.coyote = bf.CombatClock.coyoteTicks();
       }
 
       if (!var25 && this.onGround && !this.flying) {
@@ -744,6 +786,13 @@ public final class Player extends Entity {
          this.bob += (float)var39 * 1.6F;
       } else {
          this.bob *= 0.86F;
+         if (this.bob < 0.001F) {
+            this.bob = 0.0F;
+         }
+
+         if (this.prevBob < 0.001F) {
+            this.prevBob = 0.0F;
+         }
       }
 
       int var40 = (int)Math.floor(this.x);

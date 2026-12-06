@@ -67,6 +67,12 @@ public final class WeaponMk {
                         var5.mk4B = var12.has("branchB") ? var12.get("branchB").getAsString() : "";
                      }
 
+                     // v5.9.1 PHASE 2: release gating - only the 3 canon head
+                     // families ship in 1.0; the rest (and every mk4 branch)
+                     // are post-1.0.
+                     var5.release = var4.has("release") ? var4.get("release").getAsString() : "1.0";
+                     var5.release10 = "1.0".equals(var5.release);
+
                      DEFS.add(var5);
                      BY_KEY.put(var5.key, var5);
                   }
@@ -84,6 +90,18 @@ public final class WeaponMk {
    public static List<Def> all() {
       ensureLoaded();
       return DEFS;
+   }
+
+   /** v5.9.1: only the 3 canon 1.0 head families (CUTTER/PIKE/MAUL at MK I-III). */
+   public static List<Def> released10() {
+      ensureLoaded();
+        ArrayList<Def> var0 = new ArrayList<>();
+        for (Def var1 : DEFS) {
+            if (var1.release10) {
+                var0.add(var1);
+            }
+        }
+        return var0;
    }
 
    public static Def forKey(String var0) {
@@ -145,5 +163,8 @@ public final class WeaponMk {
       public String mk4A = "";
       public String mk4B = "";
       public int itemId = -1;
+      /** v5.9.1: "1.0" or "post1.0" (weapons.json release tag). */
+      public String release = "1.0";
+      public boolean release10 = true;
    }
 }

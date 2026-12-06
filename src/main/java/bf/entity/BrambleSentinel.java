@@ -4,7 +4,9 @@ import bf.util.Rng;
 import bf.world.World;
 
 public final class BrambleSentinel extends BoxmodelMob {
-   public static final float RENDER_SCALE = 1.0F;
+   /** v5.8 SIZE FIX: native rig is 4.5x6 m; the spec sentinel is ~9 m tall.
+   * 1.5 renders 6.75x9 m (was 1.0 x worldScale 9.47 -> a 42x57 m giant). */
+   public static final float RENDER_SCALE = 1.5F;
    public static final float WORLD_SCALE = 9.473684F;
    private static final int[][] TETHER_OFFSETS = new int[][]{{-5, -5}, {5, -5}, {-5, 5}, {5, 5}};
    public boolean shielded;
@@ -13,21 +15,26 @@ public final class BrambleSentinel extends BoxmodelMob {
 
    public BrambleSentinel(double var1, double var3, double var5, Rng var7) {
       super(Kind.BRAMBLE_SENTINEL, var1, var3, var5, var7);
+      // STRATA 1.0 PHASE 6: 5 vine plates + the lamp-eye weakpoint
+      BossSubPart.attach(this, "bramble_sentinel");
    }
 
    @Override
    public String modelKey() {
-      return "moss_stalker";
+      // v5.7: dedicated 18-bone bramble rig (was: moss_stalker stand-in)
+      return "bramble_sentinel";
    }
 
    @Override
    public float renderScale() {
-      return 1.0F;
+      return 1.5F;
    }
 
    @Override
    public float worldScale() {
-      return 9.473684F;
+      // v5.8: was 9.473684 (10.4x9.0 collision box - fatter than the visible
+      // body and the substation room it lives in). 7.0 -> 7.7x6.65 box.
+      return 7.0F;
    }
 
    @Override
@@ -60,11 +67,13 @@ public final class BrambleSentinel extends BoxmodelMob {
    protected String primaryClip() {
       boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.05;
       if (this.dead) {
-         return "death";
+         return "vine_break";
       } else if (this.hurtFlash > 0) {
-         return "hit";
+         return "vine_break";
+      } else if (this.shielded) {
+         return "sluice_slam";
       } else {
-         return var1 ? "run" : "idle";
+         return var1 ? "walk" : "idle";
       }
    }
 

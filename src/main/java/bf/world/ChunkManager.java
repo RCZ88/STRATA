@@ -324,6 +324,7 @@ public final class ChunkManager {
       for (Long var7 : var2) {
          Chunk var5 = this.world.map.remove(var7);
          if (var5 != null) {
+            var5.unloaded = true; // v5.7 P0.5: invalidate chunk-memo entries
             if (this.save != null) {
                this.save.saveIfModified(var5);
             }
@@ -369,6 +370,15 @@ public final class ChunkManager {
       }
 
       this.world.map.put(Chunk.key(var1, var2), var3);
+      // v5.9.1 PHASE 1: legacy machines auto-upgrade to their canon IDs at Mk I
+      // on chunk load (after the saved image applies, so old saves migrate too).
+      if (this.world.electrical != null) {
+         int var6 = LegacyMachineUpgrader.upgradeChunk(var3, this.world.electrical);
+         if (var6 > 0) {
+            System.out.println("[grid] legacy machines upgraded to canon ids in chunk " + var1 + "," + var2 + " (" + var6 + ")");
+         }
+      }
+
       return var3;
    }
 
@@ -454,6 +464,7 @@ public final class ChunkManager {
          for (int var19 = 0; var19 < Math.min(8, var7.size()); var19++) {
             Chunk var24 = (Chunk)var7.get(var19);
             this.world.map.remove(Chunk.key(var24.cx, var24.cz));
+            var24.unloaded = true; // v5.7 P0.5: invalidate chunk-memo entries
             if (this.save != null) {
                this.save.saveIfModified(var24);
             }

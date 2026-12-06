@@ -26,7 +26,7 @@ public final class LightLaw {
          return false;
       } else {
          for (int[] var8 : var0.electrical.knownCells.values()) {
-            if (var0.getBlock(var8[0], var8[1], var8[2]) == 164 && var0.electrical.isCellEnergized(var8[0], var8[1], var8[2])) {
+            if (var0.getBlock(var8[0], var8[1], var8[2]) == 224 && var0.electrical.isCellEnergized(var8[0], var8[1], var8[2])) {
                double var9 = (double)var8[0] + 0.5 - var1;
                double var11 = (double)var8[1] + 1.5 - var3;
                double var13 = (double)var8[2] + 0.5 - var5;

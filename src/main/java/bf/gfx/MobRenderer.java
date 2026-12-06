@@ -53,9 +53,17 @@ public final class MobRenderer {
 
       for (Mob var6 : var1) {
          if (var6 instanceof BoxmodelMob) {
-            BoxmodelMob.ensureBound(var3.designBridge, ((BoxmodelMob)var6).modelKey());
+            // STRATA 1.0 PHASE 4: bind the RESOLVED rig (own key if shipped,
+            // canon fallback otherwise) so fallback mobs animate too.
+            BoxmodelMob.ensureBound(var3.designBridge, var3.designBridge.mobModelKey(((BoxmodelMob)var6).modelKey()));
          }
       }
+
+      // v5.8 FLAT MOB COLORS: mobs/bosses render as pure COLOR (their boxmodel
+      // hex palette), never tiled block textures. Machines/props are built on
+      // a different path and keep their textures.
+      boolean var21flat = var3.designBridge.flatColors;
+      var3.designBridge.flatColors = true;
 
       for (Mob var19 : var1) {
          if (!var19.dead) {
@@ -100,8 +108,14 @@ public final class MobRenderer {
                   var2, "kiln_warden", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var27.pose(0.016666668F), var27.emisMult(), 0.9F
                );
             } else if (var19 instanceof BoxmodelMob var28) {
-               String var15 = var28.modelKey();
-               float var16 = var28.renderScale() * var28.worldScale();
+               String var15 = var3.designBridge.mobModelKey(var28.modelKey());
+               // v5.8 SIZE FIX: the render scale used to be renderScale() *
+               // worldScale(), but worldScale ALREADY inflates the collision
+               // AABB to spec size - applying it again at render time made
+               // Bramble 57 m tall, Ophir 68 m long. Visuals now use
+               // renderScale() only (per-boss tuned so native model x scale
+               // = the authored spec size).
+               float var16 = var28.renderScale();
                float var17 = var19.hurtFlash > 0 ? Math.min(1.0F, (float)var19.hurtFlash / 8.0F) : 0.0F;
                var3.renderBoxmodelEntity(
                   var2,
@@ -119,6 +133,7 @@ public final class MobRenderer {
       }
 
       var3.endEntityMesh();
+      var3.designBridge.flatColors = var21flat;
    }
 
    public void renderShadow(List<Mob> var1, Matrix4f var2, Shader var3, float var4) {

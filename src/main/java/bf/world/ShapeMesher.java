@@ -295,13 +295,35 @@ public final class ShapeMesher {
       float var17 = Math.max((float)var15 / 15.0F, (float)var0.getSky(var2, var3, var4) / 15.0F * 0.8F);
       float var18 = Math.max((float)var16 / 15.0F, (float)var0.getBlk(var2, var3, var4) / 15.0F * 0.8F);
 
+      // v5.8 FUSION FIX: a shape block resting on a PARTIAL natural surface
+      // (1/8..7/8 high) used to emit its box at its own grid Y, leaving a
+      // visible 1-frac/8 gap under every slab/plate ("blocks are floating,
+      // handle the fraction properly"). Boxes that sit on the cell floor now
+      // stretch their bottoms down to the supporting surface - the same rule
+      // Mesher.cube applies to terrain-vs-terrain.
+      double var23f = 0.0;
+      if (var3 > 0) {
+         int var25f = var0.getBlock(var2, var3 - 1, var4);
+         if (var25f > 0 && Blocks.solid(var25f) && !Blocks.liquid(var25f) && var0.shapeAt(var2, var3 - 1, var4) == 0) {
+            int var27f = var0.fracStepsAt(var2, var3 - 1, var4);
+            if (var27f > 0 && var27f < 8) {
+               var23f = 1.0 - (double)var27f / 8.0;
+            }
+         }
+      }
+
       for (int var19 = 0; var19 < var9.size(); var19++) {
          Box var20 = (Box)var9.get(var19);
 
          for (int var21 = 0; var21 < 6; var21++) {
             if (faceVisible(var0, var2, var3, var4, var20, var21, var9, var19, var10)) {
                int var22 = var21 == 2 ? var12 : (var21 == 3 ? var13 : var11);
-               emitBoxFace(var1, var2, var3, var4, var20, var21, var22, var17, var18, var14);
+               Box var26f = var20;
+               if (var23f > 0.0 && var20.y0 <= 1.0E-4) {
+                  var26f = new Box(var20.x0, var20.y0 - var23f, var20.z0, var20.x1, var20.y1, var20.z1);
+               }
+
+               emitBoxFace(var1, var2, var3, var4, var26f, var21, var22, var17, var18, var14);
             }
          }
       }

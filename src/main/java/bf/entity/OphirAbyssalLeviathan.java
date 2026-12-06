@@ -5,13 +5,17 @@ import bf.util.Rng;
 import bf.world.World;
 
 public final class OphirAbyssalLeviathan extends BoxmodelMob {
-   public static final float RENDER_SCALE = 0.62F;
+   /** v5.8 SIZE FIX: model is authored at its intended 24 m length - render at
+   * native scale (was 0.62 on top of a double-scale bug -> 67.8 m serpent). */
+   public static final float RENDER_SCALE = 1.0F;
    public int attackState;
    private int attackT;
    public boolean attackLanded;
 
    public OphirAbyssalLeviathan(double var1, double var3, double var5, Rng var7) {
       super(Kind.OPHIR_LEVIATHAN, var1, var3, var5, var7);
+      // STRATA 1.0 PHASE 6: 6 dorsal capacitors, each live one halves Arc
+      BossSubPart.attach(this, "ophir");
    }
 
    @Override
@@ -21,12 +25,15 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
 
    @Override
    public float renderScale() {
-      return 0.62F;
+      return 1.0F;
    }
 
    @Override
    public float worldScale() {
-      return 4.5541F;
+      // v5.8: was 4.5541 (23.7x24 collision box - taller than its own vault,
+      // which is exactly why it wedged stuck). 1.6 gives an 8.3x8.4 box that
+      // matches the visible serpent body.
+      return 1.6F;
    }
 
    @Override
@@ -86,10 +93,11 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
          this.vy = Math.max(this.vy - 0.08, -3.6);
       }
 
-      Physics.MoveResult var18 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      Physics.MoveResult var18 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, true, true);
       this.x = var18.x;
       this.y = var18.y;
       this.z = var18.z;
+      this.unstickTick(var1);
       if (var18.hitX) {
          this.vx = 0.0;
       }

@@ -30,12 +30,24 @@ public final class HandRenderer {
    private double fx;
    private double fy;
    private double fz;
+   private double dbgFx = 0.0;
+   private double dbgFy = 0.0;
+   private double dbgFz = -1.0;
+   /** v5.9.1: min forward distance (m, along the true look vector) of any vertex emitted by the last renderHand call. */
+   public double debugMinFwd = Double.MAX_VALUE;
+   public boolean debugEmitted;
    private float skyL = 1.0F;
    private float blkL = 0.0F;
    private DesignBridge.Model bladeModel;
    private DesignBridge.Model guardModel;
    private DesignBridge.Model gripModel;
    private DesignBridge.Model lanternModel;
+   /** v5.9.1 PHASE 2: per-weapon head rigs (WeaponLoadout family + mk). */
+   private DesignBridge.Model headModel;
+   private int headModelFor = -1;
+   private int headModelMk = -1;
+   /** Set by Main each frame: the mk level of the held weapon stack. */
+   public int heldMk = 1;
    private double tA;
    private double tB;
    private double tC;
@@ -43,6 +55,8 @@ public final class HandRenderer {
    private double nB;
    private double nC;
    public int heldShape;
+   /** v5.9.1: frame-interpolated bob phase (set by Renderer each frame; 0 in headless tests). */
+   public float bobPhase;
 
    public HandRenderer(Renderer var1) {
       this.renderer = var1;
@@ -73,9 +87,17 @@ public final class HandRenderer {
       this.ux = var13;
       this.uy = var15;
       this.uz = var17;
-      this.fx = var19;
-      this.fy = var21;
-      this.fz = var23;
+      // v5.9.1 HAND FIX: the hand rigs are authored in the OpenGL camera convention
+      // (-Z = into the screen). The basis handed in here is +forward, so the stored
+      // forward basis is NEGATED to map the authored -Z offsets into true world
+      // space in front of the eye. Before this fix every held item / arm was emitted
+      // 0.4-0.8 m BEHIND the camera and clipped away every frame.
+      this.fx = -var19;
+      this.fy = -var21;
+      this.fz = -var23;
+      this.dbgFx = var19;
+      this.dbgFy = var21;
+      this.dbgFz = var23;
       this.skyL = Math.min(1.0F, (float)var25 / 15.0F + 0.08F);
       this.blkL = Math.min(1.0F, (float)var26 / 15.0F);
    }
@@ -93,7 +115,17 @@ public final class HandRenderer {
    }
 
    private void vertB(double var1, double var3, double var5, float var7, float var8, float var9, double var10, double var12, double var14, float var16) {
-      this.fb.put((float)this.bx(var1, var3, var5)).put((float)this.by(var1, var3, var5)).put((float)this.bz(var1, var3, var5));
+      double var17 = this.bx(var1, var3, var5);
+      double var18 = this.by(var1, var3, var5);
+      double var20 = this.bz(var1, var3, var5);
+      if (this.debugEmitted) {
+         double var22 = (var17 - this.camX) * this.dbgFx + (var18 - this.camY) * this.dbgFy + (var20 - this.camZ) * this.dbgFz;
+         if (var22 < this.debugMinFwd) {
+            this.debugMinFwd = var22;
+         }
+      }
+
+      this.fb.put((float)var17).put((float)var18).put((float)var20);
       this.fb.put(var7).put(var8).put(var9);
       this.fb.put((float)(this.rx * var10 + this.ux * var12 + this.fx * var14));
       this.fb.put((float)(this.ry * var10 + this.uy * var12 + this.fy * var14));
@@ -163,7 +195,7 @@ public final class HandRenderer {
          var6,
          0.0,
          0.0,
-         -1.0,
+         1.0,
          0.0F
       );
    }
@@ -382,6 +414,34 @@ public final class HandRenderer {
       );
    }
 
+   /** v5.9.1 PHASE 2: the held weapon's OWN head rig - the canon 1.0 heads
+    * (Cutter/Pike/Maul) load their family's mk1-mk3 boxmodels from disk; any
+    * other weapon keeps the modular cleaver fallback. */
+   private DesignBridge.Model headRigFor(int var1) {
+      if (var1 == this.headModelFor && this.heldMk == this.headModelMk) {
+         return this.headModel;
+      } else {
+         this.headModelFor = var1;
+         this.headModelMk = this.heldMk;
+         this.headModel = null;
+         if (var1 > 0) {
+            String var2 = bf.item.WeaponLoadout.headModelFor(var1, this.heldMk);
+            if (var2 != null) {
+               DesignBridge var3 = this.renderer != null ? this.renderer.designBridge : this.testBridge;
+               if (var3 != null) {
+                  DesignBridge.Model var4 = var3.modelAny(var2);
+                  if (var4 != null && !var4.cuboids.isEmpty()) {
+                     this.headModel = var4;
+                     System.out.println("[hand] head rig " + var2 + " (" + var4.cuboids.size() + " cuboids)");
+                  }
+               }
+            }
+         }
+
+         return this.headModel;
+      }
+   }
+
    private void ensureProps() {
       if (this.bladeModel == null) {
          DesignBridge var1 = this.renderer != null ? this.renderer.designBridge : this.testBridge;
@@ -537,18 +597,43 @@ public final class HandRenderer {
       return var19;
    }
 
-   private int renderWeaponRig(Player var1) {
+   private int renderWeaponRig(Player var1, int var0itemId) {
+      // v5.9.1 PHASE 2: canon heads render their own rig; everything else
+      // falls through to the modular cleaver (or the procedural fallback).
+      DesignBridge.Model varHead = this.headRigFor(var0itemId);
+      if (varHead != null) {
+         double varHb = Math.sin((double)this.bobPhase * 1.35) * 0.022;
+         float varHs = (float)var1.swing;
+         double varH7 = varHs > 0.0F ? Math.sin((1.0 - (double)varHs) * Math.PI) : 0.0;
+         double varH9 = 0.4;
+         double varH11 = -0.34 + varHb;
+         double varH13 = -0.42;
+         double varH15 = 18.0 - varH7 * 52.0;
+         double varH17 = -10.0 - varH7 * 30.0;
+         int varH19 = 0;
+
+         for (DesignBridge.Cuboid varH21 : varHead.cuboids) {
+            varH19 += this.emitCuboidForward(varH21, varH9, varH11, varH13, 0.028, varH15, varH17, 0.55F + (float)varH7 * 3.2F);
+         }
+
+         return varH19;
+      } else {
+         return this.renderWeaponRigLegacy(var1);
+      }
+   }
+
+   private int renderWeaponRigLegacy(Player var1) {
       this.ensureProps();
       if (this.bladeModel != null && this.guardModel != null && this.gripModel != null) {
-         double var2 = Math.sin((double)var1.bob * 1.35) * 0.022;
-         double var4 = Math.cos((double)var1.bob * 0.675) * 0.014;
+         double var2 = Math.sin((double)this.bobPhase * 1.35) * 0.022;
+         double var4 = Math.cos((double)this.bobPhase * 0.675) * 0.014;
          float var6 = (float)var1.swing;
          double var7 = var6 > 0.0F ? Math.sin((1.0 - (double)var6) * Math.PI) : 0.0;
          double var9 = 0.4 + var4;
          double var11 = -0.36 + var2 - var7 * 0.06;
          double var13 = -0.46;
-         double var15 = 16.0 - var7 * 52.0 + Math.sin((double)var1.bob * 0.675) * 1.5;
-         double var17 = -8.0 - var7 * 34.0 + Math.cos((double)var1.bob * 1.35) * 1.2;
+         double var15 = 16.0 - var7 * 52.0 + Math.sin((double)this.bobPhase * 0.675) * 1.5;
+         double var17 = -8.0 - var7 * 34.0 + Math.cos((double)this.bobPhase * 1.35) * 1.2;
          double var19 = 0.028;
          float var21 = 0.55F + (float)var7 * 3.2F;
          int var22 = 0;
@@ -567,7 +652,19 @@ public final class HandRenderer {
 
          return var22;
       } else {
-         return 0;
+         // v5.9.1: never render nothing for a weapon - procedural cleaver fallback
+         // so the hand is always visible even if the rig JSONs are missing on disk.
+         double var29 = Math.sin((double)this.bobPhase * 1.35) * 0.022;
+         float var30 = (float)var1.swing;
+         double var31 = var30 > 0.0F ? Math.sin((1.0 - (double)var30) * Math.PI) : 0.0;
+         double var33 = 0.4;
+         double var35 = -0.34 + var29;
+         double var37 = -0.30;
+         int[] var39 = Blocks.tiles(45);
+         this.cubeB(var33, var35, var37 - 0.40, 0.028, 0.34, 0.022, var39[0], var39[2], var39[1], 0.2F);
+         this.cubeB(var33, var35, var37, 0.035, 0.05, 0.035, var39[2], var39[2], var39[1], 0.0F);
+         this.cubeB(var33, var35 - 0.16, var37 + 0.05, 0.03, 0.14, 0.03, var39[1], var39[1], var39[0], 0.0F);
+         return 108;
       }
    }
 
@@ -576,11 +673,11 @@ public final class HandRenderer {
       if (this.lanternModel == null) {
          return 0;
       } else {
-         double var4 = Math.sin((double)var1.bob * 1.35) * 0.018;
+         double var4 = Math.sin((double)this.bobPhase * 1.35) * 0.018;
          double var6 = -0.44;
          double var8 = -0.36 + var4;
          double var10 = -0.52;
-         double var12 = Math.sin((double)var1.bob * 0.675) * 4.0;
+         double var12 = Math.sin((double)this.bobPhase * 0.675) * 4.0;
          double var14 = 0.052;
          float var16 = 1.15F + 0.35F * (float)Math.sin(var2 * 2.1);
          int var17 = 0;
@@ -598,8 +695,12 @@ public final class HandRenderer {
    }
 
    public void renderHand(World var1, Player var2, int var3, int var4) {
-      double var5 = Math.sin((double)var2.bob * 1.35) * 0.022;
-      double var7 = Math.cos((double)var2.bob * 0.675) * 0.014;
+      // v5.9.1: per-call debug envelope for HeadlessTest - min forward distance
+      // of any emitted vertex, so "hand invisible / behind camera" can never regress.
+      this.debugMinFwd = Double.MAX_VALUE;
+      this.debugEmitted = true;
+      double var5 = Math.sin((double)this.bobPhase * 1.35) * 0.022;
+      double var7 = Math.cos((double)this.bobPhase * 0.675) * 0.014;
       float var9 = (float)var2.swing;
       double var10 = var9 > 0.0F ? Math.sin((1.0 - (double)var9) * Math.PI) : 0.0;
       double var12 = 0.36 + var7;
@@ -611,7 +712,7 @@ public final class HandRenderer {
       }
 
       if (var18) {
-         int var19 = this.renderWeaponRig(var2);
+         int var19 = this.renderWeaponRig(var2, var3);
          if (var19 > 0) {
             this.flush(var19);
          }
@@ -625,17 +726,24 @@ public final class HandRenderer {
          this.cubeB(var12, var14, var16, 0.14, 0.14, 0.14, var24[0], var24[2], var24[1], Blocks.emissive(var3) ? 0.85F : 0.0F);
          this.flush(36);
       } else if (var3 >= 1000) {
+         // v5.9.1: tools first, then any other registered item (potions, capacitors,
+         // materials...) - the old `var3 > 0` tail branch was dead code because every
+         // id > 0 was already claimed by the block/tool branches above.
          Tools.Def var22 = Tools.def(var3);
-         if (var22 != null && var22.layer >= 0) {
-            double var20 = var14 + 0.06 - var10 * 0.1;
-            this.spriteB(var22.layer, var12, var20, var16 + 0.08 - var10 * 0.12, 0.23);
-            this.flush(6);
+         int var27 = var22 != null ? var22.layer : -1;
+         if (var27 < 0) {
+            ItemRegistry.ItemDef var23 = ItemRegistry.get().def(var3);
+            var27 = var23 != null ? var23.layer : -1;
          }
-      } else if (var3 > 0) {
-         ItemRegistry.ItemDef var23 = ItemRegistry.get().def(var3);
-         int var27 = var23 != null ? var23.layer : -1;
+
          if (var27 >= 0) {
-            this.spriteB(var27, var12 + 0.02, var14 + 0.02 - var10 * 0.06, var16, 0.21);
+            if (var22 != null) {
+               double var20 = var14 + 0.06 - var10 * 0.1;
+               this.spriteB(var27, var12, var20, var16 + 0.08 - var10 * 0.12, 0.23);
+            } else {
+               this.spriteB(var27, var12 + 0.02, var14 + 0.02 - var10 * 0.06, var16, 0.21);
+            }
+
             this.flush(6);
          }
       } else {
@@ -648,12 +756,14 @@ public final class HandRenderer {
             this.flush(var26);
          }
       }
+
+      this.debugEmitted = false;
    }
 
    private void renderEmptyHand(Player var1, double var2, double var4, double var6, double var8) {
       int var10 = this.renderer != null ? this.renderer.atlas.handLayer() : 0;
       int var11 = var10 >= 0 ? var10 : 0;
-      double var12 = Math.sin((double)var1.bob * 0.675) * 0.008;
+      double var12 = Math.sin((double)this.bobPhase * 0.675) * 0.008;
       double var14 = var2 + 0.02 + var12;
       double var16 = var4 - 0.02 - var8 * 0.08;
       this.cubeBAt(var14 + 0.1, var16 - 0.05, var6 + 0.18, 0.075, 0.075, 0.28, var11, var11, var11, 0.0F);

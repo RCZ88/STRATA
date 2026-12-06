@@ -175,7 +175,7 @@ public class Mob extends Entity {
             this.maxPoise = 6.0F;
             break;
          case MOSS_STALKER:
-            this.maxHealth = 26.0F;
+            this.maxHealth = 60.0F;
             this.moveSpeed = 0.2F;
             this.damage = 4;
             this.xpReward = 30;
@@ -183,10 +183,10 @@ public class Mob extends Entity {
             this.burnsInDay = false;
             this.knockbackResist = 0.1F;
             this.boss = false;
-            this.maxPoise = 20.0F;
+            this.maxPoise = 30.0F;
             break;
          case GLOOM_LURKER:
-            this.maxHealth = 30.0F;
+            this.maxHealth = 45.0F;
             this.moveSpeed = 0.17F;
             this.damage = 5;
             this.xpReward = 45;
@@ -194,10 +194,10 @@ public class Mob extends Entity {
             this.burnsInDay = false;
             this.knockbackResist = 0.05F;
             this.boss = false;
-            this.maxPoise = 24.0F;
+            this.maxPoise = 20.0F;
             break;
          case SLAG_HOUND:
-            this.maxHealth = 18.0F;
+            this.maxHealth = 70.0F;
             this.moveSpeed = 0.24F;
             this.damage = 3;
             this.xpReward = 22;
@@ -205,10 +205,10 @@ public class Mob extends Entity {
             this.burnsInDay = false;
             this.knockbackResist = 0.05F;
             this.boss = false;
-            this.maxPoise = 14.0F;
+            this.maxPoise = 35.0F;
             break;
          case KILN_WARDEN:
-            this.maxHealth = 160.0F;
+            this.maxHealth = 260.0F;
             this.moveSpeed = 0.085F;
             this.damage = 8;
             this.xpReward = 280;
@@ -216,7 +216,7 @@ public class Mob extends Entity {
             this.burnsInDay = false;
             this.knockbackResist = 0.85F;
             this.boss = true;
-            this.maxPoise = 90.0F;
+            this.maxPoise = 120.0F;
             break;
          case VALKOR_IRON_COLOSSUS:
             this.maxHealth = 320.0F;
@@ -252,7 +252,7 @@ public class Mob extends Entity {
             this.maxPoise = 170.0F;
             break;
          case BRAMBLE_SENTINEL:
-            this.maxHealth = 200.0F;
+            this.maxHealth = 1400.0F;
             this.moveSpeed = 0.13F;
             this.damage = 6;
             this.xpReward = 350;
@@ -260,7 +260,150 @@ public class Mob extends Entity {
             this.burnsInDay = false;
             this.knockbackResist = 0.8F;
             this.boss = true;
+            this.maxPoise = 300.0F;
+            break;
+         case WELD_HOUND:
+            this.maxHealth = 55.0F;
+            this.moveSpeed = 0.22F;
+            this.damage = 4;
+            this.xpReward = 24;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.1F;
+            this.boss = false;
+            this.maxPoise = 28.0F;
+            break;
+         case RUSTED_SCUTTLER:
+            this.maxHealth = 25.0F;
+            this.moveSpeed = 0.24F;
+            this.damage = 3;
+            this.xpReward = 16;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 5.0F;
+            break;
+         case CONDUIT_EEL:
+            this.maxHealth = 90.0F;
+            this.moveSpeed = 0.2F;
+            this.damage = 5;
+            this.xpReward = 60;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.15F;
+            this.boss = false;
+            this.maxPoise = 40.0F;
+            break;
+         case PRESSURE_CRAB:
+            this.maxHealth = 180.0F;
+            this.moveSpeed = 0.14F;
+            this.damage = 6;
+            this.xpReward = 90;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.6F;
+            this.boss = false;
+            this.maxPoise = 90.0F;
+            break;
+         case PRISM_WRAITH:
+            this.maxHealth = 70.0F;
+            this.moveSpeed = 0.19F;
+            this.damage = 5;
+            this.xpReward = 55;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.05F;
+            this.boss = false;
+            this.maxPoise = 20.0F;
+            break;
+         case LOOM_KNIGHT:
+            this.maxHealth = 320.0F;
+            this.moveSpeed = 0.13F;
+            this.damage = 7;
+            this.xpReward = 180;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.55F;
+            this.boss = false;
+            this.maxPoise = 140.0F;
+            break;
+         case MOSS_STAG:
+            this.maxHealth = 40.0F;
+            this.moveSpeed = 0.26F;
+            this.damage = 0;
+            this.xpReward = 18;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 12.0F;
+            break;
+         case LANTERN_RAY:
+            this.maxHealth = 35.0F;
+            this.moveSpeed = 0.16F;
+            this.damage = 0;
+            this.xpReward = 20;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 10.0F;
+            break;
+         case CLOUD_GLIDER:
+            this.maxHealth = 30.0F;
+            this.moveSpeed = 0.3F;
+            this.damage = 0;
+            this.xpReward = 22;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.0F;
+            this.boss = false;
+            this.maxPoise = 8.0F;
+            break;
+         case NPC:
+            this.maxHealth = 40.0F;
+            this.moveSpeed = 0.03F;
+            this.damage = 0;
+            this.xpReward = 0;
+            this.hostile = false;
+            this.burnsInDay = false;
+            this.knockbackResist = 1.0F;
+            this.boss = false;
             this.maxPoise = 100.0F;
+            break;
+         case FURNACE_FOREMAN_K9:
+            this.maxHealth = 600.0F;
+            this.moveSpeed = 0.1F;
+            this.damage = 8;
+            this.xpReward = 300;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.6F;
+            this.boss = true;
+            this.maxPoise = 90.0F;
+            break;
+         case BATHYSPHERE_WARDEN:
+            this.maxHealth = 450.0F;
+            this.moveSpeed = 0.12F;
+            this.damage = 9;
+            this.xpReward = 260;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.7F;
+            this.boss = true;
+            this.maxPoise = 80.0F;
+            break;
+         case TWIN_RELAY_WARDEN:
+            this.maxHealth = 380.0F;
+            this.moveSpeed = 0.17F;
+            this.damage = 6;
+            this.xpReward = 220;
+            this.hostile = true;
+            this.burnsInDay = false;
+            this.knockbackResist = 0.5F;
+            this.boss = true;
+            this.maxPoise = 70.0F;
             break;
          default:
             this.maxHealth = 20.0F;
@@ -365,6 +508,20 @@ public class Mob extends Entity {
             yield new Aabb(this.x - var1, this.y, this.z - var1, this.x + var1, this.y + var3, this.z + var1);
          }
          case BRAMBLE_SENTINEL -> new Aabb(this.x - 0.55, this.y, this.z - 0.55, this.x + 0.55, this.y + 0.95, this.z + 0.55);
+         case WILDLIFE_CINDER_BEETLE -> new Aabb(this.x - 0.35, this.y, this.z - 0.35, this.x + 0.35, this.y + 0.45, this.z + 0.35);
+         case WELD_HOUND -> new Aabb(this.x - 0.45, this.y, this.z - 0.55, this.x + 0.45, this.y + 1.0, this.z + 0.55);
+         case RUSTED_SCUTTLER -> new Aabb(this.x - 0.4, this.y, this.z - 0.5, this.x + 0.4, this.y + 0.7, this.z + 0.5);
+         case CONDUIT_EEL -> new Aabb(this.x - 0.5, this.y, this.z - 0.5, this.x + 0.5, this.y + 0.8, this.z + 0.5);
+         case PRESSURE_CRAB -> new Aabb(this.x - 0.85, this.y, this.z - 0.75, this.x + 0.85, this.y + 1.1, this.z + 0.75);
+         case PRISM_WRAITH -> new Aabb(this.x - 0.45, this.y, this.z - 0.45, this.x + 0.45, this.y + 1.9, this.z + 0.45);
+         case LOOM_KNIGHT -> new Aabb(this.x - 0.6, this.y, this.z - 0.55, this.x + 0.6, this.y + 2.4, this.z + 0.55);
+         case MOSS_STAG -> new Aabb(this.x - 0.6, this.y, this.z - 0.6, this.x + 0.6, this.y + 1.5, this.z + 0.6);
+         case LANTERN_RAY -> new Aabb(this.x - 0.6, this.y, this.z - 0.6, this.x + 0.6, this.y + 0.5, this.z + 0.6);
+         case CLOUD_GLIDER -> new Aabb(this.x - 0.7, this.y, this.z - 0.7, this.x + 0.7, this.y + 0.6, this.z + 0.7);
+         case NPC -> new Aabb(this.x - 0.35, this.y, this.z - 0.35, this.x + 0.35, this.y + 1.8, this.z + 0.35);
+         case FURNACE_FOREMAN_K9 -> new Aabb(this.x - 1.1, this.y, this.z - 1.1, this.x + 1.1, this.y + 3.4, this.z + 1.1);
+         case BATHYSPHERE_WARDEN -> new Aabb(this.x - 1.0, this.y, this.z - 1.0, this.x + 1.0, this.y + 1.6, this.z + 1.0);
+         case TWIN_RELAY_WARDEN -> new Aabb(this.x - 0.55, this.y, this.z - 0.55, this.x + 0.55, this.y + 2.2, this.z + 0.55);
       };
    }
 
@@ -397,6 +554,36 @@ public class Mob extends Entity {
       this.lookY = var3;
       this.lookZ = var5;
       this.playerSeen = true;
+   }
+
+   /** v5.8 UNSTICK: the campaign bosses spawn at arena CENTERS, which sit on
+    * solid set-piece geometry (kiln foundry hearth column, habitat core pillar,
+    * hydro-substation cage, vault roof beams). Physics.move refines to ~zero
+    * when the AABB already overlaps solids, so an embedded boss NEVER moves
+    * again - "it doesn't even move, it's stuck". This self-heals: every 8
+    * ticks, if the (inset) body box truly intersects solids, lift straight up
+    * to the first free slot. */
+   protected void unstickTick(World var1) {
+      if ((this.age & 7) != 0) {
+         return;
+      }
+
+      Aabb var2 = this.aabb();
+      if (var2.x2 - var2.x1 < 0.12 || var2.y2 - var2.y1 < 0.12) {
+         return;
+      }
+
+      Aabb var3 = new Aabb(var2.x1 + 0.05, var2.y1 + 0.06, var2.z1 + 0.05, var2.x2 - 0.05, var2.y2 - 0.05, var2.z2 - 0.05);
+      int[] var4 = new int[1];
+      if (Physics.collides(var1, var3, false, var4)) {
+         for (int var5 = 1; var5 <= 8; var5++) {
+            if (!Physics.collides(var1, var3.offset(0.0, (double)var5, 0.0), false, var4)) {
+               this.y += (double)var5;
+               this.vy = 0.0;
+               return;
+            }
+         }
+      }
    }
 
    public boolean hostile() {
@@ -634,6 +821,20 @@ public class Mob extends Entity {
       VALKOR_IRON_COLOSSUS,
       OPHIR_LEVIATHAN,
       SOLIS_ZERO,
-      BRAMBLE_SENTINEL;
+      BRAMBLE_SENTINEL,
+      WILDLIFE_CINDER_BEETLE,
+      WELD_HOUND,
+      RUSTED_SCUTTLER,
+      CONDUIT_EEL,
+      PRESSURE_CRAB,
+      PRISM_WRAITH,
+      LOOM_KNIGHT,
+      MOSS_STAG,
+      LANTERN_RAY,
+      CLOUD_GLIDER,
+      NPC,
+      FURNACE_FOREMAN_K9,
+      BATHYSPHERE_WARDEN,
+      TWIN_RELAY_WARDEN;
    }
 }

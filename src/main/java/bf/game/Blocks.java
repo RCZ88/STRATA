@@ -1,7 +1,7 @@
 package bf.game;
 
 public final class Blocks {
-   public static final int COUNT = 225;
+   public static final int COUNT = 242;
    public static final int AIR = 0;
    public static final int GRASS = 1;
    public static final int DIRT = 2;
@@ -166,66 +166,84 @@ public final class Blocks {
    public static final int HAZARD_GUIDE_TRIM = 161;
    public static final int INDUSTRIAL_FLOOR_GRATE = 162;
    public static final int BARRED_VENT_SCREEN = 163;
-   public static final int FIELD_TETHER_STAKE = 164;
-   public static final int CATENARY_POWER_PYLON = 165;
-   public static final int OSCILLOSCOPE_FIELD_CONSOLE = 166;
-   public static final int CAMP_SENTRY_TURRET = 167;
-   public static final int CAMP_TRANSFORMER_BOX = 168;
-   public static final int ORBITAL_LOOT_POD = 169;
-   public static final int MOSSED_CONCRETE = 170;
-   public static final int TILTED_SLAB_CONCRETE = 171;
-   public static final int SHELF_LOAM = 172;
-   public static final int RIVER_COBBLE = 173;
-   public static final int BUTTRESS_CEDAR_LOG = 174;
-   public static final int ASH_SOIL = 175;
-   public static final int SLAG_CRUST = 176;
-   public static final int HEX_BENCH_BASALT = 177;
-   public static final int TRENCH_SILT = 178;
-   public static final int VENT_BASALT = 179;
-   public static final int CEDAR_CANOPY_PLATE = 180;
-   public static final int BRAMBLE_VINE = 181;
-   public static final int SLUICE_GATE_STEEL = 182;
-   public static final int FROZEN_TITANIUM = 183;
-   public static final int COOLED_INGOT = 184;
-   public static final int COOLANT_PIPE = 185;
-   public static final int CINDER_GLASS = 186;
-   public static final int RIVETED_HULL_PLATE = 187;
-   public static final int ABYSSAL_KELP = 188;
-   public static final int SPIRE_CERAMIC_TILE = 189;
-   public static final int MIRROR_PANEL = 190;
-   public static final int BRASS_GIMBAL_BLOCK = 191;
-   public static final int CLOUD_MOSS = 192;
-   public static final int MAG_RAIL_PLATE = 193;
-   public static final int BURIED_CONDUIT = 194;
-   public static final int GRID_LAMP = 195;
-   public static final int GRID_LAMP_OFF = 196;
-   public static final int CHARTER_LAMP = 197;
-   public static final int CAST_CONCRETE_BRUT = 198;
-   public static final int MIRROR_PANEL_UPRIGHT = 199;
-   public static final int MOSS_CONCRETE_DECK = 201;
-   public static final int AQUEDUCT_VINE_CURTAIN = 202;
-   public static final int BRACKET_SHELF_FUNGUS = 203;
-   public static final int QUARRY_BASALT_BENCH = 204;
-   public static final int SOOT_STEEL_PLATE = 205;
-   public static final int BRUSHED_BRASS_CASING = 206;
-   public static final int PRESSURIZED_COOLANT_PIPE = 207;
-   public static final int VITRIFIED_SLAG_BLOCK = 208;
+   public static final int MOSSED_CONCRETE = 164;
+   public static final int TILTED_SLAB_CONCRETE = 165;
+   public static final int SHELF_LOAM = 166;
+   public static final int RIVER_COBBLE = 167;
+   public static final int BUTTRESS_CEDAR_LOG = 168;
+   public static final int CEDAR_CANOPY_PLATE = 169;
+   public static final int BRAMBLE_VINE = 170;
+   public static final int SLUICE_GATE_STEEL = 171;
+   public static final int ASH_SOIL = 172;
+   public static final int SLAG_CRUST = 173;
+   public static final int HEX_BENCH_BASALT = 174;
+   public static final int FROZEN_TITANIUM = 175;
+   public static final int COOLED_INGOT = 176;
+   public static final int COOLANT_PIPE = 177;
+   public static final int CINDER_GLASS = 178;
+   public static final int TRENCH_SILT = 179;
+   public static final int RIVETED_HULL_PLATE = 180;
+   public static final int PRESSURE_HULL_BULKHEAD = 181;
+   public static final int ABYSSAL_KELP = 182;
+   public static final int VENT_BASALT = 183;
+   public static final int VOIDSTEEL_NODULE_ORE = 184;
+   public static final int MIRROR_PANEL = 185;
+   public static final int SPIRE_CERAMIC_TILE = 186;
+   public static final int CLOUD_MOSS = 187;
+   public static final int MAG_RAIL_PLATE = 188;
+   public static final int BURIED_CONDUIT = 189;
+   public static final int GRID_LAMP = 190;
+   public static final int GRID_LAMP_OFF = 191;
+   public static final int CHARTER_LAMP = 192;
+   public static final int MACH_ROTARY_DRILL = 193;
+   public static final int MACH_FLUID_PUMP_REFINERY = 194;
+   public static final int MACH_JAW_CRUSHER = 195;
+   public static final int MACH_BLAST_FURNACE = 196;
+   public static final int MACH_ASSEMBLER = 197;
+   public static final int ARC_CALIBRATION_LATHE = 198;
+   public static final int MACH_ROBOTICS_BAY = 199;
+   public static final int MACH_WATERWHEEL_GEN = 200;
+   public static final int MACH_STEAM_GEOTHERMAL = 201;
+   public static final int MACH_OPTICAL_RELAY_SOLAR = 202;
+   public static final int MACH_AETHER_REACTOR = 203;
+   public static final int MACH_BATTERY_BANK = 204;
+   public static final int MACH_HV_RELAY_TRANSFORMER = 205;
+   public static final int MACH_FLOODLIGHT_PYLON = 206;
+   public static final int MACH_PROTOCOL_STASH = 207;
+   public static final int MACH_RESEARCH_TERMINAL = 208;
    public static final int ABYSSAL_SEABED_ROCK = 209;
-   public static final int PRESSURE_HULL_BULKHEAD = 210;
-   public static final int SPIRE_CERAMIC_SLAB = 211;
-   public static final int SPIRE_CERAMIC_TRIM = 212;
-   public static final int SPIRE_CARBON_TRUSS = 213;
-   public static final int RIFT_SHEAR_ROCK = 214;
-   public static final int BUTTRESS_CEDAR_ROOT = 215;
-   public static final int IRON_PINE_TRUNK = 216;
-   public static final int IRON_PINE_NEEDLE = 217;
-   public static final int CABLE_KELP_STEM = 218;
-   public static final int KELP_GLOW_TIP = 219;
-   public static final int TUNING_FORK_VANE = 220;
-   public static final int US_FLOOR_GRATE_DECK = 221;
-   public static final int COPPER_BUSBAR_OUTCROP = 222;
-   public static final int SLAG_CRYSTAL_SPIRE = 223;
-   public static final int GLOOM_FRACTURE_BRAMBLE = 224;
+   public static final int SPIRE_CERAMIC_SLAB = 210;
+   public static final int SPIRE_CERAMIC_TRIM = 211;
+   public static final int SPIRE_CARBON_TRUSS = 212;
+   public static final int RIFT_SHEAR_ROCK = 213;
+   public static final int BUTTRESS_CEDAR_ROOT = 214;
+   public static final int IRON_PINE_TRUNK = 215;
+   public static final int IRON_PINE_NEEDLE = 216;
+   public static final int CABLE_KELP_STEM = 217;
+   public static final int KELP_GLOW_TIP = 218;
+   public static final int TUNING_FORK_VANE = 219;
+   public static final int US_FLOOR_GRATE_DECK = 220;
+   public static final int COPPER_BUSBAR_OUTCROP = 221;
+   public static final int SLAG_CRYSTAL_SPIRE = 222;
+   public static final int GLOOM_FRACTURE_BRAMBLE = 223;
+   public static final int FIELD_TETHER_STAKE = 224;
+   public static final int CATENARY_POWER_PYLON = 225;
+   public static final int OSCILLOSCOPE_FIELD_CONSOLE = 226;
+   public static final int CAMP_SENTRY_TURRET = 227;
+   public static final int CAMP_TRANSFORMER_BOX = 228;
+   public static final int ORBITAL_LOOT_POD = 229;
+   public static final int BRASS_GIMBAL_BLOCK = 230;
+   public static final int CAST_CONCRETE_BRUT = 231;
+   public static final int MIRROR_PANEL_UPRIGHT = 232;
+   public static final int MOSS_CONCRETE_DECK = 233;
+   public static final int AQUEDUCT_VINE_CURTAIN = 234;
+   public static final int BRACKET_SHELF_FUNGUS = 235;
+   public static final int QUARRY_BASALT_BENCH = 236;
+   public static final int SOOT_STEEL_PLATE = 237;
+   public static final int BRUSHED_BRASS_CASING = 238;
+   public static final int PRESSURIZED_COOLANT_PIPE = 239;
+   public static final int VITRIFIED_SLAG_BLOCK = 240;
+   public static final int FLORA_PROP = 241;
    public static final String[] KEYS = new String[]{
       "air",
       "grass",
@@ -391,15 +409,85 @@ public final class Blocks {
       "hazard_guide_trim",
       "industrial_floor_grate",
       "barred_vent_screen",
+      "mossed_concrete",
+      "tilted_slab_concrete",
+      "shelf_loam",
+      "river_cobble",
+      "buttress_cedar_log",
+      "cedar_canopy_plate",
+      "bramble_vine",
+      "sluice_gate_steel",
+      "ash_soil",
+      "slag_crust",
+      "hex_bench_basalt",
+      "frozen_titanium",
+      "cooled_ingot",
+      "coolant_pipe",
+      "cinder_glass",
+      "trench_silt",
+      "riveted_hull_plate",
+      "pressure_hull_bulkhead",
+      "abyssal_kelp",
+      "vent_basalt",
+      "voidsteel_nodule_ore",
+      "mirror_panel",
+      "spire_ceramic_tile",
+      "cloud_moss",
+      "mag_rail_plate",
+      "buried_conduit",
+      "grid_lamp",
+      "grid_lamp_off",
+      "charter_lamp",
+      "mach_rotary_drill",
+      "mach_fluid_pump_refinery",
+      "mach_jaw_crusher",
+      "mach_blast_furnace",
+      "mach_assembler",
+      "arc_calibration_lathe",
+      "mach_robotics_bay",
+      "mach_waterwheel_gen",
+      "mach_steam_geothermal",
+      "mach_optical_relay_solar",
+      "mach_aether_reactor",
+      "mach_battery_bank",
+      "mach_hv_relay_transformer",
+      "mach_floodlight_pylon",
+      "mach_protocol_stash",
+      "mach_research_terminal",
+      "abyssal_seabed_rock",
+      "spire_ceramic_slab",
+      "spire_ceramic_trim",
+      "spire_carbon_truss",
+      "rift_shear_rock",
+      "buttress_cedar_root",
+      "iron_pine_trunk",
+      "iron_pine_needle",
+      "cable_kelp_stem",
+      "kelp_glow_tip",
+      "tuning_fork_vane",
+      "us_floor_grate_deck",
+      "copper_busbar_outcrop",
+      "slag_crystal_spire",
+      "gloom_fracture_bramble",
       "field_tether_stake",
       "catenary_power_pylon",
       "oscilloscope_field_console",
       "camp_sentry_turret",
       "camp_transformer_box",
       "orbital_loot_pod",
-      "arc_calibration_lathe"
+      "brass_gimbal_block",
+      "cast_concrete_brut",
+      "mirror_panel_upright",
+      "moss_concrete_deck",
+      "aqueduct_vine_curtain",
+      "bracket_shelf_fungus",
+      "quarry_basalt_bench",
+      "soot_steel_plate",
+      "brushed_brass_casing",
+      "pressurized_coolant_pipe",
+      "vitrified_slag_block",
+      "flora_prop"
    };
-   public static final int ARC_CALIBRATION_LATHE = 200;
    public static final String TC_RIGID = "R";
    public static final String TC_NATURAL = "N";
    public static final String TC_SURFACE = "S";
@@ -413,7 +501,7 @@ public final class Blocks {
    }
 
    public static boolean isStageAMachine(int var0) {
-      return var0 >= 164 && var0 <= 169;
+      return var0 >= 224 && var0 <= 229;
    }
 
    public static int shapeLayers(int var0) {
@@ -428,7 +516,7 @@ public final class Blocks {
    }
 
    public static boolean valid(int var0) {
-      return var0 >= 0 && var0 < 225;
+      return var0 >= 0 && var0 < COUNT;
    }
 
    public static boolean solid(int var0) {

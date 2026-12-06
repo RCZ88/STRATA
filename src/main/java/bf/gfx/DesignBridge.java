@@ -24,23 +24,137 @@ public final class DesignBridge {
    private final Map<String, Model> models = new HashMap<>();
    private final Map<String, Map<String, String>> materialManifests = new HashMap<>();
    public static final Map<String, String> MODEL_ALIASES = Map.of(
-      "valkor_boss", "valkor_iron_colossus", "valkor", "valkor_iron_colossus", "ophir", "ophir_abyssal_leviathan", "solis_zero", "solis_zero_broken_relay"
+      "valkor_boss", "valkor_iron_colossus",
+      "valkor", "valkor_iron_colossus",
+      "ophir", "ophir_abyssal_leviathan",
+      "solis_zero", "solis_zero_broken_relay",
+      // v5.9.1 PHASE 1: the two shipped bespoke machine rigs bind to their
+      // canon mach_* keys (grid_stepdown_pylon export = untitled_model_f942).
+      // Swapping in a future mach_floodlight_pylon.json needs zero code change:
+      // the loader's direct search runs first, this alias is only the fallback.
+      "mach_hv_relay_transformer", "untitled_model_f942",
+      "mach_floodlight_pylon", "floodlight_pylon"
+   );
+   /** STRATA 1.0 PHASE 4: mob rig fallbacks. A mob whose own rig is still a
+    * TODO(bible) asset renders its canon parent rig - when the finished
+    * boxmodel lands on disk the fallback simply stops triggering (zero code
+    * change, the direct lookup runs first). Skins map the shipped artist
+    * variants onto their parent kinds. */
+   public static final Map<String, String> MOB_MODEL_FALLBACK = Map.ofEntries(
+      Map.entry("moss_stalker_d7f2", "moss_stalker"),
+      Map.entry("gloom_lurker_299f", "gloom_lurker"),
+      Map.entry("weld_hound", "slag_hound"),
+      Map.entry("rusted_scuttler", "untitled_45a1"),
+      Map.entry("conduit_eel", "slag_hound"),
+      Map.entry("pressure_crab", "slag_hound"),
+      Map.entry("loom_knight", "gloom_lurker"),
+      Map.entry("prism_wraith", "gloom_lurker"),
+      Map.entry("moss_stag", "moss_stalker"),
+      Map.entry("lantern_ray", "wildlife_cinder_beetle"),
+      Map.entry("cloud_glider", "wildlife_cinder_beetle")
    );
    public static final Map<String, String> BLOCKMODEL_KEYS = Map.of("mirror_panel", "mirror_panel_floor");
-   private static final Object[][] HEX_PALETTE = new Object[][]{
-      {"8c8982", 140, 137, 130, "poured_concrete", null},
-      {"3a3f45", 58, 63, 69, "weathered_iron", null},
-      {"6b5436", 107, 84, 54, "cut_timber", null},
-      {"4e7d70", 78, 125, 112, "oxidized_copper", null},
-      {"c79a4b", 199, 154, 75, "brushed_brass", null},
-      {"22252a", 34, 37, 42, "soot_basalt_steel", null},
-      {"1a1a1c", 26, 26, 28, "wet_soot", null},
-      {"e8a020", 232, 160, 32, "hazard_enamel", null},
-      {"eae6df", 234, 230, 223, "spire_ceramic", null},
-      {"ff6a1a", 255, 106, 26, "thermal_smelter", "thermal"},
-      {"ffb830", 255, 184, 48, "relay_pylon", "voltage"},
-      {"32e6ff", 50, 230, 255, "optic_cyan", "optic"}
+   /** V5.9 CANON 12-LUT PBR MATERIALS (Law 4 - No-Mob-Texture Law).
+   * Row format: {hex, r, g, b, LUT material name, emissive channel, anchor block key}.
+   * The LUT name drives mob flat-color rendering (Atlas SOLID_FLAT_LAYERS) and
+   * cube-color normalization; the anchor block key resolves atlas texture layers
+   * for NON-entity kit rendering (machines/props keep block art).
+   * Structural/Natural (8) + Emissive (4). Colors are shipped palette values,
+   * authored block paint bases (optic_cyan #32e6ff) or averages of the authored
+   * PNG art (cast_iron_plate, lush_moss_turf, gloom_tendril) - nothing invented.
+   * Legacy aliases normalized: weathered_iron->titanium_silver, spire_ceramic->
+   * lumen_white, furnace_blackbody/thermal_smelter->thermal_slag_orange,
+   * abyssal_cyan_core->abyssal_teal, gloom_tendril->gloom_violet. */
+   static final Object[][] HEX_PALETTE = new Object[][]{
+      {"22252a", 34, 37, 42, "soot_basalt_steel", null, "soot_basalt_steel"},
+      {"2f3338", 47, 51, 56, "titanium_silver", null, "mag_rail_plate"},
+      {"c79a4b", 199, 154, 75, "brushed_brass", null, "brushed_brass"},
+      {"3f602f", 63, 96, 47, "overgrown_moss", null, "moss_block"},
+      {"32e6ff", 50, 230, 255, "abyssal_teal", null, "optic_cyan"},
+      {"4e7d70", 78, 125, 112, "oxidized_copper", null, "oxidized_copper"},
+      {"8c8982", 140, 137, 130, "cast_concrete_brut", null, "cast_concrete_brut"},
+      {"6b5436", 107, 84, 54, "cedar_heartwood", null, "buttress_cedar_log"},
+      {"ffb830", 255, 184, 48, "hv_arc_amber", "voltage", "relay_pylon"},
+      {"ff6a1a", 255, 106, 26, "thermal_slag_orange", "thermal", "thermal_smelter"},
+      {"eae6df", 234, 230, 223, "lumen_white", "optic", "spire_ceramic"},
+      {"301e40", 48, 30, 64, "gloom_violet", "gloom", "gloom_vein_stone"}
    };
+
+   /** V5.9: anchor block key for a canonical LUT material name (nearest cube
+   * colors resolve to a LUT name via hexMaterial; this maps that name to the
+   * block whose atlas layers texture the cuboid for kit/machine rendering). */
+   public static String materialBlockKey(String var0) {
+      for (Object[] var4 : HEX_PALETTE) {
+         if (var4[4].equals(var0)) {
+            return (String)var4[6];
+         }
+      }
+
+      return var0;
+   }
+
+   /** V5.9 REGION FLORA PROPS: the worldgen-stampable boxmodel species carried
+   * by the single flora_prop block (id 241) through its 6-bit shape variant:
+   * 6 _s saplings + 28 ground-flora/calciform/litho variants. Index = variant.
+   * The Rift entries (tree_rift_helix_banyan_s, calciform_unspooled_architect,
+   * litho_shear_obsidian_lotus) are Post-1.0 and excluded from 1.0 spawn pools. */
+   public static final String[] FLORA_PROP_MODELS = new String[]{
+      "tree_sluice_cedar_s",
+      "tree_cinder_banyan_s",
+      "tree_abyssal_mangrove_s",
+      "tree_spire_cypress_s",
+      "tree_conduit_strangler_s",
+      "tree_rift_helix_banyan_s",
+      "flora_sluice_siphon_reed_2",
+      "flora_sluice_siphon_reed_3",
+      "flora_capacitor_bracket_shelf_2",
+      "flora_capacitor_bracket_shelf_3",
+      "calciform_commuter_grove_2",
+      "calciform_commuter_grove_3",
+      "calciform_cinder_choir_pillar_2",
+      "calciform_cinder_choir_pillar_3",
+      "litho_slag_dendrite_spire_2",
+      "litho_slag_dendrite_spire_3",
+      "litho_bellows_vent_reed_2",
+      "litho_bellows_vent_reed_3",
+      "calciform_pressure_bloom_diver_2",
+      "calciform_pressure_bloom_diver_3",
+      "flora_cable_kelp_stalk_2",
+      "flora_cable_kelp_stalk_3",
+      "litho_siphon_glass_chimney_2",
+      "litho_siphon_glass_chimney_3",
+      "flora_pipe_coral_lattice_fan_2",
+      "flora_pipe_coral_lattice_fan_3",
+      "calciform_refracted_chorus_stele_2",
+      "calciform_refracted_chorus_stele_3",
+      "anomaly_prism_lattice_arbor_2",
+      "anomaly_prism_lattice_arbor_3",
+      "litho_resonant_tuning_spire_2",
+      "litho_resonant_tuning_spire_3",
+      "anomaly_cloud_moss_bramble_2",
+      "anomaly_cloud_moss_bramble_3",
+      "calciform_wall_graft_listener_2",
+      "calciform_wall_graft_listener_3",
+      "flora_conduit_mycelium_column_2",
+      "flora_conduit_mycelium_column_3",
+      "flora_substation_arc_fern_2",
+      "flora_substation_arc_fern_3",
+      "calciform_unspooled_architect_2",
+      "calciform_unspooled_architect_3",
+      "litho_shear_obsidian_lotus_2",
+      "litho_shear_obsidian_lotus_3"
+   };
+
+   /** V5.9: shape-variant index for a flora prop model key, or -1. */
+   public static int floraPropVariant(String var0) {
+      for (int var2 = 0; var2 < FLORA_PROP_MODELS.length; var2++) {
+         if (FLORA_PROP_MODELS[var2].equals(var0)) {
+            return var2;
+         }
+      }
+
+      return -1;
+   }
    private static final String[] MANIFEST_STEMS = new String[]{
       "abyssal_kelp",
       "bramble_vine",
@@ -86,6 +200,11 @@ public final class DesignBridge {
       "rear_junction"
    );
    private final Set<String> scaledKeys = new HashSet<>();
+   /** v5.8 FLAT MOB COLORS: when true, appendModel swaps every cuboid's atlas
+   * layer for its SOLID palette tile - mobs/bosses render as pure color with
+   * no block textures. Machines/props keep textures (this flag is only set
+   * around the mob entity-mesh build in MobRenderer). */
+   public boolean flatColors;
    private static final int[][] FACE_N = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
    public static String[] hexMaterial(String var0) {
@@ -205,9 +324,29 @@ public final class DesignBridge {
          "cloud_moss",
          "valkor_iron_colossus",
          "ophir_abyssal_leviathan",
-         "solis_zero_broken_relay"
+         "solis_zero_broken_relay",
+         // V5.9: the 16 canonical machines (IDs 193-208). TODO(bible): bespoke
+         // rigs for the 15 mach_* keys are not on disk yet - the animated
+         // placeholder rig keeps them rendering until the asset wave lands.
+         "mach_rotary_drill",
+         "mach_fluid_pump_refinery",
+         "mach_jaw_crusher",
+         "mach_blast_furnace",
+         "mach_assembler",
+         "mach_robotics_bay",
+         "mach_waterwheel_gen",
+         "mach_steam_geothermal",
+         "mach_optical_relay_solar",
+         "mach_aether_reactor",
+         "mach_battery_bank",
+         "mach_hv_relay_transformer",
+         "mach_floodlight_pylon",
+         "mach_protocol_stash",
+         "mach_research_terminal"
       }) {
-         if (!this.models.containsKey(var21)) {
+         // v5.9.1: keys with a MODEL_ALIASES fallback never get a placeholder -
+         // modelAny() resolves them to the shipped bespoke rig instead.
+         if (!this.models.containsKey(var21) && !MODEL_ALIASES.containsKey(var21)) {
             String var8 = null;
 
             for (Path var10 : var2) {
@@ -234,6 +373,30 @@ public final class DesignBridge {
                this.models.put(var24.key, var24);
             }
          }
+      }
+
+      // v5.7: data-driven resource manifest. The hardcoded list above covers the
+      // legacy shipped rigs; boxmodels/_manifest.txt (one model key per line,
+      // generated from the resources dir) lets any new boxmodel load from the
+      // classpath without touching Java - jars cannot be directory-listed.
+      try (InputStream var25 = DesignBridge.class.getResourceAsStream("/boxmodels/_manifest.txt")) {
+         if (var25 != null) {
+            for (String var26 : new String(var25.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+               String var27 = var26.trim();
+               if (!var27.isEmpty() && !var27.startsWith("#") && !this.models.containsKey(var27)) {
+                  try (InputStream var28 = DesignBridge.class.getResourceAsStream("/boxmodels/" + var27 + ".json")) {
+                     if (var28 != null) {
+                        Model var29 = this.parse((JsonObject)var1.fromJson(new String(var28.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class), var27);
+                        this.models.put(var29.key, var29);
+                     }
+                  } catch (Exception var30) {
+                     System.err.println("[designbridge] skipping bad model " + var27 + ": " + var30);
+                  }
+               }
+            }
+         }
+      } catch (Exception var31) {
+         System.err.println("[designbridge] manifest read failed: " + var31);
       }
 
       this.loadMaterialManifests(var1);
@@ -608,6 +771,29 @@ public final class DesignBridge {
       return this.models.get(var1);
    }
 
+   /** STRATA 1.0 PHASE 4: entity rig resolution - own key first, then the
+    * canon mob fallback chain (see MOB_MODEL_FALLBACK). Never returns a
+    * placeholder for a mob: a missing rig degrades to its parent rig. */
+   public Model mobModel(String var1) {
+      Model var2 = this.models.get(var1);
+      if (var2 != null) {
+         return var2;
+      } else {
+         String var3 = MOB_MODEL_FALLBACK.get(var1);
+         return var3 != null && !var3.equals(var1) ? this.models.get(var3) : null;
+      }
+   }
+
+   /** the concrete key mobModel() would resolve (own key if shipped, fallback key otherwise) */
+   public String mobModelKey(String var1) {
+      if (this.models.containsKey(var1)) {
+         return var1;
+      } else {
+         String var2 = MOB_MODEL_FALLBACK.get(var1);
+         return var2 != null ? var2 : var1;
+      }
+   }
+
    public Map<String, Model> models() {
       return this.models;
    }
@@ -644,7 +830,7 @@ public final class DesignBridge {
             if (var7 >= 0) {
                var6.layerTop = var6.layerSide = var6.layerBottom = var7;
             } else {
-               int var19 = var1.id(var6.material);
+               int var19 = var1.id(materialBlockKey(var6.material));
                BlockRegistry.Def var9 = var19 > 0 ? var1.def(var19) : null;
                if (var9 != null) {
                   var6.layerTop = var9.layerTop;
@@ -873,6 +1059,13 @@ public final class DesignBridge {
       int var16 = var4 == 2 ? var3.layerTop : (var4 == 3 ? var3.layerBottom : var3.layerSide);
       if (var16 < 0) {
          var16 = var3.layerSide;
+      }
+
+      if (this.flatColors) {
+         int var16f = Atlas.solidFlatLayer(var3.material);
+         if (var16f >= 0) {
+            var16 = var16f;
+         }
       }
 
       double[][] var17 = this.faceCorners(var3, var4);

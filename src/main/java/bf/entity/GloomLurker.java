@@ -20,7 +20,10 @@ public final class GloomLurker extends BoxmodelMob {
 
    @Override
    public String modelKey() {
-      return "gloom_lurker";
+      // STRATA 1.0 PHASE 4: the artist's gloom_lurker_299f skin rig (clips
+      // idle/walk/slash_attack/hit/death match 1:1); falls back to the
+      // gloom_lurker rig through DesignBridge.MOB_MODEL_FALLBACK.
+      return "gloom_lurker_299f";
    }
 
    @Override

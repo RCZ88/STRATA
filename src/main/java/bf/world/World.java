@@ -21,8 +21,31 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class World implements BlockView {
    public final Map<Long, Chunk> map = new ConcurrentHashMap<>();
+
+   // v5.7 P0.5: 1-entry per-thread chunk memo, PER WORLD INSTANCE. The JFR
+   // showed boxed-Long ConcurrentHashMap.get in chunkAt/chunk was 43.5% of ALL
+   // allocations and ~50% of CPU samples; consecutive block/light/shape
+   // queries almost always hit the same chunk (>95% hit rate). The memo is
+   // guarded by the chunk's volatile `unloaded` flag so a stale entry can
+   // never be served after the ChunkManager evicts that chunk. Per-world (not
+   // static) so a test or /load creating a second World never reads the
+   // previous world's chunks.
+   private final ThreadLocal<ChunkMemo> chunkMemo = ThreadLocal.withInitial(ChunkMemo::new);
+
+   static final class ChunkMemo {
+      long key = Long.MIN_VALUE;
+      Chunk chunk;
+   }
    public long seed;
    public WorldGen gen;
+   /** v5.8 FALLING ANIMATION: crumbleLog() hands its trunk segment to this
+    * spawner (wired by Main to EntityManager.spawnFalling) so chopped logs
+    * visibly tumble down instead of popping out of existence. */
+   public interface FallingSpawner {
+      void spawn(int var1, int var2, int var3, int var4);
+   }
+
+   public FallingSpawner fallingSpawner;
    public double dayTime = 0.25;
    // v5.6.2: /time freeze + /time speed <mult> session controls (1.0 = vanilla
    // 20-minute day at 20 TPS; frozen stops the sun/moon but not the simulation)
@@ -59,6 +82,8 @@ public final class World implements BlockView {
    public final Set<Long> defeatedArenas = ConcurrentHashMap.newKeySet();
    public final SectorDrawdownSystem drawdown = new SectorDrawdownSystem(this);
    public final NightDebtSystem nightDebt = new NightDebtSystem(this);
+   /** v5.9.1 PHASE 3: environmental hazards + tether stake tracker. */
+   public final bf.entity.HazardSystem hazards = new bf.entity.HazardSystem();
    public final Object genLock = new Object();
    public final Object lightLock = new Object();
    public final Object fluidLock = new Object();
@@ -88,17 +113,33 @@ public final class World implements BlockView {
    public void rewireGen() {
       this.gen.ruins = new RuinGenerator(this, this.gen);
       this.gen.landmarks = new StructureLoader(this, this.gen);
+      this.gen.regionFlora = new bf.world.gen.RegionFlora(this.gen, this.gen.landmarks);
       this.gen.macroPrefabs = new MacroPrefabStamper(this, this.gen);
       this.gen.campSpawner = new CampSpawner(this, this.gen);
       this.gen.starterMachines = new StarterMachineSpawner(this, this.gen);
    }
 
    public Chunk chunk(int var1, int var2) {
-      return this.map.get(Chunk.key(var1, var2));
+      long var3 = Chunk.key(var1, var2);
+      ChunkMemo var5 = this.chunkMemo.get();
+      Chunk var6 = var5.chunk;
+      if (var6 != null && var5.key == var3 && !var6.unloaded) {
+         return var6;
+      } else {
+         Chunk var7 = this.map.get(var3);
+         if (var7 != null) {
+            var5.key = var3;
+            var5.chunk = var7;
+         } else {
+            var5.chunk = null;
+         }
+
+         return var7;
+      }
    }
 
    public Chunk chunkAt(int var1, int var2) {
-      return this.map.get(Chunk.key(Math.floorDiv(var1, 16), Math.floorDiv(var2, 16)));
+      return this.chunk(Math.floorDiv(var1, 16), Math.floorDiv(var2, 16));
    }
 
    @Override
@@ -231,14 +272,20 @@ public final class World implements BlockView {
                this.enqueueRelight(var1, var2, var3 + 1);
                this.enqueueRelight(var1, var2, var3 - 1);
                this.fluid.wake(var1, var2, var3);
-               this.enqueueStructural(var1, var2, var3);
-               this.enqueueStructural(var1 + 1, var2, var3);
-               this.enqueueStructural(var1 - 1, var2, var3);
-               this.enqueueStructural(var1, var2 + 1, var3);
-               this.enqueueStructural(var1, var2 - 1, var3);
-               this.enqueueStructural(var1, var2, var3 + 1);
-               this.enqueueStructural(var1, var2, var3 - 1);
-               this.enqueueStructural(var1, var2 + 2, var3);
+               // v5.7 P0.4: enqueue structural seeds STRICTLY on solid/load-bearing
+               // changes. Fluid mass moves (water<->air, water<->water) never touch
+               // bearing state, so they no longer flood the revalidate queue - this
+               // was one of the JFR's top CPU items (9 seeds per flow step).
+               if (Blocks.structural(var9) || Blocks.structural(var4)) {
+                  this.enqueueStructural(var1, var2, var3);
+                  this.enqueueStructural(var1 + 1, var2, var3);
+                  this.enqueueStructural(var1 - 1, var2, var3);
+                  this.enqueueStructural(var1, var2 + 1, var3);
+                  this.enqueueStructural(var1, var2 - 1, var3);
+                  this.enqueueStructural(var1, var2, var3 + 1);
+                  this.enqueueStructural(var1, var2, var3 - 1);
+                  this.enqueueStructural(var1, var2 + 2, var3);
+               }
                if (!this.electrical.isGridBlock(var4) && !this.electrical.isGridBlock(var9)) {
                   for (int[] var21 : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) {
                      if (this.electrical.isGridBlock(this.getBlock(var1 + var21[0], var2 + var21[1], var3 + var21[2]))) {
@@ -277,7 +324,9 @@ public final class World implements BlockView {
          return false;
       } else {
          int var8 = var1.getBlock(var5, var3 - 1, var6);
-         if (var8 > 0 && Blocks.isNatural(var8)) {
+         // v5.8 FUSION FIX: also fuse onto placed/structural solids - a plate
+         // stacked on another partial block used to leave a visible gap.
+         if (var8 > 0 && (Blocks.isNatural(var8) || Blocks.solid(var8) && !Blocks.liquid(var8) && var1.getFracSteps(var5, var3 - 1, var6) < 8)) {
             if (var1.getFracSteps(var5, var3 - 1, var6) >= 8) {
                return false;
             } else {
@@ -351,6 +400,25 @@ public final class World implements BlockView {
          var1.stage = Chunk.Stage.DECORATED;
          var1.modified = true;
          this.wakeGeneratedWater(var1, true);
+         // STRATA 1.0 TREE MIGRATION: chunks saved by pre-flora builds restore
+         // as already-decorated and stay treeless forever. Per-chunk, fully
+         // idempotent: a restored image with no log/leaf/flora_prop block gets
+         // the deterministic flora pass it never had; chunks that already
+         // carry flora are never touched (no double-stamp is possible).
+         if (this.gen != null && this.gen.regionFlora != null) {
+            boolean var6 = false;
+
+            for (int var7 = 0; var7 < 65536 && !var6; var7++) {
+               int var8 = var1.blocks[var7] & 255;
+               if (var8 != 0 && (World.isLog(var8) || World.isLeaf(var8) || var8 == Blocks.FLORA_PROP)) {
+                  var6 = true;
+               }
+            }
+
+            if (!var6) {
+               this.gen.regionFlora.decorate(var1);
+            }
+         }
       }
    }
 
@@ -808,11 +876,27 @@ public final class World implements BlockView {
    }
 
    public static boolean isLog(int var0) {
-      return var0 == 6 || var0 == 76 || var0 == 45 || var0 == 48 || var0 == 79;
+      // v5.8 CHOP FIX (v5.9 canon ids): + the strata flora trunks/roots (buttress
+      // cedar 168/214, iron pine 215, cable kelp 217, tuning-tree stem/root 211/212).
+      // Chopping any of these now cascades like a vanilla tree.
+      return var0 == 6
+         || var0 == 76
+         || var0 == 45
+         || var0 == 48
+         || var0 == 79
+         || var0 == 168
+         || var0 == 214
+         || var0 == 215
+         || var0 == 217
+         || var0 == 211
+         || var0 == 212;
    }
 
    public static boolean isLeaf(int var0) {
-      return var0 == 7 || var0 == 77 || var0 == 46 || var0 == 49 || var0 == 80;
+      // v5.8 CHOP FIX: + the strata canopies (cedar canopy plate 180, iron
+      // pine needle 217, kelp glow tip 219, tuning fork vane 220) so they
+      // DECAY once their trunk is gone instead of hanging in the air.
+      return var0 == 7 || var0 == 77 || var0 == 46 || var0 == 49 || var0 == 80 || var0 == 169 || var0 == 216 || var0 == 218 || var0 == 219;
    }
 
    private static boolean popsOff(int var0) {
@@ -928,8 +1012,15 @@ public final class World implements BlockView {
    }
 
    private void crumbleLog(int var1, int var2, int var3) {
+      int var0id = this.getBlock(var1, var2, var3);
       this.setBlock(var1, var2, var3, 0, true);
       this.addEvent(var1, var2, var3, 3);
+      // v5.8 FALLING ANIMATION: the trunk segment becomes a real falling-block
+      // entity (interpolated mesh, physics, lands and re-seats) instead of
+      // silently popping out of existence.
+      if (this.fallingSpawner != null && var0id > 0) {
+         this.fallingSpawner.spawn(var1, var2, var3, var0id);
+      }
       this.scheduleSupportCheck(var1, var2 + 1, var3, 3);
       this.scheduleSupportCheck(var1 + 1, var2, var3, 5);
       this.scheduleSupportCheck(var1 - 1, var2, var3, 5);

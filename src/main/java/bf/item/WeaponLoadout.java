@@ -1,0 +1,102 @@
+package bf.item;
+
+import bf.game.ItemRegistry;
+import bf.game.WeaponMk;
+
+/**
+ * v5.9.1 PHASE 2 - THE WEAPON LOADOUT.
+ *
+ * A weapon carries three sockets: HEAD (the business end), CAPACITOR (the
+ * elemental rider) and RELIC (the passive artifact). The layout is VERSIONED:
+ * v1 is the three-socket 1.0 shape and a future 4th socket slots in without
+ * breaking saves (the array is sized SOCKET_COUNT and accessors clamp).
+ *
+ * The three canonical 1.0 heads render their family rigs from disk
+ * (wpn_rim_caster / wpn_seam_pinner / wpn_anvil_clamp at MK I-III); every
+ * other family is release-gated post-1.0 in weapons.json.
+ */
+public final class WeaponLoadout {
+   public static final int VERSION = 1;
+   public static final int SOCKET_COUNT = 3;
+   public static final int SOCKET_HEAD = 0;
+   public static final int SOCKET_CAPACITOR = 1;
+   public static final int SOCKET_RELIC = 2;
+
+   private final int[] sockets = new int[SOCKET_COUNT];
+
+   public int version() {
+      return VERSION;
+   }
+
+   public int socket(int var1) {
+      return var1 >= 0 && var1 < SOCKET_COUNT ? this.sockets[var1] : 0;
+   }
+
+   public void setSocket(int var1, int var2) {
+      if (var1 >= 0 && var1 < SOCKET_COUNT) {
+         this.sockets[var1] = var2;
+      }
+   }
+
+   public boolean isEmpty() {
+      return this.sockets[0] == 0 && this.sockets[1] == 0 && this.sockets[2] == 0;
+   }
+
+   /** The canon 1.0 head items. */
+   public static final String HEAD_CUTTER = "cutter_blade";
+   public static final String HEAD_PIKE = "arc_pike";
+   public static final String HEAD_MAUL = "breaker_maul";
+
+   /** Head item key -> its weapon FAMILY (weapons.json) and rig prefix.
+    * Cutter = kinetic rim caster disc; Pike = seam pinner spike;
+    * Maul = hydraulic anvil clamp. */
+   public static String headFamily(int var0) {
+      if (var0 == ItemRegistry.get().resolve(HEAD_CUTTER)) {
+         return "kinetic_rim_caster";
+      } else if (var0 == ItemRegistry.get().resolve(HEAD_PIKE)) {
+         return "seam_pinner";
+      } else {
+         return var0 == ItemRegistry.get().resolve(HEAD_MAUL) ? "hydraulic_anvil_clamp" : null;
+      }
+   }
+
+   public static boolean isCanonHead(int var0) {
+      return headFamily(var0) != null;
+   }
+
+   /** The boxmodel key for a head at a mark level (mk clamped 1..3 in 1.0).
+    * The mk2/mk3 rigs are the artist's named exports on disk (gyro/arch,
+    * cap/collar, rams/core) - resolved by exact file key. */
+   public static String headModelFor(int var0, int var1) {
+      String var2 = headFamily(var0);
+      if (var2 == null) {
+         return null;
+      } else {
+         int var3 = Math.max(1, Math.min(3, var1));
+         return switch (var2) {
+            case "kinetic_rim_caster" -> switch (var3) {
+               case 1 -> "wpn_rim_caster_mk1";
+               case 2 -> "wpn_rim_caster_mk2_gyro";
+               default -> "wpn_rim_caster_mk3_arch";
+            };
+            case "seam_pinner" -> switch (var3) {
+               case 1 -> "wpn_seam_pinner_mk1";
+               case 2 -> "wpn_seam_pinner_mk2_cap";
+               default -> "wpn_seam_pinner_mk3_collar";
+            };
+            case "hydraulic_anvil_clamp" -> switch (var3) {
+               case 1 -> "wpn_anvil_clamp_mk1_copy";
+               case 2 -> "wpn_anvil_clamp_mk2_rams_copy";
+               default -> "wpn_anvil_clamp_mk3_core_copy";
+            };
+            default -> null;
+         };
+      }
+   }
+
+   /** True when the family is a 1.0 release family (weapons.json release tag). */
+   public static boolean familyReleased10(String var0) {
+      WeaponMk.Def var1 = WeaponMk.forKey(var0);
+      return var1 == null || var1.release10;
+   }
+}

@@ -20,12 +20,18 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 public final class MobManager {
+   /** V5.9: wildlife Gloom-Tide flee window - blocks wildlife respawn for 30 s
+    * (600 ticks) after a tide ends; the flee itself triggers 10 s before the
+    * wave (tidePhase 1, tideRemaining <= 200) in update(). */
+   private int wildlifeReturnCd;
+   private boolean wildlifeWasTide;
    public final List<Mob> mobs = new ArrayList<>();
    private final Rng rng;
    private int spawnCd = 40;
    public BiPredicate<Integer, Integer> hostileSpawnGate;
    public Consumer<Valkor> valkorDeathHook;
    public Consumer<IronColossus> colossusDeathHook;
+   public Consumer<KilnWarden> kilnWardenDeathHook;
    public Consumer<Mob> bossDeathHook;
    private static final Map<String, BossDef> BOSS_DEFS = loadBossDefs();
    private final ArrayList<PendingSpawn> pendingSpawns = new ArrayList<>();
@@ -65,23 +71,24 @@ public final class MobManager {
          var0.add(var4.name().toLowerCase());
       }
 
-      var0.add("husk_king");
       return var0;
    }
 
+   /** V5.9 CANON: 4 anchor bosses + kiln_warden, with the legacy duplicates
+    * purged. "valkor" now resolves to the consolidated canon crucible gantry
+    * (ValkorIronColossus); husk_king and iron_colossus are gone from every
+    * spawn and boss table. */
    public static List<String> bossIds() {
       return List.of(
-         "husk_king",
+         "bramble_sentinel",
          "valkor",
-         "iron_colossus",
-         "kiln_warden",
          "valkor_iron_colossus",
          "valkor_boss",
          "ophir",
          "ophir_abyssal_leviathan",
          "solis_zero",
          "solis_zero_broken_relay",
-         "bramble_sentinel"
+         "kiln_warden"
       );
    }
 
@@ -108,16 +115,11 @@ public final class MobManager {
    public static Mob.Kind resolveBossId(String var0) {
       String var1 = var0 == null ? "" : var0.trim().toLowerCase();
       switch (var1) {
-         case "husk_king":
-         case "king":
-         case "huskking":
-            return Mob.Kind.HUSK_KING;
+         // V5.9: husk_king and iron_colossus are PURGED (legacy v5.6
+         // placeholders); "valkor" consolidates onto the canon crucible gantry.
          case "valkor":
          case "cold_forge":
-            return Mob.Kind.VALKOR;
-         case "iron_colossus":
-         case "colossus":
-            return Mob.Kind.IRON_COLOSSUS;
+            return Mob.Kind.VALKOR_IRON_COLOSSUS;
          case "kiln_warden":
             return Mob.Kind.KILN_WARDEN;
          case "valkor_iron_colossus":
@@ -133,6 +135,13 @@ public final class MobManager {
          case "bramble_sentinel":
          case "spillway_warden":
             return Mob.Kind.BRAMBLE_SENTINEL;
+         // STRATA 1.0 PHASE 6 elites
+         case "furnace_foreman_k9":
+            return Mob.Kind.FURNACE_FOREMAN_K9;
+         case "bathysphere_warden":
+            return Mob.Kind.BATHYSPHERE_WARDEN;
+         case "twin_relay_wardens":
+            return Mob.Kind.TWIN_RELAY_WARDEN;
          default:
             return null;
       }
@@ -146,7 +155,7 @@ public final class MobManager {
          case VALKOR_IRON_COLOSSUS -> "valkor_iron_colossus";
          case OPHIR_LEVIATHAN -> "ophir_abyssal_leviathan";
          case SOLIS_ZERO -> "solis_zero_broken_relay";
-         case BRAMBLE_SENTINEL -> "moss_stalker";
+         case BRAMBLE_SENTINEL -> "bramble_sentinel";
          default -> null;
       };
    }
@@ -178,6 +187,10 @@ public final class MobManager {
             case OPHIR_LEVIATHAN -> new OphirAbyssalLeviathan(var3, var5, var7, this.rng);
             case SOLIS_ZERO -> new SolisZeroBrokenRelay(var3, var5, var7, this.rng);
             case BRAMBLE_SENTINEL -> new BrambleSentinel(var3, var5, var7, this.rng);
+            // STRATA 1.0 PHASE 6 elites (rig + scale from the bosses.json entry)
+            case FURNACE_FOREMAN_K9 -> new EliteMob("furnace_foreman_k9", eliteModel(var1, "foundry_furnace_lord"), 1.0F, var3, var5, var7, this.rng);
+            case BATHYSPHERE_WARDEN -> new EliteMob("bathysphere_warden", eliteModel(var1, "pressure_crab"), 1.25F, var3, var5, var7, this.rng);
+            case TWIN_RELAY_WARDEN -> new EliteMob("twin_relay_wardens", eliteModel(var1, "gloom_lurker_299f"), 1.25F, var3, var5, var7, this.rng);
             case HUSK_KING -> new Mob(Mob.Kind.HUSK_KING, var3, var5, var7, this.rng);
             default -> null;
          };
@@ -208,6 +221,27 @@ public final class MobManager {
             }
 
             this.mobs.add((Mob)var10);
+            // STRATA 1.0 PHASE 6: the Twin Relay Wardens arrive as a linked pair
+            if (var10 instanceof EliteMob varEl && eliteIsTwin(var1)) {
+               EliteMob varTwin = new EliteMob("twin_relay_wardens", eliteModel(var1, "gloom_lurker_299f"), eliteScale(var1, 1.25F), var3 + 2.5, var5, var7 + 1.5, this.rng);
+               EliteMob.TwinLink varLink = new EliteMob.TwinLink();
+               varLink.a = varEl;
+               varLink.b = varTwin;
+               varEl.twin = varLink;
+               varTwin.twin = varLink;
+               if (var11 != null) {
+                  if (var11.health > 0) {
+                     varTwin.maxHealth = (float)var11.health;
+                     varTwin.health = (float)var11.health;
+                  }
+
+                  if (var11.damage > 0) {
+                     varTwin.damage = var11.damage;
+                  }
+               }
+
+               this.mobs.add(varTwin);
+            }
             String var12 = bossModelKey(var9);
             System.out
                .println(
@@ -254,7 +288,11 @@ public final class MobManager {
                         var5.has("health") ? var5.get("health").getAsInt() : 0,
                         var5.has("damage") ? var5.get("damage").getAsInt() : 0,
                         var5.has("poise") ? var5.get("poise").getAsInt() : 0,
-                        var5.has("knockbackResist") ? var5.get("knockbackResist").getAsFloat() : -1.0F
+                        var5.has("knockbackResist") ? var5.get("knockbackResist").getAsFloat() : -1.0F,
+                        var5.has("model") ? var5.get("model").getAsString() : null,
+                        var5.has("modelFallback") ? var5.get("modelFallback").getAsString() : null,
+                        var5.has("renderScale") ? var5.get("renderScale").getAsFloat() : 1.0F,
+                        var5.has("twin") && var5.get("twin").getAsBoolean()
                      )
                   );
                }
@@ -297,6 +335,23 @@ public final class MobManager {
       return BOSS_DEFS.size();
    }
 
+   /** STRATA 1.0 PHASE 6: elite rig resolution (own key if shipped, fallback
+    * otherwise; swap-in later needs zero code change). */
+   private static String eliteModel(String var0, String var1) {
+      BossDef var2 = bossDef(var0);
+      return var2 != null && var2.model != null ? var2.model : var1;
+   }
+
+   private static float eliteScale(String var0, float var1) {
+      BossDef var2 = bossDef(var0);
+      return var2 != null && var2.renderScale > 0.0F ? var2.renderScale : var1;
+   }
+
+   private static boolean eliteIsTwin(String var0) {
+      BossDef var2 = bossDef(var0);
+      return var2 != null && var2.twin;
+   }
+
    public void update(World var1, Player var2, boolean var3) {
       this.update(var1, var2, var3, null);
    }
@@ -308,9 +363,40 @@ public final class MobManager {
       while (var6.hasNext()) {
          Mob var7 = (Mob)var6.next();
          var7.playerVulnerable = var5;
-         var7.seePlayer(var2.x, var2.y, var2.z);
+         // v5.8 EYES: track the player only while actually nearby (~1.2x the
+         // 40 m aggro radius). playerSeen used to latch TRUE on the first tick
+         // and was NEVER cleared, so every boss head/eye bone stared at the
+         // player through walls from any distance, even while idle.
+         double var9e = var2.x - var7.x;
+         double var11e = var2.y - var7.y;
+         double var13e = var2.z - var7.z;
+         if (var9e * var9e + var11e * var11e + var13e * var13e <= 2304.0) {
+            var7.seePlayer(var2.x, var2.y, var2.z);
+         } else {
+            var7.playerSeen = false;
+         }
+
          var7.mobTick(var1, var2.x, var2.y, var2.z, !var3);
          LightLaw.applyGloomBurn(var1, var7);
+         // STRATA 1.0 PHASE 4: conduit_eel arc discharge - queued by the mob
+         // when it shares water with the player, resolved here with the
+         // player reference the mob never had.
+         if (var7 instanceof StrataMob var7s && var7s.pendingArc > 0.0F) {
+            float var9a = var7s.pendingArc;
+            var7s.pendingArc = 0.0F;
+            double var9x = var2.x - var7s.x;
+            double var9z = var2.z - var7s.z;
+            int var9px = (int)Math.floor(var2.x);
+            int var9py = (int)Math.floor(var2.y + 0.3);
+            int var9pz = (int)Math.floor(var2.z);
+            if (var9x * var9x + var9z * var9z < 16.0 && var1.getBlock(var9px, var9py, var9pz) == 9) {
+               this.playerHit(var2, var7s, (int)var9a, "Arc discharge from a conduit eel", var4);
+               if (var4 != null) {
+                  var4.toast("ARC DISCHARGE - THE POOL LIGHTS UP");
+               }
+            }
+         }
+
          if (var7 instanceof Valkor var8 && var8.slammedThisTick) {
             double var9 = var2.x - var8.x;
             double var11 = var2.z - var8.z;
@@ -391,6 +477,15 @@ public final class MobManager {
             var34.attackLanded = false;
             double var40 = var2.x - var34.x;
             double var48 = var2.z - var34.z;
+            // STRATA 1.0 PHASE 6: her split beam, caught by a mirror panel
+            // (185/232), reflects back and shatters one of her 12 petals -
+            // and every aligned mirror advances poi.mirrors_aligned (M10).
+            if (var34.attackState == 1
+               && BossSubPart.reflectMirrorBeam(var1, var34, var2.x, var2.y, var2.z, var4 != null ? var4.ledger : null)
+               && var4 != null) {
+               var4.toast("MIRROR ALIGNED - A PETAL SHATTERS (" + BossSubPart.liveCount(var34) + " LEFT)");
+            }
+
             double var54 = var34.attackState == 1 ? 18.0 : 3.0;
             if (var40 * var40 + var48 * var48 < var54 * var54
                && this.playerHit(
@@ -504,6 +599,10 @@ public final class MobManager {
                this.colossusDeathHook.accept(var43);
             }
 
+            if (var7 instanceof KilnWarden var43k && !var43k.lootDropped && this.kilnWardenDeathHook != null) {
+               this.kilnWardenDeathHook.accept(var43k);
+            }
+
             if (var7.boss
                && !(var7 instanceof Valkor)
                && !(var7 instanceof IronColossus)
@@ -531,8 +630,11 @@ public final class MobManager {
       for (int var27 = this.pendingSpawns.size() - 1; var27 >= 0; var27--) {
          PendingSpawn var29 = this.pendingSpawns.get(var27);
          if (var29.ticksLeft() <= 1) {
-            if ("gloom_lurker".equals(var29.kind())) {
-               this.mobs.add(new GloomLurker(var29.x(), var29.y(), var29.z(), this.rng));
+            // STRATA 1.0 PHASE 4: every released table mob can materialize
+            // from a deferred dark spawn, not just the gloom lurker.
+            Mob var29m = SpawnTables.get().create(var29.kind(), var29.x(), var29.y(), var29.z(), this.rng);
+            if (var29m != null) {
+               this.mobs.add(var29m);
             }
 
             this.pendingSpawns.remove(var27);
@@ -612,123 +714,80 @@ public final class MobManager {
             }
          }
 
-         if (var3 && var28 < 8) {
-            double[] var61 = this.findSpot(var1, var2, 12, 26);
-            if (var61 != null) {
-               this.mobs.add(new Mob(Mob.Kind.HUSK, var61[0], var61[1], var61[2], this.rng));
-            }
-         }
-
-         if (!var3 && var30 < 6) {
-            double[] var62 = this.findSpot(var1, var2, 10, 24);
-            if (var62 != null) {
-               int var75 = var1.getBlock((int)Math.floor(var62[0]), (int)Math.floor(var62[1] - 0.5), (int)Math.floor(var62[2]));
-               if (var75 == 1 || var75 == 21 || var75 == 5 || var75 == 201 || var75 == 204 || var75 == 211 || var75 == 209) {
-                  this.mobs.add(new Mob(Mob.Kind.GRAZER, var62[0], var62[1], var62[2], this.rng));
-               }
-            }
-         }
-
          if (var3 || var1.gen.getStratumAt((int)var2.x, (int)var2.z) >= 2) {
             double[] var63 = this.findSpot(var1, var2, 12, 26);
             if (var63 != null) {
                int var76 = var1.gen.getStratumAt((int)var63[0], (int)var63[2]);
 
-               Mob.Kind var82 = switch (var76) {
-                  case 1 -> Mob.Kind.MOSS_STALKER;
-                  case 2 -> Mob.Kind.SLAG_HOUND;
-                  case 3 -> Mob.Kind.GLOOM_LURKER;
-                  case 4 -> Mob.Kind.GLOOM_STALKER;
-                  default -> Mob.Kind.FERAL_AUTOMATON;
-               };
-               int var21 = 0;
+               // STRATA 1.0 PHASE 4: the per-stratum roster is data-driven
+               // (worldgen/spawns.json): S1 moss_stalker + weld_hound, S2
+               // slag_hound packs (+ scuttler near cables + kiln_warden block
+               // below), S3 conduit_eel/pressure_crab, S4 loom_knight/
+               // prism_wraith. Rigs resolve through the DesignBridge fallback
+               // chain; deferred entries never spawn. Real subclasses spawn
+               // (never plain Mob) so every ambient renders.
+               List<String> var82 = SpawnTables.get().base(var76);
 
-               for (Mob var23 : this.mobs) {
-                  if (var23.kind == var82) {
-                     var21++;
-                  }
-               }
-
-               if (var21 < 3) {
-                  this.mobs.add(new Mob(var82, var63[0], var63[1], var63[2], this.rng));
-               }
-            }
-         }
-
-         if (var3 && var36 < 4 || var36 < 2) {
-            double[] var64 = this.findDarkSpot(var1, var2, 10, 28, 46);
-            if (var64 != null && (var3 || var64[1] < 50.0)) {
-               boolean var77 = false;
-               int var83 = (int)Math.floor(var64[0]);
-               int var88 = (int)Math.floor(var64[1]);
-               int var93 = (int)Math.floor(var64[2]);
-
-               for (byte var98 = -4; var98 <= 4 && !var77; var98 += 2) {
-                  for (byte var24 = -3; var24 <= 3 && !var77; var24 += 2) {
-                     for (byte var25 = -4; var25 <= 4 && !var77; var25 += 2) {
-                        if (var1.getBlock(var83 + var98, var88 + var24, var93 + var25) == 75) {
-                           var77 = true;
-                        }
+               for (int var21t = 0; var21t < 4 && !var82.isEmpty(); var21t++) {
+                  String var82s = var82.get(this.rng.nextInt(var82.size()));
+                  if (SpawnTables.get().count(this.mobs, var82s) < SpawnTables.get().capBasePerKind) {
+                     Mob var23 = SpawnTables.get().create(var82s, var63[0], var63[1], var63[2], this.rng);
+                     if (var23 != null) {
+                        this.mobs.add(var23);
+                        break;
                      }
                   }
                }
-
-               if (var77 || var1.getBlock(var83, var88, var93) == 75) {
-                  this.mobs.add(new Mob(Mob.Kind.CINDER, var64[0], var64[1], var64[2], this.rng));
-               }
             }
          }
 
-         if (var44 < 3) {
-            double[] var65 = this.findDarkSpot(var1, var2, 14, 32, 60);
-            if (var65 != null) {
-               this.mobs.add(new Mob(Mob.Kind.STALKER, var65[0], var65[1], var65[2], this.rng));
-            }
+         // STRATA 1.0 PHASE 4 wildlife (flee 10 s before the Gloom Tide,
+         // return 30 s after): per-stratum table - S1 cinder beetle + moss
+         // stag (stag bolts 15 s early, the tide clock), S2 cinder beetle,
+         // S3 lantern ray (light-6 safe zone), S4 cloud glider. The
+         // critter_45a1 rig is release:deferred, so it never spawns.
+         if (this.wildlifeReturnCd > 0) {
+            this.wildlifeReturnCd--;
          }
 
-         if (var10 < 3) {
-            double[] var66 = this.findDarkSpot(var1, var2, 14, 32, 60);
-            if (var66 != null) {
-               this.mobs.add(new GloomStalker(var66[0], var66[1], var66[2], this.rng));
-            }
-         }
-
-         if (var50 < 1 && this.rng.nextInt(6) == 0) {
-            double[] var67 = this.findDarkSpot(var1, var2, 22, 40, 40);
-            if (var67 != null) {
-               this.mobs.add(new IronColossus(var67[0], var67[1], var67[2], this.rng));
-            }
-         }
-
-         if (var12 < 3) {
-            double[] var68 = this.findDarkSpot(var1, var2, 14, 34, 55);
-            if (var68 != null && this.rng.nextInt(3) == 0) {
-               int var78 = (int)Math.floor(var68[0]);
-               int var84 = (int)Math.floor(var68[1]);
-               int var89 = (int)Math.floor(var68[2]);
-               boolean var94 = false;
-
-               for (byte var99 = -6; var99 <= 6 && !var94; var99 += 3) {
-                  for (byte var103 = -4; var103 <= 4 && !var94; var103 += 2) {
-                     for (byte var106 = -6; var106 <= 6 && !var94; var106 += 3) {
-                        int var26 = var1.getBlock(var78 + var99, var84 + var103, var89 + var106);
-                        if (var26 == 139 || var26 == 140 || var26 == 142 || var26 == 138 || var26 == 111) {
-                           var94 = true;
-                        }
-                     }
+         if (var1.nightDebt != null) {
+            if (var1.nightDebt.tidePhase == 1 && var1.nightDebt.tideRemaining <= 200) {
+               for (Mob var70w : this.mobs) {
+                  if (var70w instanceof Wildlife || var70w instanceof StrataMob var70s && !var70s.def.hostile) {
+                     var70w.dead = true;
                   }
                }
+            } else if (var1.nightDebt.tidePhase == 0 && this.wildlifeReturnCd == 0 && this.wildlifeWasTide) {
+               this.wildlifeReturnCd = 600;
+               this.wildlifeWasTide = false;
+            }
 
-               if (var94) {
-                  this.mobs.add(new FeralAutomaton(var68[0], var68[1], var68[2], this.rng));
-               }
+            if (var1.nightDebt.tidePhase != 0) {
+               this.wildlifeWasTide = true;
             }
          }
 
-         if (!var3 && var56 < 5 && this.rng.nextInt(3) == 0) {
+         boolean var3w = var1.nightDebt == null || var1.nightDebt.tidePhase == 0 && this.wildlifeReturnCd == 0;
+         int var56w = 0;
+
+         for (Mob var70c : this.mobs) {
+            if (var70c instanceof Wildlife || var70c instanceof StrataMob var70d && !var70d.def.hostile) {
+               var56w++;
+            }
+         }
+
+         if (!var3 && var3w && var56w < SpawnTables.get().capWildlife && this.rng.nextInt(3) == 0) {
             double[] var69 = this.findSpot(var1, var2, 10, 26);
             if (var69 != null) {
-               this.mobs.add(new Critter45a1(var69[0], var69[1], var69[2], this.rng));
+               int var69s = var1.gen.getStratumAt((int)Math.floor(var69[0]), (int)Math.floor(var69[2]));
+               List<String> var69w = SpawnTables.get().wildlife(var69s);
+               if (!var69w.isEmpty()) {
+                  String var69k = var69w.get(this.rng.nextInt(var69w.size()));
+                  Mob var69m = SpawnTables.get().create(var69k, var69[0], var69[1], var69[2], this.rng);
+                  if (var69m != null) {
+                     this.mobs.add(var69m);
+                  }
+               }
             }
          }
 
@@ -736,6 +795,22 @@ public final class MobManager {
             double[] var70 = this.findSpot(var1, var2, 12, 30);
             if (var70 != null && var1.getBlock((int)Math.floor(var70[0]), (int)Math.floor(var70[1] - 0.5), (int)Math.floor(var70[2])) == 1) {
                this.mobs.add(new MossStalker(var70[0], var70[1], var70[2], this.rng));
+            }
+         }
+
+         // STRATA 1.0 PHASE 4: rusted_scuttler special spawn - only near live
+         // surface cable runs (relay pylon / conduit trim), capped at 2. They
+         // chew the player grid apart if left alone.
+         if (SpawnTables.get().spawnable("rusted_scuttler")
+            && SpawnTables.get().count(this.mobs, "rusted_scuttler") < SpawnTables.get().capScuttler
+            && this.rng.nextInt(7) == 0) {
+            double[] var70s = this.findSpot(var1, var2, 14, 30);
+            if (var70s != null
+               && StrataMob.findCable(
+                  var1, (int)Math.floor(var70s[0]), (int)Math.floor(var70s[1]), (int)Math.floor(var70s[2]), 14
+               )
+                  != null) {
+               this.mobs.add(SpawnTables.get().create("rusted_scuttler", var70s[0], var70s[1], var70s[2], this.rng));
             }
          }
 
@@ -810,6 +885,12 @@ public final class MobManager {
       }
    }
 
+   public KilnWarden spawnKilnWarden(World var1, double var2, double var4, double var6) {
+      KilnWarden var8 = new KilnWarden(var2, var4, var6, this.rng);
+      this.mobs.add(var8);
+      return var8;
+   }
+
    public IronColossus spawnIronColossus(World var1, double var2, double var4, double var6) {
       IronColossus var8 = new IronColossus(var2, var4, var6, this.rng);
       this.mobs.add(var8);
@@ -833,7 +914,9 @@ public final class MobManager {
             var3 = new double[]{var2.x + 14.0, var2.y + 1.0, var2.z};
          }
 
-         Mob var4 = new Mob(Mob.Kind.HUSK_KING, var3[0], var3[1], var3[2], this.rng);
+         // V5.9 CANON: the generic boss riser summons the Act I anchor boss (the
+         // legacy husk_king placeholder is purged from every spawn table).
+         Mob var4 = new BrambleSentinel(var3[0], var3[1], var3[2], this.rng);
          this.mobs.add(var4);
          return var4;
       }
@@ -1031,10 +1114,10 @@ public final class MobManager {
          case VALKOR -> new double[]{1.0, 2.75, 1.0};
          case IRON_COLOSSUS -> new double[]{1.1391999745368957, 4.479999899864197, 0.7999999821186066};
          case KILN_WARDEN -> new double[]{0.9, 2.3, 0.9};
-         case VALKOR_IRON_COLOSSUS -> new double[]{1.9800000429153444, 6.6000001430511475, 1.6500000357627869};
-         case OPHIR_LEVIATHAN -> new double[]{2.604000020027161, 5.2700000405311584, 3.4100000262260437};
-         case SOLIS_ZERO -> new double[]{2.28000009059906, 6.000000238418579, 2.28000009059906};
-         case BRAMBLE_SENTINEL -> new double[]{5.210526371002198, 9.000000095367431, 5.210526371002198};
+         case VALKOR_IRON_COLOSSUS -> new double[]{4.0, 14.0, 4.0};
+         case OPHIR_LEVIATHAN -> new double[]{4.2, 7.2, 4.2};
+         case SOLIS_ZERO -> new double[]{2.6, 6.5, 2.6};
+         case BRAMBLE_SENTINEL -> new double[]{3.5, 9.0, 3.5};
          case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
          case HUSK -> new double[]{0.34, 1.9, 0.34};
          case GRAZER -> new double[]{0.52, 1.35, 0.52};
@@ -1046,6 +1129,21 @@ public final class MobManager {
          case MOSS_STALKER -> new double[]{0.55, 0.95, 0.55};
          case GLOOM_LURKER -> new double[]{0.4, 1.9, 0.4};
          case SLAG_HOUND -> new double[]{0.45, 1.0, 0.55};
+         case WILDLIFE_CINDER_BEETLE -> new double[]{0.35, 0.45, 0.35};
+         // STRATA 1.0 PHASE 4 strata mobs (mirrors Mob.aabbBase)
+         case WELD_HOUND -> new double[]{0.45, 1.0, 0.55};
+         case RUSTED_SCUTTLER -> new double[]{0.4, 0.7, 0.5};
+         case CONDUIT_EEL -> new double[]{0.5, 0.8, 0.5};
+         case PRESSURE_CRAB -> new double[]{0.85, 1.1, 0.75};
+         case PRISM_WRAITH -> new double[]{0.45, 1.9, 0.45};
+         case LOOM_KNIGHT -> new double[]{0.6, 2.4, 0.55};
+         case MOSS_STAG -> new double[]{0.6, 1.5, 0.6};
+         case LANTERN_RAY -> new double[]{0.6, 0.5, 0.6};
+         case CLOUD_GLIDER -> new double[]{0.7, 0.6, 0.7};
+         case NPC -> new double[]{0.35, 1.8, 0.35};
+         case FURNACE_FOREMAN_K9 -> new double[]{1.1, 3.4, 1.1};
+         case BATHYSPHERE_WARDEN -> new double[]{1.0, 1.6, 1.0};
+         case TWIN_RELAY_WARDEN -> new double[]{0.55, 2.2, 0.55};
       };
    }
 
@@ -1125,8 +1223,17 @@ public final class MobManager {
       public final int damage;
       public final int poise;
       public final float kbResist;
+      /** STRATA 1.0 PHASE 6: elite rig + scale (own key if shipped, fallback otherwise) */
+      public final String model;
+      public final String modelFallback;
+      public final float renderScale;
+      public final boolean twin;
 
       BossDef(String var1, String var2, List<String> var3, int var4, int var5, int var6, float var7) {
+         this(var1, var2, var3, var4, var5, var6, var7, null, null, 1.0F, false);
+      }
+
+      BossDef(String var1, String var2, List<String> var3, int var4, int var5, int var6, float var7, String var8, String var9, float var10, boolean var11) {
          this.id = var1;
          this.kind = var2;
          this.aliases = var3;
@@ -1134,6 +1241,10 @@ public final class MobManager {
          this.damage = var5;
          this.poise = var6;
          this.kbResist = var7;
+         this.model = var8;
+         this.modelFallback = var9;
+         this.renderScale = var10;
+         this.twin = var11;
       }
    }
 

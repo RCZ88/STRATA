@@ -1,6 +1,6 @@
 {
  "format": 1,
- "comment": "STRATA Phase 4 machine table: power draw + processing recipes. Keys resolve through ItemRegistry. Grid constants live under grid. Phase 5: billet recipes (crushed ore -> forged billet) feed the Vanguard tool path. Phase 7: floodlight_tower/arc_brazier are always-draw light fixtures (90/60 W), waterwheel_gen is a second head-pressure SOURCE cell, blast_furnace runs hot-blast smelting, conveyor_belt/capacitor_bank/dynamo_core join the grid as consumers.",
+ "comment": "STRATA v5.9 CANON MACHINE TABLE. The 16 canonical machines are locked to block IDs 193-208 (mach_* keys; arc_calibration_lathe at 198; mach_waterwheel_gen at 200 consolidates the three legacy hydro machines). Mk.I-IV tiers, facing and power states live in BlockEntity + ShapeMesher - never in duplicate block IDs. Legacy machines (blocks 118-168) stay registered and fully functional for saves, camps and the starter workshop. Grid constants under grid.",
  "grid": {
   "wattsPerHead": 45,
   "lossPerHop": 0.03,
@@ -160,18 +160,6 @@
    "hint": "Heavy alloy smelting. Feed ore + fuel (key 1), extract alloys (key 2). Hungry draw."
   },
   {
-   "key": "waterwheel_gen",
-   "power": 0,
-   "visualScale": 1.8,
-   "hint": "SOURCE: needs a water head above the wheel - deeper column = more watts."
-  },
-  {
-   "key": "waterwheel_generator",
-   "power": 0,
-   "visualScale": 2.2,
-   "hint": "The Great Sluice macro turbine. Massive head-pressure source; repair with RMB when broken."
-  },
-  {
    "key": "field_tether_stake",
    "power": 0,
    "visualScale": 1.25,
@@ -207,6 +195,154 @@
    "recipes": [],
    "visualScale": 1.25,
    "hint": "The gear forge: right-click opens calibration (E enhance, R reforge, K/V keep/revert, P pin, O surge)."
+  },
+  {
+   "key": "mach_rotary_drill",
+   "power": 0,
+   "hint": "TODO(bible): canonical drill rig - power draw and processing recipes not authored yet. Conductive grid member.",
+   "visualScale": 1.2
+  },
+  {
+   "key": "mach_fluid_pump_refinery",
+   "power": 0,
+   "hint": "Canonical refinery pump: pressurizes and refines fluid loads. TODO(bible): watt draw + refinery recipes pending the bible pass.",
+   "visualScale": 1.1
+  },
+  {
+   "key": "mach_jaw_crusher",
+   "power": 240,
+   "hint": "Canonical crusher (ore_crusher line): feed ORE (key 1) - crushes it into processed output (key 2 extracts). Needs grid power.",
+   "recipes": [
+    {
+     "in": "iron_ore",
+     "count": 1,
+     "out": "crushed_ferric",
+     "outCount": 2,
+     "ticks": 60
+    },
+    {
+     "in": "copper_ore",
+     "count": 1,
+     "out": "crushed_cupric",
+     "outCount": 2,
+     "ticks": 60
+    },
+    {
+     "in": "coal_ore",
+     "count": 1,
+     "out": "coal",
+     "outCount": 3,
+     "ticks": 40
+    },
+    {
+     "in": "gold_ore",
+     "count": 1,
+     "out": "coal",
+     "outCount": 1,
+     "ticks": 80
+    }
+   ],
+   "visualScale": 1.15
+  },
+  {
+   "key": "mach_blast_furnace",
+   "power": 420,
+   "hint": "Canonical heavy alloy smelting (blast_furnace line). Feed ore + fuel (key 1), extract alloy (key 2).",
+   "recipes": [
+    {
+     "in": "crushed_ferric",
+     "count": 2,
+     "out": "iron_block",
+     "outCount": 1,
+     "ticks": 150
+    },
+    {
+     "in": "crushed_cupric",
+     "count": 2,
+     "out": "copper_block",
+     "outCount": 1,
+     "ticks": 150
+    },
+    {
+     "in": "gold_ore",
+     "count": 1,
+     "out": "gold_block",
+     "outCount": 1,
+     "ticks": 160
+    },
+    {
+     "in": "iron_ore",
+     "count": 2,
+     "out": "iron_block",
+     "outCount": 1,
+     "ticks": 220
+    }
+   ],
+   "visualScale": 1.3
+  },
+  {
+   "key": "mach_assembler",
+   "power": 0,
+   "hint": "Canonical assembler bay. TODO(bible): assembly recipes not authored yet. Conductive grid member.",
+   "visualScale": 1.15
+  },
+  {
+   "key": "mach_robotics_bay",
+   "power": 0,
+   "hint": "Canonical robotics bay. TODO(bible): fabrication recipes not authored yet. Conductive grid member.",
+   "visualScale": 1.25
+  },
+  {
+   "key": "mach_waterwheel_gen",
+   "power": 0,
+   "hint": "CONSOLIDATED HYDRO SOURCE (was hydro_turbine / waterwheel_gen / waterwheel_generator): needs a water head above the wheel - deeper column = more watts.",
+   "visualScale": 1.4
+  },
+  {
+   "key": "mach_steam_geothermal",
+   "power": 0,
+   "hint": "Canonical geothermal bore. TODO(bible): source tuning pending - intended as a heat-driven power source.",
+   "visualScale": 1.2
+  },
+  {
+   "key": "mach_optical_relay_solar",
+   "power": 0,
+   "hint": "Canonical solar relay. TODO(bible): source tuning pending - intended as a daylight power source.",
+   "visualScale": 1.1
+  },
+  {
+   "key": "mach_aether_reactor",
+   "power": 0,
+   "hint": "Canonical aether reactor core. TODO(bible): reactor I/O not authored yet. Conductive grid member.",
+   "visualScale": 1.3
+  },
+  {
+   "key": "mach_battery_bank",
+   "power": 40,
+   "hint": "Canonical storage bank (capacitor_bank line): buffers surplus watts. Its charge bars mirror the live network ratio.",
+   "visualScale": 1.3
+  },
+  {
+   "key": "mach_hv_relay_transformer",
+   "power": 0,
+   "hint": "Canonical HV relay: carries power across long distances (hops cost loss %). Chain them between sources and loads.",
+   "visualScale": 1.2
+  },
+  {
+   "key": "mach_floodlight_pylon",
+   "power": 90,
+   "hint": "CANONICAL GRID LAMP (floodlight_tower line): wire to a live network - shines at full authored level while powered, goes dark on brownout."
+  },
+  {
+   "key": "mach_protocol_stash",
+   "power": 0,
+   "hint": "Canonical protocol stash. TODO(bible): interaction contract not authored yet. Conductive grid member.",
+   "visualScale": 0.9
+  },
+  {
+   "key": "mach_research_terminal",
+   "power": 20,
+   "hint": "Canonical research terminal: consults the campaign ledger. TODO(bible): research tree hooks pending."
   }
  ]
 }

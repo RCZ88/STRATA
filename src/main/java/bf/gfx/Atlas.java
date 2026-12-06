@@ -49,6 +49,9 @@ public final class Atlas {
       "wet_soot_recess"
    };
    private static final Map<String, Integer> MATERIAL_LAYERS = new HashMap<>();
+   /** v5.8 FLAT MOB COLORS: material name -> solid-color tile layer. Mobs and
+   * bosses render as pure color now (no tiled block textures) - see bake(). */
+   private static final Map<String, Integer> SOLID_FLAT_LAYERS = new HashMap<>();
    private static final Map<String, Integer> BLOCK_TEXTURE_LAYERS = new HashMap<>();
    private static final int HANDLE = -9747421;
    private final int[] layersOut = new int[2];
@@ -61,6 +64,13 @@ public final class Atlas {
 
    public static int materialLayer(String var0) {
       Integer var1 = MATERIAL_LAYERS.get(var0);
+      return var1 == null ? -1 : var1;
+   }
+
+   /** Layer index of the flat (solid-color) tile for a DesignBridge material,
+   * or -1 if flat layers are not baked / the material is unknown. */
+   public static int solidFlatLayer(String var0) {
+      Integer var1 = SOLID_FLAT_LAYERS.get(var0);
       return var1 == null ? -1 : var1;
    }
 
@@ -1128,6 +1138,7 @@ public final class Atlas {
    public void bake(BlockRegistry var1) {
       this.layerMaterialOverride.clear();
       MATERIAL_LAYERS.clear();
+      SOLID_FLAT_LAYERS.clear();
       BLOCK_TEXTURE_LAYERS.clear();
       ArrayList<String> var2 = new ArrayList();
 
@@ -1146,6 +1157,7 @@ public final class Atlas {
 
       var25 += var24.explicitItems().size();
       var25 += var2.size();
+      var25 += DesignBridge.HEX_PALETTE.length;
       this.layers = Math.max(1, var25);
       this.albedo = new int[this.layers * 16 * 16];
       this.mat = new int[this.layers * 16 * 16];
@@ -1319,6 +1331,26 @@ public final class Atlas {
 
          MATERIAL_LAYERS.put(var41, var29);
          this.avg[var29] = this.avgOf(var47);
+         this.layerOwner = 3;
+         var29++;
+      }
+
+      // v5.8 FLAT MOB COLORS: one 16x16 SOLID tile per DesignBridge palette
+      // entry. Boxmodel mobs/bosses render through these instead of tiled
+      // block textures - "it should be just the color". Emissive palette
+      // entries (thermal/voltage/optic) keep their hue so boss eyes still
+      // read as glowing.
+      for (Object[] var53f : DesignBridge.HEX_PALETTE) {
+         int var47f = var29 * 16 * 16;
+         int var54f = 0xFF000000 | (Integer)var53f[1] << 16 | (Integer)var53f[2] << 8 | (Integer)var53f[3];
+
+         for (int var58f = 0; var58f < 256; var58f++) {
+            this.albedo[var47f + var58f] = var54f;
+            var28[var47f + var58f] = 0.5F;
+         }
+
+         SOLID_FLAT_LAYERS.put((String)var53f[4], var29);
+         this.avg[var29] = var54f;
          this.layerOwner = 3;
          var29++;
       }

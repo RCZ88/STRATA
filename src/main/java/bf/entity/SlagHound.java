@@ -4,7 +4,7 @@ import bf.phys.Physics;
 import bf.util.Rng;
 import bf.world.World;
 
-public final class SlagHound extends BoxmodelMob {
+public class SlagHound extends BoxmodelMob {
    public static final float PACK_RUSH_MULT = 1.28F;
    public static final float RENDER_SCALE = 1.0F;
    public boolean packRush;

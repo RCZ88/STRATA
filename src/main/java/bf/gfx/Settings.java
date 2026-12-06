@@ -158,6 +158,11 @@ public final class Settings {
             this.flags.put("denoise", true);
             this.flags.put("bloom", true);
       }
+      // v5.9.1: presets also set the v5.8-era live toggles so the settings
+      // file is the single source of truth (the old live-only rows silently
+      // reverted every boot - "settings don't do anything" bug).
+      this.flags.put("taa", true);
+      this.flags.put("sharpen", true);
       // v5.6.1: presets NO LONGER touch renderScale - graphics quality and
       // resolution are two separate settings (user request). scalePct stays
       // exactly what the user set in the RENDER SCALE row.
@@ -166,18 +171,34 @@ public final class Settings {
    public boolean apply(Renderer var1) {
       Renderer.Rtx var2 = var1.rtx;
       var2.gi = this.bool("rtgi") ? (this.presetName.equals("ultra") ? 2 : 1) : 0;
-      if (var1.softwareGL) {
-         var2.gi = 0;
-      }
-
-      var2.ssr = this.bool("ssr") && !var1.softwareGL;
+      // STRATA 1.0 "SETTINGS ARE ALIVE" FIX: on software GL (llvmpipe) GI/SSR
+      // used to be silently forced OFF on every apply(), which read as "the
+      // graphics settings do nothing". They now honor the user's choice on
+      // every driver - software GL only prints a one-time performance warning
+      // (Renderer warns when it first dispatches GI on a software renderer).
+      var2.ssr = this.bool("ssr");
       var2.shadows = this.bool("shadows");
       var2.denoise = this.bool("denoise");
       var2.bloom = this.bool("bloom");
-      var2.bloomHigh = this.bool("bloomHigh");
+      // STRATA 1.0: a MISSING key must not default bloom to HIGH - bool()
+      // defaults true, so fresh installs booted with the strongest glow.
+      var2.bloomHigh = this.flags.containsKey("bloomHigh") && this.flags.get("bloomHigh").booleanValue();
       var1.pom = this.bool("pom");
+      // v5.9.1: the v5.8 live-only toggles are persisted settings now.
+      var2.taa = this.bool("taa");
+      var2.sharpen = this.bool("sharpen");
+      var2.gtao = this.bool("gtao");
+      // v5.9.1: fog/vignette/dark-out were live-only and silently reverted
+      // every boot; they persist now too.
+      var2.fog = this.bool("fog");
+      var2.vignette = this.bool("vignette");
+      var2.darkOut = this.bool("darkOut");
+      // v5.9.1: softwareGL (llvmpipe) no longer LOCKS the render scale to 50%.
+      // The user's RENDER SCALE row is honored on every driver; software
+      // rendering only warns. The old lock made every scale/resolution setting
+      // look completely dead on Linux fallback GL.
       boolean var3 = var2.renderScale != this.scalePct;
-      var2.renderScale = var1.softwareGL ? 50 : this.scalePct;
+      var2.renderScale = this.scalePct;
       if (var3) {
          var1.requestResize();
       }

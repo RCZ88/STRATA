@@ -12,6 +12,7 @@ import bf.game.GameState;
 import bf.game.ItemRegistry;
 import bf.game.ItemStack;
 import bf.game.Journal;
+import bf.game.Keybinds;
 import bf.game.Quests;
 import bf.game.Tools;
 import bf.game.WeaponMk;
@@ -122,6 +123,8 @@ public final class Hud {
    private double slotChangedAt = -10.0;
    public String gridTelemetry = "";
    public String machineStatus = "";
+   /** v5.7: reusable machine-GUI bind struct (zero alloc per frame). */
+   private final bf.ui.MachineScreenLayout.MachineBinds machineBinds = new bf.ui.MachineScreenLayout.MachineBinds();
    public String machineAimName = "";
    public static final double BOSS_HUD_RANGE = 96.0;
    private boolean managerAsync = true;
@@ -290,6 +293,68 @@ public final class Hud {
       }
    }
 
+   /** STRATA 1.0: floating name tags. NPCs and narrative props always carry
+    * their label; with the debug overlay on, every boxmodel mob and prop in
+    * range is tagged (model key + spawn id) so artists can identify any
+    * JSON-model spawn from a glance. */
+   public void renderNameTags(
+      GameState var1, Matrix4f var2, int var3, int var4, Player var5, List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
+   ) {
+      if (var5 == null) {
+         return;
+      }
+
+      float var10 = Math.max(1.4F, (float)var4 / 620.0F);
+      this.ui.begin(var3, var4);
+      org.joml.Vector4f var11 = new org.joml.Vector4f();
+      if (var6 != null) {
+         for (Mob var13 : var6) {
+            if (var13.dead || !(var13 instanceof bf.entity.BoxmodelMob var14)) {
+               continue;
+            }
+
+            boolean var15 = var13 instanceof bf.entity.NpcEntity || var13 instanceof bf.world.PropPlacer.PropEntity;
+            if (!var15 && !var7) {
+               continue;
+            }
+
+            double var16 = var13.x - var5.x;
+            double var18 = var13.z - var5.z;
+            double var20 = var13.y - var5.y;
+            double var22 = var16 * var16 + var18 * var18 + var20 * var20;
+            double var24 = var15 ? 144.0 : 1024.0;
+            if (var22 > var24) {
+               continue;
+            }
+
+            String var26;
+            int var27;
+            if (var13 instanceof bf.entity.NpcEntity var28) {
+               var26 = var28.displayName;
+               var27 = 0xffe9b04d;
+            } else if (var13 instanceof bf.world.PropPlacer.PropEntity var29) {
+               var26 = var29.note != null && !var29.note.isEmpty() ? var29.propModel + " - " + var29.note : var29.propModel;
+               var27 = 0xff9fc6c8;
+            } else {
+               String var30 = var14.modelKey();
+               var26 = var13 instanceof bf.entity.StrataMob var31 ? var31.spawnId + " (" + var30 + ")" : var30;
+               var27 = 0xffa4b8d4;
+            }
+
+            double var32 = var13 instanceof bf.entity.NpcEntity var33 ? 2.1 : 1.6;
+            var11.set((float)var13.x, (float)(var13.y + var32), (float)var13.z, 1.0F).mul(var2);
+            if (var11.w > 0.001F) {
+               float var34 = (var11.x / var11.w * 0.5F + 0.5F) * (float)var3;
+               float var35 = (1.0F - (var11.y / var11.w * 0.5F + 0.5F)) * (float)var4;
+               float var36 = Math.max(0.35F, 1.0F - (float)(var22 / var24) * 0.75F);
+               this.ui.textC(var34, var35, var26, (var27 >> 16 & 0xFF) / 255.0F, (var27 >> 8 & 0xFF) / 255.0F, (var27 & 0xFF) / 255.0F, var36, var10);
+            }
+         }
+      }
+
+      this.ui.end();
+   }
+
    public static boolean bossHudGate(Player var0, Mob var1) {
       if (var0 != null && var1 != null && !var1.dead) {
          double var2 = var1.x - var0.x;
@@ -361,6 +426,33 @@ public final class Hud {
                      String var26 = Blocks.name(var25).toUpperCase() + "  -  CLICK TO OPERATE";
                      this.ui.textC(var75, var23 + 18.0F * var18, var26, Ui2D.VOLTAGE[0], Ui2D.VOLTAGE[1], Ui2D.VOLTAGE[2], 0.92F, var18 * 0.7F);
                   }
+
+                  // v5.9.1 DEBUG HOVER TAG: every generated thing from a JSON
+                  // model names itself at the crosshair (trees, litho, flora
+                  // props, landmarks, macro sites) so spawn bugs are identifiable
+                  // in the field. Plain blocks fall back to their block key.
+                  if (var25 != 0) {
+                     try {
+                        String varProv = bf.world.gen.GenProvenance.tagAt(var8, var24.x(), var24.y(), var24.z());
+                        if (varProv != null) {
+                           String varTag = "[JSON] " + varProv.toUpperCase() + "  [" + var24.x() + "," + var24.y() + "," + var24.z() + "]";
+                           this.ui.textC(var75, var23 + 30.0F * var18, varTag, CYAN[0], CYAN[1], CYAN[2], 0.9F, var18 * 0.62F);
+                        }
+                     } catch (Exception varProvEx) {
+                     }
+                  }
+               }
+
+               // v5.9.1 PROXIMITY DEBUG LINE: the nearest generated JSON-model
+               // feature shows its name + distance even when not aimed at.
+               try {
+                  String varNear = bf.world.gen.GenProvenance.nearestFeature(var8, var3.x, var3.z, 28);
+                  if (varNear != null) {
+                     this.ui.textC(
+                        var75, var23 + 42.0F * var18, "NEARBY: " + varNear.toUpperCase(), NEUTRAL[0], NEUTRAL[1], NEUTRAL[2], 0.72F, var18 * 0.55F
+                     );
+                  }
+               } catch (Exception varNearEx) {
                }
             } catch (Exception var74) {
             }
@@ -720,6 +812,31 @@ public final class Hud {
             this.ui.textC((float)var1 / 2.0F, 20.0F, var14, 1.0F, 1.0F, 0.85F, 1.0F, var18);
          }
 
+         // v5.9.1 PHASE 3: NIGHT DEBT TIDE BANNER - persistent during the
+         // telegraph and the tide itself (the single-fire toasts scroll away).
+         try {
+            if (var8.nightDebt != null && var8.nightDebt.tidePhase > 0) {
+               boolean varTelegraph = var8.nightDebt.tidePhase == 1;
+               int varRemain = var8.nightDebt.tideRemaining / 20;
+               String varTideMsg = varTelegraph
+                  ? "NIGHT DEBT TIER " + var8.nightDebt.tideTier + " - A GLOOM TIDE GATHERS (" + varRemain + " S) - LIGHT YOUR GRID"
+                  : "GLOOM TIDE - TIER " + var8.nightDebt.tideTier + " (" + varRemain + " S) - STAND IN LIGHT 12+";
+               float varPulse = 0.75F + 0.25F * (float)Math.sin((double)System.nanoTime() * 1.0E-9 * 6.0);
+               this.ui.hazardStripes((float)var1 / 2.0F - 220.0F * var18, 40.0F * var18, 440.0F * var18, 10.0F * var18);
+               this.ui.textC(
+                  (float)var1 / 2.0F,
+                  56.0F * var18,
+                  varTideMsg,
+                  Ui2D.HAZARD[0],
+                  Ui2D.HAZARD[1],
+                  Ui2D.HAZARD[2],
+                  varPulse,
+                  var18 * 0.85F
+               );
+            }
+         } catch (Exception varTideEx) {
+         }
+
          if (var9.formLockWarnTicks > 0) {
             var9.formLockWarnTicks--;
             float var112 = Math.min(1.0F, (float)var9.formLockWarnTicks / 20.0F);
@@ -936,6 +1053,136 @@ public final class Hud {
       }
    }
 
+
+   /**
+    * v5.7 (spec 6.4): the JSON-authored modular machine GUI. Lays the parsed
+    * machine_<key>.ui.json out on its canonical 1440x780 canvas, resolves the
+    * live machine binds, then executes the typed draw list through Ui2D
+    * primitives with theme tokens. Returns false when no screen is authored
+    * (caller falls back to the legacy panel).
+    */
+   private boolean drawMachineScreenJson(int var1, int var2, float var3, ElectricalSystem.MachineDef var4, ElectricalSystem var5, int var6, int var7, int var8) {
+      bf.ui.MachineScreenLayout var9 = bf.ui.MachineScreenLayout.forMachine(var4.key);
+      if (var9 == null) {
+         return false;
+      } else {
+         var9.layout(1440.0F, 780.0F);
+         ElectricalSystem.MachineState var10 = var5.machineState.get(ElectricalSystem.key(var6, var7, var8));
+         boolean var11 = var5.isCellEnergized(var6, var7, var8);
+         boolean var12 = var10 != null && var10.active != null;
+         bf.ui.MachineScreenLayout.MachineBinds var13 = this.machineBinds;
+         var13.powerOn = var11;
+         var13.setStatusCode(var11, var12, var11 && var5.powerAt(var6, var7, var8) > 0.01F && !var12);
+         var13.customName = Blocks.name(var4.blockId).toUpperCase();
+         var13.activeRecipeId = var12 ? itemName(var10.active.outKey).toUpperCase() : "";
+         var13.cycleProgress = var12 ? Math.clamp((float)var10.progress / (float)Math.max(1, var10.active.ticks), 0.0F, 1.0F) : 0.0F;
+         var13.inKey = var10 != null && var10.inCount > 0 ? itemName(var10.inKey) : "";
+         var13.inCount = var10 != null ? var10.inCount : 0;
+         var13.outKey = var10 != null && var10.outCount > 0 ? itemName(var10.outKey) : "";
+         var13.outCount = var10 != null ? var10.outCount : 0;
+         var13.watts = var4.watts;
+         var13.gridRatio = Math.min(1.0F, var5.gridSupply());
+         var13.fluidInRatio = 0.0F;
+         var13.fluidOutRatio = 0.0F;
+         var13.tempRatio = 0.0F;
+         var13.flowRateLs = 0.0F;
+         var13.pressureBar = 0.0F;
+         var13.nightDebtDeltaKw = (float)var4.watts / 1000.0F;
+         bf.ui.MachineScreenLayout.DrawList var14 = var9.buildDrawList(var13);
+         float var15 = Math.min((float)var1 * 0.92F / 1440.0F, (float)var2 * 0.88F / 780.0F);
+         float var16 = ((float)var1 - 1440.0F * var15) / 2.0F;
+         float var17 = ((float)var2 - 780.0F * var15) / 2.0F;
+         this.ui.plate(var16 - 8.0F, var17 - 8.0F, 1440.0F * var15 + 16.0F, 780.0F * var15 + 16.0F, 10.0F);
+         this.ui.hazardStripes(var16, var17 - 4.0F, 1440.0F * var15, 6.0F);
+
+         float var23 = Math.max(0.55F, var3 * 0.8F);
+
+         for (int var18 = 0; var18 < var14.count; var18++) {
+            float var19 = var16 + var14.x[var18] * var15;
+            float var20 = var17 + var14.y[var18] * var15;
+            float var21 = var14.w[var18] * var15;
+            float var22 = var14.h[var18] * var15;
+            switch (var14.cmd[var18]) {
+               case bf.ui.MachineScreenLayout.D_PANEL: {
+                  float[] var24 = bf.ui.UiTheme.rgba(var14.s1[var18] != null ? var14.s1[var18] : "layer1Panel");
+                  this.ui.chamferPanel(var19, var20, var21, var22, var15, false);
+                  if (var24[3] < 1.0F) {
+                     this.ui.rect(var19 + 2.0F, var20 + 2.0F, var21 - 4.0F, var22 - 4.0F, var24[0], var24[1], var24[2], var24[3]);
+                  }
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_TEXT:
+                  if (var14.s0[var18] != null) {
+                     float[] var25 = bf.ui.UiTheme.rgba(var14.s1[var18] != null ? var14.s1[var18] : "lumenCurrent");
+                     this.ui.text(var19, var20, var14.s0[var18], var25[0], var25[1], var25[2], 1.0F, var23);
+                  }
+                  break;
+               case bf.ui.MachineScreenLayout.D_TANK: {
+                  float[] var26 = bf.ui.UiTheme.rgba(var14.s0[var18] != null ? var14.s0[var18] : "abyssalCryo");
+                  this.ui.screenPanel(var19, var20, var21, var22);
+                  float var27 = Math.max(0.0F, Math.min(1.0F, var14.f0[var18]));
+                  if (var27 > 0.0F) {
+                     float var28 = (var22 - 4.0F) * var27;
+                     this.ui.rect(var19 + 2.0F, var20 + var22 - 2.0F - var28, var21 - 4.0F, var28, var26[0], var26[1], var26[2], 0.85F);
+                  }
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_BAR: {
+                  float[] var29 = bf.ui.UiTheme.rgba(var14.s0[var18] != null ? var14.s0[var18] : "powerArc");
+                  this.ui.meter(var19, var20, var21, Math.max(6.0F, var22), var14.f0[var18], var29);
+                  if (var14.s0[var18] != null && !var14.s0[var18].startsWith("#")) {
+                     this.ui.text(var19, var20 - 12.0F * var23, var14.s0[var18], var29[0], var29[1], var29[2], 1.0F, var23 * 0.8F);
+                  }
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_ARROW: {
+                  float[] var30 = bf.ui.UiTheme.rgba(var14.s0[var18] != null ? var14.s0[var18] : "abyssalCryo");
+                  this.ui.meter(var19, var20 + var22 / 2.0F - 3.5F, var21, 7.0F, var14.f0[var18], var30);
+                  this.ui.text(var19 + var21 - 40.0F * var23, var20 + 4.0F, Math.round(var14.f0[var18] * 100.0F) + "%", var30[0], var30[1], var30[2], 1.0F, var23 * 0.7F);
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_SLOT: {
+                  float[] var31 = bf.ui.UiTheme.rgba("layer3Slot");
+                  this.ui.chamferPanel(var19, var20, var21, var22, 1.0F, false);
+                  this.ui.rect(var19 + 1.0F, var20 + 1.0F, var21 - 2.0F, var22 - 2.0F, var31[0], var31[1], var31[2], 1.0F);
+                  if (var14.s0[var18] != null && !var14.s0[var18].isEmpty()) {
+                     this.ui.text(var19 + 4.0F, var20 + var22 - 12.0F * var23, var14.s0[var18], 0.8F, 0.82F, 0.85F, 1.0F, var23 * 0.7F);
+                     if (var14.f1[var18] > 0.0F) {
+                        this.ui.textC(var19 + var21 - 10.0F, var20 + 4.0F, "x" + (int)var14.f1[var18], Ui2D.CERAMIC[0], Ui2D.CERAMIC[1], Ui2D.CERAMIC[2], 1.0F, var23 * 0.7F);
+                     }
+                  }
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_PILL: {
+                  float[] var32 = bf.ui.UiTheme.rgba(var14.s1[var18] != null ? var14.s1[var18] : "runningOk");
+                  this.ui.statusPill(var19, var20, var14.s0[var18], var14.s0[var18] != null ? var14.s0[var18] : "", var32, var23);
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_METRIC: {
+                  float[] var33 = bf.ui.UiTheme.rgba("lumenCurrent");
+                  float[] var34 = bf.ui.UiTheme.rgba("borderSubtle");
+                  this.ui.text(var19, var20, var14.s1[var18] != null ? var14.s1[var18] : "", var34[0], var34[1], var34[2], 1.0F, var23 * 0.75F);
+                  this.ui.text(var19, var20 + 11.0F * var23, var14.s0[var18] != null ? var14.s0[var18] : "", var33[0], var33[1], var33[2], 1.0F, var23 * 0.85F);
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_TOGGLE: {
+                  boolean var35 = var14.f0[var18] > 0.5F;
+                  this.ui.toggleSwitch(var19, var20, var21, Math.max(6.0F, var22), var35);
+                  break;
+               }
+               case bf.ui.MachineScreenLayout.D_BORDER: {
+                  float[] var36 = bf.ui.UiTheme.rgba("borderStrong");
+                  this.ui.chamferPanel(var19, var20, var21, var22, 1.0F, false);
+                  this.ui.text(var19 + 8.0F, var20 + 6.0F, var14.s0[var18] != null ? var14.s0[var18] : "", var36[0], var36[1], var36[2], 1.0F, var23 * 0.75F);
+               }
+            }
+         }
+
+         this.ui.textC(var16 + 720.0F * var15, var17 + 770.0F * var15, "[E] CLOSE", Ui2D.BORDER_STRONG[0], Ui2D.BORDER_STRONG[1], Ui2D.BORDER_STRONG[2], 1.0F, var23 * 0.75F);
+         return true;
+      }
+   }
+
    private void drawMachinePanel(int var1, int var2, GameState var3, World var4, float var5) {
       int var6 = var3.machineX;
       int var7 = var3.machineY;
@@ -944,6 +1191,11 @@ public final class Hud {
       ElectricalSystem var10 = var4.electrical;
       if (var9 > 0 && var10 != null && var10.isGridBlock(var9)) {
          ElectricalSystem.MachineDef var11 = var10.machineDef(var9);
+         // v5.7 (spec 6.4): render the JSON-authored modular machine screen when
+         // one exists; fall back to the legacy hardcoded panel otherwise.
+         if (var11 != null && this.drawMachineScreenJson(var1, var2, var5, var11, var10, var6, var7, var8)) {
+            return;
+         }
          ElectricalSystem.MachineState var12 = var10.machineState.get(ElectricalSystem.key(var6, var7, var8));
          float var13 = Math.min((float)var1 - 60.0F, 560.0F * var5);
          float var14 = 226.0F * var5;
@@ -1308,43 +1560,111 @@ public final class Hud {
       this.lastChunks = var1.chunksDrawn();
    }
 
+   /** v5.8 GUIDE PANEL: the old controls panel was a bare all-caps text list
+    * ("the guide UI only has text on them"). It is now a structured two-column
+    * guide: section headers with accent bars, an ICON on every row (atlas tool /
+    * block tiles), and real key chips - the same visual language as the rest of
+    * the HUD. */
    public void renderControls(int var1, int var2, World var3, Player var4) {
       this.ui.begin(var1, var2);
       float var5 = Math.max(1.4F, (float)var2 / 560.0F);
-      float var6 = 340.0F;
-      float var7 = 268.0F;
+      float var6 = 560.0F;
+      // v5.9.1: 296 -> 348 - two extra rows (ALT frees mouse, CODEX pointer)
+      // overflowed the old panel at 1080p+ UI scales.
+      float var7 = 348.0F;
       float var8 = (float)var1 - var6 - 12.0F;
       float var9 = 12.0F;
-      this.panelTac(var8, var9, var6, var7, NEUTRAL, 0.78F);
-      String[] var10 = new String[]{
-         "CONTROLS",
-         "",
-         "WASD - MOVE        SPACE - JUMP",
-         "CTRL - SPRINT      SHIFT - SNEAK",
-         "Q - DODGE (STAMINA + I-FRAMES)",
-         "F - FLY (CREATIVE) G - STEP ASSIST",
-         "E - INVENTORY + CRAFTING",
-         "LMB - MINE / ATTACK  RMB - PLACE",
-         "MMB - PICK BLOCK   1-9 / WHEEL - SLOT",
-         "F10 - BLOCK/SMOOTH TERRAIN",
-         "F4 - DEBUG VIEW    F5 - BACKFACE CULL",
-         "F3 - DEBUG INFO    F1 - HIDE HUD",
-         "F2 - SCREENSHOT    F11 - FULLSCREEN",
-         "Z (HOLD) - REWIND TIME",
-         "T OR / - CONSOLE   C - THIS PANEL",
-         "ESC - MENU (SETTINGS/SEED)",
-         "",
-         "POISE BREAKS STAGGER - DODGE PAYS OFF"
-      };
-      float var11 = var9 + 8.0F;
-
-      for (int var12 = 0; var12 < var10.length; var12++) {
-         boolean var13 = var12 == 0;
-         this.ui.text(var8 + 10.0F, var11, var10[var12], var13 ? 1.0F : 0.85F, var13 ? 0.85F : 0.9F, var13 ? 0.6F : 1.0F, 1.0F, var5);
-         var11 += 10.0F * var5;
+      this.panelTac(var8, var9, var6, var7, NEUTRAL, 0.82F);
+      this.ui.text(var8 + 12.0F, var9 + 8.0F, "FIELD GUIDE", AMBER[0], AMBER[1], AMBER[2], 1.0F, var5);
+      this.ui.rect(var8 + 12.0F, var9 + 21.0F, 120.0F, 1.0F, CYAN[0], CYAN[1], CYAN[2], 0.8F);
+      this.ui.text(var8 + var6 - 12.0F - this.ui.textWidth("C / H / ESC - CLOSE", var5 * 0.7F), var9 + 9.0F, "C / H / ESC - CLOSE", 0.55F, 0.58F, 0.64F, 0.9F, var5 * 0.7F);
+      int var10 = this.iconLayerSword();
+      int var11 = this.iconLayerPick();
+      int var12 = BlockRegistry.get().def(103).layerSide;
+      int var13 = BlockRegistry.get().def(22).layerTop;
+      int var14 = BlockRegistry.get().def(168).layerSide;
+      float var15 = var9 + 30.0F;
+      float var16 = var8 + 12.0F;
+      float var17 = var6 / 2.0F - 20.0F;
+      // v5.9.1: key chips read the LIVE bind table (rebinding updates them).
+      String varKbMove = (Keybinds.keyName(Keybinds.key(Keybinds.InputAction.FORWARD)) + Keybinds.keyName(Keybinds.key(Keybinds.InputAction.LEFT)) + Keybinds.keyName(Keybinds.key(Keybinds.InputAction.BACK)) + Keybinds.keyName(Keybinds.key(Keybinds.InputAction.RIGHT)));
+      if (varKbMove.length() > 12) {
+         varKbMove = varKbMove.substring(0, 12);
       }
 
+      var15 = this.guideSection(var16, var15, var17, "MOVEMENT", var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "MOVE", varKbMove, var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "JUMP / SWIM UP", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.JUMP)), var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "SPRINT", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.SPRINT)), var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "SNEAK", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.SNEAK)), var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "STEP ASSIST", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.STEP_ASSIST)), var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "FLY (CREATIVE)", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.FLY)), var5);
+      var15 = this.guideRow(var16, var15, var17, var14, "ALT FREES MOUSE", "ALT", var5);
+      float var18 = var9 + 30.0F;
+      float var19 = var8 + var6 / 2.0F + 8.0F;
+      var18 = this.guideSection(var19, var18, var17, "COMBAT", var5);
+      var18 = this.guideRow(var19, var18, var17, var10, "ATTACK / MINE", "LMB", var5);
+      var18 = this.guideRow(var19, var18, var17, var10, "DODGE (I-FRAMES)", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.DODGE)), var5);
+      var18 = this.guideRow(var19, var18, var17, var10, "HOTBAR SLOT", "1-9 / WHEEL", var5);
+      var18 = this.guideSection(var19, var18, var17, "BUILD", var5);
+      var18 = this.guideRow(var19, var18, var17, var11, "PLACE BLOCK", "RMB", var5);
+      var18 = this.guideRow(var19, var18, var17, var11, "PICK BLOCK", "MMB", var5);
+      var18 = this.guideRow(var19, var18, var17, var11, "BLOCK SHAPES", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.SHAPE)), var5);
+      var18 = this.guideSection(var19, var18, var17, "SURVIVE", var5);
+      var18 = this.guideRow(var19, var18, var17, var12, "HELD TORCH LIGHTS THE DARK", "HOLD IT", var5);
+      var18 = this.guideRow(var19, var18, var17, var13, "INVENTORY + CRAFTING", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.INVENTORY)), var5);
+      var18 = this.guideRow(var19, var18, var17, var13, "CONSOLE", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.CONSOLE)), var5);
+      var18 = this.guideRow(var19, var18, var17, var13, "REWIND TIME (HOLD)", Keybinds.keyName(Keybinds.key(Keybinds.InputAction.REWIND)), var5);
+      var18 = this.guideRow(var19, var18, var17, var13, "MENU / SETTINGS", "ESC", var5);
+      float var20 = Math.max(var15, var18);
+      this.ui.rect(var8 + 12.0F, var20 + 2.0F, var6 - 24.0F, 1.0F, AMBER[0] * 0.5F, AMBER[1] * 0.5F, AMBER[2] * 0.5F, 0.7F);
+      this.ui.text(var8 + 12.0F, var20 + 8.0F, "POISE BREAKS STAGGER - DODGE PAYS OFF", 1.0F, 0.85F, 0.6F, 0.95F, var5 * 0.8F);
+      this.ui.text(var8 + 12.0F, var20 + 20.0F, "ESC MENU > GUIDE / CODEX = FULL MANUAL + IMAGES", 0.55F, 0.72F, 0.78F, 0.95F, var5 * 0.8F);
+      this.ui.text(var8 + 12.0F, var20 + 32.0F, "F1 HUD   F3 DEBUG   F4 VIEWS   F2 SHOT   F11 FULL", 0.55F, 0.58F, 0.64F, 0.9F, var5 * 0.8F);
       this.ui.end();
+   }
+
+   private int iconLayerSword() {
+      for (Tools.Def var1 : Tools.all()) {
+         if (var1.kind == Tools.Kind.SWORD) {
+            return var1.layer;
+         }
+      }
+
+      return -1;
+   }
+
+   private int iconLayerPick() {
+      for (Tools.Def var1 : Tools.all()) {
+         if (var1.kind == Tools.Kind.PICKAXE) {
+            return var1.layer;
+         }
+      }
+
+      return -1;
+   }
+
+   private float guideSection(float var1, float var2, float var3, String var4, float var5) {
+      this.ui.rect(var1, var2 + 2.0F, 3.0F, 9.0F * var5, CYAN[0], CYAN[1], CYAN[2], 0.9F);
+      this.ui.text(var1 + 8.0F, var2, var4, AMBER[0], AMBER[1], AMBER[2], 1.0F, var5 * 0.9F);
+      this.ui.rect(var1, var2 + 11.0F * var5, var3, 1.0F, 0.2F, 0.22F, 0.26F, 0.8F);
+      return var2 + 17.0F * var5;
+   }
+
+   private float guideRow(float var1, float var2, float var3, int var4, String var5, String var6, float var7) {
+      if (var4 >= 0) {
+         this.ui.iconFlat(var1 + 1.0F, var2, 11.0F * var7, var4);
+      } else {
+         this.ui.rect(var1 + 1.0F, var2, 11.0F * var7, 11.0F * var7, 0.16F, 0.17F, 0.2F, 0.9F);
+      }
+
+      this.ui.text(var1 + 16.0F * var7, var2 + 1.0F * var7, var5, 0.82F, 0.86F, 0.92F, 0.95F, var7 * 0.85F);
+      float var8 = this.ui.textWidth(var6, var7 * 0.8F);
+      float var9 = var1 + var3 - var8 - 10.0F * var7;
+      this.ui.rect(var9, var2 - 1.0F, var8 + 8.0F * var7, 12.0F * var7, 0.1F, 0.11F, 0.13F, 0.95F);
+      this.ui.rect(var9, var2 - 1.0F, var8 + 8.0F * var7, 1.0F, 0.35F, 0.38F, 0.44F, 0.9F);
+      this.ui.textC(var9 + var8 / 2.0F + 4.0F * var7, var2 + 0.5F * var7, var6, 0.95F, 0.97F, 1.0F, 0.95F, var7 * 0.8F);
+      return var2 + 15.0F * var7;
    }
 
    public void renderConsole(Console var1, int var2, int var3) {

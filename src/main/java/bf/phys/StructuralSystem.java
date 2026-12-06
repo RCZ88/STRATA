@@ -16,8 +16,18 @@ public final class StructuralSystem {
    public static final float STRAIN_THRESHOLD = 0.75F;
    public static final int MAX_COLLAPSES_PER_TICK = 16;
    public static final int FRACTURE_WARN_TICKS = 60;
-   private static final int BOX_H = 16;
+   /** v5.7 P0.4: shrunk 16 -> 8 per the Phase-0 spec. The old 33x41x33 box
+    * scanned 44,613 cells per seed (7.9% total / ~20% main-thread CPU in the
+    * 160 s JFR); 17x41x17 = 11,849 cells max (~3.8x cheaper) while still
+    * covering every bearing transfer the collapse solver needs (all
+    * structural tests use spans <= 8 blocks horizontally). */
+   private static final int BOX_H = 8;
    private static final int BOX_V = 20;
+   /** v5.7 P0.4: hard per-tick drain budget (ms) for the synchronous path. */
+   private static final long TICK_BUDGET_NS = 1500000L;
+   /** v5.7 P0.4: absolute seed cap per sync tick so one burst cannot pin the
+    * thread even when each revalidate runs hot. */
+   private static final int MAX_SEEDS_PER_TICK = 8;
    public static final float RECOVERY_RATIO = 0.9F;
    private final World world;
    private Listener listener;
@@ -134,13 +144,23 @@ public final class StructuralSystem {
    public void tick() {
       this.currentTick++;
       if (!this.async) {
-         if (!this.dirtyQ.isEmpty()) {
+         // v5.7 P0.4: drain seeds under a 1.5 ms nanoTime budget (previously
+         // exactly one seed per tick, so a burst could stall revalidation for
+         // hundreds of ticks while the queue itself was the CPU hog).
+         long var15 = System.nanoTime();
+         int var16 = 0;
+
+         while (!this.dirtyQ.isEmpty() && var16 < MAX_SEEDS_PER_TICK) {
             long[] var1 = this.dirtyQ.poll();
             int var2 = World.unpackX(var1[0]);
             int var3 = World.unpackY(var1[0]);
             int var4 = World.unpackZ(var1[0]);
             this.dirtySet.remove(var1[0]);
             this.revalidate(var2, var3, var4);
+            var16++;
+            if (System.nanoTime() - var15 >= TICK_BUDGET_NS) {
+               break;
+            }
          }
       } else {
          this.eventsLastTick = 0;

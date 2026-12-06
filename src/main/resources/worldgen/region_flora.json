@@ -1,0 +1,149 @@
+{
+ "format": "strata.region_flora.v2",
+ "comment": "V5.9 CANON REGION NATURE PLAN (Master Stratum Reconciliation Map). Every stratum spawns its exact canonical species: 6 bent-tree families x 4 sizes with the -3/2 self-thinning size cohorts (_s 45% boxmodel prop 2-4m, _m 35% structure 7-10m, _l 15% structure 13-17m, _xl 5% structure 22-32m), plus the 22 ground flora/calciform/litho/anomaly species (groundcover entries stamp the flora_prop carrier block; the _s saplings and _2/_3 variants resolve to their boxmodels). Under-Shelf (Y < 55) swaps to the conduit-strangler pool. Stratum 5 (Rift) is Post-1.0 and gated off. Anchors are excluded from T1-T4 structure footprints plus a 1-column transition ring.",
+ "strata": [
+  {
+   "stratum": 1,
+   "name": "Overgrown Shelf",
+   "identity": "mossy reclaimed valley - 4-size sluice cedar cohorts dominate the plates, commuter-grove calciforms colonize the loam, siphon reeds line the cobble rivers and capacitor bracket-shelves clamp the old conduit runs",
+   "density": 1.5,
+   "canopy": [
+    {"key": "tree_sluice_cedar_s", "weight": 45},
+    {"key": "tree_sluice_cedar_m", "weight": 35},
+    {"key": "tree_sluice_cedar_l", "weight": 15},
+    {"key": "tree_sluice_cedar_xl", "weight": 5}
+   ],
+   "groundcover": [
+    {"key": "flora_sluice_siphon_reed", "weight": 5},
+    {"key": "flora_capacitor_bracket_shelf", "weight": 3},
+    {"key": "calciform_commuter_grove", "weight": 3}
+   ],
+   "groundcoverDensity": 4.0,
+   "underShelf": [
+    {"key": "tree_conduit_strangler_s", "weight": 30},
+    {"key": "tree_conduit_strangler_m", "weight": 35},
+    {"key": "tree_conduit_strangler_l", "weight": 15},
+    {"key": "flora_conduit_mycelium_column", "weight": 10},
+    {"key": "flora_substation_arc_fern", "weight": 5},
+    {"key": "calciform_wall_graft_listener", "weight": 5}
+   ],
+   "underShelfY": 55
+  },
+  {
+   "stratum": 2,
+   "name": "Ashen Foundry Basin",
+   "identity": "industrial ash basin - 20-degree katabatic-sheared cinder banyans root in the hex benches, cinder-choir calciforms hum on the slag crust, slag dendrite spires and bellows vent-reeds breathe with the kilns",
+   "density": 0.9,
+   "canopy": [
+    {"key": "tree_cinder_banyan_s", "weight": 45},
+    {"key": "tree_cinder_banyan_m", "weight": 35},
+    {"key": "tree_cinder_banyan_l", "weight": 15},
+    {"key": "tree_cinder_banyan_xl", "weight": 5}
+   ],
+   "groundcover": [
+    {"key": "calciform_cinder_choir_pillar", "weight": 4},
+    {"key": "litho_bellows_vent_reed", "weight": 4}
+   ],
+   "groundcoverDensity": 3.0,
+   "litho": [
+    {"key": "litho_slag_dendrite_spire", "weight": 1}
+   ],
+   "lithoChance": 0.10,
+   "underShelf": [
+    {"key": "tree_conduit_strangler_s", "weight": 30},
+    {"key": "tree_conduit_strangler_m", "weight": 35},
+    {"key": "tree_conduit_strangler_l", "weight": 15},
+    {"key": "flora_conduit_mycelium_column", "weight": 10},
+    {"key": "flora_substation_arc_fern", "weight": 5},
+    {"key": "calciform_wall_graft_listener", "weight": 5}
+   ],
+   "underShelfY": 55
+  },
+  {
+   "stratum": 3,
+   "name": "Abyssal Trench",
+   "identity": "flooded trench - 4-size abyssal mangrove cohorts stand on the silt shelves, pressure-bloom divers rise from the muck, glass chimneys vent the fault line and cable-kelp forests drift between",
+   "density": 0.8,
+   "canopy": [
+    {"key": "tree_abyssal_mangrove_s", "weight": 45},
+    {"key": "tree_abyssal_mangrove_m", "weight": 35},
+    {"key": "tree_abyssal_mangrove_l", "weight": 15},
+    {"key": "tree_abyssal_mangrove_xl", "weight": 5},
+    {"key": "special:kelp_cluster", "weight": 25}
+   ],
+   "groundcover": [
+    {"key": "flora_cable_kelp_stalk", "weight": 5},
+    {"key": "flora_pipe_coral_lattice_fan", "weight": 4},
+    {"key": "calciform_pressure_bloom_diver", "weight": 3}
+   ],
+   "groundcoverDensity": 3.0,
+   "litho": [
+    {"key": "litho_siphon_glass_chimney", "weight": 1}
+   ],
+   "lithoChance": 0.06
+  },
+  {
+   "stratum": 4,
+   "name": "Fractured Spire",
+   "identity": "high shattered plateau - sparse 4-size cypress sentinels on the ceramic ledges, refracted-chorus steles sing in the wind, prism lattice arbors mark the anomaly crossings and cloud-moss brambles drape the fractures",
+   "density": 0.45,
+   "canopy": [
+    {"key": "tree_spire_cypress_s", "weight": 45},
+    {"key": "tree_spire_cypress_m", "weight": 35},
+    {"key": "tree_spire_cypress_l", "weight": 15},
+    {"key": "tree_spire_cypress_xl", "weight": 5}
+   ],
+   "groundcover": [
+    {"key": "anomaly_cloud_moss_bramble", "weight": 4},
+    {"key": "calciform_refracted_chorus_stele", "weight": 3}
+   ],
+   "groundcoverDensity": 2.0,
+   "litho": [
+    {"key": "litho_resonant_tuning_spire", "weight": 3},
+    {"key": "anomaly_prism_lattice_arbor", "weight": 1}
+   ],
+   "lithoChance": 0.06
+  },
+  {
+   "stratum": 5,
+   "name": "Rift Strata",
+   "identity": "POST-1.0 ONLY (canon gate): helix banyans twisted by the fault field, unspooled architects, obsidian lotus and the inverted memory spires. Gated behind the postRelease flag - no rift species spawns in the 1.0 strata pools.",
+   "density": 1.0,
+   "postRelease": true,
+   "canopy": [
+    {"key": "tree_rift_helix_banyan_m", "weight": 4},
+    {"key": "tree_rift_helix_banyan_l", "weight": 3},
+    {"key": "tree_rift_helix_banyan_xl", "weight": 1}
+   ],
+   "groundcover": [
+    {"key": "calciform_unspooled_architect", "weight": 3},
+    {"key": "litho_shear_obsidian_lotus", "weight": 3}
+   ],
+   "groundcoverDensity": 2.0
+  }
+ ],
+ "sectorOverrides": [
+  {
+   "sector": "S1_VALLEY_DAM",
+   "note": "the dam valley floor stays open - only the sparsest cedar cohorts",
+   "densityMul": 0.75,
+   "groundcoverDensityNote": "groundcover keeps its authored density"
+  },
+  {
+   "sector": "S2_FOUNDRY_RING",
+   "note": "the working ring stays clear for the macro excavator and crucible",
+   "densityMul": 0.6
+  },
+  {
+   "sector": "S4_SPIRE_CROWN",
+   "note": "the summit crown keeps its thin high-altitude veil",
+   "densityMul": 0.5
+  }
+ ],
+ "postReleaseSpecies": [
+  {"key": "tree_rift_helix_banyan_s", "note": "TODO(bible): Post-1.0 Rift sapling - gated"},
+  {"key": "calciform_unspooled_architect", "note": "TODO(bible): Post-1.0 Rift calciform - gated"},
+  {"key": "litho_shear_obsidian_lotus", "note": "TODO(bible): Post-1.0 Rift litho - gated"},
+  {"key": "anomaly_inverted_memory_spire", "note": "TODO(bible): Post-1.0 Rift anomaly - NO asset on disk (neither structure nor boxmodel)"}
+ ]
+}

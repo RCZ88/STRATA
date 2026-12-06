@@ -150,7 +150,7 @@ public final class CampSystem {
          int var9 = var8[0];
          int var10 = var8[1];
          int var11 = var8[2];
-         if (this.world.getBlock(var9, var10, var11) == 167) {
+         if (this.world.getBlock(var9, var10, var11) == 227) {
             boolean var12 = this.world.electrical.isCellEnergized(var9, var10, var11);
             if (var12) {
                this.anyTurretArmed = true;

@@ -3,8 +3,13 @@
 //  - 3x3 closest-depth velocity dilation (sharp silhouette reprojection),
 //  - YCoCg variance clipping (gamma 1.15) in Reinhard-compressed HDR space
 //    (HDR fireflies can never corrupt the blend weights),
-//  - unjittered current/previous view-projection for the reprojection.
-// History is invalid for one frame after resize/teleport -> passthrough.
+//  - v5.9.1: JITTERED current/previous view-projection for the reprojection.
+//    The scene color AND depth are rendered with the jittered VP, and the
+//    history was rendered with the previous frame's jittered VP, so exact
+//    reprojection needs jittered matrices on BOTH ends. (v5.8 used unjittered
+//    matrices, leaving a Halton-varying half-texel error = the "everything
+//    shakes while moving" wobble.) History is invalid for one frame after
+//    resize/teleport -> passthrough.
 in vec2 vUV;
 out vec4 fragColor;
 

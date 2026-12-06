@@ -339,13 +339,14 @@ void main() {
     vec3 indirectSpec = envSpecColor * vSky * F_ibl * mix(0.25, 1.0, totalAO);
 
     // ---- warm physically-scaled block light (torches, furnaces, lava) ----
-    // G7 LIGHTING OVERHAUL v2 (user report: "light blocks too dark, don't emit
-    // enough"): v1 kept a 1.7 gamma + 3.0 scalar which still left the mid-distance
-    // pool at ~10% albedo. v2 lifts the scalar to 4.4, softens the gamma to 1.5
-    // (the <=7 band no longer collapses), raises the AO floor to 0.72 and boosts
-    // the emissive self-light term so the emitter's own faces read as lit.
-    float bl = pow(vBlk, 1.5) * 4.4;
-    vec3 blockContrib = vec3(1.0, 0.67, 0.34) * bl * (diffuse / PI) * mix(0.72, 1.0, totalAO);
+    // G7 LIGHTING OVERHAUL v3 (user report, round 2: "nothing better than a
+    // torch to light things / lights don't emit enough"): v2's pow(bl,1.5)*4.4
+    // still crushed the outer half of the pool - light 8 read at 22% of light
+    // 15. v3 softens the gamma to 1.2 (near-linear falloff), lifts the scalar
+    // to 6.0 and brightens the warm tint so a torch reads as a real light
+    // source at 5-6 blocks, not a dim ember.
+    float bl = pow(vBlk, 1.2) * 6.0;
+    vec3 blockContrib = vec3(1.0, 0.70, 0.40) * bl * (diffuse / PI) * mix(0.72, 1.0, totalAO);
 
     // ---- Phase 7: dynamic socket-anchored lights (floodlights, braziers) ----
     vec3 dynLight = dynamicLightContribution(vPos, Ng, albedo, metallic);

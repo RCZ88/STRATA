@@ -14,6 +14,8 @@ public final class Chunk {
    public long worldSeed;
    public volatile boolean modified;
    public volatile long editVersion;
+   /** v5.7 P0.5: set by ChunkManager on eviction; World's per-thread chunk memo checks this so a stale memo entry can never be served. */
+   public volatile boolean unloaded;
    public final byte[] blocks = new byte[65536];
    public final byte[] flow = new byte[65536];
    public final byte[] skyLight = new byte[65536];

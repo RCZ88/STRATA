@@ -3,7 +3,7 @@ title STRATA - playable build (self-healing launcher)
 cd /d "%~dp0"
 setlocal enabledelayedexpansion
 
-set VERSION=v5.6.3
+set VERSION=v5.8
 set STAMP=build\classes\.build-stamp
 set CP=build\classes;src\main\resources;lib\*
 
@@ -19,7 +19,7 @@ java -version 2>&1 | findstr /C:"version 21" /C:"version 22" /C:"version 23" /C:
 if errorlevel 1 goto oldjava
 
 rem ================================================================
-rem  v5.6.3 SELF-HEALING BOOT: a partial copy-paste update can leave
+rem  v5.7 SELF-HEALING BOOT: a partial copy-paste update can leave
 rem  build\classes mixed (new + old + missing files), which is what
 rem  caused "NoClassDefFoundError: bf/debug/StallWatchdog$QueueDepths".
 rem  Before starting we check the build stamp, load+link every class

@@ -23,6 +23,42 @@ import java.util.stream.Stream;
 
 public final class StructureLoader {
    public static final int REGION = 11;
+   /** v5.8: every shipped structure template key (loaded from the classpath
+   * when no ./structures directory exists - see loadAll). */
+   private static final String[] ALL_STRUCTURE_KEYS = new String[]{
+      "blast_hall_04",
+      "habitat_theta_7",
+      "outpost_field_workshop",
+      "security_gatehouse_bunker",
+      "industrial_kiln_foundry",
+      "perimeter_watchtower",
+      "raider_camp_outpost",
+      "ruined_gloom_vault",
+      "tree_sluice_cedar_m",
+      "tree_sluice_cedar_l",
+      "tree_sluice_cedar_xl",
+      "tree_spire_cypress_m",
+      "tree_spire_cypress_l",
+      "tree_spire_cypress_xl",
+      "tree_cinder_banyan_m",
+      "tree_cinder_banyan_l",
+      "tree_cinder_banyan_xl",
+      "tree_abyssal_mangrove_m",
+      "tree_abyssal_mangrove_l",
+      "tree_abyssal_mangrove_xl",
+      "tree_conduit_strangler_m",
+      "tree_conduit_strangler_l",
+      "tree_rift_helix_banyan_m",
+      "tree_rift_helix_banyan_l",
+      "tree_rift_helix_banyan_xl",
+      "flora_conduit_mycelium_column",
+      "flora_rebar_weeping_cedar",
+      "flora_wind_iron_pine",
+      "litho_resonant_tuning_spire",
+      "litho_siphon_glass_chimney",
+      "litho_slag_dendrite_spire",
+      "anomaly_prism_lattice_arbor"
+   };
    static final int MAX_SLOPE_DELTA = 22;
    private final WorldGen gen;
    private final World world;
@@ -65,6 +101,7 @@ public final class StructureLoader {
       this.landmarks.clear();
       Gson var1 = new Gson();
       ArrayList<String> var2 = new ArrayList();
+      java.util.HashSet<String> loadedKeys = new java.util.HashSet<>();
 
       try {
          Path var3 = Path.of("structures");
@@ -73,6 +110,8 @@ public final class StructureLoader {
                var4.filter(var0 -> var0.toString().endsWith(".json")).forEach(var1x -> {
                   try {
                      var2.add(Files.readString(var1x));
+                     String var5k = var1x.getFileName().toString();
+                     loadedKeys.add(var5k.substring(0, var5k.length() - 5));
                   } catch (Exception var3x) {
                   }
                });
@@ -81,19 +120,22 @@ public final class StructureLoader {
       } catch (Exception var16) {
       }
 
-      for (String var6 : new String[]{
-         "blast_hall_04",
-         "habitat_theta_7",
-         "outpost_field_workshop",
-         "security_gatehouse_bunker",
-         "industrial_kiln_foundry",
-         "perimeter_watchtower",
-         "raider_camp_outpost",
-         "ruined_gloom_vault"
-      }) {
+      // v5.8 CRITICAL FIX: this classpath fallback used to list only the 8
+      // ORIGINAL buildings. The 24 newer templates (6 tree families x3 sizes,
+      // 3 litho formations, macro flora, prism lattice arbor...) live in
+      // resources/structures/ and are NEVER found by the Files.list("structures")
+      // branch when the game runs from its own folder - so they silently never
+      // loaded and NO region ever got its spec'd flora ("all the trees are the
+      // same throughout all the regions"). Every shipped key is listed here now.
+      for (String var6 : ALL_STRUCTURE_KEYS) {
+         if (loadedKeys.contains(var6)) {
+            continue;
+         }
+
          try (InputStream var7 = StructureLoader.class.getResourceAsStream("/structures/" + var6 + ".json")) {
             if (var7 != null) {
                var2.add(new String(var7.readAllBytes(), StandardCharsets.UTF_8));
+               loadedKeys.add(var6);
             }
          } catch (Exception var14) {
             System.err.println("[structures] " + var6 + " failed: " + var14);
@@ -225,10 +267,53 @@ public final class StructureLoader {
       return this.carvedCells;
    }
 
+   /** v5.9.1: public provenance accessor - the placement for a region (primary
+   * landmark, falling back to the secondary waypost), used by the debug hover
+   * tags (GenProvenance). */
+   public Placement placementForRegion(int var1, int var2) {
+      Placement var3 = this.regionPlacement(var1, var2);
+      return var3 != null ? var3 : this.regionPlacementSecondary(var1, var2);
+   }
+
+   /** v5.9.1 DEBUG PROVENANCE: which region landmark (if any) covers world
+    * cell (x,y,z)? Deterministically recomputes the primary + secondary
+    * placements for the 3x3 region neighborhood around (x,z) - the same
+    * regionPlacement math decorate uses - and returns the landmark key. */
+   public String landmarkProvenanceAt(int var1, int var2, int var3) {
+      int var4 = Math.floorDiv(var1, 176);
+      int var5 = Math.floorDiv(var3, 176);
+
+      for (int var6 = -1; var6 <= 1; var6++) {
+         for (int var7 = -1; var7 <= 1; var7++) {
+            Placement var8 = this.regionPlacement(var4 + var6, var5 + var7);
+            if (var8 == null) {
+               var8 = this.regionPlacementSecondary(var4 + var6, var5 + var7);
+            }
+
+            if (var8 != null && this.placementCovers(var8, var1, var2, var3)) {
+               return var8.landmark.key;
+            }
+         }
+      }
+
+      return null;
+   }
+
+   private boolean placementCovers(Placement var1, int var2, int var3, int var4) {
+      return var2 >= var1.ax
+         && var2 < var1.ax + var1.landmark.w
+         && var4 >= var1.az
+         && var4 < var1.az + var1.landmark.d
+         && var3 >= var1.ay - 34
+         && var3 <= var1.ay + var1.landmark.h + 2;
+   }
+
    private Placement regionPlacement(int var1, int var2) {
       Rng var3 = Rng.seed2(this.world.seed, 22471, var1, var2);
       boolean var4 = var1 == 0 && var2 == 0;
-      if (!var4 && !var3.chance(0.85)) {
+      // v5.8: 0.85 -> 0.95 - every 176 m region now almost always gets its
+      // primary landmark (plus a 40% secondary waypost, see stampForChunk).
+      if (!var4 && !var3.chance(0.95)) {
          return null;
       } else {
          Landmark var5 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
@@ -311,7 +396,93 @@ public final class StructureLoader {
             if (var9 != null && this.intersectsChunk(var9, var3, var4)) {
                this.stampIntersection(var9, var1);
             }
+
+            // v5.8 SECONDARY WAYPOST: 40% of regions also stamp a SMALL landmark
+            // (footprint <= 24) at an independent offset - the world felt empty
+            // with exactly one landmark per 176 m region ("there's so little
+            // landmark").
+            Placement var10 = this.regionPlacementSecondary(var5 + var7, var6 + var8);
+            if (var10 != null && this.intersectsChunk(var10, var3, var4) && !this.intersectsChunk(var9, var3, var4)) {
+               this.stampIntersection(var10, var1);
+            }
          }
+      }
+   }
+
+   private Placement regionPlacementSecondary(int var1, int var2) {
+      Rng var3 = Rng.seed2(this.world.seed, 22473, var1, var2);
+      if (var3.chance(0.4)) {
+         Landmark var4 = null;
+
+         for (int var5 = 0; var5 < 6; var5++) {
+            Landmark var6 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
+            if (var6.w <= 24 && var6.d <= 24) {
+               var4 = var6;
+               break;
+            }
+         }
+
+         if (var4 == null) {
+            return null;
+         } else {
+            int var7 = var1 * 11 * 16 + 16 + var3.nextInt(160 - var4.w);
+            int var8 = var2 * 11 * 16 + 16 + var3.nextInt(160 - var4.d);
+            if (this.gen.macroSites != null && this.gen.macroSites.reservedNear(var7, var8, Math.max(var4.w, var4.d))) {
+               return null;
+            } else {
+               int var9 = Integer.MAX_VALUE;
+               int var10 = Integer.MIN_VALUE;
+               int var11 = 0;
+               int[][] var12 = new int[][]{{var7, var8}, {var7 + var4.w - 1, var8 + var4.d - 1}, {var7 + var4.w / 2, var8 + var4.d / 2}};
+
+               for (int[] var13 : var12) {
+                  int var14 = this.gen.heightAt(var13[0], var13[1]);
+                  var9 = Math.min(var9, var14);
+                  var10 = Math.max(var10, var14);
+                  var11 += var14;
+               }
+
+               if (var10 - var9 > 22) {
+                  return null;
+               } else {
+                  int var15 = var11 / var12.length;
+                  int var16 = Math.max(64, Math.min(256 - var4.h - 2, var15 + 1));
+                  if (var16 + var4.h + 2 >= 256) {
+                     return null;
+                  } else {
+                     Placement var17 = new Placement();
+                     var17.landmark = var4;
+                     var17.ax = var7;
+                     var17.ay = var16;
+                     var17.az = var8;
+                     var17.medianY = var15;
+                     return var17;
+                  }
+               }
+            }
+         }
+      } else {
+         return null;
+      }
+   }
+
+   /** v5.8 REGION FLORA: stamp a flora template (tree family / litho formation)
+   * anchored at world (var3, var4, var5) into the given chunk. Cells outside
+   * the chunk are skipped - call this once per chunk the footprint touches.
+   * Rides the full structure path (volume clear + foundation pillars + terrain
+   * fusing) so region flora never floats. */
+   public boolean stampFlora(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+      if (var1 != null && var2 != null) {
+         Placement var6 = new Placement();
+         var6.landmark = var1;
+         var6.ax = var3;
+         var6.ay = var4;
+         var6.az = var5;
+         var6.medianY = var4 - 1;
+         this.stampIntersection(var6, var2, true);
+         return true;
+      } else {
+         return false;
       }
    }
 
@@ -372,6 +543,19 @@ public final class StructureLoader {
    }
 
    private void stampIntersection(Placement var1, Chunk var2) {
+      this.stampIntersection(var1, var2, false);
+   }
+
+   /** v5.9.1 TERRAIN LAW INVERSION: structures ADAPT to the ground - the ground
+    * is NEVER modified for a structure. Removed from this method:
+    *  - the building pad (rubblestone fill-to-padY + carve-above-pad) that
+    *    leveled natural terrain under every landmark,
+    *  - the bounding-volume clear that deleted hillsides inside tree boxes,
+    *  - the smooth-stone foundation pillars under TREES (floraMode),
+    *  - the surface frac-height pin that rewrote the natural ground block.
+    * Buildings still extend their OWN support columns down to the first solid
+    * block (the structure adapting down, not the terrain changing). */
+   private void stampIntersection(Placement var1, Chunk var2, boolean floraMode) {
       Landmark var3 = var1.landmark;
       int var4 = var1.ax;
       int var5 = var1.ay;
@@ -384,43 +568,6 @@ public final class StructureLoader {
       int var11 = Math.max(var6, var8);
       int var12 = Math.min(var6 + var3.d - 1, var8 + 15);
       if (var9 <= var10 && var11 <= var12) {
-         int var13 = Math.max(62, var1.medianY);
-
-         for (int var14 = var9; var14 <= var10; var14++) {
-            for (int var15 = var11; var15 <= var12; var15++) {
-               int var16 = var14 - var7;
-               int var17 = var15 - var8;
-               int var18 = this.gen.heightAt(var14, var15);
-               if (var18 < var13) {
-                  for (int var43 = var18; var43 < var13; var43++) {
-                     if (var2.getBlock(var16, var43, var17) == 0) {
-                        var2.setBlockRaw(var16, var43, var17, 4);
-                     }
-                  }
-               } else if (var18 > var13 + 2) {
-                  for (int var19 = var13 + 2; var19 < var18 + 3 && var19 < 255; var19++) {
-                     if (var2.getBlock(var16, var19, var17) != 0) {
-                        var2.setBlockRaw(var16, var19, var17, 0);
-                        this.carvedCells++;
-                     }
-                  }
-               }
-            }
-         }
-
-         for (int var25 = var9; var25 <= var10; var25++) {
-            for (int var27 = var11; var27 <= var12; var27++) {
-               for (int var32 = Math.max(1, var5); var32 < Math.min(255, var5 + var3.h); var32++) {
-                  int var37 = var25 - var7;
-                  int var40 = var27 - var8;
-                  if (var2.getBlock(var37, var32, var40) != 0) {
-                     var2.setBlockRaw(var37, var32, var40, 0);
-                     this.carvedCells++;
-                  }
-               }
-            }
-         }
-
          int[] var26 = new int[var3.w * var3.d];
          Arrays.fill(var26, Integer.MAX_VALUE);
 
@@ -431,23 +578,29 @@ public final class StructureLoader {
             }
          }
 
-         for (int var29 = var9; var29 <= var10; var29++) {
-            for (int var34 = var11; var34 <= var12; var34++) {
-               int var38 = var29 - var7;
-               int var41 = var34 - var8;
-               int var44 = (var29 - var4) * var3.d + (var34 - var6);
-               if (var44 >= 0 && var44 < var26.length && var26[var44] != Integer.MAX_VALUE) {
-                  int var20 = this.gen.heightAt(var29, var34);
-                  int var21 = Math.max(62, var20);
+         if (!floraMode) {
+            for (int var29 = var9; var29 <= var10; var29++) {
+               for (int var34 = var11; var34 <= var12; var34++) {
+                  int var38 = var29 - var7;
+                  int var41 = var34 - var8;
+                  int var44 = (var29 - var4) * var3.d + (var34 - var6);
+                  if (var44 >= 0 && var44 < var26.length && var26[var44] != Integer.MAX_VALUE) {
+                     // v5.9.1: BUILDING support columns - the structure extends
+                     // its own footing down to the first solid block (max 32
+                     // deep) so it can sit on ANY natural terrain without the
+                     // terrain being leveled first. No frac-height pinning: the
+                     // natural surface block keeps its partial height.
+                     int var22 = Math.max(1, var5 + var26[var44] - 1);
 
-                  for (int var22 = Math.min(var21, var5 + var26[var44] - 1); var22 > 0; var22--) {
-                     int var23 = var2.getBlock(var38, var22, var41);
-                     if (var23 != 0 && Blocks.solid(var23) && !Blocks.liquid(var23)) {
-                        break;
+                     for (int var24 = 0; var24 < 32 && var22 - var24 > 0; var24++) {
+                        int var23 = var2.getBlock(var38, var22 - var24, var41);
+                        if (var23 != 0 && Blocks.solid(var23) && !Blocks.liquid(var23)) {
+                           break;
+                        }
+
+                        var2.setBlockRaw(var38, var22 - var24, var41, 91);
+                        this.foundationCells++;
                      }
-
-                     var2.setBlockRaw(var38, var22, var41, 91);
-                     this.foundationCells++;
                   }
                }
             }
@@ -479,7 +632,9 @@ public final class StructureLoader {
             }
          }
 
-         this.placeFixtures(var3, var2, var4, var5, var6);
+         if (!floraMode) {
+            this.placeFixtures(var3, var2, var4, var5, var6);
+         }
 
          for (int var31 = Math.max(0, var9 - var7); var31 <= Math.min(15, var10 - var7); var31++) {
             for (int var36 = Math.max(0, var11 - var8); var36 <= Math.min(15, var12 - var8); var36++) {
@@ -796,7 +951,7 @@ public final class StructureLoader {
       public String lore = "";
    }
 
-   private static final class Placement {
+   static final class Placement {
       Landmark landmark;
       int ax;
       int ay;

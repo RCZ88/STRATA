@@ -1,12 +1,19 @@
 package bf.game;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -83,8 +90,60 @@ public final class ArmorRegistry {
          case "bathysphere" -> "S3 ABYSSAL TRENCH";
          case "kiln_breaker" -> "S2 ASHEN FOUNDRY";
          case "solis_loom" -> "S4 CLOUD SPIRE";
+         case "charter_shift" -> "GENERAL CHARTER";
          default -> "S1 SPILLWAY SHELF";
       };
+   }
+
+   /** v5.9.1 PHASE 3: armor.json stats overlay (dr / poiseResist / hazardResist
+    * / broken) - loaded once, keyed by piece key. */
+   private static final Map<String, JsonObject> STATS = new HashMap<>();
+   private static final List<String> BROKEN_KEYS = new ArrayList<>();
+   private static boolean statsLoaded;
+
+   private static synchronized void loadStats() {
+      if (!statsLoaded) {
+         statsLoaded = true;
+         String var0 = null;
+
+         try (InputStream var1 = ArmorRegistry.class.getResourceAsStream("/armor.json")) {
+            if (var1 != null) {
+               var0 = new String(var1.readAllBytes(), StandardCharsets.UTF_8);
+            }
+         } catch (Exception var10) {
+         }
+
+         if (var0 != null) {
+            try {
+               JsonObject var2 = (JsonObject)new Gson().fromJson(var0, JsonObject.class);
+               if (var2.has("pieces")) {
+                  for (JsonElement var3 : var2.getAsJsonArray("pieces")) {
+                     JsonObject var4 = var3.getAsJsonObject();
+                     if (var4.has("key")) {
+                        STATS.put(var4.get("key").getAsString(), var4);
+                     }
+                  }
+               }
+
+               if (var2.has("broken")) {
+                  for (JsonElement var5 : var2.getAsJsonArray("broken")) {
+                     BROKEN_KEYS.add(var5.getAsString());
+                  }
+               }
+            } catch (Exception var9) {
+               System.err.println("[armor] armor.json parse failed: " + var9);
+            }
+         }
+
+         System.out.println("[armor] armor.json overlay: " + STATS.size() + " pieces, " + BROKEN_KEYS.size() + " broken keys");
+      }
+   }
+
+   /** v5.9.1: is this piece key one of the 10 failed DesignBridge exports? */
+   public static boolean isBrokenKey(String var0) {
+      loadStats();
+      JsonObject var1 = STATS.get(var0);
+      return BROKEN_KEYS.contains(var0) || var1 != null && var1.has("broken") && var1.get("broken").getAsBoolean();
    }
 
    public static synchronized void registerArmor() {
@@ -93,7 +152,14 @@ public final class ArmorRegistry {
          ItemRegistry var0 = ItemRegistry.get();
          int var1 = 3000;
 
+         loadStats();
          for (String var3 : scanKeys()) {
+            // v5.9.1 PHASE 3: broken DesignBridge exports are hidden from
+            // registration entirely (no loot, no crafting, no equipping).
+            if (isBrokenKey(var3.toLowerCase(Locale.ROOT))) {
+               continue;
+            }
+
             Matcher var4 = Pattern.compile("^armor_(.+)_mk([123])_(head|chest|legs|boots)$").matcher(var3.toLowerCase(Locale.ROOT));
             if (var4.matches()) {
                String var5 = var4.group(1);
@@ -184,6 +250,11 @@ public final class ArmorRegistry {
       public final String slot;
       public final int mk;
       public final int defense;
+      /** v5.9.1 PHASE 3: armor.json overlay figures. */
+      public final float dr;
+      public final float poiseResist;
+      public final Map<String, Float> hazardResist = new HashMap<>();
+      public final boolean broken;
 
       Piece(String var1, int var2, String var3, String var4, int var5, int var6) {
          this.key = var1;
@@ -192,6 +263,15 @@ public final class ArmorRegistry {
          this.slot = var4;
          this.mk = var5;
          this.defense = var6;
+         JsonObject var7 = STATS.get(var1);
+         this.dr = var7 != null && var7.has("dr") ? var7.get("dr").getAsFloat() : 0.0F;
+         this.poiseResist = var7 != null && var7.has("poiseResist") ? var7.get("poiseResist").getAsFloat() : 0.0F;
+         this.broken = var7 != null && var7.has("broken") && var7.get("broken").getAsBoolean();
+         if (var7 != null && var7.has("hazardResist")) {
+            for (Map.Entry<String, JsonElement> var8 : var7.getAsJsonObject("hazardResist").entrySet()) {
+               this.hazardResist.put(var8.getKey(), var8.getValue().getAsFloat());
+            }
+         }
       }
    }
 }

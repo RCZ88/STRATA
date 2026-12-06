@@ -1,33 +1,126 @@
 {
  "format": "strata.bosses.v1",
- "comment": "G7 JSON boss catalog: the ONE data source for boss stats (health, damage, poise, knockback resist). Aliases resolve like spawnBossById. Missing file or entry = the code defaults stand.",
+ "comment": "STRATA 1.0 CANON BOSS/ELITE CATALOG. 4 anchor bosses with sub-part tables (vine plates / coolant pipes / dorsal capacitors / mirror petals), kiln_warden (S2 base mob) and the 3 elites - furnace_foreman_k9 now ships the foundry_furnace_lord rig, bathysphere_warden and twin_relay_wardens ride canon fallback rigs until their bespoke boxmodels land (Rule 1: never block on art).",
  "bosses": [
   {
-   "id": "husk_king",
-   "name": "HUSK KING",
-   "kind": "husk_king",
-   "aliases": [],
+   "id": "bramble_sentinel",
+   "name": "THE BRAMBLE SENTINEL",
+   "kind": "bramble_sentinel",
+   "aliases": [
+    "spillway_warden"
+   ],
    "stratum": "S1",
-   "health": 120, "damage": 5, "poise": 80, "knockbackResist": 0.75,
-   "title": "THE HUSK KING RISES. FELL HIM."
+   "health": 1400,
+   "damage": 6,
+   "poise": 300,
+   "knockbackResist": 0.8,
+   "act": 1,
+   "title": "THE BRAMBLE SENTINEL RISES FROM THE SPILLWAY",
+   "drops": [
+    "wardens_lamp",
+    "aqueduct_blueprint"
+   ],
+   "mechanics": "5 vine armor plates (80 HP, 80% DR) shielding the lamp-eye weakpoint (2.5x)",
+   "subparts": [
+    {"name": "vine_plate_1", "socket": "vine_1", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
+    {"name": "vine_plate_2", "socket": "vine_2", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
+    {"name": "vine_plate_3", "socket": "vine_3", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
+    {"name": "vine_plate_4", "socket": "vine_4", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
+    {"name": "vine_plate_5", "socket": "vine_5", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
+    {"name": "weakpoint_lamp_eye", "socket": "head", "hp": 0, "keepThrough": 1.0, "radius": 1.0, "weakpoint": "weakpoint_lamp_eye", "requiresAllDown": true}
+   ]
   },
   {
-   "id": "valkor",
-   "name": "VALKOR",
-   "kind": "valkor",
-   "aliases": ["valkor_boss"],
+   "id": "valkor_iron_colossus",
+   "name": "VALKOR, THE IRON COLOSSUS",
+   "kind": "valkor_iron_colossus",
+   "aliases": [
+    "valkor",
+    "valkor_boss"
+   ],
    "stratum": "S2",
-   "health": 240, "damage": 7, "poise": 120, "knockbackResist": 0.85,
-   "title": "VALKOR TAKES THE COLD FORGE"
+   "health": 3200,
+   "damage": 10,
+   "poise": 160,
+   "knockbackResist": 0.92,
+   "act": 2,
+   "title": "VALKOR TAKES THE RING CRUCIBLE",
+   "drops": [
+    "dynamo_core",
+    "mag_boots"
+   ],
+   "mechanics": "14m bipedal crucible gantry; 8 coolant pipes (drum weakpoint 2.5x), each burst staggers the gantry",
+   "subparts": [
+    {"name": "coolant_pipe_1", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.6, 2.0, 0.8]},
+    {"name": "coolant_pipe_2", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.6, 2.0, 0.8]},
+    {"name": "coolant_pipe_3", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.6, 3.6, -0.8]},
+    {"name": "coolant_pipe_4", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.6, 3.6, -0.8]},
+    {"name": "coolant_pipe_5", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.2, 5.2, 0.4]},
+    {"name": "coolant_pipe_6", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.2, 5.2, 0.4]},
+    {"name": "coolant_pipe_7", "socket": "dorsal_heat_sinks", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [0.0, 6.4, -1.2]},
+    {"name": "coolant_pipe_8", "socket": "smokestacks_and_pipes", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [0.0, 6.4, 1.2]}
+   ]
   },
   {
-   "id": "iron_colossus",
-   "name": "IRON COLOSSUS",
-   "kind": "iron_colossus",
-   "aliases": [],
-   "stratum": "S2",
-   "health": 200, "damage": 9, "poise": 100, "knockbackResist": 0.9,
-   "title": "THE IRON COLOSSUS GUARDS THE BLAST HALL"
+   "id": "ophir",
+   "name": "OPHIR, THE ABYSSAL LEVIATHAN",
+   "kind": "ophir_abyssal_leviathan",
+   "aliases": [
+    "ophir_abyssal_leviathan"
+   ],
+   "stratum": "S3",
+   "health": 4200,
+   "damage": 11,
+   "poise": 200,
+   "knockbackResist": 0.95,
+   "act": 3,
+   "title": "OPHIR COILS IN THE SUMP CATHEDRAL",
+   "drops": [
+    "abyssal_lens"
+   ],
+   "mechanics": "2-stage 12m/1m reservoir drain; 6 dorsal capacitors (150 HP), each live one halves incoming Arc damage",
+   "arcHalvedByCapacitors": true,
+   "subparts": [
+    {"name": "dorsal_capacitor_1", "socket": "cap_1", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
+    {"name": "dorsal_capacitor_2", "socket": "cap_2", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
+    {"name": "dorsal_capacitor_3", "socket": "cap_3", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
+    {"name": "dorsal_capacitor_4", "socket": "cap_4", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
+    {"name": "dorsal_capacitor_5", "socket": "cap_5", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
+    {"name": "dorsal_capacitor_6", "socket": "cap_6", "hp": 150, "keepThrough": 0.5, "radius": 1.2}
+   ]
+  },
+  {
+   "id": "solis_zero",
+   "name": "SOLIS ZERO",
+   "kind": "solis_zero_broken_relay",
+   "aliases": [
+    "solis_zero_broken_relay"
+   ],
+   "stratum": "S4",
+   "health": 5000,
+   "damage": 8,
+   "poise": 140,
+   "knockbackResist": 0.88,
+   "act": 4,
+   "title": "SOLIS ZERO SPLITS THE SUMMIT LIGHT",
+   "drops": [
+    "resonance_keystone"
+   ],
+   "mechanics": "3-ring gyroscope; 12 split petals, shattered only by her own beam reflected off mirror panels (185/232)",
+   "subparts": [
+    {"name": "mirror_petal_u1", "socket": "petal_u1", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_u2", "socket": "petal_u2", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_u3", "socket": "petal_u3", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_u4", "socket": "petal_u4", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_u5", "socket": "petal_u5", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_u6", "socket": "petal_u6", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d1", "socket": "petal_d1", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d2", "socket": "petal_d2", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d3", "socket": "petal_d3", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d4", "socket": "petal_d4", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d5", "socket": "petal_d5", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
+    {"name": "mirror_petal_d6", "socket": "petal_d6", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true}
+   ]
   },
   {
    "id": "kiln_warden",
@@ -35,44 +128,64 @@
    "kind": "kiln_warden",
    "aliases": [],
    "stratum": "S2",
-   "health": 90, "damage": 6, "poise": 60, "knockbackResist": 0.5,
-   "title": "THE KILN WARDEN WAKES"
+   "health": 260,
+   "damage": 6,
+   "poise": 120,
+   "knockbackResist": 0.5,
+   "act": 2,
+   "title": "THE KILN WARDEN WAKES",
+   "role": "base_mob"
   },
   {
-   "id": "valkor_iron_colossus",
-   "name": "VALKOR, THE IRON COLOSSUS",
-   "kind": "valkor_iron_colossus",
+   "id": "furnace_foreman_k9",
+   "name": "FURNACE FOREMAN K9",
+   "kind": "furnace_foreman_k9",
+   "aliases": [],
+   "stratum": "S2",
+   "health": 600,
+   "damage": 8,
+   "poise": 90,
+   "knockbackResist": 0.6,
+   "act": 2,
+   "elite": true,
+   "model": "foundry_furnace_lord",
+   "title": "THE FOREMAN STOKES THE RING"
+  },
+  {
+   "id": "bathysphere_warden",
+   "name": "BATHYSPHERE WARDEN",
+   "kind": "bathysphere_warden",
    "aliases": [],
    "stratum": "S3",
-   "health": 520, "damage": 10, "poise": 160, "knockbackResist": 0.92,
-   "title": "VALKOR, THE IRON COLOSSUS TAKES THE KILN FLOOR"
+   "health": 450,
+   "damage": 9,
+   "poise": 80,
+   "knockbackResist": 0.7,
+   "act": 3,
+   "elite": true,
+   "model": "pressure_crab",
+   "modelFallback": "slag_hound",
+   "renderScale": 1.25,
+   "title": "THE WARDEN SURFACES"
   },
   {
-   "id": "ophir",
-   "name": "OPHIR, THE ABYSSAL LEVIATHAN",
-   "kind": "ophir_abyssal_leviathan",
-   "aliases": ["ophir_abyssal_leviathan"],
-   "stratum": "S3",
-   "health": 650, "damage": 11, "poise": 200, "knockbackResist": 0.95,
-   "title": "OPHIR, THE ABYSSAL LEVIATHAN COILS IN THE VAULT"
-  },
-  {
-   "id": "solis_zero",
-   "name": "SOLIS ZERO",
-   "kind": "solis_zero_broken_relay",
-   "aliases": ["solis_zero_broken_relay"],
+   "id": "twin_relay_wardens",
+   "name": "TWIN RELAY WARDENS",
+   "kind": "twin_relay_wardens",
+   "aliases": [],
    "stratum": "S4",
-   "health": 380, "damage": 8, "poise": 140, "knockbackResist": 0.88,
-   "title": "SOLIS ZERO SPLITS THE DOME LIGHT"
-  },
-  {
-   "id": "bramble_sentinel",
-   "name": "THE BRAMBLE SENTINEL",
-   "kind": "bramble_sentinel",
-   "aliases": [],
-   "stratum": "S1",
-   "health": 200, "damage": 6, "poise": 100, "knockbackResist": 0.8,
-   "title": "THE BRAMBLE SENTINEL RISES FROM THE SPILLWAY"
+   "health": 380,
+   "damage": 6,
+   "poise": 70,
+   "knockbackResist": 0.5,
+   "act": 4,
+   "elite": true,
+   "model": "gloom_lurker_299f",
+   "modelFallback": "gloom_lurker",
+   "renderScale": 1.25,
+   "twin": true,
+   "enrageAfterTicks": 200,
+   "title": "THE WARDENS SHARE ONE CIRCUIT"
   }
  ]
 }

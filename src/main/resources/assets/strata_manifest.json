@@ -4,49 +4,49 @@
  "blocks": [
   {
    "key": "moss_concrete_deck",
-   "id": 201,
+   "id": 233,
    "track": "block",
    "stratum": "S1"
   },
   {
    "key": "aqueduct_vine_curtain",
-   "id": 202,
+   "id": 234,
    "track": "block",
    "stratum": "S1"
   },
   {
    "key": "bracket_shelf_fungus",
-   "id": 203,
+   "id": 235,
    "track": "block",
    "stratum": "S1"
   },
   {
    "key": "quarry_basalt_bench",
-   "id": 204,
+   "id": 236,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "soot_steel_plate",
-   "id": 205,
+   "id": 237,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "brushed_brass_casing",
-   "id": 206,
+   "id": 238,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "pressurized_coolant_pipe",
-   "id": 207,
+   "id": 239,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "vitrified_slag_block",
-   "id": 208,
+   "id": 240,
    "track": "block",
    "stratum": "S2"
   },
@@ -58,91 +58,91 @@
   },
   {
    "key": "pressure_hull_bulkhead",
-   "id": 210,
+   "id": 181,
    "track": "block",
    "stratum": "S3"
   },
   {
    "key": "spire_ceramic_slab",
-   "id": 211,
+   "id": 210,
    "track": "block",
    "stratum": "S4"
   },
   {
    "key": "spire_ceramic_trim",
-   "id": 212,
+   "id": 211,
    "track": "block",
    "stratum": "S4"
   },
   {
    "key": "spire_carbon_truss",
-   "id": 213,
+   "id": 212,
    "track": "block",
    "stratum": "S4"
   },
   {
    "key": "rift_shear_rock",
-   "id": 214,
+   "id": 213,
    "track": "block",
    "stratum": "S5"
   },
   {
    "key": "buttress_cedar_root",
-   "id": 215,
+   "id": 214,
    "track": "block",
    "stratum": "S1"
   },
   {
    "key": "iron_pine_trunk",
-   "id": 216,
+   "id": 215,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "iron_pine_needle",
-   "id": 217,
+   "id": 216,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "cable_kelp_stem",
-   "id": 218,
+   "id": 217,
    "track": "block",
    "stratum": "S3"
   },
   {
    "key": "kelp_glow_tip",
-   "id": 219,
+   "id": 218,
    "track": "block",
    "stratum": "S3"
   },
   {
    "key": "tuning_fork_vane",
-   "id": 220,
+   "id": 219,
    "track": "block",
    "stratum": "S4"
   },
   {
    "key": "us_floor_grate_deck",
-   "id": 221,
+   "id": 220,
    "track": "block",
    "stratum": "US"
   },
   {
    "key": "copper_busbar_outcrop",
-   "id": 222,
+   "id": 221,
    "track": "block",
    "stratum": "S1"
   },
   {
    "key": "slag_crystal_spire",
-   "id": 223,
+   "id": 222,
    "track": "block",
    "stratum": "S2"
   },
   {
    "key": "gloom_fracture_bramble",
-   "id": 224,
+   "id": 223,
    "track": "block",
    "stratum": "S4"
   },
@@ -155,7 +155,7 @@
   },
   {
    "key": "arc_calibration_lathe",
-   "id": 200,
+   "id": 198,
    "track": "model",
    "stratum": "HUB",
    "renderType": 3,

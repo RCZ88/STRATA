@@ -1,5 +1,5 @@
 #!/bin/sh
-# STRATA v5.6.3 launcher - SELF-HEALING.
+# STRATA v5.7 launcher - SELF-HEALING.
 #
 # This fixes the "NoClassDefFoundError: bf/debug/StallWatchdog$QueueDepths"
 # class of boot failures for good. Updating by unzipping over an existing
@@ -18,7 +18,7 @@
 #   ./play-linux-mac.sh --atlas F.png   dump the block-atlas contact sheet + audit
 cd "$(dirname "$0")" || exit 1
 
-VERSION=v5.6.3
+VERSION=STRATA-1.0
 STAMP=build/classes/.build-stamp
 CP="build/classes:src/main/resources:lib/*"
 

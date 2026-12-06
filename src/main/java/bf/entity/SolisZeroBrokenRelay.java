@@ -5,13 +5,16 @@ import bf.util.Rng;
 import bf.world.World;
 
 public final class SolisZeroBrokenRelay extends BoxmodelMob {
-   public static final float RENDER_SCALE = 0.6F;
+   /** v5.8 SIZE FIX: model authored at its intended 6.5 m - render native. */
+   public static final float RENDER_SCALE = 1.0F;
    public int attackState;
    private int attackT;
    public boolean attackLanded;
 
    public SolisZeroBrokenRelay(double var1, double var3, double var5, Rng var7) {
       super(Kind.SOLIS_ZERO, var1, var3, var5, var7);
+      // STRATA 1.0 PHASE 6: 12 mirror petals, broken only by reflected light
+      BossSubPart.attach(this, "solis_zero");
    }
 
    @Override
@@ -21,7 +24,7 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
 
    @Override
    public float renderScale() {
-      return 0.6F;
+      return 1.0F;
    }
 
    @Override
@@ -80,10 +83,11 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
 
       this.vy = this.vy + ((var4 + 1.5 - this.y) * 0.05 - this.vy) * 0.1;
       this.vy = Math.clamp(this.vy, -0.24, 0.24);
-      Physics.MoveResult var23 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      Physics.MoveResult var23 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, true, true);
       this.x = var23.x;
       this.y = var23.y;
       this.z = var23.z;
+      this.unstickTick(var1);
       if (var23.hitX) {
          this.vx = 0.0;
       }

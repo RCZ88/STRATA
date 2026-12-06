@@ -349,7 +349,7 @@ public final class ItemRegistry {
    public List<Integer> catalog() {
       ArrayList var1 = new ArrayList();
 
-      for (int var2 = 1; var2 < 225; var2++) {
+      for (int var2 = 1; var2 < Blocks.COUNT; var2++) {
          var1.add(var2);
       }
 

@@ -9,6 +9,7 @@ import bf.world.gen.MacroSiteRegistry;
 import bf.world.gen.RuinGenerator;
 import bf.world.gen.StarterMachineSpawner;
 import bf.world.gen.StrataLayout;
+import bf.world.gen.RegionFlora;
 import bf.world.gen.StructureLoader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,6 +19,8 @@ import java.util.Map;
 public final class WorldGen {
    public RuinGenerator ruins;
    public StructureLoader landmarks;
+   /** v5.8 REGION NATURE SYSTEM: per-stratum/sector flora plan (region_flora.json). */
+   public RegionFlora regionFlora;
    public StrataLayout strata;
    public MacroSiteRegistry macroSites;
    public MacroPrefabStamper macroPrefabs;
@@ -122,9 +125,13 @@ public final class WorldGen {
    }
 
    public double terrainHeight(int var1, int var2) {
+      // v5.9.1 TERRAIN LAW: terrain height is PURE nature - legacy noise + strata
+      // shaping, nothing else. The macro-site carve that flattened whole valleys
+      // to fixed pad heights ("the ground changing for the buildings") is gone;
+      // macro prefabs now anchor to the natural surface and extend their own
+      // foundations instead.
       double var3 = this.legacyTerrainHeight(var1, var2);
       var3 = this.strata.shape(var1, var2, var3);
-      var3 = this.macroSites.carve(var1, var2, var3);
       return Math.clamp(var3, 8.0, 190.0);
    }
 
@@ -555,23 +562,23 @@ public final class WorldGen {
             short var10000;
             switch (var9) {
                case 1:
-                  var8 = 201;
-                  var10000 = 170;
+                  var8 = 233;
+                  var10000 = 164;
                   break;
                case 2:
-                  var8 = 204;
-                  var10000 = 176;
+                  var8 = 236;
+                  var10000 = 173;
                   break;
                case 3:
                   var8 = 209;
                   var10000 = 24;
                   break;
                case 4:
-                  var8 = 211;
-                  var10000 = 212;
+                  var8 = 210;
+                  var10000 = 211;
                   break;
                default:
-                  var8 = 214;
+                  var8 = 213;
                   var10000 = 24;
             }
 
@@ -649,6 +656,11 @@ public final class WorldGen {
       return this.landmarks != null ? this.landmarks.world() : null;
    }
 
+   /** v5.8: public wrapper so RegionFlora can skip reserved ground. */
+   public boolean reservedAt(int var1, int var2) {
+      return this.insideAnyReservation(var1, var2);
+   }
+
    private boolean insideAnyReservation(int var1, int var2) {
       World var3 = this.wRef();
       if (var3 == null) {
@@ -713,23 +725,23 @@ public final class WorldGen {
          int var9 = 5 + var2.nextInt(3);
 
          for (int var4 = 0; var4 < var9; var4++) {
-            this.setGen(var1, var1.cx * 16 + var6, var7 + var4, var1.cz * 16 + var8, 174);
+            this.setGen(var1, var1.cx * 16 + var6, var7 + var4, var1.cz * 16 + var8, 168);
          }
 
          for (int var14 = -2; var14 <= 2; var14++) {
             for (int var10 = -2; var10 <= 2; var10++) {
                if (Math.abs(var14) + Math.abs(var10) <= 3 && var2.chance(0.75)) {
-                  this.setGen(var1, var1.cx * 16 + var6 + var14, var7 + var9, var1.cz * 16 + var8 + var10, 180);
+                  this.setGen(var1, var1.cx * 16 + var6 + var14, var7 + var9, var1.cz * 16 + var8 + var10, 169);
                }
             }
          }
 
          for (int[] var13 : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
-            this.setGen(var1, var1.cx * 16 + var6 + var13[0], var7 - 1, var1.cz * 16 + var8 + var13[1], 215);
-            this.rootDown(var1, var6 + var13[0], var7 - 2, var8 + var13[1], 215, 4);
+            this.setGen(var1, var1.cx * 16 + var6 + var13[0], var7 - 1, var1.cz * 16 + var8 + var13[1], 214);
+            this.rootDown(var1, var6 + var13[0], var7 - 2, var8 + var13[1], 214, 4);
          }
 
-         this.rootDown(var1, var6, var7 - 1, var8, 174, 6);
+         this.rootDown(var1, var6, var7 - 1, var8, 168, 6);
       }
    }
 
@@ -744,19 +756,19 @@ public final class WorldGen {
          for (int var8 = 0; var8 < var7; var8++) {
             int var9 = var8 / 5;
             int var10 = var8 / 5;
-            this.setGen(var1, var1.cx * 16 + var4 + var9, var5 + var8, var1.cz * 16 + var6 + var10, 216);
+            this.setGen(var1, var1.cx * 16 + var4 + var9, var5 + var8, var1.cz * 16 + var6 + var10, 215);
             if (var8 > var7 - 3) {
                for (int var11 = -1; var11 <= 1; var11++) {
                   for (int var12 = -1; var12 <= 1; var12++) {
                      if (var2.chance(0.7)) {
-                        this.setGen(var1, var1.cx * 16 + var4 + var9 + var11, var5 + var8 + 1, var1.cz * 16 + var6 + var10 + var12, 217);
+                        this.setGen(var1, var1.cx * 16 + var4 + var9 + var11, var5 + var8 + 1, var1.cz * 16 + var6 + var10 + var12, 216);
                      }
                   }
                }
             }
          }
 
-         this.rootDown(var1, var4, var5 - 1, var6, 216, 6);
+         this.rootDown(var1, var4, var5 - 1, var6, 215, 6);
       }
    }
 
@@ -767,17 +779,61 @@ public final class WorldGen {
             return;
          }
 
-         int var5 = var4[0];
-         int var6 = var4[1];
-         int var7 = var4[2];
-         int var8 = 4 + var2.nextInt(6);
+         this.stampKelpAt(var1, var2, var1.cx * 16 + var4[0], var1.cz * 16 + var4[2], var4[1]);
+      }
+   }
 
-         for (int var9 = 0; var9 < var8; var9++) {
-            this.setGen(var1, var1.cx * 16 + var5, var6 + var9, var1.cz * 16 + var7, 218);
+   /** v5.8 KELP FIX: kelp used to grow DOWN from the WATER SURFACE (the height
+    * cache counts water as ground), leaving the whole column suspended above
+    * the seabed. Now the stem is rooted at the actual seabed and grows up
+    * through the water to just above the surface. */
+   public void stampKelpAt(Chunk var1, int var1x, int var1z, int var1top) {
+      this.stampKelpAt(var1, (Rng)null, var1x, var1z, var1top);
+   }
+
+   private void stampKelpAt(Chunk var1, Rng var2, int var1x, int var1z, int var1top) {
+      int var2lx = var1x - var1.cx * 16;
+      int var2lz = var1z - var1.cz * 16;
+      if (var2lx < 0 || var2lx > 15 || var2lz < 0 || var2lz > 15) {
+         return;
+      }
+
+      int var3 = Math.min(254, Math.max(2, var1top));
+      int var4 = var3;
+      int var5 = 0;
+
+      while (var4 > 1 && var5 < 40) {
+         int var6 = var1.getBlock(var2lx, var4, var2lz);
+         if (var6 != 0 && var6 != 9) {
+            break;
          }
 
-         this.setGen(var1, var1.cx * 16 + var5, var6 + var8, var1.cz * 16 + var7, 219);
-         this.rootDown(var1, var5, var6 - 1, var7, 218, 4);
+         var4--;
+         var5++;
+      }
+
+      if (var5 >= 40 || var5 < 1) {
+         return;
+      }
+
+      if (var1.getBlock(var2lx, var4 + 1, var2lz) != 9) {
+         return;
+      }
+
+      int var7 = var4 + 1;
+      int var8 = Math.min(253, var3 + 1 + (var2 != null ? var2.nextInt(2) : 1));
+
+      for (int var9 = var7; var9 <= var8; var9++) {
+         this.setGen(var1, var1x, var9, var1z, 217);
+      }
+
+      this.setGen(var1, var1x, var8 + 1, var1z, 218);
+      this.rootDown(var1, var2lx, var4, var2lz, 217, 3);
+      // v5.9.1 TERRAIN LAW: no seabed frac pinning - the kelp root extends
+      // into the partial seabed cell instead (the plant adapts, not the ground).
+      if (var1.hasFracHeights() && var4 > 1 && var4 < 255 && var1.getFracSteps(var2lx, var4, var2lz) < 8) {
+         var1.setBlockRaw(var2lx, var4, var2lz, 217);
+         var1.setFracRaw(var2lx, var4, var2lz, (byte)0);
       }
    }
 
@@ -787,23 +843,29 @@ public final class WorldGen {
          int var4 = var3[0];
          int var5 = var3[1];
          int var6 = var3[2];
-         this.setGen(var1, var1.cx * 16 + var4, var5 - 1, var1.cz * 16 + var6, 212);
+         this.setGen(var1, var1.cx * 16 + var4, var5 - 1, var1.cz * 16 + var6, 211);
          int var7 = 5 + var2.nextInt(3);
 
          for (int var8 = 0; var8 < var7; var8++) {
-            this.setGen(var1, var1.cx * 16 + var4, var5 + var8, var1.cz * 16 + var6, 216);
+            this.setGen(var1, var1.cx * 16 + var4, var5 + var8, var1.cz * 16 + var6, 215);
          }
 
-         this.setGen(var1, var1.cx * 16 + var4, var5 + var7, var1.cz * 16 + var6, 220);
-         this.setGen(var1, var1.cx * 16 + var4 + 1, var5 + var7 - 1, var1.cz * 16 + var6, 220);
-         this.setGen(var1, var1.cx * 16 + var4 - 1, var5 + var7 - 1, var1.cz * 16 + var6, 220);
-         this.rootDown(var1, var4, var5 - 2, var6, 213, 5);
+         this.setGen(var1, var1.cx * 16 + var4, var5 + var7, var1.cz * 16 + var6, 219);
+         this.setGen(var1, var1.cx * 16 + var4 + 1, var5 + var7 - 1, var1.cz * 16 + var6, 219);
+         this.setGen(var1, var1.cx * 16 + var4 - 1, var5 + var7 - 1, var1.cz * 16 + var6, 219);
+         this.rootDown(var1, var4, var5 - 2, var6, 212, 5);
       }
    }
 
    public void decorate(Chunk var1) {
       Rng var2 = Rng.seed2(this.seed, 789996, var1.cx, var1.cz);
       int var3 = var1.biomeAt(8, 8);
+      // v5.8 REGION NATURE: where a region flora plan exists for this chunk's
+      // stratum, the legacy oak/birch/spruce/acacia/cherry/jungle BIOME trees
+      // are suppressed - they are what made every region look identical. Grass,
+      // flowers, cactus, cane and other understory still generate.
+      int var0st = this.getStratumAt(var1.cx * 16 + 8, var1.cz * 16 + 8);
+      boolean var0rf = this.regionFlora != null && this.regionFlora.hasPlan(var0st);
       this.stampStructures(var1, var2);
       if (!var1.noFeatureAt(8, 8)) {
          switch (var3) {
@@ -819,7 +881,7 @@ public final class WorldGen {
             default:
                break;
             case 5:
-               if (var2.chance(0.35)) {
+               if (!var0rf && var2.chance(0.35)) {
                   this.treesOak(var1, var2, 1);
                }
 
@@ -828,21 +890,29 @@ public final class WorldGen {
                this.pumpkinPatch(var1, var2);
                break;
             case 6:
-               this.treesOak(var1, var2, 6);
+               if (!var0rf) {
+                  this.treesOak(var1, var2, 6);
+               }
                this.grassPatch(var1, var2, 16);
                this.flowers(var1, var2, 4);
                break;
             case 7:
-               this.treesBirch(var1, var2, 6);
+               if (!var0rf) {
+                  this.treesBirch(var1, var2, 6);
+               }
                this.grassPatch(var1, var2, 14);
                this.flowers(var1, var2, 3);
                break;
             case 8:
-               this.treesSpruce(var1, var2, 6);
+               if (!var0rf) {
+                  this.treesSpruce(var1, var2, 6);
+               }
                this.ferns(var1, var2, 8);
                break;
             case 9:
-               this.treesSpruce(var1, var2, 1);
+               if (!var0rf) {
+                  this.treesSpruce(var1, var2, 1);
+               }
                break;
             case 10:
                this.cactus(var1, var2, 3);
@@ -853,28 +923,36 @@ public final class WorldGen {
                this.cactus(var1, var2, 1);
                break;
             case 12:
-               this.treesAcacia(var1, var2, 2);
+               if (!var0rf) {
+                  this.treesAcacia(var1, var2, 2);
+               }
                this.grassPatch(var1, var2, 22);
                break;
             case 13:
-               this.treesSwampOak(var1, var2, 3);
+               if (!var0rf) {
+                  this.treesSwampOak(var1, var2, 3);
+               }
                this.lilyPads(var1, var2, 8);
                this.blueOrchid(var1, var2, 4);
                this.sugarCane(var1, var2, 4);
                break;
             case 14:
-               this.treesJungle(var1, var2, 4);
+               if (!var0rf) {
+                  this.treesJungle(var1, var2, 4);
+               }
                this.grassPatch(var1, var2, 20);
                this.ferns(var1, var2, 10);
                this.melonPatch(var1, var2);
                break;
             case 15:
-               if (var2.chance(0.4)) {
+               if (!var0rf && var2.chance(0.4)) {
                   this.treesSpruce(var1, var2, 2);
                }
                break;
             case 17:
-               this.treesCherry(var1, var2, 4);
+               if (!var0rf) {
+                  this.treesCherry(var1, var2, 4);
+               }
                this.grassPatch(var1, var2, 12);
                this.flowers(var1, var2, 6);
          }
@@ -904,7 +982,12 @@ public final class WorldGen {
          this.starterMachines.stampForChunk(var1);
       }
 
-      this.strataFlora(var1, var2);
+      if (this.regionFlora != null) {
+         this.regionFlora.decorate(var1);
+      } else {
+         this.strataFlora(var1, var2);
+      }
+
       var1.modified = false;
       var1.stage = Chunk.Stage.DECORATED;
       var1.markDirty();
@@ -933,11 +1016,11 @@ public final class WorldGen {
          || var5 == 82
          || var5 == 84
          || var5 == 81
-         || var5 == 201
-         || var5 == 204
-         || var5 == 211
+         || var5 == 233
+         || var5 == 236
+         || var5 == 210
          || var5 == 209
-         || var5 == 214;
+         || var5 == 213;
    }
 
    private void tree(Chunk var1, Rng var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, int var10, boolean var11) {
@@ -994,6 +1077,18 @@ public final class WorldGen {
       }
 
       this.setGen(var1, var3, var4, var5, 2);
+      // v5.9.1 TERRAIN LAW: the ground block is no longer pinned to full height
+      // for the tree. Instead the trunk extends DOWN into the partial surface
+      // cell when that cell is fractional, so the tree adapts to the ground
+      // it finds (trunk cells may overwrite terrain; terrain is never edited).
+      int var28lx = var3 - var1.cx * 16;
+      int var29lz = var5 - var1.cz * 16;
+      if (var28lx >= 0 && var28lx <= 15 && var29lz >= 0 && var29lz <= 15 && var4 > 1 && var4 < 255) {
+         if (var1.hasFracHeights() && var1.getFracSteps(var28lx, var4, var29lz) < 8) {
+            var1.setBlockRaw(var28lx, var4, var29lz, var6);
+            var1.setFracRaw(var28lx, var4, var29lz, (byte)0);
+         }
+      }
    }
 
    /** v5.6.1: actual topmost solid y at a local column, walking down from the cached
@@ -1088,7 +1183,7 @@ public final class WorldGen {
          int var7 = 2 + var2.nextInt(12);
          int var5;
          int var6;
-         if (!var1.noFeatureAt(var7, var6 = 2 + var2.nextInt(12)) && (var5 = var1.heightAt(var7, var6)) > 63 && this.groundOk(var1, var7, var5 - 1, var6)) {
+         if (!var1.noFeatureAt(var7, var6 = 2 + var2.nextInt(12)) && (var5 = this.surfaceBelow(var1, var7, var6) + 1) > 63 && this.groundOk(var1, var7, var5 - 1, var6)) {
             this.tree(var1, var2, var1.cx * 16 + var7, var5 - 1, var1.cz * 16 + var6, 6, 7, 4 + var2.nextInt(2), false, 3, true);
          }
       }

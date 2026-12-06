@@ -187,6 +187,17 @@ public final class Enhancement {
       }
    }
 
+   /** v5.9.1 PHASE 2: the arc calibration lathe's canon FORGE SURGE - while a
+    * forge runs the lathe draws 60 kW on top of its 240 W base for the canon
+    * 60-tick hold (ElectricalSystem.requestSurge). */
+   public static final float LATHE_FORGE_SURGE_W = 60000.0F;
+
+   /** Requests the 60 kW forge surge on the grid. Returns false (and trips the
+    * breaker) when the grid cannot take the surge - the caller refuses the forge. */
+   public static boolean forgeSurge(bf.world.ElectricalSystem var0) {
+      return var0 == null || var0.requestSurge(LATHE_FORGE_SURGE_W);
+   }
+
    public static boolean surge(float var0, float var1, GridTrip var2) {
       float var3 = (float)((double)var0 * 2.5);
       if (var1 < var3) {

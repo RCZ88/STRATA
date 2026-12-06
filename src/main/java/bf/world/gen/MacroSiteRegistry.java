@@ -163,18 +163,12 @@ public final class MacroSiteRegistry {
       return this.sites.size() + this.sumps.size();
    }
 
+   /** v5.9.1 TERRAIN LAW: this used to blend terrain toward fixed pad heights
+    * under every macro site ("the ground changing for the buildings"). It is
+    * now a hard IDENTITY - terrain is pure nature, and the prefabs anchor to
+    * the natural surface instead (MacroPrefabStamper.anchorY). Kept only so
+    * old call sites and the HeadlessTest terrain-law pins stay linked. */
    public double carve(int var1, int var2, double var3) {
-      for (ReservedSite var7 : allOf(this)) {
-         double var8 = Math.hypot((double)var1 - var7.cx, (double)var2 - var7.cz);
-         if (!(var8 > var7.radius + var7.skirt)) {
-            double var10 = this.padTarget(var7, var8);
-            double var12 = 1.0 - ss(var7.radius * 0.6, var7.radius + var7.skirt, var8);
-            if (!(var12 <= 0.0)) {
-               var3 = lerp(var3, var10, var12);
-            }
-         }
-      }
-
       return var3;
    }
 

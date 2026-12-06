@@ -17,9 +17,99 @@ import java.util.List;
 import java.util.Map;
 
 public final class ItemIcons {
+   /** v5.8 WEAPON ICONS: every STRATA weapon (weapons.json) has its own mk1
+    * boxmodel in boxmodels/ - these icons replace the generic sword glyph so
+    * each weapon is recognizable at a glance in the inventory/hotbar. */
+   private static final Map<String, String> WEAPON_MODEL_PREFIX = Map.of(
+      "kinetic_rim_caster",
+      "wpn_rim_caster",
+      "seam_pinner",
+      "wpn_seam_pinner",
+      "induction_arc_bola",
+      "wpn_arc_bola",
+      "crucible_vacuum_forge",
+      "wpn_vacuum_forge",
+      "hydraulic_anvil_clamp",
+      "wpn_anvil_clamp",
+      "cavitation_implosion_bell",
+      "wpn_cavitation_bell",
+      "ballast_winch_pendulum",
+      "wpn_ballast_pendulum",
+      "heliostat_prism_loom",
+      "wpn_prism_loom",
+      "harmonic_gyro_vane",
+      "wpn_gyro_vane",
+      "fold_axis_singularity",
+      "wpn_fold_frame"
+   );
    private static final Map<Integer, IconSpec> SPECS = new HashMap<>();
    private static final Map<String, List<Cube>> MODELS = new HashMap<>();
    private static final Map<String, List<IconQuad>> GEOMETRY = new HashMap<>();
+
+   /** v5.9.1 PHASE 2: MK-II / MK-III head icons - the canon heads (Cutter/
+    * Pike/Maul) render their family's mk2/mk3 boxmodels with a tier accent so
+    * the lathe result is visible at a glance. mk 1 falls through to the plain
+    * icon. Returns the model key actually rendered (null = plain icon). */
+   public static String drawMk(Ui2D var0, float var1, float var2, float var3, int var4, int var5) {
+      if (var5 <= 1) {
+         IconSpec var6 = specOf(var4);
+         if (var6.kind == Kind.CUBE) {
+            draw(var0, var1, var2, var3, var4, bf.game.BlockRegistry.get().def(var4).layerTop, bf.game.BlockRegistry.get().def(var4).layerSide, -1);
+         } else {
+            draw(var0, var1, var2, var3, var4, -1, -1, layerOf(var4));
+         }
+
+         return null;
+      } else {
+         String var8 = bf.item.WeaponLoadout.headModelFor(var4, var5);
+         if (var8 == null) {
+            draw(var0, var1, var2, var3, var4, -1, -1, layerOf(var4));
+            return null;
+         } else {
+            List<IconQuad> var9 = modelGeometry(var8);
+            if (var9 != null) {
+               float var10 = var5 >= 3 ? 0.55F : 0.35F;
+
+               for (IconQuad var11 : var9) {
+                  var0.quadRaw(
+                     var1 + var11.xy[0] * var3,
+                     var2 + var11.xy[1] * var3,
+                     var1 + var11.xy[2] * var3,
+                     var2 + var11.xy[3] * var3,
+                     var1 + var11.xy[4] * var3,
+                     var2 + var11.xy[5] * var3,
+                     var1 + var11.xy[6] * var3,
+                     var2 + var11.xy[7] * var3,
+                     -1,
+                     tint(var11.r, var10),
+                     tint(var11.g, var10),
+                     tint(var11.b, var10),
+                     var11.a
+                  );
+               }
+
+               return var8;
+            } else {
+               draw(var0, var1, var2, var3, var4, -1, -1, layerOf(var4));
+               return null;
+            }
+         }
+      }
+   }
+
+   private static int layerOf(int var0) {
+      Tools.Def var1 = Tools.def(var0);
+      if (var1 != null) {
+         return var1.layer;
+      } else {
+         ItemRegistry.ItemDef var2 = ItemRegistry.get().def(var0);
+         return var2 != null ? var2.layer : -1;
+      }
+   }
+
+   private static float tint(float var0, float var1) {
+      return Math.min(1.0F, var0 + var1);
+   }
 
    public static IconSpec specOf(int var0) {
       IconSpec var1 = SPECS.get(var0);
@@ -29,6 +119,48 @@ public final class ItemIcons {
       }
 
       return var1;
+   }
+
+   /** v5.9.1 PHASE 3: flat projection of a whole model for the paper doll -
+    * returns the quad count drawn. */
+   public static int drawModelFlat(Ui2D var0, float var1, float var2, float var3, DesignBridge.Model var4) {
+      List var5 = modelGeometry(var4.key);
+      if (var5 == null) {
+         return 0;
+      } else {
+         for (Object var6 : var5) {
+            IconQuad var7 = (IconQuad)var6;
+            var0.quadRaw(
+               var1 + var7.xy[0] * var3,
+               var2 + var7.xy[1] * var3,
+               var1 + var7.xy[2] * var3,
+               var2 + var7.xy[3] * var3,
+               var1 + var7.xy[4] * var3,
+               var2 + var7.xy[5] * var3,
+               var1 + var7.xy[6] * var3,
+               var2 + var7.xy[7] * var3,
+               -1,
+               var7.r,
+               var7.g,
+               var7.b,
+               var7.a
+            );
+         }
+
+         return var5.size();
+      }
+   }
+
+   /** v5.9.1: cached projected geometry for an arbitrary boxmodel key. */
+   public static List<IconQuad> modelGeometry(String var0) {
+      String var1 = "M:" + var0;
+      List var2 = GEOMETRY.get(var1);
+      if (var2 == null) {
+         var2 = projectModel(var0);
+         GEOMETRY.put(var1, var2);
+      }
+
+      return var2;
    }
 
    public static List<IconQuad> geometry(int var0) {
@@ -76,6 +208,17 @@ public final class ItemIcons {
             return new IconSpec(var0, Kind.GLYPH, null, glyphKeyForTool(var4));
          } else {
             ItemRegistry.ItemDef var5 = ItemRegistry.get().def(var0);
+            if (var5 != null && ItemRegistry.get().category(var0) == ItemRegistry.Category.WEAPON) {
+               String var6 = WEAPON_MODEL_PREFIX.get(var5.key);
+               if (var6 != null) {
+                  for (String var7 : new String[]{var6 + "_mk1", var6 + "_mk1_copy"}) {
+                     if (loadModel(var7) != null) {
+                        return new IconSpec(var0, Kind.MODEL, var7, null);
+                     }
+                  }
+               }
+            }
+
             return var5 != null
                ? new IconSpec(var0, Kind.GLYPH, null, glyphKeyForItem(var5.key, var5.category))
                : new IconSpec(var0, Kind.CUBE, null, null);

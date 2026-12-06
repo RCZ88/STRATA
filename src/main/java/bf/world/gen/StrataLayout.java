@@ -301,27 +301,44 @@ public final class StrataLayout {
                double var18 = var4 + var16;
                double var19 = ss(var1.poolThreshold, var1.poolThreshold * 2.0, var16);
                if (var19 > 0.0) {
-                  double var20 = var1.poolTarget + this.nPool.fbm2((double)var2 / 40.0, (double)var3 / 40.0, 42, 2) * 1.5;
+                  // v5.8 FLOOD FIX: poolTarget 61 sat BELOW the sector water
+                  // plane (62) - every slab low became a sheet of 1-deep water
+                  // ("why are the regions underwater"). Pools now target 63:
+                  // dry mossy basins in S1; real water stays in rivers/lakes.
+                  double var20 = Math.max(63.0, var1.poolTarget + 1.0)
+                     + this.nPool.fbm2((double)var2 / 40.0, (double)var3 / 40.0, 42, 2) * 1.5;
                   var18 = lerp(var18, var20, var19 * 0.95);
                }
 
-               return var18;
+               return var4 > 62.0 ? Math.max(var18, 63.0) : var18;
             case 2:
                double var15 = (double)var2 * var1.windX + (double)var3 * var1.windZ;
                double var17 = (double)(-var2) * var1.windZ + (double)var3 * var1.windX;
                double var10 = this.nWarp.fbm2(var15 / 38.0, var17 / (38.0 * var1.stretch), 43, 3) * var1.warpAmplitude;
                double var12 = (var4 + var10 + this.ribLift(var1, var2, var3)) / var1.benchStep;
-               return var1.benchStep * Math.floor(var12 + 0.5);
+               double var13b = var1.benchStep * Math.floor(var12 + 0.5);
+               // v5.8 FLOOD FIX: with benchStep 6 the quantizer used to land
+               // whole benches on 54 / 60 - below the 62 water plane, so the
+               // Ashen Foundry read as shallow sea. DRY columns clamp to 66+;
+               // river/lake carves (incoming height <= 62) stay wet.
+               return var4 > 62.0 ? Math.max(var13b, 66.0) : var13b;
             case 3:
             default:
                return var4;
             case 4:
                double var14 = this.spireLift(var1, var2, var3) + this.ribLift(var1, var2, var3);
                double var8 = var4 + var14;
-               return var1.spireQuantStep * Math.floor(var8 / var1.spireQuantStep + 0.5);
+               // v5.8 FLOOD FIX: quantized spire valleys used to dip to ~54 -
+               // flooded. Dry columns clamp above sea; carved water stays.
+               double var9q = var1.spireQuantStep * Math.floor(var8 / var1.spireQuantStep + 0.5);
+               return var4 > 62.0 ? Math.max(var9q, 64.0) : var9q;
             case 5:
                double var6 = this.nFault.value2((double)var2 / var1.faultWavelength, (double)var3 / var1.faultWavelength, 44);
-               return var4 + var1.faultOffset * Math.tanh(var6 * var1.faultSharpness);
+               // v5.8 FLOOD FIX: the +-30 tanh fault swing used to drop ~half
+               // the rift to ~36 (underwater). Rift floor stays above sea on
+               // dry columns; designed water (rivers/lakes/sumps) is untouched.
+               double var7f = var4 + var1.faultOffset * Math.tanh(var6 * var1.faultSharpness);
+               return var4 > 62.0 ? Math.max(var7f, 64.0) : var7f;
          }
       }
    }

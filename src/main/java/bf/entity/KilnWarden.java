@@ -6,9 +6,12 @@ import bf.util.Rng;
 import bf.world.World;
 
 public final class KilnWarden extends BoxmodelMob {
+   /** V5.9: forge defeat key when this canon S2 garrison warden holds a blast
+    * hall (registered by Main's kilnWardenDeathHook). */
+   public long forgeKey = -1L;
    public static final String WEAKPOINT_SOCKET = "weakpoint_drum";
    public static final double WEAKPOINT_RADIUS = 0.65;
-   public static final float WEAKPOINT_MULT = 2.5F;
+   public static final float WEAKPOINT_MULT = Combat.MULT_DRUM;
    public int heaviesSinceVent;
    public int ventTicks;
    public static final float RENDER_SCALE = 0.9F;
@@ -73,10 +76,11 @@ public final class KilnWarden extends BoxmodelMob {
          this.vz *= 0.88;
       }
 
-      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, true, true);
       this.x = var16.x;
       this.y = var16.y;
       this.z = var16.z;
+      this.unstickTick(var1);
       if (var16.hitX) {
          this.vx = 0.0;
       }

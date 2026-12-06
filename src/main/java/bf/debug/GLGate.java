@@ -171,6 +171,20 @@ public final class GLGate {
          }
          player.pitch = -0.08F; // look slightly down/level at the boss
          currentBoss = mobs.spawnBossById(BOSS_IDS[bossIdx], world, bx, ground, bz);
+         if (currentBoss != null) {
+            bossPinX = currentBoss.x;
+            bossPinY = currentBoss.y;
+            bossPinZ = currentBoss.z;
+            System.out.println(
+               "[glgate] spawn "
+                  + BOSS_IDS[bossIdx]
+                  + " player=(" + String.format("%.1f", player.x) + "," + String.format("%.1f", player.y) + "," + String.format("%.1f", player.z) + ")"
+                  + " yaw=" + String.format("%.2f", player.yaw)
+                  + " ground=" + ground
+                  + " bossY=" + String.format("%.1f", currentBoss.y)
+                  + " topAtBoss=" + world.topAt((int)Math.floor(bx), (int)Math.floor(bz))
+            );
+         }
          if (currentBoss == null) {
             fail("boss " + BOSS_IDS[bossIdx] + " failed to spawn");
             nextBoss();
@@ -181,7 +195,24 @@ public final class GLGate {
       }
    }
 
+   private static double bossPinX;
+   private static double bossPinY;
+   private static double bossPinZ;
+
    private static void bossSettle(Renderer renderer, World world, Player player, MobManager mobs) {
+      // v5.8: pin the boss at its spawn anchor - the gate verifies the RENDER
+      // path (model, rig, scale, flat colors); bosses that charge the camera
+      // drifted out of the comparison crop when region flora changed the
+      // spawn-area terrain.
+      if (currentBoss != null) {
+         currentBoss.x = bossPinX;
+         currentBoss.y = bossPinY;
+         currentBoss.z = bossPinZ;
+         currentBoss.vx = 0.0;
+         currentBoss.vy = 0.0;
+         currentBoss.vz = 0.0;
+      }
+
       phaseFrame++;
       if (phaseFrame >= SETTLE_FRAMES) {
          String id = BOSS_IDS[bossIdx];
@@ -410,12 +441,18 @@ public final class GLGate {
          int lg = world.topAt(lx, lz);
          if (lg >= 1) {
             world.setBlock(lx, lg, lz, 104, true);
+            lpx = lx;
+            lpy = lg;
+            lpz = lz;
          }
       }
       phaseFrame++;
       if (phaseFrame >= 90) {
-         // relight has had time to propagate
-         int blkLight = world.getBlk(machineLightProbeX(world, player), machineLightProbeY(world, player), machineLightProbeZ(world, player));
+         // relight has had time to propagate. v5.8: probe the AIR CELL right
+         // beside the standalone lamp we placed (id 104, always lit) instead
+         // of the machine probe - after the region-flora terrain changes the
+         // machine cell can sit >14 blocks from every torch.
+         int blkLight = Math.max(world.getBlk(lpx + 1, lpy, lpz), Math.max(world.getBlk(lpx, lpy + 1, lpz), world.getBlk(lpx - 1, lpy, lpz)));
          shot(renderer, "glgate_light.png");
          System.out.println("[glgate] lamp blockLight nearby = " + blkLight);
          if (blkLight >= 8) {

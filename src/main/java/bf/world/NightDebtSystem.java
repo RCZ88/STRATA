@@ -32,6 +32,12 @@ public final class NightDebtSystem {
    public boolean configLoaded;
    public float nightDebtScore;
    public int tier;
+   /** v5.9.1 PHASE 1: single-fire hysteresis Night Debt warnings - bit N set
+    * once the debt score crosses {0.5, 1.0, 2.0, 4.0} x W_ref; a bit re-arms
+    * only after the score falls back under half its threshold. */
+   public int warnedMask;
+   public int warnCount;
+   private static final float[] WARN_THRESHOLDS = new float[]{0.5F, 1.0F, 2.0F, 4.0F};
    public String philosophy = "neutral";
    public int tidePhase;
    public int tideRemaining;
@@ -187,6 +193,7 @@ public final class NightDebtSystem {
 
    public void tick(double var1, double var3) {
       this.nightDebtScore = this.score();
+      this.tickDebtWarnings();
       int var5 = this.tierFor(this.nightDebtScore);
       if (var5 != this.tier) {
          boolean var6 = var5 > this.tier;
@@ -217,6 +224,38 @@ public final class NightDebtSystem {
                this.endTide(var7);
             }
       }
+   }
+
+   /** v5.9.1 PHASE 1: single-fire hysteresis warnings at 0.5/1/2/4 x W_ref.
+    * Each threshold fires exactly once per crossing; it re-arms only when the
+    * score drops under half the threshold (hysteresis - no flapping toasts). */
+   private void tickDebtWarnings() {
+      int var1 = this.warnedMask;
+
+      for (int var2 = 0; var2 < WARN_THRESHOLDS.length; var2++) {
+         int var3 = 1 << var2;
+         float var4 = WARN_THRESHOLDS[var2];
+         if (this.nightDebtScore >= var4) {
+            if ((var1 & var3) == 0) {
+               var1 |= var3;
+               this.warnCount++;
+               if (this.tideToast != null) {
+                  this.tideToast
+                     .accept(
+                        "NIGHT DEBT WARNING - GRID DRAW AT "
+                           + (var4 == (float)((int)var4) ? String.valueOf((int)var4) : String.valueOf(var4))
+                           + "X REFERENCE ("
+                           + (int)this.nightDebtScore
+                           + ")"
+                     );
+               }
+            }
+         } else if (this.nightDebtScore < var4 * 0.5F && (var1 & var3) != 0) {
+            var1 &= ~var3;
+         }
+      }
+
+      this.warnedMask = var1;
    }
 
    private void startTelegraph(int var1) {

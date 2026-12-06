@@ -13,6 +13,7 @@ public final class MacroPrefabStamper {
    private final WorldGen gen;
    private final World world;
    public final Map<String, Long> stampedCells = new LinkedHashMap<>();
+   private final Map<String, Integer> anchorYCache = new LinkedHashMap<>();
 
    public MacroPrefabStamper(World var1, WorldGen var2) {
       this.world = var1;
@@ -21,6 +22,20 @@ public final class MacroPrefabStamper {
       for (String var6 : new String[]{"great_sluice_dam", "excavator_09", "abyssal_sump_cathedral", "crown_tether_drum"}) {
          this.stampedCells.put(var6, 0L);
       }
+   }
+
+   /** v5.9.1 TERRAIN LAW INVERSION: macro prefabs anchor to the NATURAL ground
+    * height at the site center. The terrain is never carved to the JSON padY
+    * anymore; each prefab's own foundation() columns bridge down to whatever
+    * ground is actually there (structure adapts, ground stays natural). */
+   private int anchorY(MacroSiteRegistry.ReservedSite var1) {
+      Integer var2 = this.anchorYCache.get(var1.id);
+      if (var2 == null) {
+         var2 = Math.max(8, Math.min(190, this.gen.heightAt((int)Math.round(var1.cx), (int)Math.round(var1.cz))));
+         this.anchorYCache.put(var1.id, var2);
+      }
+
+      return var2;
    }
 
    public void stampForChunk(Chunk var1) {
@@ -182,8 +197,8 @@ public final class MacroPrefabStamper {
       int var3 = (int)Math.round(var1.cx);
       int var4 = (int)Math.round(var1.cz);
       byte var5 = 64;
-      int var6 = var1.padY - 4;
-      int var7 = var1.padY + 30;
+      int var6 = this.anchorY(var1) - 4;
+      int var7 = this.anchorY(var1) + 30;
       int var8 = var2.cx * 16;
       int var9 = var2.cz * 16;
       Rng var10 = Rng.seed2(this.gen.seed(), 54433, siteSalt(var1.cx), siteSalt(var1.cz));
@@ -250,7 +265,7 @@ public final class MacroPrefabStamper {
 
       if (this.ownsCell(var2, var3, var4 + var5 - 6)) {
          this.registerLoot(
-            var3, var1.padY + 1, var4 + var5 - 6, "GREAT SLUICE DAM: 'THREE TURBINES HELD THE VALLEY'S POWER. REPAIR THEM AND THE GLOOM RECEDES.'"
+            var3, this.anchorY(var1) + 1, var4 + var5 - 6, "GREAT SLUICE DAM: 'THREE TURBINES HELD THE VALLEY'S POWER. REPAIR THEM AND THE GLOOM RECEDES.'"
          );
       }
    }
@@ -258,7 +273,7 @@ public final class MacroPrefabStamper {
    private void stampExcavator(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
       int var3 = (int)Math.round(var1.cx);
       int var4 = (int)Math.round(var1.cz);
-      int var5 = var1.padY;
+      int var5 = this.anchorY(var1);
       int var6 = var2.cx * 16;
       int var7 = var2.cz * 16;
       Rng var8 = Rng.seed2(this.gen.seed(), 58057, siteSalt(var1.cx), siteSalt(var1.cz));
@@ -354,8 +369,8 @@ public final class MacroPrefabStamper {
       }
 
       int[][] var16 = new int[][]{
-         {var3 - 14, var5 + 1, var4 + 10, 168},
-         {var3 + 2, var5 + 14, var4 - 9, 166},
+         {var3 - 14, var5 + 1, var4 + 10, 228},
+         {var3 + 2, var5 + 14, var4 - 9, 226},
          {var3 + 26, var5 + 1, var4 - 14, 131},
          {var3 + 26, var5 + 1, var4 + 14, 131}
       };
@@ -373,7 +388,7 @@ public final class MacroPrefabStamper {
    private void stampCathedral(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
       int var3 = (int)Math.round(var1.cx);
       int var4 = (int)Math.round(var1.cz);
-      int var5 = var1.padY;
+      int var5 = this.anchorY(var1);
       int var6 = var2.cx * 16;
       int var7 = var2.cz * 16;
       Rng var8 = Rng.seed2(this.gen.seed(), 23164, siteSalt(var1.cx), siteSalt(var1.cz));
@@ -455,6 +470,22 @@ public final class MacroPrefabStamper {
          }
       }
 
+      // v5.9.1: flood the main nave's interior air up to the waterline (the
+      // cathedral carries its own sump water now - the terrain is never carved).
+      for (int var33 = var6; var33 < var6 + 16; var33++) {
+         for (int var34 = var7; var34 < var7 + 16; var34++) {
+            int var35n = var33 - var3;
+            int var36n = var34 - var4;
+            if (Math.abs(var35n) <= var9 - 1 && Math.abs(var36n) <= var10 - 1) {
+               for (int var37n = var5 + 1; var37n <= var5 + 12; var37n++) {
+                  if (this.ownsCell(var2, var33, var34) && var2.getBlock(var33 - var6, var37n, var34 - var7) == 0) {
+                     this.put(var2, var33, var37n, var34, 9);
+                  }
+               }
+            }
+         }
+      }
+
       for (int var22 = var6; var22 < var6 + 16; var22++) {
          for (int var23 = var7; var23 < var7 + 16; var23++) {
             int var24 = var22 - var3;
@@ -469,6 +500,13 @@ public final class MacroPrefabStamper {
                      var32 = 114;
                   }
 
+                  // v5.9.1: the sump-cathedral's own interior is flooded up to
+                  // its waterline (the structure carries the water; the terrain
+                  // around it is never carved to make a pit anymore).
+                  if (var32 == 0 && var26 <= var5 + 12) {
+                     var32 = 9;
+                  }
+
                   this.put(var2, var22, var26, var23, var32);
                }
 
@@ -480,7 +518,7 @@ public final class MacroPrefabStamper {
 
       this.putIfAir(var2, var3 - 2, var5 + 26, var4 - var10 - 5, 156);
       this.putIfAir(var2, var3 + 2, var5 + 26, var4 - var10 - 5, 156);
-      this.put(var2, var3, var5 + 1, var4 - var10 - 6, 169);
+      this.put(var2, var3, var5 + 1, var4 - var10 - 6, 229);
       this.foundation(var2, var3, var5 + 1, var4 - var10 - 6, 35);
       if (this.ownsCell(var2, var3, var4 - var10 - 6)) {
          this.registerLoot(
@@ -495,7 +533,7 @@ public final class MacroPrefabStamper {
    private void stampDrum(MacroSiteRegistry.ReservedSite var1, Chunk var2) {
       int var3 = (int)Math.round(var1.cx);
       int var4 = (int)Math.round(var1.cz);
-      int var5 = var1.padY;
+      int var5 = this.anchorY(var1);
       int var6 = var2.cx * 16;
       int var7 = var2.cz * 16;
       Rng var8 = Rng.seed2(this.gen.seed(), 50189, siteSalt(var1.cx), siteSalt(var1.cz));
@@ -531,7 +569,7 @@ public final class MacroPrefabStamper {
                   }
 
                   if (var15 <= 1.0 && var14 == 0 && var13 == 0) {
-                     this.put(var2, var11, var10 - 2, var12, 168);
+                     this.put(var2, var11, var10 - 2, var12, 228);
                   }
                }
 
@@ -561,7 +599,7 @@ public final class MacroPrefabStamper {
          }
       }
 
-      this.put(var2, var3 + 4, var5 + 1, var4, 166);
+      this.put(var2, var3 + 4, var5 + 1, var4, 226);
       if (this.ownsCell(var2, var3, var4)) {
          this.registerLoot(var3 + 4, var5 + 2, var4, "CROWN TETHER DRUM: 'ALIGN THE MIRROR HALL. BURN THE SEAL. SOLIS-ZERO WAITS ABOVE.'");
       }

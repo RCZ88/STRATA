@@ -187,17 +187,7 @@ public final class Menu {
             this.page = Page.MAIN;
          }
       } else if (this.page == Page.GUIDE) {
-         FlexNode var12 = this.hitTestFlex((float)var1, (float)var3);
-         if (var12 == null) {
-            return;
-         }
-
-         if (var12.id.startsWith("guide.topic.")) {
-            this.guideTopic = Integer.parseInt(var12.id.substring("guide.topic.".length()));
-            this.codexScroll = 0;
-         } else if ("guide.back".equals(var12.id)) {
-            this.page = Page.MAIN;
-         }
+         this.clickGuide((float)var1, (float)var3);
       } else if (this.page == Page.REBIND) {
          FlexNode var13 = this.hitTestFlex((float)var1, (float)var3);
          if (var13 == null) {
@@ -278,8 +268,6 @@ public final class Menu {
          return this.buildMain();
       } else if (var3 == Page.CONTROLS) {
          return this.buildControls();
-      } else if (var3 == Page.GUIDE) {
-         return this.buildGuide();
       } else {
          return var3 == Page.REBIND ? this.buildRebind() : FlexNode.column("settings");
       }
@@ -385,32 +373,363 @@ public final class Menu {
       return var2;
    }
 
-   private FlexNode buildGuide() {
-      FlexNode var1 = FlexNode.row("guide").pad(16.0F).gap(14.0F);
-      var1.align = FlexNode.Align.STRETCH;
-      FlexNode var2 = FlexNode.column("guide.tree").basis(280.0F).pad(10.0F).gap(6.0F);
-      var2.style = "panel";
+   // ------------------------------------------------------------------
+   // v6.0 GUIDE REVAMP ("ICON EDITION"): the CODEX keeps its hand-rolled
+   // rich renderer (topic tree + card content + live keybind chips +
+   // bestiary meters + scissored scroll, all from guide.json) and gains:
+   //   - a TWO-COLUMN topic index with a per-topic color accent + number,
+   //   - a 32-40 px ICON TILE on every entry that references a block/item
+   //     (block-face cube via Ui2D.icon, ItemIcons boxmodel/glyph for
+   //     weapons + machines) or mob (colored letter badge, amber "B" for
+   //     bosses),
+   //   - full-width section header bars with generous spacing,
+   //   - PageUp/PageDown page turning + a PAGE x/y indicator next to the
+   //     scrollbar.
+   // Content stays 100% guide.json-driven - zero Java changes to edit text.
+   // ------------------------------------------------------------------
+   private static final float GUIDE_W = 1440.0F;
+   private static final float GUIDE_H = 780.0F;
+   private static final float GUIDE_SIDE_X = 12.0F;
+   private static final float GUIDE_SIDE_W = 300.0F;
+   private static final float GUIDE_TOPIC_W = 140.0F;
+   private static final float GUIDE_TOPIC_H = 40.0F;
+   private static final float GUIDE_TOPIC_PITCH = 45.0F;
+   private static final float GUIDE_TOPICS_Y = 56.0F;
+   private static final float GUIDE_PANE_X = 316.0F;
+   private static final float GUIDE_PANE_W = 1112.0F;
+   private static final float GUIDE_PANE_H = 658.0F;
+   private static final float GUIDE_TILE = 38.0F;
+   private static final int GUIDE_PAGE_STEP = 560;
+   private static final String[] GUIDE_ACCENTS = new String[]{"powerArc", "lumenCurrent", "runningOk", "gloomViolet", "thermalHeat"};
+   private final float[] guideAmber = new float[]{1.0F, 0.72F, 0.19F};
+   private final float[] guideCyan = new float[]{0.36F, 0.87F, 0.9F};
+   private final float[] guideSoft = new float[]{0.66F, 0.72F, 0.8F};
+   private final float[] guideDim = new float[]{0.45F, 0.5F, 0.58F};
+   private int guideContentH;
 
-      for (int var3 = 0; var3 < GUIDE_TOPICS.length; var3++) {
-         FlexNode var4 = FlexNode.text("guide.topic." + var3, GUIDE_TOPICS[var3], this.uiScale() * 0.72F).cross(-1.0F);
-         var4.style = var3 == this.guideTopic ? "button" : "text";
-         var2.add(var4);
+   private float guideScale() {
+      return Math.min((float)this.w * 0.96F / GUIDE_W, (float)this.h * 0.94F / GUIDE_H);
+   }
+
+   private List<GuideData.Topic> guideTopics() {
+      return GuideData.topics();
+   }
+
+   /** The active guide topic with the LIVE region paragraphs merged in. */
+   public List<GuideData.Entry> guideEntries() {
+      List<GuideData.Topic> var1 = this.guideTopics();
+      if (var1.isEmpty()) {
+         return java.util.Collections.emptyList();
+      } else {
+         int var2 = Math.floorMod(this.guideTopic, var1.size());
+         GuideData.Topic var3 = var1.get(var2);
+         List<GuideData.Entry> var4 = var3.entries;
+         if ("region".equals(var3.id) && Menu.liveRegionBody != null) {
+            List<GuideData.Entry> var5 = new ArrayList<>();
+            GuideData.Entry var6 = new GuideData.Entry(GuideData.Entry.HEADER);
+            var6.text = "WHERE YOU ARE STANDING";
+            var5.add(var6);
+
+            for (String[] var7 : Menu.liveRegionBody) {
+               GuideData.Entry var8 = new GuideData.Entry(var7[0].equals("h") ? GuideData.Entry.HEADER : GuideData.Entry.PARA);
+               var8.text = var7[1];
+               var5.add(var8);
+            }
+
+            var5.addAll(var4);
+            return var5;
+         } else {
+            return var4;
+         }
+      }
+   }
+
+   private void renderGuide(float var1) {
+      Hud var2 = this.hud;
+      Ui2D var3 = var2.ui;
+      float var4 = this.guideScale();
+      float var5 = ((float)this.w - GUIDE_W * var4) / 2.0F;
+      float var6 = ((float)this.h - GUIDE_H * var4) / 2.0F;
+      var3.plate(var5, var6, GUIDE_W * var4, GUIDE_H * var4, 10.0F * var4);
+      var3.text(var5 + 18.0F * var4, var6 + 14.0F * var4, "STRATA CODEX", this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 1.0F, 1.35F * var4);
+      var3.text(var5 + 18.0F * var4, var6 + 34.0F * var4, "FIELD MANUAL / BESTIARY / GRID DOSSIER", this.guideDim[0], this.guideDim[1], this.guideDim[2], 0.9F, 0.62F * var4);
+      List<GuideData.Topic> var7 = this.guideTopics();
+      int var8 = var7.size();
+      String var9 = "ICON EDITION / " + var8 + " TOPICS";
+      var3.text(
+         var5 + 1428.0F * var4 - (float)var3.textWidth(var9, 0.62F * var4),
+         var6 + 16.0F * var4,
+         var9,
+         this.guideDim[0],
+         this.guideDim[1],
+         this.guideDim[2],
+         0.9F,
+         0.62F * var4
+      );
+      int var10 = Math.max(1, (var8 + 1) / 2);
+
+      for (int var11 = 0; var11 < var8; var11++) {
+         float var12 = var5 + (GUIDE_SIDE_X + (float)(var11 / var10) * (GUIDE_TOPIC_W + 8.0F)) * var4;
+         float var13 = var6 + (GUIDE_TOPICS_Y + (float)(var11 % var10) * GUIDE_TOPIC_PITCH) * var4;
+         if (var13 + GUIDE_TOPIC_H * var4 > var6 + (GUIDE_H - 66.0F) * var4) {
+            break;
+         }
+
+         boolean var14 = var11 == Math.floorMod(this.guideTopic, Math.max(1, var8));
+         boolean var15 = (float)this.mx > var12
+            && (float)this.mx < var12 + GUIDE_TOPIC_W * var4
+            && (float)this.my > var13
+            && (float)this.my < var13 + GUIDE_TOPIC_H * var4;
+         var3.chamferPanel(var12, var13, GUIDE_TOPIC_W * var4, GUIDE_TOPIC_H * var4, 5.0F * var4, var15);
+         float[] var16 = UiTheme.rgba(GUIDE_ACCENTS[var11 % GUIDE_ACCENTS.length]);
+         var3.rect(var12, var13 + 3.0F * var4, 3.0F * var4, (GUIDE_TOPIC_H - 6.0F) * var4, var16[0], var16[1], var16[2], var14 ? 1.0F : 0.7F);
+         var3.text(var12 + 10.0F * var4, var13 + GUIDE_TOPIC_H * 0.5F - 3.5F * var4, String.format("%02d", var11 + 1), this.guideDim[0], this.guideDim[1], this.guideDim[2], 0.9F, 0.5F * var4);
+         var3.text(
+            var12 + 24.0F * var4,
+            var13 + GUIDE_TOPIC_H * 0.5F - 4.0F * var4,
+            var7.get(var11).title,
+            var14 ? 0.98F : 0.8F,
+            var14 ? 0.99F : 0.86F,
+            var14 ? 1.0F : 0.92F,
+            1.0F,
+            0.62F * var4
+         );
       }
 
-      FlexNode var9 = FlexNode.column("guide.pane").setGrow(1.0F).pad(14.0F).gap(8.0F);
-      var9.style = "panel";
-      var9.scrollable = true;
+      // back button + footer
+      float var17 = var6 + (GUIDE_H - 56.0F) * var4;
+      boolean var18 = (float)this.mx > var5 + GUIDE_SIDE_X * var4 && (float)this.mx < var5 + GUIDE_SIDE_W * var4 && (float)this.my > var17 && (float)this.my < var17 + 40.0F * var4;
+      var3.chamferPanel(var5 + GUIDE_SIDE_X * var4, var17, 288.0F * var4, 40.0F * var4, 5.0F * var4, var18);
+      var3.textC(var5 + 156.0F * var4, var17 + 12.0F * var4, "BACK", 0.92F, 0.95F, 1.0F, 1.0F, 0.8F * var4);
+      var3.text(var5 + 320.0F * var4, var17 + 13.0F * var4, "WHEEL SCROLLS - PGUP / PGDN TURNS PAGES", this.guideDim[0], this.guideDim[1], this.guideDim[2], 0.85F, 0.6F * var4);
+      // content pane
+      float var19 = var5 + GUIDE_PANE_X * var4;
+      float var20 = GUIDE_PANE_W * var4;
+      float var21 = var6 + GUIDE_TOPICS_Y * var4;
+      float var22 = GUIDE_PANE_H * var4;
+      var3.chamferPanel(var19, var21, var20, var22, 6.0F * var4, false);
+      var3.flush();
+      GL45C.glEnable(3089);
+      GL45C.glScissor((int)var19, (int)((float)this.h - var21 - var22), (int)var20, (int)var22);
+      float var23 = var21 + 12.0F * var4;
+      float var24 = var19 + 14.0F * var4;
+      float var25 = var20 - 32.0F * var4;
+      float var26 = var23 - (float)this.codexScroll * var4;
+      this.guideContentH = 0;
+      List<GuideData.Entry> var27 = this.guideEntries();
 
-      for (String[] var7 : this.guideBody(this.guideTopic)) {
-         FlexNode var8 = FlexNode.text("guide.para", var7[1], this.uiScale() * (var7[0].equals("h") ? 1.1F : 0.85F));
-         var8.style = var7[0].equals("h") ? "title" : "text";
-         var9.add(var8);
+      for (GuideData.Entry var28 : var27) {
+         var26 = this.drawGuideEntry(var28, var3, var24, var26, var25, var4);
       }
 
-      var1.add(var2);
-      var1.add(var9);
-      var1.add(this.rowButtonNode("guide.back", "BACK", this.uiScale(), 120.0F));
-      return var1;
+      this.guideContentH = (int)((var26 - var23) / var4 + 24.0F);
+      var3.flush();
+      GL45C.glDisable(3089);
+      int var29 = Math.max(0, this.guideContentH - (int)GUIDE_PANE_H);
+      if (var29 > 0) {
+         float var30 = (float)this.codexScroll / (float)var29;
+         var3.rect(var19 + var20 - 6.0F * var4, var21 + 4.0F * var4, 3.0F * var4, var22 - 8.0F * var4, 0.1F, 0.12F, 0.16F, 0.9F);
+         float var31 = var22 * (var22 / ((float)this.guideContentH * var4));
+         var3.rect(var19 + var20 - 6.0F * var4, var21 + 4.0F * var4 + (var22 - 8.0F * var4 - var31) * var30, 3.0F * var4, var31, this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 0.9F);
+      }
+
+      int var32 = var29 / GUIDE_PAGE_STEP + 1;
+      int var33 = Math.min(var32, this.codexScroll / GUIDE_PAGE_STEP + 1);
+      String var34 = "PAGE " + var33 + "/" + var32;
+      var3.text(
+         var5 + 1428.0F * var4 - (float)var3.textWidth(var34, 0.62F * var4),
+         var17 + 13.0F * var4,
+         var34,
+         this.guideDim[0],
+         this.guideDim[1],
+         this.guideDim[2],
+         0.9F,
+         0.62F * var4
+      );
+   }
+
+   /** True when the entry explicitly asks for an icon tile (any key but ""/"none"). */
+   private boolean guideWantsIcon(GuideData.Entry var1) {
+      return var1.icon != null && !var1.icon.isEmpty() && !"none".equalsIgnoreCase(var1.icon);
+   }
+
+   /** v6.0 icon tile: framed square with the CUBE / WEAPON / GLYPH art inset. */
+   private void drawGuideIconTile(Ui2D var1, float var2, float var3, float var4, GuideData.IconDraw var5, float var6) {
+      var1.rect(var2, var3, var4, var4, 0.09F, 0.11F, 0.15F, 0.96F);
+      var1.rect(var2, var3, var4, 1.5F * var6, 0.24F, 0.3F, 0.38F, 0.9F);
+      var1.rect(var2, var3 + var4 - 1.0F * var6, var4, 1.0F * var6, 0.0F, 0.0F, 0.0F, 0.6F);
+      if (var5.kind == GuideData.IconDraw.NONE) {
+         var1.textC(var2 + var4 / 2.0F, var3 + var4 / 2.0F - 5.0F * var6, "?", 0.55F, 0.6F, 0.66F, 1.0F, 1.1F * var6);
+      } else if (var5.kind == GuideData.IconDraw.CUBE) {
+         bf.game.BlockRegistry.Def var7 = bf.game.BlockRegistry.get().def(var5.id);
+         bf.gfx.ItemIcons.draw(var1, var2 + 3.0F * var6, var3 + 3.0F * var6, var4 - 6.0F * var6, var5.id, var7.layerTop, var7.layerSide, -1);
+      } else {
+         bf.gfx.ItemIcons.draw(var1, var2 + 3.0F * var6, var3 + 3.0F * var6, var4 - 6.0F * var6, var5.id, -1, -1, -1);
+      }
+
+   }
+
+   /** v6.0 mob badge tile: dark plate + class color bar + initials (amber "B" for bosses). */
+   private void drawGuideBadge(Ui2D var1, float var2, float var3, float var4, GuideData.IconDraw var5, float var6) {
+      float[] var7 = var5.color != null ? var5.color : this.guideAmber;
+      var1.rect(var2, var3, var4, var4, 0.12F, 0.12F, 0.14F, 0.96F);
+      var1.rect(var2, var3, var4, 2.0F * var6, var7[0], var7[1], var7[2], 0.95F);
+      var1.rect(var2, var3 + var4 - 1.0F * var6, var4, 1.0F * var6, 0.0F, 0.0F, 0.0F, 0.6F);
+      var1.textC(var2 + var4 / 2.0F, var3 + var4 * 0.5F - 6.0F * var6, var5.letters, var7[0], var7[1], var7[2], 1.0F, 1.4F * var6);
+   }
+
+   private float drawGuideEntry(GuideData.Entry var1, Ui2D var2, float var3, float var4, float var5, float var6) {
+      int var7 = var1.type;
+      if (var7 == 0) {
+         // v6.0: full-width section header BAR (band + accent edge + rule)
+         float var8 = 22.0F * var6;
+         var2.rect(var3, var4, var5, var8, 0.07F, 0.09F, 0.12F, 0.94F);
+         var2.rect(var3, var4, 4.0F * var6, var8, this.guideCyan[0], this.guideCyan[1], this.guideCyan[2], 0.95F);
+         var2.text(var3 + 12.0F * var6, var4 + 7.0F * var6, var1.text, this.guideCyan[0], this.guideCyan[1], this.guideCyan[2], 1.0F, 0.85F * var6);
+         var2.rect(var3, var4 + var8, var5, 1.0F * var6, 0.2F, 0.24F, 0.3F, 0.85F);
+         return var4 + var8 + 16.0F * var6;
+      } else if (var7 == 1) {
+         if (this.guideWantsIcon(var1)) {
+            // v6.0: icon tile left, wrapped text right
+            GuideData.IconDraw var9 = GuideData.iconDraw(var1.icon);
+            float var10 = GUIDE_TILE * var6;
+            this.drawGuideIconTile(var2, var3, var4 + 2.0F * var6, var10, var9, var6);
+            String[] var11 = SettingsLayout.wrap(var1.text, var5 - var10 - 12.0F * var6, 0.76F * var6);
+            float var12 = var4 + 2.0F * var6;
+
+            for (String var13 : var11) {
+               var2.text(var3 + var10 + 12.0F * var6, var12, var13, this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 0.96F, 0.76F * var6);
+               var12 += 16.0F * var6;
+            }
+
+            return var4 + Math.max(var10 + 4.0F * var6, var12 - var4) + 12.0F * var6;
+         } else {
+            String[] var14 = SettingsLayout.wrap(var1.text, var5, 0.78F * var6);
+
+            for (String var15 : var14) {
+               var2.text(var3, var4, var15, this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 0.96F, 0.78F * var6);
+               var4 += 17.0F * var6;
+            }
+
+            return var4 + 10.0F * var6;
+         }
+      } else if (var7 == 2) {
+         var2.text(var3, var4 + 2.0F * var6, var1.label, this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 1.0F, 0.75F * var6);
+         float var16 = var3 + 170.0F * var6;
+
+         for (int var17 = 0; var17 < var1.actions.length && var17 < 7; var17++) {
+            String var18;
+            try {
+               Keybinds.InputAction var19 = Keybinds.InputAction.valueOf(var1.actions[var17]);
+               var18 = Keybinds.keyName(Keybinds.key(var19));
+            } catch (Exception var22) {
+               var18 = var1.actions[var17];
+            }
+
+            float var20 = (6.0F * (float)var18.length() + 14.0F) * var6;
+            var2.rect(var16, var4, var20, 20.0F * var6, 0.13F, 0.17F, 0.23F, 0.95F);
+            var2.rect(var16, var4, var20, 1.5F * var6, 0.3F, 0.36F, 0.45F, 0.9F);
+            var2.textC(var16 + var20 / 2.0F, var4 + 5.0F * var6, var18, 0.95F, 0.97F, 1.0F, 1.0F, 0.72F * var6);
+            var16 += var20 + 6.0F * var6;
+         }
+
+         return var4 + 30.0F * var6;
+      } else if (var7 == 3) {
+         // v6.0: compact card - 32-40 px icon tile left, title + desc + stat chips right
+         GuideData.IconDraw var23 = GuideData.iconDraw(var1.icon);
+         boolean var24 = this.guideWantsIcon(var1);
+         float var25 = var24 ? GUIDE_TILE * var6 : 0.0F;
+         float var26 = var24 ? var25 + 12.0F * var6 : 0.0F;
+         String[] var27 = SettingsLayout.wrap(var1.desc, var5 - var26 - 10.0F * var6, 0.68F * var6);
+         int var28 = Math.min(3, var27.length);
+         float var29 = 24.0F * var6 + (float)var28 * 15.0F * var6 + 22.0F * var6;
+         var29 = Math.max(var29, GUIDE_TILE * var6 + 18.0F * var6);
+         var2.chamferPanel(var3, var4, var5, var29, 6.0F * var6, false);
+         if (var24) {
+            this.drawGuideIconTile(var2, var3 + 10.0F * var6, var4 + (var29 - GUIDE_TILE * var6) / 2.0F, var25, var23, var6);
+         }
+
+         var2.text(var3 + var26 + 10.0F * var6, var4 + 9.0F * var6, var1.title, this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 1.0F, 0.85F * var6);
+
+         for (int var30 = 0; var30 < var28; var30++) {
+            var2.text(
+               var3 + var26 + 10.0F * var6,
+               var4 + (26.0F + (float)var30 * 15.0F) * var6,
+               var27[var30],
+               this.guideSoft[0],
+               this.guideSoft[1],
+               this.guideSoft[2],
+               0.95F,
+               0.68F * var6
+            );
+         }
+
+         float var31 = var3 + var26 + 10.0F * var6;
+
+         for (int var32 = 0; var32 < var1.stats.length; var32++) {
+            float var33 = (6.0F * (float)var1.stats[var32].length() + 12.0F) * var6;
+            var2.rect(var31, var4 + var29 - 18.0F * var6, var33, 13.0F * var6, 0.1F, 0.24F, 0.26F, 0.95F);
+            var2.text(var31 + 6.0F * var6, var4 + var29 - 15.0F * var6, var1.stats[var32], this.guideCyan[0], this.guideCyan[1], this.guideCyan[2], 1.0F, 0.6F * var6);
+            var31 += var33 + 6.0F * var6;
+         }
+
+         return var4 + var29 + 10.0F * var6;
+      } else if (var7 == 4) {
+         // v6.0: bestiary card - colored badge tile (amber "B" bosses) + meters
+         GuideData.IconDraw var34 = GuideData.mobIconDraw(var1.title, var1.tag);
+         float var35 = 92.0F * var6;
+         var2.chamferPanel(var3, var4, var5, var35, 6.0F * var6, false);
+         this.drawGuideBadge(var2, var3 + 10.0F * var6, var4 + 10.0F * var6, GUIDE_TILE * var6, var34, var6);
+         float var36 = var3 + 60.0F * var6;
+         var2.text(var36, var4 + 8.0F * var6, var1.title, this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 1.0F, 0.85F * var6);
+         float var37 = (6.0F * (float)var1.tag.length() + 12.0F) * var6;
+         var2.rect(var36, var4 + 24.0F * var6, var37, 12.0F * var6, var34.color[0] * 0.16F, var34.color[1] * 0.16F, var34.color[2] * 0.16F, 0.95F);
+         var2.text(var36 + 6.0F * var6, var4 + 27.0F * var6, var1.tag, var34.color[0], var34.color[1], var34.color[2], 1.0F, 0.58F * var6);
+         var2.meter(var36, var4 + 42.0F * var6, 110.0F * var6, 7.0F * var6, Math.min(1.0F, (float)var1.hp / 5000.0F), Ui2D.HAZARD);
+         var2.text(var36 + 118.0F * var6, var4 + 40.0F * var6, "HP " + var1.hp, this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 1.0F, 0.62F * var6);
+         var2.meter(var36, var4 + 55.0F * var6, 110.0F * var6, 7.0F * var6, Math.min(1.0F, (float)var1.dmg / 12.0F), this.guideAmber);
+         var2.text(var36 + 118.0F * var6, var4 + 53.0F * var6, "DMG " + var1.dmg, this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 1.0F, 0.62F * var6);
+         var2.meter(var36, var4 + 68.0F * var6, 110.0F * var6, 7.0F * var6, Math.min(1.0F, (float)var1.poise / 320.0F), this.guideCyan);
+         var2.text(var36 + 118.0F * var6, var4 + 66.0F * var6, "POISE " + var1.poise, this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 1.0F, 0.62F * var6);
+         String[] var38 = SettingsLayout.wrap(var1.desc, var5 - 60.0F * var6 - 200.0F * var6, 0.66F * var6);
+         float var39 = var36 + 200.0F * var6;
+
+         for (int var40 = 0; var40 < Math.min(4, var38.length); var40++) {
+            var2.text(var39, var4 + (42.0F + (float)var40 * 15.0F) * var6, var38[var40], this.guideSoft[0], this.guideSoft[1], this.guideSoft[2], 0.95F, 0.66F * var6);
+         }
+
+         return var4 + var35 + 10.0F * var6;
+      } else {
+         return var4 + var1.gap * var6;
+      }
+   }
+
+   private void clickGuide(float var1, float var2) {
+      float var3 = this.guideScale();
+      float var4 = ((float)this.w - GUIDE_W * var3) / 2.0F;
+      float var5 = ((float)this.h - GUIDE_H * var3) / 2.0F;
+      List<GuideData.Topic> var6 = this.guideTopics();
+      int var7 = var6.size();
+      int var8 = Math.max(1, (var7 + 1) / 2);
+
+      for (int var9 = 0; var9 < var7; var9++) {
+         float var10 = var4 + (GUIDE_SIDE_X + (float)(var9 / var8) * (GUIDE_TOPIC_W + 8.0F)) * var3;
+         float var11 = var5 + (GUIDE_TOPICS_Y + (float)(var9 % var8) * GUIDE_TOPIC_PITCH) * var3;
+         if (var11 + GUIDE_TOPIC_H * var3 > var5 + (GUIDE_H - 66.0F) * var3) {
+            break;
+         }
+
+         if (var1 > var10 && var1 < var10 + GUIDE_TOPIC_W * var3 && var2 > var11 && var2 < var11 + GUIDE_TOPIC_H * var3) {
+            this.guideTopic = var9;
+            this.codexScroll = 0;
+            return;
+         }
+      }
+
+      float var12 = var5 + (GUIDE_H - 56.0F) * var3;
+      if (var1 > var4 + GUIDE_SIDE_X * var3 && var1 < var4 + GUIDE_SIDE_W * var3 && var2 > var12 && var2 < var12 + 40.0F * var3) {
+         this.page = Page.MAIN;
+      }
    }
 
    private FlexNode buildRebind() {
@@ -573,6 +892,15 @@ public final class Menu {
       if (var1 == 259) {
          this.type(8);
       }
+
+      // v6.0: PageUp / PageDown turn guide pages (560 guide-px per turn)
+      if (this.page == Page.GUIDE) {
+         if (var1 == 266) {
+            this.guidePage(-1);
+         } else if (var1 == 267) {
+            this.guidePage(1);
+         }
+      }
    }
 
    public void render(int var1, int var2) {
@@ -582,7 +910,9 @@ public final class Menu {
       var3.ui.begin(var1, var2);
       float var4 = this.uiScale();
       var3.ui.rect(0.0F, 0.0F, (float)var1, (float)var2, 0.02F, 0.03F, 0.06F, 0.62F);
-      if (this.page == Page.GUIDE || this.page == Page.REBIND || this.page == Page.CONTROLS || this.page == Page.MAIN) {
+      if (this.page == Page.GUIDE) {
+         this.renderGuide(var4);
+      } else if (this.page == Page.REBIND || this.page == Page.CONTROLS || this.page == Page.MAIN) {
          this.tree = this.buildTree(var1, var2, this.page);
          FlexLayout.layout(this.tree, (float)var1, (float)var2);
          this.drawNode(this.tree, var3, var4);
@@ -750,6 +1080,17 @@ public final class Menu {
             );
             var2.add(
                new Entry(
+                  SettingsLayout.Row.info(
+                     "PREFERRED GPU (WINDOWS)",
+                     "Windows hybrid systems only. On LINUX FEDORA / hybrid laptops use the RTX + GPU HELP rows below (DRI_PRIME / NVIDIA PRIME render offload)."
+                  ),
+                  null,
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "PREFERRED GPU",
                      "Windows hybrid systems: which adapter the game gets on the NEXT launch. High Performance = the discrete RTX/AMD part.",
@@ -850,12 +1191,16 @@ public final class Menu {
             var2.add(
                new Entry(
                   SettingsLayout.Row.segment(
-                     "GLOBAL ILLUM",
-                     "One-bounce voxel global illumination (indirect light) plus its edge-aware denoiser.",
+                     "GLOBAL ILLUM (RTX)",
+                     "One-bounce voxel global illumination (indirect light) plus its edge-aware denoiser. Needs OpenGL 4.5+ (Mesa RADV/Intel or the NVIDIA driver); auto-OFF on software GL.",
                      new String[]{"OFF", "LOW", "HIGH"},
                      var1.gi
                   ),
-                  var1x -> var1.gi = var1x,
+                  var1x -> {
+                     var1.gi = var1x;
+                     Settings.get().setBool("rtgi", var1x > 0);
+                     Settings.get().poll(this.renderer);
+                  },
                   null,
                   null
                )
@@ -864,20 +1209,29 @@ public final class Menu {
                new Entry(
                   SettingsLayout.Row.toggle("RT SHADOWS", "Ray-traced soft sun shadows (voxel DDA rays through the cascades).", var1.shadows),
                   null,
-                  () -> var1.shadows = !var1.shadows,
+                  () -> {
+                     var1.shadows = !var1.shadows;
+                     Settings.get().setBool("shadows", var1.shadows);
+                  },
                   null
                )
             );
             var2.add(
                new Entry(
-                  SettingsLayout.Row.toggle("SSR", "Screen-space reflections on water and glass.", var1.ssr), null, () -> var1.ssr = !var1.ssr, null
+                  SettingsLayout.Row.toggle("SSR", "Screen-space reflections on water and glass.", var1.ssr), null, () -> {
+                     var1.ssr = !var1.ssr;
+                     Settings.get().setBool("ssr", var1.ssr);
+                  }, null
                )
             );
             var2.add(
                new Entry(
                   SettingsLayout.Row.toggle("DENOISER", "Edge-aware spatial filter smoothing the GI; costs a post pass.", var1.denoise),
                   null,
-                  () -> var1.denoise = !var1.denoise,
+                  () -> {
+                     var1.denoise = !var1.denoise;
+                     Settings.get().setBool("denoise", var1.denoise);
+                  },
                   null
                )
             );
@@ -885,7 +1239,34 @@ public final class Menu {
                new Entry(
                   SettingsLayout.Row.toggle("SHARPEN", "Contrast-adaptive sharpening after the upscale.", var1.sharpen),
                   null,
-                  () -> var1.sharpen = !var1.sharpen,
+                  () -> {
+                     var1.sharpen = !var1.sharpen;
+                     Settings.get().setBool("sharpen", var1.sharpen);
+                  },
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle(
+                     "TAA", "Temporal anti-aliasing (sub-pixel jitter + history blend). Turn OFF if the image swims or you prefer raw pixels.", var1.taa
+                  ),
+                  null,
+                  () -> {
+                     var1.taa = !var1.taa;
+                     Settings.get().setBool("taa", var1.taa);
+                  },
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("AMBIENT OCCLUSION", "Screen-space AO pass. Subtle contact shadows in corners.", var1.gtao),
+                  null,
+                  () -> {
+                     var1.gtao = !var1.gtao;
+                     Settings.get().setBool("gtao", var1.gtao);
+                  },
                   null
                )
             );
@@ -900,22 +1281,79 @@ public final class Menu {
                   var2x -> {
                      var1.bloom = var2x > 0;
                      var1.bloomHigh = var2x == 2;
+                     Settings.get().setBool("bloom", var1.bloom);
+                     Settings.get().setBool("bloomHigh", var1.bloomHigh);
                   },
                   null,
                   null
                )
             );
-            var2.add(new Entry(SettingsLayout.Row.toggle("FOG", "Distance and underwater fog.", var1.fog), null, () -> var1.fog = !var1.fog, null));
             var2.add(
                new Entry(
-                  SettingsLayout.Row.toggle("VIGNETTE", "Subtle screen edge darkening.", var1.vignette), null, () -> var1.vignette = !var1.vignette, null
+                  SettingsLayout.Row.toggle("FOG", "Distance and underwater fog.", var1.fog),
+                  null,
+                  () -> {
+                     var1.fog = !var1.fog;
+                     // STRATA 1.0: persists (used to silently revert every boot)
+                     Settings.get().setBool("fog", var1.fog);
+                  },
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.toggle("VIGNETTE", "Subtle screen edge darkening.", var1.vignette),
+                  null,
+                  () -> {
+                     var1.vignette = !var1.vignette;
+                     Settings.get().setBool("vignette", var1.vignette);
+                  },
+                  null
                )
             );
             var2.add(
                new Entry(
                   SettingsLayout.Row.toggle("DARK-OUT BLIND", "Accessibility: the blind flash dims the screen instead of a white flash.", var1.darkOut),
                   null,
-                  () -> var1.darkOut = !var1.darkOut,
+                  () -> {
+                     var1.darkOut = !var1.darkOut;
+                     Settings.get().setBool("darkOut", var1.darkOut);
+                  },
+                  null
+               )
+            );
+            // v5.9.1: RTX / GPU help, readable IN GAME (the user asked for Linux
+            // Fedora instructions directly in the settings screen).
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.info(
+                     "RTX + GPU HELP - WHAT RTX MEANS HERE",
+                     "RTX/RTGI = voxel-DDA ray traced GLOBAL ILLUM in a compute shader. No NVIDIA-only hardware needed: any GPU with OpenGL 4.5+ works (AMD/Intel via Mesa, NVIDIA via the proprietary driver)."
+                  ),
+                  null,
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.info(
+                     "RTX + GPU HELP - LINUX FEDORA: PICK THE DISCRETE GPU",
+                     "AMD/Intel hybrid: launch with DRI_PRIME=1 (add it in front of the launch command, e.g. DRI_PRIME=1 ./play-linux-mac.sh). NVIDIA hybrid: __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia ./play-linux-mac.sh. Desktop icon: copy the launcher and prefix the command line."
+                  ),
+                  null,
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.info(
+                     "RTX + GPU HELP - IF GI STAYS OFF",
+                     "If the ACTIVE GPU row shows llvmpipe/softpipe/swiftshader the game is on SOFTWARE GL: GI/SSR auto-disable and fps is low. Install mesa-vulkan-drivers + the discrete driver (dnf install akmod-nvidia xorg-x11-drv-nvidia), then check ACTIVE GPU again. Toggling GLOBAL ILLUM above to LOW/HIGH turns RTX on for the next frame."
+                  ),
+                  null,
+                  null,
                   null
                )
             );
@@ -1589,10 +2027,17 @@ public final class Menu {
 
    public void scroll(int var1) {
       if (this.page == Page.GUIDE) {
-         this.codexScroll = Math.max(0, this.codexScroll - var1 * 12);
+         int var2 = Math.max(0, this.guideContentH - (int)GUIDE_PANE_H);
+         this.codexScroll = Math.min(var2, Math.max(0, this.codexScroll - var1 * 26));
       } else if (this.page == Page.REBIND) {
          this.rebindScroll = Math.max(0, this.rebindScroll - var1 * 12);
       }
+   }
+
+   /** v6.0: page up/down for the CODEX reading pane (clamped to content). */
+   private void guidePage(int var1) {
+      int var2 = Math.max(0, this.guideContentH - (int)GUIDE_PANE_H);
+      this.codexScroll = Math.min(var2, Math.max(0, this.codexScroll + var1 * GUIDE_PAGE_STEP));
    }
 
    private static final class Entry {

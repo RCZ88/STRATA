@@ -162,6 +162,20 @@ public final class Renderer {
    private long frameIndex = 0L;
    private final Matrix4f prevUnjitteredVP = new Matrix4f();
    private final Matrix4f curUnjitteredVP = new Matrix4f();
+   /** v5.9.1 TAA SHAKE FIX: previous frame's JITTERED VP. The resolve must
+    * reproject current-jittered-pixels to previous-jittered-pixels; mixing
+    * jittered/unjittered spaces leaves a per-frame Halton-varying error of up
+    * to half a texel, which reads as continuous edge swimming / "the screen
+    * shakes while moving". The v5.8 note below fixed a constant offset but
+    * left this varying one. */
+   private final Matrix4f prevJitteredVP = new Matrix4f();
+   /** v5.8 TAA FIX: inverse of the UNJITTERED current VP. The resolve used to be
+    * fed the JITTERED inverse, so every history lookup was off by up to a full
+    * pixel - the whole frame wobbled ~1px every frame ("everything keeps
+    * shaking"). The TAA shader documents uInvCurVP as the unjittered inverse. */
+   private final Matrix4f invUnjitteredVP = new Matrix4f();
+   /** v5.8: effective shading direction (sun by day / moon by night), see computeSky. */
+   private final Vector3f shadeDir = new Vector3f(0.4F, 0.8F, 0.2F);
    private final Matrix4f jitterProj = new Matrix4f();
    private final Matrix4f invProjJitter = new Matrix4f();
    private int histSSBO;
@@ -596,7 +610,7 @@ public final class Renderer {
       for (int var7 = var3.length; var6 < var7; var6++) {
          int var8 = var3[var6] & 255;
          if (var8 != 0) {
-            if ((var8 < 126 || var8 > 129) && var8 != 169) {
+            if ((var8 < 126 || var8 > 129) && var8 != 229) {
                BlockRegistry.Def var9 = BlockRegistry.get().def(var8);
                if (var9 == null || var9.renderType != 3) {
                   continue;
@@ -960,9 +974,29 @@ public final class Renderer {
       double var7 = Math.sin(var5);
       float var9 = (float)var7;
       float var10 = (float)Math.cos(var5);
-      float var11 = Math.abs(var9);
+      // v5.8 SUN FIX: SIGNED elevation. The old Math.abs() kept the light above
+      // the horizon all night - the sun "set" and then instantly teleported back
+      // toward the zenith, uNight never engaged (no moon, no stars) and midnight
+      // shadows were noon-short. Now the sun genuinely rises and sets.
+      float var11 = var9;
       this.sunDir.set(var10 * 0.7F, var11, 0.35F);
       this.sunDir.normalize();
+      // v5.8 SHADING DIRECTION: every shader's u_sunDir used to be a FIXED
+      // (0.4, 0.8, 0.2) vector that never moved - the #1 reason "shadows don't
+      // track the sun". The UBO now follows the real sun by day and the moon
+      // (anti-sun) by night, with a graze clamp so the terminator doesn't go
+      // pitch black. CSM also shades from this vector so shadow + N.L agree.
+      this.shadeDir.set(this.sunDir);
+      if (this.shadeDir.y < 0.0F) {
+         this.shadeDir.mul(-1.0F, -1.0F, -1.0F);
+      }
+
+      if (this.shadeDir.y < 0.18F) {
+         this.shadeDir.y = 0.18F;
+         this.shadeDir.normalize();
+      }
+
+      this.ubo.sunDir.set(this.shadeDir);
       boolean var12 = (double)var9 < -0.06;
       TimeOfDayPresets.sample(this.timeOfDay, this.todSample);
       this.sunColor.set(this.todSample.sunColor);
@@ -1165,8 +1199,10 @@ public final class Renderer {
       double var19 = var2.px + (var2.x - var2.px) * (double)var3;
       double var21 = var2.py + (var2.y - var2.py) * (double)var3 + var2.eyeH() + (double)var2.eyeOffsetY;
       double var23 = var2.pz + (var2.z - var2.pz) * (double)var3;
-      float var25 = (float)Math.sin((double)var2.bob * 1.35) * 0.045F;
-      float var26 = (float)Math.cos((double)var2.bob * 0.675) * 0.03F;
+      // v5.9.1: interpolate the view bob with the frame partial tick - the old
+      // code sampled the 20 Hz bob directly, so the walk cycle juddered at
+      // 60-144 fps (the second half of the "screen shakes" complaint).
+      float var25 = (float)Math.sin((double)var2.bobAt(var3) * 1.35) * 0.045F;
       double var27 = var2.onGround ? (double)var25 : 0.0;
       float var29 = var14 != null ? var14.recoilPitch : 0.0F;
       float var30 = var14 != null ? var14.swayYaw : 0.0F;
@@ -1195,6 +1231,7 @@ public final class Renderer {
             0.0F
          );
       this.curUnjitteredVP.set(this.proj).mul(this.view);
+      this.invUnjitteredVP.set(this.curUnjitteredVP).invert();
       this.frameIndex++;
       float var45 = 0.0F;
       float var46 = 0.0F;
@@ -1216,7 +1253,9 @@ public final class Renderer {
       this.vp.set(this.jitterProj).mul(this.view);
       this.invVp.set(this.vp).invert();
       this.invProjJitter.set(this.jitterProj).invert();
-      this.updateFrustum(this.vp);
+      // v5.9.1: cull with the UNJITTERED frustum - the sub-pixel TAA jitter must
+      // never decide visibility or chunks pop at the screen edges.
+      this.updateFrustum(this.curUnjitteredVP);
       if (Math.abs(var19 - this.lastTaaX) + Math.abs(var21 - this.lastTaaY) + Math.abs(var23 - this.lastTaaZ) > 4.0) {
          this.taaHistoryValid = false;
       }
@@ -1261,7 +1300,7 @@ public final class Renderer {
                (float)Math.toRadians((double)var36),
                (float)var6 / (float)var7,
                0.06F,
-               this.sunDir,
+               this.shadeDir,
                this.shadowSize,
                this.csmMatrices,
                this.csmTexelWorld
@@ -1976,6 +2015,7 @@ public final class Renderer {
          GL45C.glBlendFunc(770, 771);
          this.handVp.identity().perspective((float)Math.toRadians(68.0), (float)var6 / (float)var7, 0.06F, 8.0F).mul(this.view);
          this.handVpActive = true;
+         var16.bobPhase = var2.bobAt(var3);
          int var132 = (int)Math.floor(var2.x);
          int var134 = (int)Math.floor(var2.y + var2.eyeH());
          int var138 = (int)Math.floor(var2.z);
@@ -2026,8 +2066,12 @@ public final class Renderer {
          this.taaProg.set("uCurrentColor", 0);
          this.taaProg.set("uHistoryColor", 1);
          this.taaProg.set("uCurrentDepth", 2);
+         // v5.9.1 SHAKE FIX: the depth buffer was rendered with the JITTERED VP,
+         // so it must be unprojected with the JITTERED inverse and reprojected
+         // with the previous JITTERED VP (the history was jittered too). Any
+         // other pairing leaves a Halton-varying half-texel error = the wobble.
          this.taaProg.set("uInvCurVP", this.invVp);
-         this.taaProg.set("uPrevVP", this.prevUnjitteredVP);
+         this.taaProg.set("uPrevVP", this.prevJitteredVP);
          this.taaProg.set("uHistoryValid", this.taaHistoryValid ? 1 : 0);
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
@@ -2105,6 +2149,7 @@ public final class Renderer {
       this.probe("post");
       this.prevVp.set(this.vp);
       this.prevUnjitteredVP.set(this.curUnjitteredVP);
+      this.prevJitteredVP.set(this.vp);
       this.gpuTimeEnd();
       this.gpuRingNext();
       this.profPost = System.nanoTime() - this.profFrameMark;
@@ -2130,7 +2175,9 @@ public final class Renderer {
    }
 
    public int effectiveScale() {
-      return this.softwareGL ? 50 : Math.max(25, Math.min(100, this.rtx.renderScale));
+      // v5.9.1: honor the user's RENDER SCALE on software GL too - the old
+      // hard 50% lock under llvmpipe silently ignored every settings change.
+      return Math.max(25, Math.min(100, this.rtx.renderScale));
    }
 
    private void setPostFxUniforms(CombatFx var1, Player var2) {
@@ -2298,7 +2345,7 @@ public final class Renderer {
       for (int[] var9 : var5) {
          if (var9.length >= 4) {
             int var10 = var9[3];
-            if (var10 > 0 && var10 < 225) {
+            if (var10 > 0 && var10 < Blocks.COUNT) {
                int[] var11 = Blocks.tiles(var10);
                float var12 = (float)var9[0];
                float var13 = (float)var9[1];
@@ -2544,19 +2591,19 @@ public final class Renderer {
                }
 
                switch (var13) {
-                  case 164:
+                  case 224:
                      var19 = var30 > 0.01F ? 1.0F + var30 * 1.3F : 0.25F;
                      if (var4) {
                         var19 *= 0.7F;
                      }
                      break;
-                  case 165:
+                  case 225:
                      var19 = var30 > 0.01F ? 0.5F + var30 * 2.0F : 0.2F;
                      if (var4) {
                         var19 *= 0.6F;
                      }
                      break;
-                  case 166:
+                  case 226:
                      var19 = var30 > 0.01F ? 1.4F : 0.3F;
                      if (var4) {
                         var19 *= 0.55F + 0.45F * Math.abs((float)Math.sin((double)this.frame * 2.4));
@@ -2572,7 +2619,7 @@ public final class Renderer {
                         var7.put("oscilloscope", Math.max(0.12F, var25 * var44));
                      }
                      break;
-                  case 167:
+                  case 227:
                      if (var30 > 0.01F) {
                         var20.clipTime = (var20.clipTime + (0.25F + var30 * 0.9F) * 0.016666668F) % 4.0F;
                         var6 = this.designBridge.evaluatePose(var14, "idle_scan", var20.clipTime, var20.pose);
@@ -2583,7 +2630,7 @@ public final class Renderer {
                         var19 = 0.25F;
                      }
                      break;
-                  case 168:
+                  case 228:
                      if (var4 && this.frame % 90L < 20L) {
                         var6 = this.designBridge.evaluatePose(var14, "damaged_spark", var20.clipTime = (var20.clipTime + 0.016666668F) % 1.2F, var20.pose);
                         var19 = 2.6F;
@@ -2641,7 +2688,7 @@ public final class Renderer {
 
          for (List<int[]> var5 : this.kitByChunk.values()) {
             for (int[] var7 : var5) {
-               String var8 = kitModelKey(var7[3]);
+               String var8 = kitModelKey(var7[3], var7.length > 4 ? var7[4] : 0);
                if (var3 * 13 + this.modelFloatNeed(var8) > var2.capacity()) {
                   break;
                }
@@ -2650,6 +2697,14 @@ public final class Renderer {
                int var10 = var7[1];
                int var11 = var7[2];
                int var12 = var7[3];
+               if (var12 == Blocks.ORBITAL_LOOT_POD) {
+                  // STRATA 1.0 PHASE 4: stamped pod variant wins, else the
+                  // deterministic position-derived pod id selects the hull.
+                  int var14p = var7.length > 4 ? var7[4] : 0;
+                  int var15p = var14p >= 1 && var14p <= 10 ? var14p : bf.world.DropPodBlockEntity.podIdFor(var1.seed, var9, var10, var11);
+                  var8 = bf.world.DropPodBlockEntity.modelFor(var15p);
+               }
+
                if (var1.getBlock(var9, var10, var11) == var12) {
                   float var13 = Math.min(1.0F, (float)var1.getSky(var9, var10 + 1, var11) / 15.0F + 0.06F);
                   float var14 = Math.min(1.0F, (float)var1.getBlk(var9, var10 + 1, var11) / 15.0F);
@@ -2664,9 +2719,29 @@ public final class Renderer {
    }
 
    private static String kitModelKey(int var0) {
-      String var1 = Blocks.key(var0);
-      String var2 = DesignBridge.BLOCKMODEL_KEYS.get(var1);
-      return var2 != null ? var2 : var1;
+      return kitModelKey(var0, 0);
+   }
+
+   /** V5.9: kit model key for a block id. The generic flora_prop carrier (241)
+    * resolves its region-species boxmodel through the 6-bit shape variant.
+    * STRATA 1.0 PHASE 4: the orbital loot pod (229) resolves its hull through
+    * the deterministic pod id (1-5 standard, 6-10 the crashed a125 variant). */
+   private static String kitModelKey(int var0, int var1) {
+      if (var0 == Blocks.ORBITAL_LOOT_POD) {
+         int varpod = var1 >= 1 && var1 <= 10 ? var1 : 0;
+         return bf.world.DropPodBlockEntity.modelFor(varpod == 0 ? 1 : varpod);
+      } else if (var0 == Blocks.FLORA_PROP) {
+         String var2x = var1 >= 0 && var1 < DesignBridge.FLORA_PROP_MODELS.length
+            ? DesignBridge.FLORA_PROP_MODELS[var1]
+            : null;
+         if (var2x != null) {
+            return var2x;
+         }
+      }
+
+      String var1x = Blocks.key(var0);
+      String var2 = DesignBridge.BLOCKMODEL_KEYS.get(var1x);
+      return var2 != null ? var2 : var1x;
    }
 
    private static float gridChargeRatio(World var0) {
@@ -2736,6 +2811,21 @@ public final class Renderer {
          }
 
          this.dynamicLights.addLantern((float)var2.x, (float)var2.y + 1.15F, (float)var2.z, 1.0F, 0.72F, 0.42F, 1.7F * var6, var7);
+      }
+
+      // v5.8 HELD-TORCH LIGHT: carrying a torch / lantern / lumenstone in the
+      // hotbar now actually lights the world around the player. Previously the
+      // ONLY mobile light was the rig lantern - "there's nothing better than a
+      // torch to light things" was literally true in the dark.
+      if (var2 != null && !var2.lanternOn) {
+         int var44ht = var2.heldItemId;
+         if (var44ht == 103 || var44ht == 36 || var44ht == 22) {
+            float var45ht = 0.92F + 0.08F * (float)Math.sin((double)this.frame * 3.1 + 0.7);
+            float var46ht = var44ht == 103 ? 8.5F : (var44ht == 36 ? 10.0F : 9.0F);
+            float var47ht = var44ht == 103 ? 1.5F : 1.65F;
+            this.dynamicLights
+               .add((float)var2.x, (float)var2.y + 1.45F, (float)var2.z, 1.0F, 0.68F, 0.38F, var47ht * var45ht, var46ht, 0.0F, -1.0F, 0.0F, -1.0F);
+         }
       }
 
       List<int[]> var28 = this.machines;
@@ -2827,8 +2917,8 @@ public final class Renderer {
                   case 161:
                   case 162:
                   case 163:
-                  case 165:
-                  case 166:
+                  case 225:
+                  case 226:
                   default:
                      break;
                   case 121:
@@ -2958,7 +3048,7 @@ public final class Renderer {
                            );
                      }
                      break;
-                  case 164:
+                  case 224:
                      if (!(var14 <= 0.01F)) {
                         double[] var30 = this.designBridge
                            .socketWorld("field_tether_stake", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
@@ -2983,7 +3073,7 @@ public final class Renderer {
                            );
                      }
                      break;
-                  case 167:
+                  case 227:
                      if (!(var14 <= 0.01F)) {
                         boolean var17 = this.frame % 40L < 3L;
                         if (var17) {
@@ -3078,7 +3168,10 @@ public final class Renderer {
    public void renderBoxmodelEntity(
       World var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11, float var12
    ) {
-      DesignBridge.Model var13 = this.designBridge.model(var2);
+      // STRATA 1.0 PHASE 4: mobs resolve through the fallback chain so a
+      // missing rig degrades to its canon parent instead of vanishing.
+      DesignBridge.Model var13 = this.designBridge.mobModel(var2);
+      String var14key = var13 != null ? var13.key : var2;
       if (var13 != null) {
          this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
          FloatBuffer var14 = this.entityMeshBuf;
@@ -3093,7 +3186,7 @@ public final class Renderer {
          float var21 = (float)var5;
          float var22 = (float)var7;
          int var23 = var14.position();
-         int var24 = this.designBridge.appendModel(var14, var2, var20, var21, var22, 0.0F, var18, var19, var9, var10, var11);
+         int var24 = this.designBridge.appendModel(var14, var14key, var20, var21, var22, 0.0F, var18, var19, var9, var10, var11);
          if (var24 != 0) {
             if ((double)Math.abs(var12 - 1.0F) > 0.001) {
                for (int var25 = var23; var25 < var14.position(); var25 += 13) {
@@ -3432,8 +3525,11 @@ public final class Renderer {
          }
 
          if (var21 != null) {
+            // v5.8: was 96 * worldScale - Bramble's 9.47x scale made the boss
+            // compass try to point from 900 m away. Gate on the boss's real
+            // footprint now, capped at 160 m.
             double var62 = Math.sqrt(var22);
-            if (!(var62 > 96.0 * (double)var21.worldScale())) {
+            if (!(var62 > Math.min(160.0, 96.0 + 6.0 * (var21.aabb().y2 - var21.aabb().y1)))) {
                double var63 = var3 + var9 * 2.4;
                double var64 = var5 + var11 * 2.4 - 0.55;
                double var65 = var7 + var13 * 2.4;

@@ -143,8 +143,8 @@ public final class BlockRegistry {
          repairTextures(var7);
       }
 
-      if (this.defs.size() != 225) {
-         throw new IllegalStateException("blocks.json has " + this.defs.size() + " blocks but Blocks.java has 225");
+      if (this.defs.size() != Blocks.COUNT) {
+         throw new IllegalStateException("blocks.json has " + this.defs.size() + " blocks but Blocks.java has " + Blocks.COUNT);
       } else if (this.defs.size() > 255) {
          throw new IllegalStateException("blocks.json carries " + this.defs.size() + " blocks - the byte-id ceiling is 255 (append headroom exhausted)");
       }

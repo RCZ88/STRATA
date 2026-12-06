@@ -743,7 +743,7 @@ public final class CommandDispatcher {
                   break;
                case "creative":
                   this.console.say("STRATA CREATIVE CATALOG  (mode: " + this.player.mode + ")");
-                  this.console.say("blocks: 225 registered");
+                  this.console.say("blocks: " + Blocks.COUNT + " registered");
                   this.console
                      .say(
                         "structures: /stamp "
@@ -836,11 +836,11 @@ public final class CommandDispatcher {
 
                      if (var185 >= 1 && var185 <= 5) {
                         short var193 = switch (var185) {
-                           case 1 -> 201;
-                           case 2 -> 204;
+                           case 1 -> 233;
+                           case 2 -> 236;
                            case 3 -> 209;
-                           case 4 -> 211;
-                           default -> 214;
+                           case 4 -> 210;
+                           default -> 213;
                         };
                         int var201 = 0;
                         int var210 = (int)Math.floor(this.player.y - 0.5);
@@ -915,10 +915,10 @@ public final class CommandDispatcher {
                               }
                            }
 
-                           this.world.setBlock(var203, var195, var212, 201, false);
+                           this.world.setBlock(var203, var195, var212, 233, false);
 
                            for (int var220 = var195 - 1; var220 >= 2 && this.world.getBlock(var203, var220, var212) == 0; var220--) {
-                              this.world.setBlock(var203, var220, var212, 201, false);
+                              this.world.setBlock(var203, var220, var212, 233, false);
                            }
                         }
                      }
@@ -1368,47 +1368,54 @@ public final class CommandDispatcher {
                   break;
                case "taa":
                   this.renderer.rtx.taa = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("TAA " + (this.renderer.rtx.taa ? "ON" : "OFF"));
+                  Settings.get().setBool("taa", this.renderer.rtx.taa);
+                  this.console.say("TAA " + (this.renderer.rtx.taa ? "ON" : "OFF") + " (persisted)");
                   break;
                case "gtao":
                   this.renderer.rtx.gtao = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("GTAO " + (this.renderer.rtx.gtao ? "ON" : "OFF"));
+                  Settings.get().setBool("gtao", this.renderer.rtx.gtao);
+                  this.console.say("GTAO " + (this.renderer.rtx.gtao ? "ON" : "OFF") + " (persisted)");
                   break;
                case "adapt":
                   this.renderer.rtx.eyeAdapt = var2.length < 2 || var2[1].equalsIgnoreCase("on");
                   this.console.say("eye adaptation " + (this.renderer.rtx.eyeAdapt ? "ON" : "OFF"));
                   break;
                case "gi":
+                  // v5.9.1: the old body assigned throwaway locals and never wrote
+                  // rtx.gi - /gi was dead code. It now applies AND persists.
                   if (var2.length >= 2) {
-                     Renderer.Rtx var51 = this.renderer.rtx;
                      String var86 = var2[1].toLowerCase();
+                     byte varGI;
                      switch (var86) {
                         case "off":
                         case "0":
-                           boolean var148 = false;
-                           break;
-                        case "low":
-                        case "1":
-                           boolean var147 = true;
+                           varGI = 0;
                            break;
                         case "high":
                         case "2":
-                           byte var146 = 2;
+                           varGI = 2;
                            break;
+                        case "low":
+                        case "1":
                         default:
-                           int var145 = var51.gi = this.renderer.rtx.gi;
+                           varGI = 1;
                      }
+
+                     this.renderer.rtx.gi = varGI;
+                     Settings.get().setBool("rtgi", varGI > 0);
                   }
 
-                  this.console.say("GI " + (this.renderer.rtx.gi == 0 ? "OFF" : (this.renderer.rtx.gi == 1 ? "LOW" : "HIGH")));
+                  this.console.say("GI " + (this.renderer.rtx.gi == 0 ? "OFF" : (this.renderer.rtx.gi == 1 ? "LOW" : "HIGH")) + " (persisted)");
                   break;
                case "ssr":
                   this.renderer.rtx.ssr = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("SSR " + this.renderer.rtx.ssr);
+                  Settings.get().setBool("ssr", this.renderer.rtx.ssr);
+                  this.console.say("SSR " + this.renderer.rtx.ssr + " (persisted)");
                   break;
                case "bloom":
                   this.renderer.rtx.bloom = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("Bloom " + this.renderer.rtx.bloom);
+                  Settings.get().setBool("bloom", this.renderer.rtx.bloom);
+                  this.console.say("Bloom " + this.renderer.rtx.bloom + " (persisted)");
                   break;
                case "fog":
                   this.renderer.rtx.fog = var2.length < 2 || var2[1].equalsIgnoreCase("on");
@@ -1416,11 +1423,13 @@ public final class CommandDispatcher {
                   break;
                case "denoise":
                   this.renderer.rtx.denoise = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("RT denoiser " + (this.renderer.rtx.denoise ? "ON" : "OFF"));
+                  Settings.get().setBool("denoise", this.renderer.rtx.denoise);
+                  this.console.say("RT denoiser " + (this.renderer.rtx.denoise ? "ON" : "OFF") + " (persisted)");
                   break;
                case "sharp":
                   this.renderer.rtx.sharpen = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("RCAS sharpening " + (this.renderer.rtx.sharpen ? "ON" : "OFF"));
+                  Settings.get().setBool("sharpen", this.renderer.rtx.sharpen);
+                  this.console.say("RCAS sharpening " + (this.renderer.rtx.sharpen ? "ON" : "OFF") + " (persisted)");
                   break;
                case "darkout":
                   this.renderer.rtx.darkOut = var2.length < 2 || var2[1].equalsIgnoreCase("on");
@@ -1441,6 +1450,10 @@ public final class CommandDispatcher {
                         }
 
                         this.renderer.rtx.renderScale = var85;
+                        // STRATA 1.0: /scale now persists (the next
+                        // Settings.apply() used to snap it back to the stale
+                        // scalePct - "setting reverts itself" bug)
+                        Settings.get().setScalePct(var85);
                         this.renderer.requestResize();
                         this.console.say("render scale -> " + var85 + "% (FSR1 EASU upscale + RCAS)");
                      } catch (NumberFormatException var37) {

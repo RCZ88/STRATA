@@ -5,23 +5,33 @@ import bf.util.Rng;
 import bf.world.World;
 
 public final class ValkorIronColossus extends BoxmodelMob {
-   public static final float RENDER_SCALE = 0.55F;
+   /** V5.9: foundry defeat key when this canon Valkor rises at a Cold-Forge
+    * foundry center (registered by Main's bossDeathHook). */
+   public long foundryKey = -1L;
+   /** v5.8 SIZE FIX: valkor_boss.json is authored at its intended 14 m height.
+   * The old 0.55 was a fudge on top of a DOUBLE scale bug (render used to
+   * multiply worldScale AGAIN -> 16.3 m tall visual). Render scale 1.0 = the
+   * authored size; worldScale keeps the 8.4x14 collision box proportional. */
+   public static final float RENDER_SCALE = 1.0F;
    public int attackState;
    private int attackT;
    public boolean attackLanded;
 
    public ValkorIronColossus(double var1, double var3, double var5, Rng var7) {
       super(Kind.VALKOR_IRON_COLOSSUS, var1, var3, var5, var7);
+      // STRATA 1.0 PHASE 6: 8 coolant pipes (drum weakpoints)
+      BossSubPart.attach(this, "valkor_iron_colossus");
    }
 
    @Override
    public String modelKey() {
-      return "valkor_iron_colossus";
+      // v5.7: dedicated 20-bone Valkor boss rig (was: valkor_iron_colossus)
+      return "valkor_boss";
    }
 
    @Override
    public float renderScale() {
-      return 0.55F;
+      return 1.0F;
    }
 
    @Override
@@ -81,10 +91,12 @@ public final class ValkorIronColossus extends BoxmodelMob {
          this.vz *= 0.9;
       }
 
-      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, false, false);
+      Physics.MoveResult var16 = Physics.move(var1, this.aabb(), this.vx, this.vy, this.vz, true, true);
       this.x = var16.x;
       this.y = var16.y;
       this.z = var16.z;
+      this.unstickTick(var1);
+
       if (var16.hitX) {
          this.vx = 0.0;
       }
@@ -141,14 +153,14 @@ public final class ValkorIronColossus extends BoxmodelMob {
    @Override
    protected String primaryClip() {
       if (this.attackState == 1 && this.attackT > 0) {
-         return "hook_sweep";
+         return "slam_telegraph";
       } else if (this.attackState == 2 && this.attackT > 0) {
-         return "ladle_pour";
+         return "phase2_overdrive";
       } else if (this.staggerTicks > 0) {
-         return "idle";
+         return "thermal_stun";
       } else {
-         boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.02;
-         return var1 ? "stomp_walk" : "idle";
+         // the dedicated rig's locomotion clip doubles as idle (clipSpeed scales it)
+         return "prowl_stride";
       }
    }
 

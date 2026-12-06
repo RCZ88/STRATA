@@ -69,7 +69,30 @@ public final class InputController {
    private boolean jumpKeyPrev;
    private int jumpLatch;
    private double altPressAt = -1.0;
+   /** v5.9.1: true when the current Alt hold was used for something else
+    * (Alt+Wheel block height, or any other key pressed while Alt was held) -
+    * releasing Alt after such a combo must NOT free the pointer. */
+   private boolean altComboUsed;
    private double lastSpaceEdgeAt;
+
+   /** v5.9.1: Linux IME (ibus/fcitx) grabs CTRL+SPACE as the input-method
+    * hotkey before GLFW ever sees it. Detected once so the game can tell the
+    * player exactly why sprint-jump does nothing and how to fix it. */
+   public static boolean imeHotkeyRisk() {
+      String var0 = System.getProperty("os.name", "").toLowerCase();
+      if (!var0.contains("linux")) {
+         return false;
+      } else {
+         // STRATA 1.0: GNOME's ibus runs without XMODIFIERS in Wayland
+         // sessions, so the old single-env check silently missed it. Scan all
+         // three IME environment variables.
+         String var1 = System.getenv("XMODIFIERS");
+         String var2 = System.getenv("GTK_IM_MODULE");
+         String var3 = System.getenv("QT_IM_MODULE");
+         String var4 = ((var1 == null ? "" : var1) + " " + (var2 == null ? "" : var2) + " " + (var3 == null ? "" : var3)).toLowerCase();
+         return var4.contains("ibus") || var4.contains("fcitx");
+      }
+   }
 
    public InputController(
       long var1,
@@ -118,7 +141,10 @@ public final class InputController {
          || this.inv.open
          || this.state.machineOpen
          || this.state.latheOpen
-         || this.state.rewinding;
+         || this.state.rewinding
+         // v5.9.1: the H field guide is a real modal now (C/H/ESC close it,
+         // gameplay input freezes while it is up)
+         || this.hud != null && this.hud.showControls;
    }
 
    boolean panelWasOpen;
@@ -130,6 +156,16 @@ public final class InputController {
       this.grabbed = var1;
       this.hasLast = false;
       GLFW.glfwSetInputMode(this.window, 208897, var1 ? 212995 : 212993);
+      // v5.9.1: raw (unaccelerated) pointer input where the platform allows
+      // it - removes double-application of desktop pointer acceleration on X11.
+      if (var1) {
+         try {
+            if (GLFW.glfwRawMouseMotionSupported()) {
+               GLFW.glfwSetInputMode(this.window, 208901, 1);
+            }
+         } catch (Throwable var3) {
+         }
+      }
    }
 
    public boolean fullscreen() {
@@ -192,6 +228,12 @@ public final class InputController {
          this.window,
          (var1x, var3, var4, var5, var6) -> {
             if (var3 != 342 && var3 != 346) {
+               // v5.9.1: any key pressed while Alt is held turns the hold into
+               // a combo (e.g. Alt+Tab) - releasing Alt then never ungrabs.
+               if (this.altPressAt >= 0.0 && var5 == 1) {
+                  this.altComboUsed = true;
+               }
+
                if (this.console.open && var5 == 2) {
                   if (var3 == 265) {
                      this.console.up();
@@ -264,6 +306,17 @@ public final class InputController {
                         } else if (var3 == 50) {
                            this.machinePanelAction(false);
                         }
+                     } else if (this.hud != null && this.hud.showControls) {
+                        // v5.9.1: the field guide owns the keyboard while open -
+                        // C / H / ESC (and the menu PAUSE bind) close it, every
+                        // other key is consumed so the guide never leaks into
+                        // gameplay (the old "C / ESC - CLOSE" label was a lie:
+                        // ESC opened the menu on top of the guide and C did
+                        // nothing).
+                        if (Keybinds.is(Keybinds.InputAction.PAUSE, var3) || var3 == 67 || var3 == 72) {
+                           this.hud.showControls = false;
+                        }
+                        return;
                      } else if (Keybinds.is(Keybinds.InputAction.CONSOLE, var3) || var3 == 47) {
                         this.state.uiOpenedAt = GLFW.glfwGetTime();
                         this.console.open = true;
@@ -308,6 +361,19 @@ public final class InputController {
                         if (Keybinds.is(Keybinds.InputAction.LANTERN, var3)) {
                            this.player.lanternOn = !this.player.lanternOn;
                            this.state.toast(this.player.lanternOn ? "Lantern lit" : "Lantern shuttered");
+                        }
+
+                        // STRATA 1.0: in-game RTX (voxel GI) hotkey - F10 cycles
+                        // OFF -> LOW -> HIGH, persists, and tells the user what
+                        // it did (no menu digging needed).
+                        if (var3 == GLFW.GLFW_KEY_F10 && var4 == 1) {
+                           int varGi = (this.renderer.rtx.gi + 1) % 3;
+                           this.renderer.rtx.gi = varGi;
+                           Settings.get().setBool("rtgi", varGi > 0);
+                           this.state.toast("RTX GLOBAL ILLUM: " + (varGi == 0 ? "OFF" : (varGi == 1 ? "LOW" : "HIGH")));
+                           if (varGi > 0 && this.renderer.softwareGL) {
+                              this.state.toast("WARNING: SOFTWARE GL (llvmpipe) DETECTED - RTX WILL RUN VERY SLOWLY");
+                           }
                         }
 
                         if (Keybinds.is(Keybinds.InputAction.DEBUG_OVERLAY, var3)) {
@@ -362,7 +428,7 @@ public final class InputController {
                               }
                            } else if (Keybinds.is(Keybinds.InputAction.SHAPE, var3) || Keybinds.is(Keybinds.InputAction.SHAPE_ALT, var3)) {
                               int var16 = this.state.inventory.heldId(this.state.slot);
-                              if (var16 > 0 && var16 < 225 && Blocks.solid(var16)) {
+                              if (var16 > 0 && var16 < Blocks.COUNT && Blocks.solid(var16)) {
                                  this.state.heldShapeForm = (this.state.heldShapeForm + 1) % 13;
                                  if (this.state.heldShapeForm == 0) {
                                     this.state.heldShapeOrient = 0;
@@ -435,7 +501,7 @@ public final class InputController {
                            }
                         } else {
                            int var14 = this.state.inventory.heldId(this.state.slot);
-                           if (this.state.heldShapeForm != 0 && var14 > 0 && var14 < 225 && Blocks.solid(var14)) {
+                           if (this.state.heldShapeForm != 0 && var14 > 0 && var14 < Blocks.COUNT && Blocks.solid(var14)) {
                               this.stepHeightOffset(var3 == 84 ? 1 : (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) ? 1 : 1));
                            } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) && Keybinds.is(Keybinds.InputAction.CONSOLE, var3)) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
@@ -456,19 +522,28 @@ public final class InputController {
                      return;
                   }
 
-                  if (this.altPressAt < 0.0) {
-                     this.altPressAt = GLFW.glfwGetTime();
-                  }
+                  // STRATA 1.0 STALE-ALT FIX: always (re)initialize on press.
+                  // After Alt+Tab the release event is never delivered, so the
+                  // old `altPressAt < 0` guard left altComboUsed=true latched
+                  // and the NEXT Alt tap did nothing ("Alt is dead").
+                  this.altPressAt = GLFW.glfwGetTime();
+                  this.altComboUsed = false;
                } else if (var5 == 0) {
+                  // v5.9.1 ALT FIX: releasing Alt frees the pointer for ANY hold
+                  // duration (the old <300 ms tap gate made long holds do
+                  // nothing - "alt doesn't show the mouse"), unless the hold was
+                  // part of a combo (Alt+Wheel block height / any other key).
                   if (this.altPressAt >= 0.0 && !var7) {
-                     double var9 = (GLFW.glfwGetTime() - this.altPressAt) * 1000.0;
+                     boolean var12 = this.altComboUsed;
                      this.altPressAt = -1.0;
-                     if (this.grabbed && var9 < 300.0) {
+                     this.altComboUsed = false;
+                     if (this.grabbed && !var12) {
                         this.grab(false);
-                        this.state.toast("Mouse pointer freed - press ALT or click to recapture");
+                        this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
                      }
                   } else {
                      this.altPressAt = -1.0;
+                     this.altComboUsed = false;
                   }
                }
             }
@@ -531,6 +606,9 @@ public final class InputController {
             } else if (this.state.machineOpen || this.state.latheOpen) {
                // v5.6.1: panel is up - clicks belong to the panel, never to the world
                // (this was the BUG-06 pointer leak: clicking a panel fired weapons)
+            } else if (this.hud != null && this.hud.showControls) {
+               // v5.9.1: click anywhere closes the field guide (modal behavior)
+               this.hud.showControls = false;
             } else if (!this.grabbed && var5 == 0) {
                this.grab(true);
             } else {
@@ -557,7 +635,10 @@ public final class InputController {
             this.inv.scroll(var5);
          } else if (this.grabbed) {
             int var7 = this.state.inventory.heldId(this.state.slot);
-            if (this.state.heldShapeForm != 0 && var7 > 0 && var7 < 225 && (GLFW.glfwGetKey(this.window, 342) == 1 || GLFW.glfwGetKey(this.window, 346) == 1)) {
+            if (this.state.heldShapeForm != 0 && var7 > 0 && var7 < Blocks.COUNT && (GLFW.glfwGetKey(this.window, 342) == 1 || GLFW.glfwGetKey(this.window, 346) == 1)) {
+               // v5.9.1: Alt+Wheel is the block-height combo - flag it so the
+               // following Alt release does NOT free the pointer.
+               this.altComboUsed = true;
                this.stepHeightOffset((int)Math.signum(var5));
                return;
             }
@@ -572,6 +653,14 @@ public final class InputController {
       GLFW.glfwSetWindowFocusCallback(this.window, (var1x, var3) -> {
          if (!var3 && this.grabbed) {
             this.grab(false);
+         }
+
+         if (var3) {
+            // STRATA 1.0: focus regained - clear any Alt state the window
+            // manager swallowed while we were away (Alt+Tab leaves
+            // altComboUsed latched, killing the next Alt tap).
+            this.altPressAt = -1.0;
+            this.altComboUsed = false;
          }
       });
    }
@@ -590,6 +679,20 @@ public final class InputController {
    }
 
    public boolean frameUpdate(int var1) {
+      // v5.9.1 ALT SAFETY: some Linux window managers (GNOME Alt+drag) eat the
+      // Alt release event entirely. If we still think Alt is held but the OS
+      // says it is up, treat it as a released combo-free hold: free the mouse
+      // pointer, exactly as a real Alt release would.
+      if (this.altPressAt >= 0.0 && GLFW.glfwGetTime() - this.altPressAt > 0.3 && GLFW.glfwGetKey(this.window, 342) == 0 && GLFW.glfwGetKey(this.window, 346) == 0) {
+         boolean var19 = this.altComboUsed;
+         this.altPressAt = -1.0;
+         this.altComboUsed = false;
+         if (this.grabbed && !this.uiOpen() && !var19) {
+            this.grab(false);
+            this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
+         }
+      }
+
       // v5.6.1: if a machine/lathe panel closed itself (machine broken, lathe
       // close()) while the cursor was freed for it, recapture so the player is
       // never stuck pointer-less in the world
@@ -732,7 +835,7 @@ public final class InputController {
          boolean var26 = this.player.isSurvival();
          boolean var27 = this.player.blocking = Keybinds.held(this.window, Keybinds.InputAction.BLOCK) && this.player.canAct();
          if (this.buffer.consume(InputBuffer.Action.BLOCK) && this.player.canAct()) {
-            this.player.parryTicks = 3;
+            this.player.parryTicks = bf.CombatClock.parryTicks();
             if (var26) {
                this.player.stamina = Math.max(0.0F, this.player.stamina - 5.0F);
             }
@@ -819,12 +922,43 @@ public final class InputController {
                }
 
                this.state.damageNumbers.add(var29.x, var29.y + 1.1, var29.z, (float)var34, var50.crit());
-               var29.hurt(var34, this.player.x, this.player.z, (double)var62);
+               // STRATA 1.0 PHASE 6: sub-part routing - a hit that lands on a
+               // live vine plate / coolant pipe / dorsal capacitor damages the
+               // part, and only its keepThrough fraction reaches the body.
+               double var34body = var34;
+               if (var29 instanceof bf.entity.BoxmodelMob varBm && varBm.subparts != null) {
+                  bf.entity.BossSubPart.Route varRt = bf.entity.BossSubPart.route(
+                     this.renderer.designBridge,
+                     varBm,
+                     var6 + var14 * var28[0],
+                     var8 + var16 * var28[0],
+                     var10 + var18 * var28[0],
+                     (float)var34
+                  );
+                  if (varRt.partHit) {
+                     var34body = varRt.bodyDamage;
+                     if (varRt.partDown) {
+                        this.state.toast("SUB-PART SHATTERED (" + bf.entity.BossSubPart.liveCount(varBm) + " LEFT) - THE GIANT STAGGERS");
+                     } else if (varRt.weakpoint) {
+                        var46 = "WEAKPOINT STRUCK";
+                     }
+                  }
+               }
+
+               var29.hurt(var34body, this.player.x, this.player.z, (double)var62);
                this.state.audio.play(this.world, var50.over() ? "overcrit" : (var50.crit() ? "crit" : "hit"), var29.x, var29.y + 1.0, var29.z, 1.0F);
                Combat.Element var52 = this.resolveElement();
                if (var52 != null && var26) {
                   this.player.rig = Math.max(0.0F, this.player.rig - 0.5F);
-                  double var53 = Combat.applyElementalHit(this.world, this.mobs, var29, var52, var34 * 0.3, (double)var62 * 0.3, (long)GLFW.glfwGetTime() * 20L);
+                  double var53arcMul = 1.0;
+                  if (var52 == Combat.Element.ARC && var29 instanceof bf.entity.BoxmodelMob varBm2) {
+                     // Ophir's live dorsal capacitors each halve incoming Arc
+                     var53arcMul = bf.entity.BossSubPart.arcDamageMultiplier(varBm2);
+                  }
+
+                  double var53 = Combat.applyElementalHit(
+                     this.world, this.mobs, var29, var52, var34 * 0.3 * var53arcMul, (double)var62 * 0.3, (long)GLFW.glfwGetTime() * 20L
+                  );
                   if (var53 > 0.0) {
                      this.state.damageNumbers.add(var29.x, var29.y + 1.4, var29.z, (float)var53, true);
                   }
@@ -1001,17 +1135,19 @@ public final class InputController {
                var37 = true;
             }
 
-            if (var37 && this.world.getBlock(var69, var71, var55) == 169 && var22) {
+            if (var37 && this.world.getBlock(var69, var71, var55) == 229 && var22) {
                this.openLootPod(var69, var71, var55);
                this.player.startSwing();
                this.state.placeCd = 6;
+            } else if (var22 && this.tryNpcInteract()) {
+               // STRATA 1.0 PHASE 5: story NPC dialogue takes the use press
             } else if (var37 && var22 && this.world.getBlock(var69, var71, var55) == 150) {
                this.repairMacroTurbine(var69, var71, var55);
             } else if (var37 && var22 && this.heldIsChisel() && this.canChiselTarget(var69, var71, var55)) {
                this.cyclePlacedShape(var69, var71, var55);
             } else if (var37 && this.world.electrical.isGridBlock(this.world.getBlock(var69, var71, var55))) {
                if (var22
-                  && (this.world.getBlock(var69, var71, var55) == 166 || this.world.getBlock(var69, var71, var55) == 119)
+                  && (this.world.getBlock(var69, var71, var55) == 226 || this.world.getBlock(var69, var71, var55) == 119)
                   && this.world.electrical.isCellEnergized(var69, var71, var55)) {
                   RelayLogs.LogEntry var81 = RelayLogs.nextFor(this.state.ledger);
                   if (var81 != null) {
@@ -1024,14 +1160,14 @@ public final class InputController {
                   return;
                }
 
-               if (var22 && this.world.getBlock(var69, var71, var55) == 168) {
+               if (var22 && this.world.getBlock(var69, var71, var55) == 228) {
                   boolean var80 = this.world.electrical.breakerTripped;
                   this.world.electrical.resetBreaker();
                   this.state.audio.play(this.world, "breaker_reset", (double)var69 + 0.5, (double)var71 + 1.0, (double)var55 + 0.5, var80 ? 1.2F : 0.5F);
                   this.state.toast(var80 ? "TRANSFORMER BREAKER RESET - GRID RE-SOLVING" : "TRANSFORMER NOMINAL - " + this.world.electrical.telemetry());
                   this.player.startSwing();
                   this.state.placeCd = 6;
-               } else if (var22 && this.world.getBlock(var69, var71, var55) == 200) {
+               } else if (var22 && this.world.getBlock(var69, var71, var55) == 198) {
                   this.state.latheOpen = true;
                   this.grab(false); // v5.6.1: show the cursor so the lathe panel is actually usable
                   this.state.latheX = var69;
@@ -1094,9 +1230,17 @@ public final class InputController {
                   }
                } else if (var22 && var24 > 0 && ArmorRegistry.pieceFor(var24) != null) {
                   ArmorRegistry.Piece var78 = ArmorRegistry.pieceFor(var24);
-                  if (!this.state.equippedArmor.contains(var24)) {
-                     this.state.equippedArmor.add(var24);
-                     this.player.armorDefense = this.player.armorDefense + var78.defense;
+                  if (var78.broken) {
+                     this.state.toast("BROKEN EXPORT - THIS PIECE CANNOT BE EQUIPPED (AWAITING ARTIST RE-SHIP)");
+                     this.player.startSwing();
+                     this.state.placeCd = 6;
+                  } else if (this.player.equipment.equip(var24)) {
+                     // v5.9.1 PHASE 3: the canonical 4-slot Equipment panel owns
+                     // the piece; the legacy flat-defense list stays in sync.
+                     if (!this.state.equippedArmor.contains(var24)) {
+                        this.state.equippedArmor.add(var24);
+                        this.player.armorDefense = this.player.armorDefense + var78.defense;
+                     }
                      this.state
                         .toast(
                            "ARMOR EQUIPPED: "
@@ -1139,10 +1283,10 @@ public final class InputController {
                      int var86 = this.world.getBlock(var60, var57, var66);
                      int var89 = var24;
                      int var94 = -1;
-                     if (var24 == 190 && this.hit != null && this.hit.ny() == 0) {
-                        var89 = 199;
+                     if (var24 == 185 && this.hit != null && this.hit.ny() == 0) {
+                        var89 = 232;
                         var94 = Math.abs(this.hit.nx()) > 0 ? 1 : 3;
-                     } else if (var24 == 199) {
+                     } else if (var24 == 232) {
                         var94 = Math.floorMod((int)Math.round(Math.toDegrees((double)this.player.yaw)) / 90, 4);
                      }
 
@@ -1150,6 +1294,14 @@ public final class InputController {
                         boolean var96 = !Blocks.solid(var89) || !Aabb.block(var60, var57, var66).intersects(this.player.aabb());
                         boolean var97 = this.placeSupportOk(var60, var57, var66, var89);
                         if (Blocks.replaceable(var86) && var86 != var89 && var96 && var97) {
+                           // v5.9.1 PHASE 3: tether stakes are capped at 6 placed
+                           if (var89 == bf.entity.HazardSystem.TETHER_STAKE_BLOCK && !this.world.hazards.stakePlaced(this.world, var60, var57, var66)) {
+                              this.state.toast("TETHER STAKE CAP REACHED (6) - OLDEST STAKE MUST BURN OUT FIRST");
+                              this.player.startSwing();
+                              this.state.placeCd = 6;
+                              return;
+                           }
+
                            this.journal.set(var60, var57, var66, var89);
                            if (this.world != null && this.state.heldShapeForm != 0 && Blocks.solid(var89)) {
                               int var98 = Tools.idOfKey("reshape_chisel");
@@ -1175,7 +1327,7 @@ public final class InputController {
                               }
                            }
 
-                           if (this.world != null && var89 == 199 && var94 >= 0) {
+                           if (this.world != null && var89 == 232 && var94 >= 0) {
                               this.world.setShape(var60, var57, var66, var94 << 6);
                            }
 
@@ -1349,6 +1501,31 @@ public final class InputController {
       }
    }
 
+   /** STRATA 1.0 PHASE 5: nearest story NPC within arm's reach takes the use
+    * press and plays its next dialogue line. */
+   private boolean tryNpcInteract() {
+      bf.entity.NpcManager var1 = bf.entity.NpcManager.ACTIVE;
+      if (var1 == null) {
+         return false;
+      } else {
+         bf.entity.NpcEntity var2 = var1.nearest(this.player, 3.0);
+         if (var2 == null) {
+            return false;
+         } else {
+            double var3 = this.player.x - var2.x;
+            double var5 = this.player.z - var2.z;
+            if (var3 * var3 + var5 * var5 > 9.0) {
+               return false;
+            } else {
+               var1.interact(var2, this.player, this.state);
+               this.player.startSwing();
+               this.state.placeCd = 6;
+               return true;
+            }
+         }
+      }
+   }
+
    private void repairMacroTurbine(int var1, int var2, int var3) {
       for (int var4 = 0; var4 < this.world.macroTurbines.size(); var4++) {
          int[] var5 = this.world.macroTurbines.get(var4);
@@ -1376,15 +1553,27 @@ public final class InputController {
          this.state.toast("POD ALREADY SCAVENGED");
       } else {
          this.state.ledger.setBool(var4, true);
+         bf.world.DropPodBlockEntity var5 = bf.world.DropPodBlockEntity.at(this.world.seed, var1, var2, var3);
+         var5.opened = true;
+         bf.world.DropPodBlockEntity.PodDef var6 = var5.def();
          if (this.entities != null) {
-            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, ItemRegistry.get().resolve("strata_core"), 1);
-            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 1.2, (double)var3 + 0.5, ItemRegistry.get().resolve("copper_ore"), 4);
-            this.entities.spawnDrop((double)var1 + 0.5, (double)var2 + 0.8, (double)var3 + 0.5, ItemRegistry.get().resolve("coal"), 6);
+            for (String[] var7 : var6.drops) {
+               int var8 = ItemRegistry.get().resolve(var7[0]);
+               if (var8 > 0) {
+                  this.entities
+                     .spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, var8, Integer.parseInt(var7[1]));
+               }
+            }
          }
 
-         this.renderer.particles.burst(this.world, var1, var2, var3, 169, 24);
+         if (var6.rigBattery > 0.0F) {
+            this.player.rig = Math.min(this.player.rigMax, this.player.rig + var6.rigBattery);
+            this.state.toast("RIG CELL RECOVERED - BATTERY +" + (int)var6.rigBattery + "%");
+         }
+
+         this.renderer.particles.burst(this.world, var1, var2, var3, 229, 24);
          this.state.audio.play(this.world, "collapse", (double)var1 + 0.5, (double)var2 + 0.5, (double)var3 + 0.5, 0.7F);
-         this.state.toast("ORBITAL LOOT POD OPENED - SUPPLIES SECURED");
+         this.state.toast(var6.name + " (P" + var5.podId + ") OPENED - SUPPLIES SECURED");
       }
    }
 

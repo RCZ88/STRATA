@@ -58,11 +58,11 @@ public final class CampSpawner {
             if (!(var15 > var1.radius + 4.0)) {
                this.noFeature(var3, var11, var12);
                var10 = true;
-               if (var15 > var1.radius) {
-                  double var26 = Math.clamp((var15 - var1.radius) / 4.0, 0.0, 1.0);
-                  var26 = var26 * var26 * (3.0 - 2.0 * var26);
-                  this.skirtColumn(var3, var11, var12, (double)var8 * (1.0 - var26) + this.gen.exactHeightAt(var11, var12) * var26);
-               } else {
+               // v5.9.1 TERRAIN LAW: the camp skirt that terraformed the 4-block
+               // ring around each camp to the camp's Y is REMOVED - the ground
+               // never changes for a structure. The camp's own disc + foundation
+               // columns adapt down to whatever ground is actually there.
+               if (var15 <= var1.radius) {
                   this.put(var3, var11, var8, var12, var15 < 6.5 ? 162 : 4);
                   this.foundation(var3, var11, var8, var12, 4);
                   if (var15 > var1.radius - 2.0 && var15 < var1.radius) {
@@ -79,7 +79,7 @@ public final class CampSpawner {
                      }
 
                      if (var13 == 5 && var14 == 5) {
-                        this.put(var3, var11, var8 + 4, var12, 167);
+                        this.put(var3, var11, var8 + 4, var12, 227);
                         if (this.ownsCell(var3, var11, var12)) {
                            boolean var23 = false;
 
@@ -98,12 +98,12 @@ public final class CampSpawner {
                   }
 
                   if (var13 == 6 && var14 == 6) {
-                     this.put(var3, var11, var8 + 1, var12, 168);
+                     this.put(var3, var11, var8 + 1, var12, 228);
                   }
 
                   if (var13 == 5 && var14 == 6) {
                      for (int var24 = var8 + 1; var24 <= var8 + 4; var24++) {
-                        this.put(var3, var11, var24, var12, 194);
+                        this.put(var3, var11, var24, var12, 189);
                      }
                   }
 
@@ -121,7 +121,7 @@ public final class CampSpawner {
                   }
 
                   if (var13 == 0 && var14 == 0) {
-                     this.put(var3, var11, var8 + 1, var12, 169);
+                     this.put(var3, var11, var8 + 1, var12, 229);
                   }
 
                   if (var1.stratum == 2 && var15 < 6.0 && var9.chance(0.2)) {

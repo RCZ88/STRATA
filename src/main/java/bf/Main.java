@@ -107,6 +107,10 @@ public final class Main {
    private static RegionSectorState sectors;
    private static boolean campaignBusy;
    private static CampSystem camps;
+   private static bf.entity.NpcManager npcs;
+   private static bf.world.PropPlacer props;
+   private static final bf.world.BossArenaController arenaLock = new bf.world.BossArenaController();
+   private static final List<Mob> renderMobs = new ArrayList<>();
    private static TerritorySystem territory;
    private static InputController input;
    private static CommandDispatcher commands;
@@ -378,6 +382,9 @@ public final class Main {
             System.out.println("[campaign] " + campaign.size() + " milestones armed; " + sectors.count() + " tactical sectors online");
             mobs = new MobManager(var1);
             entities = new EntityManager(world, var1);
+            // v5.8 FALLING ANIMATION: chopped/crumbling logs become real
+            // falling-block entities (see World.crumbleLog).
+            world.fallingSpawner = (var1x, var2x, var3x, var4x) -> entities.spawnFalling(var1x, var2x, var3x, var4x, false, null);
             BallisticProjectile.MOB_SOURCE = () -> mobs.mobs;
             wireStageC();
             wireStageD();
@@ -475,6 +482,27 @@ public final class Main {
             ValkorIronColossus.bindModel(renderer.designBridge.model("valkor_iron_colossus"));
             OphirAbyssalLeviathan.bindModel(renderer.designBridge.model("ophir_abyssal_leviathan"));
             SolisZeroBrokenRelay.bindModel(renderer.designBridge.model("solis_zero_broken_relay"));
+            // STRATA 1.0 PHASE 4: skin rigs (artist finals) + fallback parents.
+            BoxmodelMob.bindModel(renderer.designBridge.model("moss_stalker_d7f2"));
+            BoxmodelMob.bindModel(renderer.designBridge.model("gloom_lurker_299f"));
+            BoxmodelMob.bindModel(renderer.designBridge.model("weld_hound"));
+            BoxmodelMob.bindModel(renderer.designBridge.model("wildlife_cinder_beetle"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("rusted_scuttler"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("conduit_eel"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("pressure_crab"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("loom_knight"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("prism_wraith"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("moss_stag"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("lantern_ray"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("cloud_glider"));
+            // STRATA 1.0 PHASE 5: the three shipped NPC rigs + fallback stand-ins.
+            BoxmodelMob.bindModel(renderer.designBridge.model("npc_sluice_keeper"));
+            BoxmodelMob.bindModel(renderer.designBridge.model("npc_relay_surveyor"));
+            BoxmodelMob.bindModel(renderer.designBridge.model("npc_unit_1740"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("npc_kaelen"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("npc_unit_07"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("npc_okafor"));
+            BoxmodelMob.bindModel(renderer.designBridge.mobModel("npc_sol_remnant"));
             System.out
                .println(
                   "[part1] apex rigs bound: valkor_iron_colossus="
@@ -661,7 +689,19 @@ public final class Main {
                quests.bossSlain++;
                state.ledger.setBool("boss.defeated.valkor", true);
                state.toast("THE IRON COLOSSUS FALLS  +" + var0x.xpReward + " XP");
-            };
+            
+
+            mobs.kilnWardenDeathHook = var0k -> {
+               var0k.lootDropped = true;
+               entities.spawnDrop(var0k.x + 0.5, var0k.y + 0.5, var0k.z + 0.5, ItemRegistry.get().resolve("strata_core"), 2);
+               if (var0k.forgeKey != -1L) {
+                  defeatedForges.add(var0k.forgeKey);
+               }
+
+               state.bossRisen = false;
+               quests.bossSlain++;
+               state.toast("THE KILN WARDEN'S DRUMS FALL SILENT");
+            };};
             Combat.fx = (var0x, var1x, var3x, var5x, var7x) -> {
                renderer.particles.burst(var0x, (int)Math.floor(var1x), (int)Math.floor(var3x), (int)Math.floor(var5x), switch (var7x) {
                   case KINETIC -> 3;
@@ -689,6 +729,26 @@ public final class Main {
                   world.defeatedArenas.add(var0x.arenaKey);
                }
 
+               // STRATA 1.0 PHASE 6: the arena ring reopens on the kill
+               if (arenaLock.isLocked()) {
+                  arenaLock.unlock(world);
+               }
+
+               if (var0x instanceof ValkorIronColossus varV && varV.foundryKey != -1L) {
+                  defeatedFoundries.add(varV.foundryKey);
+               }
+
+               // STRATA 1.0 PHASE 5/6 canon drops: Bramble -> Warden's Lamp +
+               // Aqueduct Blueprint; Valkor -> mag boots (unlock mag-rail climb).
+               if (var0x.kind == Mob.Kind.BRAMBLE_SENTINEL) {
+                  entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("wardens_lamp"), 1);
+                  entities.spawnDrop(var0x.x + 0.5, var0x.y + 1.2, var0x.z + 0.5, ItemRegistry.get().resolve("aqueduct_blueprint"), 1);
+               }
+
+               if (var0x.kind == Mob.Kind.VALKOR_IRON_COLOSSUS || var0x.kind == Mob.Kind.VALKOR) {
+                  entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("mag_boots"), 1);
+               }
+
                state.bossRisen = false;
                state.victoryUntil = GLFW.glfwGetTime() + 6.0;
                quests.bossSlain++;
@@ -702,6 +762,10 @@ public final class Main {
                      break;
                   case SOLIS_ZERO:
                      state.ledger.setBool("boss.defeated.solis_zero", true);
+                     break;
+                  case BRAMBLE_SENTINEL:
+                     // STRATA 1.0 PHASE 5: M3 trigger + UNIT-07 migration gate
+                     state.ledger.setBool("boss.defeated.bramble_sentinel", true);
                }
 
                state.toast(bossToast(var0x.kind) + "  +" + var0x.xpReward + " XP");
@@ -1118,6 +1182,7 @@ public final class Main {
             state.spawnY = var96[1];
             state.spawnZ = var96[2];
             player.setPosition(var96[0], var96[1], var96[2]);
+            attachStorySystems();
             if (!var14.isEmpty()) {
                applyPlayerMeta(var14);
             } else if (player.isCreative()) {
@@ -1208,6 +1273,16 @@ public final class Main {
             System.out.println("/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode");
             System.out.println("falling sand & toppled trees; husks at night, cinders near lava, stalkers in the dark; the HUSK KING awaits quest 6");
             System.out.println("CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage");
+            // v5.9.1: Linux IME hotkey warning - fcitx/ibus grab CTRL+SPACE
+            // before GLFW sees it, which silently kills sprint-jump.
+            if (InputController.imeHotkeyRisk()) {
+               System.out.println(
+                  "[ime] LINUX IME DETECTED (XMODIFIERS=" + System.getenv("XMODIFIERS") + ")."
+                     + " CTRL+SPACE is likely the IME hotkey: sprint-jump will not fire while the IME owns it."
+                     + " Fix: fcitx5-configtool / ibus-setup -> change the trigger hotkey, or rebind SPRINT in ESC > CONTROLS."
+               );
+               state.toast("IME OWNS CTRL+SPACE: SPRINT-JUMP WITH RIGHT-SHIFT+SPACE, OR FREE THE HOTKEY (IBUS-SETUP / FCITX5-CONFIGTOOL)");
+            }
             long var98 = System.nanoTime();
             double var100 = GLFW.glfwGetTime();
             double var27 = 0.0;
@@ -1307,6 +1382,9 @@ public final class Main {
                         journal.advance();
                         boolean var52 = player.onGround;
                         double var53 = player.vy;
+                        // v5.8: publish the held hotbar item so the renderer can
+                        // stage a held-torch dynamic light around the player.
+                        player.heldItemId = state.inventory.heldId(state.slot);
                         player.tick();
                         world.tickFluid();
                         world.tickGravity();
@@ -1317,6 +1395,9 @@ public final class Main {
                         world.drawdown.tick();
                         camps.playerRef = player;
                         camps.tick(player.x, player.y, player.z);
+                        // v5.9.1 PHASE 3: hazards + tether stake auras
+                        bf.entity.HazardSystem.tick(world, player, player.equipment);
+                        world.hazards.tickStakes(world, player);
                         int var124r = world.relightQueueSize();
                         world.processRelights(var124r > 8000 ? 24 : (var124r > 1000 ? 8 : 3));
                         state.audio.updateListener(world, player.x, player.y + 1.6, player.z);
@@ -1376,37 +1457,50 @@ public final class Main {
 
                         mobs.update(world, player, var112, state);
                         entities.update(player, state.inventory, state);
+                        if (npcs != null) {
+                           npcs.tick(world, player);
+                        }
+
+                        if (props != null) {
+                           props.tick();
+                        }
                         stageATick();
-                        if (mobs.valkor() == null && !world.foundryCenters.isEmpty()) {
+                        if (mobs.boss() == null && !world.foundryCenters.isEmpty()) {
                            for (int[] var121 : world.foundryCenters) {
                               long var58 = (long)var121[0] << 32 ^ (long)var121[2] & 4294967295L;
                               if (!defeatedFoundries.contains(var58)) {
                                  double var60 = player.x - (double)var121[0];
                                  double var62 = player.z - (double)var121[2];
                                  if (var60 * var60 + var62 * var62 < 576.0) {
-                                    Valkor var64 = mobs.spawnValkor(world, (double)var121[0] + 0.5, (double)(var121[1] + 1), (double)var121[2] + 0.5);
+                                    // V5.9 CANON: "valkor" is the consolidated crucible-gantry
+                                    // boss (ValkorIronColossus, Act II Ring Crucible) - the legacy
+                                    // hand-drawn Valkor quad is retired from spawning.
+                                    ValkorIronColossus var64 = mobs.spawnValkorIronColossus(world, (double)var121[0] + 0.5, (double)(var121[1] + 1), (double)var121[2] + 0.5);
                                     var64.foundryKey = var58;
                                     state.bossRisen = true;
-                                    state.toast("VALKOR, THE COLD FORGE AWAKENS");
+                                    state.toast("VALKOR, THE CRUCIBLE GANTRY TAKES THE FOUNDRY FLOOR");
                                     break;
                                  }
                               }
                            }
                         }
 
-                        if (mobs.boss() == null || !(mobs.boss() instanceof IronColossus)) {
+                        if (mobs.boss() == null || !(mobs.boss() instanceof KilnWarden)) {
                            for (int[] var122 : world.forgeCenters) {
                               long var126 = (long)var122[0] << 32 ^ (long)var122[2] & 4294967295L;
                               if (!defeatedForges.contains(var126)) {
                                  double var131 = player.x - (double)var122[0];
                                  double var135 = player.z - (double)var122[2];
                                  if (var131 * var131 + var135 * var135 < 676.0) {
-                                    IronColossus var138 = mobs.spawnIronColossus(
+                                    // V5.9 CANON: the iron_colossus duplicate boss is purged -
+                                    // the blast hall is now held by the S2 smelter garrison's
+                                    // Kiln Warden (canon base mob, 260 HP / 120 poise).
+                                    KilnWarden var138 = mobs.spawnKilnWarden(
                                        world, (double)var122[0] + 0.5, (double)(var122[1] + 1), (double)var122[2] + 0.5
                                     );
                                     var138.forgeKey = var126;
                                     state.bossRisen = true;
-                                    state.toast("THE IRON COLOSSUS AWAKENS IN THE BLAST HALL");
+                                    state.toast("THE KILN WARDEN WAKES IN THE BLAST HALL");
                                     break;
                                  }
                               }
@@ -1426,6 +1520,11 @@ public final class Main {
                                        var65.arenaKey = var127;
                                        state.bossRisen = true;
                                        state.toast(arenaToast(var139));
+                                       // STRATA 1.0 PHASE 6: seal the arena ring
+                                       bf.world.BossArenaController.ArenaDef var139a = bf.world.BossArenaController.arenas().get(var139);
+                                       if (var139a != null && arenaLock.lock(world, var139, var123[1], var123[2] + 1, var123[3]) && var139a.toast != null) {
+                                          state.toast(var139a.toast);
+                                       }
                                     }
                                     break;
                                  }
@@ -1501,6 +1600,12 @@ public final class Main {
                      player.revive(state.spawnX, state.spawnY, state.spawnZ);
                      mobs.clear();
                      manager.ensureSpawn();
+                     // STRATA 1.0 PHASE 6: player death resets the arena
+                     if (arenaLock.isLocked()) {
+                        arenaLock.unlock(world);
+                        state.toast("THE ARENA REOPENS - IT WILL RISE AGAIN");
+                     }
+
                      state.toast("Respawned - lost a little XP. The world keeps its scars.");
                   }
 
@@ -1549,9 +1654,28 @@ public final class Main {
                      renderer.triggerValkorShockwave(var137);
                   }
 
-                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < 225
+                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < Blocks.COUNT
                      ? state.heldShapeForm | state.heldShapeOrient << 6
                      : 0;
+                  // STRATA 1.0 PHASE 5: the entity render list is mobs + NPCs
+                  // + narrative props (reused buffer, no per-frame garbage).
+                  List<Mob> varEntityList = mobs.mobs;
+                  if (npcs != null && !npcs.npcs().isEmpty() || props != null && !props.props().isEmpty()) {
+                     renderMobs.clear();
+                     renderMobs.addAll(mobs.mobs);
+                     if (npcs != null) {
+                        renderMobs.addAll(npcs.npcs());
+                     }
+
+                     if (props != null) {
+                        renderMobs.addAll(props.props());
+                     }
+
+                     varEntityList = renderMobs;
+                  }
+                  // v5.9.1 PHASE 2: the held weapon's mk level drives its head rig
+                  bf.game.ItemStack varHeldStack = state.inventory.held(state.slot);
+                  hand.heldMk = varHeldStack != null ? Math.max(1, varHeldStack.mk) : 1;
                   renderer.gloom = gloomAt(player.x, player.z);
                   PerfTrace.enter(8);
                   double var140 = (world.dayTime + (double)var109 * 4.166666666666667E-5) % 1.0;
@@ -1567,7 +1691,7 @@ public final class Main {
                      state.inventory.heldId(state.slot),
                      !inv.open,
                      var21,
-                     mobs.mobs,
+                     varEntityList,
                      state.fx,
                      entities.items,
                      hand
@@ -1622,6 +1746,7 @@ public final class Main {
                         mobs.boss()
                      );
                      hud.renderDamageNumbers(state, renderer.lastVp(), width, height);
+                     hud.renderNameTags(state, renderer.lastVp(), width, height, player, varEntityList, state.debug, npcs, props);
                   }
 
                   if (inv.open) {
@@ -1958,7 +2083,7 @@ public final class Main {
          int var2 = var1[0];
          int var3 = var1[1];
          int var4 = var1[2];
-         if (world.getBlock(var2, var3, var4) == 167) {
+         if (world.getBlock(var2, var3, var4) == 227) {
             float var5 = world.powerAt(var2, var3, var4);
             long var6 = ElectricalSystem.key(var2, var3, var4);
             int var8 = turretHeat.getOrDefault(var6, 0);
@@ -2001,7 +2126,7 @@ public final class Main {
                      turretHeat.put(var6, var8 + 6);
                      turretFireCd.put(var6, 40);
                      var9.hurt(4.5, (double)var2 + 0.5, (double)var4 + 0.5, 9.0);
-                     renderer.particles.burst(world, var2, var3 + 1, var4, 167, 6);
+                     renderer.particles.burst(world, var2, var3 + 1, var4, 227, 6);
                      state.audio.play(world, "turret_fire", (double)var2 + 0.5, (double)var3 + 1.2, (double)var4 + 0.5, 1.4F);
                   }
                }
@@ -2045,7 +2170,7 @@ public final class Main {
          int var4 = var3[0];
          int var5 = var3[1];
          int var6 = var3[2];
-         if (world.getBlock(var4, var5, var6) == 164 && !(world.powerAt(var4, var5, var6) <= 0.5F)) {
+         if (world.getBlock(var4, var5, var6) == 224 && !(world.powerAt(var4, var5, var6) <= 0.5F)) {
             double var7 = player.x - ((double)var4 + 0.5);
             double var9 = player.y - (double)var5;
             double var11 = player.z - ((double)var6 + 0.5);
@@ -2159,6 +2284,42 @@ public final class Main {
       return var5;
    }
 
+   /** STRATA 1.0 TREE MIGRATION: chunks saved by pre-flora builds restore as
+    * already-DECORATED, so their world stays treeless forever. One-time pass
+    * (ledger-gated): every restored chunk that carries no log, leaf or
+    * flora_prop block gets the deterministic flora decoration it never had.
+    * Chunks that already have flora are untouched - this can never double-
+    * stamp. */
+   private static void migrateFloraOnSavedWorlds() {
+      if (state.ledger.getBool("flora.migrated.v1")) {
+         return;
+      }
+
+      state.ledger.setBool("flora.migrated.v1", true);
+      int var1 = 0;
+      int var2 = 0;
+
+      for (Chunk var3 : world.map.values()) {
+         boolean var4 = false;
+
+         for (int var5 = 0; var5 < 65536 && !var4; var5++) {
+            int var6 = var3.blocks[var5] & 255;
+            if (var6 != 0 && (World.isLog(var6) || World.isLeaf(var6) || var6 == Blocks.FLORA_PROP)) {
+               var4 = true;
+            }
+         }
+
+         if (!var4 && world.gen.regionFlora != null) {
+            world.gen.regionFlora.decorate(var3);
+            var1++;
+         } else if (var4) {
+            var2++;
+         }
+      }
+
+      System.out.println("[story] flora migration: " + var1 + " chunk(s) decorated, " + var2 + " already carried flora");
+   }
+
    private static void loadFromSave() {
       Map<String, String> var0 = save.readMeta();
       if (var0.isEmpty()) {
@@ -2209,6 +2370,7 @@ public final class Main {
             player.deathTick = -1;
             state.respawnAt = -1.0;
             manager.ensureSpawn();
+            migrateFloraOnSavedWorlds();
             state.toast("Loaded " + world.savedChunks.size() + " edited chunk(s) from the database");
          } catch (Exception var5) {
             state.toast("Load failed: " + var5.getMessage());
@@ -2232,6 +2394,7 @@ public final class Main {
       wireStageC();
       wireStageD();
       manager.ensureSpawn();
+      attachStorySystems();
       double[] var4 = findSpawn(world);
       state.spawnX = var4[0];
       state.spawnY = var4[1];
@@ -2241,6 +2404,26 @@ public final class Main {
       player.deathTick = -1;
       state.respawnAt = -1.0;
       state.toast("Regenerated world with seed " + var0);
+   }
+
+   /** STRATA 1.0 PHASE 5: (re)attach the story layer - 7 NPCs + 23 narrative
+    * props - to the current world. Hub anchor = world spawn. */
+   private static void attachStorySystems() {
+      if (npcs == null) {
+         npcs = new bf.entity.NpcManager();
+      }
+
+      if (props == null) {
+         props = new bf.world.PropPlacer();
+      }
+
+      npcs.attach(world, state.ledger, state.spawnX, state.spawnZ);
+      npcs.ensureSpawned(renderer != null ? renderer.designBridge : null);
+      props.attach(world, state.spawnX, state.spawnZ);
+      props.ensurePlaced();
+      System.out.println(
+         "[story] NPCs " + npcs.npcs().size() + "/" + npcs.defs().size() + " live, props " + props.props().size() + "/" + props.defs().size() + " placed"
+      );
    }
 
    private static String footstepKind() {

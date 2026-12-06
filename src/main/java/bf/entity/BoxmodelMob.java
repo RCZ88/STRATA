@@ -16,6 +16,9 @@ public abstract class BoxmodelMob extends Mob {
    private final Map<String, float[]> offsets = new HashMap<>();
    protected String activeClip = "";
    protected float clipTime;
+   /** STRATA 1.0 PHASE 6: live sub-part state (vine plates, coolant pipes,
+    * dorsal capacitors, mirror petals); null on mobs without a part table. */
+   public BossSubPart.PartState[] subparts;
    private float stridePhase;
    private float lookYaw;
    private float lookPitch;
@@ -73,7 +76,15 @@ public abstract class BoxmodelMob extends Mob {
    }
 
    private Set<String> myBones() {
-      return BONES_BY_MODEL.getOrDefault(this.modelKey(), EMPTY_BONES);
+      Set<String> var1 = BONES_BY_MODEL.getOrDefault(this.modelKey(), EMPTY_BONES);
+      if (var1.isEmpty()) {
+         String var2 = DesignBridge.MOB_MODEL_FALLBACK.get(this.modelKey());
+         if (var2 != null) {
+            var1 = BONES_BY_MODEL.getOrDefault(var2, EMPTY_BONES);
+         }
+      }
+
+      return var1;
    }
 
    private static boolean boneIs(String var0, String... var1) {
@@ -102,6 +113,15 @@ public abstract class BoxmodelMob extends Mob {
 
    public Map<String, float[]> pose(float var1) {
       Map var6 = CLIPS_BY_MODEL.get(this.modelKey());
+      if (var6 == null || var6.isEmpty()) {
+         // STRATA 1.0 PHASE 4: fallback-rig mobs animate on their parent rig's
+         // clips (bindModel bound the resolved key).
+         String varfb = DesignBridge.MOB_MODEL_FALLBACK.get(this.modelKey());
+         if (varfb != null) {
+            var6 = CLIPS_BY_MODEL.get(varfb);
+         }
+      }
+
       String var7 = this.primaryClip();
       if (!var7.equals(this.activeClip)) {
          this.activeClip = var7;

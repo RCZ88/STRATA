@@ -37,13 +37,18 @@ public final class ElectricalSystem {
    public float wattsPerHead = 45.0F;
    public float lossPerHop = 0.03F;
    public int maxHops = 24;
-   private final Set<String> o_alwaysDraw = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console");
-   private static final Set<String> ESSENTIAL = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console");
+   private final Set<String> o_alwaysDraw = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console", "mach_floodlight_pylon");
+   private static final Set<String> ESSENTIAL = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console", "mach_floodlight_pylon");
    private GridListener gridListener;
    int gridLampOn;
    int gridLampOff;
    public int lampSwapsThisTick;
    public final Map<Long, MachineState> machineState = new HashMap<>();
+   /** v5.9.1 PHASE 1: per-position canonical machine BlockEntities (tier/ports/
+    * hw/overload/temp - the cold path; MachineState stays the 0-alloc hot path). */
+   public final Map<Long, MachineEntity> machineEntities = new HashMap<>();
+   /** v5.9.1 PHASE 1: grid power saturation = min(1, delivered/demand). */
+   public float powerSat = 1.0F;
    public final Map<Long, int[]> knownCells = new HashMap<>();
    private final Set<Long> scannedChunks = new HashSet<>();
    private final World world;
@@ -215,6 +220,17 @@ public final class ElectricalSystem {
       if (this.campTransformerId > 0) {
          this.sourceIds.add(this.campTransformerId);
          this.gridBlocks.add(this.campTransformerId);
+      }
+
+      // V5.9 CANON: the consolidated hydro source mach_waterwheel_gen (block 200)
+      // replaces the three legacy hydro machines in the machine TABLE. The legacy
+      // blocks (hydro_turbine 118 / waterwheel_gen 137 / waterwheel_generator 150)
+      // stay conductive sources above so existing structures, macro prefabs and
+      // saves keep their grids alive.
+      int var22m = BlockRegistry.get().id("mach_waterwheel_gen");
+      if (var22m > 0) {
+         this.sourceIds.add(var22m);
+         this.gridBlocks.add(var22m);
       }
 
       this.campSentryTurretId = BlockRegistry.get().id("camp_sentry_turret");
@@ -479,6 +495,9 @@ public final class ElectricalSystem {
       this.brownout = this.totalSupply > 0.001F && this.totalDemand > 0.001F && this.totalSupply < this.totalDemand && !this.breakerTripped;
       this.totalDelivered = this.totalSupply > 0.001F && this.totalDemand > 0.001F ? Math.min(this.totalSupply, this.totalDemand) : 0.0F;
       float var1 = this.totalDemand > 0.001F ? this.totalSupply / this.totalDemand : 1.0F;
+      // v5.9.1 PHASE 1: power saturation = min(1, delivered/demand) - the
+      // per-network brownout figure machines and the HUD read.
+      this.powerSat = this.totalDemand > 0.001F ? Math.min(1.0F, this.totalDelivered / this.totalDemand) : 1.0F;
       if (!this.breakerTripped && this.totalDemand > 0.001F && var1 < 0.6F) {
          if (++this.brownoutStreak >= 40) {
             this.tripBreaker();
@@ -703,7 +722,7 @@ public final class ElectricalSystem {
          if (var8 == null) {
             var1.remove();
             this.setCellPower(var6[0], var6[1], var6[2], 0);
-         } else if (!var8.recipes.isEmpty()) {
+         } else {
             if (var5.active == null && !var5.inKey.isEmpty()) {
                for (Recipe var10 : var8.recipes) {
                   if (var10.inKey.equals(var5.inKey) && var5.inCount >= var10.inCount) {
@@ -717,21 +736,38 @@ public final class ElectricalSystem {
             Chunk var11 = this.world.chunkAt(var6[0], var6[2]);
             int var2;
             if (var5.active != null && (var2 = var11 != null ? var11.powerLevel(var6[0] - var11.cx * 16, var6[1], var6[2] - var11.cz * 16) : 0) > 0) {
-               var5.progress = var5.progress + Math.max(1, Math.round((float)var2 / 8.0F));
-               if (var5.progress >= var5.active.ticks) {
-                  var5.outKey = var5.active.outKey;
-                  var5.outCount = var5.outCount + var5.active.outCount;
-                  var5.inCount = var5.inCount - var5.active.inCount;
-                  if (var5.inCount <= 0) {
-                     var5.inKey = "";
-                  }
-
-                  var5.active = null;
-                  var5.progress = 0;
-               }
+               // v5.9.1 PHASE 1: the recipe step runs through ProcessRunner
+               // (tier/overclock scaling, crusher 2x dust, furnace 20..1400 C
+               // overheat, arc 60-tick overload) on the canonical BlockEntity.
+               MachineEntity var12 = this.machineEntityAt(var6[0], var6[1], var6[2]);
+               var12.blockId = var7;
+               var12.powerOn = true;
+               ProcessRunner.advance(var12, var5, var2);
             }
          }
       }
+   }
+
+   /** v5.9.1 PHASE 1: get-or-create the canonical machine BlockEntity at a
+    * position (called from the cold paths: upgrader, UI, advanceMachines). */
+   public MachineEntity machineEntityAt(int var1, int var2, int var3) {
+      long var4 = key(var1, var2, var3);
+      MachineEntity var6 = this.machineEntities.get(var4);
+      if (var6 == null) {
+         int var7 = this.world.getBlock(var1, var2, var3);
+         MachineDef var8 = this.machineById.get(var7);
+         var6 = new MachineEntity(var1, var2, var3, var7, var8 != null ? var8.key : "machine");
+         this.machineEntities.put(var4, var6);
+      }
+
+      return var6;
+   }
+
+   /** v5.9.1 PHASE 1 (cable law): buried_conduit (189) is chew-immune - mobs
+    * can never sever the buried backbone. Surface grid cables and wire
+    * conduits are severable. */
+   public static boolean chewImmune(int var0) {
+      return var0 == Blocks.BURIED_CONDUIT;
    }
 
    public List<SaveManager.MachineRow> machineRows() {

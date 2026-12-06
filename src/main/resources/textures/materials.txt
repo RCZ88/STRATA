@@ -1,0 +1,14 @@
+cast_iron_plate
+shadow_steel
+brushed_brass
+pressure_glass
+warm_lantern_glass
+mirror_reflector
+oxidized_fiber
+abyssal_chitin
+cut_timber
+wet_soot_recess
+spillway_water_surface
+spillway_water_vertical
+spillway_water_horizontal
+cut_timber_deck
