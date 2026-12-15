@@ -819,12 +819,12 @@ public final class Menu {
          {"h", "ENEMIES"},
          {
                "p",
-               "HUSKS PROWL AT NIGHT. CINDERS CRAWL FROM LAVA. STALKERS AND GLOOM STALKERS HAUNT TRUE DARK. SLAG HOUNDS RUN THE FORGE COUNTRY IN PACKS. KILN WARDENS GUARD THE DEEP KILNS."
+               "MOSS STALKERS PROWL THE GREEN STRATA. GLOOM LURKERS HAUNT TRUE DARK. SLAG HOUNDS RUN THE FORGE COUNTRY IN PACKS. KILN WARDENS GUARD THE DEEP KILNS. RUSTED SCUTTLERS CHEW CABLES. CONDUIT EELS HAUNT THE FLOODED SHELF."
          },
          {"h", "BOSSES"},
          {
                "p",
-               "THE HUSK KING RISES WHEN THE QUESTS SUMMON HIM. VALKOR AWAKENS AT THE COLD FORGE FOUNDRY. THE IRON COLOSSUS GUARDS THE BLAST HALL. THE HUD BOSS LOCATOR POINTS THE TRUE BEARING + DISTANCE + ELEVATION."
+               "THE BRAMBLE SENTINEL SEALS THE AQUEDUCT RELAY. VALKOR, THE IRON COLOSSUS, GUARDS THE BLAST HALL. THE ABYSSAL LEVIATHAN OPHIR RULES THE SHELF SEA. SOLIS ZERO WAITS AT THE SUNDERED PEAK. THE HUD BOSS LOCATOR POINTS THE TRUE BEARING + DISTANCE + ELEVATION."
          }
       };
          case 5 -> new String[][]{
@@ -1082,7 +1082,7 @@ public final class Menu {
                new Entry(
                   SettingsLayout.Row.info(
                      "PREFERRED GPU (WINDOWS)",
-                     "Windows hybrid systems only. On LINUX FEDORA / hybrid laptops use the RTX + GPU HELP rows below (DRI_PRIME / NVIDIA PRIME render offload)."
+                     "Windows hybrid systems only. On LINUX FEDORA / hybrid laptops use the LINUX GPU MODE toggle below (DRI_PRIME=1 or the NVIDIA PRIME offload - applied on restart)."
                   ),
                   null,
                   null,
@@ -1102,9 +1102,32 @@ public final class Menu {
                   null
                )
             );
+            // ROUND 10: the LINUX GPU toggle the settings menu never had -
+            // previously three help rows told the player to go set env vars
+            // by hand. The mode is saved and injected into the restart child
+            // process (see Main.gpuRestart); the ACTIVE GPU row above shows
+            // which adapter the driver actually picked.
             var2.add(
                new Entry(
-                  SettingsLayout.Row.action("APPLY GPU PREFERENCE", "Saves the preference and relaunches the game (the session saves first)."), null, () -> {
+                  SettingsLayout.Row.segment(
+                     "LINUX GPU MODE",
+                     "Linux/hybrid laptops: which GPU the game gets on the NEXT launch. NVIDIA OFFLOAD relaunches with __NV_PRIME_RENDER_OFFLOAD=1 + __GLX_VENDOR_LIBRARY_NAME=nvidia (the RTX part); DRI_PRIME 1 uses the Mesa hybrid default. Applied by APPLY GPU PREFERENCE below."
+                     + (GpuPrefs.loadLinux().activeInCurrentProcess() ? " [RUNNING WITH THIS MODE NOW]" : ""),
+                     new String[]{"DEFAULT", "DRI_PRIME 1", "NVIDIA OFFLOAD"},
+                     GpuPrefs.loadLinux().ordinal()
+                  ),
+                  var1x -> {
+                     GpuPrefs.LinuxGpu var2x = GpuPrefs.LinuxGpu.values()[var1x];
+                     GpuPrefs.saveLinux(var2x);
+                     this.host.toastMsg("LINUX GPU MODE SAVED - " + var2x.label() + " (PRESS APPLY GPU PREFERENCE TO RESTART)");
+                  },
+                  null,
+                  null
+               )
+            );
+            var2.add(
+               new Entry(
+                  SettingsLayout.Row.action("APPLY GPU PREFERENCE", "Saves the preference (Windows registry pref / Linux GPU mode) and relaunches the game with it (the session saves first)."), null, () -> {
                      if (!this.host.gpuRestart()) {
                         this.host.toastMsg("GPU PREFERENCE SAVED - RESTART THE GAME TO APPLY");
                      }

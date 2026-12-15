@@ -22,12 +22,50 @@
    ],
    "mechanics": "5 vine armor plates (80 HP, 80% DR) shielding the lamp-eye weakpoint (2.5x)",
    "subparts": [
-    {"name": "vine_plate_1", "socket": "vine_1", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
-    {"name": "vine_plate_2", "socket": "vine_2", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
-    {"name": "vine_plate_3", "socket": "vine_3", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
-    {"name": "vine_plate_4", "socket": "vine_4", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
-    {"name": "vine_plate_5", "socket": "vine_5", "hp": 80, "keepThrough": 0.2, "radius": 1.1},
-    {"name": "weakpoint_lamp_eye", "socket": "head", "hp": 0, "keepThrough": 1.0, "radius": 1.0, "weakpoint": "weakpoint_lamp_eye", "requiresAllDown": true}
+    {
+     "name": "vine_plate_1",
+     "socket": "vine_1",
+     "hp": 80,
+     "keepThrough": 0.2,
+     "radius": 1.1
+    },
+    {
+     "name": "vine_plate_2",
+     "socket": "vine_2",
+     "hp": 80,
+     "keepThrough": 0.2,
+     "radius": 1.1
+    },
+    {
+     "name": "vine_plate_3",
+     "socket": "vine_3",
+     "hp": 80,
+     "keepThrough": 0.2,
+     "radius": 1.1
+    },
+    {
+     "name": "vine_plate_4",
+     "socket": "vine_4",
+     "hp": 80,
+     "keepThrough": 0.2,
+     "radius": 1.1
+    },
+    {
+     "name": "vine_plate_5",
+     "socket": "vine_5",
+     "hp": 80,
+     "keepThrough": 0.2,
+     "radius": 1.1
+    },
+    {
+     "name": "weakpoint_lamp_eye",
+     "socket": "head",
+     "hp": 0,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_lamp_eye",
+     "requiresAllDown": true
+    }
    ]
   },
   {
@@ -51,14 +89,70 @@
    ],
    "mechanics": "14m bipedal crucible gantry; 8 coolant pipes (drum weakpoint 2.5x), each burst staggers the gantry",
    "subparts": [
-    {"name": "coolant_pipe_1", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.6, 2.0, 0.8]},
-    {"name": "coolant_pipe_2", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.6, 2.0, 0.8]},
-    {"name": "coolant_pipe_3", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.6, 3.6, -0.8]},
-    {"name": "coolant_pipe_4", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.6, 3.6, -0.8]},
-    {"name": "coolant_pipe_5", "socket": "vent_shutter_l", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [-1.2, 5.2, 0.4]},
-    {"name": "coolant_pipe_6", "socket": "vent_shutter_r", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [1.2, 5.2, 0.4]},
-    {"name": "coolant_pipe_7", "socket": "dorsal_heat_sinks", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [0.0, 6.4, -1.2]},
-    {"name": "coolant_pipe_8", "socket": "smokestacks_and_pipes", "hp": 100, "keepThrough": 0.35, "radius": 1.0, "weakpoint": "weakpoint_drum", "offset": [0.0, 6.4, 1.2]}
+    {
+     "name": "coolant_pipe_1",
+     "socket": "pipe_coolant_1",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_2",
+     "socket": "pipe_coolant_2",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_3",
+     "socket": "pipe_coolant_3",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_4",
+     "socket": "pipe_coolant_4",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_5",
+     "socket": "pipe_coolant_5",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_6",
+     "socket": "pipe_coolant_6",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_7",
+     "socket": "pipe_coolant_7",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    },
+    {
+     "name": "coolant_pipe_8",
+     "socket": "pipe_coolant_8",
+     "hp": 100,
+     "keepThrough": 0.35,
+     "radius": 1.0,
+     "weakpoint": "weakpoint_drum"
+    }
    ]
   },
   {
@@ -81,12 +175,48 @@
    "mechanics": "2-stage 12m/1m reservoir drain; 6 dorsal capacitors (150 HP), each live one halves incoming Arc damage",
    "arcHalvedByCapacitors": true,
    "subparts": [
-    {"name": "dorsal_capacitor_1", "socket": "cap_1", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
-    {"name": "dorsal_capacitor_2", "socket": "cap_2", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
-    {"name": "dorsal_capacitor_3", "socket": "cap_3", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
-    {"name": "dorsal_capacitor_4", "socket": "cap_4", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
-    {"name": "dorsal_capacitor_5", "socket": "cap_5", "hp": 150, "keepThrough": 0.5, "radius": 1.2},
-    {"name": "dorsal_capacitor_6", "socket": "cap_6", "hp": 150, "keepThrough": 0.5, "radius": 1.2}
+    {
+     "name": "dorsal_capacitor_1",
+     "socket": "cap_1",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    },
+    {
+     "name": "dorsal_capacitor_2",
+     "socket": "cap_2",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    },
+    {
+     "name": "dorsal_capacitor_3",
+     "socket": "cap_3",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    },
+    {
+     "name": "dorsal_capacitor_4",
+     "socket": "cap_4",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    },
+    {
+     "name": "dorsal_capacitor_5",
+     "socket": "cap_5",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    },
+    {
+     "name": "dorsal_capacitor_6",
+     "socket": "cap_6",
+     "hp": 150,
+     "keepThrough": 0.5,
+     "radius": 1.2
+    }
    ]
   },
   {
@@ -108,18 +238,102 @@
    ],
    "mechanics": "3-ring gyroscope; 12 split petals, shattered only by her own beam reflected off mirror panels (185/232)",
    "subparts": [
-    {"name": "mirror_petal_u1", "socket": "petal_u1", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_u2", "socket": "petal_u2", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_u3", "socket": "petal_u3", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_u4", "socket": "petal_u4", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_u5", "socket": "petal_u5", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_u6", "socket": "petal_u6", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d1", "socket": "petal_d1", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d2", "socket": "petal_d2", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d3", "socket": "petal_d3", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d4", "socket": "petal_d4", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d5", "socket": "petal_d5", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true},
-    {"name": "mirror_petal_d6", "socket": "petal_d6", "hp": 1, "keepThrough": 1.0, "radius": 1.0, "meleeImmune": true}
+    {
+     "name": "mirror_petal_u1",
+     "socket": "petal_u1",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_u2",
+     "socket": "petal_u2",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_u3",
+     "socket": "petal_u3",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_u4",
+     "socket": "petal_u4",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_u5",
+     "socket": "petal_u5",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_u6",
+     "socket": "petal_u6",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d1",
+     "socket": "petal_d1",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d2",
+     "socket": "petal_d2",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d3",
+     "socket": "petal_d3",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d4",
+     "socket": "petal_d4",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d5",
+     "socket": "petal_d5",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    },
+    {
+     "name": "mirror_petal_d6",
+     "socket": "petal_d6",
+     "hp": 1,
+     "keepThrough": 1.0,
+     "radius": 1.0,
+     "meleeImmune": true
+    }
    ]
   },
   {

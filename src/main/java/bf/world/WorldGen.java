@@ -148,24 +148,37 @@ public final class WorldGen {
       double var11 = this.nEros.fbm2(varWX / 520.0, varWZ / 520.0, 12, 4);
       double var13 = this.nRidge.ridged2(varWX / 300.0, varWZ / 300.0, 13, 5);
       double var15 = this.nDetail.fbm2(varWX / 95.0, varWZ / 95.0, 14, 4);
-      // micro-crag jitter: kills the plastic-smooth close-up ramps on land
+      // micro-crag jitter: kills the plastic-smooth close-up ramps on land.
+      // ROUND 10 (v6.0 geomorph spec s1.2 item 5): amplitude 0.35 -> 1.25 -
+      // at 0.35 the 23 m crag was invisible next to the 95 m detail field,
+      // one of the three compounding reasons the land read synthetic/flat.
+      // The analytic term flows straight into the 1/8 frac grid (and the
+      // flora/structure anchors sample the same function), so nothing
+      // downstream changes.
       if (var9 > 0.0) {
-         var15 += this.nDetail.fbm2((double)var1 / 23.0, (double)var2 / 23.0, 25, 2) * 0.35;
+         var15 += this.nDetail.fbm2((double)var1 / 23.0, (double)var2 / 23.0, 25, 2) * 1.25;
       }
       double var17 = ss(0.0, 0.45, this.nMount.fbm2((double)var1 / 600.0, (double)var2 / 600.0, 15, 3)) * ss(-0.05, 0.3, var9);
-      double var7;
-      if (var9 < 0.0) {
-         // v5.6.1: continental base raised 63 -> 67 and ocean depth softened
-         // 34 -> 26 - the old curve made ~half the map deep ocean; now only the
-         // deep continental basins flood and coastline density roughly doubles
-         var7 = 67.0 + var9 * 26.0 + var15 * 3.5;
-      } else {
-         var7 = 66.0 + var9 * 26.0 + var15 * 7.0 * (0.6 + 0.4 * var11 * 0.5 + 0.4);
-         var7 += var13 * 95.0 * var17;
-      }
+      // ROUND 10: the ocean/land branch used to HARD-SWITCH at var9 == 0, and
+      // the two formulas disagree there by up to ~8 m (detail 3.5 vs 7*1.2 +
+      // ridged mountains) - the coastline was a 1-column cliff that sat one
+      // tenth under the 8 m continuity guard. Blending across var9 in
+      // [-0.08, 0.08] makes the shelf edge a smooth continental slope (the
+      // v6.0 spec's 'submarine escarpment' archetype), and the S1 rolling
+      // dry floor can no longer push any coast column over the guard.
+      double var7o = 67.0 + var9 * 26.0 + var15 * 3.5;
+      double var7l = 66.0 + var9 * 26.0 + var15 * 7.0 * (0.6 + 0.4 * var11 * 0.5 + 0.4);
+      var7l += var13 * 95.0 * var17;
+      double var7 = lerp(var7o, var7l, ss(-0.08, 0.08, var9));
 
       double var5;
-      if (var7 > 61.0 && (var5 = 1.0 - ss(0.015, 0.055, Math.abs(this.nRiver.fbm2((double)var1 / 760.0, (double)var2 / 760.0, 16, 3)))) > 0.0) {
+      // ROUND 10: river bank ramp widened 0.015..0.055 -> 0.010..0.095 - the
+      // old razor-thin transition put the whole ~8 m dry-to-channel drop over
+      // ~1 column (bank delta 7.96, one tenth under the continuity guard), so
+      // ANY dry-side relief (the S1 rolling floor) broke it. Wider banks
+      // spread the same drop (deep core narrows 0.015 -> 0.010) - gentler
+      // shorelines, walkable banks, guard-safe with S1 relief on top.
+      if (var7 > 61.0 && (var5 = 1.0 - ss(0.01, 0.095, Math.abs(this.nRiver.fbm2((double)var1 / 760.0, (double)var2 / 760.0, 16, 3)))) > 0.0) {
          double var19 = 60.0 - 2.0 * var5;
          var7 = lerp(var7, var19, Math.min(1.0, var5 * 1.8) * ss(63.0, 74.0, var7));
       }
@@ -501,6 +514,11 @@ public final class WorldGen {
                   var1.setBlockRaw(var2, var6 - 1, var3, 3);
                }
          }
+
+         // ROUND 10: biome surfaces get the same deterministic shape accents
+         // (gravel/cobble shores, badlands scree - v6.0 spec 'talus aprons'),
+         // gated on the material actually allowing shapes.
+         this.r10SurfaceAccent(var1, var2, var3, var4, var5, var6);
       }
    }
 
@@ -589,6 +607,11 @@ public final class WorldGen {
                   return false;
                } else {
                   var1.setBlockRaw(var2, var6, var3, var8);
+                  // ROUND 10 (v6.0 geomorph spec s1.2/s1.3): authored SHAPE
+                  // VARIETY on stratum surfaces - the generator never placed
+                  // a single non-full-cube before, so industrial decks read
+                  // as flat paint. Deterministic per-column accents.
+                  this.r10SurfaceAccent(var1, var2, var3, var4, var5, var6);
 
                   int var7;
                   for (int var16 = 1; var16 <= 3 && (var7 = var6 - var16) >= 1; var16++) {
@@ -608,6 +631,25 @@ public final class WorldGen {
          }
       } else {
          return false;
+      }
+   }
+
+   /** ROUND 10 (v6.0 geomorph spec): deterministic per-column surface shape
+    * accents. Only shapeLayers != 1 materials, only walkable forms that
+    * COLLIDE AS RENDERED (19 CARPET 1/8, 2 QUARTER PLATE 1/4, 1 HALF SLAB
+    * 1/2, 13 INGOT BAR 5/8 - never 14/16/17/18 whose collide boxes differ
+    * from their render boxes). Chance ~1/8; the position hash makes it
+    * seed-deterministic and chunk-border safe. */
+   private void r10SurfaceAccent(Chunk var1, int var2, int var3, int var4, int var5, int var6) {
+      int var7 = var1.getBlock(var2, var6, var3);
+      if (var7 > 0 && Blocks.shapeLayers(var7) != 1) {
+         Rng var8 = Rng.seed2(this.seed, 77031, var4, var5);
+         if (var8.chance(0.12)) {
+            int var9 = var8.nextInt(100);
+            int var10 = var9 < 34 ? 19 : (var9 < 62 ? 2 : (var9 < 84 ? 1 : 13));
+            int var11 = var10 == 13 ? var8.nextInt(4) : 0;
+            var1.setShape(var2, var6, var3, var10 | var11 << 6);
+         }
       }
    }
 
@@ -736,9 +778,18 @@ public final class WorldGen {
             }
          }
 
+         // ROUND 8 FIX (COMMIT 2C): the old corner-root writes targeted
+         // var7-1 (the solid surface block itself) and var7-2 (underground),
+         // so setGen's never-overwrite-solid rule combined with rootDown's
+         // stop-at-first-solid produced ZERO BUTTRESS_CEDAR_ROOT (214) blocks
+         // everywhere. Roots now start at trunk grade - the first air cell
+         // beside the trunk base (var7+1) - and grow DOWN each corner column
+         // through empty cells until they terminate at solid terrain: a
+         // visible root nub on flat ground, a slope-clasping column on hills.
+         // Solids are never overwritten (rootDown only writes air), the
+         // depth stays capped, and the result is fully deterministic.
          for (int[] var13 : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
-            this.setGen(var1, var1.cx * 16 + var6 + var13[0], var7 - 1, var1.cz * 16 + var8 + var13[1], 214);
-            this.rootDown(var1, var6 + var13[0], var7 - 2, var8 + var13[1], 214, 4);
+            this.rootDown(var1, var6 + var13[0], var7 + 1, var8 + var13[1], 214, 4);
          }
 
          this.rootDown(var1, var6, var7 - 1, var8, 168, 6);

@@ -16,7 +16,8 @@
    "groundcover": [
     {"key": "flora_sluice_siphon_reed", "weight": 5},
     {"key": "flora_capacitor_bracket_shelf", "weight": 3},
-    {"key": "calciform_commuter_grove", "weight": 3}
+    {"key": "calciform_commuter_grove", "weight": 3},
+    {"key": "flora_grove_duskcap_fern", "weight": 3}
    ],
    "groundcoverDensity": 4.0,
    "underShelf": [
@@ -42,7 +43,9 @@
    ],
    "groundcover": [
     {"key": "calciform_cinder_choir_pillar", "weight": 4},
-    {"key": "litho_bellows_vent_reed", "weight": 4}
+    {"key": "litho_bellows_vent_reed", "weight": 4},
+    {"key": "flora_ashen_bloomthorn_shrub", "weight": 3},
+    {"key": "flora_cedar_refinery_stand", "weight": 2}
    ],
    "groundcoverDensity": 3.0,
    "litho": [
@@ -95,7 +98,8 @@
    ],
    "groundcover": [
     {"key": "anomaly_cloud_moss_bramble", "weight": 4},
-    {"key": "calciform_refracted_chorus_stele", "weight": 3}
+    {"key": "calciform_refracted_chorus_stele", "weight": 3},
+    {"key": "flora_cap_shelf_mosslet", "weight": 3}
    ],
    "groundcoverDensity": 2.0,
    "litho": [

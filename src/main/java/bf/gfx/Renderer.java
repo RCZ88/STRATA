@@ -47,6 +47,12 @@ public final class Renderer {
    public final ShaderUniformManager ubo = new ShaderUniformManager();
    public int debugChannel = 0;
    public boolean cullEnabled = true;
+   /** ROUND 10: third-person camera (F5). When true the view pulls back over
+    * the shoulder (raycast-clamped), the first-person hand pass is skipped
+    * and the player body + equipped armor render through the mob entity
+    * path (char_lineman + the PaperDoll attachment models, which are
+    * authored in the same body space). */
+   public boolean thirdPerson;
    public boolean softwareGL = false;
    public int visorLensMode = 0;
    public boolean pom = true;
@@ -66,6 +72,10 @@ public final class Renderer {
    private boolean anyVisibleGlass;
    private boolean anyVisibleLiquid;
    private static final Comparator<Mesh> FAR_FIRST = Comparator.<Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
+   /** R14 E3: opaque passes draw NEAR chunks first so hardware early-Z
+    *  rejects occluded fragments (the water pass re-sorts far-first for
+    *  correct blending - that path is unchanged). */
+   private static final Comparator<Mesh> NEAR_FIRST = Comparator.comparingDouble(var0 -> var0.sortDist);
    public int toneMode = 0;
    public final DesignBridge designBridge = new DesignBridge();
    public List<int[]> machines;
@@ -961,7 +971,11 @@ public final class Renderer {
       GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 36244, 5121, this.voxData);
       this.litData.clear();
       GL45C.glBindTexture(32879, this.litTex);
-      GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 33320, 5121, this.litData);
+      // FIX(quality): litTex is GL_RG8 (normalized float sampler, rt.comp sampler3D uLit).
+      // The old transfer format 33320 (GL_RG_INTEGER) against a normalized internal
+      // format raises GL_INVALID_OPERATION on every upload - the driver rejected ALL
+      // light-data subimages, leaving the light volume undefined (garbage lighting).
+      GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 33319, 5121, this.litData);
       this.colData.clear();
       GL45C.glBindTexture(32879, this.colTex);
       GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 6408, 5121, this.colData);
@@ -1216,6 +1230,24 @@ public final class Renderer {
       double var39 = Math.sin((double)var34) * var37;
       double var41 = -Math.sin((double)var35);
       double var43 = -Math.cos((double)var34) * var37;
+      // ROUND 10: third-person camera - pull the eye back along the view ray,
+      // clamped against intervening blocks so walls never swallow the body.
+      if (this.thirdPerson) {
+         double varDist = 3.2;
+         Raycast.Hit varHit = Raycast.cast(var1, var19, var21, var23, -var39, -var41, -var43, varDist);
+         if (varHit != null) {
+            double varHd = Math.sqrt(
+               (double)(varHit.x() + 0.5 - var19) * (double)(varHit.x() + 0.5 - var19)
+                  + (double)(varHit.y() + 0.5 - var21) * (double)(varHit.y() + 0.5 - var21)
+                  + (double)(varHit.z() + 0.5 - var23) * (double)(varHit.z() + 0.5 - var23)
+            );
+            varDist = Math.max(0.5, Math.min(varDist, varHd - 0.35));
+         }
+
+         var19 -= var39 * varDist;
+         var21 -= var41 * varDist;
+         var23 -= var43 * varDist;
+      }
       this.resize(var6, var7);
       this.proj.identity().perspective((float)Math.toRadians((double)var36), (float)var6 / (float)var7, 0.06F, 640.0F);
       this.view
@@ -1410,6 +1442,15 @@ public final class Renderer {
       }
 
       trace("C-vislist");
+      // R14 E3: front-to-back opaque ordering (measured in bench_empty vs the
+      // unordered baseline; the win is hardware early-Z - llvmpipe shows the
+      // sort itself is free at 30..300 visible chunks)
+      if (!var88.isEmpty()) {
+         for (Mesh vm : var88) {
+            vm.sortDist = this.dist2(vm, this.lastCamX, this.lastCamZ);
+         }
+         var88.sort(NEAR_FIRST);
+      }
       if (this.rtx.shadows) {
          GL45C.glBindFramebuffer(36160, this.shadowFbo);
          GL45C.glViewport(0, 0, this.shadowSize, this.shadowSize);
@@ -1894,6 +1935,16 @@ public final class Renderer {
       }
 
       this.drawAccum(this.entityVao, this.entityVerts);
+      // ROUND 10: the third-person player body + equipped armor (after the
+      // mob entity batch, through the same accumulate-upload-draw path the
+      // machines and mobs already use).
+      if (this.thirdPerson) {
+         this.beginEntityMesh();
+         this.renderThirdPersonBody(var1, var2, var3);
+         this.endEntityMesh();
+         this.drawAccum(this.entityVao, this.entityVerts);
+      }
+
       this.probe("scene-terrain");
       this.probe("Z0-pre-particles");
       GL45C.glDisable(2884);
@@ -2006,7 +2057,9 @@ public final class Renderer {
 
       this.gpuTimeEnd();
       trace("H-water-done");
-      if (var16 != null) {
+      // ROUND 10: the first-person hand pass is skipped in third-person
+      // (the body itself renders through the entity path instead).
+      if (var16 != null && !this.thirdPerson) {
          GL45C.glClear(256);
          GL45C.glEnable(2929);
          GL45C.glDepthFunc(515);
@@ -2705,6 +2758,20 @@ public final class Renderer {
                   var8 = bf.world.DropPodBlockEntity.modelFor(var15p);
                }
 
+               // ROUND 11: a flora MESH species key routes to the
+               // strata.flora.v1 consumer - same 13-float buffer, same kit
+               // sky/blk sampling and yaw law as boxmodel props; the
+               // geometry/materials/scale are the authored organic ones.
+               if (this.designBridge.isFloraMesh(var8)) {
+                  if (var1.getBlock(var9, var10, var11) == var12) {
+                     float var13f = Math.min(1.0F, (float)var1.getSky(var9, var10 + 1, var11) / 15.0F + 0.06F);
+                     float var14f = Math.min(1.0F, (float)var1.getBlk(var9, var10 + 1, var11) / 15.0F);
+                     float var15f = this.kitYaw(var1, var9, var10, var11, var12, var7.length > 4 ? var7[4] : 0);
+                     var3 += this.designBridge.appendFloraMesh(var2, var8, (float)var9, (float)var10, (float)var11, var13f, var14f, var15f);
+                  }
+                  continue;
+               }
+
                if (var1.getBlock(var9, var10, var11) == var12) {
                   float var13 = Math.min(1.0F, (float)var1.getSky(var9, var10 + 1, var11) / 15.0F + 0.06F);
                   float var14 = Math.min(1.0F, (float)var1.getBlk(var9, var10 + 1, var11) / 15.0F);
@@ -2723,14 +2790,22 @@ public final class Renderer {
    }
 
    /** V5.9: kit model key for a block id. The generic flora_prop carrier (241)
-    * resolves its region-species boxmodel through the 6-bit shape variant.
-    * STRATA 1.0 PHASE 4: the orbital loot pod (229) resolves its hull through
-    * the deterministic pod id (1-5 standard, 6-10 the crashed a125 variant). */
+    * resolves its region-species boxmodel through the 6-bit shape variant;
+    * ROUND 11 extends the SAME carrier to the organic mesh band (variants
+    * 44..63 -> strata.flora.v1 assets). STRATA 1.0 PHASE 4: the orbital loot
+    * pod (229) resolves its hull through the deterministic pod id. */
    private static String kitModelKey(int var0, int var1) {
       if (var0 == Blocks.ORBITAL_LOOT_POD) {
          int varpod = var1 >= 1 && var1 <= 10 ? var1 : 0;
          return bf.world.DropPodBlockEntity.modelFor(varpod == 0 ? 1 : varpod);
       } else if (var0 == Blocks.FLORA_PROP) {
+         // ROUND 11: the mesh band first (44+ is outside the boxmodel table
+         // by construction, so boxmodel resolution below is unchanged).
+         String var3m = DesignBridge.floraMeshKeyForVariant(var1);
+         if (var3m != null) {
+            return var3m;
+         }
+
          String var2x = var1 >= 0 && var1 < DesignBridge.FLORA_PROP_MODELS.length
             ? DesignBridge.FLORA_PROP_MODELS[var1]
             : null;
@@ -3109,8 +3184,18 @@ public final class Renderer {
    }
 
    private int modelFloatNeed(String var1) {
-      DesignBridge.Model var2 = this.designBridge.model(var1);
-      return var2 == null ? 0 : var2.cuboids.size() * 36 * 13;
+      // ROUND 4 FIX 1: capacity accounting must match what appendModel will
+      // actually write, so both resolve through modelForRender (exact key,
+      // then MODEL_ALIASES). Previously an aliased model passed the pre-check
+      // with need=0 and appendModel (post-fix) could have overflowed.
+      // ROUND 11: flora MESH keys report their real triangle need through
+      // the same contract.
+      if (this.designBridge.isFloraMesh(var1)) {
+         return this.designBridge.floraMeshFloatNeed(var1);
+      } else {
+         DesignBridge.Model var2 = this.designBridge.modelForRender(var1);
+         return var2 == null ? 0 : var2.cuboids.size() * 36 * 13;
+      }
    }
 
    private float kitYaw(World var1, int var2, int var3, int var4, int var5, int var6) {
@@ -3163,6 +3248,27 @@ public final class Renderer {
 
          return var4;
       }
+   }
+
+   /** ROUND 10: third-person body. The base rig is the same mannequin the
+    * paper doll uses (char_lineman); every equipped armor piece renders at
+    * the same transform because the armor boxmodels are authored in the
+    * same body space (torso y 12..24 vox on both rigs - verified by the
+    * parity dump). Yaw sign follows the mob convention (degrees of -yaw).
+    * v1 ships a static pose; limb swing needs the armor bone contract
+    * first (see the ROUND 10 report limitations). */
+   private void renderThirdPersonBody(World var1, Player var2, float var3) {
+      double var4 = var2.px + (var2.x - var2.px) * (double)var3;
+      double var6 = var2.py + (var2.y - var2.py) * (double)var3;
+      double var8 = var2.pz + (var2.z - var2.pz) * (double)var3;
+      float var10 = (float)Math.toDegrees((double)(-var2.yaw));
+      Map<String, float[]> var11 = new HashMap<>();
+      this.renderBoxmodelEntity(var1, PaperDollRenderer.BASE_RIG, var4, var6, var8, var10, var11, 1.0F, 1.0F);
+
+      for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
+         this.renderBoxmodelEntity(var1, var13.modelKey, var4, var6, var8, var10, var11, 1.0F, 1.0F);
+      }
+
    }
 
    public void renderBoxmodelEntity(

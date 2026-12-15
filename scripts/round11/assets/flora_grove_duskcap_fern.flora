@@ -1,0 +1,44 @@
+# DUSKCAP FERN - S1 Overgrown Shelf groundcover. A small organic fern:
+# a stub trunk, one ring of fronds swept up and out, and a moss collar.
+# Authored in the established flora grammar; 16 px = 1 m, so this plant is
+# 1.19 m tall and reads at ground-prop scale beside the boxmodel reeds.
+# ROUND 11 material-binding contract: the flora compiler resolves a part's
+# colour from the material= ON THE PART HEADER LINE at parse time; an
+# indented 'material=' records the param in the export but does NOT tint
+# the Studio build. Game-bound assets therefore bind on the header line so
+# the Studio build, the exported JSON and the engine rebuild agree exactly.
+flora flora_grove_duskcap_fern size=(20,19,20) seed=11
+material stem buttress_cedar_log color=#5F7A4E
+material cap lush_moss_turf color=#3F6B2F
+material moss overgrown_moss color=#4A7A4A
+
+trunk stub material=stem
+  path (10,0,10) (9.6,5,10.3) (10.2,9,10)
+  radius 0.9 taper 0.55
+  lobes 3
+  wobble 0.35
+
+root hold material=stem
+  on=stub at=0.04
+  count 4
+  reach 3.2 drop 1.8 embed 1.1
+  style flare
+  thickening 1.6
+  radius 0.55
+
+frond ring_up material=cap
+  on=stub at=0.75
+  count 6
+  length 7
+
+frond ring_low material=cap
+  on=stub at=0.35
+  count 5
+  length 5.5
+
+moss collar material=moss
+  on=stub at=0.12
+  coverage 0.7
+  r 1.1
+
+note "duskcap fern: S1 shelf groundcover, organic mesh species"

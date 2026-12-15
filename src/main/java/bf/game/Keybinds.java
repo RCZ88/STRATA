@@ -171,7 +171,11 @@ public final class Keybinds {
       if (var0 == null) {
          return -1;
       } else {
-         String var1 = var0.trim().toUpperCase();
+         // R14 DEFECT FIX: keyName() emits display names with SPACES ("LEFT
+         // SHIFT", "MOUSE LEFT"); this parser only understood underscores, so
+         // remap(action, keyName(k)) was NOT an inverse for shift/mouse keys -
+         // rebinding those silently failed. Normalize spaces to underscores.
+         String var1 = var0.trim().toUpperCase().replace(' ', '_');
          if (var1.equals("MOUSE_LEFT") || var1.equals("LMB")) {
             return 0;
          } else if (var1.equals("MOUSE_RIGHT") || var1.equals("RMB")) {
@@ -366,6 +370,17 @@ public final class Keybinds {
          System.out.println("[keybinds] control scheme v2 (canon): LEFT CTRL = sprint, LEFT SHIFT = crouch/descend"
             + (var16 ? " - your file was migrated from the old Shift-sprint scheme" : ""));
       }
+
+      // ROUND 10: VIEW (third-person camera) owns F5; backface cull moved to
+      // F12. Any saved file that still binds CULL to the old F5 default gets
+      // CULL moved to F12 once - without this both actions fire on one F5
+      // press (and a file GLGate saved mid-migration carries VIEW:294 AND
+      // CULL:294, so keying on VIEW's absence is not enough).
+      if (BINDS.getOrDefault("CULL", 301) == 294) {
+         BINDS.put("CULL", 301);
+         save();
+         System.out.println("[keybinds] R10 view migration: F5 = third-person camera (VIEW); backface cull moved to F12");
+      }
    }
 
    public static enum InputAction {
@@ -410,7 +425,8 @@ public final class Keybinds {
       PROFILER("F4"),
       PERF_DUMP("F9"),
       DEBUG_VIEW("F10"),
-      CULL("F5"),
+      CULL("F12"),
+      VIEW("F5"),
       HIDE_HUD("F1"),
       SCREENSHOT("F2"),
       FULLSCREEN("F11"),

@@ -1,0 +1,32 @@
+# LITHO RESONANT TUNING SPIRE, GROUND STAGE _3 (VARIANT SPECIMEN) - ROUND 12.
+#
+# PROVENANCE: the _2/_3 pair shipped byte-identical in ROUND 11. ROUND 12
+# intentional variation, same species identity (ceramic shaft, carbon
+# damping band, brass collar, resonant core): this specimen is a SNAPPED
+# FORK - one tine broken short with its glow tip dark, the surviving tine
+# taller, the damping band climbed higher. Same colour set, the ROUND 11
+# sidecar still binds. 16 vox = 1 m; the snapped specimen stands 26 vox
+# (1.6 m).
+model litho_resonant_tuning_spire_3
+bone root pivot=(0,0,0)
+  # ceramic pad, asymmetric settling on this specimen
+  box from=(-4,0,-4) to=(4,1,4) color=#eae6df
+  box from=(-3,1,-3) to=(3,2,3) color=#20262b
+bone shaft pivot=(0,2,0)
+  # ceramic shaft, leaning 1 vox toward the surviving tine
+  box from=(-3,2,-2) to=(1,16,2) color=#eae6df
+bone carbon pivot=(0,10,0)
+  # carbon damping band climbed higher than the _2's
+  box from=(-3,10,-2) to=(1,11,2) color=#20262b
+bone brass pivot=(0,14,0)
+  # brass collar under the fork
+  box from=(-4,14,-3) to=(2,15,3) color=#c79a4b
+bone crown pivot=(0,15,0)
+  # the surviving tine, tall and bright
+  box from=(1,15,-1) to=(3,22,1) color=#eae6df
+  box from=(2,22,-1) to=(3,26,1) color=#dfffff
+  # the SNAPPED tine: short, its glow tip gone
+  box from=(-3,15,-1) to=(-1,18,1) color=#eae6df
+  box from=(-2,18,-1) to=(-1,19,1) color=#dfffff
+  # resonant core low between the tines
+  box from=(-1,15,-1) to=(1,17,1) color=#dfffff

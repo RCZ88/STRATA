@@ -1,0 +1,35 @@
+# FLORA CONDUIT MYCELIUM COLUMN, GROUND STAGE _3 (VARIANT SPECIMEN) - ROUND 12.
+#
+# PROVENANCE: the _2/_3 pair shipped byte-identical in ROUND 11. ROUND 12
+# intentional variation, same species identity (concrete footing, dark
+# conduit column, copper clamps, bracket fungus, cyan glow nodes): this
+# specimen is a BRANCHED CONDUIT - the column forks at two-thirds height,
+# each arm carrying its own glow node. Same colour set, the ROUND 11
+# sidecar still binds. 16 vox = 1 m; the branched specimen stands 20 vox
+# (1.25 m).
+model flora_conduit_mycelium_column_3
+bone base pivot=(0,0,0)
+  # concrete footing
+  box from=(-3,0,-3) to=(3,1,3) color=#6a6d6b
+bone column pivot=(0,1,0)
+  # dark conduit column up to the fork
+  box from=(-1,1,-1) to=(1,11,1) color=#22252a
+bone fork pivot=(0,11,0)
+  # the Y-fork: two conduit arms diverging
+  box from=(-3,11,-1) to=(-1,17,1) color=#22252a
+  box from=(1,11,-1) to=(3,16,1) color=#22252a
+bone copper pivot=(0,1,0)
+  # copper clamps: one low on the trunk, one on each arm
+  box from=(-2,5,-2) to=(2,6,2) color=#b54a26
+  box from=(-3,13,-2) to=(-1,14,2) color=#b54a26
+  box from=(1,12,-2) to=(3,13,2) color=#b54a26
+bone fungus pivot=(0,1,0)
+  # pale bracket-fungus shelves, two low on the trunk, one on the arm
+  box from=(1,3,-2) to=(3,4,0) color=#eae6df
+  box from=(-3,7,-1) to=(-1,8,1) color=#eae6df
+  box from=(3,15,-1) to=(4,16,1) color=#eae6df
+bone glow pivot=(0,11,0)
+  # cyan mycelium glow node at the fork + one per arm tip
+  box from=(-1,11,-1) to=(1,12,1) color=#4cf2ff
+  box from=(-4,17,-1) to=(-2,20,1) color=#4cf2ff
+  box from=(2,16,-1) to=(4,19,1) color=#4cf2ff

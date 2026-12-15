@@ -64,6 +64,7 @@ import bf.gfx.BootProgress;
 import bf.gfx.CascadeShadowSystem;
 import bf.gfx.DesignBridge;
 import bf.gfx.DynamicLights;
+import bf.gfx.FloraMesh;
 import bf.gfx.GpuPrefs;
 import bf.gfx.HandRenderer;
 import bf.gfx.Hud;
@@ -108,9 +109,16 @@ import bf.world.gen.StrataLayout;
 import bf.world.gen.StructureLoader;
 import bf.world.save.SaveManager;
 import bf.world.save.WorldStateLedger;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.InputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -182,12 +190,60 @@ public final class HeadlessTest {
       long var1 = var0.length > 0 ? Long.parseLong(var0[0]) : 1337L;
       BlockRegistry.load();
       ItemRegistry.load();
+      // R15 (S3): attack registry must validate in every test environment
+      bf.game.AttackDefs.load();
+      bf.entity.EnemyBrain.load();
+      bf.entity.BossPhases.load(MobManager.bossDefMap());
+      bf.game.Progression.load();
       Crafting.load();
       check("registry matches Blocks.java", BlockRegistry.get().count() == Blocks.COUNT);
       Atlas var3 = new Atlas();
       var3.bake(BlockRegistry.get());
       check("atlas baked " + var3.layers() + " layers", var3.layers() >= 108);
       check("all defs got layers", allDefsHaveLayers());
+      // ROUND 8 FIX (COMMIT 3): regional texture assignment regression. The
+      // ROUND7B audit found block 210 (spire_ceramic_slab, the S4 surface)
+      // binding "spire_ceramic" - pixel-identical to block 125 - while a
+      // dedicated spire_ceramic_tile.png existed on disk unused. Assert the
+      // full chain: stem -> resolved classpath PNG (16x16) -> atlas cell
+      // identical to block 186 (the canonical spire_ceramic_tile user) and
+      // different from block 125 (the old shared tile). Block 209
+      // (abyssal_seabed_rock) intentionally still uses abyssal_chitin: it
+      // needs a dedicated DesignBridge-exported texture (documented
+      // dependency, see ROUND8 report) - do NOT silently substitute.
+      {
+         BlockRegistry.Def varR8_210 = BlockRegistry.get().def(210);
+         BlockRegistry.Def varR8_186 = BlockRegistry.get().def(186);
+         BlockRegistry.Def varR8_125 = BlockRegistry.get().def(125);
+         check("r8c3: block 210 stem is spire_ceramic_tile", "spire_ceramic_tile".equals(varR8_210.side.png));
+         java.awt.image.BufferedImage varR8png = null;
+         try {
+            varR8png = javax.imageio.ImageIO.read(Atlas.class.getResourceAsStream("/textures/spire_ceramic_tile.png"));
+         } catch (Exception varR8ex) {
+            varR8png = null;
+         }
+         check("r8c3: spire_ceramic_tile.png resolves on the classpath (16x16)", varR8png != null && varR8png.getWidth() == 16 && varR8png.getHeight() == 16);
+         // bake paints one layer per def (no stem dedup), so the assertion is
+         // on the CELL CONTENT: 210's layer pixels must equal 186's (both
+         // painted from spire_ceramic_tile.png) and differ from 125's
+         // (the old shared spire_ceramic cell).
+         int[] varR8alb = var3.debugAlbedo();
+         boolean varR8match186 = varR8alb != null && varR8_210.layerSide >= 0 && varR8_186.layerSide >= 0;
+         boolean varR8diff125 = varR8alb != null && varR8_125.layerSide >= 0;
+         if (varR8alb != null) {
+            for (int varR8i = 0; varR8i < 16 * 16; varR8i++) {
+               int varR8a210 = varR8alb[varR8_210.layerSide * 256 + varR8i];
+               if (varR8a210 != varR8alb[varR8_186.layerSide * 256 + varR8i]) {
+                  varR8match186 = false;
+               }
+               if (varR8a210 != varR8alb[varR8_125.layerSide * 256 + varR8i]) {
+                  varR8diff125 = true;
+               }
+            }
+         }
+         check("r8c3: block 210 atlas cell pixels == block 186 (the distinct tile)", varR8match186);
+         check("r8c3: block 210 atlas cell pixels != block 125 (old shared spire_ceramic)", varR8diff125);
+      }
       worldGenChecks(var1);
       determinismChecks(var1);
       physicsChecks();
@@ -259,13 +315,26 @@ public final class HeadlessTest {
       phase5StoryChecks(var1);
       phase6BossChecks(var1);
       guideCodexIconChecks();
+      gFixChecks();
+      spatialConformanceChecks(var1);
+      r10TerrainChecks(var1);
+      r11FloraMeshChecks(var1);
+      // R14: production-UI logic battery + the physics audit (deterministic)
+      R14Checks.uiKitChecks();
+      R14Checks.productionUiChecks();
+      R14Checks.consoleEditingChecks();
+      R14Checks.physicsAuditChecks(var1);
+      // R14B P0.6: the autosave async-writer round-trip (save -> RELOAD)
+      R14Checks.autosaveChecks();
+      // R15: the combat engineering battery (S11)
+      R15Checks.combatChecks(var1);
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
       }
    }
 
-   private static void check(String var0, boolean var1) {
+   static void check(String var0, boolean var1) { // R14: package-visible for R14Checks
       if (var1) {
          passed++;
          System.out.println("PASS  " + var0);
@@ -273,6 +342,535 @@ public final class HeadlessTest {
          failed++;
          System.out.println("FAIL  " + var0);
       }
+   }
+
+   /** ROUND 9: detail-bearing variant - the detail lands in the check name
+    * so a failure prints its actual coordinates. */
+   static void check(String var0, boolean var1, String varDetail) { // R14: package-visible
+      check(var0 + " [" + varDetail + "]", var1);
+   }
+
+   /** ROUND 10: the "land must not be flat" locks (v6.0 geomorph spec).
+    * Deterministic on the given seed: surface SHAPE accents exist on stratum
+    * decks, S1 dry relief actually varies (the pre-R10 hard 63.0 clamp read
+    * as one dead plateau), and top-face tiles get per-cell rotation variety. */
+   private static void r10TerrainChecks(long var1) {
+      try {
+         // (1) shape accents on generated stratum surfaces (chunk 0,0 is S1)
+         World var2 = new World(var1);
+         generate(var2, 0, 0, 3, 3, false);
+         int var3 = 0;
+         java.util.Set<Integer> var4 = new HashSet<>();
+
+         for (int var5 = 0; var5 < 3; var5++) {
+            for (int var6 = 0; var6 < 3; var6++) {
+               Chunk var7 = var2.chunk(var5, var6);
+
+               for (int var8 = 0; var8 < 16; var8++) {
+                  for (int var9 = 0; var9 < 16; var9++) {
+                     int var10 = 0;
+
+                     for (int varYx = 250; varYx >= 2 && var10 == 0; varYx--) {
+                        int varB = var7.getBlock(var8, varYx, var9);
+                        if (varB > 0 && !Blocks.liquid(varB)) {
+                           var10 = varYx;
+                        }
+                     }
+
+                     if (var10 > 0) {
+                        int var12 = var2.shapeAt(var5 * 16 + var8, var10, var6 * 16 + var9);
+                        if (var12 != 0) {
+                           var3++;
+                           var4.add(var12 & 63);
+                        }
+                     }
+                  }
+               }
+            }
+         }
+
+         check("r10 terrain: generated stratum surfaces carry authored shape accents (found " + var3 + " shaped cells, forms " + var4 + ")",
+            var3 > 0 && var4.stream().allMatch(varF -> varF == 1 || varF == 2 || varF == 13 || varF == 19));
+
+         // (2) S1 dry relief: heights must actually VARY (pre-R10 the
+         // Math.max(...,63.0) clamp flattened every dry slab low)
+         java.util.TreeSet<Integer> var13 = new java.util.TreeSet<>();
+         int var14 = 0;
+         double var15 = 0.0;
+         double var16 = 0.0;
+
+         for (int var17 = -220; var17 <= 220; var17 += 7) {
+            for (int var18 = -220; var18 <= 220; var18 += 7) {
+               double var19 = var2.gen.exactHeightAt(var17, var18);
+               var15 += var19;
+               var16 += var19 * var19;
+               ++var14;
+               if (var19 > 62.01) {
+                  var13.add((int)Math.round(var19 * 100.0));
+               }
+            }
+         }
+
+         double var20 = var15 / (double)var14;
+         double var21 = Math.sqrt(Math.max(0.0, var16 / (double)var14 - var20 * var20));
+         check("r10 terrain: S1 relief varies (stddev " + String.format("%.2f", var21) + " m over " + var14 + " samples, " + var13.size() + " distinct dry heights)",
+            var21 > 0.8 && var13.size() >= 12);
+
+         // (3) texture randomness: per-cell top-face UV rotation exists in the
+         // mesh (at least two different UV corner orders among top faces of
+         // the same block type)
+         World var22 = new World(9L);
+         Chunk var23 = new Chunk(0, 0);
+
+         for (int var24 = 0; var24 < 16; var24++) {
+            for (int var25 = 0; var25 < 16; var25++) {
+               var23.setBlockRaw(var24, 40, var25, 3);
+            }
+         }
+
+         var23.stage = Chunk.Stage.TERRAIN;
+         var22.map.put(Chunk.key(0, 0), var23);
+         Mesher.Buf[] var26 = Mesher.buildBlock(var22, var23);
+         java.util.Set<String> var27 = new HashSet<>();
+
+         for (Mesher.Buf var28 : var26) {
+            for (int var29 = 0; var29 + 5 < var28.in; var29 += 6) {
+               int var30 = var28.i[var29] * var28.vertFloats;
+               if (Math.abs(var28.v[var30 + 1] - 41.0F) < 1.0E-4F) {
+                  // a top face at y=41: record its UV winding
+                  StringBuilder var31 = new StringBuilder();
+
+                  for (int var32 = 0; var32 < 6; var32++) {
+                     int var33 = var28.i[var29 + var32] * var28.vertFloats;
+                     var31.append(String.format("%.2f,%.2f ", var28.v[var33 + 3], var28.v[var33 + 4]));
+                  }
+
+                  var27.add(var31.toString());
+               }
+            }
+         }
+
+         check("r10 terrain: per-cell top-face texture rotation active (" + var27.size() + " distinct UV windings among stone tops)", var27.size() >= 3);
+      } catch (Throwable var34) {
+         check("r10 terrain checks threw: " + var34, false);
+         var34.printStackTrace();
+      }
+   }
+
+   /** ROUND 11: the strata.flora.v1 runtime consumer end-to-end. Proves, in
+    * the LIVE engine (no synthetic stand-in): the mesh registry loads; the
+    * deterministic Java rebuild equals the Studio-side compiler output
+    * (triangle count, occupied bounds, per-part ranges, sampled vertices and
+    * colours against the _reference dumps gen_flora_assets.py emitted from
+    * the real florabridge build); the 44..63 carrier band extends the
+    * boxmodel band without touching 0..43; the kit append contract writes
+    * exactly the accounted floats with the authored 16 px = 1 m anchor law;
+    * real worldgen stamps the organic species into S1/S2/S4 chunks; and the
+    * refusal gates (wrong format, FAIL verdicts, px_per_m break, parity
+    * break) hold. */
+   private static void r11FloraMeshChecks(long var1) {
+      try {
+         DesignBridge var2 = new DesignBridge();
+         var2.loadAll();
+         String[] var3 = DesignBridge.FLORA_MESH_MODELS;
+         Gson var4 = new Gson();
+
+         // ---------- (1) registry + deterministic rebuild vs the reference ----------
+         check("r11 flora: registry holds every FLORA_MESH_MODELS key (" + var2.floraMeshCount() + " loaded)",
+            var2.floraMeshCount() == var3.length);
+
+         for (int var5 = 0; var5 < var3.length; var5++) {
+            String var6 = var3[var5];
+            FloraMesh var7 = var2.floraMesh(var6);
+            check("r11 flora: '" + var6 + "' loaded and is a flora mesh", var7 != null && var2.isFloraMesh(var6));
+            if (var7 == null) {
+               continue;
+            }
+
+            JsonObject var8 = null;
+
+            try (InputStream var9 = FloraMesh.class.getResourceAsStream("/flora/_reference/" + var6 + ".json")) {
+               if (var9 != null) {
+                  var8 = (JsonObject)var4.fromJson(new String(var9.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+               }
+            } catch (Exception var10) {
+               var8 = null;
+            }
+
+            check("r11 flora: '" + var6 + "' has a Studio reference dump", var8 != null);
+            if (var8 == null) {
+               continue;
+            }
+
+            int var11 = var8.get("triangles").getAsInt();
+            check("r11 flora: '" + var6 + "' rebuilt triangles == authored == Studio build (" + var7.triangles + "/" + var7.authoredTriangles + "/" + var11 + ")",
+               var7.triangles == var7.authoredTriangles && var7.authoredTriangles == var11);
+            JsonArray var12 = var8.getAsJsonArray("min");
+            JsonArray var13 = var8.getAsJsonArray("max");
+            boolean var14 = true;
+
+            for (int var15 = 0; var15 < 3; var15++) {
+               if (Math.abs(var7.minP[var15] - var12.get(var15).getAsDouble()) > 0.01
+                  || Math.abs(var7.maxP[var15] - var13.get(var15).getAsDouble()) > 0.01) {
+                  var14 = false;
+               }
+            }
+
+            check("r11 flora: '" + var6 + "' occupied bounds equal the Studio build (min " + var7.minP[0] + "," + var7.minP[1] + "," + var7.minP[2]
+               + " max " + var7.maxP[0] + "," + var7.maxP[1] + "," + var7.maxP[2] + ")", var14);
+            JsonArray var16 = var8.getAsJsonArray("parts");
+            boolean var17 = var16.size() == var7.partKinds.length;
+
+            for (int var18 = 0; var18 < var16.size() && var17; var18++) {
+               JsonObject var19 = var16.get(var18).getAsJsonObject();
+               var17 = var19.get("kind").getAsString().equals(var7.partKinds[var18])
+                  && var19.get("id").getAsString().equals(var7.partIds[var18])
+                  && var19.get("triStart").getAsInt() == var7.partTriStart[var18]
+                  && var19.get("triCount").getAsInt() == var7.partTriCount[var18];
+            }
+
+            check("r11 flora: '" + var6 + "' per-part kinds/ids/tri-ranges equal the Studio build (" + var7.partKinds.length + " parts)", var17);
+            JsonArray var20 = var8.getAsJsonArray("sampleVerts");
+            JsonArray var21 = var8.getAsJsonArray("sampleColors");
+            int var22 = Math.min(var20.size(), var7.triangles);
+            boolean var23 = true;
+            boolean var24 = true;
+
+            for (int var25 = 0; var25 < var22; var25++) {
+               JsonArray var26 = var20.get(var25).getAsJsonArray();
+
+               for (int var27 = 0; var27 < 9; var27++) {
+                  if (Math.abs(var7.pos[var25 * 9 + var27] - var26.get(var27).getAsDouble()) > 0.005) {
+                     var23 = false;
+                  }
+               }
+
+               JsonArray var28 = var21.get(var25).getAsJsonArray();
+
+               for (int var29 = 0; var29 < 3; var29++) {
+                  if (Math.abs(var7.triColor[var25 * 3 + var29] - var28.get(var29).getAsDouble()) > 0.02) {
+                     var24 = false;
+                  }
+               }
+            }
+
+            check("r11 flora: '" + var6 + "' first " + var22 + " triangles' vertices equal the Studio build (float-exact rebuild)", var23);
+            check("r11 flora: '" + var6 + "' first " + var22 + " triangles' colours equal the Studio build (material bindings applied)", var24);
+            check("r11 flora: '" + var6 + "' reaches the ground band (min y " + var7.minP[1] + " <= 0.6)", var7.grounded());
+            boolean var30 = true;
+
+            for (int var31 = 0; var31 < var7.triangles; var31++) {
+               if (var7.layer[var31] < 0) {
+                  var30 = false;
+               }
+            }
+
+            check("r11 flora: '" + var6 + "' every triangle resolved to an atlas layer", var30);
+            check("r11 flora: '" + var6 + "' floatNeed == triangles*39 == the kit contract (" + var7.floatNeed() + ")",
+               var7.floatNeed() == var7.triangles * 39);
+         }
+
+         // ---------- (2) the 44..63 carrier band ----------
+         check("r11 flora: boxmodel band untouched (tree_sluice_cedar_s still variant 0)",
+            DesignBridge.floraPropVariant("tree_sluice_cedar_s") == 0
+               && DesignBridge.floraCarrierVariant("tree_sluice_cedar_s") == 0);
+         check("r11 flora: boxmodel band untouched (litho_shear_obsidian_lotus_3 still variant 43)",
+            DesignBridge.floraPropVariant("litho_shear_obsidian_lotus_3") == 43
+               && DesignBridge.floraCarrierVariant("litho_shear_obsidian_lotus_3") == 43);
+         boolean var32 = true;
+         boolean var33 = true;
+
+         for (int var34 = 0; var34 < var3.length; var34++) {
+            if (DesignBridge.floraMeshVariant(var3[var34]) != DesignBridge.FLORA_MESH_VARIANT_BASE + var34) {
+               var32 = false;
+            }
+
+            if (!var3[var34].equals(DesignBridge.floraMeshKeyForVariant(DesignBridge.FLORA_MESH_VARIANT_BASE + var34))) {
+               var33 = false;
+            }
+         }
+
+         check("r11 flora: mesh species occupy variants 44..47 deterministically", var32);
+         check("r11 flora: variant -> mesh key round-trips (44->duskcap fern, 45->bloomthorn, 46->mosslet, 47->cedar stand)", var33);
+         check("r11 flora: the mesh band fits the 6-bit carrier slot (base " + DesignBridge.FLORA_MESH_VARIANT_BASE
+            + ", last " + (DesignBridge.FLORA_MESH_VARIANT_BASE + var3.length - 1) + " <= 63)",
+            DesignBridge.FLORA_MESH_VARIANT_BASE == 44 && DesignBridge.FLORA_MESH_VARIANT_BASE + var3.length - 1 <= 63);
+         check("r11 flora: non-mesh variants resolve no mesh key (43 -> " + DesignBridge.floraMeshKeyForVariant(43)
+            + ", 48 -> " + DesignBridge.floraMeshKeyForVariant(48) + ")",
+            DesignBridge.floraMeshKeyForVariant(43) == null && DesignBridge.floraMeshKeyForVariant(48) == null);
+         // Renderer.kitModelKey routes BOTH bands: 0 -> boxmodel table, 44+ -> mesh
+         Method var35 = Renderer.class.getDeclaredMethod("kitModelKey", Integer.TYPE, Integer.TYPE);
+         var35.setAccessible(true);
+         String var36 = (String)var35.invoke(null, Blocks.FLORA_PROP, DesignBridge.FLORA_MESH_VARIANT_BASE);
+         String var37 = (String)var35.invoke(null, Blocks.FLORA_PROP, 0);
+         String var38 = (String)var35.invoke(null, Blocks.FLORA_PROP, 43);
+         check("r11 flora: Renderer.kitModelKey routes the mesh band (241,44 -> " + var36 + "; 241,0 -> " + var37 + "; 241,43 -> " + var38 + ")",
+            var3[0].equals(var36) && var37.equals(DesignBridge.FLORA_PROP_MODELS[0]) && var38.equals(DesignBridge.FLORA_PROP_MODELS[43]));
+
+         // ---------- (3) the kit append contract ----------
+         FloraMesh var39 = var2.floraMesh(var3[0]);
+         FloatBuffer var40 = ByteBuffer.allocateDirect((var39.floatNeed() + 16) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         int var41 = var2.appendFloraMesh(var40, var3[0], 100.0F, 64.0F, -50.0F, 0.8F, 0.2F, 0.0F);
+         check("r11 flora: appendFloraMesh writes vertices*3 floats (" + var41 + ") and the accounted capacity (" + var40.position() + " == " + var39.floatNeed() + ")",
+            var41 == var39.triangles * 3 && var40.position() == var39.floatNeed());
+         float var42 = 100.0F + 0.5F + (var39.pos[0] - (float)var39.w * 0.5F) / 16.0F;
+         float var43 = 64.0F + var39.pos[1] / 16.0F;
+         float var44 = -50.0F + 0.5F + (var39.pos[2] - (float)var39.d * 0.5F) / 16.0F;
+         check("r11 flora: first vertex lands at the carrier-block anchor law (expected " + var42 + "," + var43 + "," + var44
+            + " got " + var40.get(0) + "," + var40.get(1) + "," + var40.get(2) + ")",
+            Math.abs(var40.get(0) - var42) < 1.0E-4F && Math.abs(var40.get(1) - var43) < 1.0E-4F && Math.abs(var40.get(2) - var44) < 1.0E-4F);
+         check("r11 flora: the 13-float vertex contract holds (u,v,layer=" + var40.get(5) + ", sky=" + var40.get(9) + ", blk=" + var40.get(10) + ", shade=" + var40.get(11) + ", emissive=" + var40.get(12) + ")",
+            var40.get(5) >= 0.0F && Math.abs(var40.get(9) - 0.8F) < 1.0E-5F && Math.abs(var40.get(10) - 0.2F) < 1.0E-5F
+               && Math.abs(var40.get(11) - 1.0F) < 1.0E-5F && var40.get(12) == 0.0F);
+         FloatBuffer var45 = ByteBuffer.allocateDirect((var39.floatNeed() + 16) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         var2.appendFloraMesh(var45, var3[0], 100.0F, 64.0F, -50.0F, 0.8F, 0.2F, 90.0F);
+         float var46 = 100.0F + 0.5F;
+         float var47 = -50.0F + 0.5F;
+         float var48 = var42 - var46;
+         float var49 = var44 - var47;
+         float var50 = (float)((double)var46 + (double)var48 * Math.cos(Math.toRadians(90.0)) + (double)var49 * Math.sin(Math.toRadians(90.0)));
+         float var51 = (float)((double)var47 - (double)var48 * Math.sin(Math.toRadians(90.0)) + (double)var49 * Math.cos(Math.toRadians(90.0)));
+         check("r11 flora: kit yaw=90 rotates the whole plant around the carrier centre (" + var45.get(0) + "," + var45.get(2) + " expected " + var50 + "," + var51 + ")",
+            Math.abs(var45.get(0) - var50) < 1.0E-4F && Math.abs(var45.get(2) - var51) < 1.0E-4F);
+         check("r11 flora: a null/unknown mesh key appends nothing (graceful, like an unresolved boxmodel)",
+            var2.appendFloraMesh(var40, "no_such_mesh", 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F) == 0 && var2.floraMeshFloatNeed("no_such_mesh") == 0);
+
+         // ---------- (4) real worldgen: S1 fern, S2 bloomthorn+cedar, S4 mosslet ----------
+         World var52 = new World(90210L);
+         generate(var52, -3, -3, 7, 7, true);
+         int[] var53 = r11CountMeshCarriers(var52, -3, -3, 7, 7);
+         int var54 = var53[DesignBridge.FLORA_MESH_VARIANT_BASE + 0];
+         check("r11 flora: S1 worldgen stamps duskcap fern carriers (" + var54 + " in 7x7 chunks @seed 90210)", var54 >= 1);
+         check("r11 flora: S1 stamps no out-of-stratum mesh species (bloomthorn " + var53[45] + ", mosslet " + var53[46] + ", cedar " + var53[47] + ")",
+            var53[45] == 0 && var53[46] == 0 && var53[47] == 0);
+         World var55 = new World(90210L);
+         generate(var55, 58, -3, 7, 7, true);
+         int[] var56 = r11CountMeshCarriers(var55, 58, -3, 7, 7);
+         check("r11 flora: S2 worldgen stamps bloomthorn shrubs (" + var56[45] + ") and cedar refinery stands (" + var56[47] + " in 7x7 chunks)",
+            var56[45] >= 1 && var56[47] >= 1);
+         World var57 = new World(90210L);
+         generate(var57, 130, 30, 8, 8, true);
+         int[] var58 = r11CountMeshCarriers(var57, 130, 30, 8, 8);
+         check("r11 flora: S4 worldgen stamps cap shelf mosslets (" + var58[46] + " in 8x8 chunks)", var58[46] >= 1);
+
+         // per-carrier: grounded on the surface, tag decodes the species key
+         String var59 = r11FirstMeshCarrierTag(var52, -3, -3, 7, 7);
+         check("r11 flora: GenProvenance tag decodes a mesh species carrier -> '" + var59 + "'", var3[0].equals(var59));
+
+         // ---------- (5) the refusal gates ----------
+         JsonObject var60 = new JsonObject();
+         var60.addProperty("format", "strata.structure.v1");
+         check("r11 flora: a non-flora.v1 document is refused", FloraMesh.parse(var60, "bad_format") == null);
+         JsonObject var61 = r11MinimalFloraDoc(var4, 0);
+         check("r11 flora: a minimal valid document loads with geometry (positive control)", FloraMesh.parse(var61, "tiny") != null);
+         JsonObject var62 = r11MinimalFloraDoc(var4, 0);
+         JsonObject var63 = new JsonObject();
+         var63.addProperty("syntax", "PASS");
+         var63.addProperty("geometry", "FAIL");
+         var62.add("verdicts", var63);
+         check("r11 flora: a geometry-FAIL verdict is refused at load", FloraMesh.parse(var62, "geo_fail") == null);
+         JsonObject var64 = r11MinimalFloraDoc(var4, 0);
+         JsonObject var65 = new JsonObject();
+         var65.addProperty("syntax", "FAIL");
+         var64.add("verdicts", var65);
+         check("r11 flora: a syntax-FAIL verdict is refused at load", FloraMesh.parse(var64, "syn_fail") == null);
+         JsonObject var66 = r11MinimalFloraDoc(var4, 32);
+         check("r11 flora: px_per_m != 16 is refused (the locked engine law)", FloraMesh.parse(var66, "bad_px") == null);
+         JsonObject var67 = r11MinimalFloraDoc(var4, 0);
+         FloraMesh var68 = FloraMesh.parse(var67, "tiny");
+         JsonObject var69 = r11MinimalFloraDoc(var4, 0);
+         var69.addProperty("triangles", (var68 != null ? var68.triangles : 1) + 1);
+         check("r11 flora: a triangle-count parity break is refused (rebuilt " + (var68 != null ? var68.triangles : 1)
+            + " vs authored " + ((var68 != null ? var68.triangles : 1) + 1) + ")",
+            FloraMesh.parse(var69, "parity_break") == null);
+
+         // ---------- (6) the ten ROUND 7B missing stage models are closed ----------
+         // No authoring source ever existed (re-verified this round); these
+         // are NEWLY AUTHORED replacements compiled through the real
+         // designbridge.py model grammar (scripts/round11/assets/boxmodels/
+         // *.model), shipped under both _2/_3 keys per the ground-species
+         // convention, with species-texture sidecars.
+         String[] var70 = new String[]{
+            "litho_slag_dendrite_spire", "litho_siphon_glass_chimney", "anomaly_prism_lattice_arbor",
+            "litho_resonant_tuning_spire", "flora_conduit_mycelium_column"};
+         boolean var71 = true;
+         boolean var72 = true;
+         boolean var73 = true;
+         int var74 = 0;
+
+         for (String var75 : var70) {
+            DesignBridge.Model var76 = var2.model(var75 + "_2");
+            DesignBridge.Model var77 = var2.model(var75 + "_3");
+
+            for (DesignBridge.Model var78 : new DesignBridge.Model[]{var76, var77}) {
+               if (var78 == null || var78.cuboids.isEmpty()) {
+                  var71 = false;
+               } else {
+                  var74 += var78.cuboids.size();
+                  boolean var79 = var78.cuboids.stream().allMatch(var0x -> var0x.layerTop >= 0 && var0x.layerSide >= 0 && var0x.layerBottom >= 0);
+                  if (!var79) {
+                     var72 = false;
+                  }
+               }
+            }
+
+            // ROUND 12 SECTION 5: the ten stage-model pairs now carry
+            // INTENTIONAL variation - the _3 specimens are genuinely
+            // different forms of the same species (twin-fork dendrite,
+            // twin-vent chimney, broad-crown arbor, snapped tuning fork,
+            // branched conduit) authored through the model grammar, so the
+            // pairs must now SHARE the species colour set (the sidecar
+            // binds both) but DIFFER in geometry.
+            if (var76 == null || var77 == null
+               || var76.cuboids.get(0).hexColor == null || !var76.cuboids.get(0).hexColor.equals(var77.cuboids.get(0).hexColor)) {
+               var73 = false;
+            }
+            if (var76 != null && var77 != null) {
+               // full geometry signature: byte-identical pairs (the ROUND 11
+               // duplicate convention) must no longer exist - every _3 is an
+               // authored variant specimen
+               StringBuilder varS2 = new StringBuilder();
+               StringBuilder varS3 = new StringBuilder();
+               for (DesignBridge.Cuboid varC : var76.cuboids) {
+                  varS2.append(Arrays.toString(varC.from)).append(Arrays.toString(varC.to));
+               }
+               for (DesignBridge.Cuboid varC : var77.cuboids) {
+                  varS3.append(Arrays.toString(varC.from)).append(Arrays.toString(varC.to));
+               }
+               if (varS2.toString().equals(varS3.toString())) {
+                  var73 = false;
+               }
+            }
+
+            // the variant band resolves every one of the ten to its carrier slot
+            for (String var80 : new String[]{var75 + "_2", var75 + "_3"}) {
+               int var81 = DesignBridge.floraCarrierVariant(var80);
+               if (var81 < 0 || var81 >= DesignBridge.FLORA_MESH_VARIANT_BASE) {
+                  var71 = false;
+               } else {
+                  String var82 = (String)var35.invoke(null, Blocks.FLORA_PROP, var81);
+                  if (!var80.equals(var82)) {
+                     var71 = false;
+                  }
+               }
+            }
+         }
+
+         check("r11 stage models: all ten ROUND 7B missing props load with geometry (" + var74 + " cuboids total)", var71);
+         check("r11 stage models: every cuboid of the ten resolves atlas layers (species sidecars bind)", var72);
+         check("r12 stage models: _2/_3 pairs share the species colour set but carry INTENTIONALLY DIFFERENT geometry (five variant specimens)", var73);
+         // species fidelity: the dendrite's basalt mound binds to the base species' ash_soil texture
+         DesignBridge.Model var83 = var2.model("litho_slag_dendrite_spire_2");
+         boolean var84 = false;
+         int var85 = Atlas.textureLayerAny("ash_soil");
+
+         for (DesignBridge.Cuboid var86 : var83.cuboids) {
+            if ("2b2d30".equals(var86.hexColor) && var86.layerSide == var85) {
+               var84 = true;
+            }
+         }
+
+         check("r11 stage models: the dendrite's basalt (#2b2d30) renders the species ash_soil texture (layer " + var85 + ")", var84);
+      } catch (Throwable var70) {
+         check("r11 flora checks threw: " + var70, false);
+         var70.printStackTrace();
+      }
+   }
+
+   /** ROUND 11 helper: count flora_prop carriers whose 6-bit variant is in
+    * the organic mesh band (44..63), per variant. */
+   private static int[] r11CountMeshCarriers(World var0, int var1, int var2, int var3, int var4) {
+      int[] var5 = new int[64];
+
+      for (int var6 = var1; var6 < var1 + var3; var6++) {
+         for (int var7 = var2; var7 < var2 + var4; var7++) {
+            Chunk var8 = var0.chunk(var6, var7);
+            if (var8 == null) {
+               continue;
+            }
+
+            for (int var9 = 0; var9 < 16; var9++) {
+               for (int var10 = 1; var10 < 250; var10++) {
+                  for (int var11 = 0; var11 < 16; var11++) {
+                     if (var8.getBlock(var9, var10, var11) == Blocks.FLORA_PROP) {
+                        int var12 = var0.shapeAt(var6 * 16 + var9, var10, var7 * 16 + var11) >> 6 & 63;
+                        if (var12 >= 44) {
+                           var5[var12]++;
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      return var5;
+   }
+
+   /** ROUND 11 helper: the GenProvenance tag of the first mesh-band carrier. */
+   private static String r11FirstMeshCarrierTag(World var0, int var1, int var2, int var3, int var4) {
+      for (int var5 = var1; var5 < var1 + var3; var5++) {
+         for (int var6 = var2; var6 < var2 + var4; var6++) {
+            Chunk var7 = var0.chunk(var5, var6);
+            if (var7 == null) {
+               continue;
+            }
+
+            for (int var8 = 0; var8 < 16; var8++) {
+               for (int var9 = 1; var9 < 250; var9++) {
+                  for (int var10 = 0; var10 < 16; var10++) {
+                     if (var7.getBlock(var8, var9, var10) == Blocks.FLORA_PROP
+                        && (var0.shapeAt(var5 * 16 + var8, var9, var6 * 16 + var10) >> 6 & 63) >= 44) {
+                        return bf.world.gen.GenProvenance.floraPropTag(var0, var5 * 16 + var8, var9, var6 * 16 + var10);
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      return null;
+   }
+
+   /** ROUND 11 helper: a minimal VALID strata.flora.v1 document (a small
+    * straight trunk). pxPerM 16 by default; pass 32 for the px-law refusal. */
+   private static JsonObject r11MinimalFloraDoc(Gson var0, int varPxPerM) {
+      JsonObject var1 = new JsonObject();
+      var1.addProperty("format", "strata.flora.v1");
+      var1.addProperty("name", "tiny");
+      JsonArray var2 = new JsonArray();
+      var2.add(8);
+      var2.add(8);
+      var2.add(8);
+      var1.add("size_px", var2);
+      var1.addProperty("seed", 1);
+      if (varPxPerM > 0) {
+         var1.addProperty("px_per_m", varPxPerM);
+      }
+
+      JsonArray var3 = new JsonArray();
+      JsonObject var4 = new JsonObject();
+      var4.addProperty("kind", "trunk");
+      var4.addProperty("id", "a");
+      JsonObject var5 = new JsonObject();
+      JsonArray var6 = new JsonArray();
+      JsonArray var7 = new JsonArray();
+      var7.add(4.0);
+      var7.add(0.0);
+      var7.add(4.0);
+      JsonArray var8 = new JsonArray();
+      var8.add(4.0);
+      var8.add(6.0);
+      var8.add(4.0);
+      var6.add(var7);
+      var6.add(var8);
+      var5.add("path", var6);
+      var5.addProperty("radius", 0.8);
+      var5.addProperty("taper", 0.5);
+      var4.add("params", var5);
+      var3.add(var4);
+      var1.add("parts", var3);
+      return var1;
    }
 
    private static boolean allDefsHaveLayers() {
@@ -285,7 +883,7 @@ public final class HeadlessTest {
       return true;
    }
 
-   private static void generate(World var0, int var1, int var2, int var3, int var4, boolean var5) {
+   static void generate(World var0, int var1, int var2, int var3, int var4, boolean var5) { // R14: package-visible for R14Checks
       for (int var6 = var1; var6 < var1 + var3; var6++) {
          for (int var7 = var2; var7 < var2 + var4; var7++) {
             Chunk var8 = new Chunk(var6, var7);
@@ -1145,6 +1743,79 @@ public final class HeadlessTest {
       check("fractional mesh: 3/8 top face emitted at y+3/8", var33);
       check("fractional mesh: 7/8-over-3/8 skirt band emitted at 41.375", var36);
       check("fractional mesh: side-face V spans match the fractional height (0.875)", var10);
+
+      // ROUND 10 FIX LOCKS (partial-height gaps - the "1.8 blocks and other
+      // heights render with gaps" complaint). Two defects, both proven here:
+      // (a) a RIGID cube above a partial natural column left an open side band
+      //     (frac/8..8/8 of the support cell) - under every worldgen-stamped
+      //     structure floor over fractional terrain. The skirt fix closes it.
+      // (b) fullOccluderAt treated partial columns as FULL occluders, culling
+      //     flush shape faces beside them - a vertical slit at every
+      //     shape<->partial-terrain seam (and the same blind spot fed AO).
+      check("r10 gaps: fullOccluderAt is frac-aware (a 3/8 column is NOT a full occluder)",
+         !ShapeMesher.fullOccluderAt(var28, 8, 41, 8) && ShapeMesher.fullOccluderAt(var28, 8, 40, 8));
+      World var37 = new World(3L);
+      Chunk var38 = new Chunk(0, 0);
+
+      for (int var39 = 0; var39 < 16; var39++) {
+         for (int var40 = 0; var40 < 16; var40++) {
+            for (int var41 = 0; var41 <= 40; var41++) {
+               var38.setBlockRaw(var39, var41, var40, 3);
+            }
+         }
+      }
+
+      var38.stage = Chunk.Stage.TERRAIN;
+      var37.map.put(Chunk.key(0, 0), var38);
+      // chunk-level writes = the WORLDGEN path (World.setBlock is the player
+      // path and pins the support column to 8/8 via promoteBelow, which
+      // would hide the exact gap this fixture must reproduce).
+      var38.setBlockRaw(8, 41, 8, 1);
+      var38.setFracSteps(8, 41, 8, 5, false);
+      var38.setBlockRaw(8, 42, 8, 8);
+      var38.setBlockRaw(9, 41, 8, 1);
+      var38.setFracSteps(9, 41, 8, 3, false);
+      var38.setBlockRaw(10, 41, 8, 8);
+      var38.setShape(10, 41, 8, 1);
+      Mesher.Buf[] var42 = Mesher.buildBlock(var37, var38);
+      int var43 = 0;
+      int var44 = 0;
+
+      for (Mesher.Buf var45 : var42) {
+         for (int var46 = 0; var46 + 5 < var45.in; var46 += 6) {
+            boolean var47 = true;
+            boolean var48 = true;
+            float var49 = 1.0E9F;
+            float var50 = -1.0E9F;
+
+            for (int var51 = 0; var51 < 6; var51++) {
+               int var52 = var45.i[var46 + var51] * var45.vertFloats;
+               float var53 = var45.v[var52];
+               float var54 = var45.v[var52 + 1];
+               if (Math.abs(var53 - 9.0F) > 1.0E-4F) {
+                  var47 = false;
+               }
+
+               if (Math.abs(var53 - 10.0F) > 1.0E-4F) {
+                  var48 = false;
+               }
+
+               var49 = Math.min(var49, var54);
+               var50 = Math.max(var50, var54);
+            }
+
+            if (var47 && var49 < 41.9F && var50 > 42.5F) {
+               var43++;
+            }
+
+            if (var48 && var49 < 41.25F) {
+               var44++;
+            }
+         }
+      }
+
+      check("r10 gaps: rigid cube over a 5/8 column closes the open band (skirt quad at x=9 spans 41.625..43, found " + var43 + ")", var43 >= 1);
+      check("r10 gaps: a slab face beside a 3/8 column is no longer culled (slit quad at x=10, found " + var44 + ")", var44 >= 1);
    }
 
    private static void journalChecks(long var0) {
@@ -6239,13 +6910,16 @@ public final class HeadlessTest {
 
          for (short var9 = 1250; var9 <= 2000; var9 += 50) {
             double var10 = var2.gen.terrainHeight(var9, 0);
-            double var12 = Math.abs(var10 - (double)Math.round(var10 / 6.0) * 6.0);
+            // ROUND 10: bench step 6 -> 3 (twice the terrace variety; 66 stays
+            // a multiple so the dry-floor clamp never produces off-bench
+            // heights). The v5.8 flood clamp (>= 66 dry) is unchanged.
+            double var12 = Math.abs(var10 - (double)Math.round(var10 / 3.0) * 3.0);
             if (var12 > 0.02) {
                var8 = false;
             }
          }
 
-         check("sB strata: Stratum 2 cliffs quantize to 6 m benches", var8);
+         check("sB strata: Stratum 2 cliffs quantize to 3 m benches", var8);
          double var19 = 0.0;
 
          for (int var11 = 0; var11 < 32; var11++) {
@@ -8622,6 +9296,27 @@ public final class HeadlessTest {
          }
 
          check("gpu: registry write is a no-op off Windows (returns a notice, never throws)", true);
+         // ROUND 10: the Linux/hybrid GPU toggle (in-game, no more manual env
+         // vars). Env maps are exactly what the driver loader expects, and
+         // persistence round-trips both prefs in one file.
+         Map<String, String> var3 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT.env();
+         Map<String, String> var4 = GpuPrefs.LinuxGpu.DRI_PRIME_1.env();
+         Map<String, String> var5 = GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD.env();
+         check("gpu: LINUX GPU MODE env maps (default empty / DRI_PRIME=1 / NVIDIA offload vars)",
+            var3.isEmpty() && "1".equals(var4.get("DRI_PRIME"))
+               && "1".equals(var5.get("__NV_PRIME_RENDER_OFFLOAD")) && "nvidia".equals(var5.get("__GLX_VENDOR_LIBRARY_NAME")));
+         GpuPrefs.Pref var6 = GpuPrefs.load();
+         GpuPrefs.LinuxGpu var7 = GpuPrefs.loadLinux();
+         GpuPrefs.save(GpuPrefs.Pref.HIGH_PERFORMANCE);
+         GpuPrefs.saveLinux(GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD);
+         boolean var8 = GpuPrefs.load() == GpuPrefs.Pref.HIGH_PERFORMANCE && GpuPrefs.loadLinux() == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD;
+         GpuPrefs.save(var6);
+         GpuPrefs.saveLinux(var7);
+         check("gpu: gpu_prefs.json persists the Windows pref AND the Linux mode (round-trip, restored)", var8);
+         check("gpu: activeInCurrentProcess reflects the running env (default mode never claims offload)",
+            !GpuPrefs.LinuxGpu.SYSTEM_DEFAULT.activeInCurrentProcess()
+               && GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD.activeInCurrentProcess()
+                  == ("1".equals(System.getenv("__NV_PRIME_RENDER_OFFLOAD")) && "nvidia".equals(System.getenv("__GLX_VENDOR_LIBRARY_NAME"))));
       } catch (Exception var2) {
          check("gpu checks threw: " + var2, false);
          var2.printStackTrace();
@@ -8776,11 +9471,34 @@ public final class HeadlessTest {
             "SPACE".equals(Keybinds.keyName(32)) && "LEFT ALT".equals(Keybinds.keyName(342)) && "MOUSE RIGHT".equals(Keybinds.keyName(1))
          );
          check("keybinds: legacy string aliases resolve (jump/sprint like the old file)", Keybinds.key("jump") == 32 && Keybinds.key("sprint") == 341);
+         // ROUND 11: Keybinds.remap() persists through save(), so the remap
+         // conflict test below WRITES controls.json in the CWD - when the
+         // suite runs from the repo root (build_blockforge.sh) that is the
+         // REAL file, and the write dropped the scheme v2 marker. Snapshot
+         // and restore it around the remap section, the same pattern the
+         // g5.1 settings group uses for settings.json (a test must never
+         // leave durable state behind in the working tree).
+         byte[] varKbSnapshot = null;
+         Path varKbFile = Path.of("controls.json");
+
+         try {
+            varKbSnapshot = Files.readAllBytes(varKbFile);
+         } catch (Exception varKbEx) {
+            varKbSnapshot = null;
+         }
+
          int var0 = Keybinds.key(Keybinds.InputAction.DODGE);
          Keybinds.remap(Keybinds.InputAction.DODGE, 32);
          boolean var1 = Keybinds.conflicts().contains(Keybinds.InputAction.DODGE) && Keybinds.conflicts().contains(Keybinds.InputAction.JUMP);
          Keybinds.remap(Keybinds.InputAction.DODGE, var0);
          check("keybinds: duplicate-key conflicts are detected + clear when remapped back", var1 && !Keybinds.conflicts().contains(Keybinds.InputAction.DODGE));
+
+         try {
+            if (varKbSnapshot != null) {
+               Files.write(varKbFile, varKbSnapshot);
+            }
+         } catch (Exception varKbEx2) {
+         }
       } catch (Exception var2) {
          check("keybind checks threw: " + var2, false);
          var2.printStackTrace();
@@ -8852,10 +9570,28 @@ public final class HeadlessTest {
          FlexNode var9 = find(var8, "rebind.row.JUMP");
          var1.click((double)(var9.x + var9.w / 2.0F), (double)(var9.y + var9.h / 2.0F), 1280, 720);
          check("menu flex: REBIND row click arms the capture state ('" + var1.rebindAction + "')", "JUMP".equals(var1.rebindAction));
+         // ROUND 11: remap + reset persist through Keybinds.save() - snapshot
+         // and restore controls.json so the working tree stays clean.
+         byte[] varMfSnapshot = null;
+         Path varMfFile = Path.of("controls.json");
+
+         try {
+            varMfSnapshot = Files.readAllBytes(varMfFile);
+         } catch (Exception varMfEx) {
+            varMfSnapshot = null;
+         }
+
          int var10 = Keybinds.key(Keybinds.InputAction.JUMP);
          Keybinds.remap(Keybinds.InputAction.JUMP, 99);
          var1.click((double)(find(var8, "rebind.reset").x + 2.0F), (double)(find(var8, "rebind.reset").y + 2.0F), 1280, 720);
          check("menu flex: RESET TO DEFAULTS restores the bind", Keybinds.key(Keybinds.InputAction.JUMP) == var10);
+
+         try {
+            if (varMfSnapshot != null) {
+               Files.write(varMfFile, varMfSnapshot);
+            }
+         } catch (Exception varMfEx2) {
+         }
       } catch (Exception var12) {
          check("menu flex hit-test checks threw: " + var12, false);
          var12.printStackTrace();
@@ -8983,9 +9719,15 @@ public final class HeadlessTest {
                && BlockRegistry.get().def(185).renderType == 3
                && BlockRegistry.get().def(232).renderType == 3
          );
+         // ROUND 12: 14 -> 34. The twenty dedicated weapon-material tiles
+         // (wpn_* stems, compiled through the DesignBridge texture compiler
+         // from scripts/round12/assets/textures/*.tex) joined the atlas
+         // stem list; every stem still bakes standalone - the check now
+         // walks the whole list instead of pinning the old count.
+         int varBakedNow = Atlas.materialLayersBaked();
          check(
-            "part1: all 14 material-layer stems bake standalone (10 defaults + spillway water trio + cut_timber_deck) (" + Atlas.materialLayersBaked() + ")",
-            Atlas.materialLayersBaked() == 14
+            "part1: all material-layer stems bake standalone (14 shipped + 20 ROUND 12 weapon tiles) (" + varBakedNow + ")",
+            varBakedNow == 34 && Atlas.materialLayer("wpn_brass") >= 0 && Atlas.materialLayer("wpn_glow_cyan") >= 0
          );
          check("part1: PNG dimensions routed safely (16x16 RGBA - the luma-synthesized PBR fallback stays active)", var0.companionTilesLoaded() == 1);
 
@@ -9058,9 +9800,9 @@ public final class HeadlessTest {
 
          check("part1: the 3 boss rigs parse (" + var48 + " cubes / " + var49 + " bones / " + var50 + " clips)", var48 >= 280 && var49 >= 45 && var50 >= 10);
          check(
-            "part1: boss MODEL ALIASES resolve (v5.7: valkor_boss carries its OWN 20-bone rig; ophir + solis alias)",
+            "part1: boss MODEL ALIASES resolve (v5.7 own rig; ophir + solis alias; ROUND 12: 20 -> 28 bones - the eight authored pipe_coolant bones put visible pipes under every coolant-pipe weakpoint zone)",
             var1.modelAny("valkor_boss") != var1.model("valkor_iron_colossus")
-               && var1.modelAny("valkor_boss").bones.size() == 20
+               && var1.modelAny("valkor_boss").bones.size() == 28
                && var1.modelAny("ophir") == var1.model("ophir_abyssal_leviathan")
                && var1.modelAny("solis_zero") == var1.model("solis_zero_broken_relay")
                && var1.model("valkor") != var1.model("valkor_iron_colossus")
@@ -9940,6 +10682,22 @@ public final class HeadlessTest {
          }
 
          check("g2.3 hand: ALL hand draws emit geometry IN FRONT of the camera (worst minFwd=" + varWorst + ")", varAllInFront);
+         // ROUND 10 FIX LOCK (held-rig size): the legacy 0.028 double-scale
+         // rendered a 1.36 m authored rifle at 2.4 cm. The fix renders the
+         // authored metres (x WEAPON_VIEW_SCALE); the view span along the look
+         // vector must now read as a real weapon, and the rear-bias anchor
+         // must keep the stock NEAR the hand (minFwd small but >= near plane).
+         var28.testVerts = 0L;
+         var28.renderHand(null, var24, var47, 0);
+         double varGunSpan = var28.debugMaxFwd - var28.debugMinFwd;
+         check("g2.3 hand: the held weapon renders at AUTHORED size (view span " + String.format("%.2f", varGunSpan) + " m; pre-R10 double-scale showed ~0.03 m)", varGunSpan > 0.5 && varGunSpan < 1.2);
+         check("g2.3 hand: the weapon stock sits at the hand, muzzle forward (minFwd=" + String.format("%.2f", var28.debugMinFwd) + ")", var28.debugMinFwd > 0.07 && var28.debugMinFwd < 0.4);
+         var28.testVerts = 0L;
+         var24.lanternOn = true;
+         var28.renderHand(null, var24, 0, 0);
+         var24.lanternOn = false;
+         double varLanternSpan = var28.debugMaxFwd - var28.debugMinFwd;
+         check("g2.3 hand: the off-hand lantern renders at authored size (view span " + String.format("%.2f", varLanternSpan) + " m; pre-R10 showed ~0.02 m)", varLanternSpan > 0.2);
       } catch (Throwable var14) {
          check("g2.3 hand renderer checks threw: " + var14, false);
          var14.printStackTrace();
@@ -12033,11 +12791,14 @@ public final class HeadlessTest {
          }
 
          var37.setBlockRaw(8, 62, 8, 9);
+         var37.setFlow(8, 62, 8, 8);
          var37.stage = Chunk.Stage.DECORATED;
          var31.map.put(Chunk.key(0, 0), var37);
          HydroField.Sample var46 = HydroField.sample(var31, 8.0, 62.0, 8.0, 0.25);
          float var55 = (float)Math.sqrt((double)(var46.vx * var46.vx + var46.vz * var46.vz));
-         check("g7.4 water: NO dead water - the ambient drift floor keeps velocity > 0.2 m/s (" + String.format("%.3f", var55) + " bt)", var55 > 0.01F);
+         // ROUND 10 (v6.0 hydro spec s2): the ambient CIRCULATION FLOOR is now
+         // the spec's 0.20 m/s on still full water (was a 0.011 token drift).
+         check("g7.4 water: NO dead water - the ambient drift floor keeps velocity > 0.2 m/s (" + String.format("%.3f", var55) + " bt)", var55 > 0.19F);
          HydroField.Sample var60 = new HydroField.Sample();
          float[] var63 = HydroField.dragImpulse(var60, 0.1, 0.0, 1.0, 1.0F);
          float[] var66 = HydroField.dragImpulse(var60, 0.2, 0.0, 1.0, 1.0F);
@@ -12502,10 +13263,10 @@ public final class HeadlessTest {
          }
 
          check("v5.7 assets: boss rigs + trees + NPCs + mk4 weapons all shipped (" + var1 + "/" + var0.length + ")", var1 == var0.length);
-         com.google.gson.JsonObject var12 = null;
+         JsonObject var12 = null;
 
-         try (java.io.InputStream var3 = MachineScreenLayout.class.getResourceAsStream("/boxmodels/bramble_sentinel.json")) {
-            var12 = (com.google.gson.JsonObject)new com.google.gson.Gson().fromJson(new java.io.InputStreamReader(var3, java.nio.charset.StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
+         try (InputStream var3 = MachineScreenLayout.class.getResourceAsStream("/boxmodels/bramble_sentinel.json")) {
+            var12 = (JsonObject)new Gson().fromJson(new java.io.InputStreamReader(var3, StandardCharsets.UTF_8), JsonObject.class);
          } catch (Exception var5) {
          }
 
@@ -12543,9 +13304,9 @@ public final class HeadlessTest {
             BoxmodelMob.bindModel(varDb.model("bramble_sentinel"));
             BoxmodelMob.bindModel(varDb.model("npc_relay_surveyor"));
             check(
-               "v5.7 assets: new rigs load + bind at runtime (valkor_boss 20 bones, bramble 18, npc 21)",
+               "v5.7 assets: new rigs load + bind at runtime (valkor_boss 28 bones - ROUND 12 added the 8 pipe_coolant weakpoint bones; bramble 18, npc 21)",
                varDb.model("valkor_boss") != null
-                  && varDb.model("valkor_boss").bones.size() == 20
+                  && varDb.model("valkor_boss").bones.size() == 28
                   && BoxmodelMob.clipsBound("valkor_boss")
                   && varDb.model("bramble_sentinel") != null
                   && varDb.model("bramble_sentinel").bones.size() == 18
@@ -13154,11 +13915,6 @@ public final class HeadlessTest {
          for (String var5 : new String[]{
             "armor_charter_shift_mk1",
             "armor_charter_shift_mk2",
-            "armor_charter_shift_mk1_chest",
-            "armor_charter_shift_mk2_head",
-            "armor_charter_shift_mk2_chest",
-            "armor_vanguard_sluice_mk1_chest",
-            "armor_bathysphere_mk3_chest",
             "armor_charter_shift_mk1_chest_copy",
             "armor_charter_shift_mk2_head_copy",
             "armor_charter_shift_mk2_chest_copy"
@@ -13180,7 +13936,11 @@ public final class HeadlessTest {
             }
          }
 
-         check("p3 armor: all 10 broken DesignBridge exports are flagged AND hidden from registration", var4);
+         // ROUND 12: five of the ten broken pieces were re-authored through
+         // the model grammar and re-shipped (models on disk, un-flagged in
+         // armor.json) - only the three _copy stale duplicates and the two
+         // retired set keys (charter_shift mk1/mk2 ROOT keys) remain broken.
+         check("p12 armor: the 5 remaining broken keys are flagged AND hidden (the 5 re-shipped ROUND 12 pieces registered)", var4);
          // Equipment: slots, DR cap, set bonuses
          bf.item.Equipment var8 = new bf.item.Equipment();
          int var9 = ItemRegistry.get().resolve("armor_kiln_breaker_mk3_head");
@@ -13289,6 +14049,22 @@ public final class HeadlessTest {
          }
 
          check("p3 doll: all 4 equipped meshes resolve to boxmodels on disk (" + var31.size() + " attaches)", var32);
+         // ROUND 10: third-person + inventory doll locks. The body rig and
+         // every armor piece are authored in the SAME body space, so the 3D
+         // overlay at the player transform is geometrically correct - the
+         // chest band must sit INSIDE the mannequin's height band.
+         double[] varDollBody = HandRenderer.rigExtent(var30.modelAny("char_lineman"));
+         double[] varDollBodyC = HandRenderer.rigCentre(var30.modelAny("char_lineman"));
+         double[] varDollChest = HandRenderer.rigExtent(var30.modelAny("armor_bathysphere_mk1_chest"));
+         double[] varDollChestC = HandRenderer.rigCentre(var30.modelAny("armor_bathysphere_mk1_chest"));
+         boolean varDollOk = varDollBody != null && varDollChest != null
+            && varDollChestC[1] > varDollBodyC[1] - varDollBody[1] / 2.0
+            && varDollChestC[1] + varDollChest[1] / 2.0 <= varDollBodyC[1] + varDollBody[1] / 2.0 + 0.31
+            && varDollBody[1] > 1.2 && varDollBody[1] < 2.0;
+         check("r10 ui: third-person body + armor share body space (body h=" + String.format("%.2f", varDollBody[1]) + " m, chest band inside)", varDollOk);
+         check("r10 ui: VIEW is F5 (third-person), CULL moved to F12",
+            Keybinds.is(Keybinds.InputAction.VIEW, 294) && !Keybinds.is(Keybinds.InputAction.CULL, 294)
+               && Keybinds.is(Keybinds.InputAction.CULL, 301));
          // the gloom tide banner reads the night debt phase
          check(
             "p3 tide: the HUD banner tracks night debt tide phases (telegraph=1, tide=2)",
@@ -14097,6 +14873,132 @@ public final class HeadlessTest {
       }
    }
 
+   /** STRATA 1.0 G-FIX WAVE (graphics quality + debug labels + canon text):
+    * locks in the litTex GL transfer-format repair, the flora_prop atlas art,
+    * the hover-name debug-label law and the purged husk-king quest text. */
+   private static void gFixChecks() {
+      try {
+         // 1) The litTex contract: GL_RG8 internal (Renderer init) + GL_RG
+         //    transfer (uploadVox) + float sampler3D uLit (rt.comp). The old
+         //    GL_RG_INTEGER (33320) transfer against the normalized internal
+         //    format made every light-volume upload fail with
+         //    GL_INVALID_OPERATION - undefined lighting, shimmering TAA,
+         //    "graphics settings do nothing" fog.
+         String var1 = readText("src/main/java/bf/gfx/Renderer.java");
+         check(
+            "gfix gl: litTex uploads with GL_RG (33319) against its GL_RG8 internal format",
+            var1.contains("glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 33319, 5121, this.litData)")
+               && !var1.contains("128, 256, 128, 33320, 5121")
+         );
+         check(
+            "gfix gl: voxTex keeps its integer pair (R8UI internal 33330 + RED_INTEGER 36244)",
+            var1.contains("glTexImage3D(32879, 0, 33330, 128, 256, 128, 0, 36244, 5121")
+               && var1.contains("glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 36244, 5121, this.voxData)")
+         );
+         String var2 = readText("src/main/resources/shaders/rt.comp");
+         check(
+            "gfix gl: rt.comp samples uLit as a float sampler3D (matches GL_RG8)",
+            var2.contains("uniform sampler3D uLit;") && !var2.contains("usampler3D uLit")
+         );
+         check(
+            "gfix gl: rt.comp samples uVox as an integer usampler3D (matches GL_R8UI)",
+            var2.contains("uniform usampler3D uVox;")
+         );
+
+         // 2) flora_prop (241) ships real procedural art - the magenta debug
+         //    tile must never appear in the registry boot log again.
+         BlockRegistry.Def var3 = BlockRegistry.get().def(241);
+         check(
+            "gfix atlas: flora_prop (241) carries authored moss speckle art (no magenta debug tile)",
+            var3.top != null && (var3.top.base & 0xFFFFFF) == 0x264C38 && "speckle".equals(var3.top.paint)
+         );
+
+         // 3) Hover-name law: Main.aimedModelName / aimedEntityName.
+         DesignBridge var4 = new DesignBridge();
+         var4.loadAll();
+         World var5 = new World(1337L);
+         generate(var5, -1, -1, 3, 3, true);
+         int var6 = Blocks.idOf("flora_prop");
+         var5.setBlock(4, 80, 4, var6, true);
+         var5.setShape(4, 80, 4, 5 << 6);
+         String var7 = bf.Main.aimedModelName(new Raycast.Hit(4, 80, 4, 0.0, 1.0, 0.0, var6), var5, var4);
+         String var8 = DesignBridge.FLORA_PROP_MODELS[5];
+         check(
+            "gfix labels: hovering flora_prop resolves the species rig (" + var7 + ")",
+            var7.equals("REGION FLORA - " + var8) && var4.model(var8) != null
+         );
+         int var9 = Blocks.idOf("stone");
+         String var10 = bf.Main.aimedModelName(new Raycast.Hit(4, 80, 3, 0.0, 1.0, 0.0, var9), var5, var4);
+         check("gfix labels: plain terrain never names a model (" + var10 + ")", var10.isEmpty());
+         String var11 = bf.Main.aimedModelName(null, var5, var4);
+         check("gfix labels: no hit, no label", var11.isEmpty());
+         Player var12 = new Player(var5);
+         var12.x = 4.0;
+         var12.y = 80.0;
+         var12.z = 6.0;
+         var12.yaw = 0.0F;
+         var12.pitch = 0.0F;
+         MobManager var13 = new MobManager(77L);
+         bf.entity.MossStalker var14 = new bf.entity.MossStalker(4.0, 80.8, 4.2, new Rng(77L));
+         var13.mobs.add(var14);
+         String var15 = bf.Main.aimedEntityName(var12, var13);
+         check(
+            "gfix labels: the aimed mob names itself + its rig + HP (" + var15 + ")",
+            var15.startsWith("MOSS STALKER - ") && var15.endsWith("HP 60/60")
+         );
+         check("gfix labels: no player, no entity label", bf.Main.aimedEntityName(null, var13).isEmpty());
+
+         // 4) Quest text canon: the purged husk-king placeholder must not
+         //    survive in any quest title or goal, staged or endless.
+         Quests var16 = new Quests(new Quests.Hooks() {
+            @Override
+            public void grantXp(int var0x) {
+            }
+
+            @Override
+            public void toast(String var0x) {
+            }
+
+            @Override
+            public String biomeName() {
+               return "";
+            }
+
+            @Override
+            public double playerY() {
+               return 0.0;
+            }
+         });
+         boolean var17 = true;
+         String var18 = "";
+
+         for (int var19 = 0; var19 < 10; var19++) {
+            String var20 = var16.title() + " " + var16.goal();
+            if (var20.toUpperCase().contains("HUSK")) {
+               var17 = false;
+               var18 = var20;
+               break;
+            }
+
+            var16.advance();
+         }
+
+         check("gfix canon: quest chain is husk-free with the Bramble Sentinel stage" + (var17 ? "" : " (" + var18 + ")"), var17);
+      } catch (Throwable var21) {
+         check("gfix checks threw: " + var21, false);
+         var21.printStackTrace();
+      }
+   }
+
+   private static String readText(String var0) throws Exception {
+      Path var1 = Path.of(var0);
+      if (!Files.exists(var1)) {
+         var1 = Path.of("blockforge", var0);
+      }
+
+      return Files.readString(var1);
+   }
+
    private static boolean hasProp(bf.world.PropPlacer var0, String var1) {
       for (bf.world.PropPlacer.PropDef var2 : var0.defs()) {
          if (var2.model.equals(var1)) {
@@ -14117,5 +15019,477 @@ public final class HeadlessTest {
       }
 
       return false;
+   }
+
+   /** ROUND 9 s6: SPATIAL CONFORMANCE FIXTURES A-F + invalid-input rejection.
+    * Deterministic JSON fixtures with hand-computed expected coordinates;
+    * compares JSON source -> parsed local geometry -> transformed geometry ->
+    * bounds -> occupied cells -> final world cells. Headless, synthetic
+    * chunks, no saves. */
+   private static void spatialConformanceChecks(long var1) {
+      try {
+         Gson varG = new Gson();
+         DesignBridge varDB = new DesignBridge();
+         // stamps go through preBakeValidation, which needs the world's
+         // structural system - use a real (in-memory, never saved) World.
+         World varSLWorld = new World(1337L);
+         StructureLoader varSL = varSLWorld.gen.landmarks != null
+            ? varSLWorld.gen.landmarks : new StructureLoader(varSLWorld, varSLWorld.gen);
+         StringBuilder varErr = new StringBuilder();
+
+         // ---------- FIXTURE A: asymmetric cuboid 2x3x5, non-zero origin
+         DesignBridge.Model varA = varDB.parseJson(
+            "{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"r9_a\", \"bones\": [ { \"name\": \"b\", \"pivot\": [0, 0, 0], \"cubes\": [ { \"origin\": [-4, 2, -3], \"size\": [2, 3, 5], \"color\": \"#8C8982\" } ] } ] }",
+            "r9_a");
+         check("r9 fixture A parsed", varA != null && varA.cuboids.size() == 1);
+         varDB.models().put("r9_a", varA);
+         DesignBridge.Cuboid varAc = varA.cuboids.get(0);
+         // vox*0.0625 + 0.5 X/Z shift (non-entity), Y unshifted; to = origin+size
+         check("r9 fixture A from == origin*0.0625+shift (0.25, 0.125, 0.3125)",
+            Math.abs(varAc.from[0] - 0.25) < 1e-9 && Math.abs(varAc.from[1] - 0.125) < 1e-9 && Math.abs(varAc.from[2] - 0.3125) < 1e-9,
+            Arrays.toString(varAc.from));
+         check("r9 fixture A to == (origin+size)*0.0625+shift (0.375, 0.3125, 0.625)",
+            Math.abs(varAc.to[0] - 0.375) < 1e-9 && Math.abs(varAc.to[1] - 0.3125) < 1e-9 && Math.abs(varAc.to[2] - 0.625) < 1e-9,
+            Arrays.toString(varAc.to));
+         check("r9 fixture A dims == size*0.0625 (0.125, 0.1875, 0.3125) - all three axes differ",
+            Math.abs((varAc.to[0] - varAc.from[0]) - 0.125) < 1e-9
+               && Math.abs((varAc.to[1] - varAc.from[1]) - 0.1875) < 1e-9
+               && Math.abs((varAc.to[2] - varAc.from[2]) - 0.3125) < 1e-9);
+         // every corner: the 8 from/to combinations
+         int varAcorners = 0;
+         double[] varAxs = new double[]{varAc.from[0], varAc.to[0]};
+         double[] varAys = new double[]{varAc.from[1], varAc.to[1]};
+         double[] varAzs = new double[]{varAc.from[2], varAc.to[2]};
+         FloatBuffer varAbuf = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         int varAv = varDB.appendModel(varAbuf, "r9_a", 0f, 0f, 0f, 1f, 0f, 0f);
+         for (int varAi = 0; varAi < varAv; varAi++) {
+            double varAx = varAbuf.get(varAi * 13);
+            double varAy = varAbuf.get(varAi * 13 + 1);
+            double varAz = varAbuf.get(varAi * 13 + 2);
+            boolean varAhit = false;
+
+            for (double varAxv : varAxs) {
+               for (double varAyv : varAys) {
+                  for (double varAzv : varAzs) {
+                     if (Math.abs(varAx - varAxv) < 1e-9 && Math.abs(varAy - varAyv) < 1e-9 && Math.abs(varAz - varAzv) < 1e-9) {
+                        varAhit = true;
+                     }
+                  }
+               }
+            }
+
+            if (varAhit) {
+               varAcorners++;
+            }
+         }
+
+         check("r9 fixture A: all 36 emitted verts sit exactly on the 8 corners", varAv == 36 && varAcorners == 36,
+            "verts=" + varAv + " onCorner=" + varAcorners);
+
+         // ---------- FIXTURE D: rotated cuboid (legacy branch), 90 deg about a non-zero pivot
+         DesignBridge.Model varD = varDB.parseJson(
+            "{ \"key\": \"r9_d\", \"cuboids\": [ { \"from\": [0, 0, 0], \"to\": [2, 1, 2], \"rot\": [0, 0, 90], \"pivot\": [1, 0, 0], \"material\": \"smooth_stone\" } ] }",
+            "r9_d");
+         check("r9 fixture D parsed (legacy branch, rot+pivot read)", varD != null && varD.cuboids.size() == 1 && varD.cuboids.get(0).rot != null);
+         varDB.models().put("r9_d", varD);
+         FloatBuffer varDbuf = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         int varDv = varDB.appendModel(varDbuf, "r9_d", 0f, 0f, 0f, 1f, 0f, 0f);
+         double varDmnx = 1e9, varDmny = 1e9, varDmnz = 1e9, varDmxx = -1e9, varDmxy = -1e9, varDmxz = -1e9;
+         boolean varDc1 = false, varDc2 = false;
+         boolean varDunrotated = false;
+
+         for (int varDi = 0; varDi < varDv; varDi++) {
+            double varDx = varDbuf.get(varDi * 13);
+            double varDy = varDbuf.get(varDi * 13 + 1);
+            double varDz = varDbuf.get(varDi * 13 + 2);
+            varDmnx = Math.min(varDmnx, varDx);
+            varDmny = Math.min(varDmny, varDy);
+            varDmnz = Math.min(varDmnz, varDz);
+            varDmxx = Math.max(varDmxx, varDx);
+            varDmxy = Math.max(varDmxy, varDy);
+            varDmxz = Math.max(varDmxz, varDz);
+            if (Math.abs(varDx - 1) < 1e-9 && Math.abs(varDy - 1) < 1e-9 && Math.abs(varDz) < 1e-9) varDc1 = true;
+            if (Math.abs(varDx - 1) < 1e-9 && Math.abs(varDy + 1) < 1e-9 && Math.abs(varDz) < 1e-9) varDc2 = true;
+            if (Math.abs(varDx - 2) < 1e-9 && Math.abs(varDy) < 1e-9) varDunrotated = true;
+         }
+
+         // (2,0,0) about (1,0,0) by z=90 deg -> (1,1,0); (0,0,0) -> (1,-1,0);
+         // rotated AABB = x[0..1] y[-1..1] z[0..2]; the UNROTATED corner must not appear.
+         check("r9 fixture D: corner (2,0,0) -> (1,1,0) exactly", varDc1);
+         check("r9 fixture D: corner (0,0,0) -> (1,-1,0) exactly", varDc2);
+         check("r9 fixture D: rotated bounds x[0..1] y[-1..1] z[0..2]",
+            Math.abs(varDmnx) < 1e-9 && Math.abs(varDmxx - 1) < 1e-9 && Math.abs(varDmny + 1) < 1e-9
+               && Math.abs(varDmxy - 1) < 1e-9 && Math.abs(varDmnz) < 1e-9 && Math.abs(varDmxz - 2) < 1e-9,
+            String.format("x[%.3f..%.3f] y[%.3f..%.3f] z[%.3f..%.3f]", varDmnx, varDmxx, varDmny, varDmxy, varDmnz, varDmxz));
+         check("r9 fixture D: no unrotated vertex leaks into the mesh", !varDunrotated);
+
+         // ---------- FIXTURE E: hierarchical FK vs the editor's composition
+         DesignBridge.Model varE = varDB.parseJson(
+            "{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"r9_e\", \"bones\": [\n"
+            + " { \"name\": \"root\", \"parent\": null, \"pivot\": [8, 0, 0], \"cubes\": [ { \"origin\": [4, 0, -2], \"size\": [8, 4, 4], \"color\": \"#8C8982\" } ] },\n"
+            + " { \"name\": \"arm\", \"parent\": \"root\", \"pivot\": [16, 4, 0], \"cubes\": [ { \"origin\": [14, 2, -1], \"size\": [4, 2, 2], \"color\": \"#41e0ff\" } ] } ],\n"
+            + " \"animations\": { \"idle\": { \"loop\": true, \"keys\": [ { \"t\": 0, \"bone\": \"root\", \"rot\": [0, 90, 0], \"pos\": [0, 0, 0] }, { \"t\": 0, \"bone\": \"arm\", \"rot\": [0, 0, 45], \"pos\": [1, 0, 0] } ] } } }",
+            "r9_e");
+         check("r9 fixture E parsed (bones + clips)", varE != null && varE.bones.size() == 2 && varE.clips.size() == 1);
+         Map<String, float[]> varEp = new HashMap<>();
+         Map<String, float[]> varEpose = DesignBridge.evalClip(varE.clips.get("idle"), 0.0F, varEp);
+         double[] varEprobe = new double[]{14 * 0.0625 + 0.5, 2 * 0.0625, -1 * 0.0625 + 0.5};
+         double[] varEgot = varDB.debugBoneChainPoint(varE, "arm", varEprobe.clone(), varEpose);
+         // editor reference (three.js scene graph): child frame -> parent frame -> world
+         double varEpvAx = 16 * 0.0625 + 0.5, varEpvAy = 4 * 0.0625, varEpvAz = 0.5;
+         double varEpvRx = 8 * 0.0625 + 0.5, varEpvRy = 0.0, varEpvRz = 0.5;
+         double[] varEa = r9rotZ(varEprobe[0] - varEpvAx, varEprobe[1] - varEpvAy, varEprobe[2] - varEpvAz, 45);
+         varEa[0] += varEpvAx - varEpvRx + 1 * 0.0625;
+         varEa[1] += varEpvAy - varEpvRy;
+         varEa[2] += varEpvAz - varEpvRz;
+         varEa = r9rotY(varEa[0], varEa[1], varEa[2], 90);
+         double varEwx = varEa[0] + varEpvRx, varEwy = varEa[1] + varEpvRy, varEwz = varEa[2] + varEpvRz;
+         check("r9 fixture E: runtime FK == editor scene-graph FK (chain, tol 1e-9)",
+            Math.abs(varEgot[0] - varEwx) < 1e-9 && Math.abs(varEgot[1] - varEwy) < 1e-9 && Math.abs(varEgot[2] - varEwz) < 1e-9,
+            Arrays.toString(varEgot) + " vs " + varEwx + "," + varEwy + "," + varEwz);
+         // multi-axis key: editor Euler 'XYZ' = Rx.Ry.Rz applied to the point
+         double[] varEm = varDB.debugBoneChainPoint(varE, "arm", varEprobe.clone(), new HashMap<>() {
+            {
+               put("arm", new float[]{30, 45, 60, 0, 0, 0});
+            }
+         });
+         double[] varEq = r9rotZ(varEprobe[0] - varEpvAx, varEprobe[1] - varEpvAy, varEprobe[2] - varEpvAz, 60);
+         varEq = r9rotY(varEq[0], varEq[1], varEq[2], 45);
+         varEq = r9rotX(varEq[0], varEq[1], varEq[2], 30);
+         check("r9 fixture E: multi-axis rot [30,45,60] == editor Rx.Ry.Rz convention (tol 1e-9)",
+            Math.abs(varEm[0] - (varEq[0] + varEpvAx)) < 1e-9
+               && Math.abs(varEm[1] - (varEq[1] + varEpvAy)) < 1e-9
+               && Math.abs(varEm[2] - (varEq[2] + varEpvAz)) < 1e-9,
+            Arrays.toString(varEm));
+
+         // ---------- FIXTURES B / C / F: structure fixtures (parse + stamp)
+         // Fixture B: L-shape in 9x5x9 - vertical leg x0..2,z0..2, horizontal leg x3..8,z0..2
+         java.util.LinkedHashSet<String> varBset = new java.util.LinkedHashSet<>();
+         for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 2; z++) {
+               for (int y = 0; y <= 4; y++) varBset.add(x + "," + y + "," + z);
+            }
+         }
+
+         for (int x = 3; x <= 8; x++) {
+            for (int z = 0; z <= 2; z++) {
+               for (int y = 0; y <= 2; y++) varBset.add(x + "," + y + "," + z);
+            }
+         }
+
+         check("r9 fixture B: 99 occupied cells declared (bbox 405 - empty space is 75.6%)", varBset.size() == 99);
+         // Fixture C: hollow 7x5x7 shell - explicit empty centre
+         java.util.LinkedHashSet<String> varCset = new java.util.LinkedHashSet<>();
+         for (int x = 0; x <= 6; x++) {
+            for (int y = 0; y <= 4; y++) {
+               for (int z = 0; z <= 6; z++) {
+                  if (x == 0 || x == 6 || y == 0 || y == 4 || z == 0 || z == 6) varCset.add(x + "," + y + "," + z);
+               }
+            }
+         }
+
+         check("r9 fixture C: 170 shell cells, centre (3,2,3) NOT in the set", varCset.size() == 170 && !varCset.contains("3,2,3"));
+         // Fixture F: 3x3x3 fountain - base ring y=0 + centre column, AUTHORED contact columns
+         java.util.LinkedHashSet<String> varFset = new java.util.LinkedHashSet<>();
+         java.util.LinkedHashSet<String> varFcontact = new java.util.LinkedHashSet<>();
+         for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 2; z++) {
+               if (x == 1 && z == 1) continue;
+               varFset.add(x + ",0," + z);
+               varFcontact.add(x + "," + z);
+            }
+         }
+
+         for (int y = 0; y <= 2; y++) varFset.add("1," + y + ",1");
+         check("r9 fixture F: 11 cells (8 ring + 3 column), 8 authored contact columns", varFset.size() == 11 && varFcontact.size() == 8);
+
+         String varBjson = r9structureJson("r9_b_lshape", 9, 5, 9, varBset, false);
+         String varCjson = r9structureJson("r9_c_hollow", 7, 5, 7, varCset, false);
+         String varFjson = r9structureJson("r9_f_fountain", 3, 3, 3, varFset, true);
+         StructureLoader.Landmark varBlm = varSL.parse((JsonObject)varG.fromJson(varBjson, JsonObject.class), varErr = new StringBuilder());
+         check("r9 fixture B parses through the strict adapter", varBlm != null && varBlm.count == 99, varErr.toString());
+         if (varBlm != null) {
+            check("r9 fixture B: occupied bounds x[0..8] y[0..4] z[0..2] (NOT the 9x5x9 bbox)",
+               varBlm.occMinX == 0 && varBlm.occMaxX == 8 && varBlm.occMinY == 0 && varBlm.occMaxY == 4 && varBlm.occMinZ == 0 && varBlm.occMaxZ == 2);
+            check("r9 fixture B: declared size kept separate from occupied space", varBlm.w == 9 && varBlm.h == 5 && varBlm.d == 9);
+         }
+
+         StructureLoader.Landmark varClm = varSL.parse((JsonObject)varG.fromJson(varCjson, JsonObject.class), varErr = new StringBuilder());
+         check("r9 fixture C parses", varClm != null && varClm.count == 170, varErr.toString());
+         StructureLoader.Landmark varFlm = varSL.parse((JsonObject)varG.fromJson(varFjson, JsonObject.class), varErr = new StringBuilder());
+         check("r9 fixture F parses with authored placement", varFlm != null && varFlm.hasAuthoredPlacement() && varFlm.hasAnchor
+            && varFlm.anchorX == 1 && varFlm.anchorY == 0 && varFlm.anchorZ == 1 && varFlm.hasContact && varFlm.contactXZ.length == 18,
+            varErr.toString() + " contact=" + (varFlm != null && varFlm.contactXZ != null ? varFlm.contactXZ.length / 2 : -1));
+
+         // stamp B/C/F onto synthetic terrain and verify world cells exactly
+         if (varBlm != null) {
+            Chunk varBch = new Chunk(0, 0);
+
+            for (int x = 0; x < 16; x++) {
+               for (int z = 0; z < 16; z++) {
+                  for (int y = 0; y <= 63; y++) varBch.setBlockRaw(x, y, z, Blocks.idOf("stone"));
+               }
+            }
+
+            varSL.stampFlora(varBlm, varBch, 2, 64, 2);
+            int varBok = 0, varBairViol = 0;
+
+            for (String varBc : varBset) {
+               String[] varBp = varBc.split(",");
+               int varBx = 2 + Integer.parseInt(varBp[0]);
+               int varBy = 64 + Integer.parseInt(varBp[1]);
+               int varBz = 2 + Integer.parseInt(varBp[2]);
+               if (varBch.getBlock(varBx, varBy, varBz) == 168) varBok++;
+            }
+
+            for (int x = 2; x < 11; x++) {
+               for (int y = 64; y < 69; y++) {
+                  for (int z = 2; z < 11; z++) {
+                     String varBk = (x - 2) + "," + (y - 64) + "," + (z - 2);
+                     if (!varBset.contains(varBk) && varBch.getBlock(x, y, z) != 0) varBairViol++;
+                  }
+               }
+            }
+
+            check("r9 fixture B stamped: all 99 cells land exactly (block 168 bark)", varBok == 99, "ok=" + varBok);
+            check("r9 fixture B stamped: empty bbox regions STAY EMPTY", varBairViol == 0, "violations=" + varBairViol);
+         }
+
+         if (varClm != null) {
+            Chunk varCch = new Chunk(0, 0);
+
+            for (int x = 0; x < 16; x++) {
+               for (int z = 0; z < 16; z++) {
+                  for (int y = 0; y <= 63; y++) varCch.setBlockRaw(x, y, z, Blocks.idOf("stone"));
+               }
+            }
+
+            varSL.stampFlora(varClm, varCch, 2, 64, 2);
+            check("r9 fixture C stamped: explicit empty centre (5,66,5 world) is still AIR",
+               varCch.getBlock(5, 66, 5) == 0 && varCch.getBlock(2 + 3, 64 + 2, 2 + 3) == 0,
+               "block=" + varCch.getBlock(5, 66, 5));
+         }
+
+         if (varFlm != null) {
+            // F1: flat terrain
+            int varF1 = r9stampAndVerify(varSL, varFlm, varFset, null, 0);
+            check("r9 fixture F flat: geometry preserved, contacts grounded, no footing needed", varF1 == 0, "errs=" + varF1);
+            // F2: one-block step under one ring column (corner (0,0) dug to 62)
+            Map<String, Integer> varF2dip = new HashMap<>();
+            varF2dip.put("0,0", 1);
+            int varF2 = r9stampAndVerify(varSL, varFlm, varFset, varF2dip, 0);
+            check("r9 fixture F 1-block step: footing fills the dip with the structure's own material", varF2 == 0, "errs=" + varF2);
+            // F3: 5/8 partial-height surface under the whole footprint
+            int varF3 = r9stampAndVerify(varSL, varFlm, varFset, null, 5);
+            check("r9 fixture F 5/8 partial-height: counts as solid - no footing, still grounded", varF3 == 0, "errs=" + varF3);
+            // F4: uneven support columns (ring corners dug 1 or 2)
+            Map<String, Integer> varF4dip = new HashMap<>();
+            varF4dip.put("0,0", 1);
+            varF4dip.put("2,2", 2);
+            varF4dip.put("1,2", 2);
+            int varF4 = r9stampAndVerify(varSL, varFlm, varFset, varF4dip, 0);
+            check("r9 fixture F uneven supports: per-column footing to first solid, geometry never stretched", varF4 == 0, "errs=" + varF4);
+         }
+
+         // ---------- invalid input: reject or diagnose, never silently substitute
+         StringBuilder varErr2 = new StringBuilder();
+         StructureLoader.Landmark varX1 = varSL.parse((JsonObject)varG.fromJson("{\"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": []}", JsonObject.class), varErr2);
+         check("r9 invalid: missing format field REJECTED with a reason", varX1 == null && varErr2.toString().contains("format"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v2\", \"size\": [3,3,3]}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: unknown format version REJECTED", varX1 == null && varErr2.toString().contains("strata.structure.v1"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [9.5,5,9], \"materials\": [], \"cells\": []}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: fractional size REJECTED (no silent truncation)", varX1 == null && varErr2.toString().contains("finite integer"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [12, 0, 0], \"packed\": 1 } ]}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: cell outside declared size REJECTED", varX1 == null && varErr2.toString().contains("outside declared size"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 32, \"alias\": \"m\" } ], \"cells\": []}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: material id 32 REJECTED (range 0..31)", varX1 == null && varErr2.toString().contains("0..31"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 40 } ]}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: cell material id 40 REJECTED", varX1 == null && varErr2.toString().contains("0..31"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v1\", \"anchor\": [9, 0, 0] }}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: placement anchor outside declared size REJECTED", varX1 == null && varErr2.toString().contains("anchor"), varErr2.toString());
+         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v9\" }}", JsonObject.class), varErr2 = new StringBuilder());
+         check("r9 invalid: unsupported placement schema version REJECTED", varX1 == null && varErr2.toString().contains("strata.placement.v1"), varErr2.toString());
+         DesignBridge.Model varX2 = varDB.parseJson(
+            "{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"x\", \"units\": \"vox\", \"voxPerMetre\": 32, \"bones\": [] }", "r9_x_units");
+         check("r9 invalid: boxmodel vox/32 units declaration REJECTED (not silently misinterpreted)", varX2 == null);
+         Exception varX3 = null;
+
+         try {
+            varDB.parseJson("{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"x\", \"bones\": [ { \"name\": \"b\", \"pivot\": [0, 0, 0], \"cubes\": [ { \"origin\": [1, 2], \"size\": [2, 2, 2], \"color\": \"#8C8982\" } ] } ] }", "r9_x_short");
+         } catch (Exception varX3e) {
+            varX3 = varX3e;
+         }
+
+         check("r9 invalid: short origin array REJECTED with the exact field path",
+            varX3 != null && varX3.getMessage().contains("origin") && varX3.getMessage().contains("r9_x_short"),
+            varX3 == null ? "no exception" : varX3.getMessage());
+         DesignBridge.Model varX4 = varDB.parseJson(
+            "{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"x\", \"bones\": [ { \"name\": \"b\", \"pivot\": [0, 0, 0], \"cubes\": [] } ], \"sockets\": { \"nope\": { \"bone\": \"ghost_bone\", \"offset\": [1, 1, 1] } } }",
+            "r9_x_sock");
+         check("r9 invalid: socket naming an unknown bone dropped, model still parses (lint R2)",
+            varX4 != null && !varX4.sockets.containsKey("nope"));
+         // ROUND 10 FIX LOCKS (packed-cell channel extraction, caught by the
+         // Studio-parity check): the structurebridge packed layout is
+         // crack:49-50 and light:51-54. The old read (>>48 & 255) returned a
+         // cladmask|crack|light mix (cells read "damage 40" where the studio
+         // authored crack 0); any authored crack must ALSO swap mats 1/3/8 to
+         // the worn variant 110 at stamp time.
+         long r10packed = (1L & 0xFFFF) | (2L << 16) | (5L << 22) | (2L << 49) | (14L << 51);
+         String r10json = "{\"name\": \"r10_channels\", \"format\": \"strata.structure.v1\", \"size\": [2,2,2], \"materials\": [{\"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\"}], \"cells\": [{\"at\": [1,1,1], \"packed\": " + r10packed + "}]}";
+         StringBuilder r10err = new StringBuilder();
+         StructureLoader.Landmark r10lm = new StructureLoader(null, null)
+            .parse((JsonObject)varG.fromJson(r10json, JsonObject.class), r10err);
+         check("r10 channels: crack extracted from packed bits 49-50 (got " + (r10lm != null ? r10lm.cellDamage[0] : -1) + ", authored 2)",
+            r10lm != null && r10lm.count == 1 && r10lm.cellDamage[0] == 2);
+         check("r10 channels: light extracted from packed bits 51-54 (got " + (r10lm != null ? r10lm.cellLight[0] : -1) + ", authored 14)",
+            r10lm != null && r10lm.cellLight[0] == 14);
+         // damage swap at stamp time: material 3 (stone) + crack 2 -> block 110
+         String r10json2 = "{\"name\": \"r10_wear\", \"format\": \"strata.structure.v1\", \"size\": [2,2,2], \"materials\": [{\"id\": 3, \"alias\": \"stone\", \"texture\": \"stone\"}], \"cells\": [{\"at\": [1,1,1], \"packed\": " + ((3L & 0xFFFF) | (2L << 49)) + "}]}";
+         StringBuilder r10err2 = new StringBuilder();
+         StructureLoader.Landmark r10lm2 = varSL.parse((JsonObject)varG.fromJson(r10json2, JsonObject.class), r10err2);
+         check("r10 channels: authored crack 2 parses (not the pre-R10 40/48/64 mix)", r10lm2 != null && r10lm2.cellDamage[0] == 2);
+         Chunk r10c = new Chunk(0, 0);
+         for (int r10x = 0; r10x < 16; r10x++) {
+            for (int r10z = 0; r10z < 16; r10z++) {
+               for (int r10y = 0; r10y <= 63; r10y++) r10c.setBlockRaw(r10x, r10y, r10z, Blocks.idOf("stone"));
+            }
+         }
+
+         varSL.stampFlora(r10lm2, r10c, 2, 64, 2);
+         check("r10 channels: authored crack swaps stone to the worn variant 110 at stamp time (block=" + r10c.getBlock(3, 65, 3) + ")",
+            r10c.getBlock(3, 65, 3) == 110);
+      } catch (Throwable varT) {
+         check("r9 spatial conformance threw: " + varT, false);
+         varT.printStackTrace();
+      }
+   }
+
+   /** ROUND 9 helper: builds a strata.structure.v1 fixture document with one
+    * bark material, optional authored placement (anchor = densest column,
+    * groundPlaneY 0, contact = ground ring). */
+   private static String r9structureJson(String varName, int varW, int varH, int varD, java.util.Set<String> varCells, boolean varContact) {
+      StringBuilder varB = new StringBuilder();
+      varB.append("{ \"name\": \"").append(varName).append("\", \"format\": \"strata.structure.v1\", \"size\": [")
+         .append(varW).append(",").append(varH).append(",").append(varD).append("], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [");
+      boolean varFirst = true;
+
+      for (String varC : varCells) {
+         String[] varP = varC.split(",");
+         if (!varFirst) varB.append(",");
+         varFirst = false;
+         varB.append("{ \"at\": [").append(varP[0]).append(",").append(varP[1]).append(",").append(varP[2]).append("], \"packed\": 1 }");
+      }
+
+      varB.append("]");
+
+      if (varContact) {
+         varB.append(", \"placement\": { \"schema\": \"strata.placement.v1\", \"anchor\": [1, 0, 1], \"groundPlaneY\": 0, \"contact\": [");
+
+         boolean varCf = true;
+
+         for (String varC : varCells) {
+            String[] varP = varC.split(",");
+            if (!varP[1].equals("0")) continue;
+            if (!varCf) varB.append(",");
+            varCf = false;
+            varB.append("[").append(varP[0]).append(",").append(varP[2]).append("]");
+         }
+
+         varB.append("] }");
+      }
+
+      varB.append(" }");
+      return varB.toString();
+   }
+
+   /** ROUND 9 helper: stamps fixture F onto synthetic terrain (optional dips
+    * under named columns + optional partial-height surface) and verifies:
+    * JSON cells present with block 168, contact columns grounded (solid below
+    * the lowest cell after footing), nothing written outside the footprint.
+    * Returns the number of violations. */
+   private static int r9stampAndVerify(StructureLoader varSl, StructureLoader.Landmark varLm, java.util.Set<String> varCells, Map<String, Integer> varDips, int varFrac) {
+      Chunk varCh = new Chunk(0, 0);
+      int varStone = Blocks.idOf("stone");
+      int varGrass = Blocks.idOf("grass");
+
+      for (int x = 0; x < 16; x++) {
+         for (int z = 0; z < 16; z++) {
+            int varTop = 63;
+            String varCk = (x - 2) + "," + (z - 2);
+            if (varDips != null && varDips.containsKey(varCk)) varTop -= varDips.get(varCk);
+
+            for (int y = 0; y <= varTop; y++) varCh.setBlockRaw(x, y, z, varStone);
+            if (varFrac > 0 && (varDips == null || !varDips.containsKey(varCk)) && x >= 2 && x < 5 && z >= 2 && z < 5) {
+               varCh.setBlockRaw(x, 63, z, varGrass);
+               varCh.setFracSteps(x, 63, z, varFrac, false);
+            }
+         }
+      }
+
+      varSl.stampFlora(varLm, varCh, 2, 64, 2);
+      int varErrs = 0;
+      // every JSON cell present
+      java.util.Set<Long> varSeen = new HashSet<>();
+
+      for (String varC : varCells) {
+         String[] varP = varC.split(",");
+         int varX = 2 + Integer.parseInt(varP[0]);
+         int varY = 64 + Integer.parseInt(varP[1]);
+         int varZ = 2 + Integer.parseInt(varP[2]);
+         varSeen.add(((long) varX << 40) | ((long) varY << 20) | (long) varZ);
+         if (varCh.getBlock(varX, varY, varZ) != 168) varErrs++;
+      }
+
+      // nothing else written above terrain inside the footprint (footing cells
+      // live BELOW the base plane, in air the terrain left open)
+      for (int x = 2; x < 5; x++) {
+         for (int z = 2; z < 5; z++) {
+            for (int y = 64; y < 67; y++) {
+               long varK = ((long) x << 40) | ((long) y << 20) | (long) z;
+               if (!varSeen.contains(varK) && varCh.getBlock(x, y, z) != 0) varErrs++;
+            }
+         }
+      }
+
+      // every contact column grounded: the block below the lowest structure
+      // cell is solid in the TERRAIN sense (stone/grass - footing may have
+      // filled the gap with bark above it)
+      Map<Integer, Integer> varLowest = new HashMap<>();
+
+      for (String varC : varCells) {
+         String[] varP = varC.split(",");
+         int varX = 2 + Integer.parseInt(varP[0]);
+         int varZ = 2 + Integer.parseInt(varP[2]);
+         int varY = 64 + Integer.parseInt(varP[1]);
+         int varKey = varX * 16 + varZ;
+         Integer varCur = varLowest.get(varKey);
+         if (varCur == null || varY < varCur) varLowest.put(varKey, varY);
+      }
+
+      for (Entry<Integer, Integer> varE : varLowest.entrySet()) {
+         int varX = varE.getKey() / 16, varZ = varE.getKey() % 16;
+         int varY = varE.getValue();
+         int varB = varCh.getBlock(varX, varY - 1, varZ);
+         boolean varSolidTerrain = varB == varStone || varB == varGrass;
+         boolean varOwnFooting = varB == 168 && varY - 1 < 64;
+         if (!(varSolidTerrain || varOwnFooting)) varErrs++;
+      }
+
+      return varErrs;
+   }
+
+   private static double[] r9rotX(double x, double y, double z, double deg) {
+      double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r);
+      return new double[]{x, y * c - z * s, y * s + z * c};
+   }
+
+   private static double[] r9rotY(double x, double y, double z, double deg) {
+      double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r);
+      return new double[]{x * c + z * s, y, -x * s + z * c};
+   }
+
+   private static double[] r9rotZ(double x, double y, double z, double deg) {
+      double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r);
+      return new double[]{x * c - y * s, x * s + y * c, z};
    }
 }

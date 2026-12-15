@@ -1,0 +1,908 @@
+{
+ "format": "strata.attacks.v1",
+ "comment": [
+  "R15 authoritative attack definitions. Durations are MILLISECONDS and are",
+  "never rounded to whole ticks by this file; the 20 TPS sim consumes them",
+  "through CombatClock.ticksOf() while the fractional paths keep the raw ms.",
+  "",
+  "DAMAGE/POISE SCALES:",
+  "  - actor 'family:<NAME>' / 'weapon:<key>': damageScale/poiseScale multiply",
+  "    the weapon's weapons.json base (damage / poiseDamage).",
+  "  - actor 'mob:<KIND>': damageScale/poiseScale ARE the absolute hit",
+  "    damage / poise damage (mobs have no weapon base).",
+  "  - actor 'player': absolute values.",
+  "",
+  "Numbers are derived from the live R14B combat so DPS cadence and damage",
+  "identity are PRESERVED:",
+  "  - light chain step totals: CUTTER 400 ms == the legacy breakCd 8 ticks",
+  "    (the instant raycast becomes a startup/active/recovery window of the",
+  "    same cycle length); PIKE/MAUL pay their reach/poise identity slower",
+  "  - light step scales 1.0/1.05/1.2 reproduce the legacy 3-hit combo",
+  "    rhythm (legacy: every 3rd hit inside the 1200 ms window x1.2)",
+  "  - charged scale 2.0 + 0.15 x min(4, chargeTicks-20) reproduces the",
+  "    legacy heavyAttack multiplier exactly; poiseScale 3.0 and the x2.0",
+  "    stamina cost are likewise the legacy values",
+  "",
+  "FAMILIES = the weapon moveset map (S4). One moveset per family; each",
+  "weapon's hitbox dims scale by weapon.reach / referenceReach so every",
+  "weapon keeps its own reach identity inside the shared family moveset.",
+  "RANGED weapons (projectile primaries on the legacy fireRangedWeapon",
+  "path) intentionally have NO family: kinetic_rim_caster, seam_pinner,",
+  "cavitation_implosion_bell. The assignment is stats/verb-driven and",
+  "provisional until the STRATA_COMBAT_DESIGN package lands.",
+  "",
+  "PARITY LAW: a telegraphed attack reuses the IDENTICAL shape family and",
+  "dimensions as its hitbox (validated at load).",
+  "",
+  "STATE names reference bf.entity.PlayerActions.State."
+ ],
+ "families": {
+  "CUTTER": [
+   "crucible_vacuum_forge",
+   "hydraulic_anvil_clamp"
+  ],
+  "PIKE": [
+   "heliostat_prism_loom",
+   "harmonic_gyro_vane"
+  ],
+  "MAUL": [
+   "ballast_winch_pendulum",
+   "fold_axis_singularity",
+   "induction_arc_bola"
+  ]
+ },
+ "attacks": [
+  {
+   "id": "cutter_light_1",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 100,
+   "activeMs": 120,
+   "recoveryMs": 180,
+   "damageScale": 1.0,
+   "poiseScale": 1.0,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.7
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.6,
+    "duringMs": 120
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 220,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "chain": {
+    "next": "cutter_light_2",
+    "windowMs": 600
+   }
+  },
+  {
+   "id": "cutter_light_2",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 90,
+   "activeMs": 120,
+   "recoveryMs": 190,
+   "damageScale": 1.05,
+   "poiseScale": 1.0,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.7
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.5,
+    "duringMs": 120
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 210,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "chain": {
+    "next": "cutter_light_3",
+    "windowMs": 600
+   }
+  },
+  {
+   "id": "cutter_light_3",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 120,
+   "activeMs": 150,
+   "recoveryMs": 260,
+   "damageScale": 1.2,
+   "poiseScale": 1.2,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.8
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.7,
+    "duringMs": 150
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 270,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "recoveryPunishMs": 60
+  },
+  {
+   "id": "cutter_running",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 140,
+   "activeMs": 160,
+   "recoveryMs": 260,
+   "damageScale": 1.15,
+   "poiseScale": 1.1,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.8
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.2,
+    "duringMs": 260
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 300,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "recoveryPunishMs": 80
+  },
+  {
+   "id": "cutter_charged",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 150,
+   "activeMs": 180,
+   "recoveryMs": 300,
+   "damageScale": 2.0,
+   "poiseScale": 3.0,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.9
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.8,
+    "duringMs": 180
+   },
+   "anim": {
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "swing_heavy",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 330,
+   "cancelInto": [],
+   "recoveryPunishMs": 150
+  },
+  {
+   "id": "cutter_dodge_followup",
+   "actor": "family:CUTTER",
+   "family": "CUTTER",
+   "referenceReach": 3.0,
+   "requiredState": "ATTACK_FOLLOWUP",
+   "startupMs": 90,
+   "activeMs": 120,
+   "recoveryMs": 240,
+   "damageScale": 1.2,
+   "poiseScale": 1.1,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.8
+    }
+   },
+   "sweep": true,
+   "anim": {
+    "blendMs": 50
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 210,
+   "cancelInto": [
+    "ROLL",
+    "GUARD"
+   ],
+   "recoveryPunishMs": 40
+  },
+  {
+   "id": "pike_light_1",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 130,
+   "activeMs": 140,
+   "recoveryMs": 210,
+   "damageScale": 1.0,
+   "poiseScale": 0.9,
+   "reach": 4.2,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.55,
+     "length": 4.2
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.9,
+    "duringMs": 140
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 270,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "chain": {
+    "next": "pike_light_2",
+    "windowMs": 600
+   }
+  },
+  {
+   "id": "pike_light_2",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 120,
+   "activeMs": 140,
+   "recoveryMs": 220,
+   "damageScale": 1.05,
+   "poiseScale": 0.9,
+   "reach": 4.2,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.55,
+     "length": 4.2
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.8,
+    "duringMs": 140
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 260,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "chain": {
+    "next": "pike_light_3",
+    "windowMs": 600
+   }
+  },
+  {
+   "id": "pike_light_3",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 140,
+   "activeMs": 150,
+   "recoveryMs": 300,
+   "damageScale": 1.25,
+   "poiseScale": 1.1,
+   "reach": 4.4,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.6,
+     "length": 4.4
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.4,
+    "duringMs": 150
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 290,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "recoveryPunishMs": 80
+  },
+  {
+   "id": "pike_charged_thrust",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 170,
+   "activeMs": 200,
+   "recoveryMs": 380,
+   "damageScale": 2.0,
+   "poiseScale": 3.0,
+   "reach": 4.8,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.6,
+     "length": 4.8
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.8,
+    "duringMs": 200
+   },
+   "anim": {
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "swing_heavy",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 370,
+   "cancelInto": [],
+   "recoveryPunishMs": 180
+  },
+  {
+   "id": "pike_running",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 150,
+   "activeMs": 150,
+   "recoveryMs": 280,
+   "damageScale": 1.15,
+   "poiseScale": 1.0,
+   "reach": 4.2,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.55,
+     "length": 4.2
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.3,
+    "duringMs": 280
+   },
+   "anim": {
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 300,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "recoveryPunishMs": 80
+  },
+  {
+   "id": "pike_sweep",
+   "actor": "family:PIKE",
+   "family": "PIKE",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 200,
+   "activeMs": 160,
+   "recoveryMs": 440,
+   "damageScale": 1.1,
+   "poiseScale": 1.3,
+   "reach": 3.4,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 2.2
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "SIDE_STEP",
+    "distance": 0.9,
+    "duringMs": 300
+   },
+   "anim": {
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 360,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP"
+   ],
+   "recoveryPunishMs": 120
+  },
+  {
+   "id": "maul_light_1",
+   "actor": "family:MAUL",
+   "family": "MAUL",
+   "referenceReach": 3.6,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 190,
+   "activeMs": 170,
+   "recoveryMs": 320,
+   "damageScale": 1.0,
+   "poiseScale": 1.3,
+   "reach": 3.6,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 3.0,
+     "height": 2.4,
+     "depth": 2.8
+    }
+   },
+   "sweep": true,
+   "anim": {
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 360,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP"
+   ],
+   "chain": {
+    "next": "maul_light_2",
+    "windowMs": 700
+   }
+  },
+  {
+   "id": "maul_light_2",
+   "actor": "family:MAUL",
+   "family": "MAUL",
+   "referenceReach": 3.6,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 180,
+   "activeMs": 170,
+   "recoveryMs": 340,
+   "damageScale": 1.05,
+   "poiseScale": 1.3,
+   "reach": 3.6,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 3.0,
+     "height": 2.4,
+     "depth": 2.8
+    }
+   },
+   "sweep": true,
+   "anim": {
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 350,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP"
+   ],
+   "recoveryPunishMs": 100
+  },
+  {
+   "id": "maul_charged_impact",
+   "actor": "family:MAUL",
+   "family": "MAUL",
+   "referenceReach": 3.6,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 220,
+   "activeMs": 220,
+   "recoveryMs": 520,
+   "damageScale": 2.0,
+   "poiseScale": 3.0,
+   "reach": 3.6,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 3.2,
+     "height": 2.6,
+     "depth": 3.0
+    }
+   },
+   "sweep": true,
+   "area": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 2.6
+    },
+    "damageScale": 0.25
+   },
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.4,
+    "duringMs": 220
+   },
+   "anim": {
+    "blendMs": 90
+   },
+   "audio": {
+    "swing": "swing_heavy",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 440,
+   "cancelInto": [],
+   "recoveryPunishMs": 260
+  },
+  {
+   "id": "maul_running",
+   "actor": "family:MAUL",
+   "family": "MAUL",
+   "referenceReach": 3.6,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 200,
+   "activeMs": 170,
+   "recoveryMs": 400,
+   "damageScale": 1.3,
+   "poiseScale": 1.5,
+   "reach": 3.6,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 3.0,
+     "height": 2.4,
+     "depth": 3.2
+    }
+   },
+   "sweep": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.0,
+    "duringMs": 340
+   },
+   "anim": {
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 370,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP"
+   ],
+   "recoveryPunishMs": 140
+  },
+  {
+   "id": "husk_swipe",
+   "actor": "mob:HUSK",
+   "requiredState": "ANY",
+   "startupMs": 0,
+   "activeMs": 80,
+   "recoveryMs": 720,
+   "damageScale": 2,
+   "poiseScale": 8,
+   "reach": 2.6,
+   "hitbox": {
+    "shape": "CONE",
+    "dims": {
+     "radius": 2.6,
+     "angleDeg": 90.0
+    }
+   },
+   "telegraph": {
+    "shape": "CONE",
+    "dims": {
+     "radius": 2.6,
+     "angleDeg": 90.0
+    },
+    "durationMs": 350
+   },
+   "anim": {
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "swing",
+    "hit": "hit"
+   },
+   "parryable": true,
+   "dodgeable": true,
+   "recoveryPunishMs": 350
+  },
+  {
+   "id": "stalker_lunge",
+   "actor": "mob:STALKER",
+   "requiredState": "ANY",
+   "startupMs": 60,
+   "activeMs": 120,
+   "recoveryMs": 920,
+   "damageScale": 3,
+   "poiseScale": 12,
+   "reach": 3.0,
+   "hitbox": {
+    "shape": "LINE",
+    "dims": {
+     "radius": 0.6,
+     "length": 3.0
+    }
+   },
+   "sweep": true,
+   "telegraph": {
+    "shape": "LINE",
+    "dims": {
+     "radius": 0.6,
+     "length": 3.0
+    },
+    "durationMs": 400
+   },
+   "movement": {
+    "type": "LUNGE",
+    "distance": 2.2,
+    "duringMs": 320
+   },
+   "anim": {
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "whoosh",
+    "hit": "hit"
+   },
+   "parryable": true,
+   "dodgeable": true,
+   "recoveryPunishMs": 420
+  },
+  {
+   "id": "weld_hound_bite",
+   "actor": "mob:WELD_HOUND",
+   "requiredState": "ANY",
+   "startupMs": 0,
+   "activeMs": 80,
+   "recoveryMs": 640,
+   "damageScale": 4,
+   "poiseScale": 10,
+   "reach": 2.2,
+   "hitbox": {
+    "shape": "CONE",
+    "dims": {
+     "radius": 2.2,
+     "angleDeg": 70.0
+    }
+   },
+   "telegraph": {
+    "shape": "CONE",
+    "dims": {
+     "radius": 2.2,
+     "angleDeg": 70.0
+    },
+    "durationMs": 300
+   },
+   "anim": {
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "slash",
+    "hit": "hit"
+   },
+   "parryable": true,
+   "dodgeable": true,
+   "recoveryPunishMs": 300
+  },
+  {
+   "id": "slag_hound_ember_spit",
+   "actor": "mob:SLAG_HOUND",
+   "requiredState": "ANY",
+   "startupMs": 0,
+   "activeMs": 100,
+   "recoveryMs": 1100,
+   "damageScale": 2,
+   "poiseScale": 6,
+   "reach": 1.8,
+   "hitbox": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 1.8
+    }
+   },
+   "telegraph": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 1.8
+    },
+    "durationMs": 600
+   },
+   "element": "THERMAL",
+   "statuses": {
+    "BURNING": 80
+   },
+   "anim": {
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "whoosh",
+    "hit": "hit"
+   },
+   "parryable": false,
+   "dodgeable": true,
+   "recoveryPunishMs": 500
+  },
+  {
+   "id": "valkor_gantry_slam",
+   "actor": "mob:VALKOR_IRON_COLOSSUS",
+   "requiredState": "ANY",
+   "startupMs": 0,
+   "activeMs": 140,
+   "recoveryMs": 1360,
+   "damageScale": 12,
+   "poiseScale": 40,
+   "reach": 4.5,
+   "hitbox": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 5.0
+    }
+   },
+   "telegraph": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 5.0
+    },
+    "durationMs": 1500
+   },
+   "element": "KINETIC",
+   "anim": {
+    "clip": "slam_telegraph",
+    "blendMs": 100
+   },
+   "audio": {
+    "swing": "roar",
+    "hit": "slam"
+   },
+   "parryable": true,
+   "dodgeable": true,
+   "recoveryPunishMs": 600,
+   "comment_live": "damage/radius are the LIVE Valkor values (slamDamage 12/15.6 phase-scaled, 4 m); the R15 volume is the TELEGRAPH DECAL ONLY (damageAuthority=false) - Valkor's proven damage path stays authoritative"
+  },
+  {
+   "id": "kiln_warden_crucible_slam",
+   "actor": "mob:KILN_WARDEN",
+   "requiredState": "ANY",
+   "startupMs": 0,
+   "activeMs": 120,
+   "recoveryMs": 1180,
+   "damageScale": 14,
+   "poiseScale": 30,
+   "reach": 3.5,
+   "hitbox": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 3.0
+    }
+   },
+   "telegraph": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 3.0
+    },
+    "durationMs": 700
+   },
+   "element": "THERMAL",
+   "anim": {
+    "blendMs": 100
+   },
+   "audio": {
+    "swing": "roar",
+    "hit": "slam"
+   },
+   "parryable": true,
+   "dodgeable": true,
+   "recoveryPunishMs": 500,
+   "comment_live": "Kiln Warden live slam values; telegraph decal only (damageAuthority=false)"
+  }
+ ]
+}

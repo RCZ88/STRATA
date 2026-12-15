@@ -1,0 +1,26 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Paused</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div class="panel-elevated" style="padding: 26px 34px;">
+                <div class="h1">PAUSED</div>
+                <div class="small">SECTOR 4 · SLAG FLATS · DAY 12</div>
+                <div class="spacer-v"/>
+                <button class="menu-btn" id="btn-resume" onclick="UiProto:resume">RESUME</button>
+                <button class="menu-btn" id="btn-psettings" onclick="UiProto:openSettings">SETTINGS</button>
+                <button class="menu-btn" id="btn-keybinds" onclick="UiProto:openKeybinds">CONTROLS</button>
+                <button class="menu-btn" id="btn-codex" onclick="UiProto:openCodex">CODEX</button>
+                <button class="menu-btn" id="btn-savequit" onclick="UiProto:saveQuit">SAVE AND QUIT</button>
+                <div class="spacer-v"/>
+                <div class="row">
+                    <span class="hud-chip">HP 18/20</span>
+                    <span class="hud-chip" style="margin-left: 4px;">ARM 7</span>
+                    <span class="hud-chip" style="margin-left: 4px;">GRID 312J</span>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

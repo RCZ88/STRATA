@@ -142,6 +142,11 @@ public final class KilnWarden extends BoxmodelMob {
       this.alive = !this.dead;
    }
 
+   /** R15 (S8): the slam windup is visible to the telegraph-decal layer. */
+   public boolean telegraphing() {
+      return this.slamWindup > 0;
+   }
+
    public int slamDamage() {
       return Math.round((float)this.damage * 1.75F);
    }

@@ -38,6 +38,9 @@ public final class Hud {
    public String stratumBadge = "";
    public StallWatchdog watchdog;
    public final ProfilerOverlay profiler = new ProfilerOverlay();
+   /** R14B (P0.6): the visible save-status chip text, set by Main each frame
+    *  ("" hides it). Drawn top-right, clear of the F3 corner and the graphs. */
+   public String saveStatus = "";
    public final Ui2D ui;
    private static final float[] PANEL_BG = new float[]{0.039F, 0.055F, 0.086F};
    private static final float PANEL_A = 0.72F;
@@ -126,6 +129,9 @@ public final class Hud {
    /** v5.7: reusable machine-GUI bind struct (zero alloc per frame). */
    private final bf.ui.MachineScreenLayout.MachineBinds machineBinds = new bf.ui.MachineScreenLayout.MachineBinds();
    public String machineAimName = "";
+   /** STRATA 1.0 DEBUG-LABEL LAW: hover names for every JSON-model thing. */
+   public String aimModelName = "";
+   public String aimEntityName = "";
    public static final double BOSS_HUD_RANGE = 96.0;
    private boolean managerAsync = true;
    private int dropsLive;
@@ -137,6 +143,13 @@ public final class Hud {
       this.ui = new Ui2D(new Shader("hud"));
       this.ui.setAtlas(var1.atlas.albedoTexture());
       this.rendererRef = var1;
+   }
+
+   /** ROUND 10: the live DesignBridge of the running renderer, so UI panels
+    * (the inventory paper doll) resolve models through the SAME loaded set
+    * the world renders with - no second bridge instance. */
+   public DesignBridge designBridge() {
+      return this.rendererRef != null ? this.rendererRef.designBridge : null;
    }
 
    public void init() {
@@ -763,7 +776,11 @@ public final class Hud {
                case "VALKOR_IRON_COLOSSUS" -> "VALKOR, THE IRON COLOSSUS";
                case "OPHIR_LEVIATHAN" -> "OPHIR, THE ABYSSAL LEVIATHAN";
                case "SOLIS_ZERO" -> "SOLIS ZERO, THE BROKEN RELAY";
-               default -> "THE HUSK KING";
+               case "BRAMBLE_SENTINEL" -> "THE BRAMBLE SENTINEL";
+               case "FURNACE_FOREMAN_K9" -> "FURNACE FOREMAN K9";
+               case "BATHYSPHERE_WARDEN" -> "THE BATHYSPHERE WARDEN";
+               case "TWIN_RELAY_WARDEN" -> "THE TWIN RELAY WARDENS";
+               default -> var137.replace('_', ' ');
             };
             this.panelTac(var120 - 8.0F, var130 - 14.0F, var110 + 16.0F, 30.0F, NEUTRAL, 0.72F);
             this.ui.textC((float)var1 / 2.0F, var130 - 10.0F, var143, 1.0F, 1.0F, 1.0F, 1.0F, var18);
@@ -871,16 +888,61 @@ public final class Hud {
             this.ui.textC((float)var1 / 2.0F, var132 - 14.0F * var18, "CHRONOSHARD REWIND", 1.0F, 0.6F, 0.3F, 1.0F, var18);
          }
 
-         if (var6) {
+         // R14B FIX (P0.1): F3 is a COMPACT corner readout - six short lines,
+         // panel width measured from the widest line (the old fixed 348px
+         // background let the scaled text overflow it at every modern res).
+         // The full 18-line diagnostics set moved to the F4 STATS page so no
+         // information was blindly discarded; and when the expanded profiler
+         // owns the corner, F3's compact copy stands down (no stacked
+         // duplicate overlays, no HUD collision).
+         boolean var158 = var6 && this.profiler.page == ProfilerOverlay.PAGE_OFF;
+         boolean var168 = this.profiler.page == ProfilerOverlay.PAGE_STATS;
+         if (var158) {
             int var114 = (int)Math.floor(var3.x);
             int var123 = (int)Math.floor(var3.y);
             int var133 = (int)Math.floor(var3.z);
             Chunk var139 = var8.chunkAt(var114, var133);
             int var144 = var139 != null ? var139.biomeAt(Math.floorMod(var114, 16), Math.floorMod(var133, 16)) : -1;
             float var149 = 8.0F;
+            String[] var160 = new String[]{
+               String.format("FPS %d (%.1f MS AVG)   TPS %.1f", var9.fps, var9.frameTimeMs, var9.tps),
+               String.format("XYZ %.2f / %.2f / %.2f", var3.x, var3.y, var3.z),
+               "BLOCK " + var114 + " " + var123 + " " + var133
+                  + "  CHUNK " + (var139 == null ? "-" : var139.cx + " " + var139.cz)
+                  + "  BIOME " + (var144 >= 0 ? WorldGen.name(var144) : "-"),
+               "LIGHT SKY " + var8.getSky(var114, var123, var133) + " BLK " + var8.getBlk(var114, var123, var133)
+                  + "   HP " + var3.health + "/20  STA " + (int)var3.stamina,
+               "GPU " + (this.rtRef.gpuName.isEmpty() ? "?" : this.rtRef.gpuName)
+                  + "  PRESET " + Settings.get().presetName.toUpperCase()
+                  + "  TRIS " + this.lastTris,
+               "TIME " + (int)Math.round(var8.dayTime * 24000.0)
+                  + "  WEATHER " + var8.weather.name().toUpperCase() + " " + (int)(var8.weather.intensity * 100.0F) + "%"
+            };
+            float var157 = 0.0F;
+
+            for (String var167 : var160) {
+               var157 = Math.max(var157, (float)this.ui.textWidth(var167, var18));
+            }
+
+            this.panelTac(4.0F, 4.0F, var157 + 12.0F, (float)(var160.length * 9) * var18 + 10.0F, NEUTRAL, 0.62F);
+
+            for (String var167 : var160) {
+               this.ui.text(10.0F, var149, var167, 0.95F, 0.97F, 1.0F, 1.0F, var18);
+               var149 += 9.0F * var18;
+            }
+         } else if (var168) {
+            // the F4 STATS page: the complete historical diagnostics set,
+            // placed BELOW the R14 metrics panel (8+118+8 px * the same 720p
+            // baseline scale the metrics panel uses)
+            float varStats = Math.max(1.0F, (float)var2 / 720.0F);
+            int var114 = (int)Math.floor(var3.x);
+            int var123 = (int)Math.floor(var3.y);
+            int var133 = (int)Math.floor(var3.z);
+            Chunk var139 = var8.chunkAt(var114, var133);
+            int var144 = var139 != null ? var139.biomeAt(Math.floorMod(var114, 16), Math.floorMod(var133, 16)) : -1;
+            float var149 = 134.0F * varStats;
             String var156 = this.rtRef.vramTotalMb > 0 ? this.rtRef.vramUsedMb + "/" + this.rtRef.vramTotalMb + " MB" : "N/A";
             String[] var160 = new String[]{
-               String.format("FPS %d  (%.1f MS AVG)", var9.fps, var9.frameTimeMs),
                String.format("TPS %.1f  (%.2f MS/TICK)", var9.tps, var9.tickMs),
                String.format("RAM JVM %d / %d MB   VRAM %s", var9.ramUsedMb, var9.ramMaxMb, var156),
                "GPU " + (this.rtRef.gpuName.isEmpty() ? "?" : this.rtRef.gpuName),
@@ -952,16 +1014,34 @@ public final class Hud {
                   + (this.rtRef.rtx.darkOut ? "ON" : "OFF"),
                "JOURNAL TICK " + var10.tick + " (" + var10.recordedTicks() + " recorded)"
             };
-            this.panelTac(4.0F, 4.0F, 348.0F, (float)(var160.length * 9) * var18 + 10.0F, NEUTRAL, 0.62F);
+            float var157 = 0.0F;
 
             for (String var167 : var160) {
-               this.ui.text(10.0F, var149, var167, 0.95F, 0.97F, 1.0F, 1.0F, var18);
+               var157 = Math.max(var157, (float)this.ui.textWidth(var167, var18));
+            }
+
+            this.panelTac(4.0F * varStats, var149 - 4.0F * varStats, var157 + 12.0F, (float)(var160.length * 9) * var18 + 10.0F, NEUTRAL, 0.62F);
+            var149 += 6.0F;
+
+            for (String var167 : var160) {
+               this.ui.text(4.0F * varStats + 6.0F, var149, var167, 0.95F, 0.97F, 1.0F, 1.0F, var18);
                var149 += 9.0F * var18;
             }
          }
 
          this.profiler.watchdog = this.watchdog;
-         this.profiler.draw(this.ui, var1, var2, var6, this.rendererRef);
+         this.profiler.draw(this.ui, var1, var2, this.rendererRef);
+
+         // R14B (P0.6): the visible save status - a quiet top-right chip so
+         // the player can see persistence state without opening anything.
+         // Stands down while the expanded profiler owns the corner (no HUD
+         // collision) and while a production screen is up (under the veil).
+         if (this.saveStatus != null && !this.saveStatus.isEmpty()
+             && this.profiler.page == ProfilerOverlay.PAGE_OFF
+             && !bf.ui.kit.KitApp.active()) {
+            float varSS = this.ui.textWidth(this.saveStatus, 0.7F * var18);
+            this.ui.text((float)var1 - varSS - 8.0F, 8.0F, this.saveStatus, 0.62F, 0.68F, 0.72F, 0.85F, 0.7F * var18);
+         }
          this.ui.end();
       }
    }
@@ -969,8 +1049,41 @@ public final class Hud {
    private void drawMachineStatusIcon(int var1, int var2, String var3, float var4) {
       // v5.6: [E] OPERATE prompt + status pill under the crosshair when aiming at a machine
       float var33 = Math.max(1.0F, (float)var2 / 720.0F);
-      if (this.machineAimName != null && !this.machineAimName.isEmpty()) {
-         this.ui.keyPrompt((float)var1 / 2.0F, (float)var2 / 2.0F + 30.0F * var33, "E", "OPEN " + this.machineAimName + "  -  RIGHT-CLICK TO OPERATE", var33 * 0.75F);
+      // STRATA 1.0 DEBUG-LABEL LAW: the aimed entity outranks block prompts (it
+      // is always nearer than whatever block face sits behind it).
+      float varPromptY = (float)var2 / 2.0F + 30.0F * var33;
+      if (this.aimEntityName != null && !this.aimEntityName.isEmpty()) {
+         this.ui.textC(
+            (float)var1 / 2.0F,
+            varPromptY,
+            this.aimEntityName,
+            0.79F,
+            0.86F,
+            0.94F,
+            0.95F,
+            var33 * 0.75F
+         );
+      }
+
+      if (this.aimEntityName == null || this.aimEntityName.isEmpty()) {
+         if (this.machineAimName != null && !this.machineAimName.isEmpty()) {
+            this.ui.keyPrompt((float)var1 / 2.0F, varPromptY, "E", "OPEN " + this.machineAimName + "  -  RIGHT-CLICK TO OPERATE", var33 * 0.75F);
+         }
+      }
+
+      // Kit block / flora species / drop pod: the exact boxmodel key under the
+      // crosshair so JSON-generated content always names itself on hover.
+      if (this.aimModelName != null && !this.aimModelName.isEmpty()) {
+         this.ui.textC(
+            (float)var1 / 2.0F,
+            varPromptY + 14.0F * var33,
+            this.aimModelName,
+            0.62F,
+            0.78F,
+            0.78F,
+            0.9F,
+            var33 * 0.7F
+         );
       }
 
       if (var3 != null && !var3.isEmpty()) {
@@ -1736,9 +1849,16 @@ public final class Hud {
                var24 = var24.substring(0, 74);
             }
 
+            // R14 C2: the caret renders AT the edit position (mid-string),
+            // blinking like the legacy trailing underscore
+            int caret = Math.min(var1.caretIndex(), var24.length());
+            boolean blink = System.currentTimeMillis() / 500L % 2L == 0L;
+            String caretText = blink
+               ? var24.substring(0, caret) + "|" + var24.substring(caret)
+               : var24;
             this.ui
                .text(
-                  var14 + 8.0F + 36.0F * var4, var28 + 2.0F, var24 + (System.currentTimeMillis() / 500L % 2L == 0L ? "_" : ""), var21, var22, var23, 1.0F, var4
+                  var14 + 8.0F + 36.0F * var4, var28 + 2.0F, caretText, var21, var22, var23, 1.0F, var4
                );
          }
 

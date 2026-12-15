@@ -278,7 +278,19 @@ public final class ShapeMesher {
 
    public static boolean fullOccluderAt(BlockView var0, int var1, int var2, int var3) {
       int var4 = var0.getBlock(var1, var2, var3);
-      return var4 <= 0 ? false : Blocks.occluder(var4) && var0.shapeAt(var1, var2, var3) == 0;
+      if (var4 <= 0) {
+         return false;
+      } else if (!Blocks.occluder(var4) || var0.shapeAt(var1, var2, var3) != 0) {
+         return false;
+      } else {
+         // ROUND 10 FIX (partial-height gaps): a PARTIAL natural column
+         // (frac 1..7) is NOT a full occluder. The old test culled every flush
+         // shape/box face next to it, leaving a (1 - frac/8) vertical slit at
+         // every shape<->partial-terrain seam, and the same blind spot fed
+         // vertexAO (AO seams). Mesher.cube's own sideCover already returned
+         // the neighbor's frac; now the culling and AO agree with it.
+         return !Blocks.isNatural(var4) || var0.fracStepsAt(var1, var2, var3) == 8;
+      }
    }
 
    public static void emitShape(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6) {

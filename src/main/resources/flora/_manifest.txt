@@ -1,0 +1,5 @@
+# strata.flora.v1 organic mesh species (ROUND 11)
+flora_grove_duskcap_fern
+flora_ashen_bloomthorn_shrub
+flora_cap_shelf_mosslet
+flora_cedar_refinery_stand

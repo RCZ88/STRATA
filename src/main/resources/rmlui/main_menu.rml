@@ -1,0 +1,29 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Main Menu</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div style="display: flex; align-items: stretch; gap: 28px;">
+                <div class="voltage-rail"/>
+                <div class="panel" style="padding: 34px 44px;">
+                    <div class="display">STRATA</div>
+                    <div class="subtitle">RUINED SOLARPUNK-BRUTALIST SURVIVAL BUILD</div>
+                    <div class="spacer-v"/>
+                    <div class="spacer-v"/>
+                    <button class="menu-btn" id="btn-continue" onclick="UiProto:resume">CONTINUE</button>
+                    <button class="menu-btn" id="btn-new" onclick="UiProto:newWorld">NEW WORLD</button>
+                    <button class="menu-btn" id="btn-settings" onclick="UiProto:openSettings">SETTINGS</button>
+                    <button class="menu-btn" id="btn-codex" onclick="UiProto:openCodex">CODEX</button>
+                    <button class="menu-btn" id="btn-quit" onclick="UiProto:quit">QUIT</button>
+                    <div class="spacer-v"/>
+                    <div style="display: flex; justify-content: space-between; width: 340px;">
+                        <span class="hud-chip">STRATA 1.0 R13</span>
+                        <span class="hud-chip"><span data="fpsLabel"/></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

@@ -1,0 +1,143 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": ["screen"],
+  "style": {"justify": "center"},
+  "children": [
+   {
+    "type": "column",
+    "classes": ["panel-elevated"],
+    "style": {"w": 900, "shrink": 0, "pad": [18, 24], "gap": 8},
+    "children": [
+     {
+      "type": "row",
+      "style": {"justify": "between", "alignCross": "center", "dir": "row", "gap": 10},
+      "children": [
+       {"type": "text", "text": "CRAFTING", "classes": ["h1"], "style": {"letterSpacing": 4}},
+       {"type": "textinput", "id": "craft.searchField", "placeholder": "SEARCH RECIPES...", "style": {"w": 180, "h": 30}, "bind": {"text": "craft.search"}},
+       {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.era"}},
+       {"type": "button", "text": "CLOSE", "action": "nav.close", "classes": ["btn"], "style": {"w": 90, "h": 30}}
+      ]
+     },
+     {
+      "type": "row",
+      "style": {"gap": 4, "dir": "row"},
+      "children": [
+       {"type": "button", "text": "ALL", "action": "craft.tag.all", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "BASICS", "action": "craft.tag.basics", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "TOOLS", "action": "craft.tag.tools", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "LIGHT", "action": "craft.tag.light", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "GRID", "action": "craft.tag.grid", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "MACHINES", "action": "craft.tag.machines", "classes": ["btn"], "style": {"w": 80, "h": 26}},
+       {"type": "button", "text": "SPECIAL", "action": "craft.tag.special", "classes": ["btn"], "style": {"w": 80, "h": 26}}
+      ]
+     },
+     {
+      "type": "row",
+      "style": {"justify": "between", "dir": "row"},
+      "children": [
+       {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.bench"}},
+       {"type": "text", "text": "SELECT A RECIPE - REVIEW ITS REQUIREMENTS - CRAFT", "classes": ["small"]}
+      ]
+     },
+     {"type": "divider"},
+     {
+      "type": "row",
+      "style": {"gap": 12, "dir": "row"},
+      "children": [
+       {
+        "type": "column",
+        "style": {"w": 520, "gap": 6},
+        "children": [
+         {"type": "text", "text": "RECIPES", "classes": ["section-head"]},
+         {
+          "type": "scroll-area",
+          "style": {"w": 520, "h": 352, "grow": 1},
+          "bind": {"list": "craft.recipes"},
+          "template": {
+           "type": "row",
+           "classes": ["row-panel"],
+           "action": "craft.select",
+           "style": {"w": 496, "h": 58, "alignCross": "center", "gap": 10},
+           "children": [
+            {"type": "slot", "classes": ["slot"], "style": {"w": 40, "h": 40}, "bind": {"icon": "item.icon"}},
+            {
+             "type": "column",
+             "style": {"grow": 1, "gap": 2},
+             "children": [
+              {"type": "text", "text": "{name}", "classes": ["h2"], "style": {"fontSize": 13}},
+              {"type": "text", "text": "{desc}", "classes": ["small"]}
+             ]
+            },
+            {
+             "type": "column",
+             "style": {"w": 108, "gap": 2},
+             "children": [
+              {"type": "text", "text": "{state}", "classes": ["small"], "style": {"align": "right", "fontSize": 10}},
+              {"type": "text", "text": "{station}", "classes": ["small"], "style": {"align": "right", "fontSize": 10}}
+             ]
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": ["panel"],
+        "style": {"w": 320, "gap": 6},
+        "children": [
+         {"type": "text", "text": "SELECTED RECIPE", "classes": ["section-head"]},
+         {
+          "type": "row",
+          "style": {"gap": 10, "dir": "row", "alignCross": "center"},
+          "children": [
+           {"type": "slot", "classes": ["slot", "slot-rare"], "style": {"w": 44, "h": 44}, "bind": {"icon": "craft.detailIcon"}},
+           {
+            "type": "column",
+            "style": {"grow": 1, "gap": 2},
+            "children": [
+             {"type": "text", "text": "", "classes": ["h2"], "style": {"fontSize": 14}, "bind": {"text": "craft.detailName"}},
+             {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.detailStation"}}
+            ]
+           }
+          ]
+         },
+         {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.detailDesc"}},
+         {"type": "divider"},
+         {"type": "text", "text": "INGREDIENTS", "classes": ["section-head"]},
+         {
+          "type": "scroll-area",
+          "style": {"w": 300, "h": 120},
+          "bind": {"list": "craft.ingredients"},
+          "template": {
+           "type": "row",
+           "style": {"w": 300, "h": 34, "alignCross": "center", "gap": 8},
+           "children": [
+            {"type": "slot", "classes": ["slot"], "style": {"w": 28, "h": 28}, "bind": {"icon": "item.icon"}},
+            {"type": "text", "text": "{name}", "classes": ["small"], "style": {"grow": 1}},
+            {"type": "text", "text": "{qty}", "classes": ["small"], "style": {"align": "right", "fontSize": 10}}
+           ]
+          }
+         },
+         {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.detailEra"}},
+         {"type": "text", "text": "", "classes": ["small"], "bind": {"text": "craft.detailState"}},
+         {"type": "spacer", "style": {"h": 4}},
+         {
+          "type": "button",
+          "text": "CRAFT",
+          "action": "craft.make",
+          "classes": ["btn", "btn-primary"],
+          "style": {"w": 300, "h": 38},
+          "bind": {"enabled": "craft.canCraft"}
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

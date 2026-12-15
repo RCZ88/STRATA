@@ -1,0 +1,34 @@
+# LITHO SIPHON GLASS CHIMNEY, GROUND STAGE _3 (VARIANT SPECIMEN) - ROUND 12.
+#
+# PROVENANCE: the _2/_3 pair shipped byte-identical in ROUND 11. ROUND 12
+# intentional variation, same species identity (abyssal plinth, cinder-glass
+# vent shell, coolant pipes, brass collars, cyan gas): this specimen is a
+# TWIN-VENT - a taller main stack beside a shorter secondary vent, both
+# breathing. Same colour set, the ROUND 11 sidecar still binds.
+# 16 vox = 1 m; the twin-vent stands 19 vox (1.2 m).
+model litho_siphon_glass_chimney_3
+bone base pivot=(0,0,0)
+  # wider abyssal plinth carrying both vents
+  box from=(-6,0,-4) to=(6,2,4) color=#182026
+bone main_shell pivot=(0,2,0)
+  # the tall stack, footed +x
+  box from=(-1,2,-3) to=(5,4,3) color=#527c85
+  box from=(-1,4,-3) to=(5,15,3) color=#a8e6f0
+bone side_shell pivot=(0,2,0)
+  # the short secondary vent, footed -x
+  box from=(-6,2,-2) to=(-2,4,2) color=#527c85
+  box from=(-6,4,-2) to=(-2,10,2) color=#a8e6f0
+bone pipes pivot=(0,2,0)
+  # coolant runs climbing the tall stack on two faces
+  box from=(5,2,1) to=(6,12,3) color=#2b383e
+  box from=(-1,2,-4) to=(0,11,-3) color=#2b383e
+  box from=(5,12,1) to=(6,13,3) color=#2b383e
+bone collar pivot=(0,15,0)
+  # brass collar at the tall throat + a ring on the short vent
+  box from=(-1,15,-3) to=(5,16,3) color=#8e6b30
+  box from=(-6,10,-2) to=(-2,11,2) color=#8e6b30
+bone gas pivot=(0,16,0)
+  # cyan gas: tall plume on the main, a low puff on the secondary
+  box from=(1,16,-1) to=(3,19,1) color=#4cf2ff
+  box from=(0,19,-1) to=(2,21,1) color=#4cf2ff
+  box from=(-5,11,-1) to=(-3,13,1) color=#4cf2ff

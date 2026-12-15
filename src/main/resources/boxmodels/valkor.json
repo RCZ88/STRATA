@@ -1574,6 +1574,43 @@
             0.0
           ]
         }
+      ],
+      "events": [
+        {
+          "t": 0.15,
+          "type": "telegraph",
+          "name": "slam_windup"
+        },
+        {
+          "t": 0.8,
+          "type": "camera",
+          "name": "gantry_shudder",
+          "params": {
+            "strength": 0.18
+          }
+        },
+        {
+          "t": 1.2,
+          "type": "hit",
+          "name": "slam_impact"
+        },
+        {
+          "t": 1.2,
+          "type": "sfx",
+          "name": "slam_impact",
+          "params": {
+            "sfx": "slam"
+          }
+        },
+        {
+          "t": 1.21,
+          "type": "fx",
+          "name": "impact_dust",
+          "params": {
+            "fx": "smoke",
+            "count": 14
+          }
+        }
       ]
     },
     "phase2_overdrive": {

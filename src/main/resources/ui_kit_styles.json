@@ -1,0 +1,202 @@
+{
+  "format": "strata.ui.style.v1",
+  "comment": "R13 UiKit design system - 'Ruined Solarpunk-Brutalist', the same visual identity as ui_theme.json tokens + the RmlUi candidate's theme.rcss. Editable without touching Java.",
+  "panel": {
+    "bg": "#161C24F2",
+    "border": "subtle",
+    "borderColor": "borderSubtle",
+    "radius": 6,
+    "pad": [
+      22,
+      26
+    ],
+    "dir": "column"
+  },
+  "panel-elevated": {
+    "bg": "#1E2631",
+    "border": "strong",
+    "borderColor": "borderStrong",
+    "radius": 6,
+    "pad": [
+      22,
+      26
+    ],
+    "dir": "column"
+  },
+  "row-panel": {
+    "bg": "#1E26318C",
+    "border": "subtle",
+    "borderColor": "#232D3A",
+    "radius": 3,
+    "dir": "row",
+    "alignCross": "center",
+    "pad": [
+      9,
+      14
+    ],
+    "gap": 10
+  },
+  "section-head": {
+    "bg": "#232D3A",
+    "border": "none",
+    "grow": 1,
+    "pad": [
+      6,
+      10
+    ],
+    "fontSize": 13,
+    "fontWeight": "bold",
+    "color": "lumenCurrent",
+    "letterSpacing": 2
+  },
+  "menu-btn": {
+    "bg": "#1E2631",
+    "border": "subtle",
+    "borderColor": "#2C3746",
+    "radius": 3,
+    "chamfer": 0,
+    "fontSize": 15,
+    "color": "kineticArmor",
+    "letterSpacing": 2,
+    "align": "center",
+    "hoverBg": "#2A3340",
+    "hoverBorder": "#FFB830",
+    "hoverColor": "#FFFFFF",
+    "activeBg": "#FFB830",
+    "activeColor": "#161C24",
+    "w": 340,
+    "h": 44,
+    "pad": [
+      0,
+      0
+    ]
+  },
+  "btn": {
+    "bg": "#1E2631",
+    "border": "subtle",
+    "borderColor": "#47586E",
+    "radius": 3,
+    "fontSize": 13,
+    "color": "kineticArmor",
+    "letterSpacing": 1,
+    "align": "center",
+    "pad": [
+      16,
+      5
+    ],
+    "hoverBg": "#2A3340",
+    "hoverBorder": "#FFB830",
+    "hoverColor": "#FFFFFF",
+    "activeBg": "#FFB830",
+    "activeColor": "#161C24",
+    "h": 34
+  },
+  "btn-primary": {
+    "borderColor": "#FFB830"
+  },
+  "btn-danger": {
+    "borderColor": "#EF4444",
+    "color": "#F1A0A0"
+  },
+  "display": {
+    "fontSize": 32,
+    "fontWeight": "bold",
+    "letterSpacing": 6,
+    "color": "#EDF1F6"
+  },
+  "h1": {
+    "fontSize": 20,
+    "fontWeight": "bold",
+    "letterSpacing": 1,
+    "color": "#EDF1F6"
+  },
+  "h2": {
+    "fontSize": 16,
+    "fontWeight": "bold",
+    "color": "kineticArmor"
+  },
+  "body": {
+    "fontSize": 14,
+    "color": "#A3B1C2"
+  },
+  "small": {
+    "fontSize": 12,
+    "color": "#67788E"
+  },
+  "mono": {
+    "fontSize": 13,
+    "color": "#8E9FB5"
+  },
+  "accent": {
+    "color": "powerArc"
+  },
+  "cyan": {
+    "color": "abyssalCryo"
+  },
+  "hud-chip": {
+    "bg": "#0E1217E6",
+    "border": "subtle",
+    "borderColor": "#2C3746",
+    "radius": 9,
+    "pad": [
+      3,
+      8
+    ],
+    "fontSize": 11,
+    "color": "#8E9FB5",
+    "h": 20
+  },
+  "slot": {
+    "bg": "#11161D",
+    "border": "subtle",
+    "borderColor": "#2C3746",
+    "radius": 4,
+    "align": "center",
+    "fontSize": 11,
+    "color": "#67788E",
+    "hoverBorder": "#FFB830",
+    "hoverBg": "#241D10",
+    "w": 56,
+    "h": 56
+  },
+  "slot-rare": {
+    "borderColor": "poiseBrass",
+    "bg": "#221A10",
+    "color": "poiseBrass"
+  },
+  "slot-epic": {
+    "borderColor": "#6A249E",
+    "bg": "#1A1024",
+    "color": "#9D5BD8"
+  },
+  "tab": {
+    "bg": "#161C24",
+    "border": "subtle",
+    "borderColor": "#232D3A",
+    "align": "center",
+    "fontSize": 13,
+    "color": "#8E9FB5",
+    "hoverBorder": "#47586E",
+    "hoverColor": "#C9D1D9",
+    "w": 96,
+    "h": 34
+  },
+  "tab-selected": {
+    "bg": "#1E2631",
+    "color": "#EDF1F6",
+    "borderColor": "#FFB830"
+  },
+  "screen": {
+    "bg": "transparent",
+    "border": "none",
+    "dir": "column",
+    "justify": "center",
+    "alignCross": "center",
+    "grow": 1,
+    "shrink": 0
+  },
+  "voltage-rail": {
+    "bg": "#C79A4B",
+    "w": 3
+  }
+}

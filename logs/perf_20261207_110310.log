@@ -1,0 +1,219 @@
+=== STRATA perf log Mon Dec 07 11:03:10 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=ultra renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 162 ms in phase=idle (phase for 163 ms, frame gap 163 ms) stack top:
+    at org.lwjgl.openal.AL10.alGenSources(AL10.java:654)
+    at bf.audio.OpenAlBackend.init(OpenAlBackend.java:58)
+    at bf.Main.main(Main.java:611)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=730MB max=7924MB [gc] collections=15 time=145ms [q] mesher=0 upload=0 dirty=19%n[thread] thread=main state=RUNNABLE
+    at bf.world.World.initLight(World.java:484)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:399)
+    at bf.Main.main(Main.java:955)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=20 avgMs=49.7 p95=144.9 max=353.8 | poll=0.0 tick=10.7 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=36.7 swap=0.6 | gpu: sky=13 terr=0 water=0 post=6 total=0 | heap=930/7924MB gc=0/0ms | q: mesher=7 upload=3 dirty=91 loaded=97 | cpu=38% hitches=1
+[HITCH] 187 ms in phase=simTick (phase for 10 ms, frame gap 187 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:940)
+    at bf.world.World.chunk(World.java:129)
+    at bf.world.World.chunkAt(World.java:142)
+    at bf.world.World.isLoaded(World.java:207)
+    at bf.world.World.relightChannel(World.java:661)
+    at bf.world.World.relightCell(World.java:631)
+    at bf.world.World.processRelights(World.java:619)
+    at bf.Main.main(Main.java:1402)
+[HITCH] 238 ms in phase=simTick (phase for 12 ms, frame gap 238 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunk(World.java:129)
+    at bf.world.World.chunkAt(World.java:142)
+    at bf.world.World.isLoaded(World.java:207)
+    at bf.world.World.relightChannel(World.java:657)
+    at bf.world.World.relightCell(World.java:632)
+    at bf.world.World.processRelights(World.java:619)
+    at bf.Main.main(Main.java:1402)
+[HITCH] 288 ms in phase=simTick (phase for 17 ms, frame gap 289 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:594)
+    at bf.Main.main(Main.java:1401)
+[HITCH] 339 ms in phase=simTick (phase for 11 ms, frame gap 340 ms) stack top:
+    at bf.entity.Player.world(Player.java:203)
+    at bf.entity.SentryBolt.world(SentryBolt.java:25)
+    at bf.entity.Projectile.tick(Projectile.java:35)
+    at bf.entity.EntityManager.update(EntityManager.java:120)
+    at bf.Main.main(Main.java:1459)
+[HITCH] 390 ms in phase=simTick (phase for 4 ms, frame gap 390 ms) stack top:
+    at bf.world.World.relightChannel(World.java:743)
+    at bf.world.World.relightCell(World.java:632)
+    at bf.world.World.processRelights(World.java:619)
+    at bf.Main.main(Main.java:1402)
+[HITCH] 441 ms in phase=simTick (phase for 3 ms, frame gap 441 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:936)
+    at bf.world.World.chunk(World.java:129)
+    at bf.world.World.chunkAt(World.java:142)
+    at bf.world.World.isLoaded(World.java:207)
+    at bf.world.World.relightChannel(World.java:661)
+    at bf.world.World.relightCell(World.java:632)
+    at bf.world.World.processRelights(World.java:619)
+    at bf.Main.main(Main.java:1402)
+[HITCH] 491 ms in phase=simTick (phase for 18 ms, frame gap 492 ms) stack top:
+    at java.base/jdk.internal.misc.Unsafe.allocateUninitializedArray(Unsafe.java:1380)
+    at java.base/java.lang.StringConcatHelper.newArray(StringConcatHelper.java:511)
+    at java.base/java.lang.StringConcatHelper.simpleConcat(StringConcatHelper.java:435)
+    at bf.Main.main(Main.java:1890)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 0.5 s)
+[heap] used=1481MB max=7924MB [gc] collections=19 time=182ms [q] mesher=37 upload=37 dirty=199%n[thread] thread=main state=RUNNABLE
+    at bf.game.TerritorySystem.tick(TerritorySystem.java:119)
+    at bf.Main.main(Main.java:1393)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 1.6 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 1.6 s)
+[heap] used=1314MB max=7924MB [gc] collections=20 time=199ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write0(Native Method)
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write(UnixFileDispatcherImpl.java:65)
+    at java.base/sun.nio.ch.IOUtil.writeFromNativeBuffer(IOUtil.java:137)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:102)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:72)
+    at java.base/sun.nio.ch.FileChannelImpl.write(FileChannelImpl.java:322)
+    at java.base/sun.nio.ch.ChannelOutputStream.writeFully(ChannelOutputStream.java:68)
+    at java.base/sun.nio.ch.ChannelOutputStream.write(ChannelOutputStream.java:105)
+    at java.base/java.nio.file.Files.write(Files.java:3510)
+    at java.base/java.nio.file.Files.writeString(Files.java:3727)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 2.6 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 2.6 s)
+[heap] used=994MB max=7924MB [gc] collections=24 time=214ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/java.nio.file.Files.writeString(Files.java:3720)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 3.6 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 3.6 s)
+[heap] used=1162MB max=7924MB [gc] collections=25 time=217ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write0(Native Method)
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write(UnixFileDispatcherImpl.java:65)
+    at java.base/sun.nio.ch.IOUtil.writeFromNativeBuffer(IOUtil.java:137)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:102)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:72)
+    at java.base/sun.nio.ch.FileChannelImpl.write(FileChannelImpl.java:322)
+    at java.base/sun.nio.ch.ChannelOutputStream.writeFully(ChannelOutputStream.java:68)
+    at java.base/sun.nio.ch.ChannelOutputStream.write(ChannelOutputStream.java:105)
+    at java.base/java.nio.file.Files.write(Files.java:3510)
+    at java.base/java.nio.file.Files.writeString(Files.java:3727)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 4.7 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 4.7 s)
+[heap] used=1103MB max=7924MB [gc] collections=26 time=219ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open0(Native Method)
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open(UnixNativeDispatcher.java:72)
+    at java.base/sun.nio.fs.UnixChannelFactory.open(UnixChannelFactory.java:259)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:133)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:146)
+    at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:259)
+    at java.base/java.nio.file.spi.FileSystemProvider.newOutputStream(FileSystemProvider.java:482)
+    at java.base/java.nio.file.Files.newOutputStream(Files.java:228)
+    at java.base/java.nio.file.Files.write(Files.java:3505)
+    at java.base/java.nio.file.Files.writeString(Files.java:3727)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 5.7 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 5.7 s)
+[heap] used=1109MB max=7924MB [gc] collections=29 time=227ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write0(Native Method)
+    at java.base/sun.nio.ch.UnixFileDispatcherImpl.write(UnixFileDispatcherImpl.java:65)
+    at java.base/sun.nio.ch.IOUtil.writeFromNativeBuffer(IOUtil.java:137)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:102)
+    at java.base/sun.nio.ch.IOUtil.write(IOUtil.java:72)
+    at java.base/sun.nio.ch.FileChannelImpl.write(FileChannelImpl.java:322)
+    at java.base/sun.nio.ch.ChannelOutputStream.writeFully(ChannelOutputStream.java:68)
+    at java.base/sun.nio.ch.ChannelOutputStream.write(ChannelOutputStream.java:105)
+    at java.base/java.nio.file.Files.write(Files.java:3510)
+    at java.base/java.nio.file.Files.writeString(Files.java:3727)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 6.7 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 6.7 s)
+[heap] used=943MB max=7924MB [gc] collections=30 time=229ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at bf.game.CampaignStateMachine.evaluate(CampaignStateMachine.java:106)
+    at bf.Main.lambda$main$1(Main.java:363)
+    at bf.world.save.WorldStateLedger.fire(WorldStateLedger.java:37)
+    at bf.world.save.WorldStateLedger.setString(WorldStateLedger.java:73)
+    at bf.game.TerritorySystem.writeTier(TerritorySystem.java:64)
+    at bf.game.TerritorySystem.tick(TerritorySystem.java:102)
+    at bf.Main.main(Main.java:1393)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 7.7 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 7.7 s)
+[heap] used=1831MB max=7924MB [gc] collections=30 time=229ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/java.lang.StackTraceElement.isHashedInJavaBase(StackTraceElement.java:522)
+    at java.base/java.lang.StackTraceElement.computeFormat(StackTraceElement.java:488)
+    at java.base/java.lang.StackTraceElement.of(StackTraceElement.java:585)
+    at java.base/java.lang.StackTraceElement.of(StackTraceElement.java:568)
+    at java.base/java.lang.Throwable.getOurStackTrace(Throwable.java:863)
+    at java.base/java.lang.Throwable.getStackTrace(Throwable.java:855)
+    at bf.Main.main(Main.java:1882)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 8.7 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 8.7 s)
+[heap] used=1575MB max=7924MB [gc] collections=31 time=238ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at bf.world.ElectricalSystem.tick(ElectricalSystem.java:454)
+    at bf.Main.main(Main.java:1392)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 9.8 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 9.8 s)
+[heap] used=1290MB max=7924MB [gc] collections=32 time=240ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/java.nio.ByteBuffer.wrap(ByteBuffer.java:465)
+    at java.base/sun.nio.ch.ChannelInputStream.read(ChannelInputStream.java:98)
+    at java.base/java.nio.file.Files.read(Files.java:3237)
+    at java.base/java.nio.file.Files.readAllBytes(Files.java:3288)
+    at java.base/java.nio.file.Files.readString(Files.java:3359)
+    at java.base/java.nio.file.Files.readString(Files.java:3318)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=17 avgMs=59.5 p95=137.3 max=353.8 | poll=0.1 tick=16.5 gen=0.0 light=0.0 meshUp=2.6 upload=1.5 save=0.0 render=38.3 swap=0.6 | gpu: sky=16 terr=0 water=0 post=6 total=0 | heap=1241/7924MB gc=0/0ms | q: mesher=37 upload=37 dirty=178 loaded=215 | cpu=21% hitches=8
+[FREEZE] 10.8 s - main thread unresponsive (phase=simTick, phase age 0.0 s, frame gap 10.8 s)
+[heap] used=1079MB max=7924MB [gc] collections=33 time=242ms [q] mesher=37 upload=37 dirty=202%n[thread] thread=main state=RUNNABLE
+    at java.base/java.lang.String.getBytesNoRepl(String.java:936)
+    at java.base/java.lang.System$2.getBytesNoRepl(System.java:2499)
+    at java.base/java.nio.file.Files.writeString(Files.java:3724)
+    at java.base/java.nio.file.Files.writeString(Files.java:3667)
+    at bf.Main.main(Main.java:1890)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-save WAITING%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+=== final summary Mon Dec 07 11:03:25 WIB 2026 ===
+[sum] uptime=15.1s frames=277 avgFps=2.8 hitches=8 freezes=12
+[sum] phase totals: glfwPollEvents=15ms simTick=4417ms meshSnapshot=666ms vboUpload=394ms autosave=1ms renderSubmit=10570ms glfwSwapBuffers=179ms 
+[tail] last 42 frames:
+  f=  353.79 gpu=  0.0 heap=806/7924MB gc=15/145ms q=0/0 hitch=false
+  f=  144.92 gpu=  0.0 heap=814/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   28.37 gpu=  0.0 heap=826/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   14.52 gpu=  0.0 heap=830/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   14.79 gpu=  0.0 heap=830/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   76.79 gpu=  0.0 heap=759/7924MB gc=1/8ms q=0/0 hitch=false
+  f=   33.15 gpu=  0.0 heap=767/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   27.26 gpu=  0.0 heap=775/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   31.58 gpu=  0.0 heap=779/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   13.84 gpu=  0.0 heap=783/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   22.54 gpu=  0.0 heap=787/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   16.25 gpu=  0.0 heap=795/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   29.62 gpu=  0.0 heap=807/7924MB gc=0/0ms q=1/0 hitch=false
+  f=   16.12 gpu=  0.0 heap=811/7924MB gc=0/0ms q=1/0 hitch=false
+  f=   33.94 gpu=  0.0 heap=819/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   19.33 gpu=  0.0 heap=827/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   42.69 gpu=  0.0 heap=851/7924MB gc=0/0ms q=1/1 hitch=false
+  f=   49.75 gpu=  0.0 heap=891/7924MB gc=0/0ms q=4/0 hitch=false
+  f=   54.51 gpu=  0.0 heap=802/7924MB gc=1/9ms q=5/0 hitch=false
+  f=   33.58 gpu=  0.0 heap=818/7924MB gc=0/0ms q=5/0 hitch=false
+  f=   35.49 gpu=  0.0 heap=826/7924MB gc=0/0ms q=4/0 hitch=false
+  f=   30.84 gpu=  0.0 heap=838/7924MB gc=0/0ms q=4/1 hitch=false
+  f=   24.18 gpu=  0.0 heap=858/7924MB gc=0/0ms q=5/1 hitch=false
+  f=   39.19 gpu=  0.0 heap=878/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   56.19 gpu=  0.0 heap=930/7924MB gc=0/0ms q=7/3 hitch=false
+  f=   54.89 gpu=  0.0 heap=946/7924MB gc=0/0ms q=8/8 hitch=false
+  f=   40.27 gpu=  0.0 heap=962/7924MB gc=0/0ms q=8/8 hitch=false
+  f=   55.37 gpu=  0.0 heap=994/7924MB gc=0/0ms q=8/8 hitch=false
+  f=   76.68 gpu=  0.0 heap=838/7924MB gc=1/9ms q=8/8 hitch=false
+  f=  137.30 gpu=  0.0 heap=874/7924MB gc=0/0ms q=10/10 hitch=false
+  f=   94.95 gpu=  0.0 heap=926/7924MB gc=0/0ms q=13/13 hitch=false
+  f=   71.38 gpu=  0.0 heap=962/7924MB gc=0/0ms q=10/10 hitch=false
+  f=   63.83 gpu=  0.0 heap=1006/7924MB gc=0/0ms q=11/11 hitch=false
+  f=   95.96 gpu=  0.0 heap=1070/7924MB gc=0/0ms q=20/20 hitch=false
+  f=  109.49 gpu=  0.0 heap=1142/7924MB gc=0/0ms q=25/25 hitch=false
+  f=  136.89 gpu=  0.0 heap=973/7924MB gc=1/11ms q=35/35 hitch=false
+  f=   63.20 gpu=  0.0 heap=1037/7924MB gc=0/0ms q=39/39 hitch=false
+  f=   40.74 gpu=  0.0 heap=1065/7924MB gc=0/0ms q=39/39 hitch=false
+  f=   47.80 gpu=  0.0 heap=1097/7924MB gc=0/0ms q=34/34 hitch=false
+  f=   41.59 gpu=  0.0 heap=1129/7924MB gc=0/0ms q=33/33 hitch=false
+  f=   41.65 gpu=  0.0 heap=1165/7924MB gc=0/0ms q=32/32 hitch=false
+  f=   84.57 gpu=  0.0 heap=1241/7924MB gc=0/0ms q=37/37 hitch=true
+=== end of log ===

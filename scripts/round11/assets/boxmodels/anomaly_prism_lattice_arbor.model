@@ -1,0 +1,37 @@
+# ANOMALY PRISM LATTICE ARBOR, GROUND STAGE (_2/_3) - NEWLY AUTHORED ROUND 11.
+#
+# PROVENANCE: anomaly_prism_lattice_arbor_2/_3 have NO authoring source and
+# never shipped as boxmodels (ROUND 7B finding, re-verified ROUND 11). This
+# is a NEWLY AUTHORED replacement in the established designbridge model
+# grammar - not a restored original - derived from the base species' S4
+# identity: pale cast-concrete ceramic trunk, cast-iron lattice crossbars,
+# brass gimbal joints, prism glass crystals (see structures/anomaly_prism_
+# lattice_arbor.json). Shipped under both _2/_3 keys per the ground species
+# convention. 16 vox = 1 m; the young arbor stands 30 vox (1.9 m) on the
+# Fractured Spire.
+model anomaly_prism_lattice_arbor
+bone trunk pivot=(0,0,0)
+  # ceramic root collar + trunk
+  box from=(-3,0,-3) to=(3,2,3) color=#eae6df
+  box from=(-2,2,-2) to=(2,14,2) color=#eae6df
+  # gold gauge fused to the trunk
+  box from=(2,6,2) to=(3,8,3) color=#8a6a30
+bone lattice pivot=(0,8,0)
+  # cast-iron crossbars, two ranks
+  box from=(-8,8,-1) to=(-2,9,1) color=#20262b
+  box from=(2,8,-1) to=(8,9,1) color=#20262b
+  box from=(-1,12,-8) to=(1,13,-2) color=#20262b
+  box from=(-1,12,2) to=(1,13,8) color=#20262b
+bone joints pivot=(0,8,0)
+  # brass gimbal joints at the crossbar ends
+  box from=(-9,8,-1) to=(-8,10,1) color=#c79a4b
+  box from=(8,8,-1) to=(9,10,1) color=#c79a4b
+  box from=(-1,12,-9) to=(1,14,-8) color=#c79a4b
+  box from=(-1,12,8) to=(1,14,9) color=#c79a4b
+bone prisms pivot=(0,14,0)
+  # prism crystals above every joint + the crown
+  box from=(-9,10,-1) to=(-8,13,1) color=#dfffff
+  box from=(8,10,-1) to=(9,13,1) color=#dfffff
+  box from=(-1,14,-9) to=(1,17,-8) color=#dfffff
+  box from=(-1,14,8) to=(1,17,9) color=#dfffff
+  box from=(-1,14,-1) to=(1,19,1) color=#dfffff

@@ -1,0 +1,1419 @@
+package bf.ui.kit;
+
+import bf.gfx.Shader;
+import bf.gfx.Ui2D;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11;
+
+/**
+ * R14 UiKit PRODUCTION HOST.
+ *
+ * KitHost (R13) stays as the uiproto comparison harness; THIS class is the
+ * production player-facing UI. It owns:
+ *
+ *   - the screen stack (pause / inventory / armor / crafting / character /
+ *     controls / codex / settings graphics|display|audio / confirm / hud)
+ *   - controllers per screen (bf.ui.prod.Screens) that sync the view-model
+ *     from REAL game state (PlayerInventory, Equipment, Crafting, Keybinds,
+ *     GuideData, SettingsRegistry) every frame while the screen is open -
+ *     the UI can only display authoritative data, never fabricate it;
+ *   - input: mouse hover/press, keyboard focus navigation, gamepad,
+ *     text-entry fields (KitText) with clipboard and caret;
+ *   - drag-and-drop with an exact item-identity cursor stack (counts and
+ *     durability can never duplicate or vanish - HeadlessTest verifies);
+ *   - notifications/toasts overlay + tooltips + the display confirm modal;
+ *   - UI scale from the settings registry x the OS framebuffer DPI ratio
+ *     (B2), applied to layout, fonts, hitboxes, tooltips, dialogs.
+ *
+ * Rendering goes through KitDraw on the existing hud shader contract inside
+ * the live game frame - zero new GL programs (the R13 architecture law).
+ * Rollback: --legacy-ui boots the pre-R13 Menu/Inventory UI (mode OFF).
+ */
+public final class KitApp {
+    // ---- the game-service bridge (Main implements; keeps kit game-agnostic) --
+    public interface Services {
+        bf.game.GameState state();
+        bf.entity.Player player();
+        bf.game.PlayerInventory inventory();
+        bf.item.Equipment equipment();
+        bf.item.WeaponLoadout loadout();
+        boolean creativeMode();
+        boolean benchNear();
+        void toast(String msg);
+        void regenerate(long seed);
+        int saveNow();
+        void quit();
+        void dropStack(bf.game.ItemStack stack);
+        /** R14B (P0.6): the visible save-status line for the HUD chip and the
+        *  pause row ("SAVING", "SAVED 12s AGO", "AUTOSAVE OFF - SAVED ...").
+        *  Default: empty (screens hide the row when blank). */
+        default String saveStatus() { return ""; }
+        /** R14B P0: save world + relaunch with the GPU-mode environment
+        *  injected (the only moment the GL driver can be re-picked). */
+        default boolean gpuRestart() { return false; }
+        /** canonical equip: Equipment.equip + the legacy armorDefense/
+   *  equippedArmor mirror (the exact InputController semantics). */
+        boolean equipPiece(int itemId);
+        /** canonical unequip (first production caller): Equipment.unequip +
+   *  mirror removal; returns the itemId placed into the pack, 0 on fail. */
+        int unequipPiece(int slotIdx);
+        DesignBridgeHandle designBridge();
+
+        /** the live tile atlas (GL array texture name) for slot icons. */
+        int atlasTexture();
+    }
+
+    /** minimal handle so the armor screen can render the paper doll. */
+    public interface DesignBridgeHandle {
+        int renderPaperDoll(Ui2D out, float x, float y, float scale, bf.item.Equipment eq);
+    }
+
+    public static final String[] SCREENS = {
+        "pause", "inventory", "armor", "crafting", "character", "controls",
+        "codex", "graphics", "display", "audio", "confirm", "main_menu",
+    };
+
+    private static boolean booted;
+    private static boolean failed;
+    private static String failure;
+    private static KitFont font;
+
+    private static KitDraw draw;
+    private static KitLayout layout;
+    private static Ui2D shared2d; // paper doll / icon side-channel
+    private static final Map<String, KitDocument> docs = new LinkedHashMap<>();
+    private static final List<String> stack = new ArrayList<>(); // screen stack
+    private static Services svc;
+    private static int fbW = 1280, fbH = 720;
+    private static float dpiRatio = 1.0F;
+    private static float uiScale = 1.0F;
+
+    // interaction state
+    private static float mouseX = -9999, mouseY = -9999;
+    private static KitElement hover;
+    private static KitElement pressedOn;
+    private static int pressMods;
+    private static KitElement focusEl;
+    private static float tooltipDelay;
+    private static KitElement tooltipOwner;
+    private static KitElement textInputOwner;
+    private static final Map<KitElement, KitText> textFields = new java.util.IdentityHashMap<>();
+    private static long glfwWindow = -1;
+
+    // drag & drop cursor stack (exact identity, never duplicated)
+    private static bf.game.ItemStack held;
+    private static int heldFromSlot = -1;
+
+    // notifications
+    private static final List<Notify> notifyItems = new ArrayList<>();
+
+    private static final class Notify {
+        final String title;
+        final String body;
+        float ttl = 4.0F;
+        Notify(String t, String b) { this.title = t; this.body = b; }
+    }
+
+    // display-confirm state mirror
+    private static boolean displayConfirmVisible;
+
+    // measurements (F3 + regression evidence)
+    public static long initNanos;
+    public static long layoutNanos;
+    public static long lastRenderNanos;
+    public static double emaRenderNanos = Double.NaN;
+
+    private KitApp() {
+    }
+
+    // ---- boot -----------------------------------------------------------------
+    public static synchronized void boot(Services services, long window, int width, int height) {
+        if (booted || failed) return;
+        long t0 = System.nanoTime();
+        svc = services;
+        glfwWindow = window;
+        fbW = width;
+        fbH = height;
+        try {
+            font = new KitFont();
+            draw = new KitDraw(new Shader("hud"));
+            shared2d = new Ui2D(new Shader("hud"));
+            DisplayService.get().attach(window);
+            rebuildScale();
+            for (String s : SCREENS) {
+                try (var in = KitApp.class.getResourceAsStream("/ui_documents/prod/" + s + ".json")) {
+                    if (in == null) throw new IllegalStateException("missing ui_documents/prod/" + s + ".json");
+                    KitDocument d = new KitDocument(s, in);
+                    docs.put(s, d);
+                }
+            }
+            if (svc != null && svc.atlasTexture() > 0) {
+                draw.setAtlasTexture(svc.atlasTexture());
+            }
+            bf.ui.prod.Screens.bindModel(); // initial view-model seed
+            GamepadNav.rescan();
+            booted = true;
+            // apply the persisted UI scale + DPI at boot (B2): both the
+            // registry value and the OS framebuffer ratio must be live from
+            // the first frame, not only after the first apply()
+            try {
+                int[] winW = new int[1], winH = new int[1];
+                GLFW.glfwGetWindowSize(window, winW, winH);
+                int[] fbW2 = new int[1], fbH2 = new int[1];
+                GLFW.glfwGetFramebufferSize(window, fbW2, fbH2);
+                if (winW[0] > 0 && winH[0] > 0) {
+                    dpiRatio = Math.max(1.0F, Math.max(
+                        (float) fbW2[0] / (float) winW[0], (float) fbH2[0] / (float) winH[0]));
+                }
+            } catch (Throwable ignore) {
+            }
+            try {
+                var st = bf.gfx.SettingsRegistry.byId("display.uiScale");
+                if (st != null && st.pending instanceof String pct) {
+                    applyUiScale(Float.parseFloat(((String) pct).replace("%", "")) / 100.0F);
+                }
+            } catch (Throwable ignore) {
+            }
+            rebuildScale();
+            relayoutAll();
+        } catch (Throwable t) {
+            failed = true;
+            failure = String.valueOf(t);
+            System.err.println("[kitapp] BOOT FAILED (production UI disabled): " + t);
+            t.printStackTrace();
+        } finally {
+            initNanos = System.nanoTime() - t0;
+        }
+    }
+
+    public static boolean booted() { return booted; }
+    public static boolean failed() { return failed; }
+    public static String failure() { return failure; }
+
+    // ---- scale (B2: registry uiScale x OS DPI) ---------------------------------
+    public static float uiScale() {
+        return uiScale;
+    }
+
+    private static float registryScale = 1.25F;
+
+    /** the settings-registry consumer for display.uiScale (B2): the layout,
+     *  fonts, hitboxes, tooltips and dialogs all derive from this product. */
+    public static void applyUiScale(float registryUiScale) {
+        registryScale = Math.max(0.5F, registryUiScale);
+        rebuildScale();
+        relayoutAll();
+    }
+
+    private static void rebuildScale() {
+        float want = Math.max(0.5F, registryScale * Math.max(1.0F, dpiRatio));
+        // R14B FIX (P0.5): the crafting/inventory panels are authored at a
+        // ~900px content width; multiplied by a 150-200% UI-scale setting on a
+        // 1280-wide window the fixed panels grew PAST the window and the header
+        // row, search box, tag buttons and status line drew on top of each
+        // other. The user-chosen scale is honored whenever the widest
+        // production screen fits the window; when it cannot, the effective
+        // scale is capped so content never overflows the stage.
+        if (fbW > 0 && fbH > 0) {
+            float capW = Math.max(0.5F, (fbW - 24.0F) / 920.0F);
+            float capH = Math.max(0.5F, (fbH - 24.0F) / 660.0F);
+            want = Math.min(want, Math.min(capW, capH));
+        }
+        uiScale = Math.max(0.5F, want);
+        layout = new KitLayout(font, uiScale);
+    }
+
+    /** OS framebuffer/window ratio (high-DPI), called on resize. */
+    public static void setDpiRatio(float r) {
+        dpiRatio = Math.max(1.0F, r);
+        rebuildScale();
+        relayoutAll();
+    }
+
+    // ---- screens -----------------------------------------------------------------
+    public static boolean active() {
+        return booted && !stack.isEmpty();
+    }
+
+    public static String current() {
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+    }
+
+    public static int stackDepth() {
+        return stack.size();
+    }
+
+    public static void show(String screen) {
+        if (!booted) return;
+        stack.clear();
+        push(screen);
+    }
+
+    public static void push(String screen) {
+        if (!booted || !docs.containsKey(screen)) return;
+        // text fields lose focus on navigation
+        textInputOwner = null;
+        stack.add(screen);
+        focusEl = null;
+        clearHoverState();
+        bf.ui.prod.Screens.onOpen(screen);
+        relayout();
+    }
+
+    public static void pop() {
+        if (!booted || stack.isEmpty()) return;
+        returnHeldToInventory();
+        stack.remove(stack.size() - 1);
+        textInputOwner = null;
+        focusEl = null;
+        clearHoverState();
+        if (!stack.isEmpty()) {
+            bf.ui.prod.Screens.onOpen(current());
+        }
+        relayout();
+    }
+
+    public static void close() {
+        if (!booted) return;
+        returnHeldToInventory();
+        stack.clear();
+        textInputOwner = null;
+        focusEl = null;
+        clearHoverState();
+    }
+
+    /** R14B FIX (P0.3) - the sticky gold Crafting outline. push/pop/close
+    *  used to null the static hover REFERENCE without resetting the element's
+    *  hovered FIELD: the button you were hovering when you clicked into
+    *  another screen kept hovered=true, so its gold border was still painted
+    *  when you came back - looking like a permanent "selected" state left by
+    *  a click. Hover is strictly pointer-inside-the-element; this resets the
+    *  field (and any press latched by the transition) so the tween can decay. */
+    private static void clearHoverState() {
+        if (hover != null) hover.hovered = false;
+        hover = null;
+        if (pressedOn != null) {
+            pressedOn.pressed = false;
+            pressedOn = null;
+        }
+        tooltipOwner = null;
+        tooltipDelay = 0.0F;
+    }
+
+    /** R14B FIX (P0.3): called by the window-focus callback - a pointer that
+    *  left the window (Alt+Tab, focus loss) stops delivering cursor-pos
+    *  events, so the last hovered element would keep its outline until the
+    *  next move inside the window. */
+    public static void clearTransientPointer() {
+        clearHoverState();
+    }
+
+    /** ESC semantics: deepest screen closes; the pause root re-closes to game. */
+    public static void escape() {
+        if (displayConfirmVisible) {
+            DisplayService.get().restore();
+            displayConfirmVisible = false;
+            pop();
+            return;
+        }
+        if (stack.size() > 1) {
+            pop();
+        } else {
+            close();
+        }
+    }
+
+    public static void openPauseOrClose() {
+        if (active()) {
+            escape();
+        } else {
+            show("pause");
+        }
+    }
+
+    private static KitDocument doc() {
+        String c = current();
+        return c == null ? null : docs.get(c);
+    }
+
+    private static void relayout() {
+        KitDocument d = doc();
+        if (d == null) return;
+        long t0 = System.nanoTime();
+        layout.layout(d.root, fbW, fbH);
+        layoutNanos = System.nanoTime() - t0;
+    }
+
+    private static void relayoutAll() {
+        for (KitDocument d : docs.values()) {
+            layout.layout(d.root, fbW, fbH);
+        }
+    }
+
+    // ---- per-frame ---------------------------------------------------------------
+    public static void update(float dt) {
+        if (!booted) return;
+        // view-model refresh from authoritative game state (only while open:
+        // bound data is always live, never cached fabrications). The layout
+        // pass runs EVERY open frame after bindings: list rebuilds (repeater
+        // children are FRESH elements at 0,0) are invisible without it - the
+        // revision-detection variant shipped empty slot grids in the first
+        // build (VLM-caught). Cost: the R13-measured 0.03ms layout pass.
+        if (!stack.isEmpty()) {
+            bf.ui.prod.Screens.bindFrame();
+            KitDocument d = doc();
+            if (d != null) {
+                d.applyBindings();
+                relayout();
+            }
+        }
+        // hover tweens
+        KitDocument d = doc();
+        if (d != null) {
+            float speed = Math.max(1.0F, dt * 1000.0F / 95.0F);
+            d.root.forEach(el -> {
+                float target = el.hovered ? 1.0F : 0.0F;
+                el.hoverAmount += (target - el.hoverAmount) * Math.min(1.0F, 0.35F * speed);
+            });
+            if (focusEl != null && "textinput".equals(focusEl.type)) {
+                focusEl.caretBlink += dt;
+            }
+        }
+        if (tooltipDelay > 0) tooltipDelay -= dt;
+        // notification expiry
+        for (int i = notifyItems.size() - 1; i >= 0; i--) {
+            notifyItems.get(i).ttl -= dt;
+            if (notifyItems.get(i).ttl <= 0) notifyItems.remove(i);
+        }
+        // display confirm countdown (B1)
+        if (DisplayService.get().tickConfirm()) {
+            notify("DISPLAY", "UNCHANGED - PREVIOUS MODE RESTORED");
+            displayConfirmVisible = false;
+            if ("confirm".equals(current())) pop();
+        }
+        GamepadNav.poll(dt);
+    }
+
+    // ---- render --------------------------------------------------------------------
+    public static void render() {
+        if (!booted || (stack.isEmpty() && notifyItems.isEmpty())) return;
+        long t0 = System.nanoTime();
+        KitDocument d = doc();
+        if (d != null) {
+            draw.begin(fbW, fbH);
+            paintTree(d.root, true);
+            draw.end();
+        }
+        // overlays (own pass so screen batching stays simple)
+        draw.begin(fbW, fbH);
+        paintNotifications();
+        if (d != null) {
+            paintDragGhost();
+            paintTooltip();
+        }
+        draw.end();
+        lastRenderNanos = System.nanoTime() - t0;
+        if (Double.isNaN(emaRenderNanos)) emaRenderNanos = lastRenderNanos;
+        else emaRenderNanos = emaRenderNanos * 0.992 + lastRenderNanos * 0.008;
+    }
+
+    /** the dim veil behind modal screens (world stays visible - R13 law). */
+    public static void renderVeil() {
+        if (!booted || stack.isEmpty()) return;
+        try {
+            if (shared2d == null) shared2d = new Ui2D(new Shader("hud"));
+            shared2d.begin(fbW, fbH);
+            shared2d.rect(0.0F, 0.0F, fbW, fbH, 0.012F, 0.016F, 0.023F, 0.62F);
+            shared2d.end();
+        } catch (Throwable t) {
+            System.err.println("[kitapp] veil failed: " + t);
+        }
+    }
+
+    private static float[] rgba(String spec) {
+        return KitStyle.rgba(spec);
+    }
+
+    /** paints one element subtree; scroll-areas clip + offset their children. */
+    private static void paintTree(KitElement el, boolean rootCall) {
+        if (!el.visible) return;
+        paintElement(el);
+        boolean scroll = "scroll-area".equals(el.type);
+        if (scroll) {
+            draw.pushClip(el.x, el.y, el.w, el.h);
+        }
+        for (KitElement c : el.children) {
+            if (scroll) {
+                paintOffset(c, el.scrollY);
+            } else {
+                paintTree(c, false);
+            }
+        }
+        if (scroll) {
+            draw.popClip();
+            paintScrollbar(el);
+        }
+    }
+
+    /** recursive paint with a vertical scroll offset (clip stack active). */
+    private static void paintOffset(KitElement el, float offY) {
+        if (!el.visible) return;
+        el.y -= offY;
+        paintElement(el);
+        for (KitElement c : el.children) paintOffset(c, offY);
+        el.y += offY;
+    }
+
+    private static void paintScrollbar(KitElement el) {
+        if (el.scrollMax <= 0) return;
+        float barH = Math.max(24 * uiScale, el.h * el.h / Math.max(1, el.h + el.scrollMax));
+        float trackY = el.y;
+        float trackH = el.h;
+        float frac = el.scrollMax > 0 ? el.scrollY / el.scrollMax : 0;
+        float thumbY = trackY + (trackH - barH) * frac;
+        draw.rect(el.x + el.w - 4, trackY, 3, trackH, 0.08F, 0.1F, 0.13F, 0.8F);
+        draw.rect(el.x + el.w - 4, thumbY, 3, barH, 0.42F, 0.48F, 0.58F, 0.95F);
+    }
+
+    private static void paintElement(KitElement el) {
+        KitStyle s = el.style;
+        float x = el.x, y = el.y, w = el.w, h = el.h;
+        float ha = el.hoverAmount;
+        switch (el.type) {
+            case "text" -> paintText(el, s, x, y, w, h);
+            case "button" -> {
+                String bg = el.pressed && s.activeBg != null ? s.activeBg
+                    : el.hovered && s.hoverBg != null ? s.hoverBg : s.bg;
+                String bc = el.focused ? (s.focusBorder != null ? s.focusBorder : "#3BBDF5")
+                    : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken;
+                float[] b = rgba(spec(bc));
+                float cham = Math.max(s.chamfer, 3) * uiScale;
+                float[] bgc = rgba(bg);
+                draw.chamferRect(x, y, w, h, cham, bgc[0], bgc[1], bgc[2], bgc[3]);
+                draw.border(x, y, w, h, b[0], b[1], b[2], el.enabled ? 0.95F : 0.35F);
+                if (!el.enabled) {
+                    draw.rect(x, y, w, h, 0.02F, 0.02F, 0.03F, 0.45F);
+                }
+                paintText(el, s, x, y, w, h);
+            }
+            case "toggle" -> {
+                float[] bg = rgba(el.hovered && s.hoverBg != null ? s.hoverBg : s.bg);
+                float[] bc = rgba(spec(el.focused ? "#3BBDF5"
+                    : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken));
+                draw.chamferRect(x, y, w, h, 4 * uiScale, bg[0], bg[1], bg[2], bg[3]);
+                draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
+                float knobW = w * 0.5F - 3 * uiScale;
+                if (el.on) {
+                    float[] v = rgba("#FFB830");
+                    draw.rect(x + 2, y + 2, w - 4, h - 4, v[0] * 0.14F, v[1] * 0.14F, v[2] * 0.14F, 0.75F);
+                    draw.rect(x + w - knobW - 2, y + 2, knobW, h - 4, v[0], v[1], v[2], 0.95F);
+                } else {
+                    draw.rect(x + 2, y + 2, knobW, h - 4, 0.32F, 0.33F, 0.36F, 0.9F);
+                }
+            }
+            case "slider" -> {
+                float trackY = y + h * 0.5F - 5 * uiScale;
+                draw.chamferRect(x, trackY, w, 10 * uiScale, 3 * uiScale, 0.055F, 0.071F, 0.09F, 0.95F);
+                draw.border(x, trackY, w, 10 * uiScale, 0.17F, 0.21F, 0.27F, 0.9F);
+                float frac = Math.max(0, Math.min(1, (el.value - el.min) / Math.max(1, el.max - el.min)));
+                float[] v = rgba("#FFB830");
+                draw.rect(x + 1, trackY + 1, Math.max(0, (w - 2) * frac), 10 * uiScale - 2, v[0] * 0.9F, v[1] * 0.9F, v[2] * 0.9F, 0.95F);
+                draw.rect(x + 1 + (w - 2) * frac - 2, trackY - 2, 4, 14 * uiScale, 1.0F, 0.85F, 0.5F, 1.0F);
+            }
+            case "option" -> {
+                float bw = Math.max(60 * uiScale, (w - (el.options.size() - 1) * 4) / (float) el.options.size());
+                for (int i = 0; i < el.options.size(); i++) {
+                    float bx = x + i * (bw + 4);
+                    boolean sel = i == el.selected;
+                    float[] bg = sel ? rgba("#2A3340") : rgba("#1E2631");
+                    float[] bc = sel ? rgba("#FFB830") : rgba("#47586E");
+                    draw.chamferRect(bx, y, bw, h, 3 * uiScale, bg[0], bg[1], bg[2], bg[3]);
+                    draw.border(bx, y, bw, h, bc[0], bc[1], bc[2], bc[3]);
+                    String t = el.options.get(i);
+                    float fs = 12 * uiScale;
+                    float tw = font.advance(KitFont.REGULAR, t) * (fs / KitFont.unit());
+                    draw.text(font, KitFont.REGULAR, t, bx + (bw - tw) * 0.5F,
+                        y + (h - font.lineHeight(fs)) * 0.5F,
+                        fs, sel ? 1 : 0.7F, sel ? 0.95F : 0.76F, sel ? 1 : 0.83F, 1);
+                }
+            }
+            case "slot" -> {
+                float[] bg = rgba(el.hovered && s.hoverBg != null ? s.hoverBg : s.bg);
+                String bcs = el.focused ? "#3BBDF5"
+                    : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken;
+                float[] bc = rgba(spec(bcs));
+                draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
+                draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
+                paintIconContent(el, x, y, w, h);
+            }
+            case "textinput" -> {
+                float[] bg = rgba(el.focused ? "#131A24" : s.bg.equals("transparent") ? "#11161D" : s.bg);
+                float[] bc = rgba(spec(el.focused ? "#FFB830"
+                    : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken));
+                draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
+                draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
+                KitText tf = textFields.get(el);
+                String shown = tf != null ? tf.text() : el.text;
+                if (shown.isEmpty() && !el.placeholder.isEmpty() && el != textInputOwner) {
+                    float fs = s.fontSize * uiScale;
+                    float phw = font.advance(KitFont.REGULAR, el.placeholder) * (fs / KitFont.unit());
+                    draw.text(font, KitFont.REGULAR, el.placeholder,
+                        x + s.padL * uiScale, y + (h - font.lineHeight(fs)) * 0.5F, fs, 0.32F, 0.38F, 0.46F, 0.9F);
+                } else if (!shown.isEmpty()) {
+                    float fs = s.fontSize * uiScale;
+                    float tx = x + s.padL * uiScale;
+                    // caret-anchored horizontal scroll (long text stays editable)
+                    float caretW = font.advance(KitFont.REGULAR,
+                        shown.substring(0, Math.min(shown.length(), tf != null ? tf.caret() : shown.length())))
+                        * (fs / KitFont.unit());
+                    float avail = w - (s.padL + s.padR) * uiScale;
+                    if (caretW > avail) tx -= caretW - avail;
+                    draw.text(font, KitFont.REGULAR, shown, tx,
+                        y + (h - font.lineHeight(fs)) * 0.5F, fs, 0.87F, 0.92F, 0.96F, 1);
+                    if (tf != null && tf.hasSelection()) {
+                        int a = Math.min(tf.caret(), tf.anchor());
+                        int b = Math.max(tf.caret(), tf.anchor());
+                        float selX = tx + font.advance(KitFont.REGULAR, shown.substring(0, a)) * (fs / KitFont.unit());
+                        float selW = font.advance(KitFont.REGULAR, shown.substring(a, b)) * (fs / KitFont.unit());
+                        draw.rect(selX, y + 3 * uiScale, Math.max(2, selW), h - 6 * uiScale, 0.24F, 0.74F, 0.96F, 0.28F);
+                    }
+                }
+                if (el == textInputOwner && (el.caretBlink * 2.0F) % 1.0F < 0.5F && tf != null) {
+                    float fs = s.fontSize * uiScale;
+                    float baseX = x + s.padL * uiScale;
+                    float avail = w - (s.padL + s.padR) * uiScale;
+                    float caretW = font.advance(KitFont.REGULAR, shown.substring(0, tf.caret())) * (fs / KitFont.unit());
+                    if (caretW > avail) baseX -= caretW - avail;
+                    float cx = baseX + caretW;
+                    draw.caret(cx, y + 4 * uiScale, h - 8 * uiScale, 0.98F, 0.75F, 0.3F, 0.95F);
+                }
+            }
+            case "tab" -> {
+                boolean sel = el.classes.contains("tab-selected");
+                float[] bg = sel ? rgba("#1E2631") : rgba("#161C24");
+                draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
+                draw.border(x, y, w, h, 0.16F, 0.18F, 0.23F, 0.9F);
+                if (sel) draw.rect(x + 2, y + h - 2, w - 4, 2, 1.0F, 0.72F, 0.19F, 0.95F);
+                paintText(el, s, x, y, w, h);
+            }
+            case "bar" -> {
+                draw.chamferRect(x, y, w, h, 2 * uiScale, 0.07F, 0.09F, 0.12F, 1);
+                float frac = Math.max(0, Math.min(1, (el.value - el.min) / Math.max(1, el.max - el.min)));
+                draw.rect(x + 1, y + 1, Math.max(0, (w - 2) * frac), h - 2, 0.78F, 0.6F, 0.29F, 0.95F);
+            }
+            case "divider" -> draw.rect(x, y, w, Math.max(1, 1 * uiScale), 0.17F, 0.21F, 0.27F, 0.9F);
+            case "spacer" -> { }
+            default -> {
+                // panel / column / row / slotgrid / screen
+                if (!"transparent".equals(s.bg)) {
+                    float[] bg = rgba(s.bg);
+                    if (s.chamfer > 0 || s.radius > 0) {
+                        float ch = Math.max(s.chamfer, s.radius) * uiScale;
+                        draw.chamferRect(x, y, w, h, ch, bg[0], bg[1], bg[2], bg[3]);
+                    } else {
+                        draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
+                    }
+                }
+                if (!"none".equals(s.border)) {
+                    float[] bc = rgba(spec(s.borderColorToken));
+                    draw.border(x, y, w, h, bc[0], bc[1], bc[2], s.borderAlpha);
+                }
+            }
+        }
+    }
+
+    private static String spec(String c) {
+        return c == null ? "borderSubtle" : (c.startsWith("#") || c.startsWith("token:")) ? c : "token:" + c;
+    }
+
+    private static String textOf(KitElement el) {
+        return el.text == null ? "" : el.text;
+    }
+
+    private static void paintText(KitElement el, KitStyle s, float x, float y, float w, float h) {
+        List<String> linesOut = el.lines.isEmpty() ? List.of(textOf(el)) : el.lines;
+        float fs = s.fontSize * uiScale;
+        float lineH = font.lineHeight(fs);
+        float blockH = linesOut.size() * lineH;
+        float ty = y + (h - blockH) * 0.5F;
+        float[] col = rgba(colorOf(el, s));
+        int page = KitStyle.pageOf(s.fontWeight);
+        for (String ln : linesOut) {
+            float tw = font.advance(page, ln) * (fs / KitFont.unit());
+            if (s.letterSpacing > 0) tw += s.letterSpacing * uiScale * Math.max(0, ln.length() - 1);
+            float tx = x;
+            if ("center".equals(s.align)) tx = x + (w - tw) * 0.5F;
+            else if ("right".equals(s.align)) tx = x + w - tw;
+            else tx = x + s.padL * uiScale;
+            draw.text(font, page, ln, tx, ty, fs, col[0], col[1], col[2], el.enabled ? col[3] : col[3] * 0.4F);
+            ty += lineH;
+        }
+    }
+
+    private static String colorOf(KitElement el, KitStyle s) {
+        String c = s.colorToken;
+        if (el.hovered && s.hoverColor != null) c = s.hoverColor;
+        if (el.pressed && s.activeColor != null) c = s.activeColor;
+        if (c == null) c = "textPrimary";
+        return (c.startsWith("#") || c.startsWith("token:")) ? c : "token:" + c;
+    }
+
+    /** slot icon content: atlas tile or projected model/glyph quads. */
+    private static void paintIconContent(KitElement el, float x, float y, float w, float h) {
+        if (el.iconItemId <= 0) return;
+        float inner = Math.min(w, h) - 12 * uiScale;
+        float ix = x + (w - inner) * 0.5F;
+        float iy = y + (h - inner) * 0.5F;
+        try {
+            bf.gfx.ItemIcons.IconSpec spec = bf.gfx.ItemIcons.specOf(el.iconItemId);
+            if (spec.kind == bf.gfx.ItemIcons.Kind.CUBE) {
+                // block item: the block registry owns the atlas layers
+                bf.game.BlockRegistry.Def def = bf.game.BlockRegistry.get().def(el.iconItemId);
+                int layer = def != null && def.layerTop >= 0 ? def.layerTop
+                    : def != null ? def.layerSide : -1;
+                if (layer >= 0) {
+                    draw.tile(ix, iy, inner, inner, layer, 1, 1, 1, 1);
+                }
+            } else {
+                List<bf.gfx.ItemIcons.IconQuad> quads = bf.gfx.ItemIcons.geometry(el.iconItemId);
+                if (quads != null) {
+                    // legacy contract: geometry coordinates multiply by the
+                    // FULL icon size (ItemIcons.draw: xy * size) - the first
+                    // build divided by an invented 44px space (invisible icons)
+                    float scale = inner;
+                    for (bf.gfx.ItemIcons.IconQuad q : quads) {
+                        draw.quadRaw(ix + q.xy[0] * scale, iy + q.xy[1] * scale,
+                            ix + q.xy[2] * scale, iy + q.xy[3] * scale,
+                            ix + q.xy[4] * scale, iy + q.xy[5] * scale,
+                            ix + q.xy[6] * scale, iy + q.xy[7] * scale, q.r, q.g, q.b, q.a);
+                    }
+                }
+            }
+            // stack count (bottom-right, tabular) - generated slots carry it
+            // as their text ("{count}" from the template)
+            String cnt = textOf(el);
+            if (!cnt.isEmpty()) {
+                float cfs = 12 * uiScale;
+                float cw = font.advance(KitFont.BOLD, cnt) * (cfs / KitFont.unit());
+                draw.text(font, KitFont.BOLD, cnt, x + w - cw - 4 * uiScale,
+                    y + h - font.lineHeight(cfs) - 3 * uiScale, cfs, 1, 0.85F, 0.45F, 1);
+            }
+        } catch (Throwable ignore) {
+            // icon resolution must never take the UI down
+        }
+    }
+
+    // ---- overlays -----------------------------------------------------------
+    public static void notify(String title, String body) {
+        notifyItems.add(new Notify(title, body));
+        if (notifyItems.size() > 5) notifyItems.remove(0);
+    }
+
+    private static void paintNotifications() {
+        float w = 300 * uiScale;
+        float h = 46 * uiScale;
+        float y = fbH - h - 24 * uiScale;
+        for (int i = notifyItems.size() - 1; i >= 0; i--) {
+            Notify n = notifyItems.get(i);
+            float a = Math.min(1, n.ttl * 2.0F);
+            float x = fbW - w - 18 * uiScale;
+            draw.chamferRect(x, y, w, h, 5 * uiScale, 0.043F, 0.055F, 0.075F, 0.92F * a);
+            draw.border(x, y, w, h, 0.78F, 0.62F, 0.29F, 0.85F * a);
+            draw.rect(x, y, 3 * uiScale, h, 0.98F, 0.72F, 0.19F, 0.95F * a);
+            float fs = 12 * uiScale;
+            draw.text(font, KitFont.BOLD, n.title, x + 12 * uiScale, y + 7 * uiScale, fs, 1, 0.85F, 0.5F, a);
+            draw.text(font, KitFont.REGULAR, n.body, x + 12 * uiScale, y + 26 * uiScale, fs, 0.75F, 0.81F, 0.9F, a);
+            y -= h + 8 * uiScale;
+        }
+    }
+
+    private static void paintDragGhost() {
+        if (held == null || held.isEmpty()) return;
+        float s = 40 * uiScale;
+        draw.chamferRect(mouseX - s / 2, mouseY - s / 2, s, s, 4 * uiScale, 0.09F, 0.11F, 0.15F, 0.97F);
+        draw.border(mouseX - s / 2, mouseY - s / 2, s, s, 1.0F, 0.72F, 0.19F, 1.0F);
+        try {
+            bf.gfx.ItemIcons.IconSpec spec = bf.gfx.ItemIcons.specOf(held.itemId);
+            if (spec.kind == bf.gfx.ItemIcons.Kind.CUBE) {
+                bf.game.BlockRegistry.Def def = bf.game.BlockRegistry.get().def(held.itemId);
+                int layer = def != null && def.layerTop >= 0 ? def.layerTop : -1;
+                if (layer >= 0) draw.tile(mouseX - s / 2 + 4, mouseY - s / 2 + 4, s - 8, s - 8, layer, 1, 1, 1, 1);
+            } else {
+                List<bf.gfx.ItemIcons.IconQuad> quads = bf.gfx.ItemIcons.geometry(held.itemId);
+                if (quads != null) {
+                    float scale = s - 8;
+                    for (bf.gfx.ItemIcons.IconQuad q : quads) {
+                        draw.quadRaw(mouseX - s / 2 + 4 + q.xy[0] * scale, mouseY - s / 2 + 4 + q.xy[1] * scale,
+                            mouseX - s / 2 + 4 + q.xy[2] * scale, mouseY - s / 2 + 4 + q.xy[3] * scale,
+                            mouseX - s / 2 + 4 + q.xy[4] * scale, mouseY - s / 2 + 4 + q.xy[5] * scale,
+                            mouseX - s / 2 + 4 + q.xy[6] * scale, mouseY - s / 2 + 4 + q.xy[7] * scale,
+                            q.r, q.g, q.b, q.a);
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        if (held.count > 1) {
+            String c = String.valueOf(held.count);
+            float fs = 13 * uiScale;
+            float cw = font.advance(KitFont.BOLD, c) * (fs / KitFont.unit());
+            draw.text(font, KitFont.BOLD, c, mouseX + s / 2 - cw - 4, mouseY + s / 2 - font.lineHeight(fs) - 2, fs, 1, 0.85F, 0.4F, 1);
+        }
+    }
+
+    private static void paintTooltip() {
+        if (tooltipOwner == null || tooltipOwner.tooltip == null) return;
+        if (tooltipDelay > 0) return;
+        KitElement.Tooltip tt = tooltipOwner.tooltip;
+        float fs = 12 * uiScale;
+        float w = 260 * uiScale;
+        float pad = 12 * uiScale;
+        float lineH = font.lineHeight(fs);
+        // measure body with wrap at the tooltip width
+        List<String> bodyLines = new ArrayList<>();
+        float avail = w - pad * 2;
+        StringBuilder line = new StringBuilder();
+        for (String word : (tt.body == null ? "" : tt.body).split(" ")) {
+            String cand = line.isEmpty() ? word : line + " " + word;
+            if (font.advance(KitFont.REGULAR, cand) * (fs / KitFont.unit()) <= avail || line.isEmpty()) {
+                line.append(line.isEmpty() ? word : " " + word);
+            } else {
+                bodyLines.add(line.toString());
+                line = new StringBuilder(word);
+            }
+        }
+        if (!line.isEmpty()) bodyLines.add(line.toString());
+        float h = pad * 2 + lineH * (1 + bodyLines.size() + (tt.facts != null ? tt.facts.length : 0) + 1);
+        float x = Math.min(Math.max(8, mouseX + 16 * uiScale), fbW - w - 8);
+        float y = Math.min(Math.max(8, mouseY + 18 * uiScale), fbH - h - 8);
+        draw.chamferRect(x, y, w, h, 5 * uiScale, 0.055F, 0.07F, 0.095F, 0.96F);
+        draw.border(x, y, w, h, 0.23F, 0.27F, 0.35F, 1);
+        draw.rect(x, y, w, 2 * uiScale, 0.98F, 0.72F, 0.19F, 0.9F);
+        float ty = y + pad;
+        draw.text(font, KitFont.BOLD, tt.title, x + pad, ty, fs, 1, 0.86F, 0.55F, 1);
+        ty += lineH;
+        for (String b : bodyLines) {
+            draw.text(font, KitFont.REGULAR, b, x + pad, ty, fs, 0.72F, 0.78F, 0.86F, 1);
+            ty += lineH;
+        }
+        if (tt.facts != null) {
+            for (String[] f : tt.facts) {
+                if (f.length < 2) continue;
+                draw.text(font, KitFont.REGULAR, f[0], x + pad, ty, fs, 0.45F, 0.52F, 0.62F, 1);
+                String v = f[1];
+                float vw = font.advance(KitFont.BOLD, v) * (fs / KitFont.unit());
+                draw.text(font, KitFont.BOLD, v, x + w - pad - vw, ty, fs, 0.87F, 0.78F, 0.45F, 1);
+                ty += lineH;
+            }
+        }
+    }
+
+    // ---- input: mouse ------------------------------------------------------
+    public static void mouseMove(float mx, float my) {
+        mouseX = mx;
+        mouseY = my;
+        KitDocument d = doc();
+        if (d == null) return;
+        KitElement hit = pickAt(d.root, mx, my, 0);
+        if (hover != null) hover.hovered = false;
+        hover = hit;
+        if (hover != null) {
+            hover.hovered = true;
+            if (hover.tooltip != null && hover != tooltipOwner) {
+                tooltipOwner = hover;
+                tooltipDelay = 0.30F;
+            }
+        } else {
+            tooltipOwner = null;
+        }
+    }
+
+    /** pick that understands scroll-area offsets. */
+    private static KitElement pickAt(KitElement el, float mx, float my, float offY) {
+        if (!el.visible) return null;
+        for (int i = el.children.size() - 1; i >= 0; i--) {
+            KitElement c = el.children.get(i);
+            KitElement hit = "scroll-area".equals(el.type)
+                ? pickAt(c, mx, my + el.scrollY, el.scrollY)
+                : pickAt(c, mx, my, offY);
+            if (hit != null) return hit;
+        }
+        boolean interactive = !el.id.isEmpty() || el.action != null || "slider".equals(el.type)
+            || "toggle".equals(el.type) || "option".equals(el.type) || "textinput".equals(el.type);
+        if (interactive && offY != 0) {
+            if (mx >= el.x && mx <= el.x + el.w && my - offY >= el.y && my - offY <= el.y + el.h) return el;
+        } else if (interactive && el.hitTest(mx, my)) {
+            return el;
+        }
+        return null;
+    }
+
+    public static void mouseDown(int button, int mods) {
+        pressMods = mods;
+        KitDocument d = doc();
+        if (d == null) return;
+        if (hover != null && hover.enabled) {
+            hover.pressed = true;
+            pressedOn = hover;
+            // sliders track the press-drag; textinput takes the caret
+            if ("textinput".equals(hover.type)) {
+                takeTextInput(hover);
+                placeCaretAt(hover, mouseX);
+                return;
+            }
+            if ("slider".equals(hover.type)) {
+                if (hover.hitTest(mouseX, mouseY)) {
+                    setSliderFromMouse(hover);
+                }
+                activate(hover, button);
+                return;
+            }
+        }
+        // click outside any panel while holding an item = drop into the world
+        if (held != null && !held.isEmpty()) {
+            boolean overPanel = hover != null;
+            if (!overPanel && svc != null) {
+                dropHeldToWorld();
+            }
+        }
+    }
+
+    private static void dropHeldToWorld() {
+        if (svc != null) {
+            svc.dropStack(held);
+        }
+        held = null;
+        heldFromSlot = -1;
+    }
+
+    public static void mouseUp(int button) {
+        KitDocument d = doc();
+        if (d == null) return;
+        if (pressedOn != null) {
+            pressedOn.pressed = false;
+            KitElement el = pressedOn;
+            pressedOn = null;
+            if (el.hitTest(mouseX, mouseY)) {
+                activate(el, button);
+            }
+        }
+    }
+
+    /** place the text caret under the mouse (approximate glyph hit). */
+    private static void placeCaretAt(KitElement el, float mx) {
+        KitText tf = textFields.get(el);
+        if (tf == null) return;
+        String t = tf.text();
+        float fs = el.style.fontSize * uiScale;
+        float tx = el.x + el.style.padL * uiScale;
+        float avail = el.w - (el.style.padL + el.style.padR) * uiScale;
+        float caretW = font.advance(KitFont.REGULAR, t.substring(0, tf.caret())) * (fs / KitFont.unit());
+        if (caretW > avail) tx -= caretW - avail;
+        float bestF = t.length();
+        float bestDist = Float.MAX_VALUE;
+        for (int i = 0; i <= t.length(); i++) {
+            float w = font.advance(KitFont.REGULAR, t.substring(0, i)) * (fs / KitFont.unit());
+            float dist = Math.abs(tx + w - mx);
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestF = i;
+            }
+        }
+        tf.setText(t);
+        tf.moveCaret((int) bestF);
+    }
+
+    private static void setSliderFromMouse(KitElement el) {
+        float frac = Math.max(0, Math.min(1, (mouseX - el.x) / Math.max(1, el.w)));
+        el.value = el.min + frac * (el.max - el.min);
+    }
+
+    // ---- activation routing ----------------------------------------------------
+    private static void activate(KitElement el, int button) {
+        if (!el.enabled) return;
+        switch (el.type) {
+            case "toggle" -> {
+                el.on = !el.on;
+                if (el.bindValue != null) KitDocument.MODEL.set(el.bindValue, el.on);
+            }
+            case "option" -> {
+                // mouse over the control: pick the clicked segment; focused
+                // but activated by keyboard/gamepad: cycle the selection.
+                if (el.hitTest(mouseX, mouseY)) {
+                    float bw = Math.max(60 * uiScale, (el.w - (el.options.size() - 1) * 4) / (float) el.options.size());
+                    int idx = (int)((mouseX - el.x) / (bw + 4));
+                    idx = Math.max(0, Math.min(el.options.size() - 1, idx));
+                    el.selected = idx;
+                } else {
+                    el.selected = (el.selected + 1) % el.options.size();
+                }
+                if (el.bindValue != null) KitDocument.MODEL.set(el.bindValue, el.options.get(el.selected));
+            }
+            case "slider" -> {
+                if (el.bindValue != null) KitDocument.MODEL.set(el.bindValue, Math.round(el.value));
+            }
+            case "textinput" -> takeTextInput(el);
+        }
+        String action = el.action != null ? el.action : el.id;
+        if (action != null && !action.isEmpty()) {
+            action = action.contains("#") ? action.substring(0, action.indexOf('#')) : action;
+            int itemIndex = nearestItemIndex(el);
+            uiTick();
+            bf.ui.prod.Screens.onAction(action, el, itemIndex, button, pressMods);
+        }
+    }
+
+    /** walk to the nearest generated-list ancestor for the item index. */
+    private static int nearestItemIndex(KitElement el) {
+        for (KitElement e = el; e != null; e = e.parent) {
+            if (e.itemIndex >= 0) return e.itemIndex;
+        }
+        return -1;
+    }
+
+    private static void uiTick() {
+        // audio consumer: the UI-sound fader path (B3) - category 'ui' so the
+        // UI-volume fader scales it (regression-verified, not just a label)
+        if (svc != null) {
+            try {
+                bf.game.GameState st = svc.state();
+                bf.entity.Player p = svc.player();
+                if (st != null && st.audio != null && p != null
+                    && bf.gfx.Settings.get().bool("uiTicks")) {
+                    st.audio.play(p.world(), "ui_click", 0, 0, 0, 1.0F);
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    // ---- input: keyboard -------------------------------------------------------
+    /** returns true when the key was consumed (gameplay shortcuts stop). */
+    public static boolean key(int glfwKey, int mods) {
+        if (!active()) return false;
+        // a focused textinput owns printable keys + edit chords (C2)
+        if (textInputOwner != null) {
+            KitText tf = textFields.get(textInputOwner);
+            if (tf != null) {
+                if (glfwKey == 257 || glfwKey == 335) { // enter: commit + release
+                    releaseTextInput(true);
+                    return true;
+                }
+                if (glfwKey == 258 && (mods & 1) != 0) { // shift+tab escapes the field
+                    textInputOwner = null;
+                    return tabFocus(true);
+                }
+                return tf.key(glfwKey, 0, mods);
+            }
+        }
+        switch (glfwKey) {
+            case 258 -> { return tabFocus((mods & 1) == 0); }
+            case 262, 263, 264, 265 -> { return focusDirectional(glfwKey); }
+            case 32, 257, 335 -> {
+                if (focusEl != null) {
+                    activate(focusEl, 0);
+                    return true;
+                }
+                return false;
+            }
+            case 269 -> { // END: sliders jump to max (accessibility nicety)
+                if (focusEl != null && "slider".equals(focusEl.type)) {
+                    focusEl.value = focusEl.max;
+                    if (focusEl.bindValue != null) KitDocument.MODEL.set(focusEl.bindValue, Math.round(focusEl.value));
+                    return true;
+                }
+                return false;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    public static void text(int codepoint) {
+        if (textInputOwner != null) {
+            KitText tf = textFields.get(textInputOwner);
+            if (tf != null && tf.insert(codepoint)) {
+                textInputOwner.caretBlink = 0;
+            }
+        }
+    }
+
+    /** claim the KitText for a textinput element (lazily created). */
+    static KitText takeTextInput(KitElement el) {
+        textInputOwner = el;
+        focusEl = el;
+        el.caretBlink = 0;
+        KitText tf = textFields.get(el);
+        if (tf == null) {
+            tf = new KitText(el.maxLength, clipboardGetter(), clipboardSetter());
+            tf.setText(el.text);
+            textFields.put(el, tf);
+        }
+        return tf;
+    }
+
+    static void releaseTextInput(boolean commit) {
+        KitText tf = textFields.get(textInputOwner);
+        if (tf != null && commit) {
+            textInputOwner.text = tf.text();
+            if (textInputOwner.bindText != null) {
+                KitDocument.MODEL.set(textInputOwner.bindText, tf.text());
+            }
+            bf.ui.prod.Screens.onAction(textInputOwner.action != null ? textInputOwner.action : textInputOwner.id,
+                textInputOwner, -1, 0, 0);
+        }
+        textInputOwner = null;
+    }
+
+    private static Supplier<String> clipboardGetter() {
+        return () -> {
+            try {
+                String s = GLFW.glfwGetClipboardString(glfwWindow);
+                return s;
+            } catch (Throwable t) {
+                return "";
+            }
+        };
+    }
+
+    private static java.util.function.BiConsumer<String, String> clipboardSetter() {
+        return (s, mode) -> {
+            try {
+                GLFW.glfwSetClipboardString(glfwWindow, s);
+            } catch (Throwable ignore) {
+            }
+        };
+    }
+
+    // ---- focus navigation ---------------------------------------------------
+    private static List<KitElement> focusRing() {
+        List<KitElement> ring = new ArrayList<>();
+        KitDocument d = doc();
+        if (d == null) return ring;
+        d.root.forEach(el -> {
+            if (el.focusable()) ring.add(el);
+        });
+        return ring;
+    }
+
+    private static boolean tabFocus(boolean forward) {
+        List<KitElement> ring = focusRing();
+        if (ring.isEmpty()) return false;
+        int next = focusEl == null ? 0 : Math.floorMod(ring.indexOf(focusEl) + (forward ? 1 : -1), ring.size());
+        focusEl = ring.get(next);
+        scrollFocusedIntoView();
+        return true;
+    }
+
+    private static boolean focusDirectional(int glfwKey) {
+        List<KitElement> ring = focusRing();
+        if (ring.isEmpty()) return true;
+        if (focusEl != null && "slider".equals(focusEl.type)) {
+            // left/right nudge slider values (fine control without the mouse)
+            float step = (focusEl.max - focusEl.min) / 20.0F;
+            if (glfwKey == 263) focusEl.value = Math.max(focusEl.min, focusEl.value - step);
+            if (glfwKey == 262) focusEl.value = Math.min(focusEl.max, focusEl.value + step);
+            if (focusEl.bindValue != null) {
+                KitDocument.MODEL.set(focusEl.bindValue, Math.round(focusEl.value));
+                bf.ui.prod.Screens.onAction(focusEl.action != null ? focusEl.action : focusEl.id,
+                    focusEl, -1, 0, 0);
+            }
+            return true;
+        }
+        if (focusEl == null) {
+            focusEl = ring.get(0);
+            scrollFocusedIntoView();
+            return true;
+        }
+        KitElement best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (KitElement cand : ring) {
+            float dx = cand.centerX() - focusEl.centerX();
+            float dy = cand.centerY() - focusEl.centerY();
+            boolean dirOK = switch (glfwKey) {
+                case 262 -> dx > 4;   // right
+                case 263 -> dx < -4;  // left
+                case 265 -> dy < -4;  // up
+                default -> dy > 4;     // down
+            };
+            if (!dirOK) continue;
+            float score = Math.abs(dx) + Math.abs(dy);
+            if (score < bestScore) {
+                bestScore = score;
+                best = cand;
+            }
+        }
+        if (best != null) {
+            focusEl = best;
+            scrollFocusedIntoView();
+        }
+        return true;
+    }
+
+    private static void scrollFocusedIntoView() {
+        if (focusEl == null) return;
+        KitElement p = focusEl.parent;
+        while (p != null) {
+            if ("scroll-area".equals(p.type)) {
+                if (focusEl.y + focusEl.h > p.y + p.h) {
+                    p.scrollY += (focusEl.y + focusEl.h) - (p.y + p.h);
+                }
+                if (focusEl.y < p.y) {
+                    p.scrollY -= p.y - focusEl.y;
+                }
+                p.scrollY = Math.max(0, Math.min(p.scrollMax, p.scrollY));
+                return;
+            }
+            p = p.parent;
+        }
+    }
+
+    // ---- gamepad entry points (GamepadNav dispatches here) ---------------------
+    public static void gamepadFocus(int dirKey) {
+        focusDirectional(dirKey);
+    }
+
+    public static void gamepadActivate() {
+        if (focusEl != null) activate(focusEl, 0);
+        else tabFocus(true);
+    }
+
+    public static void gamepadCancel() {
+        escape();
+    }
+
+    public static void gamepadTab(boolean forward) {
+        tabFocus(forward);
+    }
+
+    /** bumper navigation between tab groups (buttons named tab-*). */
+    public static void gamepadTabGroup(int dir) {
+        KitDocument d = doc();
+        if (d == null) return;
+        List<KitElement> tabs = new ArrayList<>();
+        d.root.forEach(el -> {
+            if ("tab".equals(el.type) && el.action != null) tabs.add(el);
+        });
+        if (tabs.isEmpty()) return;
+        int idx = 0;
+        for (int i = 0; i < tabs.size(); i++) {
+            if (tabs.get(i).classes.contains("tab-selected")) idx = i;
+        }
+        KitElement next = tabs.get(Math.floorMod(idx + dir, tabs.size()));
+        activate(next, 0);
+    }
+
+    public static void gamepadScroll(float dy) {
+        KitDocument d = doc();
+        if (d == null) return;
+        KitElement target = null;
+        if (hover != null) {
+            for (KitElement e = hover; e != null; e = e.parent) {
+                if ("scroll-area".equals(e.type)) { target = e; break; }
+            }
+        }
+        if (target == null) {
+            final KitElement[] found = new KitElement[1];
+            d.root.forEach(el -> {
+                if (found[0] == null && "scroll-area".equals(el.type) && el.scrollMax > 0) found[0] = el;
+            });
+            target = found[0];
+        }
+        if (target != null) {
+            target.scrollY = Math.max(0, Math.min(target.scrollMax, target.scrollY + dy));
+        }
+    }
+
+    public static void onGamepad(boolean connected, String name) {
+        if (connected) notify("CONTROLLER", name + " CONNECTED");
+    }
+
+    // ---- scroll ---------------------------------------------------------------
+    public static void scroll(int delta) {
+        KitDocument d = doc();
+        if (d == null) return;
+        KitElement target = null;
+        for (KitElement e = hover; e != null; e = e.parent) {
+            if ("scroll-area".equals(e.type)) { target = e; break; }
+        }
+        if (target == null) {
+            final KitElement[] found = new KitElement[1];
+            d.root.forEach(el -> {
+                if (found[0] == null && "scroll-area".equals(el.type) && el.scrollMax > 0) found[0] = el;
+            });
+            target = found[0];
+        }
+        if (target != null) {
+            target.scrollY = Math.max(0, Math.min(target.scrollMax, target.scrollY - delta * 18 * uiScale));
+        }
+    }
+
+    // ---- drag & drop state (exposed for the inventory controller) ---------------
+    public static bf.game.ItemStack heldStack() {
+        return held;
+    }
+
+    public static void setHeld(bf.game.ItemStack stack, int fromSlot) {
+        held = stack;
+        heldFromSlot = fromSlot;
+    }
+
+    public static int heldFromSlot() {
+        return heldFromSlot;
+    }
+
+    /** never lose a stack when a screen closes mid-drag. */
+    private static void returnHeldToInventory() {
+        if (held == null || held.isEmpty()) return;
+        if (svc != null) {
+            int remainder = svc.inventory().add(held.itemId, held.count);
+            if (remainder > 0) {
+                bf.game.ItemStack drop = new bf.game.ItemStack(held.itemId, remainder);
+                drop.maxDurability = held.maxDurability;
+                drop.durability = held.durability;
+                svc.dropStack(drop);
+            }
+        }
+        held = null;
+        heldFromSlot = -1;
+    }
+
+    public static void updateHeld(java.util.function.UnaryOperator<bf.game.ItemStack> op) {
+        held = op.apply(held);
+    }
+
+    // ---- display confirm (B1) -----------------------------------------------------
+    public static void beginDisplayConfirm() {
+        if (DisplayService.get().applyCandidate()) {
+            displayConfirmVisible = true;
+            push("confirm");
+        } else {
+            notify("DISPLAY", "MODE REJECTED: " + DisplayService.get().lastError());
+        }
+    }
+
+    public static boolean displayConfirmVisible() {
+        return displayConfirmVisible;
+    }
+
+    public static void finishDisplayConfirm(boolean keep) {
+        if (keep) {
+            DisplayService.get().confirm();
+            notify("DISPLAY", "MODE KEPT: " + DisplayService.get().candidateLabel());
+        } else {
+            DisplayService.get().restore();
+            notify("DISPLAY", "PREVIOUS MODE RESTORED");
+        }
+        displayConfirmVisible = false;
+        if ("confirm".equals(current())) pop();
+    }
+
+    // ---- resize + harness --------------------------------------------------------
+    public static void resize(int w, int h) {
+        fbW = w;
+        fbH = h;
+        if (booted) relayoutAll();
+    }
+
+    public static int fbW() { return fbW; }
+    public static int fbH() { return fbH; }
+
+    public static void forceRelayout() {
+        if (!booted) return;
+        KitDocument d = doc();
+        if (d != null) {
+            d.applyBindings();
+            relayout();
+        }
+    }
+
+    public static float[] elementBox(String doc, String id) {
+        KitDocument d = docs.get(doc);
+        if (d == null) return null;
+        KitElement el = findByRawId(d.root, id);
+        return el == null ? null : new float[]{el.x, el.y, el.w, el.h};
+    }
+
+    /** id lookup ignoring the "#n" generated suffixes. */
+    public static KitElement findByRawId(KitElement root, String id) {
+        String want = id.contains("#") ? id : id;
+        KitElement[] found = new KitElement[1];
+        root.forEach(el -> {
+            if (found[0] == null) {
+                String e = el.id.contains("#") ? el.id.substring(0, el.id.indexOf('#')) : el.id;
+                if (e.equals(want)) found[0] = el;
+            }
+        });
+        return found[0];
+    }
+
+    public static KitDocument document(String name) {
+        return docs.get(name);
+    }
+
+    /** test/harness activation by raw id (mirrors a real click). */
+    public static void clickById(String docName, String id) {
+        KitDocument d = docs.get(docName);
+        if (d == null) return;
+        KitElement el = findByRawId(d.root, id);
+        if (el != null) {
+            activate(el, 0);
+        }
+    }
+
+    /** test/harness: click a generated list item by ACTION + index
+     *  (mirrors a real click: same activation path as mouse/gamepad). */
+    public static void clickAction(String docName, String action, int itemIndex) {
+        KitDocument d = docs.get(docName);
+        if (d == null) return;
+        KitElement[] found = new KitElement[1];
+        d.root.forEach(el -> {
+            if (found[0] != null) return;
+            if (action.equals(el.action) && el.itemIndex == itemIndex) found[0] = el;
+        });
+        if (found[0] != null) {
+            activate(found[0], 0);
+        }
+    }
+
+    /** test/harness: click a generated list item (raw id + item index). */
+    public static void clickItem(String docName, String rawId, int itemIndex) {
+        KitDocument d = docs.get(docName);
+        if (d == null) return;
+        KitElement[] found = new KitElement[1];
+        d.root.forEach(el -> {
+            if (found[0] != null || !"slot".equals(el.type)) return;
+            String e = el.id.contains("#") ? el.id.substring(0, el.id.indexOf('#')) : el.id;
+            if (e.equals(rawId) && el.itemIndex == itemIndex) found[0] = el;
+        });
+        if (found[0] != null) activate(found[0], 0);
+    }
+
+    public static int notificationCount() {
+        return notifyItems.size();
+    }
+
+    /** test/harness: the focused control (keyboard/gamepad navigation proof). */
+    public static KitElement focusElement() {
+        return focusEl;
+    }
+
+    public static String report() {
+        return String.format(Locale.ROOT,
+            "kitapp: init=%.1fms layout=%.2fms render-ema=%.3fms fb=%dx%d scale=%.2f screens=%d held=%s",
+            initNanos / 1e6, layoutNanos / 1e6, emaRenderNanos / 1e6, fbW, fbH, uiScale,
+            stack.size(), held == null ? "none" : held.count + "x" + held.itemId);
+    }
+
+    /** GL state restore for the KitDraw pass (scissor cleanup safety). */
+    public static void glCleanup() {
+        GL11.glDisable(3089);
+    }
+}

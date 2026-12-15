@@ -1,0 +1,33 @@
+# CHARTER SHIFT MK-I CHEST - RE-AUTHORED ROUND 12 (was a broken piece with
+# no model file; armor.json documents 'dropping in a fixed armor_*.json
+# needs zero code changes'). Design language derived from the shipped set:
+# the mk1 surveyor's plain work vest (charter_shift mk1 boots/head), one
+# tier below the mk3 flood-command vest: steel-grey vest body, leather
+# harness, slate shoulder pads, warm surveyor lamp tabs. Socket anchors
+# (arm_l/r_anchor, torso_anchor) match the paper-doll attachment grammar.
+# 16 vox = 1 m; authored in the char_lineman body space (chest y ~11-25).
+model armor_charter_shift_mk1_chest
+bone torso_anchor pivot=(0,0,0)
+bone vest_body pivot=(0,13,0)
+  # plain steel-grey vest over the chest and belly
+  box from=(-5,11,-3) to=(5,21,3) color=#555b5d
+  box from=(-4,11,-3.5) to=(4,15,3.5) color=#292f34
+  # collar band
+  box from=(-3,21,-2.5) to=(3,22,2.5) color=#292f34
+  # surveyor lamp tabs on the chest, unpowered on the mk1
+  box from=(-2,17,-3.6) to=(0,18,-3.4) color=#ffd9a0
+  box from=(1,17,-3.6) to=(2,18,-3.4) color=#ffd9a0
+bone harness pivot=(0,13,0)
+  # leather harness straps crossing the vest
+  box from=(-1,11,-3.7) to=(1,21,-3.5) color=#89533a
+  box from=(-4.5,15,-3.7) to=(4.5,16,-3.5) color=#89533a
+  box from=(-4.5,12,3.5) to=(4.5,13,3.7) color=#89533a
+bone pauldron_l pivot=(5.5,21,0)
+  # slate shoulder pad, plain mk1 grade
+  box from=(4.5,21,-4) to=(7,23,4) color=#292f34
+  box from=(4.5,23,-4) to=(6,24,4) color=#555b5d
+bone pauldron_r pivot=(-5.5,21,0)
+  box from=(-7,21,-4) to=(-4.5,23,4) color=#292f34
+  box from=(-6,23,-4) to=(-4.5,24,4) color=#555b5d
+bone arm_l_anchor pivot=(7,15,0)
+bone arm_r_anchor pivot=(-7,15,0)

@@ -17,11 +17,11 @@ public final class Quests {
    private static final Q[] CHAIN = new Q[]{
       new Q("BREAK GROUND", "MINE 10 BLOCKS", 25),
       new Q("SETTLER", "PLACE 20 BLOCKS", 25),
-      new Q("FIRST BLOOD", "SLAY 3 HUSKS", 60),
+      new Q("FIRST BLOOD", "SLAY 3 STRATA CREATURES", 60),
       new Q("EXPLORER", "DISCOVER 3 BIOMES", 60),
       new Q("DEEP DELVER", "DESCEND BELOW Y=30", 40),
-      new Q("MONSTER SLAYER", "SLAY 10 HUSKS", 120),
-      new Q("CROWN BREAKER", "FELL THE HUSK KING", 300),
+      new Q("MONSTER SLAYER", "SLAY 10 STRATA CREATURES", 120),
+      new Q("CROWN BREAKER", "FELL THE BRAMBLE SENTINEL", 300),
       new Q("WORLD WANDERER", "DISCOVER 8 BIOMES", 200)
    };
    private static final int BOSS_STAGE = 6;
@@ -35,12 +35,12 @@ public final class Quests {
          return CHAIN[this.index].title();
       } else {
          int var1 = this.index - CHAIN.length + 1;
-         return "HUSK PURGE " + var1;
+         return "GLOOM PURGE " + var1;
       }
    }
 
    public String goal() {
-      return this.index < CHAIN.length ? CHAIN[this.index].goal() : "SLAY 8 MORE HUSKS";
+      return this.index < CHAIN.length ? CHAIN[this.index].goal() : "SLAY 8 MORE CREATURES";
    }
 
    public int reward() {

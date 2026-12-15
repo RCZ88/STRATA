@@ -4,6 +4,7 @@ import bf.game.Blocks;
 import bf.game.GameState;
 import bf.game.ItemRegistry;
 import bf.game.LightLaw;
+import bf.game.AttackDefs;
 import bf.util.Rng;
 import bf.world.World;
 import com.google.gson.Gson;
@@ -20,6 +21,20 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 public final class MobManager {
+   /** R15 (S9): the live danger volumes (enemy/boss telegraphs + AOE +
+    * hazards). One authoritative set, stepped at 20 TPS inside update(),
+    * readable by the renderer for decals. */
+   public final DangerVolume.Manager dangerVolumes = new DangerVolume.Manager();
+   /** R15 (S8): the live boss slam decal volumes, keyed per boss instance */
+   private final HashMap<String, DangerVolume> bossDecals = new HashMap<>();
+   /** the World the update() loop is currently stepping (for decal audio) */
+   private World worldRef;
+
+   {
+      // R15 (S7): the enemy brain spawns its telegraph volumes through the
+      // live manager - one authoritative volume set for the whole game
+      EnemyBrain.spawner((var0, var1, var2, var3, var4, var5, var6) -> this.spawnVolume(var0, var1, var2, var3, var4, var5, var6));
+   }
    /** V5.9: wildlife Gloom-Tide flee window - blocks wildlife respawn for 30 s
     * (600 ticks) after a tide ends; the flee itself triggers 10 s before the
     * wave (tidePhase 1, tideRemaining <= 200) in update(). */
@@ -34,6 +49,11 @@ public final class MobManager {
    public Consumer<KilnWarden> kilnWardenDeathHook;
    public Consumer<Mob> bossDeathHook;
    private static final Map<String, BossDef> BOSS_DEFS = loadBossDefs();
+
+   /** R15 (S8): read access for the BossPhases data layer. */
+   public static Map<String, BossDef> bossDefMap() {
+      return BOSS_DEFS;
+   }
    private final ArrayList<PendingSpawn> pendingSpawns = new ArrayList<>();
 
    public MobManager() {
@@ -357,6 +377,11 @@ public final class MobManager {
    }
 
    public void update(World var1, Player var2, boolean var3, GameState var4) {
+      // R15 (S9): advance every danger volume on the authoritative clock;
+      // active samples test the live player state so dodgeability is
+      // evaluated against the ACTUAL collision window
+      this.worldRef = var1;
+      this.stepDangerVolumes(var1, var2, var4, 50.0);
       boolean var5 = !var2.isCreative();
       Iterator var6 = this.mobs.iterator();
 
@@ -395,6 +420,15 @@ public final class MobManager {
                   var4.toast("ARC DISCHARGE - THE POOL LIGHTS UP");
                }
             }
+         }
+
+         // R15 (S8): the legacy boss slams gain geometry-exact TELEGRAPH
+         // DECALS (damageAuthority=false - the proven damage path below
+         // stays the single applier; the decal never applies anything).
+         if (var7 instanceof Valkor var8v) {
+            this.bossSlamDecal(var8v, var8v.telegraph, "valkor_gantry_slam", var4);
+         } else if (var7 instanceof KilnWarden var8k) {
+            this.bossSlamDecal(var8k, var8k.telegraphing(), "kiln_warden_crucible_slam", var4);
          }
 
          if (var7 instanceof Valkor var8 && var8.slammedThisTick) {
@@ -1082,11 +1116,94 @@ public final class MobManager {
       return var9;
    }
 
+   /** R15 (S9): advance volumes and apply ACTIVE samples to the live
+    * player through the canonical playerHit path - parry first, dodge
+    * i-frames inside Player.damage - so every counterplay rule the
+    * contact path honors is honored here too. Exactly-once per volume
+    * instance; a dodged sample is NOT marked (the player may re-enter
+    * the volume inside the same active window and get hit - the window
+    * is the ACTUAL collision interval, never the animation length). */
+   private void stepDangerVolumes(World var1, Player var2, GameState var3, double var4) {
+      List<DangerVolume> var6 = this.dangerVolumes.step(var4);
+
+      for (DangerVolume var7 : var6) {
+         if (var3 != null && var7.damageAuthority) {
+            var3.audio.play(var1, "slam", var7.originX, var7.originY, var7.originZ, 1.0F);
+            var3.hitstopTicks = Math.max(var3.hitstopTicks, 1);
+         }
+      }
+
+      for (DangerVolume var8 : this.dangerVolumes.live()) {
+         if (var8.state() != DangerVolume.State.ACTIVE || var8.alreadyAppliedTo("player") || !var8.damageAuthority) {
+            continue;
+         }
+
+         if (!var8.overlapsPlayer(var2)) {
+            continue;
+         }
+
+         Mob var9 = var8.ownerMob;
+         String var10 = var9 != null && !var9.dead ? "Slain by " + var9.kind : "Caught in " + var8.attackId;
+         if (var8.parryable && var2.parryTicks > 0 && var9 != null && !var9.dead) {
+            this.playerHit(var2, var9, (int)Math.max(1.0, Math.round(var8.damage)), var10, var3);
+            var8.markApplied("player");
+         } else {
+            boolean var11 = this.playerHit(var2, var9, (int)Math.max(1.0, Math.round(var8.damage)), var10, var3);
+            if (var11) {
+               var8.markApplied("player");
+            }
+
+            if (var11 && var8.poiseDamage > 0.0) {
+               var2.applyPoiseDamage((float)var8.poiseDamage);
+            }
+         }
+      }
+   }
+
+   /** spawn a danger volume from an enemy attack def (EnemyBrain/boss hooks) */
+   public DangerVolume spawnVolume(AttackDefs.Def var1, Mob var2, double var3, double var5, double var7, float var9, boolean var10) {
+      DangerVolume var11 = new DangerVolume(var1, "mob:" + var2.kind, var3, var5, var7, var9, var10, var1.damageScale, var1.poiseScale);
+      var11.ownerMob = var2;
+      return this.dangerVolumes.spawn(var11);
+   }
+
+   /** R15 (S8): spawn/maintain/cancel one boss slam telegraph decal per
+    * boss instance (edge-detected on the boss's own telegraph flag). */
+   private void bossSlamDecal(Mob var0, boolean var1, String var2, GameState var3) {
+      if (!AttackDefs.loaded()) {
+         return;
+      } else {
+         String var4 = "decal:" + System.identityHashCode(var0);
+         DangerVolume var5 = this.bossDecals.get(var4);
+         if (var1 && (var5 == null || var5.done())) {
+            AttackDefs.Def var6 = AttackDefs.byId(var2);
+            if (var6 != null) {
+               DangerVolume var7 = new DangerVolume(var6, "boss:" + var0.kind, var0.x, var0.y, var0.z, (float)Math.toDegrees((double)var0.yaw), true, var6.damageScale, var6.poiseScale);
+               var7.damageAuthority = false;
+               var7.ownerMob = var0;
+               this.bossDecals.put(var4, this.dangerVolumes.spawn(var7));
+               if (var3 != null) {
+                  var3.audio.play(this.mobsWorld(), "roar", var0.x, var0.y + 2.0, var0.z, 0.8F);
+               }
+            }
+         } else if (!var1 && var5 != null && !var5.done()) {
+            var5.cancel();
+            this.bossDecals.remove(var4);
+         }
+
+      }
+   }
+
+   private World mobsWorld() {
+      return this.worldRef;
+   }
+
    private boolean playerHit(Player var1, Mob var2, int var3, String var4, GameState var5) {
       if (var1.isCreative()) {
          return false;
-      } else if (var1.parryTicks > 0 && !var2.dead) {
+      } else if (var1.parryTicks > 0 && var2 != null && !var2.dead) {
          var1.parryTicks = 0;
+         var1.mastery.merge("parries_landed", 1, Integer::sum);
          var2.hurt(0.0, var1.x + 0.01, var1.z, 30.0);
          if ("dynamo_core_relic".equals(ItemRegistry.relic(var1.relicId))) {
             var1.relicArcCharges = 3;

@@ -1,0 +1,38 @@
+# BATHYSPHERE MK-III CHEST - RE-AUTHORED ROUND 12 (was a broken piece with
+# no model file). Design language: the deep-crisis MK-III pressure vest -
+# the mk2's ring-and-conduit chest hardened for the deep: heavier torso,
+# twin pressure rings, doubled bio-conduit runs, both arm bellows with
+# shock prongs. Socket anchors match the set grammar.
+# 16 vox = 1 m; chest y ~11-26.
+model armor_bathysphere_mk3_chest
+bone torso_anchor pivot=(0,0,0)
+  # the hardened mk3 torso: teal-steel plates over iron
+  box from=(-5.5,11,-3.5) to=(5.5,22,3.5) color=#2b383e
+  box from=(-4.5,12,-4) to=(4.5,20,4) color=#555044
+  box from=(-3,22,-2.5) to=(3,23,2.5) color=#4e7d70
+bone chest_ring pivot=(0,18,-4)
+  # twin pressure rings, brass
+  box from=(-4.5,17,-4.6) to=(4.5,18,-3.6) color=#b89b5e
+  box from=(-4.5,13,-4.6) to=(4.5,14,-3.6) color=#b89b5e
+bone bio_conduit_tube pivot=(0,18,-4.5)
+  # doubled bio-conduit runs, teal + cyan
+  box from=(-3.5,15,-4.8) to=(-2.5,21,-4.2) color=#1ed4b8
+  box from=(2.5,15,-4.8) to=(3.5,21,-4.2) color=#1ed4b8
+  box from=(-1,14,-4.9) to=(1,21,-4.3) color=#4cf2ff
+  box from=(-2,23,3.8) to=(2,24,4.4) color=#4cf2ff
+bone arm_l_anchor pivot=(7,20,0)
+  box from=(5.5,18,-2.5) to=(8,22,2.5) color=#2b383e
+bone elbow_bellows_l pivot=(7,15,0)
+  box from=(6,13,-2.5) to=(8,16,2.5) color=#292f34
+  box from=(6,14,-2.7) to=(8,15,2.7) color=#555044
+bone shock_prong_l pivot=(7,13,-2)
+  box from=(6.4,11,-2.2) to=(7.6,13,-1.2) color=#b89b5e
+  box from=(6.6,12,-2.4) to=(7.4,13.2,-1.8) color=#1ed4b8
+bone arm_r_anchor pivot=(-7,20,0)
+  box from=(-8,18,-2.5) to=(-5.5,22,2.5) color=#2b383e
+bone elbow_bellows_r pivot=(-7,15,0)
+  box from=(-8,13,-2.5) to=(-6,16,2.5) color=#292f34
+  box from=(-8,14,-2.7) to=(-6,15,2.7) color=#555044
+bone shock_prong_r pivot=(-7,13,-2)
+  box from=(-7.6,11,-2.2) to=(-6.4,13,-1.2) color=#b89b5e
+  box from=(-7.4,12,-2.4) to=(-6.6,13.2,-1.8) color=#1ed4b8

@@ -1,0 +1,19 @@
+# CHARTER SHIFT MK-II HEAD - RE-AUTHORED ROUND 12 (was a broken piece with
+# no model file). Design language: the mk1 hardhat plus the mk2 lamp
+# bracket - the surveyor's flood-ready helmet (amber lamp, brass bracket)
+# between the plain mk1 hardhat and the mk3 command crest. Socket anchor
+# grammar matches the shipped heads. 16 vox = 1 m; head space y ~24-34.
+model armor_charter_shift_mk2_head
+bone head_anchor pivot=(0,0,0)
+bone hardhat_dome pivot=(0,25,0)
+  # brass dome, surveyor amber band
+  box from=(-4,25,-4) to=(4,29,4) color=#c6a849
+  box from=(-4,27,-4.5) to=(4,28,4.5) color=#ffb830
+  box from=(-2,29,-2) to=(2,31,2) color=#c6a849
+bone face_mask pivot=(0,24,0)
+  # slate mask + chin plate, carried from the mk1
+  box from=(-3.5,22,-4) to=(3.5,26,-3) color=#292f34
+  box from=(-2.5,20,-4) to=(2.5,22,-3) color=#555b5d
+  # the amber flood lamp on its brass bracket, mk2's signature
+  box from=(-1.5,29,-5.5) to=(1.5,31,-4.5) color=#ffb830
+  box from=(-1,30.5,-5.9) to=(1,31.8,-5.4) color=#555b5d

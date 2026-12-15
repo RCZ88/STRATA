@@ -46,7 +46,17 @@ public final class HydroField {
       float var31 = var9.vx * var9.vx + var9.vz * var9.vz;
       if (var31 < 1.21E-4F) {
          float var32 = 0.35F * (float)Math.sin(var1 * 0.07 + var14 * 0.15) + 0.35F * (float)Math.cos(var5 * 0.07 - var14 * 0.11);
-         float var33 = 0.011F;
+         // ROUND 10 (v6.0 hydro spec s2, state 2): AMBIENT CIRCULATION FLOOR.
+         // A still FULL cell (CA level 8: oceans, wide lakes, generated
+         // sources - no outflow, no swell shear reaching this depth) keeps a
+         // 0.20 m/s basin drift so big water never reads as a dead mirror:
+         // floating items idle-drift, boats creep, foam lanes stay alive
+         // ("flowing like real water"). Shallow/thin cells (level < 8) get
+         // the old gentle 0.02 floor - a puddle must not push the player.
+         int var34 = var0.getFlowAt(var10, var11, var12);
+         // flow 0 = unset (the CA reads unset as full source), 8 = full body;
+         // 1..7 = shallow flowing cells.
+         float var33 = (var34 <= 0 || var34 >= 8) ? 0.20F : 0.02F;
          var9.vx = var9.vx + var33 * (float)Math.cos((double)var32);
          var9.vz = var9.vz + var33 * (float)Math.sin((double)var32);
       }

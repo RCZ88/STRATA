@@ -13,7 +13,10 @@ public final class ProfilerOverlay {
    public static final int PAGE_GPU = 1;
    public static final int PAGE_SYS = 2;
    public static final int PAGE_ALL = 3;
-   public static final String[] PAGE_NAMES = new String[]{"OFF", "GPU", "SYSTEM", "ALL"};
+   /** R14B: the restrained expanded-profiler page (frame graph + the E1 metric
+    *  panel). Deliberately a separate toggle from F3's compact corner readout. */
+   public static final int PAGE_STATS = 4;
+   public static final String[] PAGE_NAMES = new String[]{"OFF", "GPU", "SYSTEM", "ALL", "STATS"};
    private static final int RING = 180;
    private static final float GW = 368.0F;
    private static final float G1_H = 150.0F;
@@ -37,30 +40,75 @@ public final class ProfilerOverlay {
    private final List<PerfTrace.Stats> frames = new ArrayList<>(180);
    public StallWatchdog watchdog;
 
-   public void draw(Ui2D var1, int var2, int var3, boolean var4, Renderer var5) {
+   /** R14B FIX (P0.1): the giant central performance text. The old call drew
+    * this panel with s = 8 * (height/720) - the 8px margin had been folded into
+    * the font scale, so every glyph was 5x8=40px wide, the panel 372*8=2976px
+    * wide (far past the screen) and six 16*8=128px line advances covered the
+    * whole world. Now s is the plain 720p-baseline scale like the graphs, the
+    * F3 flag no longer drives ANY panel here (F3 is Hud's compact corner
+    * readout), and the whole expanded profiler suspends while a production
+    * screen owns the display. */
+   public void draw(Ui2D var1, int var2, int var3, Renderer var5) {
+      if (this.page == 0 || bf.ui.kit.KitApp.active()) {
+         return;
+      }
+
       boolean var7 = this.page == 1 || this.page == 3;
       boolean var8 = this.page == 2 || this.page == 3;
-      if (var4 || var7 || var8) {
-         this.frames.clear();
-         PerfTrace.I.snapshot(180, this.frames);
-         if (!this.frames.isEmpty()) {
-            float var9 = Math.max(1.0F, (float)var3 / 720.0F);
-            float var10 = (float)var2 - 368.0F * var9 - 8.0F * var9;
-            float var11 = 8.0F * var9;
-            if (var4) {
-               this.drawFrameTimeGraph(var1, var10, var11, var9);
-               var11 += 160.0F * var9;
-            }
-
-            if (var7) {
-               this.drawGpuGraph(var1, var10, var11, var9, var5);
-               var11 += 140.0F * var9;
-            }
-
-            if (var8) {
-               this.drawSystemGraph(var1, var10, var11, var9, var5);
-            }
+      boolean var14 = this.page == 4;
+      this.frames.clear();
+      PerfTrace.I.snapshot(180, this.frames);
+      if (!this.frames.isEmpty()) {
+         float var9 = Math.max(1.0F, (float)var3 / 720.0F);
+         float var10 = (float)var2 - 368.0F * var9 - 8.0F * var9;
+         float var11 = 8.0F * var9;
+         if (var14) {
+            this.drawFrameTimeGraph(var1, var10, var11, var9);
+            var11 += 160.0F * var9;
+            this.drawR14Stats(var1, var9, var5);
          }
+
+         if (var7) {
+            this.drawGpuGraph(var1, var10, var11, var9, var5);
+            var11 += 140.0F * var9;
+         }
+
+         if (var8) {
+            this.drawSystemGraph(var1, var10, var11, var9, var5);
+         }
+      }
+   }
+
+   private void drawR14Stats(Ui2D out, float s, Renderer r) {
+      FrameStats fs = bf.Main.perfStats();
+      float x = 8.0F * s;
+      float y = 8.0F * s;
+      float w = 372.0F * s;
+      float h = 118.0F * s;
+      out.rect(x, y, w, h, 0.039F, 0.055F, 0.086F, 0.88F);
+      out.rect(x, y, w, 2.0F * s, 0.98F, 0.72F, 0.19F, 0.9F);
+      float ty = y + 10.0F * s;
+      var txt = new String[] {
+         String.format(Locale.ROOT, "FPS %.0f AVG  %.0f 1%%LOW   p99 %.2fms",
+            fs.avgFps(), fs.fps1Low(), fs.p99Ms()),
+         String.format(Locale.ROOT, "FRAME %.2fms avg  %.2fms worst   SIM %.2fms",
+            fs.avgMs(), fs.worstMs(), fs.simMs()),
+         String.format(Locale.ROOT,
+            "GPU %.2fms (t %.2f w %.2f p %.2f)  DRAWS %d  TRIS %d",
+            bf.Main.gpuTotalMs(), bf.Main.gpuTerrainMs(), bf.Main.gpuWaterMs(),
+            bf.Main.gpuPostMs(), r.drawCalls, r.lastTriCount),
+         String.format(Locale.ROOT, "CHUNKS %d vis / %d meshed   GC %dms",
+            r.diagVisible, r.diagMeshed, bf.Main.gcPauseWindowMs()),
+         GcMonitor.heapLine(),
+         GcMonitor.directLine(),
+      };
+      for (String line : txt) {
+         if (line != null && !line.isEmpty()) {
+            // Ui2D.text(x, y, s, r, g, b, a, scale): the 5x7 bitmap glyphs at
+            // scale s (s already tracks the 720p baseline like the graphs)
+            out.text(x + 10.0F * s, ty, line, 0.82F, 0.88F, 0.94F, 0.95F, s);
+         }
+         ty += 16.0F * s;
       }
    }
 

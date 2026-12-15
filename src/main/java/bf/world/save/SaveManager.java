@@ -319,9 +319,17 @@ public final class SaveManager {
             this.putMeta("weather", var1.weather.name());
             this.putMeta("weather_intensity", Float.toString(var1.weather.intensity));
             this.putMeta("weather_auto", Boolean.toString(var1.weather.autoCycle));
-            this.putMeta("px", Double.toString(var2.x));
-            this.putMeta("py", Double.toString(var2.y));
-            this.putMeta("pz", Double.toString(var2.z));
+            // STRATA 1.0 STUCK-SAVE GUARD: never persist a position below the
+            // world floor (bedrock region / void lip). A player stuck at the
+            // origin-bottom would otherwise poison every future boot; keep the
+            // last valid meta position and let the restore-side heal handle it.
+            if (var2.y >= 4.0) {
+               this.putMeta("px", Double.toString(var2.x));
+               this.putMeta("py", Double.toString(var2.y));
+               this.putMeta("pz", Double.toString(var2.z));
+            } else {
+               System.out.println("[save] player is below the world floor (y=" + var2.y + ") - keeping the last valid saved position");
+            }
             this.putMeta("yaw", Float.toString(var2.yaw));
             this.putMeta("pitch", Float.toString(var2.pitch));
             this.putMeta("health", Integer.toString(var2.health));
@@ -332,6 +340,8 @@ public final class SaveManager {
             this.putMeta("flying", Boolean.toString(var2.flying));
             this.putMeta("stamina", Float.toString(var2.stamina));
             this.putMeta("poise", Float.toString(var2.poise));
+            // R15 (S10): additive, old-save-compatible unlock persistence
+            this.putMeta(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var2.unlocks));
             this.putMeta("selected_slot", Integer.toString(var4));
             if (var3 != null) {
                for (int var5 = 0; var5 < 36; var5++) {
@@ -757,6 +767,12 @@ public final class SaveManager {
       return this.writer != null;
    }
 
+   /** R14B (P0.6): is a background autosave batch writing right now? Feeds
+    *  the HUD "SAVING" indicator so the player can SEE persistence state. */
+   public boolean writerBusy() {
+      return this.writerBusy.get();
+   }
+
    private static ChunkImage capture(Chunk var0) {
       byte[] var1 = new byte[131328];
       System.arraycopy(var0.blocks, 0, var1, 0, 65536);
@@ -933,6 +949,7 @@ public final class SaveManager {
       var4.put("flying", Boolean.toString(var1.flying));
       var4.put("stamina", Float.toString(var1.stamina));
       var4.put("poise", Float.toString(var1.poise));
+      var4.put(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var1.unlocks));
       var4.put("selected_slot", Integer.toString(var3));
       if (var2 != null) {
          for (int var5 = 0; var5 < 36; var5++) {

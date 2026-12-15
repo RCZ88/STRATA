@@ -53,7 +53,14 @@ public final class GenProvenance {
    * 6-bit shape variant - decode it straight to the JSON model key. */
    public static String floraPropTag(World var0, int var1, int var2, int var3) {
       int var4 = var0.shapeAt(var1, var2, var3) >> 6 & 63;
-      return var4 >= 0 && var4 < DesignBridge.FLORA_PROP_MODELS.length ? DesignBridge.FLORA_PROP_MODELS[var4] : "flora_prop";
+      // ROUND 11: the 6-bit band carries both species tables - boxmodel props
+      // (0..43) and organic mesh species (44..63, strata.flora.v1).
+      if (var4 >= 0 && var4 < DesignBridge.FLORA_PROP_MODELS.length) {
+         return DesignBridge.FLORA_PROP_MODELS[var4];
+      } else {
+         String var5 = DesignBridge.floraMeshKeyForVariant(var4);
+         return var5 != null ? var5 : "flora_prop";
+      }
    }
 
    /** Nearest macro-site (dam / excavator / cathedral / drum / sump) whose

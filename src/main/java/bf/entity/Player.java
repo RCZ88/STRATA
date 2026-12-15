@@ -8,6 +8,14 @@ import bf.world.HydroField;
 import bf.world.World;
 
 public final class Player extends Entity {
+   /** R15 (S10): the persistent unlock set (canon-baseline + derived) */
+   public final java.util.LinkedHashSet<String> unlocks = new java.util.LinkedHashSet<>();
+   /** R15 (S10): live mastery counters (parries landed etc.) */
+   public final java.util.Map<String, Integer> mastery = new java.util.HashMap<>();
+   /** R15: the explicit action state machine (S1). Mirrors the legacy
+    * dodge/parry/stagger/guard fields and owns the new data-driven attack
+    * windows (S3/S4). Ticked from tick() at 20 TPS. */
+   public final PlayerActions actions = new PlayerActions();
    /** v5.8: block/item id currently held in the hotbar (set each tick from
    * GameState). Used by the renderer to stage a held-torch dynamic light. */
    public int heldItemId;
@@ -546,6 +554,9 @@ public final class Player extends Entity {
       this.tickNo++;
       this.swing = Math.max(0.0, this.swing - 0.12);
       this.survivalTick();
+      // R15 (S1): the action FSM steps on the authoritative 20 TPS clock;
+      // windows are fractional ms, never rounded
+      this.actions.tick(this, (double)this.tickNo * PlayerActions.TICK_MS);
       if (this.potionRegenTicks > 0) {
          this.potionRegenTicks--;
          this.health = (int)Math.min(20.0F, (float)this.health + this.potionRegenPerTick);

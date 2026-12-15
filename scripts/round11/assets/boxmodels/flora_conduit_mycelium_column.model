@@ -1,0 +1,32 @@
+# FLORA CONDUIT MYCELIUM COLUMN, GROUND STAGE (_2/_3) - NEWLY AUTHORED ROUND 11.
+#
+# PROVENANCE: flora_conduit_mycelium_column_2/_3 have NO authoring source and
+# never shipped as boxmodels (ROUND 7B finding, re-verified ROUND 11 - the
+# species exists only as the 3x8x3 structure landmark of the S1 Under-Shelf
+# pool). This is a NEWLY AUTHORED replacement in the established
+# designbridge model grammar - not a restored original - derived from the
+# base species' identity: concrete footing, dark conduit pipe column,
+# copper clamps, pale fungus brackets, cyan mycelium glow (see structures/
+# flora_conduit_mycelium_column.json). Shipped under both _2/_3 keys per
+# the ground species convention. 16 vox = 1 m; the young column stands
+# 17 vox (1.06 m), reading beside the 1.0 m substation arc fern of the
+# same Under-Shelf pool.
+model flora_conduit_mycelium_column
+bone base pivot=(0,0,0)
+  # concrete footing
+  box from=(-3,0,-3) to=(3,1,3) color=#6a6d6b
+bone column pivot=(0,1,0)
+  # dark conduit pipe column
+  box from=(-1,1,-1) to=(1,14,1) color=#22252a
+bone copper pivot=(0,1,0)
+  # copper clamps, low and high
+  box from=(-2,3,-2) to=(2,4,2) color=#b54a26
+  box from=(-2,9,-2) to=(2,10,2) color=#b54a26
+bone fungus pivot=(0,1,0)
+  # pale bracket-fungus shelves on three faces
+  box from=(1,5,-2) to=(3,6,0) color=#eae6df
+  box from=(-3,8,-1) to=(-1,9,1) color=#eae6df
+  box from=(-1,12,1) to=(1,13,3) color=#eae6df
+bone glow pivot=(0,14,0)
+  # cyan mycelium glow node at the top
+  box from=(-1,14,-1) to=(1,17,1) color=#4cf2ff

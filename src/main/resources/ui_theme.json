@@ -1,51 +1,62 @@
 {
-  "format": "strata.ui.theme.v1",
-  "comment": "Ruined Solarpunk-Brutalist design tokens (STRATA v8.0 Part 2 section 6.3). Palette locks to the 12 LUT materials and Light Law semantics: light<=7 unpowered fire vs light 12-15 grid current. Status colors are ALWAYS paired with icon+text, never color-only.",
-  "surfaces": {
-    "layer0Base": "#0E1217E6",
-    "layer1Panel": "#161C24F2",
-    "layer2Elevated": "#1E2631FF",
-    "layer3Slot": "#11161DFF",
-    "borderSubtle": "#2C3746",
-    "borderStrong": "#47586E",
-    "chamferPx": 6,
-    "chamferAngle": 45
+ "format": "strata.ui.theme.v1",
+ "comment": "Ruined Solarpunk-Brutalist design tokens (STRATA v8.0 Part 2 section 6.3). Palette locks to the 12 LUT materials and Light Law semantics: light<=7 unpowered fire vs light 12-15 grid current. Status colors are ALWAYS paired with icon+text, never color-only.",
+ "surfaces": {
+  "layer0Base": "#0E1217E6",
+  "layer1Panel": "#161C24F2",
+  "layer2Elevated": "#1E2631FF",
+  "layer3Slot": "#11161DFF",
+  "borderSubtle": "#2C3746",
+  "borderStrong": "#47586E",
+  "chamferPx": 6,
+  "chamferAngle": 45
+ },
+ "lightLaw": {
+  "powerArc": "#FFB830",
+  "lumenCurrent": "#FFD9A0",
+  "thermalHeat": "#FF6A1A",
+  "abyssalCryo": "#1CE8FF",
+  "gloomViolet": "#6A249E"
+ },
+ "status": {
+  "kineticArmor": "#C9D1D9",
+  "poiseBrass": "#C79A4B",
+  "runningOk": "#22C55E",
+  "warnFull": "#F59E0B",
+  "critJammed": "#EF4444",
+  "textPrimary": "#EDF1F6",
+  "textSecondary": "#A3B1C2"
+ },
+ "colorblind": {
+  "protanopia": {
+   "okReplace": "#38BDF8",
+   "warnReplace": "#FB923C"
   },
-  "lightLaw": {
-    "powerArc": "#FFB830",
-    "lumenCurrent": "#FFD9A0",
-    "thermalHeat": "#FF6A1A",
-    "abyssalCryo": "#1CE8FF",
-    "gloomViolet": "#6A249E"
+  "deuteranopia": {
+   "okReplace": "#38BDF8",
+   "warnReplace": "#FB923C"
   },
-  "status": {
-    "kineticArmor": "#C9D1D9",
-    "poiseBrass": "#C79A4B",
-    "runningOk": "#22C55E",
-    "warnFull": "#F59E0B",
-    "critJammed": "#EF4444"
-  },
-  "colorblind": {
-    "protanopia": { "okReplace": "#38BDF8", "warnReplace": "#FB923C" },
-    "deuteranopia": { "okReplace": "#38BDF8", "warnReplace": "#FB923C" },
-    "tritanopia": { "okReplace": "#38BDF8", "warnReplace": "#FB923C" }
-  },
-  "typography": {
-    "displayPx": 32,
-    "displaySmallPx": 20,
-    "bodyPx": 14,
-    "tabularMonoLargePx": 18,
-    "tabularMonoPx": 13,
-    "tabularMonoSmallPx": 11,
-    "tabularFigures": true,
-    "slotPx": 56,
-    "tankWidthPx": 44,
-    "tankHeightPx": 168
-  },
-  "motion": {
-    "easeMsMin": 80,
-    "easeMsMax": 110,
-    "audioTick": "ui_tick_soft",
-    "audioValve": "ui_valve_click"
+  "tritanopia": {
+   "okReplace": "#38BDF8",
+   "warnReplace": "#FB923C"
   }
+ },
+ "typography": {
+  "displayPx": 32,
+  "displaySmallPx": 20,
+  "bodyPx": 14,
+  "tabularMonoLargePx": 18,
+  "tabularMonoPx": 13,
+  "tabularMonoSmallPx": 11,
+  "tabularFigures": true,
+  "slotPx": 56,
+  "tankWidthPx": 44,
+  "tankHeightPx": 168
+ },
+ "motion": {
+  "easeMsMin": 80,
+  "easeMsMax": 110,
+  "audioTick": "ui_tick_soft",
+  "audioValve": "ui_valve_click"
+ }
 }

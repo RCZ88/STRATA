@@ -1,0 +1,402 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 900,
+     "shrink": 0,
+     "pad": [
+      22,
+      30
+     ]
+    },
+    "children": [
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "text",
+        "text": "ARMOR AND LOADOUT",
+        "classes": [
+         "h1"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "armor.held"
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.close",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 100,
+         "h": 32
+        }
+       }
+      ],
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row"
+      }
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 4,
+       "dir": "row"
+      },
+      "children": [
+       {
+        "type": "tab",
+        "text": "INVENTORY",
+        "action": "nav.inventory",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "EQUIPMENT",
+        "action": "nav.armor",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "CHARACTER",
+        "action": "nav.character",
+        "classes": [
+         "tab"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "divider"
+     },
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "column",
+        "style": {
+         "w": 330,
+         "gap": 10
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "EQUIPPED PIECES",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "row",
+          "style": {
+           "gap": 8,
+           "shrink": 0
+          },
+          "bind": {
+           "list": "armor.slots"
+          },
+          "template": {
+           "type": "column",
+           "style": {
+            "w": 120,
+            "gap": 4,
+            "alignCross": "center"
+           },
+           "children": [
+            {
+             "type": "slot",
+             "action": "armor.unequip",
+             "classes": [
+              "slot",
+              "slot-rare"
+             ],
+             "style": {
+              "w": 72,
+              "h": 72
+             },
+             "bind": {
+              "icon": "item.icon"
+             },
+             "tooltip": {
+              "title": "{name}",
+              "body": "CLICK TO UNEQUIP BACK TO THE PACK",
+              "facts": [
+               [
+                "SLOT",
+                "{label}"
+               ]
+              ]
+             }
+            },
+            {
+             "type": "text",
+             "text": "{label}",
+             "classes": [
+              "small"
+             ],
+             "style": {
+              "align": "center"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "text",
+          "text": "PAPER DOLL",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "column",
+          "id": "armor.dollArea",
+          "classes": [
+           "panel"
+          ],
+          "style": {
+           "h": 260,
+           "grow": 1
+          },
+          "children": []
+         },
+         {
+          "type": "button",
+          "text": "EQUIP HELD PIECE",
+          "action": "armor.equipHeld",
+          "classes": [
+           "btn",
+           "btn-primary"
+          ],
+          "style": {}
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": [
+         "panel"
+        ],
+        "style": {
+         "w": 300,
+         "grow": 1,
+         "gap": 10
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "SUIT",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "column",
+          "style": {
+           "gap": 4
+          },
+          "children": [
+           {
+            "type": "text",
+            "text": "DAMAGE REDUCTION",
+            "classes": [
+             "small"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "armor.dr"
+            }
+           },
+           {
+            "type": "text",
+            "text": "FLAT DEFENSE",
+            "classes": [
+             "small"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "armor.defense"
+            }
+           },
+           {
+            "type": "text",
+            "text": "POISE RESIST",
+            "classes": [
+             "small"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "armor.poise"
+            }
+           },
+           {
+            "type": "text",
+            "text": "DOMINANT SET",
+            "classes": [
+             "small"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "armor.set"
+            }
+           },
+           {
+            "type": "text",
+            "text": "PIECES WORN",
+            "classes": [
+             "small"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "armor.setPieces"
+            }
+           }
+          ]
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "text",
+          "text": "WEAPON LOADOUT (3-SOCKET)",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "row",
+          "style": {
+           "gap": 8,
+           "shrink": 0
+          },
+          "bind": {
+           "list": "armor.sockets"
+          },
+          "template": {
+           "type": "column",
+           "style": {
+            "w": 120,
+            "gap": 4,
+            "alignCross": "center"
+           },
+           "children": [
+            {
+             "type": "slot",
+             "classes": [
+              "slot"
+             ],
+             "style": {
+              "w": 56,
+              "h": 56
+             },
+             "bind": {
+              "icon": "item.icon"
+             },
+             "tooltip": {
+              "title": "{name}",
+              "body": "WEAPON LOADOUT SOCKET - CANON DECISION PENDING (TRACK F)",
+              "facts": [
+               [
+                "SOCKET",
+                "{label}"
+               ]
+              ]
+             }
+            },
+            {
+             "type": "text",
+             "text": "{label}",
+             "classes": [
+              "small"
+             ],
+             "style": {
+              "align": "center"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "text",
+          "text": "MODULAR VS MK-LADDER RULING PENDING - DISPLAY ONLY",
+          "classes": [
+           "small"
+          ]
+         }
+        ]
+       }
+      ],
+      "style": {
+       "gap": 22,
+       "alignCross": "start",
+       "dir": "row"
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

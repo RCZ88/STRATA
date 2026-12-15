@@ -493,6 +493,37 @@ public final class CommandDispatcher {
                      }
                   }
                   break;
+               case "spatial":
+                  // ROUND 9 s7 SPATIAL DIAGNOSTICS: why is this object where
+                  // it is? Prints the asset's JSON -> parsed -> occupied ->
+                  // anchor chain (the same report SpatialProbe emits) straight
+                  // into the console, from the ACTUAL parsed data.
+                  if (var2.length < 2) {
+                     this.console.say("/spatial <structure-or-boxmodel-key> - JSON/parsed/occupied/anchor chain");
+                  } else {
+                     String var9sp = var2[1].toLowerCase();
+                     String var10sp = null;
+                     StructureLoader var11sp = this.world.gen.landmarks;
+                     if (var11sp != null) {
+                        StructureLoader.Landmark var12sp = var11sp.get(var9sp);
+                        if (var12sp != null) {
+                           var10sp = bf.debug.SpatialProbe.structureReport(var12sp);
+                        }
+                     }
+
+                     if (var10sp == null && this.renderer != null && this.renderer.designBridge != null) {
+                        var10sp = bf.debug.SpatialProbe.boxmodelReport(this.renderer.designBridge.modelAny(var9sp));
+                     }
+
+                     if (var10sp == null) {
+                        this.console.say("no structure or boxmodel named '" + var9sp + "'");
+                     } else {
+                        for (String var13sp : var10sp.split("\n")) {
+                           this.console.say(var13sp);
+                        }
+                     }
+                  }
+                  break;
                case "locate":
                   StructureLoader var130 = this.world.gen.landmarks;
                   if (var130 == null) {
@@ -1650,8 +1681,8 @@ public final class CommandDispatcher {
                   } else {
                      Mob var6 = this.mobs.spawnBoss(this.world, this.player);
                      this.state.bossRisen = true;
-                     this.console.say(String.format("the Husk King rises at %.0f,%.0f,%.0f (120 HP)", var6.x, var6.y, var6.z));
-                     this.state.toast("THE HUSK KING RISES. FELL HIM.");
+                     this.console.say(String.format("the Bramble Sentinel rises at %.0f,%.0f,%.0f (1400 HP)", var6.x, var6.y, var6.z));
+                     this.state.toast("THE BRAMBLE SENTINEL RISES. FELL IT.");
                   }
                   break;
                default:

@@ -73,6 +73,14 @@ public final class InputController {
     * (Alt+Wheel block height, or any other key pressed while Alt was held) -
     * releasing Alt after such a combo must NOT free the pointer. */
    private boolean altComboUsed;
+   /** R14B FIX (P0.2): HOLDING Alt temporarily exposes the cursor (a peek);
+    * this flag says the current freed state was opened by the Alt hold
+    * itself, so the release path knows to take it back. */
+   private boolean altHoldFreed;
+   /** R14B FIX (P0.2): KitApp screens that close through their own buttons
+    * (Continue, applied settings, confirm dialogs) never pass through the
+    * ESC/E grab logic - frameUpdate() takes the cursor back here. */
+   private boolean kitHadCursor;
    private double lastSpaceEdgeAt;
 
    /** v5.9.1: Linux IME (ibus/fcitx) grabs CTRL+SPACE as the input-method
@@ -126,6 +134,8 @@ public final class InputController {
 
    public void setPlayer(Player var1) {
       this.player = var1;
+      // R15 (S1): wire the action FSM's active-window consumer (after this.player exists)
+      this.bindR15Actions();
    }
 
    public void attachMenu(Menu var1) {
@@ -213,10 +223,29 @@ public final class InputController {
    public void install(IntSupplier var1, IntSupplier var2) {
       this.fb[0] = var1;
       this.fb[1] = var2;
+      // R14 C2: the console shares the KitText clipboard bridge (GLFW-backed)
+      this.console.attachClipboard(() -> {
+         try {
+            String s = GLFW.glfwGetClipboardString(this.window);
+            return s == null ? "" : s;
+         } catch (Throwable t) {
+            return "";
+         }
+      }, (s, mode) -> {
+         try {
+            GLFW.glfwSetClipboardString(this.window, s);
+         } catch (Throwable ignore) {
+         }
+      });
       GLFW.glfwSetCharCallback(this.window, (var1x, var3) -> {
          if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.25)) {
             if (this.console.open) {
                this.console.type(var3);
+            } else if (bf.ui.kit.KitApp.active()) {
+               // R14 production UI: a focused textinput owns the char path
+               bf.ui.kit.KitApp.text(var3);
+            } else if (bf.ui.prototype.UiProto.active()) {
+               bf.ui.prototype.UiProto.text(var3);
             } else if (this.menu.open) {
                this.menu.type(var3);
             } else if (this.inv.open) {
@@ -254,8 +283,9 @@ public final class InputController {
                            this.console.submit();
                            this.console.open = false;
                            this.grab(true);
-                        } else if (var3 == 259) {
-                           this.console.type(8);
+                        } else if (this.console.key(var3, var6)) {
+                           // R14 C2: caret keys + ctrl A/C/V/X/Z/Y consumed by
+                           // the editor (gameplay shortcuts stay suppressed)
                         } else if (var3 == 258) {
                            this.console.tab();
                         } else if (var3 == 265) {
@@ -266,6 +296,36 @@ public final class InputController {
                            this.console.page(-1);
                         } else if (var3 == 267) {
                            this.console.page(1);
+                        }
+                     } else if (bf.ui.kit.KitApp.active()) {
+                        // R14 production UI owns the modal role; the rebinding
+                        // capture runs before any other key handling (C1/C2)
+                        if (bf.ui.prod.Screens.kbIsRebinding()) {
+                           bf.ui.prod.Screens.kbCaptureKey(var3);
+                        } else if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
+                           if (bf.ui.kit.KitApp.active()) {
+                              bf.ui.kit.KitApp.escape();
+                              // R14B FIX (P0.2): the polarity was inverted - ESC
+                              // closing the last screen left the cursor FREED
+                              // in live gameplay, and ESC on a nested screen
+                              // CAPTURED it inside the UI. Capture exactly
+                              // when no screen remains open.
+                              this.grab(!bf.ui.kit.KitApp.active());
+                           } else {
+                              bf.ui.kit.KitApp.show("pause");
+                              this.grab(false);
+                              this.state.uiOpenedAt = GLFW.glfwGetTime();
+                           }
+                        } else {
+                           bf.ui.kit.KitApp.key(var3, var6);
+                        }
+                     } else if (bf.ui.prototype.UiProto.active()) {
+                        // R13 UI comparison: the prototype owns the modal role
+                        if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
+                           bf.ui.prototype.UiProto.close();
+                           this.grab(true);
+                        } else {
+                           bf.ui.prototype.UiProto.key(var3, var6);
                         }
                      } else if (this.menu.open) {
                         if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
@@ -330,13 +390,46 @@ public final class InputController {
                            this.exitShapeMode();
                         }
 
-                        this.menu.toggle();
-                        this.grab(false);
+                        if (bf.ui.kit.KitApp.booted()) {
+                           // R14 production UI: ESC opens the KitApp pause menu
+                           // R14B FIX (P0.2): grab polarity inverted - opening
+                           // pause CAPTURED the cursor (menu unusable until a
+                           // click or Alt). Opening releases it; ESC-again closes
+                           // and recaptures in the same transition.
+                           bf.ui.kit.KitApp.openPauseOrClose();
+                           this.grab(!bf.ui.kit.KitApp.active());
+                           if (bf.ui.kit.KitApp.active()) {
+                              this.state.uiOpenedAt = GLFW.glfwGetTime();
+                           }
+                        } else if (bf.ui.prototype.UiProto.mode() == bf.ui.prototype.UiProto.Mode.PRODUCTION) {
+                           // R13 production UI: ESC opens the UiKit pause menu
+                           bf.ui.prototype.UiProto.open();
+                           this.grab(false);
+                        } else {
+                           this.menu.toggle();
+                           this.grab(false);
+                        }
                      } else if (Keybinds.is(Keybinds.InputAction.INVENTORY, var3)) {
-                        this.inv.toggle(this.player);
-                        this.grab(!this.inv.open);
-                        if (this.inv.open) {
-                           this.state.uiOpenedAt = GLFW.glfwGetTime();
+                        if (bf.ui.kit.KitApp.booted()) {
+                           // R14: the production inventory (UiKit-owned, bound
+                           // to PlayerInventory + Equipment + real crafting)
+                           if (bf.ui.kit.KitApp.active() && "inventory".equals(bf.ui.kit.KitApp.current())) {
+                              bf.ui.kit.KitApp.close();
+                           } else {
+                              bf.ui.kit.KitApp.show("inventory");
+                           }
+                           // R14B FIX (P0.2): same inverted-polarity defect as
+                           // ESC - opening captured the cursor inside the UI.
+                           this.grab(!bf.ui.kit.KitApp.active());
+                           if (bf.ui.kit.KitApp.active()) {
+                              this.state.uiOpenedAt = GLFW.glfwGetTime();
+                           }
+                        } else {
+                           this.inv.toggle(this.player);
+                           this.grab(!this.inv.open);
+                           if (this.inv.open) {
+                              this.state.uiOpenedAt = GLFW.glfwGetTime();
+                           }
                         }
                      } else {
                         if (Keybinds.is(Keybinds.InputAction.DODGE, var3)) {
@@ -379,7 +472,7 @@ public final class InputController {
                         if (Keybinds.is(Keybinds.InputAction.DEBUG_OVERLAY, var3)) {
                            this.state.debug = !this.state.debug;
                         } else if (Keybinds.is(Keybinds.InputAction.PROFILER, var3)) {
-                           this.hud.profiler.page = (this.hud.profiler.page + 1) % 4;
+                           this.hud.profiler.page = (this.hud.profiler.page + 1) % 5;
                            this.state.toast("Profiler: " + ProfilerOverlay.PAGE_NAMES[this.hud.profiler.page]);
                         } else if (Keybinds.is(Keybinds.InputAction.PERF_DUMP, var3)) {
                            if (perfDump != null) {
@@ -394,6 +487,12 @@ public final class InputController {
                         } else if (Keybinds.is(Keybinds.InputAction.CULL, var3)) {
                            this.renderer.cullEnabled = !this.renderer.cullEnabled;
                            this.state.toast("Backface cull " + (this.renderer.cullEnabled ? "ON" : "OFF"));
+                        } else if (Keybinds.is(Keybinds.InputAction.VIEW, var3)) {
+                           // ROUND 10: third-person camera (F5, the standard
+                           // view key; backface cull moved to F12). The body
+                           // + armor render through the mob entity path.
+                           this.renderer.thirdPerson = !this.renderer.thirdPerson;
+                           this.state.toast("Camera: " + (this.renderer.thirdPerson ? "THIRD-PERSON" : "FIRST-PERSON"));
                         } else if (Keybinds.is(Keybinds.InputAction.HIDE_HUD, var3)) {
                            this.state.hudOn = !this.state.hudOn;
                         } else if (var3 == 72) {
@@ -514,11 +613,22 @@ public final class InputController {
                   }
                }
             } else {
-               boolean var7 = this.uiOpen() || this.player != null && this.player.deathTick >= 0;
+               // R14B FIX (P0.2): the explicit cursor state machine.
+               // States: CAPTURED_GAMEPLAY (grabbed) / ALT_PEEK (this hold
+               // temporarily exposes the cursor) / FREED (deliberate free or
+               // an Alt+combo the window manager swallowed) / UI_MODAL (the
+               // production screens own the cursor). Production screens now
+               // count as modal here - the old uiOpen() gap let Alt recapture
+               // or free the cursor UNDER an open KitApp screen.
+               boolean var7 = this.uiOpen()
+                  || bf.ui.kit.KitApp.active()
+                  || bf.ui.prototype.UiProto.active()
+                  || this.player != null && this.player.deathTick >= 0;
                if (var5 == 1) {
                   if (!this.grabbed && !var7) {
                      this.grab(true);
                      this.altPressAt = -1.0;
+                     this.altHoldFreed = false;
                      return;
                   }
 
@@ -528,22 +638,40 @@ public final class InputController {
                   // and the NEXT Alt tap did nothing ("Alt is dead").
                   this.altPressAt = GLFW.glfwGetTime();
                   this.altComboUsed = false;
+                  if (!var7 && this.grabbed) {
+                     // R14B: HOLDING Alt exposes the cursor for the duration
+                     // of the hold (the old code freed it only on release, so
+                     // a plain hold did nothing - "alt doesn't show the mouse").
+                     this.grab(false);
+                     this.altHoldFreed = true;
+                  } else {
+                     this.altHoldFreed = false;
+                  }
                } else if (var5 == 0) {
-                  // v5.9.1 ALT FIX: releasing Alt frees the pointer for ANY hold
-                  // duration (the old <300 ms tap gate made long holds do
-                  // nothing - "alt doesn't show the mouse"), unless the hold was
-                  // part of a combo (Alt+Wheel block height / any other key).
-                  if (this.altPressAt >= 0.0 && !var7) {
+                  if (this.altPressAt >= 0.0) {
                      boolean var12 = this.altComboUsed;
                      this.altPressAt = -1.0;
                      this.altComboUsed = false;
-                     if (this.grabbed && !var12) {
+                     if (this.altHoldFreed) {
+                        this.altHoldFreed = false;
+                        if (var12 && !this.grabbed) {
+                           // Alt+Tab: the OS owns the pointer now - leave it
+                           // freed; clicking back into the window recaptures.
+                           this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
+                        } else if (!var12 && !var7 && !this.grabbed) {
+                           // a pure peek: restore capture when the hold ends
+                           this.grab(true);
+                        }
+                     } else if (this.grabbed && !var12 && !var7) {
+                        // legacy tap path (the hold began while a modal was
+                     // open or the pointer was already free): tap = toggle
                         this.grab(false);
                         this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
                      }
                   } else {
                      this.altPressAt = -1.0;
                      this.altComboUsed = false;
+                     this.altHoldFreed = false;
                   }
                }
             }
@@ -556,6 +684,14 @@ public final class InputController {
             int var14 = var1.getAsInt();
             int var10 = var2.getAsInt();
             this.updateUiScale();
+            if (bf.ui.kit.KitApp.active()) {
+               bf.ui.kit.KitApp.mouseMove(this.uiX(), this.uiY());
+               return;
+            }
+            if (bf.ui.prototype.UiProto.active()) {
+               bf.ui.prototype.UiProto.mouseMove(this.uiX(), this.uiY());
+            }
+
             if (this.menu.open) {
                this.menu.mouseMove((double)this.uiX(), (double)this.uiY(), var14, var10, this.leftDown);
             }
@@ -591,13 +727,23 @@ public final class InputController {
          this.updateUiScale();
          if (var5 == 0) {
             boolean var10 = this.leftDown = var6 == 1;
-            if (var6 == 0 && this.menu.open) {
+            if (var6 == 0 && bf.ui.kit.KitApp.active()) {
+               bf.ui.kit.KitApp.mouseUp(var5);
+            } else if (var6 == 0 && bf.ui.prototype.UiProto.active()) {
+               bf.ui.prototype.UiProto.mouseUp(var5);
+            } else if (var6 == 0 && this.menu.open) {
                this.menu.mouseMove((double)this.uiX(), (double)this.uiY(), var8, var9, false);
             }
          }
 
          if (var6 == 1) {
-            if (this.menu.open) {
+            if (bf.ui.kit.KitApp.active()) {
+               bf.ui.kit.KitApp.mouseDown(var5, var7);
+               this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
+            } else if (bf.ui.prototype.UiProto.active()) {
+               bf.ui.prototype.UiProto.mouseDown(var5);
+               this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
+            } else if (this.menu.open) {
                this.menu.click((double)this.uiX(), (double)this.uiY(), var8, var9);
                this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
             } else if (this.inv.open) {
@@ -626,6 +772,10 @@ public final class InputController {
       GLFW.glfwSetScrollCallback(this.window, (var1x, var3, var5) -> {
          if (this.console.open) {
             this.console.scroll((int)Math.signum(var5) * 3);
+         } else if (bf.ui.kit.KitApp.active()) {
+            bf.ui.kit.KitApp.scroll((int)Math.signum(var5));
+         } else if (bf.ui.prototype.UiProto.active()) {
+            bf.ui.prototype.UiProto.scroll((int)Math.signum(var5));
          } else if (this.menu.open && this.menu.settingsPanelOpen()) {
             // v5.6.1: was INVERTED (wheel-up scrolled the panel DOWN); sign flipped to match the guide/rebind lists
             this.menu.settingsScroll = Math.max(0, this.menu.settingsScroll - (int)Math.signum(var5) * 6);
@@ -655,6 +805,14 @@ public final class InputController {
             this.grab(false);
          }
 
+         // R14B FIX (P0.3): a pointer that left the window stops delivering
+         // cursor-pos events - drop the stale hover/press so no button keeps
+         // its outline while the window is unfocused.
+         if (!var3) {
+            bf.ui.kit.KitApp.clearTransientPointer();
+            this.altHoldFreed = false;
+         }
+
          if (var3) {
             // STRATA 1.0: focus regained - clear any Alt state the window
             // manager swallowed while we were away (Alt+Tab leaves
@@ -681,17 +839,36 @@ public final class InputController {
    public boolean frameUpdate(int var1) {
       // v5.9.1 ALT SAFETY: some Linux window managers (GNOME Alt+drag) eat the
       // Alt release event entirely. If we still think Alt is held but the OS
-      // says it is up, treat it as a released combo-free hold: free the mouse
-      // pointer, exactly as a real Alt release would.
+      // says it is up, resolve the hold exactly as a real release would:
+      // R14B P0.2 - a peek-hold takes the cursor back (the player is back in
+      // the window); a combo-hold leaves it freed for the OS with the toast.
       if (this.altPressAt >= 0.0 && GLFW.glfwGetTime() - this.altPressAt > 0.3 && GLFW.glfwGetKey(this.window, 342) == 0 && GLFW.glfwGetKey(this.window, 346) == 0) {
          boolean var19 = this.altComboUsed;
          this.altPressAt = -1.0;
          this.altComboUsed = false;
-         if (this.grabbed && !this.uiOpen() && !var19) {
+         boolean varKitHere = bf.ui.kit.KitApp.active();
+         if (this.altHoldFreed) {
+            this.altHoldFreed = false;
+            if (!var19 && !this.grabbed && !this.uiOpen() && !varKitHere) {
+               this.grab(true);
+            } else {
+               this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
+            }
+         } else if (this.grabbed && !this.uiOpen() && !varKitHere && !var19) {
             this.grab(false);
             this.state.toast("MOUSE FREED - PRESS ALT OR CLICK TO RECAPTURE");
          }
       }
+
+      // R14B FIX (P0.2): screens closed by their own buttons (Continue, an
+      // applied settings flow, a confirm dialog) never pass through the ESC/E
+      // grab logic - if a KitApp screen owned the cursor last frame and no
+      // screen is open now, gameplay takes it back. quit()/regenerate paths
+      // are unaffected (they tear the window down).
+      if (this.kitHadCursor && !bf.ui.kit.KitApp.active() && !this.uiOpen()) {
+         this.grab(true);
+      }
+      this.kitHadCursor = bf.ui.kit.KitApp.active();
 
       // v5.6.1: if a machine/lathe panel closed itself (machine broken, lathe
       // close()) while the cursor was freed for it, recapture so the player is
@@ -782,7 +959,11 @@ public final class InputController {
                var14 += var17;
             }
 
-            if (this.player.dodge(var12, var14)) {
+            // R15 (S1): rolls/backsteps route through the action FSM; the
+            // legacy Player.dodge remains the executor (cost, i-frames,
+            // curve unchanged), the machine adds cancel-gate commitment
+            // and the neutral-input BACKSTEP.
+            if (this.player.actions.tryDodge(this.player, var12, var14)) {
                this.buffer.consume(InputBuffer.Action.DODGE);
             }
          }
@@ -846,8 +1027,23 @@ public final class InputController {
                this.state.lmbHeldTicks++;
             }
          } else if (this.state.lmbHeldTicks >= 20) {
-            this.heavyAttack(var6, var8, var10, var14, var16, var18, var24, var25, var26);
-            this.state.lmbHeldTicks = 0;
+            String varR15key = this.meleeFamilyKey(var24);
+            if (varR15key != null && this.hit == null) {
+               // R15 (S4): the family CHARGED attack through the FSM - the
+               // legacy heavyAttack multiplier curve (2.0 + 0.15 x min(4,
+               // held-20)) is preserved exactly by PlayerActions. The
+               // legacy heavy path stays for tools and block structural
+               // impacts (this.hit != null).
+               if (this.player.actions.tryStartCharged(this.player, varR15key, this.state.lmbHeldTicks) != null) {
+                  this.player.cancelMining();
+                  this.buffer.consume(InputBuffer.Action.ATTACK);
+               }
+
+               this.state.lmbHeldTicks = 0;
+            } else {
+               this.heavyAttack(var6, var8, var10, var14, var16, var18, var24, var25, var26);
+               this.state.lmbHeldTicks = 0;
+            }
          } else {
             this.state.lmbHeldTicks = 0;
          }
@@ -860,13 +1056,24 @@ public final class InputController {
             this.player.startSwing();
             this.player.cancelMining();
             this.state.breakCd = 10;
+         } else if (var5 && var24 >= 1000 && this.meleeFamilyKey(var24) != null) {
+            // R15 (S1/S3/S4): melee-family weapons attack through the
+            // data-driven FSM. var5 keeps firing while the 150 ms buffer
+            // holds the press, so a press during a startup window is
+            // retried every tick until the data allows the chain (or it
+            // expires) - responsiveness without cancel abuse.
+            String varR15k = this.meleeFamilyKey(var24);
+            this.player.cancelMining();
+            AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
+            if (varR15d != null) {
+               this.buffer.consume(InputBuffer.Action.ATTACK);
+            }
          } else if (var5 && var29 != null) {
             this.buffer.consume(InputBuffer.Action.ATTACK);
             this.player.startSwing();
             this.player.cancelMining();
             if (this.state.breakCd == 0) {
                boolean var59 = this.player.vy < -0.25 || this.player.sprinting();
-               boolean var56 = var29.staggered();
                ItemRegistry.Weapon var41 = ItemRegistry.weapon(var24);
                ItemStack var42 = this.state.inventory.held(this.state.slot);
                float var40 = var42 != null ? WeaponMk.mkMult(var42.mk) : 1.0F;
@@ -874,153 +1081,13 @@ public final class InputController {
                      var41 != null ? var41.damage : 2.0F + 0.25F * (float)this.player.level + (var24 >= 1000 ? (float)Tools.attackBonus(var24) * 0.5F : 0.0F)
                   )
                   * var40;
-               this.state.comboHits = this.state.comboTicks > 0 ? this.state.comboHits + 1 : 1;
-               this.state.comboTicks = 24;
-               boolean var2 = this.state.comboHits >= 3;
-               if (var2) {
-                  this.state.comboHits = 0;
-               }
-
-               String var46 = null;
-               float var47 = 1.0F;
-               double var34;
-               double var36;
-               KilnWarden var38;
-               float var39;
-               double var64;
-               if (var29 instanceof KilnWarden
-                  && (
-                        var39 = (var38 = (KilnWarden)var29)
-                           .weakpointMultiplier(
-                              this.renderer.designBridge, var36 = var6 + var14 * var28[0], var34 = var8 + var16 * var28[0], var64 = var10 + var18 * var28[0]
-                           )
-                     )
-                     > 1.0F) {
-                  var47 = var39;
-                  var46 = "WEAKPOINT STRUCK";
-               }
-
-               float var48 = Crit.critRate(var41, var25);
-               float var49 = Crit.critDmg(var41, var25);
-               if (var59) {
-                  var48 = Math.max(var48, 1.0F);
-               }
-
-               if (var56) {
-                  var48 = 1.0F;
-               }
-
-               if (var47 > 1.0F) {
-                  var48 += 0.35F;
-               }
-
-               Crit.Result var50 = Crit.roll(var48, var49, var59 ? 0.75F : 0.0F, this.state.rng);
-               var34 = (double)(var44 * var50.multiplier) * (var56 ? 3.0 : 1.0) * (var2 ? 1.2 : 1.0) * (double)var47;
-               float var62 = var41 != null ? var41.poiseDamage : (float)var34 * 1.2F;
-               if (var47 > 1.0F) {
-                  var62 *= var47;
-               }
-
-               this.state.damageNumbers.add(var29.x, var29.y + 1.1, var29.z, (float)var34, var50.crit());
-               // STRATA 1.0 PHASE 6: sub-part routing - a hit that lands on a
-               // live vine plate / coolant pipe / dorsal capacitor damages the
-               // part, and only its keepThrough fraction reaches the body.
-               double var34body = var34;
-               if (var29 instanceof bf.entity.BoxmodelMob varBm && varBm.subparts != null) {
-                  bf.entity.BossSubPart.Route varRt = bf.entity.BossSubPart.route(
-                     this.renderer.designBridge,
-                     varBm,
-                     var6 + var14 * var28[0],
-                     var8 + var16 * var28[0],
-                     var10 + var18 * var28[0],
-                     (float)var34
-                  );
-                  if (varRt.partHit) {
-                     var34body = varRt.bodyDamage;
-                     if (varRt.partDown) {
-                        this.state.toast("SUB-PART SHATTERED (" + bf.entity.BossSubPart.liveCount(varBm) + " LEFT) - THE GIANT STAGGERS");
-                     } else if (varRt.weakpoint) {
-                        var46 = "WEAKPOINT STRUCK";
-                     }
-                  }
-               }
-
-               var29.hurt(var34body, this.player.x, this.player.z, (double)var62);
-               this.state.audio.play(this.world, var50.over() ? "overcrit" : (var50.crit() ? "crit" : "hit"), var29.x, var29.y + 1.0, var29.z, 1.0F);
-               Combat.Element var52 = this.resolveElement();
-               if (var52 != null && var26) {
-                  this.player.rig = Math.max(0.0F, this.player.rig - 0.5F);
-                  double var53arcMul = 1.0;
-                  if (var52 == Combat.Element.ARC && var29 instanceof bf.entity.BoxmodelMob varBm2) {
-                     // Ophir's live dorsal capacitors each halve incoming Arc
-                     var53arcMul = bf.entity.BossSubPart.arcDamageMultiplier(varBm2);
-                  }
-
-                  double var53 = Combat.applyElementalHit(
-                     this.world, this.mobs, var29, var52, var34 * 0.3 * var53arcMul, (double)var62 * 0.3, (long)GLFW.glfwGetTime() * 20L
-                  );
-                  if (var53 > 0.0) {
-                     this.state.damageNumbers.add(var29.x, var29.y + 1.4, var29.z, (float)var53, true);
-                  }
-               }
-
-               if (var46 != null) {
-                  this.state.toast(var46 + "  2.5x DAMAGE");
-               }
-
-               if (var26) {
-                  this.player.onMeleeSwing(var41 != null ? var41.staminaCost : 9.0F);
-                  if (var25.maxDurability > 0 && var25.damageItem(1)) {
-                     this.state.inventory.clearSlot(this.state.slot);
-                     this.state.toast(ItemRegistry.get().name(var24) + " BROKE");
-                  }
-               }
-
-               this.renderer
-                  .particles
-                  .burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, var50.crit() ? 16 : 8);
-               int var101 = this.state.breakCd = var50.crit() ? 5 : 8;
-               if (var56 || var29.staggered()) {
-                  byte var102 = 5;
-               } else if (var50.over()) {
-                  byte var10000 = 4;
-               } else {
-                  this.state.hitstopTicks = var50.crit() ? 3 : 2;
-               }
-
-               if (var56) {
-                  if (!var29.boss && !var29.dead) {
-                     var29.health = 0.0F;
-                     var29.dead = true;
-                     var29.alive = false;
-                  }
-
-                  this.state.toast("RIPOSTE!");
-               } else if (var50.over()) {
-                  this.state.toast("ARC-SURGE OVER-CRIT!");
-               } else if (var50.crit()) {
-                  this.state.toast("CRITICAL!");
-               }
-
-               if (var29.dead) {
-                  this.player.grantXp(var29.xpReward);
-                  this.quests.kills++;
-                  if (var29.kind == Mob.Kind.HUSK_KING) {
-                     this.quests.bossSlain++;
-                     this.state.bossRisen = false;
-                     this.state.victoryUntil = GLFW.glfwGetTime() + 6.0;
-                     if (this.entities != null) {
-                        this.entities.spawnItem(var29.x, var29.y + 1.4, var29.z, new ItemStack(ItemRegistry.get().resolve("strata_core"), 1));
-                     }
-
-                     this.state.toast("THE HUSK KING FALLS  +" + var29.xpReward + " XP");
-                  } else {
-                     this.renderer.particles.burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, 22);
-                     this.state.toast(var29.kind + " slain  +" + var29.xpReward + " XP");
-                  }
-               }
+               this.applyMeleeHit(
+                  var29, var24, var25, var26, var41, var40, var44, var59,
+                  var6 + var14 * var28[0], var8 + var16 * var28[0], var10 + var18 * var28[0],
+                  1.0F, 1.0F, true, true
+               );
             }
-         } else if (var20) {
+         } else if (var20 && !this.player.actions.inOwnedAttackState()) {         } else if (var20 && !this.player.actions.inOwnedAttackState()) {
             int var4 = 0;
             int var3 = 0;
             int var31 = 0;
@@ -1403,12 +1470,313 @@ public final class InputController {
                if (!this.state.bossRisen) {
                   this.state.bossRisen = true;
                   Mob var63 = this.mobs.spawnBoss(this.world, this.player);
-                  this.state.toast("THE HUSK KING RISES. FELL HIM.");
-                  System.out.printf("[boss] Husk King spawned at %.1f,%.1f,%.1f%n", var63.x, var63.y, var63.z);
+                  this.state.toast("THE BRAMBLE SENTINEL RISES. FELL IT.");
+                  System.out.printf("[boss] Bramble Sentinel spawned at %.1f,%.1f,%.1f%n", var63.x, var63.y, var63.z);
                } else if (this.mobs.boss() == null) {
                   this.state.bossRisen = false;
                }
             }
+         }
+      }
+   }
+
+   // -----------------------------------------------------------------
+   // R15 STRATA COMBAT ENGINEERING: data-driven attack integration (S1/S3/S4)
+
+   /** exactly-once bookkeeping: actionId:mobIdentity keys spent per attack instance */
+   private final java.util.HashSet<String> r15Applied = new java.util.HashSet<>();
+   private long r15AppliedActionId = -1L;
+
+   /** the weapons.json key of a held MELEE-FAMILY weapon, or null.
+    * Ranged weapons (projectile primaries), tools and non-weapons return
+    * null and keep their exact legacy paths. */
+   private String meleeFamilyKey(int var0) {
+      if (!AttackDefs.loaded()) {
+         return null;
+      } else {
+         String var1 = ItemRegistry.get().key(var0);
+         return var1 != null && AttackDefs.familyOf(var1) != null ? var1 : null;
+      }
+   }
+
+   /** bind the FSM consumer once (constructor). The swing visual + audio
+    * fire when the ACTIVE window opens; the sweep runs every active tick. */
+   private void bindR15Actions() {
+      this.player.actions.bindConsumer(new bf.entity.PlayerActions.ActiveSample() {
+         @Override
+         public void onActiveStart(AttackDefs.Def var0, String var1, double var2) {
+            if (var0.swingCue != null) {
+               InputController.this.state.audio.play(InputController.this.world, var0.swingCue, InputController.this.player.x, InputController.this.player.y + 1.4, InputController.this.player.z, 0.9F);
+            }
+
+            long var4 = InputController.this.player.actions.actionId();
+            if (var4 != InputController.this.r15AppliedActionId) {
+               InputController.this.r15Applied.clear();
+               InputController.this.r15AppliedActionId = var4;
+            }
+         }
+
+         @Override
+         public void onActiveTick(AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
+            InputController.this.r15Sweep(var0, var1, var2);
+         }
+      });
+   }
+
+   /** R15 (S3): the data-driven active-window sweep. The authoritative
+    * shape (dims scaled by weapon.reach / referenceReach) is tested
+    * against every nearby mob's AABB at the live sample - the union of
+    * all active-tick samples is the swept trajectory (never one-frame
+    * point collision). Exactly-once per attack instance per mob; the
+    * HIT ITSELF resolves through the same canonical applyMeleeHit as the
+    * legacy raycast, so crits, weakpoints, sub-part routing, element
+    * riders, riposte, XP and durability behave identically. */
+   private void r15Sweep(AttackDefs.Def var0, String var1, double var2) {
+      ItemRegistry.Weapon var3 = ItemRegistry.weapon(ItemRegistry.get().resolve(var1));
+      ItemStack var4 = this.state.inventory.held(this.state.slot);
+      int var5 = this.state.inventory.heldId(this.state.slot);
+      boolean var6 = this.player.isSurvival();
+      double var7 = AttackDefs.reachScale(var0, var1);
+      java.util.Map<String, Double> var9 = new java.util.HashMap<>();
+
+      for (java.util.Map.Entry<String, Double> var10 : var0.dims.entrySet()) {
+         var9.put(var10.getKey(), var10.getValue() * var7);
+      }
+
+      double var11 = this.player.x;
+      double var13 = this.player.y + this.player.eyeH() - 1.0;
+      double var15 = this.player.z;
+      float var17 = this.player.yaw;
+      double var19 = var0.reach * var7;
+      boolean var21 = this.player.vy < -0.25 || this.player.sprinting();
+      double var22 = (var3 != null ? (double)var3.damage : 2.0) * ((double)var0.damageScale + var2)
+         * (var0.requiredState.equals("CHARGED_ATTACK") && var21 ? 1.35 : 1.0);
+      long var24 = this.player.actions.actionId();
+
+      for (Mob var26 : this.mobs.mobsInRadius(var11, var13, var15, var19 + 2.5)) {
+         if (var26.dead) {
+            continue;
+         }
+
+         String var27 = var24 + ":" + System.identityHashCode(var26);
+         if (this.r15Applied.contains(var27)) {
+            continue;
+         }
+
+         if (!bf.entity.DangerVolume.shapeHitsAabb(var0.shape, var9, var11, var13, var15, var17, var26.aabb())) {
+            continue;
+         }
+
+         this.r15Applied.add(var27);
+         float var28 = var4 != null ? WeaponMk.mkMult(var4.mk) : 1.0F;
+         this.applyMeleeHit(var26, var5, var4, var6, var3, var28, (float)var22, var21, var26.x, var26.y + 1.1, var26.z, 1.0F, var0.poiseScale, false, false);
+      }
+
+      // the MAUL charged area splash: secondary CIRCLE on the ground ahead
+      if (var0.areaShape != null && var0.areaDamageScale > 0.0F) {
+         double var29 = Math.sin(Math.toRadians(var17));
+         double var31 = -Math.cos(Math.toRadians(var17));
+         double var33 = var11 + var29 * (var19 * 0.55);
+         double var35 = this.player.y;
+         double var37 = var15 + var31 * (var19 * 0.55);
+         java.util.Map<String, Double> var39 = new java.util.HashMap<>();
+
+         for (java.util.Map.Entry<String, Double> var40 : var0.areaDims.entrySet()) {
+            var39.put(var40.getKey(), var40.getValue() * var7);
+         }
+
+         for (Mob var41 : this.mobs.mobsInRadius(var33, var35 + 1.0, var37, var19 + 2.5)) {
+            if (var41.dead) {
+               continue;
+            }
+
+            String var42 = var24 + ":a:" + System.identityHashCode(var41);
+            if (this.r15Applied.contains(var42)) {
+               continue;
+            }
+
+            // direct body hit already applied at full damage - the splash
+            // never double-dips a target the primary hit connected with
+            if (this.r15Applied.contains(var24 + ":" + System.identityHashCode(var41))) {
+               continue;
+            }
+
+            if (!bf.entity.DangerVolume.shapeHitsAabb(var0.areaShape, var39, var33, var35, var37, var17, var41.aabb())) {
+               continue;
+            }
+
+            this.r15Applied.add(var42);
+            float var43 = var4 != null ? WeaponMk.mkMult(var4.mk) : 1.0F;
+            double var44 = (var3 != null ? (double)var3.damage : 2.0) * ((double)var0.damageScale + var2) * (double)var0.areaDamageScale;
+            this.applyMeleeHit(var41, var5, var4, var6, var3, var43, (float)var44, var21, var41.x, var41.y + 1.1, var41.z, 1.0F, var0.poiseScale * 0.5F, false, false);
+         }
+      }
+
+   }
+
+   /** R15 (S3): the canonical melee hit resolution - extracted VERBATIM
+    * from the legacy click path (v5.9.1 -> R14B) so the data-driven sweep
+    * and the legacy raycast produce identical hits. Everything downstream
+    * of the damage number is here: crits, KilnWarden raycast weakpoints,
+    * sub-part routing, element riders, riposte, XP, quest kills,
+    * durability, hitstop, particles, audio. */
+   private void applyMeleeHit(Mob var29, int var24, ItemStack var25, boolean var26,
+                              ItemRegistry.Weapon var41, float var40, float var44, boolean var59,
+                              double var6, double var8, double var10, float var47comboMult, float var47poiseMult,
+                              boolean updateComboCounter, boolean spendStaminaAndDurability) {
+      boolean var56 = var29.staggered();
+      boolean var2 = false;
+      if (updateComboCounter) {
+         this.state.comboHits = this.state.comboTicks > 0 ? this.state.comboHits + 1 : 1;
+         this.state.comboTicks = 24;
+         var2 = this.state.comboHits >= 3;
+         if (var2) {
+            this.state.comboHits = 0;
+         }
+      }
+
+      String var46 = null;
+      float var47 = 1.0F;
+      double var34;
+      double var36;
+      KilnWarden var38;
+      float var39;
+      double var64;
+      if (var29 instanceof KilnWarden
+         && (
+               var39 = (var38 = (KilnWarden)var29)
+                  .weakpointMultiplier(
+                     this.renderer.designBridge, var36 = var6, var34 = var8, var64 = var10
+                  )
+            )
+            > 1.0F) {
+         var47 = var39;
+         var46 = "WEAKPOINT STRUCK";
+      }
+
+      float var48 = Crit.critRate(var41, var25);
+      float var49 = Crit.critDmg(var41, var25);
+      if (var59) {
+         var48 = Math.max(var48, 1.0F);
+      }
+
+      if (var56) {
+         var48 = 1.0F;
+      }
+
+      if (var47 > 1.0F) {
+         var48 += 0.35F;
+      }
+
+      Crit.Result var50 = Crit.roll(var48, var49, var59 ? 0.75F : 0.0F, this.state.rng);
+      var34 = (double)(var44 * var50.multiplier) * (var56 ? 3.0 : 1.0) * (var2 ? 1.2 : (double)var47comboMult) * (double)var47;
+      float var62 = var41 != null ? var41.poiseDamage * var47poiseMult : (float)var34 * 1.2F;
+      if (var47 > 1.0F) {
+         var62 *= var47;
+      }
+
+      this.state.damageNumbers.add(var29.x, var29.y + 1.1, var29.z, (float)var34, var50.crit());
+      // STRATA 1.0 PHASE 6: sub-part routing - a hit that lands on a
+      // live vine plate / coolant pipe / dorsal capacitor damages the
+      // part, and only its keepThrough fraction reaches the body.
+      double var34body = var34;
+      boolean varRtWeakpoint = false;
+      boolean varRtPartDown = false;
+      if (var29 instanceof bf.entity.BoxmodelMob varBm && varBm.subparts != null) {
+         bf.entity.BossSubPart.Route varRt = bf.entity.BossSubPart.route(
+            this.renderer.designBridge,
+            varBm,
+            var6,
+            var8,
+            var10,
+            (float)var34
+         );
+         if (varRt.partHit) {
+            var34body = varRt.bodyDamage;
+            if (varRt.partDown) {
+               this.state.toast("SUB-PART SHATTERED (" + bf.entity.BossSubPart.liveCount(varBm) + " LEFT) - THE GIANT STAGGERS");
+            } else if (varRt.weakpoint) {
+               var46 = "WEAKPOINT STRUCK";
+            }
+         }
+      }
+
+      var29.hurt(var34body, this.player.x, this.player.z, (double)var62);
+      // R15 (S6): the reaction system classifies and escalates the hit
+      // (knockdown lift, wall impact, poise-break trauma, surface audio)
+      bf.entity.HitReactions.react(this.world, this.state, var29, (float)var34body, (float)var62, this.player.x, this.player.z,
+         varRtWeakpoint, varRtPartDown, false, var56);
+      this.state.audio.play(this.world, var50.over() ? "overcrit" : (var50.crit() ? "crit" : "hit"), var29.x, var29.y + 1.0, var29.z, 1.0F);
+      Combat.Element var52 = this.resolveElement();
+      if (var52 != null && var26) {
+         this.player.rig = Math.max(0.0F, this.player.rig - 0.5F);
+         double var53arcMul = 1.0;
+         if (var52 == Combat.Element.ARC && var29 instanceof bf.entity.BoxmodelMob varBm2) {
+            // Ophir's live dorsal capacitors each halve incoming Arc
+            var53arcMul = bf.entity.BossSubPart.arcDamageMultiplier(varBm2);
+         }
+
+         double var53 = Combat.applyElementalHit(
+            this.world, this.mobs, var29, var52, var34 * 0.3 * var53arcMul, (double)var62 * 0.3, (long)GLFW.glfwGetTime() * 20L
+         );
+         if (var53 > 0.0) {
+            this.state.damageNumbers.add(var29.x, var29.y + 1.4, var29.z, (float)var53, true);
+         }
+      }
+
+      if (var46 != null) {
+         this.state.toast(var46 + "  2.5x DAMAGE");
+      }
+
+      if (spendStaminaAndDurability && var26) {
+         this.player.onMeleeSwing(var41 != null ? var41.staminaCost : 9.0F);
+         if (var25.maxDurability > 0 && var25.damageItem(1)) {
+            this.state.inventory.clearSlot(this.state.slot);
+            this.state.toast(ItemRegistry.get().name(var24) + " BROKE");
+         }
+      }
+
+      this.renderer
+         .particles
+         .burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, var50.crit() ? 16 : 8);
+      int var101 = this.state.breakCd = var50.crit() ? 5 : 8;
+      if (var56 || var29.staggered()) {
+         // staggered/over-crit hits keep the hitstop as-is (legacy)
+      } else if (var50.over()) {
+         // over-crit keeps its own drama, no extra hitstop (legacy)
+      } else {
+         this.state.hitstopTicks = var50.crit() ? 3 : 2;
+      }
+
+      if (var56) {
+         if (!var29.boss && !var29.dead) {
+            var29.health = 0.0F;
+            var29.dead = true;
+            var29.alive = false;
+         }
+
+         this.state.toast("RIPOSTE!");
+      } else if (var50.over()) {
+         this.state.toast("ARC-SURGE OVER-CRIT!");
+      } else if (var50.crit()) {
+         this.state.toast("CRITICAL!");
+      }
+
+      if (var29.dead) {
+         this.player.grantXp(var29.xpReward);
+         this.quests.kills++;
+         if (var29.kind == Mob.Kind.HUSK_KING) {
+            this.quests.bossSlain++;
+            this.state.bossRisen = false;
+            this.state.victoryUntil = GLFW.glfwGetTime() + 6.0;
+            if (this.entities != null) {
+               this.entities.spawnItem(var29.x, var29.y + 1.4, var29.z, new ItemStack(ItemRegistry.get().resolve("strata_core"), 1));
+            }
+
+            this.state.toast("THE BRAMBLE SENTINEL FALLS  +" + var29.xpReward + " XP");
+         } else {
+            this.renderer.particles.burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, 22);
+            this.state.toast(var29.kind + " slain  +" + var29.xpReward + " XP");
          }
       }
    }

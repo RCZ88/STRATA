@@ -1,0 +1,59 @@
+# ROUND 11 REFERENCE STAND - the full trunk/root/branch/canopy grammar in
+# one real document (an overgrown sluice-refinery cedar: refinery cedar
+# trunk, buttress roots, two structural branch ranks, three-lobe crown,
+# moss carpet, one hanging vine). Authored through the established flora
+# grammar (FLORA_SYNTAX_REFERENCE.md); sizes are model pixels, 16 px = 1 m.
+# ROUND 11 material-binding contract: bind material= on the PART HEADER
+# LINE (an indented material= records the param but does not tint the
+# Studio build).
+flora flora_cedar_refinery_stand size=(28,40,28) seed=7
+material bark buttress_cedar_log color=#6B4A2A
+material leaf lush_moss_turf color=#3F6B2F
+material moss overgrown_moss color=#4A7A4A
+
+trunk main material=bark
+  path (14,0,14) (13.5,10,14) (12,20,13.5) (13,30,13)
+  radius 2.4 taper 0.42
+  lobes 4
+  wobble 0.7
+  bend smooth
+  steps 6
+  segments 10
+
+root flare_roots material=bark
+  on=main at=0.05
+  count 5
+  reach 5.5 drop 3.2 embed 1.4
+  style buttress
+  thickening 2.0
+  radius 0.9
+
+branch b_low material=bark
+  on=main at=0.5 direction=(0.65,0.35,0.4) length 9
+  radius 1.05 taper 0.5 curve 1.6
+  sub 2
+
+branch b_high material=bark
+  on=main at=0.72 direction=(-0.5,0.45,-0.6) length 8
+  radius 0.95 taper 0.5 curve 1.4
+  sub 2
+
+canopy crown material=leaf
+  on=main at2=0.82 offset=(0,2,0)
+  lobe r=(7,4.5,7) at=(0,0,0) density=0.85 noise=1.5
+  lobe r=(4.5,3,4.5) at=(-4,-1,2.5) density=0.7 noise=1.6
+  lobe r=(4,3,4) at=(3.5,-0.5,-3) density=0.75 noise=1.4
+
+moss carpet material=moss
+  on=main at=0.3
+  coverage 0.55
+  r 1.2
+
+vine hang material=leaf
+  on=b_low at=0.75
+  length 5.5
+  sway 1.4
+  r 0.35
+
+note "refinery stand: the ROUND 11 end-to-end reference document"
+note "asymmetric crown: lobe offsets deliberately non-flat"

@@ -1,0 +1,166 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 920,
+     "shrink": 0,
+     "pad": [
+      22,
+      30
+     ]
+    },
+    "children": [
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "text",
+        "text": "CONTROLS",
+        "classes": [
+         "h1"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "kb.gamepad"
+        }
+       },
+       {
+        "type": "button",
+        "text": "RESET DEFAULTS",
+        "action": "kb.reset",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 140,
+         "h": 32
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.pause",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 100,
+         "h": 32
+        }
+       }
+      ],
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row"
+      }
+     },
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "small"
+      ],
+      "style": {
+       "color": "powerArc"
+      },
+      "bind": {
+       "text": "kb.rebindHint"
+      }
+     },
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "small"
+      ],
+      "style": {
+       "color": "critJammed"
+      },
+      "bind": {
+       "text": "kb.conflicts"
+      }
+     },
+     {
+      "type": "scroll-area",
+      "style": {
+       "w": 840,
+       "h": 430,
+       "grow": 1
+      },
+      "bind": {
+       "list": "kb.rows"
+      },
+      "template": {
+       "type": "row",
+       "classes": [
+        "row-panel"
+       ],
+       "action": "kb.rebind",
+       "style": {
+        "w": 780,
+        "h": 44,
+        "alignCross": "center"
+       },
+       "children": [
+        {
+         "type": "text",
+         "text": "{action}",
+         "classes": [
+          "body"
+         ],
+         "style": {
+          "w": 180,
+          "fontSize": 13
+         }
+        },
+        {
+         "type": "text",
+         "text": "{key}",
+         "classes": [
+          "mono"
+         ],
+         "style": {
+          "w": 140,
+          "align": "center"
+         }
+        },
+        {
+         "type": "text",
+         "text": "CLICK TO REBIND",
+         "classes": [
+          "small"
+         ],
+         "style": {
+          "grow": 1,
+          "align": "right",
+          "fontSize": 10
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

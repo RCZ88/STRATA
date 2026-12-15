@@ -1,0 +1,287 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 980,
+     "shrink": 0,
+     "pad": [
+      22,
+      30
+     ]
+    },
+    "children": [
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "text",
+        "text": "CODEX",
+        "classes": [
+         "h1"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "codex.topicCount"
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.pause",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 100,
+         "h": 32
+        }
+       }
+      ],
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row"
+      }
+     },
+     {
+      "type": "divider"
+     },
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "column",
+        "style": {
+         "w": 180,
+         "gap": 4
+        },
+        "children": [
+         {
+          "type": "scroll-area",
+          "style": {
+           "w": 180,
+           "h": 470,
+           "grow": 1
+          },
+          "bind": {
+           "list": "codex.topics"
+          },
+          "template": {
+           "type": "tab",
+           "action": "codex.topic",
+           "classes": [
+            "tab"
+           ],
+           "style": {
+            "w": 170,
+            "h": 30,
+            "fontSize": 12
+           },
+           "text": "{title}"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": [
+         "panel"
+        ],
+        "style": {
+         "w": 640,
+         "grow": 1,
+         "pad": [
+          18,
+          20
+         ]
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "",
+          "classes": [
+           "h1"
+          ],
+          "bind": {
+           "text": "codex.title"
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "scroll-area",
+          "style": {
+           "w": 600,
+           "h": 420,
+           "grow": 1
+          },
+          "bind": {
+           "list": "codex.entries"
+          },
+          "template": {
+           "type": "column",
+           "style": {
+            "w": 520,
+            "gap": 6
+           },
+           "children": [
+            {
+             "type": "text",
+             "text": "",
+             "classes": [
+              "h2"
+             ],
+             "bind": {
+              "text": "item.text",
+              "visible": "item.isHeader"
+             }
+            },
+            {
+             "type": "text",
+             "text": "",
+             "classes": [
+              "body"
+             ],
+             "style": {
+              "align": "left"
+             },
+             "bind": {
+              "text": "item.text",
+              "visible": "item.isPara"
+             }
+            },
+            {
+             "type": "text",
+             "text": "",
+             "classes": [
+              "mono"
+             ],
+             "bind": {
+              "text": "item.text",
+              "visible": "item.isKeys"
+             }
+            },
+            {
+             "type": "column",
+             "classes": [
+              "row-panel"
+             ],
+             "bind": {
+              "visible": "item.isCard"
+             },
+             "children": [
+              {
+               "type": "text",
+               "text": "{title}",
+               "classes": [
+                "h2"
+               ],
+               "style": {
+                "fontSize": 15
+               }
+              },
+              {
+               "type": "text",
+               "text": "{desc}",
+               "classes": [
+                "small"
+               ]
+              },
+              {
+               "type": "text",
+               "text": "{text}",
+               "classes": [
+                "mono"
+               ],
+               "style": {
+                "fontSize": 11
+               }
+              }
+             ]
+            },
+            {
+             "type": "column",
+             "classes": [
+              "row-panel"
+             ],
+             "bind": {
+              "visible": "item.isMob"
+             },
+             "children": [
+              {
+               "type": "text",
+               "text": "{title}",
+               "classes": [
+                "h2"
+               ],
+               "style": {
+                "fontSize": 15,
+                "color": "critJammed"
+               }
+              },
+              {
+               "type": "text",
+               "text": "{desc}",
+               "classes": [
+                "small"
+               ]
+              },
+              {
+               "type": "text",
+               "text": "{text}",
+               "classes": [
+                "mono"
+               ],
+               "style": {
+                "fontSize": 11
+               }
+              }
+             ]
+            },
+            {
+             "type": "spacer",
+             "style": {
+              "h": 10,
+              "w": 10
+             },
+             "bind": {
+              "visible": "item.isGap"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "style": {
+       "gap": 18,
+       "alignCross": "start",
+       "dir": "row"
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

@@ -1,0 +1,56 @@
+# ASHEN BLOOMTHORN SHRUB - S2 Ashen Foundry Basin groundcover. Deliberately
+# ASYMMETRIC and NON-FLAT: the trunk leans hard +X away from a foundry
+# heat source, the crown lobes sit off-axis, one branch rank is stunted,
+# and a vine hangs from the windward side only. The side silhouette is
+# provably asymmetric (left/right column occupancy differs).
+# ROUND 11 material-binding contract: bind material= on the PART HEADER
+# LINE (an indented material= records the param but does not tint the
+# Studio build). The bark material's texture is smolder_slag_vent - a REAL
+# engine texture (the first draft bound 'thermal_slag_orange', which does
+# not exist in the atlas and silently fell to the colour-snap fallback).
+flora flora_ashen_bloomthorn_shrub size=(26,22,26) seed=23
+material bark smolder_slag_vent color=#7A4A28
+material bloom gloom_vein_stone color=#C25A3A
+material thorn lush_moss_turf color=#6B3F2A
+
+trunk lean_main material=bark
+  path (11,0,12) (13,6,12.5) (15.5,11,13) (17,14,13.5)
+  radius 1.4 taper 0.5
+  lobes 4
+  wobble 0.9
+
+root anchor material=bark
+  on=lean_main at=0.03
+  count 5
+  reach 4.8 drop 2.6 embed 1.3
+  style buttress
+  thickening 1.9
+  radius 0.8
+
+branch windward material=bark
+  on=lean_main at=0.62 direction=(0.8,0.5,0.3) length 7
+  radius 0.9 taper 0.5 curve 1.8
+  sub 2
+
+branch stunted material=bark
+  on=lean_main at=0.55 direction=(-0.4,0.25,-0.2) length 2.5
+  radius 0.7 taper 0.6
+
+canopy crown material=bloom
+  on=lean_main at2=0.78 offset=(3.5,1,0.5)
+  lobe r=(5.5,3.5,5) at=(0,0,0) density=0.8 noise=1.5
+  lobe r=(3.5,2.5,3.5) at=(-3,-0.5,3) density=0.7 noise=1.6
+  lobe r=(3,2.5,3) at=(1,1,-3.5) density=0.75 noise=1.4
+
+needles thorns material=thorn
+  on=windward at=0.5
+  every 1.5
+  r 0.7
+
+vine straggler material=thorn
+  on=windward at=0.8
+  length 6
+  sway 1.6
+  r 0.3
+
+note "bloomthorn: S2 shrub, leans away from foundry heat - asymmetric by design"

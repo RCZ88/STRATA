@@ -1,0 +1,390 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 820,
+     "shrink": 0,
+     "pad": [
+      22,
+      30
+     ]
+    },
+    "children": [
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "text",
+        "text": "CHARACTER",
+        "classes": [
+         "h1"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "char.mode"
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.close",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 100,
+         "h": 32
+        }
+       }
+      ],
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row"
+      }
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 4,
+       "dir": "row"
+      },
+      "children": [
+       {
+        "type": "tab",
+        "text": "INVENTORY",
+        "action": "nav.inventory",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "EQUIPMENT",
+        "action": "nav.armor",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "CHARACTER",
+        "action": "nav.character",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "divider"
+     },
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "column",
+        "classes": [
+         "panel"
+        ],
+        "style": {
+         "w": 360,
+         "grow": 1,
+         "gap": 8
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "VITALS",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "HEALTH",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.hp"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "STAMINA",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.stamina"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "POISE",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.poise"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "text",
+          "text": "DEFENSE",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "DAMAGE REDUCTION",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.dr"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "FLAT DEFENSE",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.defense"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "text",
+            "text": "ARMOR SET",
+            "classes": [
+             "body"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "h2"
+            ],
+            "bind": {
+             "text": "char.set"
+            }
+           }
+          ],
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "text",
+          "text": "SUIT REPORT",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "text",
+          "text": "",
+          "classes": [
+           "mono"
+          ],
+          "bind": {
+           "text": "char.describe"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": [
+         "panel"
+        ],
+        "style": {
+         "w": 330,
+         "grow": 1,
+         "gap": 8
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "HOTBAR",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "slotgrid",
+          "style": {
+           "cols": 3,
+           "gap": 6
+          },
+          "bind": {
+           "list": "char.hotbar"
+          },
+          "template": {
+           "type": "slot",
+           "classes": [
+            "slot"
+           ],
+           "style": {
+            "w": 52,
+            "h": 52
+           },
+           "bind": {
+            "icon": "item.icon"
+           },
+           "tooltip": {
+            "title": "{name}",
+            "body": "HOTBAR SLOT {slotIndex}",
+            "facts": []
+           }
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "text",
+          "text": "IN HAND",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "text",
+          "text": "",
+          "classes": [
+           "h2"
+          ],
+          "bind": {
+           "text": "char.heldName"
+          }
+         }
+        ]
+       }
+      ],
+      "style": {
+       "gap": 20,
+       "alignCross": "start",
+       "dir": "row"
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

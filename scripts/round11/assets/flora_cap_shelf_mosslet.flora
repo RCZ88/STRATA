@@ -1,0 +1,36 @@
+# CAP SHELF MOSSLET - a small ground prop: a knuckle of sunk root-stem with
+# a shelf-bracket colony and a moss cap. S4 Fractured Spire groundcover.
+# 0.94 m tall - the smallest shipped organic species.
+# ROUND 11 material-binding contract: bind material= on the PART HEADER
+# LINE (an indented material= records the param but does not tint the
+# Studio build).
+flora flora_cap_shelf_mosslet size=(14,15,14) seed=5
+material stem buttress_cedar_log color=#6B5436
+material shelf lush_moss_turf color=#B57A54
+material moss overgrown_moss color=#4A7A4A
+
+trunk knuckle material=stem
+  path (7,0,7) (6.7,4,7.4) (7.3,8,7)
+  radius 1.1 taper 0.6
+  lobes 3
+  wobble 0.5
+
+root grip material=stem
+  on=knuckle at=0.05
+  count 4
+  reach 2.8 drop 1.6 embed 1.0
+  style flare
+  thickening 1.5
+  radius 0.6
+
+shelf brackets material=shelf
+  on=knuckle at=0.55
+  stack 3
+  r 1.6
+
+moss cap_moist material=moss
+  on=knuckle at=0.85
+  coverage 0.65
+  r 0.9
+
+note "cap shelf mosslet: S4 spire groundcover, smallest organic species"

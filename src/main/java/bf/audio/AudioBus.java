@@ -14,6 +14,14 @@ public final class AudioBus {
    private Backend backend = new SilentBackend();
    public boolean debug;
    public volatile float masterGain = 1.0F;
+   /** R14 B3: per-category faders, consumed by play()/setWeatherAmbient().
+   *  1.0 = unity; the sliders in the audio settings own these. */
+   public volatile float sfxGain = 1.0F;
+   public volatile float ambientGain = 1.0F;
+   public volatile float uiGain = 1.0F;
+   /** last gain dispatched (audio regression evidence, never fabricated). */
+   public volatile float lastDispatchGain;
+   public volatile String lastDispatchCategory;
    public int dispatched;
    private final HashMap<Long, Long> waterSfxBucketCd = new HashMap<>();
    private final ArrayDeque<Long> waterVoiceTimes = new ArrayDeque<>();
@@ -34,17 +42,42 @@ public final class AudioBus {
       return this.backend;
    }
 
-   /**
-    * v5.6.2 weather ambience: drives a single dedicated looping source in the
-    * backend. rainGain 0 stops the loop; wind adds gain during storms. Called
-    * once per sim tick - cheap no-op on the silent backend.
-    */
+   /** R14 B3: clip-name -> fader category (the settings consumers).
+   *  ui_* / hotbar_switch / inventory_click = UI; rain/weather/ambient loops
+   *  = AMBIENT; everything else = SFX (the game ships no music system, so
+   *  no fake music fader - tracked in the register as blocked). */
+   public float categoryGain(String clip) {
+      String c = clip == null ? "" : clip.toLowerCase();
+      if (c.startsWith("ui_") || c.equals("hotbar_switch") || c.equals("inventory_click")
+          || c.equals("ui_click")) {
+         return uiGain;
+      }
+      if (c.startsWith("rain") || c.startsWith("weather") || c.startsWith("ambient")
+          || c.contains("drip")) {
+         return ambientGain;
+      }
+      return sfxGain;
+   }
+
+   public String categoryOf(String clip) {
+      String c = clip == null ? "" : clip.toLowerCase();
+      if (c.startsWith("ui_") || c.equals("hotbar_switch") || c.equals("inventory_click")
+          || c.equals("ui_click")) {
+         return "ui";
+      }
+      if (c.startsWith("rain") || c.startsWith("weather") || c.startsWith("ambient")
+          || c.contains("drip")) {
+         return "ambient";
+      }
+      return "sfx";
+   }
+
    public void setWeatherAmbient(float var1, float var2) {
       float var3 = Math.max(0.0F, Math.min(1.0F, Math.max(var1, var2 * 0.7F)));
       if (var3 <= 0.005F) {
          this.backend.setWeatherLoop(null, 0.0F);
       } else {
-         this.backend.setWeatherLoop("rain_loop", var3 * 0.55F);
+         this.backend.setWeatherLoop("rain_loop", var3 * 0.55F * this.ambientGain);
       }
    }
 
@@ -83,6 +116,9 @@ public final class AudioBus {
          }
 
          var15 *= var9;
+         var15 *= this.categoryGain(var2);
+         this.lastDispatchGain = var15;
+         this.lastDispatchCategory = this.categoryOf(var2);
          Double var16 = var12.directBlocked ? var12.centroidX : null;
          Double var17 = var12.directBlocked ? var12.centroidY : null;
          Double var18 = var12.directBlocked ? var12.centroidZ : null;

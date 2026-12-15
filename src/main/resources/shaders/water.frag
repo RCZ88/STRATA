@@ -122,8 +122,12 @@ vec3 skyColor(vec3 dir) {
 // screen-space reflection march
 vec3 ssr(vec3 pos, vec3 dir, out bool hit) {
     hit = false;
-    vec3 p = pos + dir * 0.35;
-    for (int i = 0; i < 10; i++) {
+    vec3 p = pos + dir * 0.30;
+    // ROUND 10: 10 -> 16 steps, finer near-field stride (0.45+0.35i ->
+    // 0.40+0.30i). The old march missed near shores and structures,
+    // falling back to procedural sky - the 'reflections not working'
+    // look. Near-field hits land in the first 4-5 steps now.
+    for (int i = 0; i < 16; i++) {
         vec4 clip = uVP * vec4(p, 1.0);
         if (clip.w <= 0.0) return skyColor(dir);
         vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
@@ -135,7 +139,7 @@ vec3 ssr(vec3 pos, vec3 dir, out bool hit) {
                 return texture(uScene, uv).rgb;
             }
         }
-        p += dir * (0.45 + 0.35 * i);
+        p += dir * (0.40 + 0.30 * i);
     }
     return skyColor(dir);
 }

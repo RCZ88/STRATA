@@ -947,6 +947,17 @@ public final class Inventory {
          }
       }
 
+      // ROUND 10: the paper doll itself. The v5.9.1 PaperDollRenderer existed
+      // but was never wired to a panel - the LOADOUT slots were text-only
+      // cards. The mannequin + every equipped armor mesh now draw beside the
+      // stats, through the LIVE renderer bridge (same loaded model set).
+      bf.gfx.DesignBridge varDollBridge = this.hud.designBridge();
+      if (varDollBridge != null) {
+         var6.ui.rect(var5.px + 546.0F, var5.py + 92.0F, 90.0F, 70.0F, 0.06F, 0.07F, 0.09F, 0.85F);
+         bf.gfx.PaperDollRenderer.render(varDollBridge, var6.ui, var5.px + 591.0F, var5.py + 158.0F, 2.2F, var4.equipment);
+         var6.ui.textC(var5.px + 591.0F, var5.py + 95.0F, "DOLL", 0.5F, 0.54F, 0.6F, 0.8F, var8 * 0.55F);
+      }
+
       if (!var4.equipment.isEmpty()) {
          var6.ui.text(
             var5.px + 336.0F,

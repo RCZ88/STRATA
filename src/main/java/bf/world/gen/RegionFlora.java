@@ -236,17 +236,82 @@ public final class RegionFlora {
       int var2 = this.gen.getStratumAt(var1.cx * 16 + 8, var1.cz * 16 + 8);
       Plan var3 = this.plans.get(var2);
       if (var3 != null && !var3.postRelease) {
-         String var4 = this.sectorAt(var2, var1.cx * 16 + 8, var1.cz * 16 + 8);
-         Override var5 = var4 != null ? this.overrides.get(var4) : null;
-         float var6 = var3.density * (var5 != null ? var5.densityMul : 1.0F);
-         float var7 = var3.lithoChance * (var5 != null ? var5.lithoChanceMul : 1.0F);
-         ArrayList<int[]> var8 = new ArrayList<>();
-         ArrayList<Entry> var9 = new ArrayList<>();
+         // R14B P2 FIX (the phantom-anchor defect): the greedy Chebyshev-14
+         // spacing filter used to run per DECORATING chunk over ITS 3x3
+         // candidate view, so the same anchor could win one chunk's pass and
+         // lose the pass of a chunk it must stamp through - it then stamped
+         // NOWHERE. Measured on seed 4242: 39 anchors "accepted", 12 real
+         // trees, 0/5 XL cedars, provenance reporting trees that do not
+         // exist. Acceptance is now judged exactly ONCE, in the OWNER chunk's
+         // pass (the chunk containing the anchor, run under its own stratum
+         // plan): every chunk that stamps a portion of a footprint derives
+         // the identical verdict from the identical candidate universe, so a
+         // winning anchor stamps in EVERY footprint chunk. Cross-stratum
+         // phantom stamps (a neighbor stratum's candidates stamped through
+         // this chunk's plan) are gone with it.
+         HashMap<Long, List<Cand>> passMemo = new HashMap<>();
 
          for (int var10 = -1; var10 <= 1; var10++) {
             for (int var11 = -1; var11 <= 1; var11++) {
                int var12 = var1.cx + var10;
                int var13 = var1.cz + var11;
+               List<Cand> pass = this.ownerPass(passMemo, var12, var13);
+               if (pass == null) continue;
+
+               for (int var14 = 0; var14 < pass.size(); var14++) {
+                  Cand var15 = pass.get(var14);
+                  this.stampOne(var1, var15.e, var15.x, var15.z);
+               }
+            }
+         }
+
+         this.decorateGroundcover(var1, var3);
+      }
+   }
+
+   /** R14B P2 PERF: the owner pass is a PURE function of (seed, cx, cz) - it
+    *  never changes for the life of a world, so it is memoized GLOBALLY (not
+    *  per decorate() call): a chunk's pass is computed once no matter how
+    *  many neighbor decorates ask for it. Capped; cleared wholesale when the
+    *  cap is hit (chunk passes are cheap to recompute and worlds regenerate
+    *  far less than 4096 chunks between flushes in practice). */
+   private final HashMap<Long, List<Cand>> passCache = new HashMap<>();
+   private static final int PASS_CACHE_CAP = 4096;
+
+   /** The owner chunk's accepted candidate pass: the exact rng stream the old
+    *  per-chunk loop produced for (cx,cz) under (cx,cz)'s OWN plan + sector
+    *  override, then the greedy Chebyshev-14 filter. Deterministic and
+    *  identical for every caller. */
+   private List<Cand> ownerPass(
+           Map<Long, List<Cand>> memo, int var1, int var2
+   ) {
+      Long key = (long)var1 << 32 | var2 & 0xFFFFFFFFL;
+      List<Cand> hit = memo.get(key);
+      if (hit != null) return hit;
+      hit = this.passCache.get(key);
+      if (hit != null) {
+         memo.put(key, hit);
+         return hit;
+      }
+      if (this.passCache.size() >= PASS_CACHE_CAP) {
+         this.passCache.clear();
+      }
+      int varStratum = this.gen.getStratumAt(var1 * 16 + 8, var2 * 16 + 8);
+      Plan var3 = this.plans.get(varStratum);
+      if (var3 == null || var3.postRelease) {
+         memo.put(key, null);
+         return null;
+      } else {
+         String var4 = this.sectorAt(varStratum, var1 * 16 + 8, var2 * 16 + 8);
+         Override var5 = var4 != null ? this.overrides.get(var4) : null;
+         float var6 = var3.density * (var5 != null ? var5.densityMul : 1.0F);
+         float var7 = var3.lithoChance * (var5 != null ? var5.lithoChanceMul : 1.0F);
+         ArrayList<Cand> var8 = new ArrayList<>();
+
+         for (int var10 = -1; var10 <= 1; var10++) {
+            for (int var11 = -1; var11 <= 1; var11++) {
+               int var12 = var1 + var10;
+               int var13 = var2 + var11;
                Rng var14 = Rng.seed2(this.gen.seed(), FLORA_SALT, var12, var13);
                int var15 = (int)var6;
                if (var14.nextFloat() < var6 - (float)var15) {
@@ -260,39 +325,54 @@ public final class RegionFlora {
                   // (Y < 55) swaps to its own species list before picking.
                   Entry var17 = this.pickPoolEntry(var3, var17x, var17z, var5, var14);
                   if (var17 != null) {
-                     var8.add(new int[]{var17x, var17z});
-                     var9.add(var17);
+                     var8.add(new Cand(var17x, var17z, var17));
                   }
                }
 
                if (var3.litho != null && !var3.litho.isEmpty() && var14.chance(var7)) {
                   Entry var18 = this.pickLitho(var3, var14);
                   if (var18 != null) {
-                     var8.add(new int[]{var12 * 16 + var14.nextInt(16), var13 * 16 + var14.nextInt(16)});
-                     var9.add(var18);
+                     var8.add(new Cand(var12 * 16 + var14.nextInt(16), var13 * 16 + var14.nextInt(16), var18));
                   }
                }
             }
          }
 
-         for (int var19 = 0; var19 < var8.size(); var19++) {
-            int[] var20 = var8.get(var19);
-            boolean var21 = true;
+         ArrayList<Cand> var19 = new ArrayList<>();
 
-            for (int var22 = 0; var22 < var19; var22++) {
-               int[] var23 = var8.get(var22);
-               if (Math.abs(var20[0] - var23[0]) < 14 && Math.abs(var20[1] - var23[1]) < 14) {
-                  var21 = false;
+         for (int var20 = 0; var20 < var8.size(); var20++) {
+            Cand var21 = var8.get(var20);
+            boolean var22 = true;
+
+            for (int var23 = 0; var23 < var20; var23++) {
+               Cand var24 = var8.get(var23);
+               if (Math.abs(var21.x - var24.x) < 14 && Math.abs(var21.z - var24.z) < 14) {
+                  var22 = false;
                   break;
                }
             }
 
-            if (var21) {
-               this.stampOne(var1, var9.get(var19), var20[0], var20[1]);
+            if (var22) {
+               var19.add(var21);
             }
          }
 
-         this.decorateGroundcover(var1, var3);
+         memo.put(key, var19);
+         this.passCache.put(key, var19);
+         return var19;
+      }
+   }
+
+   /** one spacing-pass candidate: world anchor column + the pool entry. */
+   private static final class Cand {
+      final int x;
+      final int z;
+      final Entry e;
+
+      Cand(int var1, int var2, Entry var3) {
+         this.x = var1;
+         this.z = var2;
+         this.e = var3;
       }
    }
 
@@ -314,6 +394,14 @@ public final class RegionFlora {
     * the block at (x,y,z)?" for the hover debug tag. Replicates decorate()'s
     * exact rng stream + greedy spacing filter + stampOne's accept/reject rules
     * so the answer matches what actually stamped. Returns the entry key or null. */
+   /** R14B P2: gate/debug accessor - the accepted flora anchors of the 3x3
+    *  chunk neighborhood around (cx,cz), same deterministic recompute the
+    *  provenance hover uses. The trees capture gate locates canon species
+    *  through this; zero hot-loop cost (capture only). */
+   public Anchor[] debugAnchorsNear(int var1, int var2) {
+      return this.acceptedAnchorsNear(var1, var2);
+   }
+
    public String provenanceAt(int var1, int var2, int var3) {
       Anchor[] var4 = this.acceptedAnchorsNear(Math.floorDiv(var1, 16), Math.floorDiv(var3, 16));
 
@@ -348,78 +436,32 @@ public final class RegionFlora {
    /** Recompute the accepted anchor set for the 3x3 chunk neighborhood around
     * chunk (cx,cz): the same candidate stream decorate() uses, the same greedy
     * Chebyshev-14 spacing filter and the same stampOne rejects. */
+   /** Recompute the accepted anchor set near chunk (cx,cz): the UNION of the
+    *  3x3 owner passes (R14B P2: one verdict per tree, judged in its owner
+    *  chunk's pass), deduped - exactly the set of trees whose footprints can
+    *  stamp cells near the query chunk, matching what decorate() really did.
+    *  provenanceAt/NEARBY/debug gates all read this, so the debug answers can
+    *  no longer report phantom trees. */
    private Anchor[] acceptedAnchorsNear(int var1, int var2) {
-      int varStratum = this.gen.getStratumAt(var1 * 16 + 8, var2 * 16 + 8);
-      Plan var3 = this.plans.get(varStratum);
-      if (var3 == null || var3.postRelease) {
-         return new Anchor[0];
-      } else {
-         String var4 = this.sectorAt(varStratum, var1 * 16 + 8, var2 * 16 + 8);
-         Override var5 = var4 != null ? this.overrides.get(var4) : null;
-         float var6 = var3.density * (var5 != null ? var5.densityMul : 1.0F);
-         float var7 = var3.lithoChance * (var5 != null ? var5.lithoChanceMul : 1.0F);
-         ArrayList<int[]> var8 = new ArrayList<>();
-         ArrayList<Entry> var9 = new ArrayList<>();
+      HashMap<Long, List<Cand>> memo = new HashMap<>();
+      java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
+      ArrayList<Anchor> out = new ArrayList<>();
 
-         for (int var10 = -1; var10 <= 1; var10++) {
-            for (int var11 = -1; var11 <= 1; var11++) {
-               int var12 = var1 + var10;
-               int var13 = var2 + var11;
-               Rng var14 = Rng.seed2(this.gen.seed(), FLORA_SALT, var12, var13);
-               int var15 = (int)var6;
-               if (var14.nextFloat() < var6 - (float)var15) {
-                  var15++;
-               }
+      for (int dx = -1; dx <= 1; dx++) {
+         for (int dz = -1; dz <= 1; dz++) {
+            List<Cand> pass = this.ownerPass(memo, var1 + dx, var2 + dz);
+            if (pass == null) continue;
 
-               for (int var16 = 0; var16 < var15; var16++) {
-                  int var17x = var12 * 16 + var14.nextInt(16);
-                  int var17z = var13 * 16 + var14.nextInt(16);
-                  Entry var17 = this.pickPoolEntry(var3, var17x, var17z, var5, var14);
-                  if (var17 != null) {
-                     var8.add(new int[]{var17x, var17z});
-                     var9.add(var17);
-                  }
-               }
-
-               if (var3.litho != null && !var3.litho.isEmpty() && var14.chance(var7)) {
-                  Entry var18 = this.pickLitho(var3, var14);
-                  if (var18 != null) {
-                     var8.add(new int[]{var12 * 16 + var14.nextInt(16), var13 * 16 + var14.nextInt(16)});
-                     var9.add(var18);
-                  }
+            for (Cand c : pass) {
+               Long id = (long)c.x << 32 | c.z & 0xFFFFFFFFL;
+               if (seen.add(id)) {
+                  out.add(new Anchor(c.x, c.z, c.e.key));
                }
             }
          }
-
-         ArrayList<Anchor> var19 = new ArrayList<>();
-
-         for (int var20 = 0; var20 < var8.size(); var20++) {
-            int[] var21 = var8.get(var20);
-            boolean var22 = true;
-
-            for (int var23 = 0; var23 < var20; var23++) {
-               int[] var24 = var8.get(var23);
-               if (Math.abs(var21[0] - var24[0]) < 14 && Math.abs(var21[1] - var24[1]) < 14) {
-                  var22 = false;
-                  break;
-               }
-            }
-
-            if (var22
-               && !this.gen.reservedAt(var21[0], var21[1])
-               && !this.gen.reservedAt(var21[0] + 1, var21[1])
-               && !this.gen.reservedAt(var21[0] - 1, var21[1])
-               && !this.gen.reservedAt(var21[0], var21[1] + 1)
-               && !this.gen.reservedAt(var21[0], var21[1] - 1)) {
-               int var25 = this.gen.heightAt(var21[0], var21[1]) + 1;
-               if (var25 > 2 && var25 < 244) {
-                  var19.add(new Anchor(var21[0], var21[1], var9.get(var20).key));
-               }
-            }
-         }
-
-         return var19.toArray(new Anchor[0]);
       }
+
+      return out.toArray(new Anchor[0]);
    }
 
    /** Does the accepted anchor place structure geometry covering world cell
@@ -627,9 +669,35 @@ public final class RegionFlora {
       } else {
          StructureLoader.Landmark var9 = this.structures != null ? this.structures.get(var5.key) : null;
          if (var9 != null) {
-            int var10 = var6 - var9.w / 2;
-            int var11 = var7 - var9.d / 2;
-            if (var10 < var1.cx * 16 + 16 && var10 + var9.w > var1.cx * 16 && var11 < var1.cz * 16 + 16 && var11 + var9.d > var1.cz * 16) {
+            // ROUND 9 (COMMIT C): place the asset by its AUTHORED ANCHOR, not
+            // by half of its bounding box. The old code derived the placement
+            // origin as anchorCell - (w/2, d/2), so the actual trunk landed
+            // up to 10 blocks away from the species anchor the generator
+            // picked and spacing-checked (measured on shipped trees: trunk
+            // vs (w/2,d/2) displacement ranges from (0,0) to (10,3)). Now:
+            //   worldPosition = placementOrigin + transformedLocalPosition
+            // with placementOrigin = anchorCell - authoredAnchor (metadata),
+            // else anchorCell - trunkColumn (R8 heuristic), else the
+            // documented footprint-centre fallback. The trunk column's
+            // terrain is sampled at the TRUE trunk world column, so the
+            // trunk grounds on its own ground exactly at the anchor cell.
+            int r9ax;
+            int r9az;
+            int r9anchorLX;
+            int r9anchorLZ;
+
+            if (var9.hasAnchor) {
+               r9anchorLX = var9.anchorX;
+               r9anchorLZ = var9.anchorZ;
+            } else {
+               int[] r9trunk = var9.trunkColumn();
+               r9anchorLX = r9trunk[0];
+               r9anchorLZ = r9trunk[1];
+            }
+
+            r9ax = var6 - r9anchorLX;
+            r9az = var7 - r9anchorLZ;
+            if (r9ax < var1.cx * 16 + 16 && r9ax + var9.w > var1.cx * 16 && r9az < var1.cz * 16 + 16 && r9az + var9.d > var1.cz * 16) {
                // v5.9.1 TERRAIN LAW: trees ADAPT to the ground instead of the
                // ground being padded under them. The anchor sits at the HIGHEST
                // surface column of the footprint, so the trunk base is always
@@ -639,7 +707,7 @@ public final class RegionFlora {
                int var12min = Integer.MAX_VALUE;
                int var13max = Integer.MIN_VALUE;
                int[][] var14pts = new int[][]{
-                  {var6, var7}, {var10, var11}, {var10 + var9.w - 1, var11}, {var10, var11 + var9.d - 1}, {var10 + var9.w - 1, var11 + var9.d - 1}
+                  {var6, var7}, {r9ax, r9az}, {r9ax + var9.w - 1, r9az}, {r9ax, r9az + var9.d - 1}, {r9ax + var9.w - 1, r9az + var9.d - 1}
                };
 
                for (int[] var15pts : var14pts) {
@@ -652,18 +720,31 @@ public final class RegionFlora {
                   return;
                }
 
-               // v5.9.1: anchor at the FOOTPRINT MAX so every trunk column is
-               // grounded on natural terrain (terrain never changes for trees).
-               this.structures.stampFlora(var9, var1, var10, var13max + 1, var11);
+               // ROUND 8 FIX (COMMIT 2B) / ROUND 9 (COMMIT C): anchor the
+               // ground plane on the ANCHOR COLUMN's terrain - the authored
+               // anchor point (strata.placement.v1) when the asset declares
+               // one, else the R8 trunk-column heuristic. The anchor column
+               // IS the trunk world column now (origin = anchorCell -
+               // anchorLocal), so the trunk grounds exactly at the species
+               // anchor cell. The authored groundPlaneY sinks the asset when
+               // the author says its ground plane is above local y=0
+               // (florabridge embed=); legacy assets keep groundPlaneY=0
+               // behaviour (ay = trunkY + 1) bit-for-bit.
+               int r9trunkY = (int)Math.floor(this.gen.exactHeightAt(r9ax + r9anchorLX, r9az + r9anchorLZ));
+               int r9ay = r9trunkY + 1 - (var9.hasGroundPlane ? var9.groundPlaneY : 0);
+               this.structures.stampFlora(var9, var1, r9ax, r9ay, r9az);
                this.stamped++;
             }
          } else {
             // V5.9: no structure with this key - it is a GROUND SPECIES carried
-            // by the flora_prop block: resolve the species boxmodel (exact key
+            // by the flora_prop block: resolve the species model (exact key
             // or _2/_3 variant), stamp the carrier with the variant in its
             // 6-bit shape slot, and root it to the surface below.
+            // ROUND 11: the variant resolver now covers BOTH carrier bands -
+            // the boxmodel table (0..43) and the organic strata.flora.v1
+            // mesh band (44..63) - so mesh species stamp the same way.
             String var10m = this.propModelKey(var5.key, var6, var7);
-            int var11v = var10m != null ? DesignBridge.floraPropVariant(var10m) : -1;
+            int var11v = var10m != null ? DesignBridge.floraCarrierVariant(var10m) : -1;
             int var12l = var6 - var1.cx * 16;
             int var13l = var7 - var1.cz * 16;
             if (var11v >= 0 && var12l >= 0 && var12l <= 15 && var13l >= 0 && var13l <= 15) {
@@ -680,17 +761,19 @@ public final class RegionFlora {
 
    /** Resolve a plan species key to a flora prop model: the exact key (saplings
     * like tree_sluice_cedar_s) or the _2/_3 ground variants of the species
-    * (picked deterministically from the anchor column so all chunks agree). */
+    * (picked deterministically from the anchor column so all chunks agree).
+    * ROUND 11: resolution goes through floraCarrierVariant, so a plan key may
+    * resolve a boxmodel species (0..43) OR an organic mesh species (44..). */
    private String propModelKey(String var1, int var2, int var3) {
-      if (DesignBridge.floraPropVariant(var1) >= 0) {
+      if (DesignBridge.floraCarrierVariant(var1) >= 0) {
          return var1;
       } else {
          String var4 = (var2 + var3 & 1) == 0 ? "_2" : "_3";
          String var5 = var4.equals("_2") ? "_3" : "_2";
-         if (DesignBridge.floraPropVariant(var1 + var4) >= 0) {
+         if (DesignBridge.floraCarrierVariant(var1 + var4) >= 0) {
             return var1 + var4;
          } else {
-            return DesignBridge.floraPropVariant(var1 + var5) >= 0 ? var1 + var5 : null;
+            return DesignBridge.floraCarrierVariant(var1 + var5) >= 0 ? var1 + var5 : null;
          }
       }
    }

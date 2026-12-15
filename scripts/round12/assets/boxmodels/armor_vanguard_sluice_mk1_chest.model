@@ -1,0 +1,30 @@
+# VANGUARD SLUICE MK-I CHEST - RE-AUTHORED ROUND 12 (was a broken piece
+# with no model file). Design language derived from the shipped set: the
+# mk1 sluice-keeper's guard vest - dark sluice-greens over steel, brass
+# strap hardware, plain pauldrons one tier below the mk2 floodlight rig.
+# Socket anchors match the set grammar. 16 vox = 1 m; chest y ~11-24.
+model armor_vanguard_sluice_mk1_chest
+bone torso_anchor pivot=(0,0,0)
+bone chest_plates pivot=(0,13,0)
+  # dark-green guard plates over a steel vest
+  box from=(-5,11,-3) to=(5,21,3) color=#292f34
+  box from=(-4.5,14,-3.6) to=(4.5,20,3.6) color=#344b50
+  box from=(-4.5,14,-3.8) to=(-0.5,20,-3.6) color=#536b51
+  box from=(-3,21,-2.5) to=(3,22,2.5) color=#292f34
+bone strap_hardware pivot=(0,16,-4.5)
+  # brass strap buckles across the chest
+  box from=(-4,16,-3.8) to=(4,17,-3.6) color=#b89b5e
+  box from=(-1.5,11,-3.8) to=(1.5,21,-3.6) color=#6a6d6b
+  box from=(-2,17.5,-3.9) to=(2,18.5,-3.7) color=#b89b5e
+bone pauldron_l pivot=(5.5,21,0)
+  box from=(4.5,21,-4) to=(7,23.5,4) color=#292f34
+  box from=(4.5,23.5,-4) to=(6,24.5,4) color=#6a6d6b
+bone pauldron_r pivot=(-5.5,21,0)
+  box from=(-7,21,-4) to=(-4.5,23.5,4) color=#292f34
+  box from=(-6,23.5,-4) to=(-4.5,24.5,4) color=#6a6d6b
+bone arm_l_anchor pivot=(7,15,0)
+bone forearm_guard_l pivot=(7,15,0)
+  box from=(6,13,-2.5) to=(8,17,2.5) color=#344b50
+bone arm_r_anchor pivot=(-7,15,0)
+bone forearm_guard_r pivot=(-7,15,0)
+  box from=(-8,13,-2.5) to=(-6,17,2.5) color=#344b50

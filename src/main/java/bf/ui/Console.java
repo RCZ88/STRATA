@@ -15,6 +15,9 @@ public final class Console {
    public final List<String> messages = new ArrayList<>();
    public Consumer<String> exec;
    private final StringBuilder input = new StringBuilder();
+   /** R14 C2: full caret/selection/clipboard editing through the same
+    *  KitText model the UiKit text fields use. */
+   private bf.ui.kit.KitText edit = new bf.ui.kit.KitText(256, null, null);
    private final List<String> history = new ArrayList<>();
    private int histPos = -1;
    private List<String> suggestions = new ArrayList<>();
@@ -28,14 +31,48 @@ public final class Console {
    }
 
    public void type(int var1) {
+      // R14 C2: every input mutation goes through the KitText editor so the
+      // caret, selection and undo state stay coherent with the text
       if (var1 == 8) {
-         if (this.input.length() > 0) {
-            this.input.deleteCharAt(this.input.length() - 1);
-         }
-      } else if (var1 >= 32 && var1 < 127) {
-         this.input.appendCodePoint(var1);
+         this.edit.key(259, 0, 0);
+      } else if (var1 >= 32 && !Character.isISOControl(var1)) {
+         this.edit.insert(var1); // UTF-8 safe: any printable codepoint
       }
+      this.syncFromEditor();
+   }
 
+   /** R14 C2: keyboard editing chords (arrows/home/end + ctrl A/C/V/X/Z/Y).
+    *  Returns true when the key was consumed; UP/DOWN/PAGE stay with the
+    *  history + suggestion navigation in InputController. */
+   public boolean key(int glfwKey, int mods) {
+      switch (glfwKey) {
+         case 259, 261, 262, 263, 268, 269, 65, 67, 86, 88, 90, 89 -> {
+            this.edit.key(glfwKey, 0, mods);
+            this.syncFromEditor();
+            return true;
+         }
+         default -> {
+            return false;
+         }
+      }
+   }
+
+   /** the host (InputController) injects the GLFW clipboard bridge. */
+   public void attachClipboard(java.util.function.Supplier<String> get,
+                               java.util.function.BiConsumer<String, String> set) {
+      this.edit = new bf.ui.kit.KitText(256, get, set);
+      this.edit.setText(this.input.toString());
+   }
+
+   /** caret index for the input-line render (C2 visual feedback). */
+   public int caretIndex() {
+      return this.edit.caret();
+   }
+
+   private void syncFromEditor() {
+      String t = this.edit.text();
+      this.input.setLength(0);
+      this.input.append(t);
       this.viewOffset = 0;
       this.refreshSuggestions();
    }
@@ -43,6 +80,7 @@ public final class Console {
    public void setText(String var1) {
       this.input.setLength(0);
       this.input.append(var1);
+      this.edit.setText(var1);
       this.viewOffset = 0;
       this.refreshSuggestions();
    }

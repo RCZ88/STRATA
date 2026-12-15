@@ -77,6 +77,30 @@ public final class Mesher {
    private static void cube(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
       int var6 = var5.solid && var5.renderType == 0 && Blocks.isNatural(var5.id) ? var0.fracStepsAt(var2, var3, var4) : 8;
       float var7 = (float)var6 / 8.0F;
+      // ROUND 10 FIX (partial-height gaps): a full cube resting on a PARTIAL
+      // natural column (frac 1..7) used to start at its own grid Y, leaving
+      // an open horizontal band (frac/8 .. 8/8 of the column's cell) visible
+      // from every side - under structure floors, wall bases, any
+      // worldgen-stamped block over fractional terrain (the terrain law
+      // forbids pinning at gen; player placements pin via World.promoteBelow).
+      // Mirroring the v5.8 ShapeMesher fusion, the cube's sides extend DOWN
+      // to the supporting column's top and the bottom face lands on it; the
+      // band closes with the block's own texture (array-texture REPEAT wraps
+      // the tile, so V below the cell shows the tile's bottom band exactly
+      // like stacked slabs). r10y0 == var3 (no-op) unless the support is a
+      // partial natural column.
+      float r10y0 = (float)var3;
+      int r10belowFrac = 8;
+      if (var3 > 0 && var6 == 8) {
+         int r10below = var0.getBlock(var2, var3 - 1, var4);
+         if (r10below > 0 && Blocks.occluder(r10below) && Blocks.isNatural(r10below) && var0.shapeAt(var2, var3 - 1, var4) == 0) {
+            int r10f = var0.fracStepsAt(var2, var3 - 1, var4);
+            if (r10f > 0 && r10f < 8) {
+               r10belowFrac = r10f;
+               r10y0 = (float)(var3 - 1) + (float)r10f / 8.0F;
+            }
+         }
+      }
 
       for (int var8 = 0; var8 < 6; var8++) {
          int[] var9 = FACE_N[var8];
@@ -86,12 +110,17 @@ public final class Mesher {
             }
          } else if (var9[1] < 0) {
             if (var0.fracStepsAt(var2, var3 - 1, var4) != 8 || !coveredByNeighbor(var0, var2, var3 - 1, var4, var5)) {
-               emitCubeFace(var0, var1, var2, var3, var4, var5, 1, (float)var3, (float)var3);
+               emitCubeFace(var0, var1, var2, var3, var4, var5, 1, r10y0, r10y0);
             }
          } else {
             int var10 = sideCover(var0, var2 + var9[0], var3, var4 + var9[2], var5);
-            if (var10 < var6) {
-               emitCubeFace(var0, var1, var2, var3, var4, var5, var8, (float)var3 + (float)var10 / 8.0F, (float)var3 + var7);
+            if (var10 < var6 || r10belowFrac != 8) {
+               float r10lo = (float)var3 + (float)var10 / 8.0F;
+               if (r10belowFrac != 8) {
+                  r10lo = Math.min(r10lo, r10y0);
+               }
+
+               emitCubeFace(var0, var1, var2, var3, var4, var5, var8, r10lo, (float)var3 + var7);
             }
          }
       }
@@ -132,6 +161,14 @@ public final class Mesher {
       float[] var18 = FACE_V[var6];
       float[] var19 = FACE_UV[var6];
       boolean var20 = var9[1] == 0;
+      // ROUND 10 (texture randomness): per-cell 90-degree tile rotation on
+      // TOP and BOTTOM faces, chosen by a position hash - the classic
+      // per-block variety the engine never had (every cell of a block showed
+      // the identical atlas tile; blocks.json paint seeds only vary the TILE,
+      // never per position). Side faces stay unrotated so partial-height V
+      // cropping and the R10 skirts are untouched. Rotating all four corners
+      // by the same cyclic offset preserves the quad's UV winding.
+      int r10rot = var6 < 2 ? (int)(hash(var2 * 31 + var6 * 7, var4 * 131 + var3) * 4.0F) & 3 : 0;
       int[] var21 = new int[3];
 
       for (int var22 = 0; var22 < 4; var22++) {
@@ -141,8 +178,9 @@ public final class Mesher {
          float var26 = var24 == 0.0F ? var7 : var8;
          float var27 = vertexAO(var0, var2, var3, var4, var6, var22, var21);
          float var28 = var5.cutout && var5.renderType == 0 ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
-         float var29 = var19[var22 * 2];
-         float var30 = var20 ? var26 - (float)var3 : var19[var22 * 2 + 1];
+         int r10c = ((var22 - r10rot) & 3) * 2;
+         float var29 = var19[r10c];
+         float var30 = var20 ? var26 - (float)var3 : var19[r10c + 1];
          var1.vert(
             (float)var2 + var23,
             var26,

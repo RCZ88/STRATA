@@ -1,6 +1,8 @@
 abyssal_kelp
 anomaly_cloud_moss_bramble_2
 anomaly_cloud_moss_bramble_3
+anomaly_prism_lattice_arbor_2
+anomaly_prism_lattice_arbor_3
 arc_brazier
 arc_calibration_lathe
 armor_bathysphere_mk1_boots
@@ -123,6 +125,8 @@ flora_cable_kelp_stalk_2
 flora_cable_kelp_stalk_3
 flora_capacitor_bracket_shelf_2
 flora_capacitor_bracket_shelf_3
+flora_conduit_mycelium_column_2
+flora_conduit_mycelium_column_3
 flora_pipe_coral_lattice_fan_2
 flora_pipe_coral_lattice_fan_3
 flora_sluice_siphon_reed_2
@@ -146,8 +150,14 @@ kiln_warden
 lantern
 litho_bellows_vent_reed_2
 litho_bellows_vent_reed_3
+litho_resonant_tuning_spire_2
+litho_resonant_tuning_spire_3
 litho_shear_obsidian_lotus_2
 litho_shear_obsidian_lotus_3
+litho_siphon_glass_chimney_2
+litho_siphon_glass_chimney_3
+litho_slag_dendrite_spire_2
+litho_slag_dendrite_spire_3
 loom_mark_plaque
 lunch_tray
 mag_rail_plate
@@ -246,3 +256,8 @@ wpn_vacuum_forge_mk1
 wpn_vacuum_forge_mk2_crucible
 wpn_vacuum_forge_mk3_thrusters
 wpn_vacuum_forge_mk4a_extruder
+armor_bathysphere_mk3_chest
+armor_charter_shift_mk1_chest
+armor_charter_shift_mk2_chest
+armor_charter_shift_mk2_head
+armor_vanguard_sluice_mk1_chest

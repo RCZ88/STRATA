@@ -1,0 +1,393 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 940,
+     "shrink": 0,
+     "pad": [
+      22,
+      30
+     ]
+    },
+    "children": [
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "text",
+        "text": "INVENTORY",
+        "classes": [
+         "h1"
+        ]
+       },
+       {
+        "type": "textinput",
+        "id": "inv.searchField",
+        "placeholder": "SEARCH...",
+        "style": {
+         "w": 220,
+         "h": 32
+        },
+        "bind": {
+         "text": "inv.search"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "inv.held"
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.close",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 100,
+         "h": 32
+        }
+       }
+      ],
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row"
+      }
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 4,
+       "dir": "row"
+      },
+      "children": [
+       {
+        "type": "tab",
+        "text": "INVENTORY",
+        "action": "nav.inventory",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "EQUIPMENT",
+        "action": "nav.armor",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "CHARACTER",
+        "action": "nav.character",
+        "classes": [
+         "tab"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "divider",
+      "style": {
+       "w": 880
+      }
+     },
+     {
+      "type": "row",
+      "children": [
+       {
+        "type": "column",
+        "style": {
+         "w": 620,
+         "gap": 14
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "HOTBAR",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "slotgrid",
+          "style": {
+           "cols": 9,
+           "gap": 6
+          },
+          "bind": {
+           "list": "inv.hotbar"
+          },
+          "template": {
+           "type": "slot",
+           "action": "inv.hotbarSlot",
+           "classes": [
+            "slot"
+           ],
+           "text": "{count}",
+           "bind": {
+            "icon": "item.icon"
+           },
+           "tooltip": {
+            "title": "{name}",
+            "body": "HOTBAR SLOT {slotIndex}",
+            "facts": [
+             [
+              "COUNT",
+              "{count}"
+             ]
+            ]
+           }
+          }
+         },
+         {
+          "type": "text",
+          "text": "PACK",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "slotgrid",
+          "style": {
+           "cols": 9,
+           "gap": 6
+          },
+          "bind": {
+           "list": "inv.pack"
+          },
+          "template": {
+           "type": "slot",
+           "action": "inv.packSlot",
+           "classes": [
+            "slot"
+           ],
+           "text": "{count}",
+           "bind": {
+            "icon": "item.icon"
+           },
+           "tooltip": {
+            "title": "{name}",
+            "body": "PACK SLOT",
+            "facts": [
+             [
+              "COUNT",
+              "{count}"
+             ]
+            ]
+           }
+          }
+         },
+         {
+          "type": "column",
+          "bind": {
+           "visible": "inv.creative"
+          },
+          "children": [
+           {
+            "type": "text",
+            "text": "CREATIVE CATALOG",
+            "classes": [
+             "section-head"
+            ]
+           },
+           {
+            "type": "slotgrid",
+            "style": {
+             "cols": 9,
+             "gap": 6
+            },
+            "bind": {
+             "list": "inv.catalog"
+            },
+            "template": {
+             "type": "slot",
+             "action": "inv.slotCatalog",
+             "classes": [
+              "slot"
+             ],
+             "text": "{count}",
+             "bind": {
+              "icon": "item.icon"
+             },
+             "tooltip": {
+              "title": "{name}",
+              "body": "CREATIVE CATALOG - CLICK FOR A FULL STACK",
+              "facts": []
+             }
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": [
+         "panel"
+        ],
+        "style": {
+         "w": 280,
+         "grow": 1,
+         "gap": 8
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "SELECTED",
+          "classes": [
+           "section-head"
+          ]
+         },
+         {
+          "type": "row",
+          "children": [
+           {
+            "type": "slot",
+            "id": "inv.selIconSlot",
+            "classes": [
+             "slot",
+             "slot-rare"
+            ],
+            "style": {
+             "w": 64,
+             "h": 64
+            },
+            "bind": {
+             "icon": "inv.selIcon"
+            }
+           },
+           {
+            "type": "column",
+            "style": {
+             "gap": 2
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "h2"
+              ],
+              "bind": {
+               "text": "inv.selName"
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "small"
+              ],
+              "bind": {
+               "text": "inv.selCat"
+              }
+             }
+            ]
+           }
+          ],
+          "style": {
+           "gap": 10,
+           "alignCross": "center",
+           "dir": "row"
+          }
+         },
+         {
+          "type": "divider"
+         },
+         {
+          "type": "scroll-area",
+          "style": {
+           "grow": 1,
+           "w": 240
+          },
+          "children": [
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "mono"
+            ],
+            "style": {
+             "align": "left"
+            },
+            "bind": {
+             "text": "inv.selFacts"
+            }
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "bind": {
+           "visible": "inv.selIsArmor"
+          },
+          "children": [
+           {
+            "type": "button",
+            "text": "EQUIP",
+            "action": "inv.equipHeld",
+            "classes": [
+             "btn",
+             "btn-primary"
+            ],
+            "style": {}
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "text": "DROP HELD STACK",
+          "action": "inv.dropHeld",
+          "classes": [
+           "btn",
+           "btn-danger"
+          ],
+          "style": {}
+         },
+         {
+          "type": "text",
+          "text": "LMB MOVE - RMB SPLIT/PLACE ONE - SHIFT CLICK QUICK-MOVE",
+          "classes": [
+           "small"
+          ],
+          "style": {
+           "align": "center"
+          }
+         }
+        ]
+       }
+      ],
+      "style": {
+       "gap": 20,
+       "alignCross": "start",
+       "dir": "row"
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

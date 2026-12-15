@@ -1,1 +1,2739 @@
-{"name":"foundry_furnace_lord","format":"designbridge.boxmodel.v1","bones":[{"name":"root","parent":null,"pivot":[0.0,0.0,0.0],"cubes":[]},{"name":"torso","parent":"root","pivot":[0.0,0.0,0.0],"cubes":[{"origin":[-17.0,28.0,-10.0],"size":[34.0,33.0,20.0],"color":"#262124"},{"origin":[-20.0,43.0,-12.0],"size":[40.0,15.0,22.0],"color":"#32353b"},{"origin":[-14.0,31.0,-14.0],"size":[28.0,24.0,4.0],"color":"#555b5d"},{"origin":[-10.0,34.0,-15.0],"size":[20.0,18.0,1.0],"color":"#ff5a1f"},{"origin":[-7.0,37.0,-16.0],"size":[14.0,12.0,1.0],"color":"#fff0a6"},{"origin":[-17.0,27.0,9.0],"size":[34.0,7.0,5.0],"color":"#32353b"},{"origin":[-13.0,56.0,-8.0],"size":[26.0,5.0,16.0],"color":"#555b5d"}]},{"name":"smokestack","parent":"torso","pivot":[0.0,61.0,0.0],"cubes":[{"origin":[-7.0,58.0,-7.0],"size":[14.0,17.0,14.0],"color":"#262124"},{"origin":[-8.0,72.0,-8.0],"size":[16.0,6.0,16.0],"color":"#555b5d"},{"origin":[-6.0,77.0,-6.0],"size":[12.0,3.0,12.0],"color":"#32353b"},{"origin":[-5.0,63.0,-8.0],"size":[10.0,2.0,1.0],"color":"#ff5a1f"}]},{"name":"belly_plate_l","parent":"torso","pivot":[13.0,43.0,-14.0],"cubes":[{"origin":[7.0,34.0,-17.0],"size":[9.0,20.0,3.0],"color":"#32353b"},{"origin":[9.0,36.0,-18.0],"size":[6.0,16.0,1.0],"color":"#555b5d"},{"origin":[9.0,50.0,-16.0],"size":[6.0,3.0,1.0],"color":"#c6a849"}]},{"name":"belly_plate_r","parent":"torso","pivot":[-13.0,43.0,-14.0],"cubes":[{"origin":[-16.0,34.0,-17.0],"size":[9.0,20.0,3.0],"color":"#32353b"},{"origin":[-15.0,36.0,-18.0],"size":[6.0,16.0,1.0],"color":"#555b5d"},{"origin":[-15.0,50.0,-16.0],"size":[6.0,3.0,1.0],"color":"#c6a849"}]},{"name":"arm_l","parent":"torso","pivot":[18.0,54.0,0.0],"cubes":[{"origin":[15.0,47.0,-8.0],"size":[10.0,13.0,16.0],"color":"#32353b"},{"origin":[17.0,34.0,-9.0],"size":[10.0,15.0,18.0],"color":"#262124"},{"origin":[16.0,27.0,-12.0],"size":[13.0,11.0,24.0],"color":"#555b5d"},{"origin":[18.0,24.0,-13.0],"size":[10.0,5.0,26.0],"color":"#ff5a1f"}]},{"name":"jaw_gauntlet_l","parent":"torso","pivot":[25.0,31.0,0.0],"cubes":[{"origin":[20.0,20.0,-15.0],"size":[13.0,14.0,27.0],"color":"#555b5d"},{"origin":[22.0,22.0,-17.0],"size":[9.0,5.0,2.0],"color":"#32353b"},{"origin":[21.0,29.0,-17.0],"size":[11.0,3.0,2.0],"color":"#32353b"}]},{"name":"chain_l","parent":"torso","pivot":[29.0,23.0,8.0],"cubes":[{"origin":[27.0,14.0,8.0],"size":[4.0,9.0,3.0],"color":"#555b5d"},{"origin":[27.0,7.0,9.0],"size":[4.0,8.0,3.0],"color":"#89533a"},{"origin":[28.0,2.0,10.0],"size":[4.0,6.0,3.0],"color":"#ff5a1f"}]},{"name":"arm_r","parent":"torso","pivot":[-18.0,54.0,0.0],"cubes":[{"origin":[-25.0,47.0,-8.0],"size":[10.0,13.0,16.0],"color":"#32353b"},{"origin":[-27.0,34.0,-9.0],"size":[10.0,15.0,18.0],"color":"#262124"},{"origin":[-29.0,27.0,-12.0],"size":[13.0,11.0,24.0],"color":"#555b5d"},{"origin":[-28.0,24.0,-13.0],"size":[10.0,5.0,26.0],"color":"#ff5a1f"}]},{"name":"jaw_gauntlet_r","parent":"torso","pivot":[-25.0,31.0,0.0],"cubes":[{"origin":[-33.0,20.0,-15.0],"size":[13.0,14.0,27.0],"color":"#555b5d"},{"origin":[-31.0,22.0,-17.0],"size":[9.0,5.0,2.0],"color":"#32353b"},{"origin":[-32.0,29.0,-17.0],"size":[11.0,3.0,2.0],"color":"#32353b"}]},{"name":"chain_r","parent":"torso","pivot":[-29.0,23.0,8.0],"cubes":[{"origin":[-31.0,14.0,8.0],"size":[4.0,9.0,3.0],"color":"#555b5d"},{"origin":[-31.0,7.0,9.0],"size":[4.0,8.0,3.0],"color":"#89533a"},{"origin":[-32.0,2.0,10.0],"size":[4.0,6.0,3.0],"color":"#ff5a1f"}]},{"name":"leg_l","parent":"torso","pivot":[11.0,29.0,0.0],"cubes":[{"origin":[8.0,22.0,-8.0],"size":[9.0,12.0,16.0],"color":"#32353b"},{"origin":[8.0,10.0,-7.0],"size":[10.0,15.0,14.0],"color":"#262124"},{"origin":[7.0,4.0,-9.0],"size":[12.0,9.0,18.0],"color":"#555b5d"},{"origin":[5.0,0.0,-11.0],"size":[16.0,5.0,23.0],"color":"#32353b"}]},{"name":"leg_r","parent":"torso","pivot":[-11.0,29.0,0.0],"cubes":[{"origin":[-17.0,22.0,-8.0],"size":[9.0,12.0,16.0],"color":"#32353b"},{"origin":[-18.0,10.0,-7.0],"size":[10.0,15.0,14.0],"color":"#262124"},{"origin":[-19.0,4.0,-9.0],"size":[12.0,9.0,18.0],"color":"#555b5d"},{"origin":[-21.0,0.0,-11.0],"size":[16.0,5.0,23.0],"color":"#32353b"}]}],"animations":{"Idle_Ambient":{"loop":true,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"torso","rot":[1.0,0.0,0.0]},{"t":4.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"smokestack","rot":[0.0,5.0,0.0]},{"t":4.0,"bone":"smokestack","rot":[0.0,0.0,0.0]}],"events":[{"t":0.0,"type":"sfx","name":"foundry_furnace_lord_idle_engine","bone":"torso"}]},"Idle_Alert":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"torso","rot":[-8.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"smokestack","rot":[0.0,18.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"arm_l","rot":[-25.0,0.0,0.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"arm_r","rot":[25.0,0.0,0.0]}],"events":[{"t":0.02,"type":"telegraph","name":"foundry_furnace_lord_boss_awakening","bone":"smokestack"},{"t":0.7,"type":"camera","name":"foundry_furnace_lord_presence","bone":"torso"},{"t":0.7,"type":"sfx","name":"foundry_furnace_lord_roar","bone":"torso"}]},"Move_Patrol":{"loop":true,"keys":[{"t":0.0,"bone":"leg_l","rot":[20.0,0.0,0.0]},{"t":1.2,"bone":"leg_l","rot":[-20.0,0.0,0.0]},{"t":2.4,"bone":"leg_l","rot":[20.0,0.0,0.0]},{"t":0.0,"bone":"leg_r","rot":[-20.0,0.0,0.0]},{"t":1.2,"bone":"leg_r","rot":[20.0,0.0,0.0]},{"t":2.4,"bone":"leg_r","rot":[-20.0,0.0,0.0]}],"events":[{"t":0.6,"type":"footstep","name":"foundry_furnace_lord_left_heavy_step","bone":"leg_l"},{"t":0.6,"type":"camera","name":"foundry_furnace_lord_left_footfall","bone":"torso"},{"t":1.8,"type":"footstep","name":"foundry_furnace_lord_right_heavy_step","bone":"leg_r"},{"t":1.8,"type":"camera","name":"foundry_furnace_lord_right_footfall","bone":"torso"}]},"Move_Chase":{"loop":true,"keys":[{"t":0.0,"bone":"torso","rot":[15.0,0.0,0.0]},{"t":1.2,"bone":"torso","rot":[15.0,0.0,0.0]},{"t":0.0,"bone":"leg_l","rot":[32.0,0.0,0.0]},{"t":0.6,"bone":"leg_l","rot":[-32.0,0.0,0.0]},{"t":1.2,"bone":"leg_l","rot":[32.0,0.0,0.0]},{"t":0.0,"bone":"leg_r","rot":[-32.0,0.0,0.0]},{"t":0.6,"bone":"leg_r","rot":[32.0,0.0,0.0]},{"t":1.2,"bone":"leg_r","rot":[-32.0,0.0,0.0]}],"events":[{"t":0.3,"type":"footstep","name":"foundry_furnace_lord_charge_left","bone":"leg_l"},{"t":0.9,"type":"footstep","name":"foundry_furnace_lord_charge_right","bone":"leg_r"},{"t":0.9,"type":"camera","name":"foundry_furnace_lord_charge_quake","bone":"torso"}]},"Turn_In_Place":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"torso","rot":[0.0,90.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"smokestack","rot":[0.0,-20.0,0.0]}]},"Spawn_Emerge":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[25.0,0.0,0.0]},{"t":1.2,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[12.0,0.0,0.0]},{"t":1.2,"bone":"smokestack","rot":[0.0,0.0,0.0]}],"events":[{"t":0.7,"type":"fx","name":"foundry_furnace_lord_spawn_debris","bone":"torso","params":{"fx":"spawn_debris"}},{"t":0.7,"type":"camera","name":"foundry_furnace_lord_emergence","bone":"torso"},{"t":0.7,"type":"sfx","name":"foundry_furnace_lord_emerge","bone":"torso"}]},"Telegraph_Only":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"torso","rot":[-12.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"smokestack","rot":[0.0,20.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"belly_plate_l","rot":[0.0,0.0,20.0]}],"events":[{"t":0.02,"type":"telegraph","name":"foundry_furnace_lord_boss_feint","bone":"smokestack"}]},"Hit_Flinch":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.15,"bone":"torso","rot":[5.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":0.15,"bone":"smokestack","rot":[10.0,0.0,0.0]}],"events":[{"t":0.15,"type":"sfx","name":"foundry_furnace_lord_armor_hit","bone":"torso"}]},"Crit_Weakpoint":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"torso","rot":[18.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":0.2,"bone":"belly_plate_l","rot":[30.0,0.0,0.0]}],"events":[{"t":0.2,"type":"fx","name":"foundry_furnace_lord_critical_sparks","bone":"belly_plate_l","params":{"fx":"weakpoint_sparks"}},{"t":0.2,"type":"camera","name":"foundry_furnace_lord_critical_stagger","bone":"torso"},{"t":0.2,"type":"window","name":"foundry_furnace_lord_weakpoint_open","bone":"belly_plate_l"}]},"Power_Degrade":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":1.1,"bone":"torso","rot":[18.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":1.1,"bone":"belly_plate_l","rot":[45.0,0.0,0.0]}],"events":[{"t":0.3,"type":"fx","name":"foundry_furnace_lord_power_cut_sparks","bone":"belly_plate_l","params":{"fx":"power_sparks"}},{"t":0.3,"type":"sfx","name":"foundry_furnace_lord_power_failure","bone":"torso"},{"t":0.8,"type":"fx","name":"foundry_furnace_lord_shutdown_steam","bone":"torso","params":{"fx":"shutdown_smoke"}}]},"Idle_Unpowered":{"loop":true,"keys":[{"t":0.0,"bone":"torso","rot":[6.0,0.0,0.0]},{"t":2.0,"bone":"torso","rot":[2.0,0.0,0.0]},{"t":4.0,"bone":"torso","rot":[6.0,0.0,0.0]},{"t":0.0,"bone":"smokestack","rot":[8.0,0.0,0.0]},{"t":4.0,"bone":"smokestack","rot":[8.0,0.0,0.0]}]},"Move_Unpowered":{"loop":true,"keys":[{"t":0.0,"bone":"leg_l","rot":[10.0,0.0,0.0]},{"t":1.5,"bone":"leg_l","rot":[-10.0,0.0,0.0]},{"t":3.0,"bone":"leg_l","rot":[10.0,0.0,0.0]},{"t":0.0,"bone":"leg_r","rot":[-10.0,0.0,0.0]},{"t":1.5,"bone":"leg_r","rot":[10.0,0.0,0.0]},{"t":3.0,"bone":"leg_r","rot":[-10.0,0.0,0.0]}],"events":[{"t":0.75,"type":"footstep","name":"foundry_furnace_lord_unpowered_left","bone":"leg_l"},{"t":2.25,"type":"footstep","name":"foundry_furnace_lord_unpowered_right","bone":"leg_r"}]},"Phase_2_Transition":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"torso","rot":[-15.0,0.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"arm_l","rot":[-35.0,0.0,0.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"arm_r","rot":[35.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"belly_plate_l","rot":[45.0,0.0,0.0]}],"events":[{"t":0.02,"type":"telegraph","name":"foundry_furnace_lord_phase_two_warning","bone":"torso"},{"t":1.3,"type":"fx","name":"foundry_furnace_lord_phase_two_flash","bone":"belly_plate_l","params":{"fx":"phase_flash"}},{"t":1.5,"type":"message","name":"foundry_furnace_lord_phase_two","bone":"torso"},{"t":1.5,"type":"camera","name":"foundry_furnace_lord_phase_two_camera","bone":"torso"}]},"Idle_Phase_2":{"loop":true,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"torso","rot":[3.0,0.0,0.0]},{"t":4.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"belly_plate_l","rot":[0.0,0.0,20.0]},{"t":4.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]}],"events":[{"t":0.0,"type":"sfx","name":"foundry_furnace_lord_phase_two_engine","bone":"torso"}]},"Death_Collapse":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":4.8,"bone":"torso","rot":[75.0,0.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":3.36,"bone":"arm_l","rot":[35.0,0.0,0.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":3.36,"bone":"arm_r","rot":[-35.0,0.0,0.0]},{"t":0.0,"bone":"leg_l","rot":[0.0,0.0,0.0]},{"t":3.12,"bone":"leg_l","rot":[60.0,0.0,0.0]}],"events":[{"t":3.84,"type":"fx","name":"foundry_furnace_lord_death_smoke","bone":"torso","params":{"fx":"death_smoke"}},{"t":4.8,"type":"camera","name":"foundry_furnace_lord_final_collapse","bone":"torso"},{"t":4.8,"type":"sfx","name":"foundry_furnace_lord_death","bone":"torso"}]},"Idle_Soot_Rings":{"loop":true,"keys":[{"t":0.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":4.0,"bone":"smokestack","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"torso","rot":[2.0,0.0,0.0]},{"t":4.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"chain_l","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"chain_l","rot":[0.0,0.0,10.0]},{"t":4.0,"bone":"chain_l","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"chain_r","rot":[0.0,0.0,0.0]},{"t":2.0,"bone":"chain_r","rot":[0.0,0.0,-10.0]},{"t":4.0,"bone":"chain_r","rot":[0.0,0.0,0.0]}],"events":[{"t":0.0,"type":"fx","name":"smokestack_soot_pulse","bone":"smokestack","params":{"fx":"furnace_soot"}},{"t":0.0,"type":"sfx","name":"furnace_chain_drag","bone":"chain_l"}]},"Attack_Jaw_Crusher_Clap":{"loop":false,"keys":[{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":0.85,"bone":"arm_l","rot":[0.0,0.0,-55.0]},{"t":0.98,"bone":"arm_l","rot":[0.0,0.0,65.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":0.85,"bone":"arm_r","rot":[0.0,0.0,55.0]},{"t":0.98,"bone":"arm_r","rot":[0.0,0.0,-65.0]},{"t":0.0,"bone":"jaw_gauntlet_l","rot":[0.0,0.0,0.0]},{"t":0.98,"bone":"jaw_gauntlet_l","rot":[0.0,0.0,20.0]},{"t":0.0,"bone":"jaw_gauntlet_r","rot":[0.0,0.0,0.0]},{"t":0.98,"bone":"jaw_gauntlet_r","rot":[0.0,0.0,-20.0]}],"events":[{"t":0.02,"type":"telegraph","name":"jaw_crusher_spread_warning","bone":"arm_l"},{"t":0.75,"type":"fx","name":"jaw_teeth_spinup","bone":"jaw_gauntlet_l","params":{"fx":"furnace_sparks"}},{"t":0.98,"type":"hit","name":"jaw_crusher_clap_impact","bone":"jaw_gauntlet_l"},{"t":0.98,"type":"fx","name":"jaw_clap_shockwave","bone":"torso","params":{"fx":"jaw_clap_ring"}},{"t":0.98,"type":"fx","name":"jaw_clap_debris","bone":"torso","params":{"fx":"furnace_debris"}},{"t":0.98,"type":"camera","name":"jaw_clap_camera","bone":"torso"},{"t":0.98,"type":"sfx","name":"jaw_crusher_clap","bone":"torso"},{"t":1.8,"type":"window","name":"jaw_clap_recovery","bone":"torso"}]},"Attack_Molten_Chain_Whip":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"torso","rot":[0.0,180.0,0.0]},{"t":1.5,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"arm_l","rot":[0.0,0.0,-35.0]},{"t":1.5,"bone":"arm_l","rot":[0.0,0.0,70.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":0.9,"bone":"arm_r","rot":[0.0,0.0,35.0]},{"t":1.5,"bone":"arm_r","rot":[0.0,0.0,-70.0]},{"t":0.0,"bone":"chain_l","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"chain_l","rot":[0.0,0.0,85.0]},{"t":0.0,"bone":"chain_r","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"chain_r","rot":[0.0,0.0,-85.0]}],"events":[{"t":0.02,"type":"telegraph","name":"molten_chain_spinup","bone":"torso"},{"t":0.75,"type":"fx","name":"molten_chain_heat","bone":"chain_l","params":{"fx":"chain_trail"}},{"t":1.5,"type":"hit","name":"molten_chain_sweep","bone":"chain_l"},{"t":1.5,"type":"fx","name":"molten_chain_left_trail","bone":"chain_l","params":{"fx":"chain_trail"}},{"t":1.5,"type":"fx","name":"molten_chain_right_trail","bone":"chain_r","params":{"fx":"chain_trail"}},{"t":1.5,"type":"camera","name":"molten_chain_camera","bone":"torso"},{"t":1.9,"type":"window","name":"chain_whip_recovery","bone":"torso"}]},"Attack_Quarry_Stomp":{"loop":false,"keys":[{"t":0.0,"bone":"leg_l","rot":[0.0,0.0,0.0]},{"t":0.8,"bone":"leg_l","rot":[-65.0,0.0,0.0]},{"t":1.0,"bone":"leg_l","rot":[75.0,0.0,0.0]},{"t":1.8,"bone":"leg_l","rot":[0.0,0.0,0.0]},{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":1.0,"bone":"torso","rot":[18.0,0.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":1.0,"bone":"arm_l","rot":[15.0,0.0,0.0]}],"events":[{"t":0.02,"type":"telegraph","name":"quarry_stomp_warning","bone":"leg_l"},{"t":1.0,"type":"hit","name":"quarry_stomp_quake","bone":"leg_l"},{"t":1.0,"type":"fx","name":"slag_crust_fissures","bone":"leg_l","params":{"fx":"quarry_quake"}},{"t":1.0,"type":"fx","name":"quarry_stomp_debris","bone":"leg_l","params":{"fx":"furnace_debris"}},{"t":1.0,"type":"camera","name":"quarry_stomp_camera","bone":"torso"},{"t":1.8,"type":"window","name":"quarry_stomp_recovery","bone":"torso"}]},"Overheat_Transition":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"torso","rot":[-15.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"belly_plate_l","rot":[0.0,-65.0,0.0]},{"t":0.0,"bone":"belly_plate_r","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"belly_plate_r","rot":[0.0,65.0,0.0]},{"t":0.0,"bone":"arm_l","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"arm_l","rot":[-30.0,0.0,0.0]},{"t":0.0,"bone":"arm_r","rot":[0.0,0.0,0.0]},{"t":1.5,"bone":"arm_r","rot":[30.0,0.0,0.0]}],"events":[{"t":0.02,"type":"telegraph","name":"furnace_overheat_warning","bone":"smokestack"},{"t":0.7,"type":"fx","name":"overheat_soot_burst","bone":"smokestack","params":{"fx":"furnace_soot"}},{"t":1.4,"type":"fx","name":"white_hot_core_reveal","bone":"torso","params":{"fx":"phase_flash"}},{"t":1.4,"type":"sfx","name":"furnace_overheat_roar","bone":"smokestack"},{"t":1.5,"type":"message","name":"furnace_phase_two","bone":"torso"},{"t":1.5,"type":"camera","name":"overheat_roar_camera","bone":"torso"}]},"Emergency_Thermal_Vent":{"loop":false,"keys":[{"t":0.0,"bone":"torso","rot":[0.0,0.0,0.0]},{"t":1.2,"bone":"torso","rot":[18.0,0.0,0.0]},{"t":0.0,"bone":"leg_l","rot":[0.0,0.0,0.0]},{"t":1.2,"bone":"leg_l","rot":[55.0,0.0,0.0]},{"t":0.0,"bone":"leg_r","rot":[0.0,0.0,0.0]},{"t":1.2,"bone":"leg_r","rot":[-55.0,0.0,0.0]},{"t":0.0,"bone":"belly_plate_l","rot":[0.0,-65.0,0.0]},{"t":1.2,"bone":"belly_plate_l","rot":[0.0,-90.0,0.0]},{"t":0.0,"bone":"belly_plate_r","rot":[0.0,65.0,0.0]},{"t":1.2,"bone":"belly_plate_r","rot":[0.0,90.0,0.0]}],"events":[{"t":0.02,"type":"telegraph","name":"emergency_thermal_vent_warning","bone":"torso"},{"t":0.9,"type":"fx","name":"emergency_steam_roar","bone":"smokestack","params":{"fx":"furnace_steam"}},{"t":0.9,"type":"sfx","name":"thermal_vent_release","bone":"smokestack"},{"t":1.2,"type":"fx","name":"core_unprotected_flash","bone":"torso","params":{"fx":"phase_flash"}},{"t":1.2,"type":"window","name":"furnace_core_fully_exposed","bone":"belly_plate_l"}]}},"fx":{"spawn_debris":{"kind":"debris","color":"#32353b","count":28},"weakpoint_sparks":{"kind":"spark","color":"#fff0a6","count":22},"power_sparks":{"kind":"spark","color":"#ff5a1f","count":28},"shutdown_smoke":{"kind":"smoke","color":"#171b20","count":24},"phase_flash":{"kind":"flash","color":"#fff0a6","count":22},"death_smoke":{"kind":"smoke","color":"#171b20","count":32},"furnace_soot":{"kind":"smoke","color":"#171b20","count":22},"furnace_sparks":{"kind":"spark","color":"#ff5a1f","count":28},"jaw_clap_ring":{"kind":"ring","color":"#ff5a1f","count":28},"chain_trail":{"kind":"trail","color":"#ff5a1f","count":20},"quarry_quake":{"kind":"ring","color":"#ff5a1f","count":32},"furnace_steam":{"kind":"smoke","color":"#777c7a","count":32},"furnace_debris":{"kind":"debris","color":"#32353b","count":32}}}
+{
+ "name": "foundry_furnace_lord",
+ "format": "designbridge.boxmodel.v1",
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cubes": []
+  },
+  {
+   "name": "torso",
+   "parent": "root",
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -17.0,
+      28.0,
+      -10.0
+     ],
+     "size": [
+      34.0,
+      33.0,
+      20.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      -20.0,
+      43.0,
+      -12.0
+     ],
+     "size": [
+      40.0,
+      15.0,
+      22.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -14.0,
+      31.0,
+      -14.0
+     ],
+     "size": [
+      28.0,
+      24.0,
+      4.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -10.0,
+      34.0,
+      -15.0
+     ],
+     "size": [
+      20.0,
+      18.0,
+      1.0
+     ],
+     "color": "#ff5a1f"
+    },
+    {
+     "origin": [
+      -7.0,
+      37.0,
+      -16.0
+     ],
+     "size": [
+      14.0,
+      12.0,
+      1.0
+     ],
+     "color": "#ffb830"
+    },
+    {
+     "origin": [
+      -17.0,
+      27.0,
+      9.0
+     ],
+     "size": [
+      34.0,
+      7.0,
+      5.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -13.0,
+      56.0,
+      -8.0
+     ],
+     "size": [
+      26.0,
+      5.0,
+      16.0
+     ],
+     "color": "#555b5d"
+    }
+   ]
+  },
+  {
+   "name": "smokestack",
+   "parent": "torso",
+   "pivot": [
+    0.0,
+    61.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -7.0,
+      58.0,
+      -7.0
+     ],
+     "size": [
+      14.0,
+      17.0,
+      14.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      -8.0,
+      72.0,
+      -8.0
+     ],
+     "size": [
+      16.0,
+      6.0,
+      16.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -6.0,
+      77.0,
+      -6.0
+     ],
+     "size": [
+      12.0,
+      3.0,
+      12.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -5.0,
+      63.0,
+      -8.0
+     ],
+     "size": [
+      10.0,
+      2.0,
+      1.0
+     ],
+     "color": "#ff5a1f"
+    }
+   ]
+  },
+  {
+   "name": "belly_plate_l",
+   "parent": "torso",
+   "pivot": [
+    13.0,
+    43.0,
+    -14.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      7.0,
+      34.0,
+      -17.0
+     ],
+     "size": [
+      9.0,
+      20.0,
+      3.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      9.0,
+      36.0,
+      -18.0
+     ],
+     "size": [
+      6.0,
+      16.0,
+      1.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      9.0,
+      50.0,
+      -16.0
+     ],
+     "size": [
+      6.0,
+      3.0,
+      1.0
+     ],
+     "color": "#c6a849"
+    }
+   ]
+  },
+  {
+   "name": "belly_plate_r",
+   "parent": "torso",
+   "pivot": [
+    -13.0,
+    43.0,
+    -14.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -16.0,
+      34.0,
+      -17.0
+     ],
+     "size": [
+      9.0,
+      20.0,
+      3.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -15.0,
+      36.0,
+      -18.0
+     ],
+     "size": [
+      6.0,
+      16.0,
+      1.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -15.0,
+      50.0,
+      -16.0
+     ],
+     "size": [
+      6.0,
+      3.0,
+      1.0
+     ],
+     "color": "#c6a849"
+    }
+   ]
+  },
+  {
+   "name": "arm_l",
+   "parent": "torso",
+   "pivot": [
+    18.0,
+    54.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      15.0,
+      47.0,
+      -8.0
+     ],
+     "size": [
+      10.0,
+      13.0,
+      16.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      17.0,
+      34.0,
+      -9.0
+     ],
+     "size": [
+      10.0,
+      15.0,
+      18.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      16.0,
+      27.0,
+      -12.0
+     ],
+     "size": [
+      13.0,
+      11.0,
+      24.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      18.0,
+      24.0,
+      -13.0
+     ],
+     "size": [
+      10.0,
+      5.0,
+      26.0
+     ],
+     "color": "#ff5a1f"
+    }
+   ]
+  },
+  {
+   "name": "jaw_gauntlet_l",
+   "parent": "torso",
+   "pivot": [
+    25.0,
+    31.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      20.0,
+      20.0,
+      -15.0
+     ],
+     "size": [
+      13.0,
+      14.0,
+      27.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      22.0,
+      22.0,
+      -17.0
+     ],
+     "size": [
+      9.0,
+      5.0,
+      2.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      21.0,
+      29.0,
+      -17.0
+     ],
+     "size": [
+      11.0,
+      3.0,
+      2.0
+     ],
+     "color": "#32353b"
+    }
+   ]
+  },
+  {
+   "name": "chain_l",
+   "parent": "torso",
+   "pivot": [
+    29.0,
+    23.0,
+    8.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      27.0,
+      14.0,
+      8.0
+     ],
+     "size": [
+      4.0,
+      9.0,
+      3.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      27.0,
+      7.0,
+      9.0
+     ],
+     "size": [
+      4.0,
+      8.0,
+      3.0
+     ],
+     "color": "#89533a"
+    },
+    {
+     "origin": [
+      28.0,
+      2.0,
+      10.0
+     ],
+     "size": [
+      4.0,
+      6.0,
+      3.0
+     ],
+     "color": "#ff5a1f"
+    }
+   ]
+  },
+  {
+   "name": "arm_r",
+   "parent": "torso",
+   "pivot": [
+    -18.0,
+    54.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -25.0,
+      47.0,
+      -8.0
+     ],
+     "size": [
+      10.0,
+      13.0,
+      16.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -27.0,
+      34.0,
+      -9.0
+     ],
+     "size": [
+      10.0,
+      15.0,
+      18.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      -29.0,
+      27.0,
+      -12.0
+     ],
+     "size": [
+      13.0,
+      11.0,
+      24.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -28.0,
+      24.0,
+      -13.0
+     ],
+     "size": [
+      10.0,
+      5.0,
+      26.0
+     ],
+     "color": "#ff5a1f"
+    }
+   ]
+  },
+  {
+   "name": "jaw_gauntlet_r",
+   "parent": "torso",
+   "pivot": [
+    -25.0,
+    31.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -33.0,
+      20.0,
+      -15.0
+     ],
+     "size": [
+      13.0,
+      14.0,
+      27.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -31.0,
+      22.0,
+      -17.0
+     ],
+     "size": [
+      9.0,
+      5.0,
+      2.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -32.0,
+      29.0,
+      -17.0
+     ],
+     "size": [
+      11.0,
+      3.0,
+      2.0
+     ],
+     "color": "#32353b"
+    }
+   ]
+  },
+  {
+   "name": "chain_r",
+   "parent": "torso",
+   "pivot": [
+    -29.0,
+    23.0,
+    8.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -31.0,
+      14.0,
+      8.0
+     ],
+     "size": [
+      4.0,
+      9.0,
+      3.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -31.0,
+      7.0,
+      9.0
+     ],
+     "size": [
+      4.0,
+      8.0,
+      3.0
+     ],
+     "color": "#89533a"
+    },
+    {
+     "origin": [
+      -32.0,
+      2.0,
+      10.0
+     ],
+     "size": [
+      4.0,
+      6.0,
+      3.0
+     ],
+     "color": "#ff5a1f"
+    }
+   ]
+  },
+  {
+   "name": "leg_l",
+   "parent": "torso",
+   "pivot": [
+    11.0,
+    29.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      8.0,
+      22.0,
+      -8.0
+     ],
+     "size": [
+      9.0,
+      12.0,
+      16.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      8.0,
+      10.0,
+      -7.0
+     ],
+     "size": [
+      10.0,
+      15.0,
+      14.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      7.0,
+      4.0,
+      -9.0
+     ],
+     "size": [
+      12.0,
+      9.0,
+      18.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      5.0,
+      0.0,
+      -11.0
+     ],
+     "size": [
+      16.0,
+      5.0,
+      23.0
+     ],
+     "color": "#32353b"
+    }
+   ]
+  },
+  {
+   "name": "leg_r",
+   "parent": "torso",
+   "pivot": [
+    -11.0,
+    29.0,
+    0.0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -17.0,
+      22.0,
+      -8.0
+     ],
+     "size": [
+      9.0,
+      12.0,
+      16.0
+     ],
+     "color": "#32353b"
+    },
+    {
+     "origin": [
+      -18.0,
+      10.0,
+      -7.0
+     ],
+     "size": [
+      10.0,
+      15.0,
+      14.0
+     ],
+     "color": "#262124"
+    },
+    {
+     "origin": [
+      -19.0,
+      4.0,
+      -9.0
+     ],
+     "size": [
+      12.0,
+      9.0,
+      18.0
+     ],
+     "color": "#555b5d"
+    },
+    {
+     "origin": [
+      -21.0,
+      0.0,
+      -11.0
+     ],
+     "size": [
+      16.0,
+      5.0,
+      23.0
+     ],
+     "color": "#32353b"
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "Idle_Ambient": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "torso",
+     "rot": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      5.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.0,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_idle_engine",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Idle_Alert": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "torso",
+     "rot": [
+      -8.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      18.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "arm_l",
+     "rot": [
+      -25.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "arm_r",
+     "rot": [
+      25.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "foundry_furnace_lord_boss_awakening",
+     "bone": "smokestack"
+    },
+    {
+     "t": 0.7,
+     "type": "camera",
+     "name": "foundry_furnace_lord_presence",
+     "bone": "torso"
+    },
+    {
+     "t": 0.7,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_roar",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Move_Patrol": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      20.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_l",
+     "rot": [
+      -20.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.4,
+     "bone": "leg_l",
+     "rot": [
+      20.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_r",
+     "rot": [
+      -20.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_r",
+     "rot": [
+      20.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.4,
+     "bone": "leg_r",
+     "rot": [
+      -20.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.6,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_left_heavy_step",
+     "bone": "leg_l"
+    },
+    {
+     "t": 0.6,
+     "type": "camera",
+     "name": "foundry_furnace_lord_left_footfall",
+     "bone": "torso"
+    },
+    {
+     "t": 1.8,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_right_heavy_step",
+     "bone": "leg_r"
+    },
+    {
+     "t": 1.8,
+     "type": "camera",
+     "name": "foundry_furnace_lord_right_footfall",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Move_Chase": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      15.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "torso",
+     "rot": [
+      15.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      32.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.6,
+     "bone": "leg_l",
+     "rot": [
+      -32.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_l",
+     "rot": [
+      32.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_r",
+     "rot": [
+      -32.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.6,
+     "bone": "leg_r",
+     "rot": [
+      32.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_r",
+     "rot": [
+      -32.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_charge_left",
+     "bone": "leg_l"
+    },
+    {
+     "t": 0.9,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_charge_right",
+     "bone": "leg_r"
+    },
+    {
+     "t": 0.9,
+     "type": "camera",
+     "name": "foundry_furnace_lord_charge_quake",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Turn_In_Place": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      -20.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "Spawn_Emerge": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      25.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      12.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.7,
+     "type": "fx",
+     "name": "foundry_furnace_lord_spawn_debris",
+     "bone": "torso",
+     "params": {
+      "fx": "spawn_debris"
+     }
+    },
+    {
+     "t": 0.7,
+     "type": "camera",
+     "name": "foundry_furnace_lord_emergence",
+     "bone": "torso"
+    },
+    {
+     "t": 0.7,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_emerge",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Telegraph_Only": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "torso",
+     "rot": [
+      -12.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      20.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      20.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "foundry_furnace_lord_boss_feint",
+     "bone": "smokestack"
+    }
+   ]
+  },
+  "Hit_Flinch": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.15,
+     "bone": "torso",
+     "rot": [
+      5.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.15,
+     "bone": "smokestack",
+     "rot": [
+      10.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.15,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_armor_hit",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Crit_Weakpoint": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "torso",
+     "rot": [
+      18.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.2,
+     "bone": "belly_plate_l",
+     "rot": [
+      30.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.2,
+     "type": "fx",
+     "name": "foundry_furnace_lord_critical_sparks",
+     "bone": "belly_plate_l",
+     "params": {
+      "fx": "weakpoint_sparks"
+     }
+    },
+    {
+     "t": 0.2,
+     "type": "camera",
+     "name": "foundry_furnace_lord_critical_stagger",
+     "bone": "torso"
+    },
+    {
+     "t": 0.2,
+     "type": "window",
+     "name": "foundry_furnace_lord_weakpoint_open",
+     "bone": "belly_plate_l"
+    }
+   ]
+  },
+  "Power_Degrade": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.1,
+     "bone": "torso",
+     "rot": [
+      18.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.1,
+     "bone": "belly_plate_l",
+     "rot": [
+      45.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "fx",
+     "name": "foundry_furnace_lord_power_cut_sparks",
+     "bone": "belly_plate_l",
+     "params": {
+      "fx": "power_sparks"
+     }
+    },
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_power_failure",
+     "bone": "torso"
+    },
+    {
+     "t": 0.8,
+     "type": "fx",
+     "name": "foundry_furnace_lord_shutdown_steam",
+     "bone": "torso",
+     "params": {
+      "fx": "shutdown_smoke"
+     }
+    }
+   ]
+  },
+  "Idle_Unpowered": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      6.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "torso",
+     "rot": [
+      2.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "torso",
+     "rot": [
+      6.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      8.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "smokestack",
+     "rot": [
+      8.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "Move_Unpowered": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      10.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "leg_l",
+     "rot": [
+      -10.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 3.0,
+     "bone": "leg_l",
+     "rot": [
+      10.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_r",
+     "rot": [
+      -10.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "leg_r",
+     "rot": [
+      10.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 3.0,
+     "bone": "leg_r",
+     "rot": [
+      -10.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.75,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_unpowered_left",
+     "bone": "leg_l"
+    },
+    {
+     "t": 2.25,
+     "type": "footstep",
+     "name": "foundry_furnace_lord_unpowered_right",
+     "bone": "leg_r"
+    }
+   ]
+  },
+  "Phase_2_Transition": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "torso",
+     "rot": [
+      -15.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_l",
+     "rot": [
+      -35.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_r",
+     "rot": [
+      35.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "belly_plate_l",
+     "rot": [
+      45.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "foundry_furnace_lord_phase_two_warning",
+     "bone": "torso"
+    },
+    {
+     "t": 1.3,
+     "type": "fx",
+     "name": "foundry_furnace_lord_phase_two_flash",
+     "bone": "belly_plate_l",
+     "params": {
+      "fx": "phase_flash"
+     }
+    },
+    {
+     "t": 1.5,
+     "type": "message",
+     "name": "foundry_furnace_lord_phase_two",
+     "bone": "torso"
+    },
+    {
+     "t": 1.5,
+     "type": "camera",
+     "name": "foundry_furnace_lord_phase_two_camera",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Idle_Phase_2": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "torso",
+     "rot": [
+      3.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      20.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.0,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_phase_two_engine",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Death_Collapse": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.8,
+     "bone": "torso",
+     "rot": [
+      75.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 3.36,
+     "bone": "arm_l",
+     "rot": [
+      35.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 3.36,
+     "bone": "arm_r",
+     "rot": [
+      -35.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 3.12,
+     "bone": "leg_l",
+     "rot": [
+      60.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 3.84,
+     "type": "fx",
+     "name": "foundry_furnace_lord_death_smoke",
+     "bone": "torso",
+     "params": {
+      "fx": "death_smoke"
+     }
+    },
+    {
+     "t": 4.8,
+     "type": "camera",
+     "name": "foundry_furnace_lord_final_collapse",
+     "bone": "torso"
+    },
+    {
+     "t": 4.8,
+     "type": "sfx",
+     "name": "foundry_furnace_lord_death",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Idle_Soot_Rings": {
+   "loop": true,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "smokestack",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "torso",
+     "rot": [
+      2.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "chain_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "chain_l",
+     "rot": [
+      0.0,
+      0.0,
+      10.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "chain_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "chain_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "chain_r",
+     "rot": [
+      0.0,
+      0.0,
+      -10.0
+     ]
+    },
+    {
+     "t": 4.0,
+     "bone": "chain_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.0,
+     "type": "fx",
+     "name": "smokestack_soot_pulse",
+     "bone": "smokestack",
+     "params": {
+      "fx": "furnace_soot"
+     }
+    },
+    {
+     "t": 0.0,
+     "type": "sfx",
+     "name": "furnace_chain_drag",
+     "bone": "chain_l"
+    }
+   ]
+  },
+  "Attack_Jaw_Crusher_Clap": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.85,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      -55.0
+     ]
+    },
+    {
+     "t": 0.98,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      65.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.85,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      55.0
+     ]
+    },
+    {
+     "t": 0.98,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      -65.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "jaw_gauntlet_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.98,
+     "bone": "jaw_gauntlet_l",
+     "rot": [
+      0.0,
+      0.0,
+      20.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "jaw_gauntlet_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.98,
+     "bone": "jaw_gauntlet_r",
+     "rot": [
+      0.0,
+      0.0,
+      -20.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "jaw_crusher_spread_warning",
+     "bone": "arm_l"
+    },
+    {
+     "t": 0.75,
+     "type": "fx",
+     "name": "jaw_teeth_spinup",
+     "bone": "jaw_gauntlet_l",
+     "params": {
+      "fx": "furnace_sparks"
+     }
+    },
+    {
+     "t": 0.98,
+     "type": "hit",
+     "name": "jaw_crusher_clap_impact",
+     "bone": "jaw_gauntlet_l"
+    },
+    {
+     "t": 0.98,
+     "type": "fx",
+     "name": "jaw_clap_shockwave",
+     "bone": "torso",
+     "params": {
+      "fx": "jaw_clap_ring"
+     }
+    },
+    {
+     "t": 0.98,
+     "type": "fx",
+     "name": "jaw_clap_debris",
+     "bone": "torso",
+     "params": {
+      "fx": "furnace_debris"
+     }
+    },
+    {
+     "t": 0.98,
+     "type": "camera",
+     "name": "jaw_clap_camera",
+     "bone": "torso"
+    },
+    {
+     "t": 0.98,
+     "type": "sfx",
+     "name": "jaw_crusher_clap",
+     "bone": "torso"
+    },
+    {
+     "t": 1.8,
+     "type": "window",
+     "name": "jaw_clap_recovery",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Attack_Molten_Chain_Whip": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      180.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      -35.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      70.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      35.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      -70.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "chain_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "chain_l",
+     "rot": [
+      0.0,
+      0.0,
+      85.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "chain_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "chain_r",
+     "rot": [
+      0.0,
+      0.0,
+      -85.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "molten_chain_spinup",
+     "bone": "torso"
+    },
+    {
+     "t": 0.75,
+     "type": "fx",
+     "name": "molten_chain_heat",
+     "bone": "chain_l",
+     "params": {
+      "fx": "chain_trail"
+     }
+    },
+    {
+     "t": 1.5,
+     "type": "hit",
+     "name": "molten_chain_sweep",
+     "bone": "chain_l"
+    },
+    {
+     "t": 1.5,
+     "type": "fx",
+     "name": "molten_chain_left_trail",
+     "bone": "chain_l",
+     "params": {
+      "fx": "chain_trail"
+     }
+    },
+    {
+     "t": 1.5,
+     "type": "fx",
+     "name": "molten_chain_right_trail",
+     "bone": "chain_r",
+     "params": {
+      "fx": "chain_trail"
+     }
+    },
+    {
+     "t": 1.5,
+     "type": "camera",
+     "name": "molten_chain_camera",
+     "bone": "torso"
+    },
+    {
+     "t": 1.9,
+     "type": "window",
+     "name": "chain_whip_recovery",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Attack_Quarry_Stomp": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "leg_l",
+     "rot": [
+      -65.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.0,
+     "bone": "leg_l",
+     "rot": [
+      75.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.8,
+     "bone": "leg_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.0,
+     "bone": "torso",
+     "rot": [
+      18.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.0,
+     "bone": "arm_l",
+     "rot": [
+      15.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "quarry_stomp_warning",
+     "bone": "leg_l"
+    },
+    {
+     "t": 1.0,
+     "type": "hit",
+     "name": "quarry_stomp_quake",
+     "bone": "leg_l"
+    },
+    {
+     "t": 1.0,
+     "type": "fx",
+     "name": "slag_crust_fissures",
+     "bone": "leg_l",
+     "params": {
+      "fx": "quarry_quake"
+     }
+    },
+    {
+     "t": 1.0,
+     "type": "fx",
+     "name": "quarry_stomp_debris",
+     "bone": "leg_l",
+     "params": {
+      "fx": "furnace_debris"
+     }
+    },
+    {
+     "t": 1.0,
+     "type": "camera",
+     "name": "quarry_stomp_camera",
+     "bone": "torso"
+    },
+    {
+     "t": 1.8,
+     "type": "window",
+     "name": "quarry_stomp_recovery",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Overheat_Transition": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "torso",
+     "rot": [
+      -15.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      -65.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "belly_plate_r",
+     "rot": [
+      0.0,
+      65.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_l",
+     "rot": [
+      -30.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_r",
+     "rot": [
+      30.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "furnace_overheat_warning",
+     "bone": "smokestack"
+    },
+    {
+     "t": 0.7,
+     "type": "fx",
+     "name": "overheat_soot_burst",
+     "bone": "smokestack",
+     "params": {
+      "fx": "furnace_soot"
+     }
+    },
+    {
+     "t": 1.4,
+     "type": "fx",
+     "name": "white_hot_core_reveal",
+     "bone": "torso",
+     "params": {
+      "fx": "phase_flash"
+     }
+    },
+    {
+     "t": 1.4,
+     "type": "sfx",
+     "name": "furnace_overheat_roar",
+     "bone": "smokestack"
+    },
+    {
+     "t": 1.5,
+     "type": "message",
+     "name": "furnace_phase_two",
+     "bone": "torso"
+    },
+    {
+     "t": 1.5,
+     "type": "camera",
+     "name": "overheat_roar_camera",
+     "bone": "torso"
+    }
+   ]
+  },
+  "Emergency_Thermal_Vent": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "torso",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "torso",
+     "rot": [
+      18.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_l",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_l",
+     "rot": [
+      55.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "leg_r",
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "leg_r",
+     "rot": [
+      -55.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      -65.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "belly_plate_l",
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "belly_plate_r",
+     "rot": [
+      0.0,
+      65.0,
+      0.0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "belly_plate_r",
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.02,
+     "type": "telegraph",
+     "name": "emergency_thermal_vent_warning",
+     "bone": "torso"
+    },
+    {
+     "t": 0.9,
+     "type": "fx",
+     "name": "emergency_steam_roar",
+     "bone": "smokestack",
+     "params": {
+      "fx": "furnace_steam"
+     }
+    },
+    {
+     "t": 0.9,
+     "type": "sfx",
+     "name": "thermal_vent_release",
+     "bone": "smokestack"
+    },
+    {
+     "t": 1.2,
+     "type": "fx",
+     "name": "core_unprotected_flash",
+     "bone": "torso",
+     "params": {
+      "fx": "phase_flash"
+     }
+    },
+    {
+     "t": 1.2,
+     "type": "window",
+     "name": "furnace_core_fully_exposed",
+     "bone": "belly_plate_l"
+    }
+   ]
+  }
+ },
+ "fx": {
+  "spawn_debris": {
+   "kind": "debris",
+   "color": "#32353b",
+   "count": 28
+  },
+  "weakpoint_sparks": {
+   "kind": "spark",
+   "color": "#fff0a6",
+   "count": 22
+  },
+  "power_sparks": {
+   "kind": "spark",
+   "color": "#ff5a1f",
+   "count": 28
+  },
+  "shutdown_smoke": {
+   "kind": "smoke",
+   "color": "#171b20",
+   "count": 24
+  },
+  "phase_flash": {
+   "kind": "flash",
+   "color": "#fff0a6",
+   "count": 22
+  },
+  "death_smoke": {
+   "kind": "smoke",
+   "color": "#171b20",
+   "count": 32
+  },
+  "furnace_soot": {
+   "kind": "smoke",
+   "color": "#171b20",
+   "count": 22
+  },
+  "furnace_sparks": {
+   "kind": "spark",
+   "color": "#ff5a1f",
+   "count": 28
+  },
+  "jaw_clap_ring": {
+   "kind": "ring",
+   "color": "#ff5a1f",
+   "count": 28
+  },
+  "chain_trail": {
+   "kind": "trail",
+   "color": "#ff5a1f",
+   "count": 20
+  },
+  "quarry_quake": {
+   "kind": "ring",
+   "color": "#ff5a1f",
+   "count": 32
+  },
+  "furnace_steam": {
+   "kind": "smoke",
+   "color": "#777c7a",
+   "count": 32
+  },
+  "furnace_debris": {
+   "kind": "debris",
+   "color": "#32353b",
+   "count": 32
+  }
+ }
+}

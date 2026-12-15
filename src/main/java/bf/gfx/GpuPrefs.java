@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class GpuPrefs {
    public static final String REG_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
    private static final Path FILE = Path.of("gpu_prefs.json");
    private static volatile Pref cached;
+   private static volatile LinuxGpu cachedLinux;
 
    public static int gpuPreference(Pref var0) {
       return switch (var0) {
@@ -135,18 +138,32 @@ public final class GpuPrefs {
    }
 
    public static boolean restartProcess(List<String> var0) {
-      String var1 = currentJavaExe();
-      if (var1 == null) {
+      return restartProcess(var0, Map.of());
+   }
+
+   /** ROUND 10: restart WITH environment injection. On Linux hybrid laptops
+    * the GL driver is picked from the environment BEFORE the JVM loads -
+    * DRI_PRIME / __NV_PRIME_RENDER_OFFLOAD must be set on the CHILD process
+    * (env vars are captured at process creation), which the old no-env
+    * restart could never do. */
+   public static boolean restartProcess(List<String> var0, Map<String, String> var1) {
+      String var2 = currentJavaExe();
+      if (var2 == null) {
          return false;
       } else {
-         ArrayList var2 = new ArrayList();
-         var2.add(var1);
-         var2.addAll(var0);
+         ArrayList var3 = new ArrayList();
+         var3.add(var2);
+         var3.addAll(var0);
 
          try {
-            new ProcessBuilder(var2).inheritIO().start();
+            ProcessBuilder var4 = new ProcessBuilder(var3).inheritIO();
+            if (var1 != null && !var1.isEmpty()) {
+               var4.environment().putAll(var1);
+            }
+
+            var4.start();
             return true;
-         } catch (IOException var4) {
+         } catch (IOException var5) {
             return false;
          }
       }
@@ -161,9 +178,12 @@ public final class GpuPrefs {
          try {
             if (Files.exists(FILE)) {
                String var1 = Files.readString(FILE).trim();
+               // ROUND 10: the file now carries the Linux GPU mode on its
+               // second line; the Windows pref stays the first line.
+               String var2 = var1.split("\n")[0].trim();
 
                for (Pref var5 : Pref.values()) {
-                  if (var5.name().equalsIgnoreCase(var1)) {
+                  if (var5.name().equalsIgnoreCase(var2)) {
                      var0 = var5;
                   }
                }
@@ -176,11 +196,116 @@ public final class GpuPrefs {
       }
    }
 
+   /** R14B P0: best-effort adapter ENUMERATION for the settings screen's
+    *  "DETECTED ADAPTERS" row (separate from the live GL renderer, which is
+    *  reported from the actual context). Linux reads /sys/class/drm; Windows
+    *  shells wmic. Returns a human list; empty = enumeration unavailable. */
+   public static List<String> enumerateAdapters() {
+      ArrayList<String> out = new ArrayList<>();
+      if (!isWindows()) {
+         try {
+            Path drm = Path.of("/sys/class/drm");
+            if (Files.isDirectory(drm)) {
+               try (java.util.stream.Stream<Path> cards = Files.list(drm)) {
+                  for (Path card : (Iterable<Path>) cards.filter(p -> {
+                     String n = p.getFileName().toString();
+                     return n.startsWith("card") && !n.contains("-");
+                  })::iterator) {
+                     try {
+                        String vendor = Files.readString(card.resolve("device/vendor")).trim();
+                        String product = Files.readString(card.resolve("device/product")).trim();
+                        String brand = switch (vendor) {
+                           case "0x8086" -> "INTEL";
+                           case "0x10de" -> "NVIDIA";
+                           case "0x1002", "0x1022" -> "AMD";
+                           default -> vendor;
+                        };
+                        String label = brand + " [" + product + "]";
+                        if (!out.contains(label)) out.add(label);
+                     } catch (Exception ignore) { }
+                  }
+               }
+            }
+         } catch (Exception ignore) { }
+      } else {
+         try {
+            Process p = new ProcessBuilder("wmic", "path", "win32_VideoController", "get", "name")
+               .redirectErrorStream(true).start();
+            String outText = new String(p.getInputStream().readAllBytes()).trim();
+            p.waitFor();
+            for (String line : outText.split("\n")) {
+               String t = line.trim();
+               if (!t.isEmpty() && !t.equalsIgnoreCase("name")) out.add(t.toUpperCase());
+            }
+         } catch (Exception ignore) { }
+      }
+      return out;
+   }
+
+   /** R14B P0: the current SAVED preference as a display label (the settings
+    *  row shows it separately from the ACTIVE renderer so a not-yet-applied
+    *  preference can never masquerade as the running adapter). */
+   public static String savedModeLabel() {
+      if (isWindows()) {
+         return "SAVED: " + label(load());
+      } else {
+         return "SAVED: " + loadLinux().label();
+      }
+   }
+
+   /** R14B P0: true when the SAVED gpu mode is already the one this process
+    *  booted with (Linux: the env vars match; Windows: assumed true until the
+    *  registry pref changes). False = a restart is still pending. */
+   public static boolean savedModeActive() {
+      if (isWindows()) {
+         return true;
+      } else {
+         LinuxGpu mode = loadLinux();
+         return mode == LinuxGpu.SYSTEM_DEFAULT || mode.activeInCurrentProcess();
+      }
+   }
+
    public static void save(Pref var0) {
       cached = var0;
 
       try {
-         Files.writeString(FILE, var0.name());
+         Files.writeString(FILE, var0.name() + "\n" + loadLinux().name());
+      } catch (Exception var2) {
+      }
+   }
+
+   /** ROUND 10: the Linux/hybrid GPU selection (in-game toggle). The chosen
+    * mode's env vars are injected into the restart child process. */
+   public static LinuxGpu loadLinux() {
+      if (cachedLinux != null) {
+         return cachedLinux;
+      } else {
+         LinuxGpu var0 = LinuxGpu.SYSTEM_DEFAULT;
+
+         try {
+            if (Files.exists(FILE)) {
+               String[] var1 = Files.readString(FILE).trim().split("\n");
+               if (var1.length >= 2) {
+                  for (LinuxGpu var5 : LinuxGpu.values()) {
+                     if (var5.name().equalsIgnoreCase(var1[1].trim())) {
+                        var0 = var5;
+                     }
+                  }
+               }
+            }
+         } catch (Exception var6) {
+         }
+
+         cachedLinux = var0;
+         return var0;
+      }
+   }
+
+   public static void saveLinux(LinuxGpu var0) {
+      cachedLinux = var0;
+
+      try {
+         Files.writeString(FILE, load().name() + "\n" + var0.name());
       } catch (Exception var2) {
       }
    }
@@ -192,5 +317,53 @@ public final class GpuPrefs {
       SYSTEM_DEFAULT,
       POWER_SAVING,
       HIGH_PERFORMANCE;
+   }
+
+   /** ROUND 10: Linux/hybrid GPU modes. These become CHILD-PROCESS env vars
+    * at restart time - the only moment the GL driver can be re-picked
+    * (DRI_PRIME / __NV_PRIME_RENDER_OFFLOAD are read by the driver loader
+    * before the JVM starts; a live process cannot switch adapters). */
+   public static enum LinuxGpu {
+      SYSTEM_DEFAULT,
+      DRI_PRIME_1,
+      NVIDIA_OFFLOAD;
+
+      public String label() {
+         return switch (this) {
+            case SYSTEM_DEFAULT -> "SYSTEM DEFAULT";
+            case DRI_PRIME_1 -> "DRI_PRIME=1 (HYBRID / MESA)";
+            case NVIDIA_OFFLOAD -> "NVIDIA PRIME OFFLOAD (RTX)";
+         };
+      }
+
+      public Map<String, String> env() {
+         LinkedHashMap var1 = new LinkedHashMap();
+         switch (this) {
+            case DRI_PRIME_1:
+               var1.put("DRI_PRIME", "1");
+               break;
+            case NVIDIA_OFFLOAD:
+               var1.put("__NV_PRIME_RENDER_OFFLOAD", "1");
+               var1.put("__GLX_VENDOR_LIBRARY_NAME", "nvidia");
+         }
+
+         return var1;
+      }
+
+      /** True when the CURRENT process already runs with this mode's env. */
+      public boolean activeInCurrentProcess() {
+         Map<String, String> var1 = this.env();
+         if (var1.isEmpty()) {
+            return false;
+         } else {
+            for (String var3 : var1.keySet()) {
+               if (!String.valueOf(System.getenv(var3)).equals(var1.get(var3))) {
+                  return false;
+               }
+            }
+
+            return true;
+         }
+      }
    }
 }

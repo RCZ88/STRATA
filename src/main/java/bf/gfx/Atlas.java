@@ -1447,6 +1447,19 @@ public final class Atlas {
             }
 
             if (!var0.isEmpty()) {
+               // ROUND 4 FIX 2: a custom (CWD) materials.txt lists the mod's new
+               // texture stems. Previously it REPLACED the classpath list,
+               // silently dropping every built-in material stem (shadow_steel,
+               // cast_iron_plate, ... - shipped sidecar bindings then resolved
+               // to nothing and fell back to LUT block art). Merge instead:
+               // custom stems first (their layer order wins), then every
+               // shipped stem not already present.
+               for (String var9 : classpathMaterialStems()) {
+                  if (!var0.contains(var9)) {
+                     var0.add(var9);
+                  }
+               }
+
                return var0;
             }
          }
@@ -1454,6 +1467,27 @@ public final class Atlas {
       }
 
       var0.addAll(Arrays.asList(DEFAULT_MATERIAL_STEMS));
+      return var0;
+   }
+
+   /** ROUND 4 FIX 2 helper: the shipped classpath materials.txt stems (empty
+    * on failure - the custom CWD list alone is then still valid). */
+   private static List<String> classpathMaterialStems() {
+      ArrayList var0 = new ArrayList();
+
+      try (InputStream var1 = Atlas.class.getResourceAsStream("/textures/materials.txt")) {
+         if (var1 != null) {
+            String var2 = new String(var1.readAllBytes(), StandardCharsets.UTF_8);
+
+            for (String var6 : var2.split("\\s+")) {
+               if (!var6.isBlank()) {
+                  var0.add(var6.trim());
+               }
+            }
+         }
+      } catch (Exception var7) {
+      }
+
       return var0;
    }
 

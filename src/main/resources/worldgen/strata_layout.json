@@ -14,7 +14,7 @@
         "tiltedSlabs": {
           "wavelength": 190,
           "octaves": 2,
-          "amplitude": 14,
+          "amplitude": 18,
           "poolThreshold": -6,
           "poolTarget": 61
         }
@@ -30,7 +30,7 @@
       "campaign": "Act II; separated from S1 by a 40m canyon drop (bridges/ziplines)",
       "landforms": {
         "hexBenches": {
-          "step": 6,
+          "step": 3,
           "windDir": [0.83, 0.55],
           "stretch": 6.0,
           "warpAmplitude": 5
@@ -73,7 +73,7 @@
         "spires": {
           "cell": 220,
           "liftMax": 140,
-          "quantStep": 7
+          "quantStep": 4
         },
         "ribArches": {
           "cell": 360,

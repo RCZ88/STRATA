@@ -87,7 +87,15 @@ import org.lwjgl.opengl.GLDebugMessageCallback;
 
 public final class Main {
    private static long window;
+
+   // R14 E1: frame statistics + GPU timer + GC monitor (F3/bench evidence)
+   private static final bf.gfx.FrameStats perfStats = new bf.gfx.FrameStats();
+   private static long gcWindowStart = System.nanoTime();
+   private static long gcPauseWindowMs;
+   private static volatile boolean glInstrumentationReady;
    private static int width = 1280;
+   private static long prevSwapNanos;
+   private static boolean vsyncApplied;
    private static int height = 720;
    private static boolean glReady = false;
    private static Renderer renderer;
@@ -159,6 +167,9 @@ public final class Main {
 
    public static void main(String[] var0) {
       System.setProperty("java.awt.headless", "true");
+      // R13 UI comparison: --ui-prototype=rml|kit mounts a candidate UI
+      // inside the real game (see bf.ui.prototype.UiProto).
+      bf.ui.prototype.UiProto.parseArgs(var0);
       Thread.setDefaultUncaughtExceptionHandler((var0x, var1x) -> {
          String var2 = "[crash] thread=" + var0x.getName() + " " + var1x + "\n";
 
@@ -177,6 +188,15 @@ public final class Main {
       try {
          BlockRegistry.load();
          ItemRegistry.load();
+         // R15 (S3): the authoritative attack registry - validated at boot,
+         // refuses to start on a broken attacks.json
+         bf.game.AttackDefs.load();
+         // R15 (S7): the enemy combat controller - validated at boot
+         bf.entity.EnemyBrain.load();
+         // R15 (S8): the boss encounter data layer over bosses.json canon
+         bf.entity.BossPhases.load(MobManager.bossDefMap());
+         // R15 (S10): the unlock registry - validated at boot
+         bf.game.Progression.load();
          Crafting.load();
       } catch (Exception var84) {
          throw new RuntimeException("registry", var84);
@@ -214,6 +234,7 @@ public final class Main {
       }
 
       bf.debug.GLGate.configure(var0);
+      bf.debug.BenchMode.configure(var0);
 
       if ("1".equals(System.getenv("BF_SYNC_MESH"))) {
          var10 = true;
@@ -260,7 +281,7 @@ public final class Main {
          } catch (Exception var86) {
          }
 
-         window = GLFW.glfwCreateWindow(width, height, "STRATA - Engine Dev (Phase 3)", 0L, 0L);
+         window = GLFW.glfwCreateWindow(width, height, "STRATA 1.0 - The Living Grid", 0L, 0L);
          if (window == 0L) {
             throw new IllegalStateException("Window failed (need OpenGL 4.5)");
          } else {
@@ -287,6 +308,23 @@ public final class Main {
                   .println(
                      "[gpu] ACTION: PLAY_WINDOWS.bat now sets the Windows GPU preference for java.exe (GpuPreference=2) - run the game through the .bat (or set Settings > GRAPHICS > PREFERRED GPU + APPLY, then restart) to force the discrete NVIDIA/AMD adapter."
                   );
+            }
+
+            // R14B P0: verify the SAVED GPU mode against the REAL vendor of
+            // this process's GL context. A preference can only ever take
+            // effect through a relaunch, so a mismatch is reported honestly
+            // instead of silently pretending the selector worked.
+            if (!GpuPrefs.isWindows()) {
+               GpuPrefs.LinuxGpu varGpu = GpuPrefs.loadLinux();
+               String varVendor = String.valueOf(var89 == null ? "" : var89).toLowerCase();
+               if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                   && !(varVendor.contains("nvidia") || String.valueOf(var91 == null ? "" : var91).toLowerCase().contains("nvidia"))) {
+                  System.out.println("[gpu] VERIFY FAILED: NVIDIA offload was saved but this process runs vendor=" + var89 + " (" + var91 + ") - the restart did not engage the NVIDIA driver");
+                  state.gpuVerifyNote = "GPU MODE NOT ACTIVE - NVIDIA OFFLOAD REQUESTED BUT RUNNING ON " + (var91 == null ? "?" : var91.toUpperCase()) + " - CHECK YOUR DRIVER SETUP";
+               } else if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD) {
+                  System.out.println("[gpu] VERIFY OK: NVIDIA offload active - vendor=" + var89 + " renderer=" + var91);
+                  state.gpuVerifyNote = "GPU MODE ACTIVE: NVIDIA OFFLOAD - " + (var91 == null ? "?" : var91.toUpperCase());
+               }
             }
 
             Shader.rendererTag = var91 == null ? "" : var91;
@@ -605,6 +643,15 @@ public final class Main {
             state.audio.register("lathe_lock", "lathe_lock_buzz");
             state.audio.register("quest", "quest_step");
             state.audio.register("splash", "water_splash");
+            // R15 (S5/S6): the DesignBridge studio voice grammar -> live cues
+            state.audio.register("whoosh", "weapon_swing");
+            state.audio.register("slash", "weapon_swing_heavy");
+            state.audio.register("thump", "heavy_slam");
+            state.audio.register("boom", "collapse_rumble");
+            state.audio.register("roar", "collapse_rumble");
+            state.audio.register("laser", "turret_fire_shot");
+            state.audio.register("chime", "enhance_chime");
+            state.audio.register("blip", "ui_click");
             state.audio.register("land", "jump_land");
             state.audio.register("inventory", "inventory_click");
             audioOut = new OpenAlBackend();
@@ -890,7 +937,15 @@ public final class Main {
                         Main.saveSession();
                      }
 
-                     if (GpuPrefs.restartProcess(Main.launchArguments())) {
+                     // ROUND 10: on Linux/hybrid the GL driver is picked from
+                     // the ENVIRONMENT before the JVM starts, so the selected
+                     // mode (DRI_PRIME=1 / NVIDIA PRIME offload) is injected
+                     // into the RESTART child - the one moment it takes
+                     // effect. Windows keeps the registry path.
+                     Map<String, String> var1 = GpuPrefs.isWindows()
+                        ? Map.of()
+                        : GpuPrefs.loadLinux().env();
+                     if (GpuPrefs.restartProcess(Main.launchArguments(), var1)) {
                         GLFW.glfwSetWindowShouldClose(Main.window, true);
                         return true;
                      } else {
@@ -940,7 +995,27 @@ public final class Main {
                if (glReady) {
                   GL45C.glViewport(0, 0, width, height);
                }
+
+               bf.ui.prototype.UiProto.resize(Math.max(1, var2), Math.max(1, var3x));
+               bf.ui.kit.KitApp.resize(Math.max(1, var2), Math.max(1, var3x));
+               {
+                  // R14 B2: DPI = framebuffer / window size (HiDPI displays)
+                  int[] winW = new int[1];
+                  int[] winH = new int[1];
+                  GLFW.glfwGetWindowSize(window, winW, winH);
+                  if (winW[0] > 0 && winH[0] > 0) {
+                     bf.ui.kit.KitApp.setDpiRatio(Math.max(1.0F, Math.max(
+                        (float)var2 / (float)winW[0], (float)var3x / (float)winH[0])));
+                  }
+               }
             });
+            // R14 E1: GC listener (measured, not guessed). GPU frame time
+            // comes from the renderer's OWN section-query ring (terrain +
+            // water + post = the main GPU passes) - a second concurrent
+            // GL_TIME_ELAPSED query would be INVALID OPERATION, caught by
+            // the gate's GL-debug check in the first build (fixed here).
+            bf.gfx.GcMonitor.install();
+
             if (GL.getCapabilities().OpenGL43) {
                GL45C.glEnable(37600);
                HashSet var95 = new HashSet();
@@ -1247,9 +1322,170 @@ public final class Main {
             });
             var16.exec = var0x -> commands.dispatch(var0x);
             input.grab(true);
+            // R13 production UI: boot the UiKit screens, wire the real
+            // services, and START PLAYING (pause menu appears on ESC).
+            // Rollback: --legacy-ui keeps the pre-R13 Menu UI.
+            if (bf.ui.prototype.UiProto.enabled()) {
+               bf.gfx.SettingsRegistry.attachRenderer(renderer);
+               bf.ui.prototype.UiProto.boot(width, height);
+               bf.ui.prototype.UiProto.attachHost(new bf.ui.prototype.UiProto.ProdHost() {
+                  @Override
+                  public void regenerate(long seed) {
+                     Main.regenerate(seed);
+                  }
+
+                  @Override
+                  public void toastMsg(String msg) {
+                     Main.state.toast(msg);
+                  }
+               });
+               bf.ui.prototype.UiProto.attachLegacyMenu(new bf.ui.prototype.UiProto.LegacyMenuBridge() {
+                  @Override
+                  public void open() {
+                     menu.open = true;
+                  }
+
+                  @Override
+                  public void gotoPage(Menu.Page page) {
+                     menu.gotoPage(page);
+                  }
+               });
+               if (bf.ui.prototype.UiProto.mode() == bf.ui.prototype.UiProto.Mode.PRODUCTION) {
+                  bf.ui.prototype.UiProto.close();
+                  input.grab(true);
+               } else {
+                  input.grab(!bf.ui.prototype.UiProto.active());
+               }
+               // R14 production UI: KitApp owns every major player-facing
+               // screen (pause/inventory/crafting/armor/character/controls/
+               // codex/settings/confirm + notifications + tooltips), bound to
+               // the REAL game services. UiProto stays as the R13 comparison
+               // harness (--ui-prototype=rml|kit); --legacy-ui rolls ALL of
+               // this back to the pre-R13 Menu/Inventory UI.
+               if (bf.ui.prototype.UiProto.mode() == bf.ui.prototype.UiProto.Mode.PRODUCTION) {
+                  bf.gfx.SettingsRegistry.attachAudioBus(state.audio);
+                  bf.ui.kit.KitApp.Services kitServices = new bf.ui.kit.KitApp.Services() {
+                     @Override
+                     public GameState state() {
+                        return Main.state;
+                     }
+
+                     @Override
+                     public Player player() {
+                        return Main.player;
+                     }
+
+                     @Override
+                     public bf.game.PlayerInventory inventory() {
+                        return Main.state.inventory;
+                     }
+
+                     @Override
+                     public bf.item.Equipment equipment() {
+                        return Main.player.equipment;
+                     }
+
+                     @Override
+                     public bf.item.WeaponLoadout loadout() {
+                        // no persisted loadout instance exists in the runtime
+                        // (WeaponLoadout is static helpers + socket semantics);
+                        // a default empty instance is the honest display value
+                        return new bf.item.WeaponLoadout();
+                     }
+
+                     @Override
+                     public boolean creativeMode() {
+                        return Main.player != null && Main.player.isCreative();
+                     }
+
+                     @Override
+                     public boolean benchNear() {
+                        return Main.workbenchNear();
+                     }
+
+                     @Override
+                     public void toast(String msg) {
+                        Main.state.toast(msg);
+                     }
+
+                     @Override
+                     public void regenerate(long seed) {
+                        Main.regenerate(seed);
+                     }
+
+                     @Override
+                     public int saveNow() {
+                        return Main.saveSession();
+                     }
+
+                     @Override
+                     public String saveStatus() {
+                        return Main.saveStatusLine();
+                     }
+
+                     @Override
+                     public boolean gpuRestart() {
+                        Main.state.toast("SAVING + RESTARTING TO APPLY GPU PREFERENCE");
+                        if (Main.save.available()) {
+                           Main.save.awaitWriter(5000L);
+                           Main.saveSession();
+                        }
+
+                        Map<String, String> env = GpuPrefs.isWindows()
+                           ? Map.of()
+                           : GpuPrefs.loadLinux().env();
+                        if (GpuPrefs.restartProcess(Main.launchArguments(), env)) {
+                           GLFW.glfwSetWindowShouldClose(Main.window, true);
+                           return true;
+                        } else {
+                           return false;
+                        }
+                     }
+
+                     @Override
+                     public void quit() {
+                        Main.requestQuit();
+                     }
+
+                     @Override
+                     public void dropStack(bf.game.ItemStack stack) {
+                        Main.dropHeldStackIntoWorld(stack);
+                     }
+
+                     @Override
+                     public boolean equipPiece(int itemId) {
+                        return Main.equipArmorPiece(itemId);
+                     }
+
+                     @Override
+                     public int unequipPiece(int slotIdx) {
+                        return Main.unequipArmorPiece(slotIdx);
+                     }
+
+                     @Override
+                     public bf.ui.kit.KitApp.DesignBridgeHandle designBridge() {
+                        return Main::renderPaperDoll;
+                     }
+
+                     @Override
+                     public int atlasTexture() {
+                        return renderer != null ? renderer.atlas.albedoTexture() : 0;
+                     }
+                  };
+                  bf.ui.prod.Screens.attachServices(kitServices);
+                  bf.ui.kit.KitApp.boot(kitServices, window, width, height);
+                  if (bf.ui.kit.KitApp.booted()) {
+                     System.out.println("[r14] KitApp production UI booted (" + bf.ui.kit.KitApp.report() + ")");
+                  } else {
+                     System.out.println("[r14] KitApp BOOT FAILED - falling back to the legacy UI: "
+                        + bf.ui.kit.KitApp.failure());
+                     bf.ui.prototype.UiProto.setMode(bf.ui.prototype.UiProto.Mode.OFF);
+                  }
+               }
+            }
             System.out
                .println(
-                  "STRATA - Engine Dev (Phase 3) | seed="
+                  "STRATA 1.0 - The Living Grid | seed="
                      + var1
                      + " rd="
                      + var3
@@ -1262,7 +1498,7 @@ public final class Main {
                      + " | save db: "
                      + (save.available() ? "ready (" + save.savedChunkCount(var1) + " stored chunks)" : "unavailable")
                );
-            System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_SHIFT sprint (ALT too) | C sneak | X step-assist");
+            System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist");
             System.out.println("M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console");
             System.out.println("F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls");
             System.out.println("R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands");
@@ -1271,7 +1507,7 @@ public final class Main {
             System.out.println("/save /load /autosave <sec|off> - world persists in the local SQLite database");
             System.out.println("/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window");
             System.out.println("/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode");
-            System.out.println("falling sand & toppled trees; husks at night, cinders near lava, stalkers in the dark; the HUSK KING awaits quest 6");
+            System.out.println("the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7");
             System.out.println("CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage");
             // v5.9.1: Linux IME hotkey warning - fcitx/ibus grab CTRL+SPACE
             // before GLFW sees it, which silently kills sprint-jump.
@@ -1353,10 +1589,15 @@ public final class Main {
                      long var50 = System.nanoTime();
                      fractureWarnedThisTick = 0;
                      if (state.hitstopTicks > 0) {
+                        // R15 (S5): HITSTOP IS PRESENTATION-ONLY. The
+                        // authoritative 20 TPS world sim keeps running
+                        // (the old code skipped whole world ticks here,
+                        // which corrupted sim timing); PresentClock
+                        // freezes pose/particle clocks instead.
                         state.hitstopTicks--;
-                        var27 -= 0.05;
-                        var108++;
+                        bf.gfx.PresentClock.publish((float)var104, true);
                      } else {
+                        bf.gfx.PresentClock.publish((float)var104, false);
                         if (!world.timeFrozen) {
                            world.dayTime = (world.dayTime + 4.166666666666667E-5 * (double)world.timeScale) % 1.0;
                         }
@@ -1616,7 +1857,7 @@ public final class Main {
 
                   float var109 = (float)(var27 / 0.05);
                   long var51 = System.nanoTime();
-                  renderer.particles.update(world, (float)var104);
+                  renderer.particles.update(world, state.hitstopTicks > 0 ? 0.0F : (float)var104);
                   manager.update(player.x, player.z);
                   long var110 = System.nanoTime();
                   player.eyeOffsetY = player.eyeOffsetY * (float)Math.pow(0.5, var104 / 0.06);
@@ -1641,7 +1882,7 @@ public final class Main {
                      state.heldHeightSteps,
                      state.inventory.heldId(state.slot),
                      input.hit,
-                     !inv.open && input.grabbed
+                     !inv.open && !bf.ui.kit.KitApp.active() && input.grabbed
                   );
                   renderer.visorLensMode = state.visorMode;
                   state.damageNumbers.update((float)Math.min(var104, 0.1));
@@ -1700,12 +1941,16 @@ public final class Main {
                   if (state.hudOn) {
                      hud.setStats(renderer);
                      hud.setManagerAsync(!manager.syncMeshing);
+                     // R14B (P0.6): visible save status on the HUD chip
+                     hud.saveStatus = saveStatusLine();
                      hud.setDropsLive(entities.itemCount());
                      hud.gridTelemetry = state.visorMode == 1
                         ? world.electrical.telemetry() + "  |  " + world.nightDebt.telemetry() + "  |  " + (territory != null ? territory.telemetry() : "")
                         : "";
                      hud.machineStatus = aimedMachineStatus(input.hit, world);
                      hud.machineAimName = aimedMachineName(input.hit, world);
+                     hud.aimModelName = aimedModelName(input.hit, world, renderer.designBridge);
+                     hud.aimEntityName = aimedEntityName(player, mobs);
                      int var68 = (int)Math.floor(player.x);
                      int var69 = (int)Math.floor(player.z);
                      int var70 = world.gen.getStratumAt(var68, var69);
@@ -1732,7 +1977,9 @@ public final class Main {
                         player,
                         var109,
                         var32,
-                        state.debug,
+                        // R14 polish: the F3 profiler suspends while a
+                        // production modal owns the screen (VLM-flagged)
+                        state.debug && !bf.ui.kit.KitApp.active(),
                         input.grabbed,
                         world,
                         state,
@@ -1749,11 +1996,22 @@ public final class Main {
                      hud.renderNameTags(state, renderer.lastVp(), width, height, player, varEntityList, state.debug, npcs, props);
                   }
 
+                  // R14: the production UI host tick (hover tweens, bindings,
+                  // tooltips, notifications, gamepad poll, display countdown) -
+                  // the R13 gap (UiProto.update was never wired) is fixed here
+                  bf.ui.kit.KitApp.update((float)Math.min(var104, 0.1));
+
                   if (inv.open) {
                      inv.render(width, height, state, player);
                   }
 
-                  if (menu.open) {
+                  if (bf.ui.kit.KitApp.active()) {
+                     // R14: veil + the full KitApp screen stack over the live world
+                     bf.ui.kit.KitApp.renderVeil();
+                     bf.ui.kit.KitApp.render();
+                  } else if (bf.ui.prototype.UiProto.active()) {
+                     bf.ui.prototype.UiProto.render();
+                  } else if (menu.open) {
                      menu.render(width, height);
                   }
 
@@ -1764,6 +2022,13 @@ public final class Main {
                   hud.renderConsole(var16, width, height);
                   PerfTrace.exit(8);
                   long var141 = System.nanoTime();
+                  perfStats.push((float)(var104 * 1000.0));
+                  // R14B P0: one-shot GPU-mode verification toast (the boot
+                  // check compared the saved mode against the real GL vendor)
+                  if (var33 == 120 && player != null && !state.gpuVerifyNote.isEmpty()) {
+                     state.toast(state.gpuVerifyNote);
+                     state.gpuVerifyNote = "";
+                  }
                   if (var33 == 299) {
                      System.out
                         .printf(
@@ -1806,6 +2071,33 @@ public final class Main {
                            world.fluid.queueSize(),
                            world.relightQueueSize(),
                            save.savedChunkCount(world.seed)
+                        );
+                     // R14 E1: the full directive metric set (machine-readable
+                     // [perf14] line - the bench harness parses this)
+                     long now = System.nanoTime();
+                     long gcWindow = now - gcWindowStart;
+                     gcWindowStart = now;
+                     gcPauseWindowMs = bf.gfx.GcMonitor.pollWindowMs();
+                     System.out
+                        .printf(
+                           "[perf14] fpsAvg=%.1f fps1Low=%.1f frameAvgMs=%.2f frameP99Ms=%.2f frameWorstMs=%.2f gpuMs=%.3f simTickMs=%.2f cpuFrameMs=%.2f draws=%d tris=%d chunksVisible=%d chunksMeshed=%d gcPauseMs=%d gcWindowMs=%d %s %s %s%n",
+                           perfStats.avgFps(),
+                           perfStats.fps1Low(),
+                           perfStats.avgMs(),
+                           perfStats.p99Ms(),
+                           perfStats.worstMs(),
+                           renderer.gpuTerrainMs + renderer.gpuWaterMs + renderer.gpuPostMs,
+                           state.tickMs,
+                           state.frameTimeMs,
+                           renderer.drawCalls,
+                           renderer.lastTriCount,
+                           renderer.diagVisible,
+                           renderer.diagMeshed,
+                           gcPauseWindowMs,
+                           gcWindow / 1000000L,
+                           bf.gfx.GcMonitor.heapLine(),
+                           bf.gfx.GcMonitor.directLine(),
+                           bf.gfx.GcMonitor.nativeLine()
                         );
                   }
 
@@ -1860,7 +2152,45 @@ public final class Main {
                   PerfTrace.exit(7);
                   PerfTrace.enter(9);
                   bf.debug.GLGate.onFrame(window, renderer, world, player, mobs, state, input, menu, inv, manager);
+                  if (bf.debug.BenchMode.enabled()) {
+                     bf.debug.BenchMode.onFrame(world, new bf.debug.BenchMode.PlayerRef() {
+                        @Override public double x() { return player.x; }
+                        @Override public double z() { return player.z; }
+                        @Override public void set(double px, double py, double pz) {
+                           player.flying = true;
+                           player.x = px;
+                           player.y = py;
+                           player.z = pz;
+                           player.vx = player.vy = player.vz = 0;
+                        }
+                        @Override public void lookAt(double tx, double ty, double tz) {
+                           double dx = tx - player.x;
+                           double dy = ty - player.y;
+                           double dz = tz - player.z;
+                           double horiz = Math.sqrt(dx * dx + dz * dz);
+                           player.yaw = (float) Math.toDegrees(Math.atan2(dx, dz));
+                           player.pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
+                        }
+                     }, mobs, manager);
+                  }
+                  // R13 settings-actually-work consumers: live vsync +
+                  // frame-rate cap (the frameCap registry row drives this).
+                  if (vsyncApplied != Settings.get().bool("vsync")) {
+                     vsyncApplied = Settings.get().bool("vsync");
+                     GLFW.glfwSwapInterval(vsyncApplied ? 1 : 0);
+                  }
+                  if (!vsyncApplied) {
+                     double cap = Settings.get().num("frameCap", 60.0);
+                     if (cap > 1.0) {
+                        long budget = (long)(1.0e9 / cap);
+                        long period = System.nanoTime() - prevSwapNanos;
+                        if (budget > period && period >= 0) {
+                           java.util.concurrent.locks.LockSupport.parkNanos(budget - period);
+                        }
+                     }
+                  }
                   GLFW.glfwSwapBuffers(window);
+                  prevSwapNanos = System.nanoTime();
                   PerfTrace.exit(9);
                   PerfTrace.I
                      .frameEnd(
@@ -1927,6 +2257,14 @@ public final class Main {
       }
    }
 
+   public static bf.gfx.FrameStats perfStats() {
+      return perfStats;
+   }
+
+   public static long gcPauseWindowMs() {
+      return gcPauseWindowMs;
+   }
+
    private static int saveSession() {
       state.ledger.captureDefeats(GameState.defeatedFoundries, GameState.defeatedForges);
       int var0 = save.saveAll(world, player, state.inventory, state.slot, state.ledger);
@@ -1936,6 +2274,203 @@ public final class Main {
 
       return var0;
    }
+
+   // ---- R14 KitApp service bridge helpers ------------------------------------
+   /** quit request from the production UI (never a hard exit: the loop's own
+    *  shutdown path still runs, so saves and GL teardown stay correct). */
+   public static void requestQuit() {
+      GLFW.glfwSetWindowShouldClose(window, true);
+   }
+
+   /** R14B (P0.6): the visible save-status line. Autosave is ON by default
+    *  (60s, async batched writer); the HUD chip and the pause row both read
+    *  this so the player never has to wonder whether the world persisted. */
+   public static String saveStatusLine() {
+      if (save == null || !save.available()) {
+         return "";
+      } else {
+         if (save.writerBusy()) {
+            return "SAVING...";
+         } else {
+            if (state.lastSaveAt <= 0.0) {
+               return state.autosaveSec > 0
+                  ? "AUTOSAVE " + state.autosaveSec + "s - NOT SAVED YET"
+                  : "AUTOSAVE OFF - NOT SAVED YET";
+            }
+
+            double ago = GLFW.glfwGetTime() - state.lastSaveAt;
+            String agoTxt = ago < 3.0 ? "JUST SAVED" : "SAVED " + (int)Math.min(999.0, Math.floor(ago)) + "s AGO";
+            return state.autosaveSec > 0
+               ? "AUTOSAVE " + state.autosaveSec + "s - " + agoTxt
+               : "AUTOSAVE OFF - " + agoTxt;
+         }
+      }
+   }
+
+   // ---- R14 E2 bench helpers --------------------------------------------
+   public static double gpuTotalMs() {
+      return renderer != null
+         ? renderer.gpuTerrainMs + renderer.gpuWaterMs + renderer.gpuPostMs
+         : 0.0;
+   }
+
+   public static double gpuTerrainMs() {
+      return renderer != null ? renderer.gpuTerrainMs : 0.0;
+   }
+
+   public static double gpuWaterMs() {
+      return renderer != null ? renderer.gpuWaterMs : 0.0;
+   }
+
+   public static double gpuPostMs() {
+      return renderer != null ? renderer.gpuPostMs : 0.0;
+   }
+
+   public static int lastRendererDraws() {
+      return renderer != null ? renderer.drawCalls : 0;
+   }
+
+   public static int lastRendererTris() {
+      return renderer != null ? renderer.lastTriCount : 0;
+   }
+
+   public static int lastRendererVisible() {
+      return renderer != null ? renderer.diagVisible : 0;
+   }
+
+   public static int lastRendererMeshed() {
+      return renderer != null ? renderer.diagMeshed : 0;
+   }
+
+   public static boolean isSoftwareGL() {
+      return renderer != null && renderer.softwareGL;
+   }
+
+   /** stamps an authored landmark/structure at (x, surfaceY, z) through the
+    *  same TemplateManager path the /template command uses (bench scenarios). */
+   public static String stampTemplate(String name, int x, int z) {
+      try {
+         StructureLoader.Landmark lm = world.gen.landmarks.get(name);
+         if (lm == null) {
+            return "landmark not found: " + name;
+         }
+         bf.world.TemplateManager tm = bf.world.TemplateManager.get();
+         bf.world.TemplateManager.Template t = new bf.world.TemplateManager.Template();
+         t.key = lm.key;
+         t.name = lm.key;
+         t.w = lm.w;
+         t.h = lm.h;
+         t.d = lm.d;
+         for (int i = 0; i < lm.count; i++) {
+            t.cells.add(new int[] {
+               lm.cellX[i], lm.cellY[i], lm.cellZ[i],
+               lm.matBlocks[lm.cellMat[i]] & 0xFF,
+               lm.cellForm[i] & 63 | (lm.cellOrient[i] & 63) << 6
+            });
+         }
+         int y = 0;
+         for (int yy = 200; yy > 1; yy--) {
+            if (world.getBlock(x, yy, z) > 0) {
+               y = yy + 1;
+               break;
+            }
+         }
+         tm.selected = t;
+         tm.ghostRot = 0;
+         String r = tm.stampAt(world, x, y, z);
+         tm.selected = null;
+         return r;
+      } catch (Throwable t) {
+         return "stamp failed: " + t;
+      }
+   }
+
+   /** the legacy Inventory.nearWorkbench contract (block 108 within 4x2x4). */
+   public static boolean workbenchNear() {
+      if (player == null) {
+         return false;
+      }
+      int px = (int)Math.floor(player.x);
+      int py = (int)Math.floor(player.y);
+      int pz = (int)Math.floor(player.z);
+      for (int dy = -2; dy <= 2; dy++) {
+         for (int dz = -4; dz <= 4; dz++) {
+            for (int dx = -4; dx <= 4; dx++) {
+               if (world.getBlock(px + dx, py + dy, pz + dz) == 108) {
+                  return true;
+               }
+            }
+         }
+      }
+      return false;
+   }
+
+   /** authoritative drop: the same EntityManager.spawnDrop path the console
+    *  /drop command uses (identity of the cursor stack's count preserved). */
+   public static void dropHeldStackIntoWorld(bf.game.ItemStack stack) {
+      if (player != null && stack != null && !stack.isEmpty()) {
+         entities.spawnDrop(player.x, player.y + 1.0, player.z, stack.itemId, stack.count);
+      }
+   }
+
+   /** canonical equip for the production UI: the EXACT InputController
+    *  semantics (Equipment.equip + the armorDefense/equippedArmor mirror). */
+   public static boolean equipArmorPiece(int itemId) {
+      if (player == null || itemId <= 0) {
+         return false;
+      }
+      var piece = bf.game.ArmorRegistry.pieceFor(itemId);
+      if (piece == null || piece.broken) {
+         return false;
+      }
+      if (!player.equipment.equip(itemId)) {
+         return false;
+      }
+      if (!state.equippedArmor.contains(itemId)) {
+         state.equippedArmor.add(itemId);
+         player.armorDefense = player.armorDefense + piece.defense;
+      }
+      return true;
+   }
+
+   /** canonical unequip (first production caller): Equipment.unequip + the
+    *  mirror removal; the piece returns to the pack. 0 = nothing moved. */
+   public static int unequipArmorPiece(int slotIdx) {
+      if (player == null) {
+         return 0;
+      }
+      int removed = player.equipment.unequip(slotIdx);
+      if (removed <= 0) {
+         return 0;
+      }
+      var piece = bf.game.ArmorRegistry.pieceFor(removed);
+      if (state.equippedArmor.contains(removed)) {
+         state.equippedArmor.remove(Integer.valueOf(removed));
+         if (piece != null) {
+            player.armorDefense = Math.max(0, player.armorDefense - piece.defense);
+         }
+      }
+      if (state.inventory.add(removed, 1) > 0) {
+         // pack full: put it back on the doll rather than losing the piece
+         player.equipment.equip(removed);
+         if (piece != null && !state.equippedArmor.contains(removed)) {
+            state.equippedArmor.add(removed);
+            player.armorDefense = player.armorDefense + piece.defense;
+         }
+         return 0;
+      }
+      return removed;
+   }
+
+   /** the working paper-doll renderer, integrated into the armor screen. */
+   public static int renderPaperDoll(bf.gfx.Ui2D out, float x, float y, float scale, bf.item.Equipment eq) {
+      try {
+         return bf.gfx.PaperDollRenderer.render(renderer.designBridge, out, x, y, scale, eq);
+      } catch (Throwable t) {
+         return 0;
+      }
+   }
+
 
    private static void perfGuard(double var0, int var2) {
       // v5.6: the performance guard is OBSERVE-ONLY. It never steps the graphics preset down
@@ -1999,6 +2534,78 @@ public final class Main {
       }
    }
 
+   /** STRATA 1.0 DEBUG-LABEL LAW: every JSON-model-generated thing names
+    * itself on hover. Kit blocks (ruins, supports), region flora species
+    * (flora_prop 6-bit variant), the orbital drop pod and mirror panels all
+    * resolve to the exact boxmodel key they render - so a named rig can be
+    * told apart from a fallback at a glance, in game, without the debugger.
+    * Grid machines are skipped here: the [E] OPEN prompt already names them. */
+   public static String aimedModelName(Raycast.Hit var0, World var1, bf.gfx.DesignBridge var2) {
+      if (var0 == null || var2 == null) {
+         return "";
+      } else {
+         int var3 = var0.x();
+         int var4 = var0.y();
+         int var5 = var0.z();
+         int var6 = var1.getBlock(var3, var4, var5);
+         if (var6 <= 0) {
+            return "";
+         } else if (var1.electrical != null && var1.electrical.isGridBlock(var6)) {
+            return "";
+         } else {
+            String var7 = null;
+            if (var6 == Blocks.FLORA_PROP) {
+               int var8 = var1.shapeAt(var3, var4, var5) >> 6 & 63;
+               // ROUND 11: the 6-bit band covers BOTH species tables - the
+               // boxmodel props (0..43) and the organic mesh band (44..63).
+               if (var8 >= 0 && var8 < bf.gfx.DesignBridge.FLORA_PROP_MODELS.length) {
+                  var7 = bf.gfx.DesignBridge.FLORA_PROP_MODELS[var8];
+               } else {
+                  var7 = bf.gfx.DesignBridge.floraMeshKeyForVariant(var8);
+               }
+            } else if (var6 == Blocks.ORBITAL_LOOT_POD) {
+               var7 = bf.world.DropPodBlockEntity.modelFor(bf.world.DropPodBlockEntity.podIdFor(var1.seed, var3, var4, var5));
+            } else {
+               String var9 = Blocks.key(var6);
+               var7 = bf.gfx.DesignBridge.BLOCKMODEL_KEYS.getOrDefault(var9, var9);
+            }
+
+            if (var7 == null || var7.isEmpty() || var2.model(var7) == null && !var2.isFloraMesh(var7)) {
+               return "";
+            } else {
+               return Blocks.name(var6).toUpperCase() + " - " + var7;
+            }
+         }
+      }
+   }
+
+   /** Hover label for the aimed ENTITY (mob / boss / NPC / narrative prop).
+    * Proximity tags stay debug-gated for regular mobs; the crosshair-hover
+    * line is always on so any JSON rig can be identified without F10. */
+   public static String aimedEntityName(Player var0, MobManager var1) {
+      if (var0 == null || var1 == null) {
+         return "";
+      } else {
+         double var2 = Math.cos((double)var0.pitch);
+         double var4 = Math.sin((double)var0.yaw) * var2;
+         double var6 = -Math.sin((double)var0.pitch);
+         double var8 = -Math.cos((double)var0.yaw) * var2;
+         Mob var10 = var1.raycast(var0.x, var0.y + (double)var0.eyeH(), var0.z, var4, var6, var8, 6.0);
+         if (var10 == null) {
+            return "";
+         } else if (var10 instanceof bf.entity.NpcEntity var11) {
+            return var11.displayName;
+         } else if (var10 instanceof bf.world.PropPlacer.PropEntity var12) {
+            return var12.note != null && !var12.note.isEmpty() ? var12.propModel + " - " + var12.note : var12.propModel;
+         } else {
+            String var13 = var10 instanceof BoxmodelMob var14 ? var14.modelKey() : "";
+            String var15 = var10.kind.name().replace('_', ' ');
+            return var15.toUpperCase() + (var13.isEmpty() ? "" : " - " + var13)
+               + "  HP " + (int)Math.max(0.0F, var10.health) + "/" + (int)var10.maxHealth;
+         }
+      }
+   }
+
    private static String aimedMachineStatus(Raycast.Hit var0, World var1) {
       if (var0 == null) {
          return "";
@@ -2033,9 +2640,23 @@ public final class Main {
    private static void applyPlayerMeta(Map<String, String> var0) {
       if (var0.containsKey("px")) {
          try {
-            player.setPosition(
-               Double.parseDouble((String)var0.get("px")), Double.parseDouble((String)var0.get("py")), Double.parseDouble((String)var0.get("pz"))
-            );
+            // STRATA 1.0 STUCK-SAVE HEAL: a meta position below the world floor
+            // (the [8,190] band's bedrock region, e.g. the old poisoned 0,0,0
+            // restore) strands the player inside solid rock with no void damage
+            // to kill them and no way out. Such a save is treated as corrupt:
+            // the player keeps the fresh world-spawn position.
+            double varSaveY = Double.parseDouble((String)var0.get("py"));
+            if (varSaveY < 4.0) {
+               System.out.println(
+                  "[save] saved player position is below the world floor (y=" + varSaveY + ") - respawning at the world spawn instead"
+               );
+               var0.remove("flying");
+            } else {
+               player.setPosition(
+                  Double.parseDouble((String)var0.get("px")), varSaveY, Double.parseDouble((String)var0.get("pz"))
+               );
+            }
+
             player.yaw = Float.parseFloat(var0.getOrDefault("yaw", "0"));
             player.pitch = Math.clamp(Float.parseFloat(var0.getOrDefault("pitch", "0")), -1.54F, 1.54F);
             player.health = Math.clamp((long)Integer.parseInt(var0.getOrDefault("health", "20")), 1, 20);
@@ -2052,6 +2673,12 @@ public final class Main {
                player.poise = Math.clamp(Float.parseFloat(var0.getOrDefault("poise", "100")), 0.0F, 100.0F);
             } catch (NumberFormatException var2) {
             }
+
+            // R15 (S10): unlocks persist additively; OLD SAVES lack the
+            // key and re-derive from prerequisites (baseline included)
+            player.unlocks.clear();
+            player.unlocks.addAll(bf.game.Progression.decode(var0.get(bf.game.Progression.SAVE_KEY)));
+            player.unlocks.addAll(bf.game.Progression.baselineSet());
 
             if ("creative".equals(var0.get("gamemode"))) {
                player.setMode(Player.Mode.CREATIVE);
@@ -2077,7 +2704,13 @@ public final class Main {
    }
 
    private static void turretTick() {
-      turretTarget.values().removeIf(var0 -> var0.dead);
+      // ROUND 5C FIX (defensive cleanup): a null value in turretTarget means
+      // "no lock" (the old target-loss branch below used to store one) - it is
+      // meaningless state, so the cleanup drops it instead of dereferencing it.
+      // Without this, a single null value made this removeIf throw
+      // NullPointerException ("Cannot read field \"dead\" because ... is null")
+      // EVERY frame, freezing all turret/tether/mag-boot ticks until restart.
+      turretTarget.values().removeIf(var0 -> var0 == null || var0.dead);
 
       for (int[] var1 : world.electrical.visibleMachines(player.x, player.z, 48.0)) {
          int var2 = var1[0];
@@ -2111,10 +2744,19 @@ public final class Main {
                }
 
                if (var9 != turretTarget.get(var6)) {
-                  turretTarget.put(var6, var9);
                   if (var9 != null) {
+                     turretTarget.put(var6, var9);
                      state.audio.play(world, "turret_lock", (double)var2 + 0.5, (double)var3 + 1.2, (double)var4 + 0.5, 1.0F);
                      state.toast("SENTRY TURRET: TARGET LOCKED");
+                  } else {
+                     // ROUND 5C FIX (root cause): the turret lost its target (it
+                     // walked out of the 12-block lock radius, or left the mob
+                     // list while alive, e.g. the peaceful-difficulty purge).
+                     // Drop the entry instead of storing a null value - storing
+                     // null is what armed the cleanup crash above. Lock
+                     // semantics are unchanged: get(key) returns null for "no
+                     // lock" either way, matching the power-loss branch above.
+                     turretTarget.remove(var6);
                   }
                }
 

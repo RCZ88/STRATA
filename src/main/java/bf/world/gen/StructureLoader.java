@@ -142,18 +142,72 @@ public final class StructureLoader {
          }
       }
 
+      // ROUND 9: every template goes through the strict strata.structure.v1
+      // adapter; rejections carry a reason instead of vanishing.
+      int r9rejected = 0;
+
       for (String var21 : var2) {
+         StringBuilder r9err = new StringBuilder();
+
          try {
-            Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class));
+            Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class), r9err);
             if (var23 != null && var23.count > 0) {
                this.landmarks.add(var23);
+            } else if (r9err.length() > 0) {
+               r9rejected++;
+               System.err.println("[structures] REJECTED template: " + r9err);
             }
          } catch (Exception var10) {
-            System.err.println("[structures] skipping bad template: " + var10);
+            r9rejected++;
+            System.err.println("[structures] REJECTED template (exception): " + var10);
          }
       }
 
+      if (r9rejected > 0) {
+         System.err.println("[structures] " + r9rejected + " template(s) rejected by the strata.structure.v1 contract (see above)");
+      }
+
       this.landmarks.add(this.buildHydroSubstation());
+      // ROUND 9 (COMMIT B): make the legacy-placement fallback state
+      // observable - assets without authored placement metadata keep the
+      // documented fallback behaviour, but the count is reported at load.
+      int r9authored = 0;
+
+      for (Landmark r9lm : this.landmarks) {
+         if (r9lm.hasAuthoredPlacement()) {
+            r9authored++;
+         }
+      }
+
+      if (r9authored < this.landmarks.size()) {
+         System.out.println(
+            "[structures] authored placement metadata: "
+               + r9authored
+               + "/"
+               + this.landmarks.size()
+               + " - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)"
+         );
+      }
+
+      // ROUND 10: the structure light channel (packed bits 51-54, authored
+      // per material by the studio `material ... light=N` statement) is now
+      // extracted. Observable at load so the not-yet-applied state can never
+      // hide again (the light engine seeds from block ids only - see the
+      // ROUND 10 report's limitations).
+      int r10litCells = 0;
+
+      for (Landmark r10lm : this.landmarks) {
+         for (int r10i = 0; r10i < r10lm.count; r10i++) {
+            if (r10lm.cellLight[r10i] > 0) {
+               r10litCells++;
+            }
+         }
+      }
+
+      if (r10litCells > 0) {
+         System.out.println("[structures] authored light channel: " + r10litCells + " cells carry light 1-15 (extracted; /spatial shows the per-structure count)");
+      }
+
       ArrayList var19 = new ArrayList();
 
       for (Landmark var24 : this.landmarks) {
@@ -163,18 +217,107 @@ public final class StructureLoader {
       System.out.println("[structures] " + this.landmarks.size() + " landmarks loaded: " + var19);
    }
 
-   private Landmark parse(JsonObject var1) {
+   /** ROUND 9 strict integer read for the structure contract: the element
+    * must be a JSON number that is finite AND integral. Gson's getAsInt
+    * silently truncates 3.7 -> 3 and maps NaN -> 0; this rejects both so a
+    * malformed asset is never silently reinterpreted. Returns
+    * Integer.MIN_VALUE as a sentinel and appends a reason to varErr. */
+   private static int strictInt(JsonElement var0, String varField, StringBuilder varErr, String varKey) {
+      if (var0 == null || !var0.isJsonPrimitive() || var0.getAsJsonPrimitive().isString() || var0.getAsJsonPrimitive().isBoolean()) {
+         varErr.append(varKey).append(": field '").append(varField).append("' must be an integer number; ");
+         return Integer.MIN_VALUE;
+      }
+
+      double var1;
+
+      try {
+         var1 = var0.getAsDouble();
+      } catch (NumberFormatException var3x) {
+         varErr.append(varKey).append(": field '").append(varField).append("' is not a finite number; ");
+         return Integer.MIN_VALUE;
+      }
+
+      if (!Double.isFinite(var1) || var1 != Math.floor(var1) || Math.abs(var1) >= 9.007199254740992E15) {
+         varErr.append(varKey).append(": field '").append(varField).append("' must be a finite integer, got ").append(var1).append("; ");
+         return Integer.MIN_VALUE;
+      }
+
+      return (int)var1;
+   }
+
+   /** ROUND 9: the strata.structure.v1 adapter is now the ONLY entry point
+    * and it enforces the spatial contract (docs/ROUND9_SPATIAL_CONTRACTS.md §1/§5):
+    *  - the file must declare format == "strata.structure.v1";
+    *  - size/cells/materials are validated (bounds, integrality, finiteness);
+    *  - a cell outside the declared size is a CONTRACT VIOLATION -> reject;
+    *  - the OCCUPIED bounding box is computed from the actual cells (the
+    *    declared size is only a bounding box: shipped structures fill 4.8-43 %
+    *    of it - the empty space is part of the asset and must survive parsing);
+    *  - unknown material textures keep the historical block-35 fallback but
+    *    WARN with structure key + alias + texture stem (no silent substitution).
+    * Returns null with a reason in varErr on any violation. */
+   public Landmark parse(JsonObject var1, StringBuilder varErr) {
+      String varFmt = var1.has("format") && var1.get("format").isJsonPrimitive() && !var1.get("format").isJsonNull()
+         ? var1.get("format").getAsString() : null;
+      if (!"strata.structure.v1".equals(varFmt)) {
+         varErr.append("format must be \"strata.structure.v1\", got: ")
+            .append(varFmt == null ? "<missing>" : varFmt)
+            .append(" (name: ")
+            .append(var1.has("name") && !var1.get("name").isJsonNull() ? var1.get("name").getAsString() : "<missing>")
+            .append(")");
+         return null;
+      }
+
       Landmark var2 = new Landmark();
       var2.key = var1.has("name") ? var1.get("name").getAsString() : "structure";
       var2.name = var2.key;
+      var2.schemaVersion = varFmt;
+      if (!var1.has("size") || !var1.get("size").isJsonArray()) {
+         varErr.append(var2.key).append(": missing or malformed \"size\" array");
+         return null;
+      }
+
       JsonArray var3 = var1.getAsJsonArray("size");
-      var2.w = var3.get(0).getAsInt();
-      var2.h = var3.get(1).getAsInt();
-      var2.d = var3.get(2).getAsInt();
+      if (var3.size() != 3) {
+         varErr.append(var2.key).append(": \"size\" must have 3 components, got ").append(var3.size());
+         return null;
+      }
+
+      // ROUND 9: strict numeric reads - reject fractional, non-finite or
+      // non-integer values instead of silently truncating (getAsInt on 3.7/NaN).
+      int[] r9size = new int[3];
+
+      for (int r9i = 0; r9i < 3; r9i++) {
+         r9size[r9i] = strictInt(var3.get(r9i), "size[" + r9i + "]", varErr, var2.key);
+         if (r9size[r9i] == Integer.MIN_VALUE) {
+            return null;
+         }
+      }
+
+      if (r9size[0] < 1 || r9size[1] < 1 || r9size[2] < 1 || r9size[0] > 256 || r9size[1] > 256 || r9size[2] > 256) {
+         varErr.append(var2.key).append(": \"size\" out of contract range 1..256: ")
+            .append(r9size[0]).append('x').append(r9size[1]).append('x').append(r9size[2]);
+         return null;
+      }
+
+      var2.w = r9size[0];
+      var2.h = r9size[1];
+      var2.d = r9size[2];
+
+      if (!var1.has("materials") || !var1.get("materials").isJsonArray()) {
+         varErr.append(var2.key).append(": missing or malformed \"materials\" array");
+         return null;
+      }
+
+      int r9matWarns = 0;
 
       for (JsonElement var5 : var1.getAsJsonArray("materials")) {
          JsonObject var6 = var5.getAsJsonObject();
-         int var7 = var6.get("id").getAsInt();
+         int var7 = strictInt(var6.get("id"), "materials.id", varErr, var2.key);
+         if (var7 == Integer.MIN_VALUE) {
+            return null;
+         }
+
          if (var7 >= 0 && var7 < 32) {
             String var8 = var6.has("alias") ? var6.get("alias").getAsString() : "";
             String var9 = var6.has("texture") ? var6.get("texture").getAsString() : "";
@@ -196,12 +339,30 @@ public final class StructureLoader {
             }
 
             if (var10 <= 0) {
+               // ROUND 9: the block-35 fallback stays (user templates must not
+               // hard-fail) but it is now OBSERVABLE - no silent substitution.
+               if (r9matWarns < 3) {
+                  System.err.println("[structures] " + var2.key + ": material id " + var7 + " (alias '" + var8
+                     + "', texture '" + var9 + "') resolves to no block - falling back to block 35");
+               } else if (r9matWarns == 3) {
+                  System.err.println("[structures] " + var2.key + ": further unresolved materials suppressed");
+               }
+
+               r9matWarns++;
                var10 = 35;
             }
 
             var2.matBlocks[var7] = var10;
             var2.matAlias[var7] = var8;
+         } else {
+            varErr.append(var2.key).append(": material id ").append(var7).append(" outside contract range 0..31");
+            return null;
          }
+      }
+
+      if (!var1.has("cells") || !var1.get("cells").isJsonArray()) {
+         varErr.append(var2.key).append(": missing or malformed \"cells\" array");
+         return null;
       }
 
       JsonArray var13 = var1.getAsJsonArray("cells");
@@ -214,18 +375,237 @@ public final class StructureLoader {
       var2.cellForm = new byte[var14];
       var2.cellOrient = new byte[var14];
       var2.cellDamage = new byte[var14];
+      var2.cellLight = new byte[var14];
+      // ROUND 9: occupied-space bookkeeping - the declared size is a bounding
+      // box, NOT the occupied space. Track the real extents of the cells.
+      int r9occMinX = Integer.MAX_VALUE, r9occMinY = Integer.MAX_VALUE, r9occMinZ = Integer.MAX_VALUE;
+      int r9occMaxX = Integer.MIN_VALUE, r9occMaxY = Integer.MIN_VALUE, r9occMaxZ = Integer.MIN_VALUE;
+      int r9defects = 0;
 
       for (int var15 = 0; var15 < var14; var15++) {
          JsonObject var16 = var13.get(var15).getAsJsonObject();
+         if (!var16.has("at") || !var16.get("at").isJsonArray() || var16.getAsJsonArray("at").size() != 3) {
+            if (r9defects < 3) {
+               varErr.append(var2.key).append(": cell #").append(var15).append(" missing/malformed \"at\" array; ");
+            }
+
+            r9defects++;
+            continue;
+         }
+
          JsonArray var17 = var16.getAsJsonArray("at");
+         int r9cx = strictInt(var17.get(0), "cells[" + var15 + "].at[0]", varErr, var2.key);
+         int r9cy = strictInt(var17.get(1), "cells[" + var15 + "].at[1]", varErr, var2.key);
+         int r9cz = strictInt(var17.get(2), "cells[" + var15 + "].at[2]", varErr, var2.key);
+         if (r9cx == Integer.MIN_VALUE || r9cy == Integer.MIN_VALUE || r9cz == Integer.MIN_VALUE) {
+            return null;
+         }
+
+         if (!var16.has("packed") || !var16.get("packed").isJsonPrimitive()) {
+            if (r9defects < 3) {
+               varErr.append(var2.key).append(": cell #").append(var15).append(" missing \"packed\"; ");
+            }
+
+            r9defects++;
+            continue;
+         }
+
          long var18 = var16.get("packed").getAsLong();
-         var2.cellX[var15] = var17.get(0).getAsInt();
-         var2.cellY[var15] = var17.get(1).getAsInt();
-         var2.cellZ[var15] = var17.get(2).getAsInt();
+         int r9matId = (int)(var18 & 65535L);
+         // ROUND 9: cells must live inside the DECLARED volume (exclusive
+         // maximum) and their material id must address the 32-slot table.
+         if (r9cx < 0 || r9cx >= var2.w || r9cy < 0 || r9cy >= var2.h || r9cz < 0 || r9cz >= var2.d) {
+            if (r9defects < 3) {
+               varErr.append(var2.key).append(": cell #").append(var15).append(" at [")
+                  .append(r9cx).append(',').append(r9cy).append(',').append(r9cz)
+                  .append("] outside declared size ")
+                  .append(var2.w).append('x').append(var2.h).append('x').append(var2.d).append("; ");
+            }
+
+            r9defects++;
+            continue;
+         }
+
+         if (r9matId > 31) {
+            if (r9defects < 3) {
+               varErr.append(var2.key).append(": cell #").append(var15).append(" material id ").append(r9matId)
+                  .append(" outside contract range 0..31; ");
+            }
+
+            r9defects++;
+            continue;
+         }
+
+         var2.cellX[var15] = r9cx;
+         var2.cellY[var15] = r9cy;
+         var2.cellZ[var15] = r9cz;
          var2.cellMat[var15] = (byte)((int)(var18 & 65535L));
          var2.cellForm[var15] = (byte)((int)(var18 >> 16 & 63L));
          var2.cellOrient[var15] = (byte)((int)(var18 >> 22 & 255L));
-         var2.cellDamage[var15] = (byte)((int)(var18 >> 48 & 255L));
+         // ROUND 10 FIX (caught by the Studio-parity check): the old read
+         // `packed >> 48 & 255` mixed CLADMASK bit 48, CRACK bits 49-50 AND
+         // the LIGHT bits 51-54 into one byte (cells read "damage 40/48/64"
+         // where the studio authored crack 0-3). The structurebridge packed
+         // layout is: crack:49-50, light:51-54. Both fields are now read
+         // separately per contract; the light channel is counted in the load
+         // summary and exposed in /spatial + the parity dump.
+         var2.cellDamage[var15] = (byte)((int)(var18 >> 49 & 3L));
+         var2.cellLight[var15] = (byte)((int)(var18 >> 51 & 15L));
+         r9occMinX = Math.min(r9occMinX, r9cx);
+         r9occMinY = Math.min(r9occMinY, r9cy);
+         r9occMinZ = Math.min(r9occMinZ, r9cz);
+         r9occMaxX = Math.max(r9occMaxX, r9cx);
+         r9occMaxY = Math.max(r9occMaxY, r9cy);
+         r9occMaxZ = Math.max(r9occMaxZ, r9cz);
+      }
+
+      if (r9defects > 0) {
+         varErr.insert(0, var2.key + ": " + r9defects + " contract violation(s) - ")
+            .append(r9defects > 3 ? "... (total " + r9defects + ")" : "");
+         return null;
+      }
+
+      if (var14 == 0) {
+         varErr.append(var2.key).append(": structure declares zero cells");
+         return null;
+      }
+
+      var2.occMinX = r9occMinX;
+      var2.occMinY = r9occMinY;
+      var2.occMinZ = r9occMinZ;
+      var2.occMaxX = r9occMaxX;
+      var2.occMaxY = r9occMaxY;
+      var2.occMaxZ = r9occMaxZ;
+
+      // ROUND 9 (COMMIT B): the OPTIONAL authored placement metadata
+      // (strata.placement.v1, docs/ROUND9_SPATIAL_CONTRACTS.md s4). Present =
+      // the asset states its own placement origin / ground plane / contact
+      // columns; the runtime uses them AS AUTHORED. Present-but-invalid =
+      // rejection (no silent partial reads). Absent = the documented legacy
+      // fallback applies (trunk-column anchor, y=0 ground plane, contact
+      // band minY..minY+3) and the load summary reports the fallback count.
+      if (var1.has("placement") && !var1.get("placement").isJsonNull()) {
+         if (!var1.get("placement").isJsonObject()) {
+            varErr.append(var2.key).append(": \"placement\" must be an object");
+            return null;
+         }
+
+         JsonObject r9pl = var1.getAsJsonObject("placement");
+         String r9ps = r9pl.has("schema") && r9pl.get("schema").isJsonPrimitive() ? r9pl.get("schema").getAsString() : null;
+         if (!"strata.placement.v1".equals(r9ps)) {
+            varErr.append(var2.key).append(": placement.schema must be \"strata.placement.v1\", got ")
+               .append(r9ps == null ? "<missing>" : r9ps);
+            return null;
+         }
+
+         if (r9pl.has("anchor")) {
+            if (!r9pl.get("anchor").isJsonArray() || r9pl.getAsJsonArray("anchor").size() != 3) {
+               varErr.append(var2.key).append(": placement.anchor must be [x,y,z]");
+               return null;
+            }
+
+            int r9ax = strictInt(r9pl.getAsJsonArray("anchor").get(0), "placement.anchor[0]", varErr, var2.key);
+            int r9ay = strictInt(r9pl.getAsJsonArray("anchor").get(1), "placement.anchor[1]", varErr, var2.key);
+            int r9az = strictInt(r9pl.getAsJsonArray("anchor").get(2), "placement.anchor[2]", varErr, var2.key);
+            if (r9ax == Integer.MIN_VALUE || r9ay == Integer.MIN_VALUE || r9az == Integer.MIN_VALUE) {
+               return null;
+            }
+
+            if (r9ax < 0 || r9ax >= var2.w || r9ay < 0 || r9ay >= var2.h || r9az < 0 || r9az >= var2.d) {
+               varErr.append(var2.key).append(": placement.anchor [").append(r9ax).append(',').append(r9ay).append(',')
+                  .append(r9az).append("] outside declared size");
+               return null;
+            }
+
+            var2.anchorX = r9ax;
+            var2.anchorY = r9ay;
+            var2.anchorZ = r9az;
+            var2.hasAnchor = true;
+         }
+
+         if (r9pl.has("groundPlaneY")) {
+            int r9g = strictInt(r9pl.get("groundPlaneY"), "placement.groundPlaneY", varErr, var2.key);
+            if (r9g == Integer.MIN_VALUE) {
+               return null;
+            }
+
+            if (r9g < 0 || r9g >= var2.h) {
+               varErr.append(var2.key).append(": placement.groundPlaneY ").append(r9g).append(" outside 0..").append(var2.h - 1);
+               return null;
+            }
+
+            var2.groundPlaneY = r9g;
+            var2.hasGroundPlane = true;
+         }
+
+         if (r9pl.has("contact")) {
+            if (!r9pl.get("contact").isJsonArray()) {
+               varErr.append(var2.key).append(": placement.contact must be an array of [x,z] columns");
+               return null;
+            }
+
+            JsonArray r9ct = r9pl.getAsJsonArray("contact");
+            ArrayList<Integer> r9cols = new ArrayList<>();
+
+            for (JsonElement r9ce : r9ct) {
+               if (!r9ce.isJsonArray() || r9ce.getAsJsonArray().size() != 2) {
+                  varErr.append(var2.key).append(": placement.contact entries must be [x,z]");
+                  return null;
+               }
+
+               int r9cx = strictInt(r9ce.getAsJsonArray().get(0), "placement.contact[x]", varErr, var2.key);
+               int r9cz = strictInt(r9ce.getAsJsonArray().get(1), "placement.contact[z]", varErr, var2.key);
+               if (r9cx == Integer.MIN_VALUE || r9cz == Integer.MIN_VALUE) {
+                  return null;
+               }
+
+               if (r9cx < 0 || r9cx >= var2.w || r9cz < 0 || r9cz >= var2.d) {
+                  varErr.append(var2.key).append(": placement.contact column [").append(r9cx).append(',').append(r9cz)
+                     .append("] outside declared size");
+                  return null;
+               }
+
+               r9cols.add(r9cx);
+               r9cols.add(r9cz);
+            }
+
+            var2.contactXZ = new int[r9cols.size()];
+
+            for (int r9i = 0; r9i < r9cols.size(); r9i++) {
+               var2.contactXZ[r9i] = r9cols.get(r9i);
+            }
+
+            var2.hasContact = true;
+         }
+
+         var2.placementSchema = r9ps;
+      }
+
+      // ROUND 8 FIX (COMMIT 2B): resolve the trunk column (most cells per
+      // (x,z) column, deterministic tie-break) for the placement anchor.
+      int[] r8colCount = new int[var2.w * var2.d];
+
+      for (int r8i = 0; r8i < var14; r8i++) {
+         int r8col = var2.cellX[r8i] * var2.d + var2.cellZ[r8i];
+         if (r8col >= 0 && r8col < r8colCount.length) {
+            r8colCount[r8col]++;
+         }
+      }
+
+      int r8bestCol = -1;
+      int r8bestCount = 0;
+
+      for (int r8i = 0; r8i < r8colCount.length; r8i++) {
+         if (r8colCount[r8i] > r8bestCount) {
+            r8bestCount = r8colCount[r8i];
+            r8bestCol = r8i;
+         }
+      }
+
+      if (r8bestCol >= 0) {
+         var2.trunkX = r8bestCol / var2.d;
+         var2.trunkZ = r8bestCol % var2.d;
+         var2.trunkResolved = true;
       }
 
       return var2;
@@ -616,7 +996,13 @@ public final class StructureLoader {
                int var47 = var3.cellMat[var30] & 255;
                if (var47 != 0) {
                   int var48 = var47 < var3.matBlocks.length ? var3.matBlocks[var47] : 35;
-                  if ((var3.cellDamage[var30] & 2) != 0 && (var47 == 3 || var47 == 1 || var47 == 8)) {
+                  // ROUND 10: cellDamage now holds the authored crack 0-3
+                  // (was a cladmask|crack|light mix where only crack bit 0
+                  // landed where the old `& 2` test looked, by accident).
+                  // Any authored crack swaps stone/dirt/gravel to the worn
+                  // variant 110 - the structurebridge `damage`/`rubble`
+                  // statements author exactly that intent.
+                  if (var3.cellDamage[var30] != 0 && (var47 == 3 || var47 == 1 || var47 == 8)) {
                      var48 = 110;
                   }
 
@@ -634,6 +1020,91 @@ public final class StructureLoader {
 
          if (!floraMode) {
             this.placeFixtures(var3, var2, var4, var5, var6);
+         }
+
+         if (floraMode) {
+            // ROUND 8 FIX (COMMIT 2B): root/contact-aware footing for trees.
+            // The v5.9.1 terrain law is kept (terrain is NEVER modified) and
+            // the removed smooth-stone pillars are NOT reintroduced. For
+            // every structure column that carries a cell in the structure's
+            // bottom band (its own ground-contact layer: trunk base, buttress
+            // legs, pads - defined as global-min cellY .. +3), the structure's
+            // OWN bottom-cell material is extended straight down through
+            // empty cells (air/water/ground-cover) until it meets solid
+            // terrain. Partial-height surface blocks count as solid, so the
+            // 1/8-block height grid is respected; solids are never
+            // overwritten; depth is capped at 12 (the placement slope gate).
+            int[] r8colY = new int[var3.w * var3.d];
+            int[] r8colBlock = new int[var3.w * var3.d];
+            Arrays.fill(r8colY, Integer.MAX_VALUE);
+            int r8minY = Integer.MAX_VALUE;
+
+            for (int r8i = 0; r8i < var3.count; r8i++) {
+               r8minY = Math.min(r8minY, var3.cellY[r8i]);
+               int r8col = var3.cellX[r8i] * var3.d + var3.cellZ[r8i];
+               if (r8col >= 0 && r8col < r8colY.length) {
+                  int r8mat = var3.cellMat[r8i] & 255;
+                  int r8block = r8mat < var3.matBlocks.length ? var3.matBlocks[r8mat] : 0;
+                  if (r8block > 0 && var3.cellY[r8i] < r8colY[r8col]) {
+                     r8colY[r8col] = var3.cellY[r8i];
+                     r8colBlock[r8col] = r8block;
+                  }
+               }
+            }
+
+            for (int r8x = var9; r8x <= var10; r8x++) {
+               for (int r8z = var11; r8z <= var12; r8z++) {
+                  int r8col = (r8x - var4) * var3.d + (r8z - var6);
+                  if (r8col < 0 || r8col >= r8colY.length || r8colBlock[r8col] <= 0) {
+                     continue;
+                  }
+
+                  // only the designated contact layer: columns whose bottom
+                  // cell sits in the structure's base band. ROUND 9: the band
+                  // is AUTHORED when the asset carries placement metadata
+                  // (groundPlaneY..groundPlaneY+3, optionally restricted to
+                  // the authored contact columns); legacy assets keep the R8
+                  // band (global minY..minY+3). Canopy/branch overhangs must
+                  // never grow pillars.
+                  int r9bandLo = var3.hasGroundPlane ? var3.groundPlaneY : r8minY;
+                  if (r8colY[r8col] < r9bandLo || r8colY[r8col] > r9bandLo + 3) {
+                     continue;
+                  }
+
+                  if (var3.hasContact) {
+                     boolean r9inContact = false;
+
+                     for (int r9ci = 0; r9ci < var3.contactXZ.length; r9ci += 2) {
+                        if (var3.contactXZ[r9ci] == r8x - var4 && var3.contactXZ[r9ci + 1] == r8z - var6) {
+                           r9inContact = true;
+                           break;
+                        }
+                     }
+
+                     if (!r9inContact) {
+                        continue;
+                     }
+                  }
+
+                  int r8bottomY = var5 + r8colY[r8col] - 1;
+                  int r8lx = r8x - var7;
+                  int r8lz = r8z - var8;
+
+                  for (int r8depth = 0; r8depth < 12; r8depth++) {
+                     int r8y = r8bottomY - r8depth;
+                     if (r8y <= 0) {
+                        break;
+                     }
+
+                     int r8b = var2.getBlock(r8lx, r8y, r8lz);
+                     if (r8b != 0 && Blocks.solid(r8b) && !Blocks.liquid(r8b)) {
+                        break;
+                     }
+
+                     var2.setBlockRaw(r8lx, r8y, r8lz, r8colBlock[r8col]);
+                  }
+               }
+            }
          }
 
          for (int var31 = Math.max(0, var9 - var7); var31 <= Math.min(15, var10 - var7); var31++) {
@@ -846,6 +1317,7 @@ public final class StructureLoader {
       }
 
       var1.count = var2.size();
+      var1.schemaVersion = "strata.structure.v1 (procedural)";
       var1.cellX = new int[var1.count];
       var1.cellY = new int[var1.count];
       var1.cellZ = new int[var1.count];
@@ -853,6 +1325,7 @@ public final class StructureLoader {
       var1.cellForm = new byte[var1.count];
       var1.cellOrient = new byte[var1.count];
       var1.cellDamage = new byte[var1.count];
+      var1.cellLight = new byte[var1.count];
 
       for (int var12 = 0; var12 < var1.count; var12++) {
          int[] var14 = (int[])var2.get(var12);
@@ -868,6 +1341,28 @@ public final class StructureLoader {
       var1.matAlias[3] = "steel";
       var1.matBlocks[5] = 140;
       var1.matAlias[5] = "bus";
+      // ROUND 9 / POST-R10 FIX: the procedural landmark's OCCUPIED bounds
+      // are computed from its ACTUAL cells (the spatial contract: the
+      // declared size is a bounding box only). The previous hardcoded
+      // occMaxY=6 understated the perimeter walls, which reach y=8 - the
+      // parity gate's procedural reference computes the same value from
+      // the same cells and now catches any drift.
+      var1.occMinX = Integer.MAX_VALUE;
+      var1.occMinY = Integer.MAX_VALUE;
+      var1.occMinZ = Integer.MAX_VALUE;
+      var1.occMaxX = Integer.MIN_VALUE;
+      var1.occMaxY = Integer.MIN_VALUE;
+      var1.occMaxZ = Integer.MIN_VALUE;
+
+      for (int var12 = 0; var12 < var1.count; var12++) {
+         var1.occMinX = Math.min(var1.occMinX, var1.cellX[var12]);
+         var1.occMinY = Math.min(var1.occMinY, var1.cellY[var12]);
+         var1.occMinZ = Math.min(var1.occMinZ, var1.cellZ[var12]);
+         var1.occMaxX = Math.max(var1.occMaxX, var1.cellX[var12]);
+         var1.occMaxY = Math.max(var1.occMaxY, var1.cellY[var12]);
+         var1.occMaxZ = Math.max(var1.occMaxZ, var1.cellZ[var12]);
+      }
+
       return var1;
    }
 
@@ -939,6 +1434,55 @@ public final class StructureLoader {
       public int d;
       public int count;
       public boolean procedural;
+      // ROUND 9: schema version actually enforced at parse time.
+      public String schemaVersion;
+      // ROUND 9: OCCUPIED bounds of the actual cells - the declared size is
+      // a bounding box only (shipped structures fill 4.8-43 % of it). Empty
+      // space inside the bbox is part of the asset and is preserved by the
+      // parser (no filling, no assumption occ == size).
+      public int occMinX;
+      public int occMinY;
+      public int occMinZ;
+      public int occMaxX;
+      public int occMaxY;
+      public int occMaxZ;
+      // ROUND 9 (COMMIT B): OPTIONAL authored placement metadata
+      // (strata.placement.v1). Null/absent flags = documented legacy fallback.
+      public String placementSchema;
+      public int anchorX;
+      public int anchorY;
+      public int anchorZ;
+      public boolean hasAnchor;
+      public int groundPlaneY;
+      public boolean hasGroundPlane;
+      public int[] contactXZ;
+      public boolean hasContact;
+
+      public boolean hasAuthoredPlacement() {
+         return this.placementSchema != null;
+      }
+
+      public String placementSummary() {
+         if (!this.hasAuthoredPlacement()) {
+            return "none - legacy fallback in use";
+         } else {
+            StringBuilder var1 = new StringBuilder("strata.placement.v1:");
+            if (this.hasAnchor) {
+               var1.append(" anchor=").append(this.anchorX).append(',').append(this.anchorY).append(',').append(this.anchorZ);
+            }
+
+            if (this.hasGroundPlane) {
+               var1.append(" groundPlaneY=").append(this.groundPlaneY);
+            }
+
+            if (this.hasContact) {
+               var1.append(" contact=").append(this.contactXZ.length / 2).append(" columns");
+            }
+
+            return var1.toString();
+         }
+      }
+
       public int[] matBlocks = new int[32];
       public String[] matAlias = new String[32];
       public int[] cellX;
@@ -948,7 +1492,22 @@ public final class StructureLoader {
       public byte[] cellForm;
       public byte[] cellOrient;
       public byte[] cellDamage;
+      /** ROUND 10: the packed record's light bits 51-54 (studio
+       * `material ... light=N`), extracted per cell. 0 = no authored light. */
+      public byte[] cellLight;
       public String lore = "";
+      // ROUND 8 FIX (COMMIT 2B): the structure's own trunk column - the (x,z)
+      // column carrying the most cells (ties: smallest x, then z), computed
+      // once at parse time. RegionFlora anchors the structure on THIS
+      // column's terrain so the trunk grounds on its own ground instead of
+      // floating when the footprint spans a slope.
+      public int trunkX;
+      public int trunkZ;
+      public boolean trunkResolved;
+
+      public int[] trunkColumn() {
+         return this.trunkResolved ? new int[]{this.trunkX, this.trunkZ} : new int[]{this.w / 2, this.d / 2};
+      }
    }
 
    static final class Placement {

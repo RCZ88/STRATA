@@ -1,6 +1,6 @@
 {
  "format": "strata.armor.v1",
- "comment": "v5.9.1 PHASE 3 armor manifest - 5 sets x MK I-III x 4 slots. DR totals cap at 0.75; hazardResist stacks to 1.0; 2-piece = +25% set poiseResist, 4-piece = set hazard immunity pulse. The 10 pieces flagged broken failed the DesignBridge re-export and are hidden from loot/crafting until the artist reships them - dropping in a fixed armor_*.json needs zero code changes.",
+ "comment": "v5.9.1 PHASE 3 armor manifest - 5 sets x MK I-III x 4 slots. DR totals cap at 0.75; hazardResist stacks to 1.0; 2-piece = +25% set poiseResist, 4-piece = set hazard immunity pulse. The 10 pieces originally flagged broken failed the DesignBridge re-export and were hidden from loot/crafting until reshipped - dropping in a fixed armor_*.json needs zero code changes. ROUND 12 re-authored five of them through the model grammar (charter_shift mk1_chest/mk2_head/mk2_chest, vanguard_sluice mk1_chest, bathysphere mk3_chest) and un-hid them; the five _copy keys remain broken (their non-copy twins ship the fixed geometry).",
  "setBonuses": {
   "pieces2": {
    "poiseResistMul": 1.25
@@ -35,8 +35,9 @@
     "kinetic": 0.15
    },
    "stack": 1,
-   "broken": true,
-   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting"
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
   },
   {
    "key": "armor_vanguard_sluice_mk1_legs",
@@ -453,8 +454,9 @@
     "pressure": 0.45
    },
    "stack": 1,
-   "broken": true,
-   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting"
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
   },
   {
    "key": "armor_bathysphere_mk3_legs",
@@ -663,8 +665,9 @@
     "gloom": 0.15
    },
    "stack": 1,
-   "broken": true,
-   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting"
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
   },
   {
    "key": "armor_charter_shift_mk1_legs",
@@ -704,8 +707,9 @@
     "gloom": 0.3
    },
    "stack": 1,
-   "broken": true,
-   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting"
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
   },
   {
    "key": "armor_charter_shift_mk2_chest",
@@ -719,8 +723,9 @@
     "gloom": 0.3
    },
    "stack": 1,
-   "broken": true,
-   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting"
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
   },
   {
    "key": "armor_charter_shift_mk2_legs",
@@ -804,11 +809,6 @@
  "broken": [
   "armor_charter_shift_mk1",
   "armor_charter_shift_mk2",
-  "armor_charter_shift_mk1_chest",
-  "armor_charter_shift_mk2_head",
-  "armor_charter_shift_mk2_chest",
-  "armor_vanguard_sluice_mk1_chest",
-  "armor_bathysphere_mk3_chest",
   "armor_charter_shift_mk1_chest_copy",
   "armor_charter_shift_mk2_head_copy",
   "armor_charter_shift_mk2_chest_copy"

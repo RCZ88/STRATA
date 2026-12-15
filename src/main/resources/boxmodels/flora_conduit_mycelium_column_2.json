@@ -1,0 +1,167 @@
+{
+  "name": "flora_conduit_mycelium_column",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.0,
+            0.0,
+            -3.0
+          ],
+          "size": [
+            6.0,
+            1.0,
+            6.0
+          ],
+          "color": "#6a6d6b"
+        }
+      ]
+    },
+    {
+      "name": "column",
+      "parent": null,
+      "pivot": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            1.0,
+            -1.0
+          ],
+          "size": [
+            2.0,
+            13.0,
+            2.0
+          ],
+          "color": "#22252a"
+        }
+      ]
+    },
+    {
+      "name": "copper",
+      "parent": null,
+      "pivot": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.0,
+            3.0,
+            -2.0
+          ],
+          "size": [
+            4.0,
+            1.0,
+            4.0
+          ],
+          "color": "#b54a26"
+        },
+        {
+          "origin": [
+            -2.0,
+            9.0,
+            -2.0
+          ],
+          "size": [
+            4.0,
+            1.0,
+            4.0
+          ],
+          "color": "#b54a26"
+        }
+      ]
+    },
+    {
+      "name": "fungus",
+      "parent": null,
+      "pivot": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            5.0,
+            -2.0
+          ],
+          "size": [
+            2.0,
+            1.0,
+            2.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -3.0,
+            8.0,
+            -1.0
+          ],
+          "size": [
+            2.0,
+            1.0,
+            2.0
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -1.0,
+            12.0,
+            1.0
+          ],
+          "size": [
+            2.0,
+            1.0,
+            2.0
+          ],
+          "color": "#eae6df"
+        }
+      ]
+    },
+    {
+      "name": "glow",
+      "parent": null,
+      "pivot": [
+        0.0,
+        14.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            14.0,
+            -1.0
+          ],
+          "size": [
+            2.0,
+            3.0,
+            2.0
+          ],
+          "color": "#4cf2ff"
+        }
+      ]
+    }
+  ]
+}

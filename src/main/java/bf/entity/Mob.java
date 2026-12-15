@@ -51,6 +51,9 @@ public class Mob extends Entity {
    public double lookY;
    public double lookZ;
    public boolean playerSeen;
+   /** R15 (S7): per-mob EnemyBrain state (lazy; null for kinds without
+    * brain data - those keep the verified legacy chase behavior). */
+   public EnemyBrain.State brainState;
 
    public Mob(Kind var1, double var2, double var4, double var6) {
       this(var1, var2, var4, var6, new Rng((long)(19723 ^ Double.hashCode(var2) ^ Double.hashCode(var6))));
@@ -666,7 +669,15 @@ public class Mob extends Entity {
       boolean var17 = false;
       if (this.hostile() && this.playerVulnerable && this.staggerTicks <= 0 && this.shockedTicks <= 0 && this.overloadShutdownTicks <= 0) {
          double var18 = this.boss ? 40.0 : 18.0;
-         if (var13 < var18 * var18) {
+         // R15 (S7): the data-driven combat controller takes over for
+         // kinds with brain data (approach band, strafing, telegraphed
+         // attacks through DangerVolumes, feints, delays, leash/search);
+         // every other kind keeps the verified legacy chase untouched.
+         double varR15 = EnemyBrain.drive(this, var1, var2, var6, this.playerVulnerable, this.rng);
+         if (varR15 >= 0.0) {
+            var17 = true;
+            var15 = varR15;
+         } else if (var13 < var18 * var18) {
             var17 = true;
             this.yaw = (float)Math.atan2(var9, -var11);
             var15 = var13 > 2.2 ? (double)this.moveSpeed : 0.0;

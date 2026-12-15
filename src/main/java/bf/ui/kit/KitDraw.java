@@ -1,0 +1,309 @@
+package bf.ui.kit;
+
+import bf.gfx.Shader;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL45C;
+
+/**
+ * R13 UiKit BATCHED 2D RENDERER.
+ *
+ * Uses the EXISTING hud.vert/hud.frag contract (aPos2/aUV2/aLayer/aColor4)
+ * so the Kit renders inside the game's frame with zero new GL programs:
+ *   layer -1         solid quad
+ *   layer 100000     glyph quad (uFont sampler, alpha from .r)
+ *   layer >= 0       atlas tile (uAtlas 2D array) - reserved for icons
+ *
+ * Owns a scissor stack for scrollable containers and clipped tooltips.
+ * The buffer grows on demand; per-frame cost is one upload + one draw call
+ * (measured in KitHost.renderReport()).
+ */
+public final class KitDraw {
+    private final Shader shader;
+    private final int vao;
+    private final int vbo;
+    private ByteBuffer buf;
+    private int verts;
+    private int resW;
+    private int resH;
+    private int fontTex;
+    private final int[] scissor = new int[16];
+    private int scissorDepth;
+
+    private static final int FLOATS_PER_VERT = 9;
+    private static final int BYTES_PER_VERT = 36;
+
+    public KitDraw(Shader shader) {
+        this.shader = shader;
+        this.buf = ByteBuffer.allocateDirect(1 << 19).order(ByteOrder.nativeOrder());
+        this.vao = GL45C.glGenVertexArrays();
+        this.vbo = GL45C.glGenBuffers();
+        GL45C.glBindVertexArray(this.vao);
+        GL45C.glBindBuffer(34962, this.vbo);
+        GL45C.glEnableVertexAttribArray(0);
+        GL45C.glVertexAttribPointer(0, 2, 5126, false, BYTES_PER_VERT, 0L);
+        GL45C.glEnableVertexAttribArray(1);
+        GL45C.glVertexAttribPointer(1, 2, 5126, false, BYTES_PER_VERT, 8L);
+        GL45C.glEnableVertexAttribArray(2);
+        GL45C.glVertexAttribPointer(2, 1, 5126, false, BYTES_PER_VERT, 16L);
+        GL45C.glEnableVertexAttribArray(3);
+        GL45C.glVertexAttribPointer(3, 4, 5126, false, BYTES_PER_VERT, 20L);
+        GL45C.glBindBuffer(34962, 0);
+        GL45C.glBindVertexArray(0);
+    }
+
+    public void setFontTexture(int tex) {
+        this.fontTex = tex;
+    }
+
+    /** R14: the REAL tile atlas (renderer's albedo array texture). Icons draw
+    *  through the layer>=0 hud-shader path; without this the dummy 1x1 was
+    *  bound and every atlas-tile icon rendered invisible (VLM-caught). */
+    public void setAtlasTexture(int tex) {
+        this.realAtlas = tex;
+    }
+
+    private int dummyAtlas = -1;
+    private int realAtlas = -1;
+
+    private void bindDummyAtlas() {
+        // The shared hud.fsh samples uAtlas (sampler2DArray) even for solid
+        // quads (the layer branch is vertex-input driven); llvmpipe rejects
+        // the draw if unit 1 has no valid array texture bound. Kit never
+        // draws atlas tiles, so a 1x1 dummy keeps the draw call legal.
+        if (this.dummyAtlas < 0) {
+            this.dummyAtlas = GL45C.glGenTextures();
+            GL45C.glBindTexture(35866, this.dummyAtlas);
+            GL45C.glTexImage3D(35866, 0, 32856, 1, 1, 1, 0, 6408, 5121, (float[])null);
+            GL45C.glTexParameteri(35866, 10241, 9729);
+            GL45C.glTexParameteri(35866, 10240, 9729);
+        } else {
+            GL45C.glBindTexture(35866, this.dummyAtlas);
+        }
+    }
+
+    public void begin(int w, int h) {
+        this.resW = w;
+        this.resH = h;
+        this.verts = 0;
+        this.scissorDepth = 0;
+        this.buf.clear();
+        this.shader.bind();
+        this.shader.set("uRes", (float)w, (float)h);
+        GL45C.glActiveTexture(33984);
+        GL45C.glBindTexture(3553, this.fontTex);
+        this.boundFontTex = this.fontTex;
+        this.shader.set("uFont", 0);
+        GL45C.glActiveTexture(33985);
+        if (this.realAtlas > 0) {
+            GL45C.glBindTexture(35866, this.realAtlas);
+        } else {
+            bindDummyAtlas();
+        }
+        this.shader.set("uAtlas", 1);
+        GL45C.glActiveTexture(33984);
+        GL45C.glDisable(2929);
+        GL45C.glEnable(3042);
+        GL45C.glBlendFunc(770, 771);
+        GL45C.glDisable(2884);
+        GL45C.glBindVertexArray(this.vao);
+    }
+
+    private void ensure(int extraVerts) {
+        if ((this.verts + extraVerts) * BYTES_PER_VERT > this.buf.capacity()) {
+            int newCap = Math.max(this.buf.capacity() * 2, (this.verts + extraVerts) * BYTES_PER_VERT * 2);
+            ByteBuffer bigger = ByteBuffer.allocateDirect(newCap).order(ByteOrder.nativeOrder());
+            this.buf.flip();
+            bigger.put(this.buf);
+            this.buf = bigger;
+        }
+    }
+
+    private void vert(float x, float y, float u, float v, float layer, float r, float g, float b, float a) {
+        this.buf.putFloat(x).putFloat(y).putFloat(u).putFloat(v).putFloat(layer)
+            .putFloat(r).putFloat(g).putFloat(b).putFloat(a);
+        this.verts++;
+    }
+
+    /** Solid rectangle. Colors are straight (non-premultiplied) RGBA. */
+    public void rect(float x, float y, float w, float h, float r, float g, float b, float a) {
+        if (w <= 0 || h <= 0) return;
+        this.ensure(6);
+        vert(x, y, 0, 0, -1, r, g, b, a);
+        vert(x + w, y, 0, 0, -1, r, g, b, a);
+        vert(x + w, y + h, 0, 0, -1, r, g, b, a);
+        vert(x, y, 0, 0, -1, r, g, b, a);
+        vert(x + w, y + h, 0, 0, -1, r, g, b, a);
+        vert(x, y + h, 0, 0, -1, r, g, b, a);
+    }
+
+    /** Axis-aligned triangle (accents, corners). */
+    public void tri(float ax, float ay, float bx, float by, float cx, float cy, float r, float g, float b, float a) {
+        this.ensure(3);
+        vert(ax, ay, 0, 0, -1, r, g, b, a);
+        vert(bx, by, 0, 0, -1, r, g, b, a);
+        vert(cx, cy, 0, 0, -1, r, g, b, a);
+    }
+
+    /** Chamfered corner cut: top-left + bottom-right notches (theme token chamferPx). */
+    public void chamferRect(float x, float y, float w, float h, float ch, float r, float g, float b, float a) {
+        if (w <= 0 || h <= 0) return;
+        float c = Math.min(ch, Math.min(w, h) * 0.49F);
+        // body minus two corner triangles, drawn as one hexagon + 2 tris
+        this.rect(x, y + c, w, h - c, r, g, b, a);
+        this.rect(x + c, y, w - c, c, r, g, b, a);
+        this.tri(x, y + c, x + c, y, x + c, y + c, r, g, b, a);
+        this.tri(x + w - c, y + h - c, x + w, y + h - c, x + w - c, y + h, r, g, b, a);
+    }
+
+    /** 1px border rectangle (top-lit: brighter on top/left like Ui2D.panel). */
+    public void border(float x, float y, float w, float h, float br, float bg, float bb, float ba) {
+        this.rect(x, y, w, 1, br, bg, bb, ba);
+        this.rect(x, y + h - 1, w, 1, br * 0.72F, bg * 0.72F, bb * 0.72F, ba * 0.85F);
+        this.rect(x, y, 1, h, br * 0.9F, bg * 0.9F, bb * 0.9F, ba * 0.95F);
+        this.rect(x + w - 1, y, 1, h, br * 0.72F, bg * 0.72F, bb * 0.72F, ba * 0.9F);
+    }
+
+    /** Text run. size = requested pixel height; scale = size / 32. */
+    private int boundFontTex;
+
+    /** R14: full atlas tile (layer >= 0 through the shared hud shader path). */
+    public void tile(float x, float y, float w, float h, int layer, float r, float g, float b, float a) {
+        if (w <= 0 || h <= 0 || layer < 0) return;
+        this.ensure(6);
+        vert(x, y, 0, 0, layer, r, g, b, a);
+        vert(x + w, y, 1, 0, layer, r, g, b, a);
+        vert(x + w, y + h, 1, 1, layer, r, g, b, a);
+        vert(x, y, 0, 0, layer, r, g, b, a);
+        vert(x + w, y + h, 1, 1, layer, r, g, b, a);
+        vert(x, y + h, 0, 1, layer, r, g, b, a);
+    }
+
+    /** R14: arbitrary 4-corner solid quad (flat model/glyph icon geometry). */
+    public void quadRaw(float x0, float y0, float x1, float y1, float x2, float y2,
+                        float x3, float y3, float r, float g, float b, float a) {
+        this.ensure(6);
+        vert(x0, y0, 0, 0, -1, r, g, b, a);
+        vert(x1, y1, 0, 0, -1, r, g, b, a);
+        vert(x2, y2, 0, 0, -1, r, g, b, a);
+        vert(x0, y0, 0, 0, -1, r, g, b, a);
+        vert(x2, y2, 0, 0, -1, r, g, b, a);
+        vert(x3, y3, 0, 0, -1, r, g, b, a);
+    }
+
+    /** R14: 1px caret line (textinput caret). */
+    public void caret(float x, float y, float h, float r, float g, float b, float a) {
+        rect(x, y, Math.max(1, 1), h, r, g, b, a);
+    }
+
+    public void text(KitFont font, int page, String s, float x, float y, float size,
+                     float r, float g, float b, float a) {
+        if (s == null || s.isEmpty()) return;
+        // weight pages live in separate atlas textures: switch (and flush)
+        // only when the weight actually changes
+        int tex = font.texture(page);
+        if (tex != boundFontTex) {
+            flush();
+            GL45C.glActiveTexture(33984);
+            GL45C.glBindTexture(3553, tex);
+            boundFontTex = tex;
+        }
+        float scale = size / KitFont.unit();
+        float penX = x;
+        float penY = y; // y = TOP of the line box
+        for (int i = 0; i < s.length(); i++) {
+            KitFont.Glyph gl = font.glyph(page, s.charAt(i));
+            if (gl == null || s.charAt(i) == ' ') {
+                penX += 9 * scale; // space advance (approx from DejaVu)
+                continue;
+            }
+            float gx = penX; // glyph ink starts at pen (advance-only metrics)
+            float gy = penY + gl.yoff * scale + size * 0.86F; // baseline
+            this.ensure(6);
+            float u0 = gl.u0, v0 = gl.v0, u1 = gl.u1, v1 = gl.v1;
+            float gw = gl.w * scale;
+            float gh = gl.h * scale;
+            vert(gx, gy, u0, v0, 100000, r, g, b, a);
+            vert(gx + gw, gy, u1, v0, 100000, r, g, b, a);
+            vert(gx + gw, gy + gh, u1, v1, 100000, r, g, b, a);
+            vert(gx, gy, u0, v0, 100000, r, g, b, a);
+            vert(gx + gw, gy + gh, u1, v1, 100000, r, g, b, a);
+            vert(gx, gy + gh, u0, v1, 100000, r, g, b, a);
+            penX += gl.advance * scale;
+        }
+    }
+
+    public float textWidth(KitFont font, int page, String s, float size) {
+        return font.advance(page, s) * (size / KitFont.unit());
+    }
+
+    // ---- scissor stack -------------------------------------------------------
+    public void pushClip(float x, float y, float w, float h) {
+        // R14 FIX (the crafting tag-button defect): the batch is DEFERRED - a
+        // clip change is RASTERIZATION state, so every quad already emitted
+        // under the OLD (unclipped) state must draw BEFORE the scissor changes.
+        // Without this flush, any batch that spans a clip boundary (e.g. the
+        // tag buttons + status row emitted above a scroll-area, flushed only
+        // when a font page switches inside the scroll content) gets clipped
+        // by a scissor rect that was never meant for them - whole UI rows
+        // silently vanish (GLGate uiprod caught it as 0 text pixels).
+        flush();
+        float nx = Math.max(x, 0), ny = Math.max(y, 0);
+        float nr = Math.min(x + w, resW), nb = Math.min(y + h, resH);
+        if (nr <= nx || nb <= ny) {
+            scissor[scissorDepth * 4] = 0; scissor[scissorDepth * 4 + 1] = 0;
+            scissor[scissorDepth * 4 + 2] = 0; scissor[scissorDepth * 4 + 3] = 0;
+        } else {
+            scissor[scissorDepth * 4] = (int)nx;
+            scissor[scissorDepth * 4 + 1] = (int)ny;
+            scissor[scissorDepth * 4 + 2] = (int)(nr - nx);
+            scissor[scissorDepth * 4 + 3] = (int)(nb - ny);
+        }
+        scissorDepth = Math.min(scissorDepth + 1, scissor.length / 4 - 1);
+        applyClip();
+    }
+
+    public void popClip() {
+        // R14 FIX: same boundary rule - the clipped content completes under
+        // the clip BEFORE it is released (its quads were emitted under it).
+        flush();
+        if (scissorDepth > 0) scissorDepth--;
+        applyClip();
+    }
+
+    private void applyClip() {
+        if (scissorDepth == 0 || scissor[(scissorDepth - 1) * 4 + 2] <= 0) {
+            GL11.glDisable(3089);
+        } else {
+            int i = (scissorDepth - 1) * 4;
+            int x = scissor[i], y = scissor[i + 1], w = scissor[i + 2], h = scissor[i + 3];
+            GL11.glEnable(3089);
+            GL11.glScissor(x, resH - (y + h), w, h);
+        }
+    }
+
+    public void flush() {
+        if (this.verts == 0) return;
+        this.buf.flip();
+        GL45C.glBindBuffer(34962, this.vbo);
+        GL45C.glBufferData(34962, this.buf, 35040);
+        GL45C.glDrawArrays(4, 0, this.verts);
+        GL45C.glBindBuffer(34962, 0);
+        this.verts = 0;
+        this.buf.clear();
+    }
+
+    public void end() {
+        flush();
+        GL45C.glBindVertexArray(0);
+        GL11.glDisable(3089);
+        GL45C.glDisable(3042);
+        GL45C.glEnable(2929);
+        GL45C.glEnable(2884);
+    }
+
+    public int vertCount() {
+        return this.verts;
+    }
+}

@@ -310,7 +310,19 @@ public final class StrataLayout {
                   var18 = lerp(var18, var20, var19 * 0.95);
                }
 
-               return var4 > 62.0 ? Math.max(var18, 63.0) : var18;
+               // ROUND 10: the hard Math.max(var18, 63.0) clamp erased every
+               // shallow slab dip - S1's dry land read as ONE DEAD-FLAT 63
+               // plateau with only upward relief ("the land must not be
+               // flat"). The dry floor now ROLLS (63.0..~64.8, 29 m nPool
+               // wavelength), but ONLY on interior columns (legacy height >
+               // 64): at the wet boundary the old hard 63.0 floor is kept
+               // EXACTLY, because the ocean/land shelf edge there has a
+               // 1-column warp fold whose continuity margin was 7.96/8.00 m
+               // before this round - any floor movement at the coast would
+               // push shelf cliffs over the guard. Interior-only roll keeps
+               // the flood-proof 63 floor and the shelf guard untouched.
+               double r10roll = var4 > 64.0 ? (this.nPool.fbm2((double)var2 / 29.0, (double)var3 / 29.0, 45, 2) + 1.0) * 0.9 : 0.0;
+               return var4 > 62.0 ? Math.max(var18, 63.0 + r10roll) : var18;
             case 2:
                double var15 = (double)var2 * var1.windX + (double)var3 * var1.windZ;
                double var17 = (double)(-var2) * var1.windZ + (double)var3 * var1.windX;

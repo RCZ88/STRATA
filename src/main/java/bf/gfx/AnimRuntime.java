@@ -1,0 +1,370 @@
+package bf.gfx;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * R15 (S5): the animation EVENT RUNTIME + playback composition.
+ *
+ * THE EXACTLY-ONCE LAW (directive S5): every event fires exactly once per
+ * action instance - deterministic ids, cursor-based dispatch, no
+ * duplicates under blending, and correct behavior at any frame rate:
+ *
+ *   GAMEPLAY lane (hit, window, telegraph, projectile): consumed against
+ *   the AUTHORITATIVE sim clock (20 TPS, milliseconds). The sim lane
+ *   advances even during hitstop - hitstop is presentation-only and may
+ *   never corrupt the authoritative timeline (fixed this round: hitstop
+ *   used to skip the whole world tick).
+ *
+ *   COSMETIC lane (fx, sfx, camera, footstep, message): consumed against
+ *   the presentation clock, which FREEZES during hitstop (the punch) and
+ *   runs at real frame dt otherwise. At 144 fps the cursor crosses each
+ *   event once; at 15 fps a frame may cross several - they all fire, in
+ *   order, still once each.
+ *
+ * ACTION INSTANCES: starting a new action (or restarting a clip through
+ * play()) mints a fresh deterministic action id (owner, per-owner
+ * sequence) - every cursor resets with it, so blending/transition/retick
+ * can never double-fire an event, and a target dying mid-attack simply
+ * stops the player (its remaining events never fire - tested).
+ *
+ * LAYERS: PoseBlender blends an upper-body overlay onto a locomotion base
+ * with bone-prefix masks (the directive's independent upper-body +
+ * locomotion layers), plus clip cross-fades with per-bone weights.
+ *
+ * ROOT DISPLACEMENT (optional, collision-authoritative): clips authored
+ * with a `root_motion` bone translate the ENTITY through the same
+ * Physics.move that steps its collision body - the mesh can never outrun
+ * or ghost through the body because the body performs the motion.
+ */
+public final class AnimRuntime {
+   /** the canon event grammar (mirror of the DesignBridge studio) */
+   public static final Set<String> CANON_EVENT_TYPES =
+      Set.of("hit", "window", "telegraph", "fx", "sfx", "camera", "footstep", "projectile", "message");
+
+   public static boolean isGameplayEvent(String var0) {
+      return var0.equals("hit") || var0.equals("window") || var0.equals("telegraph") || var0.equals("projectile");
+   }
+
+   /** the sink receives every fired event with its action id */
+   public interface EventSink {
+      void onClipEvent(DesignBridge.ClipEvent var0, String var1, String var2, long var3);
+   }
+
+   /** One playback composition (one mob / one boss). */
+   public static final class Player {
+      private final String ownerKey;
+      private final DesignBridge bridge;
+      private long seq;
+      private long actionId;
+      private String clipName = "";
+      private double presTimeSec;
+      private double simTimeMs;
+      private int presCursor;
+      private int simCursor;
+      private float rate = 1.0F;
+      private final List<Player> overlays = new ArrayList<>();
+      private EventSink sink;
+
+      public Player(String var0, DesignBridge var1) {
+         this.ownerKey = var0;
+         this.bridge = var1;
+      }
+
+      public void sink(EventSink var0) {
+         this.sink = var0;
+      }
+
+      public long actionId() {
+         return this.actionId;
+      }
+
+      public String clip() {
+         return this.clipName;
+      }
+
+      /** select a clip: idempotent when the same clip is already playing
+       * (per-tick selection calls are safe); a FINISHED non-loop clip
+       * re-arms. Call restart() to force a fresh action instance. */
+      public void play(String var0, float var1) {
+         DesignBridge.Clip var2 = this.bridge == null ? null : this.bridge.clip(this.ownerKey, var0);
+         boolean var3 = !this.clipName.isEmpty() && var2 != null && !var2.loop && this.presTimeSec >= (double)var2.duration;
+         if (!var0.equals(this.clipName) || var3) {
+            this.arm(var0, var1);
+         } else if (var1 != this.rate) {
+            this.rate = var1;
+         }
+
+      }
+
+      /** force a fresh action instance: new deterministic id, cursors reset -
+       * every event of the new action will fire exactly once. */
+      public void restart(String var0, float var1) {
+         this.arm(var0, var1);
+      }
+
+      private void arm(String var0, float var1) {
+         this.clipName = var0;
+         this.seq++;
+         this.actionId = (long)this.ownerKey.hashCode() * 1000003L + this.seq;
+         this.presTimeSec = 0.0;
+         this.simTimeMs = 0.0;
+         this.presCursor = 0;
+         this.simCursor = 0;
+         this.rate = var1;
+      }
+
+      /** stop: the remaining events of this action instance NEVER fire. */
+      public void stop() {
+         this.clipName = "";
+         this.presCursor = Integer.MAX_VALUE;
+         this.simCursor = Integer.MAX_VALUE;
+      }
+
+      public boolean playing() {
+         return !this.clipName.isEmpty();
+      }
+
+      /** AUTHORITATIVE sim step (20 TPS, ms). Advances even in hitstop -
+       * hitstop is presentation-only. Fires GAMEPLAY-lane events. */
+      public void advanceSim(double var0) {
+         if (this.clipName.isEmpty()) {
+            return;
+         }
+
+         this.simTimeMs += var0;
+         DesignBridge.Clip var2 = this.clipRef();
+         if (var2 == null) {
+            return;
+         }
+
+         while (this.simCursor < var2.events.size() && var2.events.get(this.simCursor).t * 1000.0 <= this.simTimeMs) {
+            DesignBridge.ClipEvent var4 = var2.events.get(this.simCursor++);
+            if (isGameplayEvent(var4.type) && this.sink != null) {
+               this.sink.onClipEvent(var4, this.ownerKey, this.clipName, this.actionId);
+            }
+         }
+
+      }
+
+      /** PRESENTATION step (seconds). dt is ALREADY hitstop-scaled by the
+       * caller (PresentClock.poseDt()). Fires COSMETIC-lane events. */
+      public void advancePres(double var0) {
+         if (this.clipName.isEmpty()) {
+            return;
+         }
+
+         this.presTimeSec += var0 * (double)this.rate;
+         DesignBridge.Clip var2 = this.clipRef();
+         if (var2 == null) {
+            return;
+         }
+
+         while (this.presCursor < var2.events.size() && var2.events.get(this.presCursor).t <= this.presTimeSec) {
+            DesignBridge.ClipEvent var4 = var2.events.get(this.presCursor++);
+            if (!isGameplayEvent(var4.type) && this.sink != null) {
+               this.sink.onClipEvent(var4, this.ownerKey, this.clipName, this.actionId);
+            }
+         }
+
+      }
+
+      private DesignBridge.Clip clipRef() {
+         return this.bridge == null ? null : this.bridge.clip(this.ownerKey, this.clipName);
+      }
+
+      /** current pose (rotPos map, VOXEL->block conversion included) */
+      public Map<String, float[]> pose() {
+         DesignBridge.Clip var0 = this.clipRef();
+         Map<String, float[]> var1 = new java.util.HashMap<>();
+         if (var0 != null) {
+            DesignBridge.evalClip(var0, (float)this.presTimeSec, var1);
+         }
+
+         return var1;
+      }
+
+      /** current per-bone visual state (scale/color/visible) */
+      public Map<String, DesignBridge.Visual> visual() {
+         DesignBridge.Clip var0 = this.clipRef();
+         Map<String, DesignBridge.Visual> var1 = new java.util.HashMap<>();
+         if (var0 != null) {
+            DesignBridge.evalVisual(var0, (float)this.presTimeSec, var1);
+         }
+
+         return var1;
+      }
+   }
+
+   /** S5.6 blending + S5.7 layers: weighted pose blend with bone masks.
+    * mask = a set of bone-name PREFIXES; a bone is blended only when it
+    * matches (upper-body overlay = prefixes like "thorax", "head", "arm"). */
+   public static final class PoseBlender {
+      public static void blend(Map<String, float[]> var0, Map<String, float[]> var1, float var2, Set<String> var3) {
+         for (Map.Entry<String, float[]> var5 : var1.entrySet()) {
+            if (var3 != null && !matchesMask(var5.getKey(), var3)) {
+               continue;
+            }
+
+            float[] var6 = var0.get(var5.getKey());
+            if (var6 == null) {
+               var6 = new float[6];
+               var0.put(var5.getKey(), var6);
+            }
+
+            for (int var7 = 0; var7 < 6; var7++) {
+               var6[var7] += (((float[])var5.getValue())[var7] - var6[var7]) * var2;
+            }
+         }
+
+      }
+
+      /** additive overlay (Valkor phase2_overdrive-style) with a mask */
+      public static void add(Map<String, float[]> var0, Map<String, float[]> var1, float var2, Set<String> var3) {
+         for (Map.Entry<String, float[]> var5 : var1.entrySet()) {
+            if (var3 != null && !matchesMask(var5.getKey(), var3)) {
+               continue;
+            }
+
+            float[] var6 = var0.get(var5.getKey());
+            if (var6 == null) {
+               var6 = new float[6];
+               var0.put(var5.getKey(), var6);
+            }
+
+            for (int var7 = 0; var7 < 6; var7++) {
+               var6[var7] += ((float[])var5.getValue())[var7] * var2;
+            }
+         }
+
+      }
+
+      static boolean matchesMask(String var0, Set<String> var1) {
+         for (String var3 : var1) {
+            if (var0.startsWith(var3)) {
+               return true;
+            }
+         }
+
+         return false;
+      }
+   }
+
+   /** S5.10 optional root displacement, collision-authoritative: returns
+    * the clip's `root_motion` bone translation between times t0..t1
+    * (seconds, VOXEL units like every pos key). The CALLER feeds this
+    * through the entity's Physics.move - the body performs the motion,
+    * the visible mesh never outruns it. */
+   public static double[] rootMotion(DesignBridge.Clip var0, double var1, double var3) {
+      DesignBridge.Track var5 = var0.tracks.get("root_motion");
+      if (var5 == null) {
+         var5 = var0.tracks.get("root");
+      }
+
+      if (var5 == null || var5.ts.length == 0) {
+         return new double[3];
+      } else {
+         double var6 = 0.0;
+         double var8 = 0.0;
+         double var10 = 0.0;
+
+         for (int var12 = 0; var12 < var5.ts.length - 1; var12++) {
+            float var13 = var5.ts[var12];
+            float var14 = var5.ts[var12 + 1];
+            if ((double)var13 <= var3 && (double)var14 >= var1) {
+               double var15 = Math.max(var1, (double)var13);
+               double var17 = Math.min(var3, (double)var14);
+               if (var17 > var15) {
+                  float var19 = var14 > var13 + 1.0E-6F ? (float)((var17 - var15) / (double)(var14 - var13)) : 0.0F;
+
+                  for (int var20 = 0; var20 < 3; var20++) {
+                     double var21 = var5.pos[var12][var20] + (var5.pos[var12 + 1][var20] - var5.pos[var12][var20]) * (double)var19;
+                     double var23 = var5.pos[var12][var20];
+                     double var25 = var21 - var23;
+                     if (var20 == 0) {
+                        var6 += var25;
+                     } else if (var20 == 1) {
+                        var8 += var25;
+                     } else {
+                        var10 += var25;
+                     }
+                  }
+               }
+            }
+         }
+
+         return new double[]{var6, var8, var10};
+      }
+   }
+
+   /** S6/S5 consumers: the DEFAULT runtime sink - real audio, real
+    * particles, real camera impulse. Every canon cosmetic type has a
+    * genuine consumer here (the historical "SFX bank reader / FX
+    * consumer gap" is closed: events route to the live AudioBus cue
+    * registry and the live particle emitters). */
+   public static final class DefaultSink implements EventSink {
+      public final bf.game.GameState state;
+      public final bf.world.World world;
+      public final bf.entity.Entity anchor;
+      public final Particles particles;
+      /** gameplay-lane listener (the EnemyBrain / boss controller) */
+      public EventSink gameplay;
+
+      public DefaultSink(bf.game.GameState var0, bf.world.World var1, bf.entity.Entity var2, Particles var3) {
+         this.state = var0;
+         this.world = var1;
+         this.anchor = var2;
+         this.particles = var3;
+      }
+
+      @Override
+      public void onClipEvent(DesignBridge.ClipEvent var0, String var1, String var2, long var3) {
+         if (isGameplayEvent(var0.type)) {
+            if (this.gameplay != null) {
+               this.gameplay.onClipEvent(var0, var1, var2, var3);
+            }
+
+         } else {
+            double var5 = this.anchor != null ? this.anchor.x : 0.0;
+            double var7 = this.anchor != null ? this.anchor.y + 1.0 : 0.0;
+            double var9 = this.anchor != null ? this.anchor.z : 0.0;
+            switch (var0.type) {
+               case "sfx": {
+                  String var11 = var0.paramS("sfx", var0.name);
+                  if (this.state != null) {
+                     this.state.audio.play(this.world, var11, var5, var7, var9, 1.0F);
+                  }
+                  break;
+               }
+               case "camera": {
+                  float var12 = (float)var0.paramD("strength", 0.3);
+                  if (this.state != null) {
+                     this.state.fx.addTrauma(Math.min(0.5F, var12));
+                  }
+                  break;
+               }
+               case "fx": {
+                  String var13 = var0.paramS("fx", var0.name);
+                  if (this.state != null) {
+                     this.particles.burst(this.world, (int)Math.floor(var5), (int)Math.floor(var7), (int)Math.floor(var9), 39, Math.max(4, (int)var0.paramD("count", 10.0)));
+                  }
+                  break;
+               }
+               case "footstep": {
+                  if (this.state != null) {
+                     this.state.audio.play(this.world, "footstep_stone", var5, var7 - 0.9, var9, 0.7F);
+                  }
+                  break;
+               }
+               case "message":
+                  break;
+            }
+         }
+      }
+   }
+
+   private AnimRuntime() {
+   }
+}

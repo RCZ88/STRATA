@@ -30,13 +30,17 @@ public final class ArmorRegistry {
       "armor_bathysphere_mk2_chest",
       "armor_bathysphere_mk2_head",
       "armor_bathysphere_mk2_legs",
+      "armor_bathysphere_mk3_chest",   // ROUND 12: re-shipped (was broken, no model file)
       "armor_bathysphere_mk3_boots",
       "armor_bathysphere_mk3_head",
       "armor_bathysphere_mk3_legs",
+      "armor_charter_shift_mk1_chest",   // ROUND 12: re-shipped
       "armor_charter_shift_mk1_boots",
       "armor_charter_shift_mk1_head",
       "armor_charter_shift_mk1_legs",
+      "armor_charter_shift_mk2_chest",   // ROUND 12: re-shipped
       "armor_charter_shift_mk2_boots",
+      "armor_charter_shift_mk2_head",   // ROUND 12: re-shipped
       "armor_charter_shift_mk2_legs",
       "armor_charter_shift_mk3",
       "armor_charter_shift_mk3_boots",
@@ -69,6 +73,7 @@ public final class ArmorRegistry {
       "armor_solis_loom_mk3_chest",
       "armor_solis_loom_mk3_head",
       "armor_solis_loom_mk3_legs",
+      "armor_vanguard_sluice_mk1_chest",   // ROUND 12: re-shipped
       "armor_vanguard_sluice_mk1_boots",
       "armor_vanguard_sluice_mk1_head",
       "armor_vanguard_sluice_mk1_legs",

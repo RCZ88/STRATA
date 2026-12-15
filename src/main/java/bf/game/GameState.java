@@ -11,7 +11,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.lwjgl.glfw.GLFW;
 
 public final class GameState {
-   public boolean debug = true;
+   // R14B FIX (P0.1): normal play must be unobstructed - the debug overlay
+   // (F3) was ON by default, so every fresh boot drew diagnostics over the
+   // world. F3 remains a one-press toggle when wanted.
+   public boolean debug = false;
    public boolean hudOn = true;
    public int slot = 0;
    public final PlayerInventory inventory = new PlayerInventory();
@@ -68,6 +71,9 @@ public final class GameState {
    public double uiOpenedAt = -10.0;
    public int autosaveSec = 60;
    public double lastSaveAt;
+   /** R14B P0: boot-time GPU-mode verification verdict ("" = nothing to
+    *  report). Toasted once when the player first gains control. */
+   public String gpuVerifyNote = "";
    public int fps;
    public double frameTimeMs;
    public double tps;

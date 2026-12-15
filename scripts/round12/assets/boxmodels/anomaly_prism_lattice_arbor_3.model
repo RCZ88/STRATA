@@ -1,0 +1,50 @@
+# ANOMALY PRISM LATTICE ARBOR, GROUND STAGE _3 (VARIANT SPECIMEN) - ROUND 12.
+#
+# PROVENANCE: the _2/_3 pair shipped byte-identical in ROUND 11. ROUND 12
+# intentional variation, same species identity (ceramic trunk, cast-iron
+# lattice, brass gimbals, prism crystals): this specimen is a BROAD-CROWN
+# form - a shorter trunk carrying a wider two-rank lattice with a ring of
+# prisms instead of a tall crown. Same colour set, the ROUND 11 sidecar
+# still binds. 16 vox = 1 m; the broad crown spans 26 vox (1.6 m) wide and
+# stands 17 vox (1.1 m).
+model anomaly_prism_lattice_arbor_3
+bone trunk pivot=(0,0,0)
+  # ceramic root collar + the short trunk
+  box from=(-3,0,-3) to=(3,2,3) color=#eae6df
+  box from=(-2,2,-2) to=(2,8,2) color=#eae6df
+  # gold gauge fused to the trunk, lower on the broad form
+  box from=(2,4,2) to=(3,6,3) color=#8a6a30
+bone lattice pivot=(0,6,0)
+  # the WIDE crossbar rank, spanning further than the _2's
+  box from=(-13,6,-1) to=(-2,7,1) color=#20262b
+  box from=(2,6,-1) to=(13,7,1) color=#20262b
+  box from=(-1,3,-13) to=(1,4,-2) color=#20262b
+  box from=(-1,3,2) to=(1,4,13) color=#20262b
+bone joints pivot=(0,6,0)
+  # brass gimbal joints on all four wide ends
+  box from=(-14,6,-1) to=(-13,8,1) color=#c79a4b
+  box from=(13,6,-1) to=(14,8,1) color=#c79a4b
+  box from=(-1,3,-14) to=(1,5,-13) color=#c79a4b
+  box from=(-1,3,13) to=(1,5,14) color=#c79a4b
+bone crown_core pivot=(0,8,0)
+  # ROUND 12 (VLM feedback): a DENSE ceramic crown core so the prism ring
+  # anchors around a mass instead of reading as scattered debris - a low
+  # octagonal collar + a short hub above the trunk
+  box from=(-4,8,-4) to=(4,10,4) color=#eae6df
+  box from=(-5,9,-5) to=(5,11,5) color=#20262b
+  box from=(-2,10,-2) to=(2,12,2) color=#eae6df
+  # brass collar ring under the crown
+  box from=(-4,7,-4) to=(4,8,4) color=#c79a4b
+bone prisms pivot=(0,6,0)
+  # prism crystal above every wide joint - the crown RING around the core
+  box from=(-14,8,-1) to=(-13,11,1) color=#dfffff
+  box from=(13,8,-1) to=(14,11,1) color=#dfffff
+  box from=(-1,5,-14) to=(1,8,-13) color=#dfffff
+  box from=(-1,5,13) to=(1,8,14) color=#dfffff
+  # the central gem seated ON the core hub
+  box from=(-1,12,-1) to=(1,15,1) color=#dfffff
+  # connector lattice bars tying the ring to the core
+  box from=(-13,8,-1) to=(-5,9,1) color=#20262b
+  box from=(5,8,-1) to=(13,9,1) color=#20262b
+  box from=(-1,5,-13) to=(1,6,-5) color=#20262b
+  box from=(-1,5,5) to=(1,6,13) color=#20262b
