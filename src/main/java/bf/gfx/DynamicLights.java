@@ -1,7 +1,5 @@
 package bf.gfx;
 
-import java.util.Arrays;
-
 public final class DynamicLights {
    public static final int MAX_LIGHTS = 16;
    public static final int MAX_CANDIDATES = 64;
@@ -31,6 +29,10 @@ public final class DynamicLights {
    private final float[] cDz = new float[64];
    private final float[] cCone = new float[64];
    private final float[] cDistSq = new float[64];
+   /** STRATA 1.0 perf: preallocated candidate index scratch - commitBudget's
+    * selection runs allocation-free (was: boxed Integer[] + capturing lambda
+    * per frame). */
+   private final int[] cOrder = new int[64];
    private int candidates;
    private boolean lanternStaged;
    private float lX;
@@ -124,18 +126,36 @@ public final class DynamicLights {
       }
 
       if (this.candidates != 0) {
-         Integer[] var1 = new Integer[this.candidates];
+         // STRATA 1.0 perf: primitive insertion sort over the index scratch -
+         // same order as the old boxed comparator (distSq ascending, ties by
+         // candidate index ascending, a total order), zero per-frame garbage.
+         int n = this.candidates;
+         int[] var1 = this.cOrder;
 
-         for (int var2 = 0; var2 < this.candidates; var2++) {
+         for (int var2 = 0; var2 < n; var2++) {
             var1[var2] = var2;
          }
 
-         Arrays.sort(var1, (var1x, var2x) -> {
-            int var3x = Float.compare(this.cDistSq[var1x], this.cDistSq[var2x]);
-            return var3x != 0 ? var3x : Integer.compare(var1x, var2x);
-         });
+         for (int var5 = 1; var5 < n; var5++) {
+            int var6 = var1[var5];
+            float var7 = this.cDistSq[var6];
+            int var8 = var5 - 1;
 
-         for (int var5 = 0; var5 < var1.length && this.count < 16; var5++) {
+            while (var8 >= 0) {
+               int var9 = var1[var8];
+               float var10 = this.cDistSq[var9];
+               if (var10 < var7 || var10 == var7 && var9 < var6) {
+                  break;
+               }
+
+               var1[var8 + 1] = var9;
+               var8--;
+            }
+
+            var1[var8 + 1] = var6;
+         }
+
+         for (int var5 = 0; var5 < n && this.count < 16; var5++) {
             int var3 = var1[var5];
             int var4 = this.count++;
             this.x[var4] = this.cX[var3];
@@ -216,7 +236,15 @@ public final class DynamicLights {
    }
 
    public float[] strongestLightAt(float var1, float var2, float var3) {
-      float var4 = 0.0F;
+      float[] var4arr = new float[3];
+      this.strongestLightAtInto(var1, var2, var3, var4arr);
+      return var4arr;
+   }
+
+   /** STRATA 1.0 perf: allocation-free variant of strongestLightAt - writes
+    * {x, z, intensity} of the strongest light into out[0..2]. */
+   public void strongestLightAtInto(float var1, float var2, float var3, float[] var4) {
+      float var5i = 0.0F;
       float var5 = 0.0F;
       float var6 = 0.0F;
 
@@ -238,14 +266,16 @@ public final class DynamicLights {
             }
 
             float var15 = this.intensity[var7] * var12;
-            if (var15 > var4) {
-               var4 = var15;
+            if (var15 > var5i) {
+               var5i = var15;
                var5 = this.x[var7];
                var6 = this.z[var7];
             }
          }
       }
 
-      return new float[]{var5, var6, var4};
+      var4[0] = var5;
+      var4[1] = var6;
+      var4[2] = var5i;
    }
 }

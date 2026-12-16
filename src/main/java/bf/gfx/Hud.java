@@ -1,7 +1,9 @@
 package bf.gfx;
 
+import bf.debug.PerfTrace;
 import bf.debug.StallWatchdog;
 import bf.entity.Mob;
+import bf.entity.MobManager;
 import bf.entity.Player;
 import bf.game.Barks;
 import bf.game.BlockRegistry;
@@ -138,6 +140,16 @@ public final class Hud {
    private int lastTris;
    private int lastChunks;
    private Renderer rtRef;
+   /** STRATA 1.0 F3: reused PerfTrace snapshot scratch (last frame only,
+   * zero-alloc per draw). */
+   private final ArrayList<PerfTrace.Stats> f3Trace = new ArrayList<>(4);
+   // STRATA 1.0 F3: the entity census lives on the (private, Main-wired)
+   // MobManager instance - Hud has no injected bridge and Main is frozen, so
+   // the one static field is resolved reflectively ONCE per JVM (GcMonitor
+   // already uses this idiom for the GC notification beans). Headless runs
+   // resolve null and the overlay falls back to the passed-in live count.
+   private static java.lang.reflect.Field F3_MOBS_FIELD;
+   private static boolean F3_MOBS_TRIED;
 
    public Hud(Renderer var1) {
       this.ui = new Ui2D(new Shader("hud"));
@@ -888,13 +900,13 @@ public final class Hud {
             this.ui.textC((float)var1 / 2.0F, var132 - 14.0F * var18, "CHRONOSHARD REWIND", 1.0F, 0.6F, 0.3F, 1.0F, var18);
          }
 
-         // R14B FIX (P0.1): F3 is a COMPACT corner readout - six short lines,
-         // panel width measured from the widest line (the old fixed 348px
+         // STRATA 1.0: F3 is the COMPACT corner readout - the ten-line spec
+         // set plus a bottom-left night-debt/grid/aura strip - panel width
+         // always measured from the widest line (R14B: the old fixed 348px
          // background let the scaled text overflow it at every modern res).
-         // The full 18-line diagnostics set moved to the F4 STATS page so no
-         // information was blindly discarded; and when the expanded profiler
-         // owns the corner, F3's compact copy stands down (no stacked
-         // duplicate overlays, no HUD collision).
+         // The full 18-line diagnostics set stays on the F4 STATS page and
+         // when the expanded profiler owns the corner, F3 stands down (no
+         // stacked duplicate overlays, no HUD collision).
          boolean var158 = var6 && this.profiler.page == ProfilerOverlay.PAGE_OFF;
          boolean var168 = this.profiler.page == ProfilerOverlay.PAGE_STATS;
          if (var158) {
@@ -903,20 +915,112 @@ public final class Hud {
             int var133 = (int)Math.floor(var3.z);
             Chunk var139 = var8.chunkAt(var114, var133);
             int var144 = var139 != null ? var139.biomeAt(Math.floorMod(var114, 16), Math.floorMod(var133, 16)) : -1;
+            FrameStats var169 = bf.Main.perfStats();
+            // last PerfTrace frame: the pending chunk-remesh backlog
+            // (upload queue + dirty chunks) the mesher still owes.
+            this.f3Trace.clear();
+            PerfTrace.I.snapshot(1, this.f3Trace);
+            PerfTrace.Stats var170 = this.f3Trace.isEmpty() ? null : this.f3Trace.get(0);
+            int var171 = var170 != null ? var170.uploadQ + var170.dirtyChunks : 0;
+            MobManager var172 = liveMobs();
+            int var173 = var8.getSky(var114, var123, var133);
+            int var174 = var8.getBlk(var114, var123, var133);
+            int var175 = var8.gen != null ? var8.gen.getStratumAt(var114, var133) : 0;
+            int var176 = 0;
+            if (var8.gen != null && var8.gen.strata != null) {
+               bf.world.gen.StrataLayout.Stratum var177 = var8.gen.strata.stratum(var175 - 1);
+               if (var177 != null) {
+                  // Y-Zone: the stratum's designed elevation band midpoint
+                  // (strata_layout.json yMin..yMax - no finer vertical zoning
+                  // exists in the worldgen; see the F3 report).
+                  var176 = (var177.yMin + var177.yMax) / 2;
+               }
+            }
+
+            // underfoot block id: the exact lookup Player.diagUnder runs
+            int var178 = var8.getBlock(var114, (int)Math.floor(var3.y - 0.2), var133);
+            double var179 = GcMonitor.allocMbPerSec();
+            String var180 = String.format(
+               "%d ms / %d collections window", bf.Main.gcPauseWindowMs(), GcMonitor.lastWindowCollections()
+            );
+            int var181 = var9.fps;
+            int var182 = var9.fps;
+            int var183 = var9.fps;
+            if (var169.primed()) {
+               // FPS avg/min/max from the FrameStats ring: min fps =
+               // 1000/worstMs, max fps = 1000/minMs (until the ring primes,
+               // the 0.5 s window counter stands in for all three).
+               var181 = Math.round(var169.avgFps());
+               var182 = Math.round(var169.minFps());
+               var183 = Math.round(var169.maxFps());
+            }
+
             float var149 = 8.0F;
             String[] var160 = new String[]{
-               String.format("FPS %d (%.1f MS AVG)   TPS %.1f", var9.fps, var9.frameTimeMs, var9.tps),
-               String.format("XYZ %.2f / %.2f / %.2f", var3.x, var3.y, var3.z),
-               "BLOCK " + var114 + " " + var123 + " " + var133
-                  + "  CHUNK " + (var139 == null ? "-" : var139.cx + " " + var139.cz)
-                  + "  BIOME " + (var144 >= 0 ? WorldGen.name(var144) : "-"),
-               "LIGHT SKY " + var8.getSky(var114, var123, var133) + " BLK " + var8.getBlk(var114, var123, var133)
-                  + "   HP " + var3.health + "/20  STA " + (int)var3.stamina,
-               "GPU " + (this.rtRef.gpuName.isEmpty() ? "?" : this.rtRef.gpuName)
-                  + "  PRESET " + Settings.get().presetName.toUpperCase()
-                  + "  TRIS " + this.lastTris,
-               "TIME " + (int)Math.round(var8.dayTime * 24000.0)
-                  + "  WEATHER " + var8.weather.name().toUpperCase() + " " + (int)(var8.weather.intensity * 100.0F) + "%"
+               "STRATA v1.0.0-PROD | bf.engine.v2",
+               String.format(
+                  "FPS: %d (min: %d, max: %d) | TPS: %d (tick: %.2f ms)",
+                  var181,
+                  var182,
+                  var183,
+                  (int)Math.round(var9.tps),
+                  var9.tickMs
+               ),
+               String.format(
+                  "RENDER: %d draw calls, %d tris, %d VBOs | Chunk updates: %d",
+                  this.rtRef.drawCalls,
+                  this.rtRef.lastTriCount,
+                  this.rtRef.vboCount(),
+                  var171
+               ),
+               String.format(
+                  "MEMORY: %d MB / %d MB free (Max: %d MB) | Off-Heap: %d MB",
+                  GcMonitor.heapUsedMb(),
+                  GcMonitor.heapFreeMb(),
+                  GcMonitor.heapMaxMb(),
+                  GcMonitor.directMb()
+               ),
+               String.format(
+                  "GC: %s (%d ms total) | Alloc Rate: %s",
+                  var180,
+                  GcMonitor.totalPauseMs(),
+                  var179 >= 0.0 ? String.format("%.1f MB/s", var179) : "n/a"
+               ),
+               String.format(
+                  "XYZ: %.3f / %.3f / %.3f | Chunk: [%d, %d, %d]",
+                  var3.x,
+                  var3.y,
+                  var3.z,
+                  Math.floorDiv(var114, 16),
+                  Math.floorDiv(var123, 16),
+                  Math.floorDiv(var133, 16)
+               ),
+               String.format(
+                  "STRATUM: %d (%s) | Y-Zone: %d | Light: %d (Sun: %d, Block: %d)",
+                  var175,
+                  WorldGen.stratumLabel(var175),
+                  var176,
+                  Math.max(var173, var174),
+                  var173,
+                  var174
+               ),
+               "Biome: " + (var144 >= 0 ? WorldGen.name(var144) : "-")
+                  + " | Block underfoot: " + var178 + " (" + var3.diagUnder + ")",
+               String.format(
+                  "ENTITIES: %d total (%d active, %d suspended, %d wildlife, %d mobs, %d bosses)",
+                  var172 != null ? var172.entTotal : var16,
+                  var172 != null ? var172.entActive : 0,
+                  var172 != null ? var172.entSuspended : 0,
+                  var172 != null ? var172.entWildlife : 0,
+                  var172 != null ? var172.entHostileMobs : 0,
+                  var172 != null ? var172.entBosses : 0
+               ),
+               String.format(
+                  "AI pathing load: %.2f ms / tick | Stuck counts: %d now/%d total",
+                  var172 != null ? (double)var172.pathingMsLast : 0.0,
+                  var172 != null ? var172.stuckNow : 0,
+                  var172 != null ? var172.stuckTotal : 0
+               )
             };
             float var157 = 0.0F;
 
@@ -929,6 +1033,31 @@ public final class Hud {
             for (String var167 : var160) {
                this.ui.text(10.0F, var149, var167, 0.95F, 0.97F, 1.0F, 1.0F, var18);
                var149 += 9.0F * var18;
+            }
+
+            // ---- STRATA 1.0 F3 bottom strip: night debt / grid / aura. The
+            // electrical grid reports W; the strip shows rounded kW.
+            String var185 = String.format(
+               "NIGHT DEBT: %.2f (%d, tide %s %ds) | GRID: %d kW / %d kW | TETHER AURA: %d",
+               var8.nightDebt.nightDebtScore,
+               var8.nightDebt.tier,
+               var8.nightDebt.tidePhase == 1 ? "warning" : (var8.nightDebt.tidePhase == 2 ? "tide" : "calm"),
+               var8.nightDebt.tideRemaining / 20,
+               var8.electrical != null ? Math.round(var8.electrical.totalSupply / 1000.0F) : 0,
+               var8.electrical != null ? Math.round(var8.electrical.totalDemand / 1000.0F) : 0,
+               bf.Main.tetherAuraCount
+            );
+            float var186 = var18 * 0.62F;
+            float var187 = (float)this.ui.textWidth(var185, var186) + 12.0F;
+            float var188 = (float)var2 - (9.0F * var186 + 10.0F) - 4.0F;
+            this.panelTac(4.0F, var188, var187, 9.0F * var186 + 10.0F, NEUTRAL, 0.62F);
+            this.ui.text(10.0F, var188 + 4.0F, var185, 0.95F, 0.9F, 0.75F, 1.0F, var186);
+
+            // ---- STRATA 1.0 F3+G: the compact frame/tick sparkline above
+            // the night-debt strip (720p-baseline scale, like the graphs).
+            if (var9.debugGraph) {
+               float var189 = Math.max(1.0F, (float)var2 / 720.0F);
+               this.profiler.drawSparkline(this.ui, 4.0F * var189, var188 - 6.0F * var189, var189);
             }
          } else if (var168) {
             // the F4 STATS page: the complete historical diagnostics set,
@@ -1665,6 +1794,24 @@ public final class Hud {
 
    public void setDropsLive(int var1) {
       this.dropsLive = var1;
+   }
+
+   private static MobManager liveMobs() {
+      try {
+         if (!F3_MOBS_TRIED) {
+            F3_MOBS_TRIED = true;
+            F3_MOBS_FIELD = bf.Main.class.getDeclaredField("mobs");
+            F3_MOBS_FIELD.setAccessible(true);
+         }
+
+         if (F3_MOBS_FIELD != null) {
+            return (MobManager)F3_MOBS_FIELD.get(null);
+         }
+      } catch (Throwable var1) {
+         F3_MOBS_FIELD = null;
+      }
+
+      return null;
    }
 
    public void setStats(Renderer var1) {

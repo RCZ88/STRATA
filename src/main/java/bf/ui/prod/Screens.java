@@ -48,6 +48,9 @@ public final class Screens {
     // ---- per-screen state ------------------------------------------------------
     private static int invSelected = -1;
     private static String invSearch = "";
+    /** S3: the active CATEGORY CHIP: all|resources|tools|circuitry|schematics
+    *  (the mission chips mapped onto the REAL item data - see invCategoryOf). */
+    private static String invCat = "all";
     private static String craftTag = "all";
     /** R14B P1: the settings search box - filters registry rows by label,
     *  help text and id (the typed registry is the authority). */
@@ -72,7 +75,7 @@ public final class Screens {
             case "inventory" -> invSelected = -1;
             case "crafting" -> {
             }
-            case "graphics", "display", "audio" -> syncSettingsRows();
+            case "graphics", "display", "audio", "sim" -> syncSettingsRows();
             default -> {
             }
         }
@@ -96,7 +99,7 @@ public final class Screens {
             case "character" -> bindCharacter(s);
             case "controls" -> bindControls(s);
             case "codex" -> bindCodex(s);
-            case "graphics", "display", "audio" -> bindSettings(s);
+            case "graphics", "display", "audio", "sim" -> bindSettings(s);
             case "confirm" -> bindConfirm();
             case "pause" -> bindPause(s);
             default -> {
@@ -116,8 +119,8 @@ public final class Screens {
 
     // ===================================================== INVENTORY
     private static String invSignature(PlayerInventory inv) {
-        StringBuilder sb = new StringBuilder(40);
-        for (int i = 0; i < 36; i++) {
+        StringBuilder sb = new StringBuilder(64);
+        for (int i = 0; i < PlayerInventory.SIZE; i++) {
             ItemStack st = inv.get(i);
             sb.append(st.isEmpty() ? 0 : st.itemId).append('x')
                 .append(st.count).append(':').append(st.durability).append(';');
@@ -125,6 +128,162 @@ public final class Screens {
         ItemStack h = KitApp.heldStack();
         sb.append(h == null || h.isEmpty() ? '-' : h.itemId + "x" + h.count);
         return sb.toString();
+    }
+
+    // ---- S3: CATEGORY CHIPS -> the real item data ---------------------------
+    /** the canonical chip ids the mission maps onto real categories. */
+    private static final String[] INV_CATS = {"all", "resources", "tools", "circuitry", "schematics"};
+
+    /** chip id of an item id - "RESOURCES / TOOLS & GEAR / CIRCUITRY & PARTS /
+     *  SCHEMATICS" mapped onto the authoritative registries: items.json
+     *  categories + Tools + weapons.json + ArmorRegistry + egg items +
+     *  blocks.json categories. */
+    private static String invCategoryOf(int itemId) {
+        if (itemId <= 0) return "resources";
+        if (itemId >= 1000) {
+            var piece = bf.game.ArmorRegistry.pieceFor(itemId);
+            if (piece != null) return "tools"; // armor pieces are wearable gear
+            var tool = bf.game.Tools.def(itemId);
+            if (tool != null) return "tools";
+            var def = bf.game.ItemRegistry.get().def(itemId);
+            if (def != null) {
+                String key = def.key == null ? "" : def.key;
+                // structure eggs + blueprints/archive docs are schematics
+                if (key.startsWith("egg_") || key.contains("blueprint")
+                    || def.category == bf.game.ItemRegistry.Category.ARCHIVE) {
+                    return "schematics";
+                }
+                if (def.weapon != null) return "tools";
+                // machine components: cells, cores, capacitors, relays
+                if (key.contains("cell") || key.contains("capacitor")
+                    || def.category == bf.game.ItemRegistry.Category.CORE) {
+                    return "circuitry";
+                }
+                // remaining materials + consumables are cargo/resources
+                return "resources";
+            }
+            return "resources";
+        }
+        // block items: blocks.json categories
+        String cat = bf.game.Blocks.category(itemId);
+        switch (cat == null ? "" : cat) {
+            case "machine", "light", "industrial", "built", "architectural", "decor":
+                return "circuitry"; // parts + assemblies you place
+            case "structure", "archive":
+                return "schematics"; // structure eggs + archive templates
+            default:
+                return "resources"; // ore/flora/wood/stone/metal/glass/liquid/natural
+        }
+    }
+
+    /** S3: does this stack pass the ACTIVE chip + text filter? */
+    private static boolean invItemMatches(ItemStack st, String q) {
+        if (st.isEmpty()) return false;
+        if (!q.isEmpty() && !nameOf(st.itemId).toLowerCase(Locale.ROOT).contains(q)) return false;
+        if (!invCat.equals("all") && !invCategoryOf(st.itemId).equals(invCat)) return false;
+        return true;
+    }
+
+    /** S3: one-line descriptor for the tooltip body. */
+    private static String itemDescriptor(ItemStack st) {
+        if (st.isEmpty()) return "EMPTY CARGO SLOT";
+        String cat = invCategoryOf(st.itemId);
+        switch (cat) {
+            case "tools" -> {
+                if (bf.game.ArmorRegistry.pieceFor(st.itemId) != null) return "EQUIPABLE ARMOR PIECE";
+                if (bf.game.Tools.def(st.itemId) != null) return "FIELD TOOL";
+                return "GRID-FORGED WEAPON";
+            }
+            case "circuitry" -> {
+                return "MACHINE COMPONENT / PART";
+            }
+            case "schematics" -> {
+                return "SCHEMATIC / STRUCTURE TEMPLATE";
+            }
+            default -> {
+                if (st.itemId < 1000) return "CONSTRUCTION BLOCK / RAW CARGO";
+                return "RAW MATERIAL / CARGO";
+            }
+        }
+    }
+
+    private static String romanTier(int ordinal) {
+        return switch (ordinal) {
+            case 0 -> "I";
+            case 1 -> "II";
+            case 2 -> "III";
+            case 3 -> "IV";
+            default -> "V";
+        };
+    }
+
+    /** S3: "TIER II - MAUL - MK 2" - the mk line for the analysis panel. */
+    private static String itemTierLine(ItemStack st) {
+        if (st.isEmpty()) return "-";
+        var tool = bf.game.Tools.def(st.itemId);
+        if (tool != null) {
+            String base = "TIER " + romanTier(tool.tier.ordinal()) + " - " + tool.kind.name();
+            return st.mk > 0 ? base + " - MK " + (st.mk + 1) : base;
+        }
+        var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
+        if (piece != null) {
+            return piece.set.toUpperCase(Locale.ROOT) + " - MK " + piece.mk;
+        }
+        var def = bf.game.ItemRegistry.get().def(st.itemId);
+        if (def != null && def.weapon != null) {
+            // the canon head families read by their lathe name
+            String family = bf.item.WeaponLoadout.headFamily(st.itemId);
+            String label = family != null
+                ? switch (family) {
+                    case "kinetic_rim_caster" -> "CUTTER";
+                    case "seam_pinner" -> "PIKE";
+                    case "hydraulic_anvil_clamp" -> "MAUL";
+                    default -> family.toUpperCase(Locale.ROOT);
+                }
+                : "WEAPON";
+            return "TIER " + romanTier(Math.min(4, st.mk)) + " - " + label + " - MK " + (st.mk + 1);
+        }
+        if (st.itemId < 1000) return "BLOCK - " + bf.game.Blocks.category(st.itemId).toUpperCase(Locale.ROOT);
+        var d2 = bf.game.ItemRegistry.get().def(st.itemId);
+        return d2 != null ? d2.category.name() : "CARGO";
+    }
+
+    /** S3: the category chip this item belongs to (ties the panel to the chips). */
+    private static String itemTypeLine(ItemStack st) {
+        if (st.isEmpty()) return "-";
+        return switch (invCategoryOf(st.itemId)) {
+            case "tools" -> "TOOLS & GEAR";
+            case "circuitry" -> "CIRCUITRY & PARTS";
+            case "schematics" -> "SCHEMATICS";
+            default -> "RESOURCES";
+        };
+    }
+
+    /** S3: damage/durability/reach (weapons), defense/hazard (armor), stack (cargo). */
+    private static String itemSpecLine(ItemStack st) {
+        if (st.isEmpty()) return "-";
+        List<String> parts = new ArrayList<>(3);
+        var tool = bf.game.Tools.def(st.itemId);
+        var def = bf.game.ItemRegistry.get().def(st.itemId);
+        var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
+        if (def != null && def.weapon != null) {
+            parts.add(String.format(Locale.ROOT, "DMG %.0f", def.weapon.damage));
+            parts.add(String.format(Locale.ROOT, "REACH %.1f", def.weapon.reach));
+        } else if (tool != null) {
+            parts.add("ATK " + tool.attack);
+            parts.add(String.format(Locale.ROOT, "SPD %.1fx", tool.speed));
+        }
+        if (piece != null) {
+            parts.add("DEF " + piece.defense);
+            parts.add("DR " + Math.round(piece.dr * 100) + "%");
+        }
+        if (st.maxDurability > 0) {
+            parts.add("DUR " + st.durability + "/" + st.maxDurability);
+        }
+        if (st.count > 1 && parts.isEmpty()) {
+            parts.add("STACK x" + st.count);
+        }
+        return parts.isEmpty() ? "-" : String.join(" / ", parts);
     }
 
     private static void bindInventory(KitApp.Services s) {
@@ -139,29 +298,51 @@ public final class Screens {
             invSearch = String.valueOf(sv);
         }
         String q = invSearch.toLowerCase(Locale.ROOT).trim();
+        // S3: chip-selected visibility booleans (the doc stacks a selected +
+        // unselected chip per category; only one is visible)
+        for (String c : INV_CATS) {
+            boolean on = invCat.equals(c);
+            setIfChanged("inv.catIs" + capital(c), on);
+            setIfChanged("inv.catNot" + capital(c), !on);
+        }
+        boolean filtered = !invCat.equals("all") || !q.isEmpty();
         // change-gated list rebuild: identical inventory -> zero relayout
-        String sig = invSignature(inv) + '|' + q + '|' + invSelected;
+        String sig = invSignature(inv) + '|' + q + '|' + invSelected + '|' + invCat;
         if (!sig.equals(invSig)) {
             invSig = sig;
             List<Map<String, Object>> hotbar = new ArrayList<>(9);
             for (int i = 0; i < 9; i++) hotbar.add(slotMap(inv.get(i), i));
             KitDocument.MODEL.set("inv.hotbar", hotbar);
-            List<Map<String, Object>> pack = new ArrayList<>(27);
-            for (int i = 9; i < 36; i++) pack.add(slotMap(inv.get(i), i));
+            // S6: the 36-slot pack (slots 9..44). S3: the chip+text filter
+            // applies here AND to the creative catalog below.
+            List<Map<String, Object>> pack = new ArrayList<>(PlayerInventory.SIZE - 9);
+            int matches = 0;
+            for (int i = 9; i < PlayerInventory.SIZE; i++) {
+                ItemStack st = inv.get(i);
+                if (filtered && !invItemMatches(st, q)) continue;
+                pack.add(slotMap(st, i));
+                if (!st.isEmpty() && invItemMatches(st, q)) matches++;
+            }
+            for (int i = 0; i < 9; i++) {
+                if (invItemMatches(inv.get(i), q)) matches++;
+            }
             KitDocument.MODEL.set("inv.pack", pack);
+            setIfChanged("inv.matchCount", filtered ? matches + " ITEMS" : (PlayerInventory.SIZE - 9) + " PACK SLOTS");
+            setIfChanged("inv.catEmpty", pack.isEmpty());
             if (creative) {
                 List<Map<String, Object>> catalog = new ArrayList<>();
                 for (int id = 1; id < 8192 && catalog.size() < 90; id++) {
                     var def = bf.game.ItemRegistry.get().def(id);
                     if (def == null) continue;
                     if (!q.isEmpty() && !def.name.toLowerCase(Locale.ROOT).contains(q)) continue;
+                    if (!invCat.equals("all") && !invCategoryOf(id).equals(invCat)) continue;
                     catalog.add(slotMap(new ItemStack(id, 1), -1));
                 }
                 KitDocument.MODEL.set("inv.catalog", catalog);
             }
         }
 
-        if (invSelected >= 0 && invSelected < 36 && !inv.get(invSelected).isEmpty()) {
+        if (invSelected >= 0 && invSelected < PlayerInventory.SIZE && !inv.get(invSelected).isEmpty()) {
             ItemStack st = inv.get(invSelected);
             var def = bf.game.ItemRegistry.get().def(st.itemId);
             var tool = bf.game.Tools.def(st.itemId);
@@ -192,15 +373,121 @@ public final class Screens {
                 sb.append(f[0]).append('=').append(f[1]);
             }
             setIfChanged("inv.selFacts", sb.toString());
+            setIfChanged("inv.selTierType", itemTierLine(st));
             setIfChanged("inv.selIcon", st.itemId);
             setIfChanged("inv.selIsArmor", piece != null);
+            // S3: CALIBRATE AT LATHE - weapon/tool + a lathe within 4 blocks
+            boolean calibratable = tool != null || (def != null && def.weapon != null);
+            boolean lathe = calibratable && latheNear(s);
+            setIfChanged("inv.canCalibrate", lathe);
+            // S3: SALVAGE FOR SCRAP - reverse recipe lookup + pack room
+            Crafting.Recipe sr = salvageRecipeFor(st.itemId);
+            boolean salvageable = sr != null && salvageRefund(sr, st.count, null);
+            setIfChanged("inv.canSalvage", salvageable);
+            String note;
+            if (calibratable && !lathe) {
+                note = "NO CALIBRATION LATHE WITHIN 4 BLOCKS";
+            } else if (!salvageable) {
+                note = sr == null ? "NO KNOWN SCHEMATIC BREAKDOWN" : "BREAKDOWN YIELDS NOTHING RECOVERABLE";
+            } else {
+                note = "";
+            }
+            setIfChanged("inv.actionNote", note);
         } else {
             setIfChanged("inv.selName", "");
             setIfChanged("inv.selCat", "");
             setIfChanged("inv.selFacts", "");
+            setIfChanged("inv.selTierType", "");
             setIfChanged("inv.selIsArmor", false);
+            setIfChanged("inv.canCalibrate", false);
+            setIfChanged("inv.canSalvage", false);
+            setIfChanged("inv.actionNote", "NOTHING SELECTED - LMB A CARGO SLOT");
         }
         setIfChanged("inv.held", heldLabel());
+    }
+
+    /** "all" -> "All" for the per-chip visibility booleans. */
+    private static String capital(String c) {
+        return Character.toUpperCase(c.charAt(0)) + c.substring(1);
+    }
+
+    // ---- S3: CALIBRATE AT LATHE proximity (the nearWorkbench pattern) ---------
+    private static long latheCheckAt = -10_000;
+    private static boolean latheNearCached;
+    private static int latheBlockId = -2;
+
+    /** true when an arc_calibration_lathe machine block stands within 4 blocks
+     *  of the player (the same +/-4 scan Main.workbenchNear uses; cached for
+     *  400ms so the per-frame bind pass never rescans chunks). */
+    private static boolean latheNear(KitApp.Services s) {
+        long now = System.currentTimeMillis();
+        if (now - latheCheckAt < 400) return latheNearCached;
+        latheCheckAt = now;
+        latheNearCached = false;
+        try {
+            bf.entity.Player p = s.player();
+            if (p == null) return false;
+            if (latheBlockId == -2) {
+                latheBlockId = bf.game.BlockRegistry.get().id("arc_calibration_lathe");
+            }
+            if (latheBlockId <= 0) return false;
+            bf.world.World w = p.world();
+            if (w == null) return false;
+            int px = (int) Math.floor(p.x);
+            int py = (int) Math.floor(p.y);
+            int pz = (int) Math.floor(p.z);
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    for (int dx = -4; dx <= 4; dx++) {
+                        if (w.getBlock(px + dx, py + dy, pz + dz) == latheBlockId) {
+                            latheNearCached = true;
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+            // proximity is a convenience, never a crash path
+        }
+        return latheNearCached;
+    }
+
+    // ---- S3: SALVAGE FOR SCRAP - the reverse recipe lookup --------------------
+    /** the recipe that PRODUCES this item id (first match, authoritative list). */
+    private static Crafting.Recipe salvageRecipeFor(int itemId) {
+        for (Crafting.Recipe r : Crafting.all()) {
+            if (r.outId == itemId) return r;
+        }
+        return null;
+    }
+
+    /** the salvage refund table: floor(need * 0.5) of each ingredient per
+     *  CRAFT the stack covers (count / outCount) - inherently lossy, so the
+     *  breakdown can never fabricate items. Pass a null map to only test
+     *  whether anything is recoverable. */
+    private static boolean salvageRefund(Crafting.Recipe r, int count, Map<Integer, Integer> out) {
+        boolean any = false;
+        for (Map.Entry<Integer, Integer> e : r.inputs.entrySet()) {
+            int perCraft = (int) Math.floor(e.getValue() * 0.5);
+            int total = (int) Math.floor((double) perCraft * count / Math.max(1, r.outCount));
+            if (total > 0) {
+                any = true;
+                if (out != null) out.put(e.getKey(), total);
+            }
+        }
+        return any;
+    }
+
+    /** free capacity for one item id across the whole pack (partial stacks + empties). */
+    private static int freeCapacity(PlayerInventory inv, int itemId) {
+        int max = Math.max(1, bf.game.ItemRegistry.maxStack(itemId));
+        int free = 0;
+        for (int i = 0; i < PlayerInventory.SIZE; i++) {
+            ItemStack st = inv.get(i);
+            if (st.isEmpty()) free += max;
+            else if (st.itemId == itemId) free += Math.max(0, st.maxStack() - st.count);
+        }
+        return free;
     }
 
     private static String invSig = "";
@@ -218,6 +505,11 @@ public final class Screens {
         m.put("icon", st.isEmpty() ? 0 : st.itemId);
         m.put("count", st.isEmpty() || st.count <= 1 ? "" : String.valueOf(st.count));
         m.put("name", st.isEmpty() ? "" : nameOf(st.itemId));
+        // S3: the extended per-item tooltip fields (title/body/facts)
+        m.put("desc", itemDescriptor(st));
+        m.put("tierLine", itemTierLine(st));
+        m.put("typeLine", itemTypeLine(st));
+        m.put("specLine", itemSpecLine(st));
         return m;
     }
 
@@ -259,6 +551,109 @@ public final class Screens {
             dst.subKind[i] = src.subKind[i];
             dst.subVal[i] = src.subVal[i];
         }
+    }
+
+    /** S3: pack list index -> real inventory slot. The filtered pack grid
+    *  carries each row's slotIndex; the unfiltered layout is the identity
+    *  mapping (itemIndex + 9), which is also the fallback the headless
+    *  batteries drive when no model rows exist. */
+    private static int packSlotIndex(int itemIndex) {
+        List<?> pack = (List<?>) KitDocument.MODEL.get("inv.pack");
+        if (pack != null && itemIndex >= 0 && itemIndex < pack.size()) {
+            Object m = pack.get(itemIndex);
+            if (m instanceof Map<?, ?> mm && mm.get("slotIndex") instanceof Number n) {
+                return n.intValue();
+            }
+        }
+        return itemIndex + 9;
+    }
+
+    /** S3: the CALIBRATE AT LATHE action - weapon/tool only, lathe within
+    *  4 blocks, tier from the live grid supply, catalyst consumed in
+    *  survival. The authoritative Enhancement.enhance mutates the stack
+    * in place (same op as the lathe panel's E key). */
+    private static void calibrateSelected(KitApp.Services s) {
+        PlayerInventory inv = s.inventory();
+        if (invSelected < 0 || invSelected >= PlayerInventory.SIZE
+            || inv.get(invSelected).isEmpty()) {
+            s.toast("SELECT A WEAPON OR TOOL TO CALIBRATE");
+            return;
+        }
+        ItemStack st = inv.get(invSelected);
+        var tool = bf.game.Tools.def(st.itemId);
+        var def = bf.game.ItemRegistry.get().def(st.itemId);
+        boolean calibratable = tool != null || (def != null && def.weapon != null);
+        if (!calibratable) {
+            s.toast("ONLY WEAPONS AND TOOLS CALIBRATE");
+            return;
+        }
+        if (!latheNear(s)) {
+            s.toast("NO CALIBRATION LATHE WITHIN 4 BLOCKS");
+            return;
+        }
+        bf.entity.Player p = s.player();
+        bf.world.World w = p != null ? p.world() : null;
+        if (w == null) {
+            s.toast("NO WORLD CONTEXT");
+            return;
+        }
+        bf.game.Enhancement.LatheTier tier = bf.game.Enhancement.tierFor(w.electrical.gridSupply());
+        boolean survival = p.isSurvival();
+        int catalyst = bf.game.ItemRegistry.get().resolve(bf.game.Enhancement.catalystFor(st.enhLevel));
+        boolean hasCatalyst = !survival || inv.hasItem(catalyst);
+        bf.game.Enhancement.OpResult res = bf.game.Enhancement.enhance(st, tier, hasCatalyst,
+            s.state() != null ? s.state().rng : new java.util.Random());
+        if (res.ok) {
+            if (survival) {
+                inv.consume(catalyst, 1);
+            }
+            s.toast("CALIBRATED +" + res.level
+                + (st.enhLevel % 4 == 0 ? "  SUBSTAT SLOT UNLOCKED" : ""));
+            KitApp.notify("LATHE", "CALIBRATED +" + res.level);
+        } else {
+            s.toast(res.reason);
+        }
+    }
+
+    /** S3: the SALVAGE FOR SCRAP action - reverse recipe lookup. Refunds
+    *  floor(need * 0.5) of each ingredient per CRAFT the stack covers
+    *  (lossy by construction - never fabricates items); refuses without pack
+    *  room and when the item is not a recipe output. */
+    private static void salvageSelected(KitApp.Services s) {
+        PlayerInventory inv = s.inventory();
+        if (invSelected < 0 || invSelected >= PlayerInventory.SIZE
+            || inv.get(invSelected).isEmpty()) {
+            s.toast("NOTHING SELECTED");
+            return;
+        }
+        ItemStack st = inv.get(invSelected);
+        String itemName = nameOf(st.itemId);
+        int count = st.count;
+        Crafting.Recipe r = salvageRecipeFor(st.itemId);
+        if (r == null) {
+            s.toast("NO KNOWN SCHEMATIC BREAKDOWN");
+            return;
+        }
+        Map<Integer, Integer> refund = new LinkedHashMap<>();
+        if (!salvageRefund(r, count, refund)) {
+            s.toast("BREAKDOWN YIELDS NOTHING RECOVERABLE");
+            return;
+        }
+        for (Map.Entry<Integer, Integer> e : refund.entrySet()) {
+            if (freeCapacity(inv, e.getKey()) < e.getValue()) {
+                s.toast("INSUFFICIENT ROOM - CLEAR PACK SPACE");
+                return;
+            }
+        }
+        inv.clearSlot(invSelected);
+        StringBuilder comps = new StringBuilder();
+        for (Map.Entry<Integer, Integer> e : refund.entrySet()) {
+            inv.add(e.getKey(), e.getValue());
+            if (comps.length() > 0) comps.append(" + ");
+            comps.append(e.getValue()).append("x ").append(nameOf(e.getKey()));
+        }
+        s.toast("SALVAGED x" + count + " -> " + comps);
+        KitApp.notify("SALVAGE", "x" + count + " " + itemName);
     }
 
     /** legacy-parity click semantics, extended with full identity preservation.
@@ -341,7 +736,12 @@ public final class Screens {
                 m.put("name", nameOf(r.outId) + (r.outCount > 1 ? " x" + r.outCount : ""));
                 m.put("desc", r.desc == null ? "" : r.desc);
                 m.put("craftable", locked == null);
-                m.put("state", locked != null ? locked : "READY");
+                // v6 S5: compact row state - the full locked reason stays in
+                // the details panel; long era strings overlapped the 120px column
+                m.put("state", locked == null ? "READY"
+                    : locked.startsWith("LOCKED") ? "ERA LOCKED"
+                    : locked.startsWith("NEEDS") ? "NO BENCH"
+                    : "MISSING PARTS");
                 m.put("station", r.station == Crafting.Station.WORKBENCH ? "BENCH" : "FIELD");
                 rows.add(m);
             }
@@ -396,7 +796,8 @@ public final class Screens {
     // ===================================================== ARMOR / LOADOUT
     private static void bindArmor(KitApp.Services s) {
         bf.item.Equipment eq = s.equipment();
-        String[] slotNames = {"HEAD", "CHEST", "LEGS", "FEET"};
+        // S4: mission labels for the four canonical equipment rows
+        String[] slotNames = {"HELMET // VISOR", "CHEST // RIG HARNESS", "LEGS // EXOSKELETON", "BOOTS // MAG-BOOTS"};
         List<Map<String, Object>> slots = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -416,10 +817,35 @@ public final class Screens {
             eq.dominantSet() == null ? 0 : eq.piecesOfSet(eq.dominantSet())));
         setIfChanged("armor.held", heldLabel());
 
+        // S4: [ INTEGRITY ] - live player HP (same source as char.hp)
+        bf.entity.Player p = s.player();
+        if (p != null) {
+            setIfChanged("armor.hp", p.health + " / 20 ("
+                + Math.round(p.health * 100.0 / 20.0) + "%)");
+        } else {
+            setIfChanged("armor.hp", "-");
+        }
+
+        // S4: [ HAZARD RESIST ] - the four canon hazard keys (no rift in canon)
+        setIfChanged("armor.hazGloom", String.format(Locale.ROOT, "%.0f%%", eq.hazardResist("gloom") * 100));
+        setIfChanged("armor.hazThermal", String.format(Locale.ROOT, "%.0f%%", eq.hazardResist("thermal") * 100));
+        setIfChanged("armor.hazPressure", String.format(Locale.ROOT, "%.0f%%", eq.hazardResist("pressure") * 100));
+        setIfChanged("armor.hazThinAir", String.format(Locale.ROOT, "%.0f%%", eq.hazardResist("thin_air") * 100));
+
+        // S4: [ GRID LOAD ] - the live electrical totals (world reached through
+        // the player ref the services already expose)
+        if (p != null && p.world() != null) {
+            setIfChanged("armor.gridLoad", String.format(Locale.ROOT, "%.1f / %.1f kW",
+                p.world().electrical.totalDemand / 1000.0F,
+                p.world().electrical.totalSupply / 1000.0F));
+        } else {
+            setIfChanged("armor.gridLoad", "- / - kW");
+        }
+
         // 3-socket weapon loadout: DISPLAY ONLY (the modular-vs-Mk canon
         // ruling is open - Track F decision 3; no mutation from this screen)
         bf.item.WeaponLoadout wl = s.loadout();
-        String[] socketNames = {"HEAD", "CAPACITOR", "RELIC"};
+        String[] socketNames = {"HEAD // CUTTER", "CAPACITOR // ARC CORE", "RELIC // WARDEN'S LAMP"};
         List<Map<String, Object>> sockets = new ArrayList<>(3);
         for (int i = 0; i < 3; i++) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -452,12 +878,21 @@ public final class Screens {
 
     // ===================================================== CONTROLS
     private static void bindControls(KitApp.Services s) {
+        // S7: per-row conflict highlight - rows whose current key is one of
+        // the conflicted ACTIONS paint their key plate in critJammed.
+        java.util.Set<String> conflicted = new java.util.HashSet<>();
+        for (bf.game.Keybinds.InputAction c : bf.game.Keybinds.conflicts()) {
+            conflicted.add(c.name());
+        }
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map.Entry<String, Integer> e : bf.game.Keybinds.all().entrySet()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("action", e.getKey());
             m.put("key", bf.game.Keybinds.keyName(e.getValue()));
             m.put("rebinding", kbRebinding != null && kbRebinding.equals(e.getKey()));
+            boolean isConflict = conflicted.contains(e.getKey());
+            m.put("rowConflict", isConflict);
+            m.put("rowOk", !isConflict);
             rows.add(m);
         }
         KitDocument.MODEL.set("kb.rows", rows);
@@ -560,7 +995,7 @@ public final class Screens {
      *  (an unregistered setting cannot appear; every row is real). */
     private static void syncSettingsRows() {
         String q = settingsSearch.toLowerCase(Locale.ROOT).trim();
-        for (String screen : new String[]{"graphics", "display", "audio"}) {
+        for (String screen : new String[]{"graphics", "display", "audio", "sim"}) {
             KitDocument d = KitApp.document(screen);
             if (d == null) continue;
             KitElement rows = KitApp.findByRawId(d.root, screen + ".rows");
@@ -754,6 +1189,7 @@ public final class Screens {
             case "nav.graphics" -> KitApp.show("graphics");
             case "nav.display" -> KitApp.show("display");
             case "nav.audio" -> KitApp.show("audio");
+            case "nav.sim" -> KitApp.show("sim");
 
             // ---- pause
             case "pause.new" -> {
@@ -773,15 +1209,24 @@ public final class Screens {
             case "pause.quit" -> s.quit();
 
             // ---- inventory (hotbar itemIndex 0-8 => slots 0-8;
-            //      pack itemIndex 0-26 => slots 9-35; distinct actions)
+            //      pack itemIndex => row.slotIndex (S3 filter-safe; falls back
+            //      to the identity 9+i layout when the model has no rows);
+            //      distinct actions)
             case "inv.hotbarSlot" -> {
                 invSelected = itemIndex;
                 clickInvSlot(itemIndex, button, mods);
             }
             case "inv.packSlot" -> {
-                invSelected = itemIndex + 9;
-                clickInvSlot(itemIndex + 9, button, mods);
+                int slot = packSlotIndex(itemIndex);
+                invSelected = slot;
+                clickInvSlot(slot, button, mods);
             }
+            // ---- S3: the CATEGORY CHIP row
+            case "inv.cat.all" -> invCat = "all";
+            case "inv.cat.resources" -> invCat = "resources";
+            case "inv.cat.tools" -> invCat = "tools";
+            case "inv.cat.circuitry" -> invCat = "circuitry";
+            case "inv.cat.schematics" -> invCat = "schematics";
             case "inv.slotCatalog" -> {
                 if (s.creativeMode() && itemIndex >= 0) {
                     List<?> cat = (List<?>) KitDocument.MODEL.get("inv.catalog");
@@ -817,6 +1262,16 @@ public final class Screens {
                     s.dropStack(held);
                     KitApp.setHeld(null, -1);
                 }
+            }
+            // ---- S3: CALIBRATE AT LATHE - the same authoritative
+            // Enhancement.enhance op the lathe panel runs (catalyst consume
+            // + grid tier), driven from the SELECTED stack.
+            case "inv.calibrate" -> {
+                calibrateSelected(s);
+            }
+            // ---- S3: SALVAGE FOR SCRAP - reverse recipe lookup, lossy refund
+            case "inv.salvage" -> {
+                salvageSelected(s);
             }
             case "inv.search" -> {
                 // committed by the textinput release path

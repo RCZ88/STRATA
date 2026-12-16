@@ -233,6 +233,19 @@ public final class DisplayService {
         }
     }
 
+    /** v6 F11 FIX: the quick toggle path (InputController.toggleFullscreen)
+     * reports here so the settings display screen's CURRENT line can never
+     * disagree with the real window state, and an in-flight 12-second
+     * candidate confirm is cancelled by the manual toggle (it owns the
+     * window again). Safe when never attached - mirror-only fields. */
+    public void noteQuickToggle(boolean fullscreen) {
+        if (phase == Phase.CONFIRMING) {
+            // the quick toggle wins: the pending confirm no longer owns the window
+            phase = fullscreen ? Phase.KEPT : Phase.RESTORED;
+        }
+        mode = fullscreen ? Mode.FULLSCREEN : Mode.WINDOWED;
+    }
+
     /** 5. never leave the user with a black screen: guaranteed windowed fallback. */
     private void safeFallback() {
         try {

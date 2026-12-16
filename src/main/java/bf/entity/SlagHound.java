@@ -35,17 +35,34 @@ public class SlagHound extends BoxmodelMob {
       double var9 = var2 - this.x;
       double var11 = var6 - this.z;
       double var13 = var9 * var9 + var11 * var11;
-      if (this.staggerTicks <= 0 && this.playerVulnerable) {
+      boolean varWanted = false;
+      if (this.staggerTicks <= 0 && this.playerVulnerable && this.shockedTicks <= 0 && this.overloadShutdownTicks <= 0) {
          double var15 = (double)(this.moveSpeed * (this.packRush ? 1.28F : 1.0F));
-         if (var13 > 2.5600000000000005) {
-            this.yaw = (float)Math.atan2(var9, -var11);
-            this.vx = this.vx + (Math.sin((double)this.yaw) * var15 - this.vx) * 0.3;
-            this.vz = this.vz + (-Math.cos((double)this.yaw) * var15 - this.vz) * 0.3;
-         }
+         // v5.9 UNFREEZE: the SLAG_HOUND brain def (band 3-5, strafes,
+         // ember-spit telegraphs) shipped as dead data - the override never
+         // called drive. Wire the data controller in front of the bespoke
+         // chase exactly like base Mob does; the pack-rush multiplier, the
+         // contact pounce and the molten buoyancy below stay untouched.
+         double varR15 = EnemyBrain.drive(this, var1, var2, var6, this.playerVulnerable, this.mobRng());
+         if (varR15 >= 0.0) {
+            var15 = varR15 * (double)(this.packRush ? 1.28F : 1.0F);
+            varWanted = varR15 > 0.0;
+            if (varWanted) {
+               this.vx = this.vx + (Math.sin((double)this.yaw) * var15 - this.vx) * 0.3;
+               this.vz = this.vz + (-Math.cos((double)this.yaw) * var15 - this.vz) * 0.3;
+            }
+         } else {
+            if (var13 > 2.5600000000000005) {
+               this.yaw = (float)Math.atan2(var9, -var11);
+               this.vx = this.vx + (Math.sin((double)this.yaw) * var15 - this.vx) * 0.3;
+               this.vz = this.vz + (-Math.cos((double)this.yaw) * var15 - this.vz) * 0.3;
+               varWanted = true;
+            }
 
-         if (var13 < 10.240000000000002 && var13 > 1.44 && this.attackCd <= 0) {
-            this.vx = this.vx + Math.sin((double)this.yaw) * 0.18;
-            this.vz = this.vz + -Math.cos((double)this.yaw) * 0.18;
+            if (var13 < 10.240000000000002 && var13 > 1.44 && this.attackCd <= 0) {
+               this.vx = this.vx + Math.sin((double)this.yaw) * 0.18;
+               this.vz = this.vz + -Math.cos((double)this.yaw) * 0.18;
+            }
          }
       }
 
@@ -75,6 +92,7 @@ public class SlagHound extends BoxmodelMob {
       }
 
       this.onGround = var16.onGround;
+      this.unstickTick(var1);
       this.age++;
       this.alive = !this.dead;
       if (this.hurtFlash > 0) {
@@ -98,6 +116,7 @@ public class SlagHound extends BoxmodelMob {
          this.walkAnim += var17 * 6.5;
       }
 
+      this.trackStuck(varWanted, var17);
       if (this.y < -4.0) {
          this.dead = true;
       }

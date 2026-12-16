@@ -317,12 +317,13 @@ public final class Inventory {
    }
 
    private int survivalSlotAt(Grid var1, double var2, double var4) {
-      for (int var6 = 0; var6 < 4; var6++) {
+      // S6: 4 pack rows (slots 9..44) + the hotbar row 4 (slots 0..8)
+      for (int var6 = 0; var6 < 5; var6++) {
          for (int var7 = 0; var7 < 9; var7++) {
             float var8 = var1.gx + (float)var7 * 34.0F;
             float var9 = var1.gy + (float)var6 * 34.0F;
             if (var2 >= (double)var8 && var2 <= (double)(var8 + 32.0F) && var4 >= (double)var9 && var4 <= (double)(var9 + 32.0F)) {
-               return var6 == 3 ? var7 : 9 + var6 * 9 + var7;
+               return var6 == 4 ? var7 : 9 + var6 * 9 + var7;
             }
          }
       }
@@ -338,7 +339,7 @@ public final class Inventory {
       int var7;
       int var8;
       if (var2 < 9) {
-         var7 = 3;
+         var7 = 4; // S6: the hotbar moved to grid row 4 (4 pack rows above it)
          var8 = var2;
       } else {
          var7 = (var2 - 9) / 9;
@@ -422,7 +423,7 @@ public final class Inventory {
          int var15r = 0;
          int var16r = -1;
 
-         for (int var17r = 0; var17r < 36 && var15r <= var14r; var17r++) {
+         for (int var17r = 0; var17r < PlayerInventory.SIZE && var15r <= var14r; var17r++) {
             ItemStack var18r = var12.get(var17r);
             if (var18r != null && !var18r.isEmpty() && ItemRegistry.get().category(var18r.itemId) == ItemRegistry.Category.WEAPON) {
                if (var15r == var14r) {
@@ -892,7 +893,7 @@ public final class Inventory {
       var6.ui.text(var5.px + 132.0F, var5.py + 34.0F, "CLICK = EQUIP TO HOTBAR", 0.5F, 0.54F, 0.6F, 0.8F, var8 * 0.65F);
       int var45r = 0;
 
-      for (int var46r = 0; var46r < 36 && var45r < 8; var46r++) {
+      for (int var46r = 0; var46r < PlayerInventory.SIZE && var45r < 8; var46r++) {
          ItemStack var47r = var7.get(var46r);
          if (var47r != null && !var47r.isEmpty() && ItemRegistry.get().category(var47r.itemId) == ItemRegistry.Category.WEAPON) {
             float var48r = var5.px + 16.0F + (float)var45r * 46.0F;
@@ -991,12 +992,12 @@ public final class Inventory {
          );
       }
 
-      for (int var9 = 0; var9 < 4; var9++) {
+      for (int var9 = 0; var9 < 5; var9++) {
          for (int var10 = 0; var10 < 9; var10++) {
-            int var11 = var9 == 3 ? var10 : 9 + var9 * 9 + var10;
+            int var11 = var9 == 4 ? var10 : 9 + var9 * 9 + var10;
             float var12 = var5.gx + (float)var10 * 34.0F;
             float var13 = var5.gy + (float)var9 * 34.0F;
-            boolean var14 = var9 == 3;
+            boolean var14 = var9 == 4;
             var6.ui.rect(var12, var13, 32.0F, 32.0F, var14 ? 0.115F : 0.09F, var14 ? 0.12F : 0.095F, var14 ? 0.135F : 0.11F, 0.92F);
             var6.ui.rect(var12, var13, 32.0F, 1.0F, var14 ? 0.22F : 0.17F, var14 ? 0.23F : 0.18F, var14 ? 0.26F : 0.2F, 0.9F);
             if (var14) {
@@ -1009,12 +1010,12 @@ public final class Inventory {
 
       int var40 = -1;
 
-      for (int var41 = 0; var41 < 4 && var40 < 0; var41++) {
+      for (int var41 = 0; var41 < 5 && var40 < 0; var41++) {
          for (int var44 = 0; var44 < 9; var44++) {
             float var46 = var5.gx + (float)var44 * 34.0F;
             float var48 = var5.gy + (float)var41 * 34.0F;
             if (this.mx >= (double)var46 && this.mx <= (double)(var46 + 32.0F) && this.my >= (double)var48 && this.my <= (double)(var48 + 32.0F)) {
-               var40 = var41 == 3 ? var44 : 9 + var41 * 9 + var44;
+               var40 = var41 == 4 ? var44 : 9 + var41 * 9 + var44;
                break;
             }
          }

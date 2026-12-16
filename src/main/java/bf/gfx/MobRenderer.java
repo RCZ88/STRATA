@@ -20,11 +20,37 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL45C;
 
 public final class MobRenderer {
+   // STRATA 1.0 perf: cached uniform names (was a String concat per cascade
+   // per mob batch per frame).
+   private static final String[] U_LIGHT_VP = new String[]{"uLightVP[0]", "uLightVP[1]", "uLightVP[2]"};
+   // STRATA 1.0 perf: the legacy quad-rig palette, hoisted out of the per-mob
+   // draw methods (was a fresh float[3] per color per legacy mob per frame;
+   // boxAt/face only READ these).
+   private static final float[] HUSK_HOOF = {0.25F, 0.24F, 0.38F};
+   private static final float[] HUSK_TORSO = {0.18F, 0.3F, 0.42F};
+   private static final float[] HUSK_HEAD = {0.38F, 0.5F, 0.34F};
+   private static final float[] HUSK_EYES = {0.05F, 0.02F, 0.02F};
+   private static final float[] KING_CROWN = {0.32F, 0.33F, 0.38F};
+   private static final float[] KING_CROWN_GLOW = {1.0F, 0.35F, 0.05F};
+   private static final float[] KING_CREST = {0.95F, 0.78F, 0.15F};
+   private static final float[] KING_SPIKE = {1.0F, 0.85F, 0.25F};
+   private static final float[] CINDER_HIDE = {0.3F, 0.13F, 0.08F};
+   private static final float[] CINDER_BACK = {0.22F, 0.1F, 0.06F};
+   private static final float[] CINDER_MAW = {1.0F, 0.45F, 0.08F};
+   private static final float[] CINDER_EYES = {1.0F, 0.55F, 0.1F};
+   private static final float[] STALKER_HIDE = {0.12F, 0.11F, 0.17F};
+   private static final float[] STALKER_EYES = {0.25F, 0.9F, 1.0F};
+   private static final float[] GRAZER_HIDE = {0.62F, 0.47F, 0.36F};
+   private static final float[] GRAZER_HEAD = {0.72F, 0.58F, 0.46F};
+   private static final float[] GRAZER_LEG = {0.5F, 0.38F, 0.28F};
    private final Shader shader;
    private final Shader prepassShader;
    private final int vao;
    private final int vbo;
    private final ByteBuffer buf = ByteBuffer.allocateDirect(131072).order(ByteOrder.nativeOrder());
+   /** STRATA 1.0 perf: boxAt corner scratch (was a double[8][3] per box per
+    * legacy mob per frame); sequential fill+read on the single render thread. */
+   private final double[][] boxCorners = new double[8][3];
    private int quads;
    private Renderer owner;
    private World world;
@@ -245,7 +271,7 @@ public final class MobRenderer {
             this.shader.set("uCSM", var20);
 
             for (int var25 = 0; var25 < 3; var25++) {
-               this.shader.set("uLightVP[" + var25 + "]", var18[var25]);
+               this.shader.set(U_LIGHT_VP[var25], var18[var25]);
             }
 
             this.shader.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
@@ -293,9 +319,9 @@ public final class MobRenderer {
 
    private void drawHusk(Mob var1, float var2, float var3, float var4) {
       float var5 = (float)Math.sin(var1.walkAnim) * 0.55F;
-      float[] var6 = new float[]{0.38F, 0.5F, 0.34F};
-      float[] var7 = new float[]{0.18F, 0.3F, 0.42F};
-      float[] var8 = new float[]{0.25F, 0.24F, 0.38F};
+      float[] var6 = HUSK_HEAD;
+      float[] var7 = HUSK_TORSO;
+      float[] var8 = HUSK_HOOF;
       double var9 = var1.ix(var4);
       double var11 = var1.iy(var4);
       double var13 = var1.iz(var4);
@@ -339,7 +365,7 @@ public final class MobRenderer {
          0.52 * (double)var3,
          0.08 * (double)var3,
          0.52 * (double)var3,
-         new float[]{0.05F, 0.02F, 0.02F},
+         HUSK_EYES,
          0.0F,
          var2,
          var15
@@ -360,7 +386,7 @@ public final class MobRenderer {
          0.86 * (double)var4,
          0.22 * (double)var4,
          0.42 * (double)var4,
-         new float[]{0.32F, 0.33F, 0.38F},
+         KING_CROWN,
          0.0F,
          var2,
          var11
@@ -372,7 +398,7 @@ public final class MobRenderer {
          0.55 * (double)var4,
          0.09 * (double)var4,
          0.55 * (double)var4,
-         new float[]{1.0F, 0.35F, 0.05F},
+         KING_CROWN_GLOW,
          1.0F,
          var2,
          var11
@@ -384,7 +410,7 @@ public final class MobRenderer {
          0.4 * (double)var4,
          0.14 * (double)var4,
          0.4 * (double)var4,
-         new float[]{0.95F, 0.78F, 0.15F},
+         KING_CREST,
          0.5F,
          var2,
          var11
@@ -399,7 +425,7 @@ public final class MobRenderer {
             0.09 * (double)var4,
             0.16 * (double)var4,
             0.09 * (double)var4,
-            new float[]{1.0F, 0.85F, 0.25F},
+            KING_SPIKE,
             0.8F,
             var2,
             var11
@@ -409,9 +435,9 @@ public final class MobRenderer {
 
    private void drawCinder(Mob var1, float var2, float var3) {
       float var4 = (float)Math.sin(var1.walkAnim * 1.8F) * 0.7F;
-      float[] var5 = new float[]{0.3F, 0.13F, 0.08F};
-      float[] var6 = new float[]{0.22F, 0.1F, 0.06F};
-      float[] var7 = new float[]{1.0F, 0.45F, 0.08F};
+      float[] var5 = CINDER_HIDE;
+      float[] var6 = CINDER_BACK;
+      float[] var7 = CINDER_MAW;
       double var8 = var1.ix(var3);
       double var10 = var1.iy(var3);
       double var12 = var1.iz(var3);
@@ -421,7 +447,7 @@ public final class MobRenderer {
       this.boxAt(var8, var10 + 0.3, var12, 0.46, 0.42, 0.34, var5, 0.25F, var2, var14);
       this.boxAt(var8, var10 + 0.44, var12, 0.2, 0.16, 0.36, var7, 0.9F, var2, var14);
       this.boxAt(var8, var10 + 0.72, var12, 0.38, 0.33, 0.38, var6, 0.0F, var2, var14);
-      this.boxAt(var8, var10 + 0.86, var12, 0.4, 0.08, 0.4, new float[]{1.0F, 0.55F, 0.1F}, 1.0F, var2, var14);
+      this.boxAt(var8, var10 + 0.86, var12, 0.4, 0.08, 0.4, CINDER_EYES, 1.0F, var2, var14);
       this.boxAt(var8, var10 + 0.98, var12, 0.34, 0.1, 0.34, var7, 0.4F, var2, var14);
       this.limb(var8, var10 + 0.62, var12, -0.26, 0.24, 0.12, 0.0, -var4 * 0.8F, var5, var2, var14, 0.24);
       this.limb(var8, var10 + 0.62, var12, 0.26, 0.24, 0.12, 0.0, var4 * 0.8F, var5, var2, var14, 0.24);
@@ -429,8 +455,8 @@ public final class MobRenderer {
 
    private void drawStalker(Mob var1, float var2, float var3) {
       float var4 = (float)Math.sin(var1.walkAnim * 1.15F) * 0.35F;
-      float[] var5 = new float[]{0.12F, 0.11F, 0.17F};
-      float[] var6 = new float[]{0.25F, 0.9F, 1.0F};
+      float[] var5 = STALKER_HIDE;
+      float[] var6 = STALKER_EYES;
       double var7 = var1.ix(var3);
       double var9 = var1.iy(var3);
       double var11 = var1.iz(var3);
@@ -446,9 +472,9 @@ public final class MobRenderer {
 
    private void drawGrazer(Mob var1, float var2, float var3) {
       float var4 = (float)Math.sin(var1.walkAnim) * 0.5F;
-      float[] var5 = new float[]{0.62F, 0.47F, 0.36F};
-      float[] var6 = new float[]{0.72F, 0.58F, 0.46F};
-      float[] var7 = new float[]{0.5F, 0.38F, 0.28F};
+      float[] var5 = GRAZER_HIDE;
+      float[] var6 = GRAZER_HEAD;
+      float[] var7 = GRAZER_LEG;
       double var8 = var1.ix(var3);
       double var10 = var1.iy(var3);
       double var12 = var1.iz(var3);
@@ -495,7 +521,9 @@ public final class MobRenderer {
    private void boxAt(double var1, double var3, double var5, double var7, double var9, double var11, float[] var13, float var14, float var15, float var16) {
       double var17 = Math.cos((double)var16);
       double var19 = Math.sin((double)var16);
-      double[][] var21 = new double[8][3];
+      // STRATA 1.0 perf: reused corner scratch, fully overwritten per box
+      // (was: a double[8][3] per box per legacy mob per frame).
+      double[][] var21 = this.boxCorners;
       int var22 = 0;
 
       for (byte var23 = -1; var23 <= 1; var23 += 2) {

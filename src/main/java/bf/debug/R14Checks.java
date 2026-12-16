@@ -187,8 +187,9 @@ final class R14Checks {
         try {
             var all = bf.gfx.SettingsRegistry.all();
             // R14B P0: 24 = 23 (11 graphics + 7 display + 5 audio) + display.gpuMode
-            check("r14 registry: schema carries " + all.size() + " settings (11 graphics + 8 display + 5 audio)",
-                all.size() == 24);
+            // v6 UI: 27 = 24 + the 3 new SIMULATION settings (timeScale/freezeTime/autosaveSec)
+            check("r14 registry: schema carries " + all.size() + " settings (11 graphics + 8 display + 5 audio + 3 sim)",
+                all.size() == 27);
             int consumers = 0;
             for (var st : all) {
                 if (st.id.startsWith("audio.")) consumers++;

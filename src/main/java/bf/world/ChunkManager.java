@@ -40,6 +40,17 @@ public final class ChunkManager {
    public int diagGenDecorated;
    private int lastCx = Integer.MAX_VALUE;
    private int lastCz = Integer.MAX_VALUE;
+   // v6 GC pass: reused per-frame scan lists, cached spiral (rebuilt only when
+   // the radius changes; absolute coords refreshed in place), hoisted
+   // comparators, and a free-memory guard for new gen/mesh job submissions.
+   private final ArrayList<Chunk> evictCandidates = new ArrayList<>();
+   private final ArrayList<Chunk> meshScan = new ArrayList<>();
+   private ArrayList<int[]> spiralCache;
+   private int spiralRadius = -1;
+   private static final Comparator<int[]> SPIRAL_ORDER = Comparator.comparingInt(var0 -> var0[2]);
+   private final Comparator<Chunk> evictOrder = Comparator.comparingLong(var2 -> (long)(-Math.abs(var2.cx - this.lastCx) - Math.abs(var2.cz - this.lastCz)));
+   private final Comparator<Chunk> meshOrder = Comparator.comparingLong(var2 -> (long)(Math.abs(var2.cx - this.lastCx) + Math.abs(var2.cz - this.lastCz)));
+   private boolean memguardActive;
 
    public void enableAsyncGen() {
       this.asyncGen = true;
@@ -67,7 +78,31 @@ public final class ChunkManager {
       }
    }
 
+   // v6 GC pass: skip NEW job submissions when free heap headroom (max - used)
+   // falls below 15% of max; resume above 20% (hysteresis). In-flight jobs
+   // always finish; the loading loop retries the same chunks next frame.
+   private boolean memguardOn() {
+      Runtime var1 = Runtime.getRuntime();
+      long var2 = var1.maxMemory() - (var1.totalMemory() - var1.freeMemory());
+      long var4 = var1.maxMemory();
+      if (!this.memguardActive) {
+         if (var4 > 0L && var2 < var4 * 15L / 100L) {
+            this.memguardActive = true;
+            System.err.println("[memguard] low heap headroom (free " + var2 + "/" + var4 + ") - deferring new gen/mesh jobs");
+         }
+      } else if (var2 > var4 * 20L / 100L) {
+         this.memguardActive = false;
+         System.err.println("[memguard] heap headroom recovered (free " + var2 + "/" + var4 + ") - resuming gen/mesh jobs");
+      }
+
+      return this.memguardActive;
+   }
+
    private void submitTerrainTask(int var1, int var2) {
+      if (this.memguardOn()) {
+         return;
+      }
+
       long var3 = Chunk.key(var1, var2);
       if (this.world.map.get(var3) == null) {
          if (this.genInFlight.add(var3)) {
@@ -118,6 +153,10 @@ public final class ChunkManager {
    }
 
    private void submitDecorateTask(Chunk var1) {
+      if (this.memguardOn()) {
+         return;
+      }
+
       long var2 = Chunk.key(var1.cx, var1.cz);
       if (var1.stage == Chunk.Stage.TERRAIN) {
          for (int var4 = -1; var4 <= 1; var4++) {
@@ -158,6 +197,10 @@ public final class ChunkManager {
    }
 
    private void submitLightTask(Chunk var1) {
+      if (this.memguardOn()) {
+         return;
+      }
+
       long var2 = Chunk.key(var1.cx, var1.cz);
       if (var1.stage == Chunk.Stage.DECORATED) {
          if (this.genInFlight.add(var2)) {
@@ -242,6 +285,10 @@ public final class ChunkManager {
    }
 
    private void submitMesh(Chunk var1) {
+      if (this.memguardOn()) {
+         return;
+      }
+
       long var2 = Chunk.key(var1.cx, var1.cz);
       if (this.inFlight.add(var2)) {
          this.ensurePool();
@@ -257,6 +304,7 @@ public final class ChunkManager {
                this.markMeshed(var1);
             }
 
+            Mesher.releaseBufs(var6);
             this.inFlight.remove(var2);
             this.diagSubmitted++;
             this.releaseSnapshot(var4);
@@ -299,11 +347,13 @@ public final class ChunkManager {
                   this.markMeshed(var3.chunk);
                }
 
+               Mesher.releaseBufs(var3.bufs);
                if (System.nanoTime() >= var1) {
                   break;
                }
             } else {
                this.diagDropped++;
+               Mesher.releaseBufs(var3.bufs);
             }
          }
 
@@ -450,8 +500,12 @@ public final class ChunkManager {
       this.lastCx = var5;
       this.lastCz = var6;
       this.drainFinished();
-      if (this.world.map.size() > (this.radius * 2 + 3) * (this.radius * 2 + 3) + 64) {
-         ArrayList<Chunk> var7 = new ArrayList<>();
+      int evictTarget = (this.radius * 2 + 3) * (this.radius * 2 + 3) + 64;
+      if (this.world.map.size() > evictTarget) {
+         // v6 GC pass: reused candidate list; deeper backlog (target+32) gets a
+         // bigger still-bounded per-frame eviction cap.
+         ArrayList<Chunk> var7 = this.evictCandidates;
+         var7.clear();
 
          for (Chunk var9 : this.world.map.values()) {
             if (Math.max(Math.abs(var9.cx - var5), Math.abs(var9.cz - var6)) > this.radius + 2) {
@@ -459,10 +513,11 @@ public final class ChunkManager {
             }
          }
 
-         var7.sort(Comparator.comparingLong(var2 -> (long)(-Math.abs(var2.cx - var5) - Math.abs(var2.cz - var6))));
+         var7.sort(this.evictOrder);
+         int evictCap = this.world.map.size() > evictTarget + 32 ? 32 : 8;
 
-         for (int var19 = 0; var19 < Math.min(8, var7.size()); var19++) {
-            Chunk var24 = (Chunk)var7.get(var19);
+         for (int var19 = 0; var19 < Math.min(evictCap, var7.size()); var19++) {
+            Chunk var24 = var7.get(var19);
             this.world.map.remove(Chunk.key(var24.cx, var24.cz));
             var24.unloaded = true; // v5.7 P0.5: invalidate chunk-memo entries
             if (this.save != null) {
@@ -475,17 +530,30 @@ public final class ChunkManager {
          }
       }
 
-      ArrayList<int[]> var18 = new ArrayList();
+      // v6 GC pass: spiral cached per radius (entries {absX, absZ, d2, dx, dz});
+      // only the absolute coords are refreshed as the player crosses chunks.
+      ArrayList<int[]> var18 = this.spiralCache;
+      if (var18 == null || this.spiralRadius != this.radius) {
+         this.spiralRadius = this.radius;
+         var18 = new ArrayList<>();
 
-      for (int var20 = -this.radius; var20 <= this.radius; var20++) {
-         for (int var25 = -this.radius; var25 <= this.radius; var25++) {
-            if (var20 * var20 + var25 * var25 <= this.radius * this.radius + this.radius) {
-               var18.add(new int[]{var5 + var20, var6 + var25, var20 * var20 + var25 * var25});
+         for (int var20 = -this.radius; var20 <= this.radius; var20++) {
+            for (int var25 = -this.radius; var25 <= this.radius; var25++) {
+               if (var20 * var20 + var25 * var25 <= this.radius * this.radius + this.radius) {
+                  var18.add(new int[]{var5 + var20, var6 + var25, var20 * var20 + var25 * var25, var20, var25});
+               }
             }
+         }
+
+         var18.sort(SPIRAL_ORDER);
+         this.spiralCache = var18;
+      } else {
+         for (int[] var10 : var18) {
+            var10[0] = var5 + var10[3];
+            var10[1] = var6 + var10[4];
          }
       }
 
-      var18.sort(Comparator.comparingInt(var0 -> var0[2]));
       if (this.asyncGen) {
          int var21 = 48;
 
@@ -576,7 +644,8 @@ public final class ChunkManager {
       }
 
       long var23 = System.nanoTime() + 5000000L;
-      ArrayList<Chunk> var28 = new ArrayList();
+      ArrayList<Chunk> var28 = this.meshScan;
+      var28.clear();
 
       for (Chunk var32 : this.world.map.values()) {
          if (var32.meshDirty
@@ -586,7 +655,7 @@ public final class ChunkManager {
          }
       }
 
-      var28.sort(Comparator.comparingLong(var2 -> (long)(Math.abs(var2.cx - var5) + Math.abs(var2.cz - var6))));
+      var28.sort(this.meshOrder);
       int var30 = 8;
 
       for (Chunk var35 : var28) {

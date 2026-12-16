@@ -5,38 +5,54 @@
   "classes": [
    "screen"
   ],
+  "style": {
+   "justify": "center"
+  },
   "children": [
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
-     "w": 960,
+     "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 8
+      },
       "children": [
        {
         "type": "text",
-        "text": "DISPLAY",
+        "text": "SYSTEM SETTINGS // DISPLAY",
         "classes": [
          "h1"
-        ]
+        ],
+        "style": {
+         "fontSize": 16,
+         "letterSpacing": 1
+        }
        },
        {
         "type": "textinput",
         "id": "display.searchField",
         "placeholder": "SEARCH SETTINGS...",
         "style": {
-         "w": 170,
-         "h": 28
+         "w": 130,
+         "h": 28,
+         "fontWeight": "bold",
+         "letterSpacing": 1
         },
         "bind": {
          "text": "set.search"
@@ -49,6 +65,8 @@
          "small"
         ],
         "style": {
+         "w": 100,
+         "fontSize": 8,
          "color": "powerArc"
         },
         "bind": {
@@ -63,7 +81,11 @@
          "btn",
          "btn-primary"
         ],
-        "style": {}
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
        },
        {
         "type": "button",
@@ -73,7 +95,9 @@
          "btn"
         ],
         "style": {
-         "w": 100
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
         }
        },
        {
@@ -84,7 +108,9 @@
          "btn"
         ],
         "style": {
-         "w": 100
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
         }
        },
        {
@@ -95,48 +121,66 @@
          "btn"
         ],
         "style": {
-         "w": 100
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "tabs",
       "children": [
        {
         "type": "tab",
+        "text": "CONTROLS",
+        "action": "nav.controls",
         "classes": [
          "tab"
-        ],
-        "action": "nav.graphics",
-        "text": "GRAPHICS"
+        ]
        },
        {
         "type": "tab",
+        "text": "GRAPHICS",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "DISPLAY",
+        "action": "nav.display",
         "classes": [
          "tab",
          "tab-selected"
-        ],
-        "action": "nav.display",
-        "text": "DISPLAY"
+        ]
        },
        {
         "type": "tab",
+        "text": "AUDIO",
+        "action": "nav.audio",
         "classes": [
          "tab"
-        ],
-        "action": "nav.audio",
-        "text": "AUDIO"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "SIMULATION",
+        "action": "nav.sim",
+        "classes": [
+         "tab"
+        ]
        }
       ]
      },
      {
       "type": "row",
+      "style": {
+       "gap": 14,
+       "alignCross": "center",
+       "dir": "row"
+      },
       "children": [
        {
         "type": "text",
@@ -178,19 +222,14 @@
          "fontSize": 11
         }
        }
-      ],
-      "style": {
-       "gap": 14,
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "scroll-area",
       "id": "display.rows",
       "style": {
-       "w": 900,
-       "h": 400,
+       "w": 880,
+       "h": 330,
        "grow": 1
       }
      },
@@ -203,23 +242,17 @@
       "id": "display.note"
      },
      {
-      "type": "text",
-      "text": "A DISPLAY MODE CHANGE OPENS A 12-SECOND CONFIRMATION AND AUTO-RESTORES THE PREVIOUS MODE",
-      "classes": [
-       "small"
-      ],
-      "style": {
-       "align": "center"
-      }
-     },
-     {
       "type": "column",
       "style": {
        "gap": 4
       },
       "children": [
        {
-        "type": "divider"
+        "type": "divider",
+        "style": {
+         "h": 1,
+         "shrink": 0
+        }
        },
        {
         "type": "text",
@@ -244,6 +277,9 @@
         "classes": [
          "small"
         ],
+        "style": {
+         "fontSize": 10
+        },
         "bind": {
          "text": "disp.gpuDetected"
         }
@@ -270,7 +306,7 @@
          "btn-primary"
         ],
         "style": {
-         "h": 32,
+         "h": 30,
          "w": 320
         },
         "bind": {
@@ -291,9 +327,6 @@
      }
     ]
    }
-  ],
-  "style": {
-   "justify": "center"
-  }
+  ]
  }
 }

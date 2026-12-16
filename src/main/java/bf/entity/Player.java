@@ -218,9 +218,16 @@ public final class Player extends Entity {
       this.vx = this.vy = this.vz = 0.0;
    }
 
+   // v6 GC pass: per-player scratch box refilled on every aabb() call (was a
+   // fresh Aabb per call, 1-2x/tick + renderer/input probes). Audit: no caller
+   // holds a Player aabb() result across another aabb() call; Physics.move()
+   // consumes the box within the call.
+   private final Aabb aabbScratch = new Aabb(-0.3, 0.0, -0.3, 0.3, 1.8, 0.3);
+   private static final int[][] RAIL_DIRS = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
    @Override
    public Aabb aabb() {
-      return new Aabb(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 1.8, this.z + 0.3);
+      return this.aabbScratch.set(this.x - 0.3, this.y, this.z - 0.3, this.x + 0.3, this.y + 1.8, this.z + 0.3);
    }
 
    public double eyeH() {
@@ -248,7 +255,7 @@ public final class Player extends Entity {
       int var3 = (int)Math.floor(this.y + 0.2);
       int var4 = (int)Math.floor(this.y + 1.0);
 
-      for (int[] var8 : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+      for (int[] var8 : RAIL_DIRS) {
          if (this.world.getBlock(var1 + var8[0], var3, var2 + var8[1]) == 188 || this.world.getBlock(var1 + var8[0], var4, var2 + var8[1]) == 193) {
             return true;
          }
@@ -755,6 +762,12 @@ public final class Player extends Entity {
 
       boolean var25 = this.onGround;
       this.onGround = var18.onGround;
+      // v6 GC pass: Physics.move hands out a reusable result; hoist the fields
+      // read after the ground-probe move below so the second move() cannot
+      // clobber them (values identical - read earlier from the same object).
+      boolean mrHitY = var18.hitY;
+      boolean mrStepped = var18.stepped;
+      int mrBoxes = var18.boxesChecked;
       if (var25 && !this.onGround && !var37 && !this.flying && this.vy <= 0.0 && !this.inWater()) {
          Physics.MoveResult var26 = Physics.move(this.world, this.aabb(), 0.0, -0.375, 0.0, false, false);
          if (var26.onGround && var36 - var26.y <= 0.375) {
@@ -788,7 +801,7 @@ public final class Player extends Entity {
          }
       }
 
-      if (var18.hitY && this.vy > 0.0) {
+      if (mrHitY && this.vy > 0.0) {
          this.vy = 0.0;
       }
 
@@ -825,8 +838,8 @@ public final class Player extends Entity {
                   this.vy,
                   this.vz,
                   this.onGround,
-                  var18.stepped ? 1 : 0,
-                  var18.boxesChecked
+                  mrStepped ? 1 : 0,
+                  mrBoxes
                );
          }
       }

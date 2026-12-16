@@ -9,26 +9,36 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
-     "w": 820,
+     "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 10
+      },
       "children": [
        {
         "type": "text",
         "text": "CHARACTER",
         "classes": [
          "h1"
-        ]
+        ],
+        "style": {
+         "letterSpacing": 3
+        }
        },
        {
         "type": "text",
@@ -48,27 +58,22 @@
          "btn"
         ],
         "style": {
-         "w": 100,
+         "w": 96,
          "h": 32
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "row",
       "style": {
-       "gap": 4,
+       "gap": 2,
        "dir": "row"
       },
       "children": [
        {
         "type": "tab",
-        "text": "INVENTORY",
+        "text": "[ F1: CARGO PACK ]",
         "action": "nav.inventory",
         "classes": [
          "tab"
@@ -76,7 +81,7 @@
        },
        {
         "type": "tab",
-        "text": "EQUIPMENT",
+        "text": "[ F2: RIG & EQUIPMENT ]",
         "action": "nav.armor",
         "classes": [
          "tab"
@@ -84,7 +89,31 @@
        },
        {
         "type": "tab",
-        "text": "CHARACTER",
+        "text": "[ F3: CALIBRATION & SCHEMATICS ]",
+        "action": "nav.crafting",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F4: CODEX & LOGS ]",
+        "action": "nav.codex",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F5: SYSTEM SETTINGS ]",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ CHARACTER ]",
         "action": "nav.character",
         "classes": [
          "tab",
@@ -94,20 +123,33 @@
       ]
      },
      {
-      "type": "divider"
+      "type": "divider",
+      "style": {
+       "h": 1,
+       "shrink": 0
+      }
      },
      {
       "type": "row",
+      "style": {
+       "gap": 18,
+       "alignCross": "start",
+       "dir": "row"
+      },
       "children": [
        {
         "type": "column",
         "classes": [
-         "panel"
+         "panel-riveted"
         ],
         "style": {
-         "w": 360,
+         "w": 420,
          "grow": 1,
-         "gap": 8
+         "gap": 8,
+         "pad": [
+          14,
+          14
+         ]
         },
         "children": [
          {
@@ -119,6 +161,10 @@
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -131,20 +177,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.hp"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -157,20 +203,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.stamina"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -183,20 +229,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.poise"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
-          "type": "divider"
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
          },
          {
           "type": "text",
@@ -207,6 +253,10 @@
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -219,20 +269,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.dr"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -245,20 +295,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.defense"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
           "type": "row",
+          "style": {
+           "justify": "between",
+           "dir": "row"
+          },
           "children": [
            {
             "type": "text",
@@ -271,20 +321,20 @@
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "char.set"
             }
            }
-          ],
-          "style": {
-           "justify": "between",
-           "dir": "row"
-          }
+          ]
          },
          {
-          "type": "divider"
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
          },
          {
           "type": "text",
@@ -299,6 +349,9 @@
           "classes": [
            "mono"
           ],
+          "style": {
+           "fontSize": 11
+          },
           "bind": {
            "text": "char.describe"
           }
@@ -308,17 +361,21 @@
        {
         "type": "column",
         "classes": [
-         "panel"
+         "panel-riveted"
         ],
         "style": {
          "w": 330,
          "grow": 1,
-         "gap": 8
+         "gap": 8,
+         "pad": [
+          14,
+          14
+         ]
         },
         "children": [
          {
           "type": "text",
-          "text": "HOTBAR",
+          "text": "HOTBAR SNAPSHOT",
           "classes": [
            "section-head"
           ]
@@ -346,19 +403,28 @@
            },
            "tooltip": {
             "title": "{name}",
-            "body": "HOTBAR SLOT {slotIndex}",
-            "facts": []
+            "body": "{desc}",
+            "facts": [
+             [
+              "TYPE",
+              "{typeLine}"
+             ]
+            ]
            }
           }
          },
          {
-          "type": "divider"
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
          },
          {
           "type": "text",
           "text": "IN HAND",
           "classes": [
-           "section-head"
+           "stat-label"
           ]
          },
          {
@@ -373,18 +439,13 @@
          }
         ]
        }
-      ],
-      "style": {
-       "gap": 20,
-       "alignCross": "start",
-       "dir": "row"
-      }
+      ]
      }
     ]
    }
-  ],
-  "style": {
-   "justify": "center"
-  }
+  ]
+ },
+ "style": {
+  "justify": "center"
  }
 }

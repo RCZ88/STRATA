@@ -162,7 +162,11 @@ public final class KitLayout {
             }
             String tok = t.substring(start, i);
             String candidate = line.isEmpty() ? tok : line + tok;
-            if (textW(candidate, el.style) <= avail || line.isEmpty()) {
+            // S2 NEATNESS: half-pixel grace absorbs measure/paint rounding
+            // (px() quantization + uiScale jitter) - without it a label that
+            // fits its own measured width exactly wraps its LAST character
+            // ("...PACK / ]") on the next frame. Real overflows are >> 0.5px.
+            if (textW(candidate, el.style) <= avail + 0.5F || line.isEmpty()) {
                 line.append(tok);
             } else {
                 el.lines.add(line.toString());
@@ -236,7 +240,9 @@ public final class KitLayout {
             float w = s.w >= 0 ? px(s.w) : (s.basis >= 0 ? px(s.basis) : Math.max(textW, px(s.padL) + px(s.padR)));
             float h = s.h >= 0 ? px(s.h) : (s.basis >= 0 && s.dir.equals("row") ? Math.max(textW, 20) : lineH);
             el.w = "toggle".equals(el.type) || "slider".equals(el.type) ? Math.max(w, px(48)) : w;
-            el.h = Math.max(h, "slot".equals(el.type) ? px(56) : 0);
+            // S2: the 56px slot floor applies only when the style does not pin
+            // an explicit h (the 6x6 pack grid uses 52px cells to fit 720p).
+            el.h = "slot".equals(el.type) && s.h < 0 ? Math.max(h, px(56)) : h;
         }
     }
 
@@ -332,6 +338,20 @@ public final class KitLayout {
                 boolean explicitW = c.style.w >= 0 || c.style.basis >= 0;
                 String align = s.alignCross;
                 if ("start".equals(align) && container && !explicitW) align = "stretch";
+                // S2 NEATNESS GUARD: a leaf WIDER than the column's content
+                // box is clamped + re-wrapped - leaf text must never spill
+                // past its parent panel (the "shouldn't overflow" law).
+                float contentW = Math.max(0, el.w - padL - padR);
+                if (!container && c.w > contentW) {
+                    c.w = contentW;
+                    if (c.text != null && !c.text.isEmpty() && !"textinput".equals(c.type)) {
+                        wrapText(c, c.text);
+                        if (c.style.h < 0) {
+                            float lh = font.lineHeight(px(c.style.fontSize));
+                            c.h = c.lines.size() * lh + px(c.style.padT) + px(c.style.padB);
+                        }
+                    }
+                }
                 switch (align) {
                     case "center" -> c.x = el.x + padL + Math.max(0, el.w - padL - padR - c.w) * 0.5F;
                     case "end" -> c.x = el.x + el.w - padR - c.w;

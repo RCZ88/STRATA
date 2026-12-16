@@ -2,7 +2,7 @@
 # R14 distribution split: the 50MB single release zip exceeds some download
 # paths' ~20MB per-file limit, so the SAME release tree is published as three
 # independently downloadable part zips, each hard-verified <= 19,500,000
-# bytes. All parts share the STRATA_R14_PLAYABLE/ top-level prefix, so
+# bytes. All parts share the STRATA_1_0_PLAYABLE/ top-level prefix, so
 # extracting every part into the same folder byte-reconstructs the release
 # (proven by the reconstruction diff below). Exclusions match the full zip.
 #
@@ -13,15 +13,15 @@
 #                                  evidence, DesignBridge, round scripts)
 set -euo pipefail
 ROOT="/home/z/my-project"
-STAGE="$ROOT/work/round14_zip/STRATA_R14_PLAYABLE"
+STAGE="$ROOT/work/round14_zip/STRATA_1_0_PLAYABLE"
 DL="$ROOT/download"
 LIMIT=19500000
 XCL=(-x "*.db" -x "*.db-wal" -x "*.db-shm" -x "*/saves/*" -x "*.jar.sha256")
 
 declare -A UNITS=(
-  [STRATA_R14_PART1_LIBS_AND_LAUNCHERS]="lib settings.json controls.json play-linux-mac.sh PLAY_WINDOWS.bat native probe templates"
-  [STRATA_R14_PART2_GAME_CODE_AND_CONTENT]="src build"
-  [STRATA_R14_PART3_DOCS_AND_TOOLING]="docs designbridge scripts"
+  [STRATA_1_0_PART1_LIBS_AND_LAUNCHERS]="lib settings.json controls.json play-linux-mac.sh PLAY_WINDOWS.bat native probe templates"
+  [STRATA_1_0_PART2_GAME_CODE_AND_CONTENT]="src build"
+  [STRATA_1_0_PART3_DOCS_AND_TOOLING]="docs designbridge scripts"
 )
 
 # R14B: the visual evidence set (uiprod screens + tree captures + bench) grew
@@ -32,24 +32,24 @@ declare -A EVIDENCE_MOVES=(
   [r14_evidence]="docs/r14_evidence"
 )
 
-# zip from the PARENT so every part carries the STRATA_R14_PLAYABLE/ prefix,
+# zip from the PARENT so every part carries the STRATA_1_0_PLAYABLE/ prefix,
 # matching the full release zip: extracting all parts into one folder merges
 cd "${STAGE%/*}"
 BASE="${STAGE##*/}"
 echo "== zipping parts (limit $LIMIT bytes) =="
-rm -f "$DL"/STRATA_R14_PART*.zip
+rm -f "$DL"/STRATA_1_0_PART*.zip
 TOTAL_ENTRIES=0
 # the evidence tree moves out of PART3 and into PART4 before zipping
-EVSTAGE="$ROOT/work/round14_zip/STRATA_R14_EVIDENCE_STAGE"
+EVSTAGE="$ROOT/work/round14_zip/STRATA_1_0_EVIDENCE_STAGE"
 rm -rf "$EVSTAGE"
-mkdir -p "$EVSTAGE/STRATA_R14_PLAYABLE/docs"
-mv "$STAGE/docs/r14_evidence" "$EVSTAGE/STRATA_R14_PLAYABLE/docs/" 2>/dev/null || true
+mkdir -p "$EVSTAGE/STRATA_1_0_PLAYABLE/docs"
+mv "$STAGE/docs/r14_evidence" "$EVSTAGE/STRATA_1_0_PLAYABLE/docs/" 2>/dev/null || true
 
-for name in STRATA_R14_PART1_LIBS_AND_LAUNCHERS STRATA_R14_PART2_GAME_CODE_AND_CONTENT STRATA_R14_PART3_DOCS_AND_TOOLING STRATA_R14_PART4_VISUAL_EVIDENCE; do
+for name in STRATA_1_0_PART1_LIBS_AND_LAUNCHERS STRATA_1_0_PART2_GAME_CODE_AND_CONTENT STRATA_1_0_PART3_DOCS_AND_TOOLING STRATA_1_0_PART4_VISUAL_EVIDENCE; do
   out="$DL/$name.zip"
   rm -f "$out"
-  if [ "$name" = "STRATA_R14_PART4_VISUAL_EVIDENCE" ]; then
-    ( cd "$EVSTAGE/.." && zip -qr "$out" "STRATA_R14_EVIDENCE_STAGE/STRATA_R14_PLAYABLE" "${XCL[@]}" ) >/dev/null 2>&1 || true
+  if [ "$name" = "STRATA_1_0_PART4_VISUAL_EVIDENCE" ]; then
+    ( cd "$EVSTAGE/.." && zip -qr "$out" "STRATA_1_0_EVIDENCE_STAGE/STRATA_1_0_PLAYABLE" "${XCL[@]}" ) >/dev/null 2>&1 || true
     # re-root: rename the staging prefix inside the zip
     if [ -s "$out" ]; then
       python3 - "$out" <<'PY'
@@ -59,7 +59,7 @@ tmp = zp + ".tmp"
 with zipfile.ZipFile(zp) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
     for it in zin.infolist():
         data = zin.read(it.filename)
-        nf = it.filename.replace("STRATA_R14_EVIDENCE_STAGE/STRATA_R14_PLAYABLE/", "STRATA_R14_PLAYABLE/", 1)
+        nf = it.filename.replace("STRATA_1_0_EVIDENCE_STAGE/STRATA_1_0_PLAYABLE/", "STRATA_1_0_PLAYABLE/", 1)
         zout.writestr(nf, data)
 os.replace(tmp, zp)
 PY
@@ -79,15 +79,15 @@ PY
 done
 
 # put the evidence back so the reconstruction proof compares the COMPLETE tree
-mv "$EVSTAGE/STRATA_R14_PLAYABLE/docs/r14_evidence" "$STAGE/docs/" 2>/dev/null || true
+mv "$EVSTAGE/STRATA_1_0_PLAYABLE/docs/r14_evidence" "$STAGE/docs/" 2>/dev/null || true
 rm -rf "$EVSTAGE"
 
 echo "== reconstruction proof: extract all parts, diff against staging =="
 RECON=$(mktemp -d)
-for z in "$DL"/STRATA_R14_PART*.zip; do
+for z in "$DL"/STRATA_1_0_PART*.zip; do
   unzip -q "$z" -d "$RECON"
 done
-if diff -r "$RECON/STRATA_R14_PLAYABLE" "$STAGE" > "$RECON/diff.txt" 2>&1; then
+if diff -r "$RECON/STRATA_1_0_PLAYABLE" "$STAGE" > "$RECON/diff.txt" 2>&1; then
   echo "RECONSTRUCTION OK: the four parts byte-reconstruct the release tree ($TOTAL_ENTRIES entries)"
 else
   echo "RECONSTRUCTION MISMATCH:"; head -20 "$RECON/diff.txt"; exit 1
@@ -100,20 +100,20 @@ python3 - "$DL" "$SUMS" <<'PYEOF'
 import os, hashlib, sys
 dl, sums = sys.argv[1], sys.argv[2]
 lines = open(sums).read().splitlines()
-names = sorted(f for f in os.listdir(dl) if f.startswith("STRATA_R14_PART") and f.endswith(".zip"))
+names = sorted(f for f in os.listdir(dl) if f.startswith("STRATA_1_0_PART") and f.endswith(".zip"))
 for n in names:
     h = hashlib.sha256(open(os.path.join(dl, n), "rb").read()).hexdigest()
     cnt = 0
     import zipfile
     with zipfile.ZipFile(os.path.join(dl, n)) as z:
         cnt = sum(1 for i in z.infolist() if not i.is_dir())
-    tag = n.replace("STRATA_R14_", "").replace(".zip", "")
-    lines = [l for l in lines if "STRATA_R14_PART" not in l]
+    tag = n.replace("STRATA_1_0_", "").replace(".zip", "")
+    lines = [l for l in lines if "STRATA_1_0_PART" not in l]
     lines.append(f"{h}  {n}  # R14 part ({cnt} file entries) - extract all parts into the same folder")
 open(sums, "w").write("\n".join(lines) + "\n")
 print("\n".join(l for l in lines if "PART" in l))
 PYEOF
 
 echo "== recycle insurance: copy parts next to the git bundle in backup_r14/ =="
-cp "$DL"/STRATA_R14_PART*.zip "$ROOT/backup_r14/" 2>/dev/null || true
-ls -la "$DL"/STRATA_R14_PART*.zip
+cp "$DL"/STRATA_1_0_PART*.zip "$ROOT/backup_r14/" 2>/dev/null || true
+ls -la "$DL"/STRATA_1_0_PART*.zip

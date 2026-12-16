@@ -133,7 +133,8 @@ public final class Crafting {
          case 1 -> "ERA 1 - POWER THE SUBSTATION SHRINE";
          case 2 -> "ERA 2 - RESTORE THE TURBINE HALL";
          case 3 -> "ERA 3 - HV LINE (AFTER VALKOR)";
-         default -> null;
+         // v6: era 0 = ungated schematic - an honest label instead of 'null'
+         default -> "OPEN ACCESS - NO MILESTONE NEEDED";
       };
    }
 

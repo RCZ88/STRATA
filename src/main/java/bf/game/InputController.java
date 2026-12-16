@@ -200,6 +200,51 @@ public final class InputController {
 
          GLFW.glfwSetWindowMonitor(this.window, 0L, 100, 100, var5, var4, -1);
       }
+
+      // v6 F11 FIX: sync the DisplayService mirror so the settings display
+      // screen's CURRENT line always matches the real window state, and an
+      // in-flight 12-second mode confirm is cancelled by the manual toggle.
+      try {
+         bf.ui.kit.DisplayService.get().noteQuickToggle(this.fullscreen);
+      } catch (Throwable var7) {
+         // display service never attached (headless/harness) - nothing to sync
+      }
+   }
+
+   /** v6 workspace keys: on every workspace-family screen the physical F1-F5
+    * keys switch the five tabs (matching the "[ F1: CARGO PACK ]" labels), and
+    * physical Q drops the selected stack on the inventory screen (the DROP
+    * STACK (Q) button label). Consumed -> true. */
+   private boolean workspaceHotkey(int var1) {
+      String var2 = bf.ui.kit.KitApp.current();
+      if (var2 == null) {
+         return false;
+      } else {
+         switch (var2) {
+            case "inventory":
+            case "armor":
+            case "crafting":
+            case "character":
+            case "codex":
+            case "graphics":
+            case "display":
+            case "audio":
+            case "controls":
+               if (var1 >= 290 && var1 <= 294) {
+                  String[] var3 = new String[]{"nav.inventory", "nav.armor", "nav.crafting", "nav.codex", "nav.graphics"};
+                  bf.ui.kit.KitApp.clickAction(var2, var3[var1 - 290], -1);
+                  return true;
+               }
+
+               if ("inventory".equals(var2) && var1 == 81) {
+                  bf.ui.kit.KitApp.clickAction("inventory", "inv.dropHeld", -1);
+                  return true;
+               }
+               return false;
+            default:
+               return false;
+         }
+      }
    }
 
    private void updateUiScale() {
@@ -302,6 +347,10 @@ public final class InputController {
                         // capture runs before any other key handling (C1/C2)
                         if (bf.ui.prod.Screens.kbIsRebinding()) {
                            bf.ui.prod.Screens.kbCaptureKey(var3);
+                        } else if (this.workspaceHotkey(var3)) {
+                           // v6 workspace keys (F1-F5 tab row labels + Q drop):
+                           // consumed before generic KitApp key handling
+                           return;
                         } else if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
                            if (bf.ui.kit.KitApp.active()) {
                               bf.ui.kit.KitApp.escape();
@@ -526,6 +575,16 @@ public final class InputController {
                                  }
                               }
                            } else if (Keybinds.is(Keybinds.InputAction.SHAPE, var3) || Keybinds.is(Keybinds.InputAction.SHAPE_ALT, var3)) {
+                              // STRATA 1.0 F3+G: with the F3 overlay up, the G
+                              // bind (SHAPE) toggles the compact frame/tick
+                              // sparkline instead of the chisel, and is consumed
+                              // here (V keeps shaping; with F3 off, G/V shape as
+                              // before). Reached only with no modal UI open.
+                              if (Keybinds.is(Keybinds.InputAction.SHAPE, var3) && this.state.debug) {
+                                 this.state.debugGraph = !this.state.debugGraph;
+                                 return;
+                              }
+
                               int var16 = this.state.inventory.heldId(this.state.slot);
                               if (var16 > 0 && var16 < Blocks.COUNT && Blocks.solid(var16)) {
                                  this.state.heldShapeForm = (this.state.heldShapeForm + 1) % 13;

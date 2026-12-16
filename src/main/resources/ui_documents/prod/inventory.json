@@ -9,34 +9,46 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
      "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 10
+      },
       "children": [
        {
         "type": "text",
-        "text": "INVENTORY",
+        "text": "CARGO MANIFEST",
         "classes": [
          "h1"
-        ]
+        ],
+        "style": {
+         "letterSpacing": 3
+        }
        },
        {
         "type": "textinput",
         "id": "inv.searchField",
-        "placeholder": "SEARCH...",
+        "placeholder": "SEARCH MANIFEST...",
         "style": {
-         "w": 220,
-         "h": 32
+         "w": 200,
+         "h": 32,
+         "fontWeight": "bold",
+         "letterSpacing": 1
         },
         "bind": {
          "text": "inv.search"
@@ -60,27 +72,22 @@
          "btn"
         ],
         "style": {
-         "w": 100,
+         "w": 96,
          "h": 32
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "row",
       "style": {
-       "gap": 4,
+       "gap": 2,
        "dir": "row"
       },
       "children": [
        {
         "type": "tab",
-        "text": "INVENTORY",
+        "text": "[ F1: CARGO PACK ]",
         "action": "nav.inventory",
         "classes": [
          "tab",
@@ -89,7 +96,7 @@
        },
        {
         "type": "tab",
-        "text": "EQUIPMENT",
+        "text": "[ F2: RIG & EQUIPMENT ]",
         "action": "nav.armor",
         "classes": [
          "tab"
@@ -97,7 +104,31 @@
        },
        {
         "type": "tab",
-        "text": "CHARACTER",
+        "text": "[ F3: CALIBRATION & SCHEMATICS ]",
+        "action": "nav.crafting",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F4: CODEX & LOGS ]",
+        "action": "nav.codex",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F5: SYSTEM SETTINGS ]",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ CHARACTER ]",
         "action": "nav.character",
         "classes": [
          "tab"
@@ -106,24 +137,194 @@
       ]
      },
      {
+      "type": "row",
+      "style": {
+       "gap": 6,
+       "dir": "row",
+       "alignCross": "center"
+      },
+      "children": [
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "button",
+          "text": "[ ALL ]",
+          "action": "inv.cat.all",
+          "classes": [
+           "chip",
+           "chip-selected"
+          ],
+          "bind": {
+           "visible": "inv.catIsAll"
+          }
+         },
+         {
+          "type": "button",
+          "text": "[ ALL ]",
+          "action": "inv.cat.all",
+          "classes": [
+           "chip"
+          ],
+          "bind": {
+           "visible": "inv.catNotAll"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "button",
+          "text": "[ RESOURCES ]",
+          "action": "inv.cat.resources",
+          "classes": [
+           "chip",
+           "chip-selected"
+          ],
+          "bind": {
+           "visible": "inv.catIsResources"
+          }
+         },
+         {
+          "type": "button",
+          "text": "[ RESOURCES ]",
+          "action": "inv.cat.resources",
+          "classes": [
+           "chip"
+          ],
+          "bind": {
+           "visible": "inv.catNotResources"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "button",
+          "text": "[ TOOLS & GEAR ]",
+          "action": "inv.cat.tools",
+          "classes": [
+           "chip",
+           "chip-selected"
+          ],
+          "bind": {
+           "visible": "inv.catIsTools"
+          }
+         },
+         {
+          "type": "button",
+          "text": "[ TOOLS & GEAR ]",
+          "action": "inv.cat.tools",
+          "classes": [
+           "chip"
+          ],
+          "bind": {
+           "visible": "inv.catNotTools"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "button",
+          "text": "[ CIRCUITRY & PARTS ]",
+          "action": "inv.cat.circuitry",
+          "classes": [
+           "chip",
+           "chip-selected"
+          ],
+          "bind": {
+           "visible": "inv.catIsCircuitry"
+          }
+         },
+         {
+          "type": "button",
+          "text": "[ CIRCUITRY & PARTS ]",
+          "action": "inv.cat.circuitry",
+          "classes": [
+           "chip"
+          ],
+          "bind": {
+           "visible": "inv.catNotCircuitry"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "button",
+          "text": "[ SCHEMATICS ]",
+          "action": "inv.cat.schematics",
+          "classes": [
+           "chip",
+           "chip-selected"
+          ],
+          "bind": {
+           "visible": "inv.catIsSchematics"
+          }
+         },
+         {
+          "type": "button",
+          "text": "[ SCHEMATICS ]",
+          "action": "inv.cat.schematics",
+          "classes": [
+           "chip"
+          ],
+          "bind": {
+           "visible": "inv.catNotSchematics"
+          }
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "hud-chip"
+        ],
+        "style": {
+         "fontWeight": "bold"
+        },
+        "bind": {
+         "text": "inv.matchCount"
+        }
+       }
+      ]
+     },
+     {
       "type": "divider",
       "style": {
-       "w": 880
+       "h": 1,
+       "shrink": 0
       }
      },
      {
       "type": "row",
+      "style": {
+       "gap": 18,
+       "alignCross": "start",
+       "dir": "row"
+      },
       "children": [
        {
         "type": "column",
         "style": {
-         "w": 620,
-         "gap": 14
+         "w": 472,
+         "gap": 8,
+         "shrink": 0
         },
         "children": [
          {
           "type": "text",
-          "text": "HOTBAR",
+          "text": "HOTBAR // QUICK ACCESS",
           "classes": [
            "section-head"
           ]
@@ -143,17 +344,29 @@
            "classes": [
             "slot"
            ],
+           "style": {
+            "w": 52,
+            "h": 52
+           },
            "text": "{count}",
            "bind": {
             "icon": "item.icon"
            },
            "tooltip": {
             "title": "{name}",
-            "body": "HOTBAR SLOT {slotIndex}",
+            "body": "{desc}",
             "facts": [
              [
-              "COUNT",
-              "{count}"
+              "TIER",
+              "{tierLine}"
+             ],
+             [
+              "TYPE",
+              "{typeLine}"
+             ],
+             [
+              "SPECS",
+              "{specLine}"
              ]
             ]
            }
@@ -161,80 +374,127 @@
          },
          {
           "type": "text",
-          "text": "PACK",
+          "text": "PACK // 6X6 CARGO GRID",
           "classes": [
            "section-head"
-          ]
-         },
-         {
-          "type": "slotgrid",
+          ],
           "style": {
-           "cols": 9,
-           "gap": 6
-          },
-          "bind": {
-           "list": "inv.pack"
-          },
-          "template": {
-           "type": "slot",
-           "action": "inv.packSlot",
-           "classes": [
-            "slot"
-           ],
-           "text": "{count}",
-           "bind": {
-            "icon": "item.icon"
-           },
-           "tooltip": {
-            "title": "{name}",
-            "body": "PACK SLOT",
-            "facts": [
-             [
-              "COUNT",
-              "{count}"
-             ]
-            ]
-           }
+           "grow": 0
           }
          },
          {
-          "type": "column",
-          "bind": {
-           "visible": "inv.creative"
+          "type": "scroll-area",
+          "style": {
+           "w": 472,
+           "h": 348,
+           "grow": 0
           },
           "children": [
            {
-            "type": "text",
-            "text": "CREATIVE CATALOG",
-            "classes": [
-             "section-head"
-            ]
-           },
-           {
             "type": "slotgrid",
             "style": {
-             "cols": 9,
+             "cols": 6,
              "gap": 6
             },
             "bind": {
-             "list": "inv.catalog"
+             "list": "inv.pack"
             },
             "template": {
              "type": "slot",
-             "action": "inv.slotCatalog",
+             "action": "inv.packSlot",
              "classes": [
               "slot"
              ],
+             "style": {
+              "w": 52,
+              "h": 52
+             },
              "text": "{count}",
              "bind": {
               "icon": "item.icon"
              },
              "tooltip": {
               "title": "{name}",
-              "body": "CREATIVE CATALOG - CLICK FOR A FULL STACK",
-              "facts": []
+              "body": "{desc}",
+              "facts": [
+               [
+                "TIER",
+                "{tierLine}"
+               ],
+               [
+                "TYPE",
+                "{typeLine}"
+               ],
+               [
+                "SPECS",
+                "{specLine}"
+               ]
+              ]
              }
             }
+           },
+           {
+            "type": "text",
+            "text": "NOTHING IN THIS CATEGORY",
+            "classes": [
+             "notice"
+            ],
+            "bind": {
+             "visible": "inv.catEmpty"
+            }
+           },
+           {
+            "type": "column",
+            "bind": {
+             "visible": "inv.creative"
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "CREATIVE CATALOG",
+              "classes": [
+               "section-head"
+              ],
+              "style": {
+               "grow": 0
+              }
+             },
+             {
+              "type": "slotgrid",
+              "style": {
+               "cols": 9,
+               "gap": 6
+              },
+              "bind": {
+               "list": "inv.catalog"
+              },
+              "template": {
+               "type": "slot",
+               "action": "inv.slotCatalog",
+               "classes": [
+                "slot"
+               ],
+               "style": {
+                "w": 44,
+                "h": 44
+               },
+               "text": "{count}",
+               "bind": {
+                "icon": "item.icon"
+               },
+               "tooltip": {
+                "title": "{name}",
+                "body": "CREATIVE CATALOG - CLICK FOR A FULL STACK",
+                "facts": [
+                 [
+                  "TYPE",
+                  "{typeLine}"
+                 ]
+                ]
+               }
+              }
+             }
+            ]
            }
           ]
          }
@@ -243,23 +503,33 @@
        {
         "type": "column",
         "classes": [
-         "panel"
+         "panel-riveted"
         ],
         "style": {
-         "w": 280,
+         "w": 400,
          "grow": 1,
-         "gap": 8
+         "gap": 8,
+         "pad": [
+          14,
+          14
+         ],
+         "h": -1
         },
         "children": [
          {
           "type": "text",
-          "text": "SELECTED",
+          "text": "ITEM ANALYSIS",
           "classes": [
            "section-head"
           ]
          },
          {
           "type": "row",
+          "style": {
+           "gap": 10,
+           "dir": "row",
+           "alignCross": "center"
+          },
           "children": [
            {
             "type": "slot",
@@ -269,8 +539,8 @@
              "slot-rare"
             ],
             "style": {
-             "w": 64,
-             "h": 64
+             "w": 60,
+             "h": 60
             },
             "bind": {
              "icon": "inv.selIcon"
@@ -279,6 +549,7 @@
            {
             "type": "column",
             "style": {
+             "grow": 1,
              "gap": 2
             },
             "children": [
@@ -288,6 +559,9 @@
               "classes": [
                "h2"
               ],
+              "style": {
+               "fontSize": 14
+              },
               "bind": {
                "text": "inv.selName"
               }
@@ -296,29 +570,55 @@
               "type": "text",
               "text": "",
               "classes": [
+               "mono"
+              ],
+              "style": {
+               "fontSize": 11,
+               "color": "lumenCurrent"
+              },
+              "bind": {
+               "text": "inv.selTierType"
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
                "small"
               ],
+              "style": {
+               "fontSize": 10
+              },
               "bind": {
                "text": "inv.selCat"
               }
              }
             ]
            }
-          ],
-          "style": {
-           "gap": 10,
-           "alignCross": "center",
-           "dir": "row"
-          }
+          ]
          },
          {
-          "type": "divider"
+          "type": "preview",
+          "id": "inv.selPreview",
+          "style": {
+           "w": 292,
+           "h": 104
+          },
+          "bind": {
+           "icon": "inv.selIcon"
+          },
+          "tooltip": {
+           "title": "ROTATING ANALYSIS VIEW",
+           "body": "SLOW-TURN PROJECTION OF THE SELECTED MANIFEST ENTRY.",
+           "facts": []
+          }
          },
          {
           "type": "scroll-area",
           "style": {
-           "grow": 1,
-           "w": 240
+           "grow": 0,
+           "h": 60,
+           "w": 292
           },
           "children": [
            {
@@ -328,6 +628,7 @@
              "mono"
             ],
             "style": {
+             "fontSize": 11,
              "align": "left"
             },
             "bind": {
@@ -338,31 +639,85 @@
          },
          {
           "type": "column",
-          "bind": {
-           "visible": "inv.selIsArmor"
+          "style": {
+           "gap": 4
           },
           "children": [
            {
             "type": "button",
-            "text": "EQUIP",
+            "text": "[ EQUIP TO RIG ]",
             "action": "inv.equipHeld",
             "classes": [
              "btn",
              "btn-primary"
             ],
-            "style": {}
+            "style": {
+             "h": 28,
+             "fontSize": 11
+            },
+            "bind": {
+             "visible": "inv.selIsArmor"
+            }
+           },
+           {
+            "type": "button",
+            "text": "[ CALIBRATE AT LATHE ]",
+            "action": "inv.calibrate",
+            "classes": [
+             "btn"
+            ],
+            "style": {
+             "h": 28,
+             "fontSize": 11
+            },
+            "bind": {
+             "enabled": "inv.canCalibrate"
+            }
+           },
+           {
+            "type": "button",
+            "text": "[ SALVAGE FOR SCRAP ]",
+            "action": "inv.salvage",
+            "classes": [
+             "btn"
+            ],
+            "style": {
+             "h": 28,
+             "fontSize": 11
+            },
+            "bind": {
+             "enabled": "inv.canSalvage"
+            }
+           },
+           {
+            "type": "button",
+            "text": "[ DROP STACK (Q) ]",
+            "action": "inv.dropHeld",
+            "classes": [
+             "btn",
+             "btn-danger"
+            ],
+            "style": {
+             "h": 28,
+             "fontSize": 11
+            }
            }
           ]
          },
          {
-          "type": "button",
-          "text": "DROP HELD STACK",
-          "action": "inv.dropHeld",
+          "type": "text",
+          "text": "",
           "classes": [
-           "btn",
-           "btn-danger"
+           "small"
           ],
-          "style": {}
+          "style": {
+           "fontSize": 9,
+           "color": "warnFull",
+           "align": "center"
+          },
+          "bind": {
+           "text": "inv.actionNote"
+          }
          },
          {
           "type": "text",
@@ -371,17 +726,13 @@
            "small"
           ],
           "style": {
+           "fontSize": 9,
            "align": "center"
           }
          }
         ]
        }
-      ],
-      "style": {
-       "gap": 20,
-       "alignCross": "start",
-       "dir": "row"
-      }
+      ]
      }
     ]
    }

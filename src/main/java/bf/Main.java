@@ -59,6 +59,8 @@ import bf.ui.CommandDispatcher;
 import bf.ui.Console;
 import bf.ui.Inventory;
 import bf.ui.Menu;
+import bf.util.LongIntMap;
+import bf.util.LongObjMap;
 import bf.util.WinIme;
 import bf.world.BlueprintGhostManager;
 import bf.world.Chunk;
@@ -136,11 +138,21 @@ public final class Main {
    private static final Set<Long> defeatedFoundries = GameState.defeatedFoundries;
    private static final Set<Long> defeatedForges = GameState.defeatedForges;
    private static long valkorSlamSeq = -1L;
-   private static final Map<Long, Integer> turretFireCd = new HashMap<>();
-   private static final Map<Long, Integer> turretHeat = new HashMap<>();
-   private static final Map<Long, Mob> turretTarget = new HashMap<>();
+   // STRATA 1.0 perf: primitive per-tick turret heat/fire maps (was boxed
+   // HashMap<Long,Integer> - one Long + Integer per turret per tick).
+   private static final LongIntMap turretFireCd = new LongIntMap();
+   private static final LongIntMap turretHeat = new LongIntMap();
+   // STRATA 1.0 perf: ...and the third turret map. Its values are Mob refs, so
+   // it swaps to the primitive-KEY companion (LongObjMap) - same get-null /
+   // put / remove semantics as the old HashMap<Long,Mob>, no boxed Longs.
+   private static final LongObjMap<Mob> turretTarget = new LongObjMap<>();
    private static int tetherHumCd;
    private static int weakpointToastCd;
+   /** STRATA 1.0 F3: live count of structural weakpoints inside the active
+    * tether-stake aura (computed by tetherAuraTick each world tick). */
+   public static int tetherAuraCount;
+   /** v6 SIMULATION settings: last-pushed SimSettings.rev (-1 = push at boot). */
+   private static int simSettingsRev = -1;
    private static int fractureWarnedThisTick;
    private static int fractureWarnedTotal;
    private static long lastFractureLogNs;
@@ -149,6 +161,17 @@ public final class Main {
    private static int perfGuardLowStreak;
    private static boolean perfGuardSteppedDown;
    private static int proxyCd;
+   // STRATA 1.0 perf: reused per-frame query lists (visibleMachines /
+   // ghostsNear fill-into overloads) - the renderer only reads them during
+   // the same frame's render(), so single-threaded reuse is safe.
+   private static final List<int[]> machineView = new ArrayList<>();
+   private static final List<int[]> ghostView = new ArrayList<>();
+   // STRATA 1.0 perf: live-region text rebuild cache (block-column keyed).
+   private static int liveRegionX = Integer.MIN_VALUE;
+   private static int liveRegionZ = Integer.MIN_VALUE;
+   // STRATA 1.0: rate-limited System.gc() safe-transition hints (30 s floor).
+   private static long lastGcHintMs;
+   private static boolean wasUiOpen;
 
    private static List<String> launchArguments() {
       try {
@@ -508,6 +531,20 @@ public final class Main {
                .println(
                   "[grid] machines.json: " + world.electrical.machineDefs().size() + " defs, " + renderer.designBridge.models().size() + " boxmodels loaded"
                );
+            // STRATA 1.0 gfx: boot asset validation - every silent-failure class
+            // the asset wave can hit is linted here (clip/bone cross-refs, machine
+            // model/anim targets, paint recipes, entity model coverage) and dumped
+            // to asset_report.json. setEntityModelResolver exists in this tree, so
+            // Main wires the render-path oracle BEFORE runAll (the boxmodel side:
+            // mobModel resolves own key -> canon fallback -> shared alias).
+            try {
+               bf.gfx.AssetValidator.setEntityModelResolver(varKey -> renderer.designBridge.mobModel(varKey) != null);
+               bf.gfx.AssetValidator varValidator = bf.gfx.AssetValidator.runAll(renderer.designBridge, world.electrical);
+               varValidator.writeReport(Path.of("asset_report.json"));
+               System.out.println("[assets] validator: " + varValidator.findings().size() + " findings -> asset_report.json");
+            } catch (Throwable varAv) {
+               System.err.println("[assets] validator failed: " + varAv);
+            }
             Valkor.bindModel(renderer.designBridge.model("valkor"));
             GloomStalker.bindModel(renderer.designBridge.model("gloom_stalker"));
             IronColossus.bindModel(renderer.designBridge.model("iron_colossus"));
@@ -518,6 +555,10 @@ public final class Main {
             SlagHound.bindModel(renderer.designBridge.model("slag_hound"));
             KilnWarden.bindModel(renderer.designBridge.model("kiln_warden"));
             ValkorIronColossus.bindModel(renderer.designBridge.model("valkor_iron_colossus"));
+            // STRATA 1.0 gfx: the entity's ACTUAL modelKey is valkor_boss - bind
+            // it alongside the canon parent so the boot bind matches the rig the
+            // renderer draws (the old bind registered only the parent key).
+            ValkorIronColossus.bindModel(renderer.designBridge.model("valkor_boss"));
             OphirAbyssalLeviathan.bindModel(renderer.designBridge.model("ophir_abyssal_leviathan"));
             SolisZeroBrokenRelay.bindModel(renderer.designBridge.model("solis_zero_broken_relay"));
             // STRATA 1.0 PHASE 4: skin rigs (artist finals) + fallback parents.
@@ -909,6 +950,7 @@ public final class Main {
                   @Override
                   public void setAutosaveSec(int var1) {
                      Main.state.autosaveSec = var1;
+                     bf.game.SimSettings.setAutosaveSec(var1);
                   }
 
                   @Override
@@ -1007,6 +1049,13 @@ public final class Main {
                      bf.ui.kit.KitApp.setDpiRatio(Math.max(1.0F, Math.max(
                         (float)var2 / (float)winW[0], (float)var3x / (float)winH[0])));
                   }
+               }
+            });
+            // STRATA 1.0: safe-transition GC hint on window focus loss (the
+            // game keeps running but the player is elsewhere)
+            GLFW.glfwSetWindowFocusCallback(window, (var0x, var1x) -> {
+               if (var0x == window && !var1x) {
+                  gcHint();
                }
             });
             // R14 E1: GC listener (measured, not guessed). GPU frame time
@@ -1231,6 +1280,7 @@ public final class Main {
                @Override
                public void autosaveSec(int var1) {
                   Main.state.autosaveSec = var1;
+                  bf.game.SimSettings.setAutosaveSec(var1);
                }
 
                @Override
@@ -1519,6 +1569,9 @@ public final class Main {
                );
                state.toast("IME OWNS CTRL+SPACE: SPRINT-JUMP WITH RIGHT-SHIFT+SPACE, OR FREE THE HOTKEY (IBUS-SETUP / FCITX5-CONFIGTOOL)");
             }
+            // STRATA 1.0: safe-transition GC hint - the world (spawn area) is
+            // generated and the main loop is about to start.
+            gcHint();
             long var98 = System.nanoTime();
             double var100 = GLFW.glfwGetTime();
             double var27 = 0.0;
@@ -1598,6 +1651,15 @@ public final class Main {
                         bf.gfx.PresentClock.publish((float)var104, true);
                      } else {
                         bf.gfx.PresentClock.publish((float)var104, false);
+                        // v6 SIMULATION settings: event-driven push. APPLY bumps
+                        // SimSettings.rev; /time commands write world.* directly
+                        // and stay authoritative until the next settings apply.
+                        if (bf.game.SimSettings.rev != Main.simSettingsRev) {
+                           Main.simSettingsRev = bf.game.SimSettings.rev;
+                           world.timeScale = bf.game.SimSettings.timeScale;
+                           world.timeFrozen = bf.game.SimSettings.freezeTime;
+                           state.autosaveSec = bf.game.SimSettings.autosaveSec;
+                        }
                         if (!world.timeFrozen) {
                            world.dayTime = (world.dayTime + 4.166666666666667E-5 * (double)world.timeScale) % 1.0;
                         }
@@ -1645,7 +1707,11 @@ public final class Main {
                         // v5.6.2: looping rain/storm ambience follows the weather state
                         state.audio.setWeatherAmbient(world.weather.rainAmount(), world.weather.weather == 2 ? world.weather.intensity : 0.0F);
                         if (!world.pendingLoot.isEmpty()) {
-                           for (long[] var56 : world.pendingLoot) {
+                           // STRATA 1.0 perf: index loops over the CopyOnWriteArrayLists
+                           // (the for-each form allocates a fresh snapshot array per
+                           // loop, per tick); COW get() is allocation-free.
+                           for (int var56i = 0; var56i < world.pendingLoot.size(); var56i++) {
+                              long[] var56 = world.pendingLoot.get(var56i);
                               if (var56[5] == 0L) {
                                  double var57 = (double)var56[0] + 0.5 - player.x;
                                  double var59 = (double)var56[1] + 0.5 - player.y;
@@ -1707,7 +1773,8 @@ public final class Main {
                         }
                         stageATick();
                         if (mobs.boss() == null && !world.foundryCenters.isEmpty()) {
-                           for (int[] var121 : world.foundryCenters) {
+                           for (int var121i = 0; var121i < world.foundryCenters.size(); var121i++) {
+                              int[] var121 = world.foundryCenters.get(var121i);
                               long var58 = (long)var121[0] << 32 ^ (long)var121[2] & 4294967295L;
                               if (!defeatedFoundries.contains(var58)) {
                                  double var60 = player.x - (double)var121[0];
@@ -1727,7 +1794,8 @@ public final class Main {
                         }
 
                         if (mobs.boss() == null || !(mobs.boss() instanceof KilnWarden)) {
-                           for (int[] var122 : world.forgeCenters) {
+                           for (int var122i = 0; var122i < world.forgeCenters.size(); var122i++) {
+                              int[] var122 = world.forgeCenters.get(var122i);
                               long var126 = (long)var122[0] << 32 ^ (long)var122[2] & 4294967295L;
                               if (!defeatedForges.contains(var126)) {
                                  double var131 = player.x - (double)var122[0];
@@ -1749,7 +1817,8 @@ public final class Main {
                         }
 
                         if (mobs.boss() == null && !world.bossArenas.isEmpty()) {
-                           for (int[] var123 : world.bossArenas) {
+                           for (int var123i = 0; var123i < world.bossArenas.size(); var123i++) {
+                              int[] var123 = world.bossArenas.get(var123i);
                               long var127 = (long)var123[1] << 32 ^ (long)var123[3] & 4294967295L;
                               if (!world.defeatedArenas.contains(var127)) {
                                  double var132 = player.x - (double)var123[1];
@@ -1886,9 +1955,13 @@ public final class Main {
                   );
                   renderer.visorLensMode = state.visorMode;
                   state.damageNumbers.update((float)Math.min(var104, 0.1));
-                  renderer.machines = world.electrical.visibleMachines(player.x, player.z, 160.0);
+                  // STRATA 1.0 perf: fill-into overloads on reused lists - the
+                  // renderer only reads these during THIS frame's render().
+                  world.electrical.visibleMachinesInto(player.x, player.z, 160.0, machineView);
+                  renderer.machines = machineView;
                   renderer.fallingBlocks = entities.falling;
-                  renderer.ghostList = world.ghosts.ghostsNear(Math.floorDiv((int)Math.floor(player.x), 16), Math.floorDiv((int)Math.floor(player.z), 16), 1);
+                  world.ghosts.ghostsNearInto(Math.floorDiv((int)Math.floor(player.x), 16), Math.floorDiv((int)Math.floor(player.z), 16), 1, ghostView);
+                  renderer.ghostList = ghostView;
                   Valkor var137 = mobs.valkor();
                   if (var137 != null && var137.slamSeq != valkorSlamSeq) {
                      valkorSlamSeq = var137.slamSeq;
@@ -1953,24 +2026,33 @@ public final class Main {
                      hud.aimEntityName = aimedEntityName(player, mobs);
                      int var68 = (int)Math.floor(player.x);
                      int var69 = (int)Math.floor(player.z);
-                     int var70 = world.gen.getStratumAt(var68, var69);
-                     hud.stratumBadge = world.gen.stratumBadgeAt(var68, var69);
-                     Menu.liveRegionBody = new String[][]{
-                        {"h", "CURRENT REGION + STRATA"},
-                        {"p", world.gen.stratumBadgeAt(var68, var69) + " - BIOME: " + WorldGen.name(world.gen.biomeAt(var68, var69)).toUpperCase()},
-                        {
-                              "p",
-                              world.gen.strata.stratum(var70 - 1) != null
-                                 ? "LANDFORM: "
-                                    + world.gen.strata.stratum(var70 - 1).campaign.toUpperCase()
-                                    + "  ·  ELEVATION BAND Y "
-                                    + world.gen.strata.stratum(var70 - 1).yMin
-                                    + ".."
-                                    + world.gen.strata.stratum(var70 - 1).yMax
-                                 : "LANDFORM: INTERSTRATA TRANSITION BELT"
-                        },
-                        {"p", "STRATA BLEND ACROSS WIDE TRANSITION BELTS - NO HARD SEAMS. THE HUD BADGE UPDATES LIVE AS YOU CROSS THEM."}
-                     };
+                     // STRATA 1.0 perf: the region badge/biome/landform text is a
+                     // pure function of the block column - rebuild it only when
+                     // the column changes (was: a String[][] + ~4 concats +
+                     // stratumBadgeAt's own concat EVERY frame the HUD is on).
+                     if (var68 != liveRegionX || var69 != liveRegionZ) {
+                        liveRegionX = var68;
+                        liveRegionZ = var69;
+                        int var70 = world.gen.getStratumAt(var68, var69);
+                        String var70badge = world.gen.stratumBadgeAt(var68, var69);
+                        hud.stratumBadge = var70badge;
+                        Menu.liveRegionBody = new String[][]{
+                           {"h", "CURRENT REGION + STRATA"},
+                           {"p", var70badge + " - BIOME: " + WorldGen.name(world.gen.biomeAt(var68, var69)).toUpperCase()},
+                           {
+                                 "p",
+                                 world.gen.strata.stratum(var70 - 1) != null
+                                    ? "LANDFORM: "
+                                       + world.gen.strata.stratum(var70 - 1).campaign.toUpperCase()
+                                       + "  ·  ELEVATION BAND Y "
+                                       + world.gen.strata.stratum(var70 - 1).yMin
+                                       + ".."
+                                       + world.gen.strata.stratum(var70 - 1).yMax
+                                    : "LANDFORM: INTERSTRATA TRANSITION BELT"
+                           },
+                           {"p", "STRATA BLEND ACROSS WIDE TRANSITION BELTS - NO HARD SEAMS. THE HUD BADGE UPDATES LIVE AS YOU CROSS THEM."}
+                        };
+                     }
                      hud.render(
                         width,
                         height,
@@ -2000,6 +2082,14 @@ public final class Main {
                   // tooltips, notifications, gamepad poll, display countdown) -
                   // the R13 gap (UiProto.update was never wired) is fixed here
                   bf.ui.kit.KitApp.update((float)Math.min(var104, 0.1));
+                  // STRATA 1.0: safe-transition GC hint when a KitApp screen
+                  // opens (the game is paused behind it)
+                  boolean varUiOpenNow = bf.ui.kit.KitApp.active();
+                  if (varUiOpenNow && !wasUiOpen) {
+                     gcHint();
+                  }
+
+                  wasUiOpen = varUiOpenNow;
 
                   if (inv.open) {
                      inv.render(width, height, state, player);
@@ -2472,6 +2562,19 @@ public final class Main {
    }
 
 
+   /** STRATA 1.0: rate-limited System.gc() safe-transition hint (30 s floor).
+    * Only ever fired at moments the game is already paused or transitioning
+    * (KitApp UI open, window focus loss, world load completion) - never
+    * mid-action - to help the heap settle during natural pauses. */
+   private static void gcHint() {
+      long var0 = System.currentTimeMillis();
+      if (var0 - lastGcHintMs >= 30000L) {
+         lastGcHintMs = var0;
+         System.gc();
+         System.err.println("[gc] hint (safe transition)");
+      }
+   }
+
    private static void perfGuard(double var0, int var2) {
       // v5.6: the performance guard is OBSERVE-ONLY. It never steps the graphics preset down
       // anymore (the #1 user complaint: "WHY IS THE QUALITY GOING DOWN"). It just reports
@@ -2710,9 +2813,31 @@ public final class Main {
       // Without this, a single null value made this removeIf throw
       // NullPointerException ("Cannot read field \"dead\" because ... is null")
       // EVERY frame, freezing all turret/tether/mag-boot ticks until restart.
-      turretTarget.values().removeIf(var0 -> var0 == null || var0.dead);
+      // STRATA 1.0 perf: the values().removeIf(...) lambda iterated through a
+      // Collection view + allocated a snapshot - the primitive-key map walks
+      // its slots directly, same predicate, same effect (the repeat pass covers
+      // the rare rehash-inside-remove so no matching entry is ever missed).
+      boolean var0again = true;
 
-      for (int[] var1 : world.electrical.visibleMachines(player.x, player.z, 48.0)) {
+      while (var0again) {
+         var0again = false;
+
+         for (int var0slot = 0; var0slot < turretTarget.capacity(); var0slot++) {
+            if (turretTarget.hasSlot(var0slot)) {
+               Mob var0mob = turretTarget.valueAt(var0slot);
+               if (var0mob == null || var0mob.dead) {
+                  turretTarget.remove(turretTarget.keyAt(var0slot));
+                  var0again = true;
+               }
+            }
+         }
+      }
+
+      // STRATA 1.0 perf: fill-into overload on the reused query list (was: a
+      // fresh ArrayList per tick).
+      world.electrical.visibleMachinesInto(player.x, player.z, 48.0, machineView);
+      for (int var1i = 0; var1i < machineView.size(); var1i++) {
+         int[] var1 = machineView.get(var1i);
          int var2 = var1[0];
          int var3 = var1[1];
          int var4 = var1[2];
@@ -2808,7 +2933,11 @@ public final class Main {
       boolean var0 = false;
       int var1 = 0;
 
-      for (int[] var3 : world.electrical.visibleMachines(player.x, player.z, 32.0)) {
+      // STRATA 1.0 perf: fill-into overload on the reused query list (was: a
+      // fresh ArrayList per tick).
+      world.electrical.visibleMachinesInto(player.x, player.z, 32.0, machineView);
+      for (int var3i = 0; var3i < machineView.size(); var3i++) {
+         int[] var3 = machineView.get(var3i);
          int var4 = var3[0];
          int var5 = var3[1];
          int var6 = var3[2];
@@ -2833,6 +2962,10 @@ public final class Main {
             }
          }
       }
+
+      // STRATA 1.0 F3: publish this tick's aura weakpoint count for the
+      // debug overlay (0 when no powered stake / no weakpoints in range).
+      tetherAuraCount = var1;
 
       if (var0) {
          if (tetherHumCd <= 0) {
@@ -3013,6 +3146,8 @@ public final class Main {
             state.respawnAt = -1.0;
             manager.ensureSpawn();
             migrateFloraOnSavedWorlds();
+            // STRATA 1.0: safe-transition GC hint - world load completed.
+            gcHint();
             state.toast("Loaded " + world.savedChunks.size() + " edited chunk(s) from the database");
          } catch (Exception var5) {
             state.toast("Load failed: " + var5.getMessage());

@@ -344,7 +344,9 @@ public final class SaveManager {
             this.putMeta(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var2.unlocks));
             this.putMeta("selected_slot", Integer.toString(var4));
             if (var3 != null) {
-               for (int var5 = 0; var5 < 36; var5++) {
+               // S6: SIZE 45 - old saves get "-" (empty) for the new slots
+               // through the getOrDefault read path (additive-safe).
+               for (int var5 = 0; var5 < PlayerInventory.SIZE; var5++) {
                   ItemStack var6 = var3.get(var5);
                   this.putMeta("inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
                }
@@ -369,7 +371,7 @@ public final class SaveManager {
       } else {
          ArrayList var2 = new ArrayList();
 
-         for (int var3 = 0; var3 < 36; var3++) {
+         for (int var3 = 0; var3 < PlayerInventory.SIZE; var3++) {
             String var4 = var1.getOrDefault("inv_" + var3, "-");
             if (var4 != null && !var4.equals("-")) {
                try {
@@ -952,7 +954,7 @@ public final class SaveManager {
       var4.put(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var1.unlocks));
       var4.put("selected_slot", Integer.toString(var3));
       if (var2 != null) {
-         for (int var5 = 0; var5 < 36; var5++) {
+         for (int var5 = 0; var5 < PlayerInventory.SIZE; var5++) {
             ItemStack var6 = var2.get(var5);
             var4.put("inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
          }

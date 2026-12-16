@@ -9,7 +9,7 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
      "w": 520,
@@ -23,6 +23,11 @@
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "end",
+       "dir": "row"
+      },
       "children": [
        {
         "type": "text",
@@ -44,12 +49,7 @@
          "color": "poiseBrass"
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "end",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "text",
@@ -150,5 +150,8 @@
     ]
    }
   ]
+ },
+ "style": {
+  "justify": "center"
  }
 }

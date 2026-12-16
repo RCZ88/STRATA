@@ -33,6 +33,11 @@ public final class KitStyle {
     public float chamfer = 0;
     public String borderColorToken = "borderStrong";
     public float borderAlpha = 0.95F;
+    // S1 tactile-industrial chrome: which machined-plate treatment the host
+    // paints for container elements (bevel / rivets / scanlines).
+    public String chrome = "none";
+    // S1: thin brass rule under a text element (section headers).
+    public String rule = "none";
 
     // typography
     public float fontSize = 14;
@@ -111,13 +116,22 @@ public final class KitStyle {
             case "text" -> { s.fontSize = 14; }
             case "slider" -> { s.h = 22; }
             case "toggle" -> { s.h = 22; s.w = 48; }
-            case "tab" -> { s.w = 96; s.h = 34; }
+            // S2: tabs auto-size to their label (the F-key workspace tabs are
+            // long); the class table can still pin w explicitly.
+            case "tab" -> { s.w = -1; s.h = 32; }
             case "slot" -> { s.w = 56; s.h = 56; }
             case "slotgrid" -> { s.dir = "row"; s.gap = 5; s.cols = 9; }
             case "tabs" -> { s.dir = "row"; s.gap = 2; }
-            case "textinput" -> { s.h = 34; s.w = 240; s.fontSize = 13; s.padL = 10; s.padR = 10; }
+            case "textinput" -> { s.h = 32; s.w = 240; s.fontSize = 13; s.padL = 10; s.padR = 10; }
             case "scroll-area" -> { s.grow = 1; }
             case "bar" -> { s.h = 10; }
+            // S3: the rotating item-analysis preview (120x120 default).
+            case "preview" -> { s.w = 120; s.h = 120; s.fontSize = 11; }
+            // S4: the live paper-doll viewport (painted through the design
+            // bridge handle). v6 FIX: an explicit w is REQUIRED - without it
+            // the intrinsic width measured ~16px and the doll drew at
+            // scale=min(w,h)*0.88 ~= 15px (an invisible sliver).
+            case "paperdoll" -> { s.w = 240; s.h = 260; s.grow = 1; }
         }
     }
 
@@ -131,6 +145,8 @@ public final class KitStyle {
                 case "borderAlpha" -> s.borderAlpha = v.getAsFloat();
                 case "radius" -> s.radius = v.getAsFloat();
                 case "chamfer" -> s.chamfer = v.getAsFloat();
+                case "chrome" -> s.chrome = v.getAsString();
+                case "rule" -> s.rule = v.getAsString();
                 case "fontSize" -> s.fontSize = v.getAsFloat();
                 case "fontWeight" -> s.fontWeight = v.getAsString();
                 case "color" -> s.colorToken = colorSpec(v);

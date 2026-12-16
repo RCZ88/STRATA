@@ -71,6 +71,8 @@ public final class Wildlife extends BoxmodelMob {
       }
 
       this.onGround = var18.onGround;
+      // v5.8 UNSTICK: self-heal embedded spawns (rate-limited by (age & 7))
+      this.unstickTick(var1);
       double var16 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
       if (var16 > 0.005) {
          this.walkAnim += var16 * 6.0;

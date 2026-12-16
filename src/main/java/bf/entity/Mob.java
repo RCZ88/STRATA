@@ -54,6 +54,35 @@ public class Mob extends Entity {
    /** R15 (S7): per-mob EnemyBrain state (lazy; null for kinds without
     * brain data - those keep the verified legacy chase behavior). */
    public EnemyBrain.State brainState;
+   /** v5.9 unfreeze: chunk-edge suspension - set/cleared by MobManager; a
+    * suspended mob stops ticking (no wall-grinding at the loaded-space
+    * boundary) and stays in the list until its neighborhood is back. */
+   public boolean isSuspended;
+   /** v5.9 unfreeze: cached suspension verdict (re-checked every 10 ticks) */
+   public int suspendCheckTick;
+   /** v5.9 unfreeze: stuck bookkeeping - a hostile that WANTS to move but
+    *  cannot for 20 straight ticks folds home instead of grinding a wall. */
+   public int stuckTicks;
+   /** v5.9 unfreeze: total stuck resets (F3 debug overlay) */
+   public static int stuckResets;
+   /** v5.9 unfreeze: per-mob exception-fence bookkeeping (transient) */
+   public transient int strikes;
+   public transient int errLogCd;
+   /** v5.9 unfreeze: cached decal-map key ("decal:"+identityHashCode) so the
+    *  per-tick boss slam path stops re-concatenating strings */
+   public transient String decalKey;
+   /** v5.9 pathing (mission B): reusable A* waypoints owned by the mob.
+    * pathIdx < pathLen = a live leg; arrays grow once, then stay stable. */
+   public float[] pathX;
+   public float[] pathY;
+   public float[] pathZ;
+   public int pathLen;
+   public int pathIdx;
+   /** where the last plan aimed (re-plan once the target moved > 3 blocks) */
+   public double pathEndX;
+   public double pathEndZ;
+   /** cooldown until this mob may request another plan (MobManager grants) */
+   public int repathCd;
 
    public Mob(Kind var1, double var2, double var4, double var6) {
       this(var1, var2, var4, var6, new Rng((long)(19723 ^ Double.hashCode(var2) ^ Double.hashCode(var6))));
@@ -593,6 +622,80 @@ public class Mob extends Entity {
       return this.hostile;
    }
 
+   /** the mob's own seeded Rng (EnemyBrain determinism rolls from the
+    *  subclasses that wired the brain in - SlagHound/WeldHound). */
+   Rng mobRng() {
+      return this.rng;
+   }
+
+   /** grow-once the reusable waypoint arrays (PathFinder writes into them) */
+   public void ensurePath(int var1) {
+      if (this.pathX == null || this.pathX.length < var1) {
+         int var2 = Math.max(16, var1 * 2);
+         this.pathX = new float[var2];
+         this.pathY = new float[var2];
+         this.pathZ = new float[var2];
+      }
+   }
+
+   /** v5.9 pathing: quick 3-sample XZ line test - is the direct walk to the
+    *  target blocked by head-height geometry? (jump-assist already clears
+    *  1-block steps, so only real walls count). */
+   static boolean directLineBlocked(World var0, double var1, double var3, double var5, double var7, double var9) {
+      int var11 = (int)Math.floor(var3 + 1.0);
+
+      for (int var13 = 1; var13 <= 3; var13++) {
+         double var15 = (double)var13 / 4.0;
+         if (var0.isSolidAt((int)Math.floor(var1 + (var7 - var1) * var15), var11, (int)Math.floor(var5 + (var9 - var5) * var15))) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   /** v5.9 pathing: the yaw to steer this tick - the current A* waypoint
+    *  while a live leg exists AND the direct line is walled, else the direct
+    *  yaw. Legs within 0.6 of the body pop as they are consumed. */
+   float steerYaw(World var1, double var2, double var4, float var6) {
+      if (this.pathIdx < this.pathLen && this.pathX != null) {
+         while (this.pathIdx < this.pathLen) {
+            double var8 = (double)this.pathX[this.pathIdx] - this.x;
+            double var10 = (double)this.pathZ[this.pathIdx] - this.z;
+            if (var8 * var8 + var10 * var10 > 0.36) {
+               break;
+            }
+
+            this.pathIdx++;
+         }
+
+         if (this.pathIdx < this.pathLen && Mob.directLineBlocked(var1, this.x, this.y, this.z, var2, var4)) {
+            return (float)Math.atan2((double)this.pathX[this.pathIdx] - this.x, -(double)this.pathZ[this.pathIdx] - this.z);
+         }
+      }
+
+      return var6;
+   }
+
+   /** v5.9 unfreeze: stuck bookkeeping - a hostile that wants to move at
+    *  speed but physically cannot for 20 straight ticks drops its path,
+    *  re-rolls its wander heading and folds the brain home (RETURN) so the
+    *  next request can route around whatever pinned it. */
+   protected void trackStuck(boolean var1, double var2) {
+      if (var1 && var2 < 0.005) {
+         if (++this.stuckTicks >= 20) {
+            this.stuckTicks = 0;
+            ++stuckResets;
+            this.pathIdx = this.pathLen;
+            this.repathCd = Math.min(this.repathCd, 5);
+            this.wanderYaw = this.rng.nextDouble() * Math.PI * 2.0;
+            EnemyBrain.resetToReturn(this);
+         }
+      } else {
+         this.stuckTicks = 0;
+      }
+   }
+
    public boolean stealthyBoss() {
       return this.boss && this.kind == Kind.IRON_COLOSSUS;
    }
@@ -679,7 +782,9 @@ public class Mob extends Entity {
             var15 = varR15;
          } else if (var13 < var18 * var18) {
             var17 = true;
-            this.yaw = (float)Math.atan2(var9, -var11);
+            // v5.9 pathing: A* waypoints override the direct chase only while
+            // the direct line is actually walled (paths are for obstacles)
+            this.yaw = this.steerYaw(var1, var2, var6, (float)Math.atan2(var9, -var11));
             var15 = var13 > 2.2 ? (double)this.moveSpeed : 0.0;
          }
 
@@ -749,6 +854,10 @@ public class Mob extends Entity {
       this.x = var34.x;
       this.y = var34.y;
       this.z = var34.z;
+      // v5.8 UNSTICK: only bosses self-healed embedded spawns before - the
+      // base tick now heals EVERY mob that spawns inside geometry instead of
+      // freezing forever (rate-limited internally by (age & 7)).
+      this.unstickTick(var1);
       if (var34.hitX) {
          this.vx = 0.0;
       }
@@ -780,6 +889,9 @@ public class Mob extends Entity {
          this.walkAnim += var36 * 5.0;
       }
 
+      // v5.9 unfreeze: stuck detection - a chasing hostile that made no
+      // progress for 20 ticks resets (never grinds the same wall forever)
+      this.trackStuck(var17 && var15 > 0.0 && !this.isSuspended, var36);
       if (this.y < -4.0) {
          this.dead = true;
       }

@@ -198,6 +198,19 @@ public final class SettingsRegistry {
             "Soft relay click on every menu action.",
             "uiTicks", false);
 
+        // S7 TACTICAL OVERHAUL: the SIMULATION category - real state in
+        // bf.game.SimSettings (Main-side consumption wired at integration).
+        reg("sim.timeScale", "World time scale", Type.OPTION, "100%",
+            List.of("50%", "75%", "100%", "150%", "200%"),
+            "World tick multiplier - the sim step scales by this factor.",
+            "simTimeScaleIdx", false);
+        reg("sim.freezeTime", "Freeze world clock", Type.BOOL, Boolean.FALSE,
+            "World clock, mob brains and machines idle; the player stays live.",
+            "simFreezeTime", false);
+        reg("sim.autosaveSec", "Autosave cadence", Type.NUMBER, 60.0, 30.0, 300.0,
+            "Seconds between autosaves (30..300). Off/0 still uses the command.",
+            "simAutosaveSec", false);
+
         // load persisted values into pending+applied
         Settings s = Settings.get();
         for (Setting st : BY_ID.values()) {
@@ -206,6 +219,31 @@ public final class SettingsRegistry {
                 st.pending = v;
                 st.applied = v;
             }
+        }
+        // S7: push the persisted sim values into the live SimSettings state
+        // (mirrors the pushAudioToBus boot-time consumer push).
+        pushSimToState();
+    }
+
+    /** S7: registry -> bf.game.SimSettings consumer (the SIMULATION category).
+    *  Called at boot and after apply() so the state always matches the
+    *  applied registry values. */
+    public static void pushSimToState() {
+        Setting ts = byId("sim.timeScale");
+        if (ts != null && ts.applied instanceof String opt) {
+            try {
+                bf.game.SimSettings.setTimeScale(
+                    Float.parseFloat(opt.replace("%", "")) / 100.0F);
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        Setting ft = byId("sim.freezeTime");
+        if (ft != null) {
+            bf.game.SimSettings.setFreezeTime(Boolean.TRUE.equals(ft.applied));
+        }
+        Setting as = byId("sim.autosaveSec");
+        if (as != null && as.applied instanceof Number n) {
+            bf.game.SimSettings.setAutosaveSec((int) Math.round(n.doubleValue()));
         }
     }
 
@@ -435,6 +473,7 @@ public final class SettingsRegistry {
             }
         }
         pushAudioToBus();
+        pushSimToState(); // S7: SIMULATION rows reach bf.game.SimSettings
         // B2: the uiScale consumer - the whole Kit layout re-scales live
         if (byId("display.uiScale") != null) {
             bf.ui.kit.KitApp.applyUiScale((float) uiScaleValue(
@@ -454,6 +493,14 @@ public final class SettingsRegistry {
             case "audio.ambientGain" -> s.setNum("audio.ambientGain", ((Number)st.pending).doubleValue());
             case "audio.uiGain" -> s.setNum("audio.uiGain", ((Number)st.pending).doubleValue());
             case "audio.uiTicks" -> s.setBool("uiTicks", (Boolean)st.pending);
+            // S7: the SIMULATION consumers - typed state in bf.game.SimSettings
+            case "sim.timeScale" -> {
+                String opt = String.valueOf(st.pending).replace("%", "");
+                bf.game.SimSettings.setTimeScale(Float.parseFloat(opt) / 100.0F);
+            }
+            case "sim.freezeTime" -> bf.game.SimSettings.setFreezeTime(Boolean.TRUE.equals(st.pending));
+            case "sim.autosaveSec" -> bf.game.SimSettings.setAutosaveSec(
+                (int) Math.round(((Number) st.pending).doubleValue()));
             case "display.gpuMode" -> {
                 String opt = String.valueOf(st.pending).toLowerCase();
                 if (GpuPrefs.isWindows()) {

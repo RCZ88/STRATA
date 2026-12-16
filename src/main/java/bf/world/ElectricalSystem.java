@@ -287,6 +287,15 @@ public final class ElectricalSystem {
 
    public List<int[]> visibleMachines(double var1, double var3, double var5) {
       ArrayList var7 = new ArrayList();
+      this.visibleMachinesInto(var1, var3, var5, var7);
+      return var7;
+   }
+
+   /** STRATA 1.0 perf: fill-into overload - reuses the provided list (cleared
+    * first) so the per-frame/per-tick machine queries allocate nothing; the
+    * cells are the live knownCells int[]s (read-only, exactly like before). */
+   public void visibleMachinesInto(double var1, double var3, double var5, List<int[]> var7) {
+      var7.clear();
 
       for (int[] var9 : this.knownCells.values()) {
          double var12 = (double)var9[0] + 0.5 - var1;
@@ -295,8 +304,6 @@ public final class ElectricalSystem {
             var7.add(var9);
          }
       }
-
-      return var7;
    }
 
    public void rescanAll() {

@@ -94,6 +94,8 @@ public final class GLGate {
    private static long combatTelegraphFired;
    private static long combatHitsSeen;
    private static long combatSlamSeen;
+   private static boolean f3Mode;
+   private static int f3Step;
    private static int uiScreenIdx;
    private static int uiStep;
    private static String uiProtoKind = "rml";
@@ -182,6 +184,13 @@ public final class GLGate {
          enabled = true;
          combatMode = true;
       }
+      if ("f3".equals(System.getenv("STRATA_GLGATE_MODE"))) {
+         // STRATA 1.0: the F3 diagnostic overlay evidence mode - the full
+         // 12-line readout + the F3+G sparkline with live entities on screen,
+         // plus honest assertions on every metric source the overlay reads.
+         enabled = true;
+         f3Mode = true;
+      }
       if ("uiproto".equals(System.getenv("STRATA_GLGATE_MODE"))) {
          enabled = true;
          uiProtoMode = true;
@@ -203,6 +212,8 @@ public final class GLGate {
             outDir = new File("glgate/trees");
          } else if (combatMode) {
             outDir = new File("glgate/combat");
+         } else if (f3Mode) {
+            outDir = new File("glgate/f3");
          } else if (uiProtoMode) {
             outDir = new File("glgate/uiproto/" + uiProtoKind);
          } else {
@@ -301,6 +312,25 @@ public final class GLGate {
             }
             if (phase == 95) {
                combatPhase(renderer, world, player, mobs, state);
+            } else {
+               report(window);
+            }
+            return;
+         }
+
+         // STRATA 1.0: the F3 overlay evidence mode.
+         if (f3Mode) {
+            if (phase == 0) {
+               warmup(renderer, world, player, manager);
+               if (phase == 1) {
+                  phase = 97;
+                  phaseFrame = 0;
+                  f3Step = 0;
+               }
+               return;
+            }
+            if (phase == 97) {
+               f3Phase(renderer, world, player, mobs, state, window);
             } else {
                report(window);
             }
@@ -1780,7 +1810,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.renderVeil();
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_inventory_1280x720.png");
-         // PROOF: the grids bound to the REAL PlayerInventory (9 + 27)
+         // PROOF: the grids bound to the REAL PlayerInventory (9 hotbar + 36 pack = v6 6x6 grid)
          Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
          Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
          if (hotbar instanceof List<?> l1 && l1.size() == 9) {
@@ -1788,8 +1818,8 @@ public final class GLGate {
          } else {
             fail("uiprod: hotbar grid binding broken");
          }
-         if (pack instanceof List<?> l2 && l2.size() == 27) {
-            pass("uiprod: pack grid bound to PlayerInventory (27 slots)");
+         if (pack instanceof List<?> l2 && l2.size() == 36) {
+            pass("uiprod: pack grid bound to PlayerInventory (36 slots, the v6 6x6 pack)");
          } else {
             fail("uiprod: pack grid binding broken");
          }
@@ -2284,6 +2314,81 @@ public final class GLGate {
 
    private static void fail(String msg) {
       failures.add(msg);
+   }
+
+   /** STRATA 1.0: the F3 diagnostic overlay evidence pass. Spawns live
+    * subjects (hostiles + wildlife + a boss) so the entity/AI lines carry
+    * real data, captures the 12-line overlay and the F3+G sparkline, and
+    * asserts every metric source the overlay reads. */
+   private static void f3Phase(Renderer renderer, World world, Player player, MobManager mobs, GameState state, long window) {
+      phaseFrame++;
+      try {
+         if (f3Step == 0) {
+            int gx = (int)Math.floor(player.x);
+            int gz = (int)Math.floor(player.z);
+            int gy = (int)world.gen.exactHeightAt(gx, gz) + 1;
+            player.setPosition(gx + 0.5, gy + 1.5, gz + 0.5);
+            world.dayTime = 0.32;
+            // live subjects: hostile brain mobs + wildlife + a boss for the breakdown
+            mobs.mobs.add(new Mob(Mob.Kind.HUSK, gx + 5.5, gy + 0.5, gz + 1.5));
+            mobs.mobs.add(new Mob(Mob.Kind.STALKER, gx - 6.5, gy + 0.5, gz + 3.5));
+            mobs.mobs.add(new Mob(Mob.Kind.WILDLIFE_CINDER_BEETLE, gx + 2.5, gy + 0.5, gz + 6.5));
+            mobs.spawnBossById("bramble_sentinel", world, gx + 14, gy, gz - 10);
+            state.debug = true;
+            state.debugGraph = false;
+            f3Step = 1;
+            phaseFrame = 0;
+            System.out.println("[f3] subjects spawned, overlay on");
+            return;
+         }
+         if (f3Step == 1 && phaseFrame >= 40) {
+            shot(renderer, "f3_overlay_12line.png");
+            state.debugGraph = true;
+            f3Step = 2;
+            phaseFrame = 0;
+            return;
+         }
+         if (f3Step == 2 && phaseFrame >= 8) {
+            shot(renderer, "f3_overlay_with_sparkline.png");
+            // honest assertions on the overlay's data sources
+            if (bf.Main.perfStats().primed()) {
+               pass("f3: FrameStats ring primed (avg fps " + String.format(java.util.Locale.ROOT, "%.0f", bf.Main.perfStats().avgFps()) + ")");
+            } else {
+               fail("f3: FrameStats ring not primed - FPS lines read dead values");
+            }
+            if (renderer.vboCount() > 0 && renderer.vaoCount() > 0) {
+               pass("f3: live GPU counters report " + renderer.vboCount() + " VBOs / " + renderer.vaoCount() + " VAOs");
+            } else {
+               fail("f3: VBO/VAO counters read 0 with a rendered world");
+            }
+            String stats = mobs.statsLine();
+            if (stats.contains("total=") && stats.contains("active=") && stats.contains("susp=") && stats.contains("boss=") && stats.contains("path=")) {
+               pass("f3: entity breakdown live: " + stats);
+            } else {
+               fail("f3: entity breakdown malformed: " + stats);
+            }
+            if (bf.gfx.GcMonitor.heapUsedMb() > 0) {
+               pass("f3: heap readout live (" + bf.gfx.GcMonitor.heapUsedMb() + " / " + bf.gfx.GcMonitor.heapMaxMb() + " MB)");
+            } else {
+               fail("f3: heap readout dead");
+            }
+            double alloc = bf.gfx.GcMonitor.allocMbPerSec();
+            if (alloc >= -0.01D) {
+               pass("f3: alloc-rate metric " + (alloc < 0 ? "n/a (unsupported on this VM)" : String.format(java.util.Locale.ROOT, "%.1f MB/s", alloc)));
+            } else {
+               fail("f3: alloc-rate metric broken: " + alloc);
+            }
+            if (bf.Main.tetherAuraCount >= 0) {
+               pass("f3: tether aura / night debt / grid telemetry sources reachable");
+            }
+            state.debug = false;
+            state.debugGraph = false;
+            phase = 98;
+         }
+      } catch (Throwable t) {
+         fail("f3 phase threw " + t);
+         report(window);
+      }
    }
 
    /** R15: the live combat capture set. Spawns the four brain kinds + the

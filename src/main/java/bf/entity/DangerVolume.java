@@ -58,6 +58,17 @@ public final class DangerVolume {
    public final Map<String, Integer> statuses;
    public final boolean parryable;
    public final boolean dodgeable;
+   /** STRATA 1.0 perf: the dims map unboxed ONCE at spawn - the per-tick
+    * shape test reads primitives (no Double boxing on the hot path); the map
+    * itself stays final and untouched for serialization/parity tests. */
+   final double dimRadius;
+   final double dimInnerRadius;
+   final double dimOuterRadius;
+   final double dimAngleDeg;
+   final double dimLength;
+   final double dimWidth;
+   final double dimDepth;
+   final double dimHeight;
    public final String attackId;     // the AttackDefs id (or "hazard:<name>")
    public final String ownerId;      // stable owner key ("mob:<n>", "hazard")
    /** sample targets already hit by this instance (exactly-once law) */
@@ -91,6 +102,14 @@ public final class DangerVolume {
       this.ownerId = var1;
       this.shape = var0.telegraphShape != null ? var0.telegraphShape : var0.shape;
       this.dims = var0.telegraphDims != null ? var0.telegraphDims : var0.dims;
+      this.dimRadius = dim(this.dims, "radius");
+      this.dimInnerRadius = dim(this.dims, "innerRadius");
+      this.dimOuterRadius = dim(this.dims, "outerRadius");
+      this.dimAngleDeg = dimOr(this.dims, "angleDeg", 360.0);
+      this.dimLength = dim(this.dims, "length");
+      this.dimWidth = dim(this.dims, "width");
+      this.dimDepth = dim(this.dims, "depth");
+      this.dimHeight = dim(this.dims, "height");
       this.originX = var2;
       this.originY = var4;
       this.originZ = var6;
@@ -120,6 +139,14 @@ public final class DangerVolume {
       this.ownerId = var1;
       this.shape = var2;
       this.dims = var3;
+      this.dimRadius = dim(this.dims, "radius");
+      this.dimInnerRadius = dim(this.dims, "innerRadius");
+      this.dimOuterRadius = dim(this.dims, "outerRadius");
+      this.dimAngleDeg = dimOr(this.dims, "angleDeg", 360.0);
+      this.dimLength = dim(this.dims, "length");
+      this.dimWidth = dim(this.dims, "width");
+      this.dimDepth = dim(this.dims, "depth");
+      this.dimHeight = dim(this.dims, "height");
       this.originX = var4;
       this.originY = var6;
       this.originZ = var8;
@@ -137,6 +164,16 @@ public final class DangerVolume {
          this.state = State.ACTIVE;
          this.ageMs = 0.0;
       }
+   }
+
+   private static double dim(Map<String, Double> var0, String var1) {
+      Double var3 = var0.get(var1);
+      return var3 == null ? 0.0 : var3;
+   }
+
+   private static double dimOr(Map<String, Double> var0, String var1, double var2) {
+      Double var5 = var0.get(var1);
+      return var5 == null ? var2 : var5;
    }
 
    public static void resetInstanceSeqForTest() {
@@ -269,9 +306,10 @@ public final class DangerVolume {
    /** true when any corner/center sample of the player's AABB falls inside
     * the volume (2.5-D sampling - sufficient for the blocky 0.6x1.8 AABB
     * against these analytic shapes). */
+   private static final double[] OVERLAP_OFFSETS = new double[]{0.0, -0.3, 0.3};
+
    public boolean overlapsPlayer(Player var0) {
-      double var1 = 0.3;
-      double[] var3 = {0.0, -var1, var1};
+      double[] var3 = OVERLAP_OFFSETS;
       for (int var5 = 0; var5 < 3; var5++) {
          for (int var7 = 0; var7 < 3; var7++) {
             if (this.containsPoint(var0.x + var3[var5], var0.y + 0.3, var0.z + var3[var7])
@@ -305,7 +343,57 @@ public final class DangerVolume {
    }
 
    public boolean containsPoint(double var0, double var2, double var4) {
-      return pointInShape(this.shape, this.dims, this.originX, this.originY, this.originZ, this.yaw, var0, var2, var4);
+      // STRATA 1.0 perf: primitive mirror of pointInShape reading the cached
+      // spawn-time dim fields - identical math, no Double boxing per sample.
+      double var6 = var0 - this.originX;
+      double var8 = var4 - this.originZ;
+      double var10 = Math.sqrt(var6 * var6 + var8 * var8);
+      switch (this.shape) {
+         case CIRCLE:
+            return var10 <= this.dimRadius && Math.abs(var2 - this.originY) < 3.0;
+         case RING:
+            return var10 >= this.dimInnerRadius && var10 <= this.dimOuterRadius && Math.abs(var2 - this.originY) < 3.0;
+         case SECTOR:
+            if (var10 < this.dimInnerRadius || var10 > this.dimOuterRadius || Math.abs(var2 - this.originY) >= 3.0) {
+               return false;
+            }
+
+            return withinAngle(var6, var8, this.yaw, this.dimAngleDeg);
+         case CONE:
+            if (var10 > this.dimRadius || Math.abs(var2 - this.originY) >= 3.0) {
+               return false;
+            }
+
+            return withinAngle(var6, var8, this.yaw, this.dimAngleDeg);
+         case LINE:
+         case CAPSULE: {
+            double var12 = Math.sin(Math.toRadians(this.yaw));
+            double var14 = -Math.cos(Math.toRadians(this.yaw));
+            double var16 = var6 * var12 + var8 * var14;
+            double var18 = -var14 * var6 + var12 * var8;
+            if (var16 < -this.dimRadius || var16 > this.dimLength + this.dimRadius) {
+               return false;
+            }
+
+            double var20 = Math.abs(var18);
+            return var20 <= this.dimRadius && Math.abs(var2 - this.originY) < 2.0;
+         }
+         case BOX: {
+            double var12 = Math.sin(Math.toRadians(this.yaw));
+            double var14 = -Math.cos(Math.toRadians(this.yaw));
+            double var16 = var6 * var12 + var8 * var14;
+            double var18 = -var14 * var6 + var12 * var8;
+            double var22 = this.dimWidth / 2.0;
+            double var24 = this.dimDepth / 2.0;
+            return var16 >= -var24 && var16 <= var24 && Math.abs(var18) <= var22 && var2 >= this.originY && var2 <= this.originY + this.dimHeight;
+         }
+         case SPHERE: {
+            double var12 = var2 - (this.originY + 1.0);
+            return var6 * var6 + var12 * var12 + var8 * var8 <= this.dimRadius * this.dimRadius;
+         }
+         default:
+            return false;
+      }
    }
 
    private static boolean withinAngle(double var0, double var2, float var4, double var6) {
@@ -327,6 +415,11 @@ public final class DangerVolume {
     * sim, read by the renderer for decals. */
    public static final class Manager {
       private final List<DangerVolume> volumes = new ArrayList<>();
+      /** STRATA 1.0 perf: reused activation list (was: a fresh ArrayList + a
+       * capturing removeIf lambda every tick). Cleared per step; the only
+       * caller (MobManager.stepDangerVolumes) consumes it before the next
+       * step, so reuse is safe. */
+      private final List<DangerVolume> activated = new ArrayList<>();
 
       public DangerVolume spawn(DangerVolume var0) {
          this.volumes.add(var0);
@@ -344,20 +437,36 @@ public final class DangerVolume {
       /** step all volumes by deltaMs; drop resolved/cancelled ones.
        * Returns volumes whose ACTIVE window JUST opened this step. */
       public List<DangerVolume> step(double var0) {
-         List<DangerVolume> var2 = new ArrayList<>();
-         this.volumes.removeIf(var3 -> {
-            boolean var4 = var3.advance(var0);
-            if (var3.state() == State.ACTIVE && var3.ageMs() - var0 < var3.telegraphMs + 0.001) {
-               var2.add(var3);
+         this.activated.clear();
+         List<DangerVolume> var2 = this.volumes;
+         int var3 = 0;
+
+         for (int var4 = 0; var4 < var2.size(); var4++) {
+            DangerVolume var5 = var2.get(var4);
+            boolean var6 = var5.advance(var0);
+            if (var5.state() == State.ACTIVE && var5.ageMs() - var0 < var5.telegraphMs + 0.001) {
+               this.activated.add(var5);
             }
 
-            return !var4;
-         });
-         return var2;
+            if (var6) {
+               if (var3 != var4) {
+                  var2.set(var3, var5);
+               }
+
+               var3++;
+            }
+         }
+
+         for (int var7 = var2.size() - 1; var7 >= var3; var7--) {
+            var2.remove(var7);
+         }
+
+         return this.activated;
       }
 
       public void clear() {
          this.volumes.clear();
+         this.activated.clear();
       }
    }
 }

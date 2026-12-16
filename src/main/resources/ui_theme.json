@@ -1,15 +1,22 @@
 {
  "format": "strata.ui.theme.v1",
- "comment": "Ruined Solarpunk-Brutalist design tokens (STRATA v8.0 Part 2 section 6.3). Palette locks to the 12 LUT materials and Light Law semantics: light<=7 unpowered fire vs light 12-15 grid current. Status colors are ALWAYS paired with icon+text, never color-only.",
+ "comment": "TACTICAL INDUSTRIAL overhaul (STRATA v8.0 section 6.3 lineage). Weathered blue-steel surfaces with oxidized-brass edges: every surface is a machined plate, every accent is live current (powerArc amber) or grid telemetry (abyssalCryo teal). Palette locks to the 12 LUT materials and Light Law semantics: light<=7 unpowered fire vs light 12-15 grid current. Status colors are ALWAYS paired with icon+text, never color-only. Token NAMES never change (code + GLGate proofs reference them); the overhaul only re-values and ADDS tokens.",
  "surfaces": {
-  "layer0Base": "#0E1217E6",
-  "layer1Panel": "#161C24F2",
-  "layer2Elevated": "#1E2631FF",
-  "layer3Slot": "#11161DFF",
-  "borderSubtle": "#2C3746",
-  "borderStrong": "#47586E",
+  "layer0Base": "#10151CF0",
+  "layer1Panel": "#1B222CF2",
+  "layer2Elevated": "#252E3AFF",
+  "layer3Slot": "#131922FF",
+  "borderSubtle": "#3A4656",
+  "borderStrong": "#8A6A38",
   "chamferPx": 6,
-  "chamferAngle": 45
+  "chamferAngle": 45,
+  "rivetBrass": "#C79A4B",
+  "rivetDark": "#6E5326",
+  "bevelHi": "#33404F",
+  "bevelLo": "#0B0F14",
+  "scanline": "#FFFFFF",
+  "slotHatch": "#0D1219",
+  "slotHatchLine": "#1B2331"
  },
  "lightLaw": {
   "powerArc": "#FFB830",
@@ -25,7 +32,23 @@
   "warnFull": "#F59E0B",
   "critJammed": "#EF4444",
   "textPrimary": "#EDF1F6",
-  "textSecondary": "#A3B1C2"
+  "textSecondary": "#A3B1C2",
+  "textMuted": "#67788E"
+ },
+ "kitChrome": {
+  "focusRing": "#3BBDF5",
+  "toggleOn": "#FFB830",
+  "toggleOff": "#52555C",
+  "optionSelectedBg": "#2A3340",
+  "optionBg": "#1E2631",
+  "optionSelectedText": "#FFD9A0",
+  "inputFocusBg": "#131A24",
+  "toastBg": "#0B0E13EB",
+  "tooltipBg": "#0E1218F5",
+  "scrollTrack": "#14191FCC",
+  "scrollThumb": "#C79A4B",
+  "veilTint": "#030405",
+  "pressShade": "#05070ACC"
  },
  "colorblind": {
   "protanopia": {
@@ -42,7 +65,7 @@
   }
  },
  "typography": {
-  "displayPx": 32,
+  "displayPx": 30,
   "displaySmallPx": 20,
   "bodyPx": 14,
   "tabularMonoLargePx": 18,
@@ -52,6 +75,12 @@
   "slotPx": 56,
   "tankWidthPx": 44,
   "tankHeightPx": 168
+ },
+ "metrics": {
+  "scanlineAlphaPx": 14,
+  "scanlineStepPx": 3,
+  "rivetPx": 3,
+  "bevelPx": 1
  },
  "motion": {
   "easeMsMin": 80,

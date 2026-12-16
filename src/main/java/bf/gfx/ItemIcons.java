@@ -1,6 +1,7 @@
 package bf.gfx;
 
 import bf.game.Blocks;
+import bf.game.EggRegistry;
 import bf.game.ItemRegistry;
 import bf.game.Tools;
 import com.google.gson.Gson;
@@ -208,6 +209,13 @@ public final class ItemIcons {
             return new IconSpec(var0, Kind.GLYPH, null, glyphKeyForTool(var4));
          } else {
             ItemRegistry.ItemDef var5 = ItemRegistry.get().def(var0);
+            // v6.0 EGGS: every runtime egg_* item paints the egg glyph - this
+            // sits BEFORE the generic CONSUMABLE->potion fallthrough that used
+            // to render spawn eggs as potion bottles.
+            if (var5 != null && var5.key.startsWith("egg_")) {
+               return new IconSpec(var0, Kind.GLYPH, null, "egg");
+            }
+
             if (var5 != null && ItemRegistry.get().category(var0) == ItemRegistry.Category.WEAPON) {
                String var6 = WEAPON_MODEL_PREFIX.get(var5.key);
                if (var6 != null) {
@@ -349,61 +357,90 @@ public final class ItemIcons {
    }
 
    private static List<IconQuad> projectModel(String var0) {
-      List<Cube> var1 = loadModel(var0);
-      ArrayList var2 = new ArrayList();
-      if (var1 != null && !var1.isEmpty()) {
-         float var3 = Float.MAX_VALUE;
-         float var4 = Float.MAX_VALUE;
-         float var5 = Float.MAX_VALUE;
-         float var6 = -Float.MAX_VALUE;
-         float var7 = -Float.MAX_VALUE;
-         float var8 = -Float.MAX_VALUE;
+      List<IconQuad> var1 = new ArrayList();
+      projectModelInto(var0, 0.0F, var1);
+      return var1;
+   }
 
-         for (Cube var10 : var1) {
-            var3 = Math.min(var3, var10.x0);
-            var4 = Math.min(var4, var10.y0);
-            var5 = Math.min(var5, var10.z0);
-            var6 = Math.max(var6, var10.x1);
-            var7 = Math.max(var7, var10.y1);
-            var8 = Math.max(var8, var10.z1);
-         }
+   /** S3 TACTICAL OVERHAUL: the ROTATING 3D PREVIEW path - the same fixed
+    * orthographic projection as projectModel, but every cube corner yaws
+    * around the model Y axis first (degrees). Writes into the CALLER-OWNED
+    * out list (cleared + refilled) so the per-frame render path allocates
+    * nothing; the model load itself stays cached in MODELS/GEOMETRY. */
+   public static List<IconQuad> modelGeometryRotated(String var0, float var1, List<IconQuad> var2) {
+      var2.clear();
+      projectModelInto(var0, var1, var2);
+      return var2;
+   }
 
-         float var31 = var6 - var3;
-         float var32 = var7 - var4;
-         float var11 = var8 - var5;
-         float var12 = (var31 + var11) * 0.8660254F;
-         float var13 = (var31 + var11) * 0.5F + var32;
-         float var14 = 1.0F / Math.max(Math.max(var12, var13), 1.0E-4F);
-         ArrayList<Cube> var15 = new ArrayList(var1);
-         var15.sort((var0x, var1x) -> Float.compare(var0x.x0 + var0x.z0 + var0x.y0, var1x.x0 + var1x.z0 + var1x.y0));
-
-         for (Cube var17 : var15) {
-            float[][] var18 = new float[8][];
-            int var19 = 0;
-
-            for (float var23 : new float[]{var17.y0, var17.y1}) {
-               for (float[] var27 : new float[][]{{var17.x0, var17.z0}, {var17.x1, var17.z0}, {var17.x1, var17.z1}, {var17.x0, var17.z1}}) {
-                  float var28 = var27[0] - (var3 + var6) / 2.0F;
-                  float var29 = var27[1] - (var5 + var8) / 2.0F;
-                  float var30 = var23 - (var4 + var7) / 2.0F;
-                  var18[var19++] = new float[]{
-                     (var28 - var29) * 0.8660254F * var14, ((var28 + var29) * 0.5F - var30) * var14, (var28 + var29) * 0.5F + var30 * 0.0F
-                  };
-               }
-            }
-
-            var2.add(
-               new IconQuad(
-                  quad(var18[4], var18[5], var18[6], var18[7]), var17.r * 1.15F + 0.03F, var17.g * 1.15F + 0.03F, var17.b * 1.15F + 0.03F, 1.0F
-               )
-            );
-            var2.add(new IconQuad(quad(var18[0], var18[4], var18[7], var18[3]), var17.r * 0.62F, var17.g * 0.62F, var17.b * 0.62F, 1.0F));
-            var2.add(new IconQuad(quad(var18[1], var18[2], var18[6], var18[5]), var17.r * 0.4F, var17.g * 0.4F, var17.b * 0.4F, 1.0F));
-         }
-
-         return var2;
+   /** S3: item-level rotating preview. MODEL kinds yaw-rotate; GLYPH kinds
+    *  return their STATIC cached geometry (glyphs read better unrotated);
+    *  CUBE kinds return null (the caller paints the atlas block tile). */
+   public static List<IconQuad> geometryRotated(int var0, float var1, List<IconQuad> var2) {
+      IconSpec var3 = specOf(var0);
+      if (var3.kind == Kind.MODEL) {
+         return modelGeometryRotated(var3.modelKey, var1, var2);
       } else {
-         return var2;
+         return var3.kind == Kind.GLYPH ? geometry(var0) : null;
+      }
+   }
+
+   private static void projectModelInto(String modelKey, float yawDeg, List<IconQuad> out) {
+      List<Cube> cubes = loadModel(modelKey);
+      if (cubes == null || cubes.isEmpty()) {
+         return;
+      }
+      float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+      float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+      for (Cube c : cubes) {
+         minX = Math.min(minX, c.x0);
+         minY = Math.min(minY, c.y0);
+         minZ = Math.min(minZ, c.z0);
+         maxX = Math.max(maxX, c.x1);
+         maxY = Math.max(maxY, c.y1);
+         maxZ = Math.max(maxZ, c.z1);
+      }
+      float ex = maxX - minX;
+      float ey = maxY - minY;
+      float ez = maxZ - minZ;
+      float projW = (ex + ez) * 0.8660254F;
+      float projH = (ex + ez) * 0.5F + ey;
+      float norm = 1.0F / Math.max(Math.max(projW, projH), 1.0E-4F);
+      float rad = (float) Math.toRadians(yawDeg);
+      float cos = (float) Math.cos(rad);
+      float sin = (float) Math.sin(rad);
+      float cx = (minX + maxX) / 2.0F;
+      float cz = (minZ + maxZ) / 2.0F;
+      float cy = (minY + maxY) / 2.0F;
+      ArrayList<Cube> sorted = new ArrayList<>(cubes);
+      for (Cube c : sorted) {
+         // painter order from the rotated depth of the cube's first corner
+         float dx = c.x0 - cx;
+         float dz = c.z0 - cz;
+         c.sortKey = (dx * cos - dz * sin) + (dx * sin + dz * cos) + c.y0;
+      }
+      sorted.sort((a, b) -> Float.compare(a.sortKey, b.sortKey));
+      for (Cube c : sorted) {
+         float[][] p = new float[8][];
+         for (int i = 0; i < 8; i++) {
+            int corner = i & 3;
+            float px = corner == 0 || corner == 3 ? c.x0 : c.x1;
+            float pz = corner == 0 || corner == 1 ? c.z0 : c.z1;
+            float py = i < 4 ? c.y0 : c.y1;
+            float dx = px - cx;
+            float dz = pz - cz;
+            float dy = py - cy;
+            float rx = dx * cos - dz * sin;
+            float rz = dx * sin + dz * cos;
+            p[i] = new float[]{
+               (rx - rz) * 0.8660254F * norm,
+               ((rx + rz) * 0.5F - dy) * norm,
+               (rx + rz) * 0.5F + dy
+            };
+         }
+         out.add(new IconQuad(quad(p[4], p[5], p[6], p[7]), c.r * 1.15F + 0.03F, c.g * 1.15F + 0.03F, c.b * 1.15F + 0.03F, 1.0F));
+         out.add(new IconQuad(quad(p[0], p[4], p[7], p[3]), c.r * 0.62F, c.g * 0.62F, c.b * 0.62F, 1.0F));
+         out.add(new IconQuad(quad(p[1], p[2], p[6], p[5]), c.r * 0.4F, c.g * 0.4F, c.b * 0.4F, 1.0F));
       }
    }
 
@@ -494,11 +531,55 @@ public final class ItemIcons {
             box(var12, 0.42F, 0.3F, 0.16F, 0.24F, var3);
             box(var12, 0.44F, 0.02F, 0.12F, 0.1F, new float[]{0.8F, 0.8F, 0.85F});
             break;
+         case "egg":
+            // v6.0 EGGS: egg silhouette - speckle dots take the egg's spot
+            // color when a three-color signature exists (bramble's amber eye)
+            egg(var12, var2, var3, var11 != null ? EggRegistry.spotColorFor(var11.key) : null);
+            break;
          default:
             box(var12, 0.2F, 0.2F, 0.6F, 0.6F, var2);
       }
 
       return var12;
+   }
+
+   /** v6.0 EGGS: the spawn-egg silhouette - 7 flat horizontal slices stacked
+    * into a rounded egg (widest at ~60% height, rounded cap, narrower base).
+    * Body is paintBase with a gentle top-lit grade (fakes roundness), a thin
+    * darker rim hugs the RIGHT edge of every slice for depth, a 1-px specular
+    * tick sits top-left, and 3 diagonal speckle dots in the accent (or the
+    * egg's spot color) sit in the upper third. 19 quads; the 0.055 rim is
+    * ~1 px at the 16 px hotbar, ~2 px at the 40 px inventory slot. */
+   private static void egg(List<IconQuad> var0, float[] var1, float[] var2, String var3) {
+      float[] var4 = var3 != null ? hex(var3) : var2;
+      float[] var5 = new float[]{0.16F, 0.34F, 0.58F, 0.58F, 0.54F, 0.46F, 0.36F};
+
+      for (int var6 = 0; var6 < var5.length; var6++) {
+         float var7 = 0.04F + (float)var6 * 0.13F;
+         float var8 = (1.0F - var5[var6]) * 0.5F;
+         rect(var0, var8, var7, var5[var6], 0.13F, shade(var1, 1.0F - 0.05F * (float)var6, 0.0F));
+         rect(var0, var8 + var5[var6] - 0.055F, var7, 0.055F, 0.13F, shade(var1, 0.62F, 0.0F));
+      }
+
+      rect(var0, 0.35F, 0.19F, 0.06F, 0.07F, shade(var1, 1.45F, 0.16F));
+      rect(var0, 0.29F, 0.305F, 0.06F, 0.10F, shade(var1, 1.45F, 0.16F));
+      rect(var0, 0.46F, 0.185F, 0.06F, 0.05F, var4);
+      rect(var0, 0.55F, 0.245F, 0.07F, 0.055F, var4);
+      rect(var0, 0.62F, 0.315F, 0.07F, 0.055F, var4);
+   }
+
+   private static void rect(List<IconQuad> var0, float var1, float var2, float var3, float var4, float[] var5) {
+      var0.add(new IconQuad(new float[]{var1, var2, var1 + var3, var2, var1 + var3, var2 + var4, var1, var2 + var4}, var5[0], var5[1], var5[2], 1.0F));
+   }
+
+   /** v6.0 EGGS: channel-clamped scale+lift tint (shade(c, 0.62, 0) darkens a
+    * rim, shade(c, 1.45, 0.16) lights a specular tick). */
+   private static float[] shade(float[] var0, float var1, float var2) {
+      return new float[]{
+         Math.max(0.0F, Math.min(1.0F, var0[0] * var1 + var2)),
+         Math.max(0.0F, Math.min(1.0F, var0[1] * var1 + var2)),
+         Math.max(0.0F, Math.min(1.0F, var0[2] * var1 + var2))
+      };
    }
 
    private static void handle(List<IconQuad> var0, float[] var1) {
@@ -588,6 +669,8 @@ public final class ItemIcons {
       final float r;
       final float g;
       final float b;
+      /** S3 rotating preview: per-cube painter key for the CURRENT yaw. */
+      float sortKey;
 
       Cube(float[] var1, float[] var2, int var3) {
          this.x0 = var1[0];

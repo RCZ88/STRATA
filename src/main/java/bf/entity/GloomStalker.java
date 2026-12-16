@@ -92,6 +92,17 @@ public final class GloomStalker extends BoxmodelMob {
          this.hitCd--;
       }
 
+      // v5.9 UNFREEZE: the base-class stagger decrement was dropped in this
+      // override - the light-flinch set staggerTicks=10 (line above) and
+      // updateLightExposure re-arms only at staggerTicks <= 0, so the first
+      // flinch left the stalker PERMANENTLY staggered (never attacked again).
+      // Mirror fix, same shape as SlagHound:92-94.
+      if (this.staggerTicks > 0 && this.flinchCd <= 0) {
+         this.staggerTicks--;
+      }
+
+      this.unstickTick(var1);
+      this.trackStuck(var9 || this.playerVulnerable && var10 * var10 + var12 * var12 > 3.24, var15);
       if (this.y < -4.0) {
          this.dead = true;
       }

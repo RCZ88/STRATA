@@ -82,19 +82,49 @@ public final class BlueprintGhostManager {
 
    public List<int[]> ghostsNear(int var1, int var2, int var3) {
       ArrayList var4 = new ArrayList();
+      this.ghostsNearInto(var1, var2, var3, var4);
+      return var4;
+   }
 
-      for (int var5 = -var3; var5 <= var3; var5++) {
-         for (int var6 = -var3; var6 <= var3; var6++) {
-            Chunk var7 = this.world.chunk(var1 + var5, var2 + var6);
-            if (var7 != null) {
-               for (int[] var9 : var7.ghosts) {
-                  var4.add(new int[]{var7.cx * 16 + var9[0], var9[1], var7.cz * 16 + var9[2], var9[3]});
+   /** STRATA 1.0 perf: fill-into overload - reuses the provided list AND its
+    * int[4] cells (world coords written into the same arrays), so the
+    * per-frame ghost pass allocates nothing at steady state. Trims the list
+    * down to the live ghost count; capacity is retained. */
+   public void ghostsNearInto(int var1, int var2, int var3, List<int[]> var4) {
+      int var5 = 0;
+      int var6 = var4.size();
+
+      for (int var7 = -var3; var7 <= var3; var7++) {
+         for (int var8 = -var3; var8 <= var3; var8++) {
+            Chunk var9 = this.world.chunk(var1 + var7, var2 + var8);
+            if (var9 != null) {
+               for (int[] var10 : var9.ghosts) {
+                  int[] var11;
+                  if (var5 < var6) {
+                     var11 = var4.get(var5);
+                     if (var11.length < 4) {
+                        var11 = new int[4];
+                        var4.set(var5, var11);
+                     }
+                  } else {
+                     var11 = new int[4];
+                     var4.add(var11);
+                     var6++;
+                  }
+
+                  var11[0] = var9.cx * 16 + var10[0];
+                  var11[1] = var10[1];
+                  var11[2] = var9.cz * 16 + var10[2];
+                  var11[3] = var10[3];
+                  var5++;
                }
             }
          }
       }
 
-      return var4;
+      for (int var12 = var4.size() - 1; var12 >= var5; var12--) {
+         var4.remove(var12);
+      }
    }
 
    public int totalGhosts() {

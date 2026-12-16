@@ -164,22 +164,57 @@ public final class EnemyBrain {
    }
 
    public static boolean hasData(String var0) {
-      ensureLoaded();
-      return DEFS.containsKey(var0);
+      if (!ensureLoadedQuiet()) {
+         return false;
+      } else {
+         return DEFS.containsKey(var0);
+      }
    }
 
    public static BrainDef def(String var0) {
-      ensureLoaded();
-      return DEFS.get(var0);
+      if (!ensureLoadedQuiet()) {
+         return null;
+      } else {
+         return DEFS.get(var0);
+      }
    }
 
    public static Map<String, BrainDef> defs() {
-      ensureLoaded();
-      return Map.copyOf(DEFS);
+      if (!ensureLoadedQuiet()) {
+         return Map.of();
+      } else {
+         return Map.copyOf(DEFS);
+      }
    }
 
    public static void load() {
       ensureLoaded();
+   }
+
+   /** v5.9 unfreeze: degraded-mode latch. A data mismatch used to throw
+    *  IllegalStateException out of ensureLoaded on EVERY drive() call,
+    *  aborting Main's whole mob pass each tick (mass freeze + toast spam).
+    *  The boot path (load()) stays STRICT - Main crashes on bad data - but
+    *  the per-tick hot path logs the failure ONCE and folds every brainless
+    *  call to the verified legacy chase forever after. */
+   private static volatile boolean degraded;
+
+   /** never-throw load check for the per-tick hot path (hasData/def/defs) */
+   private static boolean ensureLoadedQuiet() {
+      if (loaded) {
+         return true;
+      } else if (degraded) {
+         return false;
+      } else {
+         try {
+            ensureLoaded();
+            return loaded;
+         } catch (Throwable var1) {
+            degraded = true;
+            System.err.println("[enemyai] DEGRADED - brain data invalid, brains disabled (legacy chase active): " + var1);
+            return false;
+         }
+      }
    }
 
    private static void ensureLoaded() {
@@ -246,6 +281,31 @@ public final class EnemyBrain {
       }
 
       return var0.brainState;
+   }
+
+   /** v5.9 unfreeze: fold the brain home (stuck reset / suspension handoff)
+   *  - RETURN forgets the target and the leash logic drops to IDLE/DETECT on
+   *  its own rules next tick. Cancels any armed telegraph (nothing lands). */
+   static void resetToReturn(Mob var0) {
+      State var1 = var0.brainState;
+      if (var1 != null) {
+         var1.state = BrainStates.RETURN;
+         var1.stateMs = 0.0;
+         if (var1.volume != null) {
+            var1.volume.cancel();
+            var1.volume = null;
+         }
+      }
+   }
+
+   /** v5.9 unfreeze: cancel this mob's armed telegraph (owner death/removal)
+   *  so an orphaned volume can never land on the player. */
+   public static void cancelTelegraph(Mob var0) {
+      State var1 = var0.brainState;
+      if (var1 != null && var1.volume != null) {
+         var1.volume.cancel();
+         var1.volume = null;
+      }
    }
 
    /** APPROACH behavior: close to the preferred band at chase speed,
@@ -317,6 +377,27 @@ public final class EnemyBrain {
                return 0.0;
             }
 
+            // v5.9 UNFREEZE watchdog: no brain state may lock in - anything
+            // older than 10 s falls back to RETURN, which drops to IDLE/DETECT
+            // on its own rules next tick. Guards against any future terminal
+            // state; every legitimate transition resets stateMs.
+            if (var10.stateMs > 10_000.0 && var10.state != BrainStates.DEATH) {
+               stat("watchdog", 1);
+               if (var10.volume != null) {
+                  var10.volume.cancel();
+                  var10.volume = null;
+               }
+
+               var10.state = BrainStates.RETURN;
+               var10.stateMs = 0.0;
+               return 0.0;
+            }
+
+            // v5.9 pathing: while the direct line to the target is walled and a
+            // live A* leg exists, movement steers the waypoint instead of the
+            // target (the states/band/strafe logic below is untouched)
+            float var19p = var0.steerYaw(var1, var2, var6, var19);
+
             switch (var10.state) {
                case IDLE:
                case PATROL:
@@ -329,7 +410,7 @@ public final class EnemyBrain {
                      var10.stateMs = 0.0;
                      stat("detect", 1);
                      stat("approach", 1);
-                     return approach(var0, var10, var17, var19, var20, var8);
+                     return approach(var0, var10, var17, var19p, var20, var8);
                   }
                   return 0.0;
                case DETECT:
@@ -339,10 +420,10 @@ public final class EnemyBrain {
                   } else {
                      var10.state = BrainStates.APPROACH;
                      var10.stateMs = 0.0;
-                     return approach(var0, var10, var17, var19, var20, var8);
+                     return approach(var0, var10, var17, var19p, var20, var8);
                   }
                case APPROACH:
-                  return approach(var0, var10, var17, var19, var20, var8);
+                  return approach(var0, var10, var17, var19p, var20, var8);
                case POSITION: {
                   if (!var20 || !var8) {
                      var10.state = BrainStates.SEARCH;
@@ -350,7 +431,7 @@ public final class EnemyBrain {
                      return 0.0;
                   }
 
-                  var0.yaw = var19;
+                  var0.yaw = var19p;
                   if (--var10.strafeHoldTicks <= 0) {
                      var10.strafeHoldTicks = 10 + var9.nextInt(14);
                      double var21 = forceNoRandom ? 0.0 : var10.def.strafe;
@@ -446,6 +527,17 @@ public final class EnemyBrain {
                   return 0.0;
                }
                case ATTACK:
+                  // v5.9 UNFREEZE: the damage window is applied by
+                  // MobManager.stepDangerVolumes (the volume IS the attack);
+                  // ATTACK is an honest 1-tick pass-through into RECOVERY so
+                  // it can never trap a mob if a future state sets it.
+                  var10.volume = null;
+                  var10.state = BrainStates.RECOVERY;
+                  var10.stateMs = 0.0;
+                  if (var10.current != null) {
+                     var10.current.lastUsedMs = var10.totalMs;
+                  }
+
                   return 0.0;
                case RECOVERY:
                   // the recovery punish window: the enemy stands open
@@ -459,6 +551,15 @@ public final class EnemyBrain {
                   var10.state = BrainStates.POSITION;
                   return 0.0;
                case SEARCH:
+                  // v5.9 UNFREEZE: the walk-to-lastSeen had NO timeout - a
+                  // mob that lost LOS walked into a wall forever. searchMs
+                  // (the authored investigation budget) now bounds it.
+                  if (var10.stateMs > var10.def.searchMs) {
+                     var10.state = BrainStates.RETURN;
+                     var10.stateMs = 0.0;
+                     return 0.0;
+                  }
+
                   if (!var20 || !var8) {
                      double var23 = var10.lastSeenX - var0.x;
                      double var25 = var10.lastSeenZ - var0.z;
@@ -479,11 +580,13 @@ public final class EnemyBrain {
                   double var27 = var10.def.searchMs;
                   if (var10.stateMs > var27 * 4.0 || !var10.seen) {
                      var10.state = BrainStates.IDLE;
+                     var10.stateMs = 0.0;
                      var10.seen = false;
                   }
 
                   if (var20 && var8) {
                      var10.state = BrainStates.DETECT;
+                     var10.stateMs = 0.0;
                   }
                   break;
                }

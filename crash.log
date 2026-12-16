@@ -49893,3 +49893,11 @@
     at bf.game.InputController.applyMeleeHit(InputController.java:1741)
     at bf.game.InputController.interact(InputController.java:1084)
     at bf.Main.main(Main.java:1822)
+
+[crash] thread=main java.lang.NoClassDefFoundError: bf/world/World$LightScratch
+    at bf.world.World.<clinit>(World.java:111)
+    at bf.Main.main(Main.java:366)
+
+[crash] thread=main java.lang.NoClassDefFoundError: bf/world/World$LightScratch
+    at bf.world.World.<clinit>(World.java:111)
+    at bf.Main.main(Main.java:366)

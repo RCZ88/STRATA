@@ -292,6 +292,61 @@ public final class Renderer {
       return (long)(var0 & 4194303) << 42 | (long)(var1 & 0xFF) << 34 | (long)(var2 & 4194303) & 4294967295L;
    }
 
+   // ---- STRATA 1.0 perf: per-frame scratch, allocated once and refilled ----
+   // (was: a native direct-malloc + float[][] per frame in every one of these paths)
+   private final FloatBuffer frustumMatBuf = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   private final float[] frustumMat = new float[16];
+   private final float[][] frustumTranspose = new float[4][4];
+   private static final int[][] FRUSTUM_PLANES = new int[][]{{0, 1}, {0, -1}, {1, 1}, {1, -1}, {2, 1}, {2, -1}};
+   private static final int[] QUAD_ORDER = new int[]{0, 1, 2, 0, 2, 3};
+   private FloatBuffer ghostMeshBuf;
+   private FloatBuffer buildGhostBuf;
+   private final float[][] selectionEdges = new float[12][6];
+   private final FloatBuffer selectionBuf = ByteBuffer.allocateDirect(672).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   private final float[][] templateSegs = new float[15][6];
+   private final FloatBuffer templateBuf = ByteBuffer.allocateDirect(15 * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   private final float[][] bossArrowLines = new float[3][6];
+   private final FloatBuffer bossArrowBuf = ByteBuffer.allocateDirect(168).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   private static final int[] RT_DENOISE_STEPS = new int[]{1, 2, 4};
+   private static final float[] RT_DENOISE_SIGMA = new float[]{0.006F, 0.012F, 0.02F};
+   private static final String[] U_LIGHT_VP = new String[]{"uLightVP[0]", "uLightVP[1]", "uLightVP[2]"};
+   private static final String[] CHARGE_BAR_KEYS = new String[]{"charge_bar_1", "charge_bar_2", "charge_bar_3", "charge_bar_4"};
+   private final HashMap<String, Float> machineExtraScratch = new HashMap<>();
+   private static final Map<String, float[]> THIRD_PERSON_POSE = new HashMap<>();
+   private final float[] gloomLightScratch = new float[3];
+   private final double[] socketScratchA = new double[3];
+   private final double[] socketScratchB = new double[3];
+   private final int[][] meshPartsScratch = new int[4][3];
+   private FloatBuffer vaoUploadBuf;
+   private IntBuffer iboUploadBuf;
+   /** STRATA 1.0 metrics: live GL BUFFER objects (VBO+IBO) owned by chunk
+    * meshes - makeVao/makeIbo increment, every delete path decrements. */
+   public int vboCountLive;
+   /** STRATA 1.0 metrics: live GL vertex ARRAY objects - every glGenVertexArrays
+    * site increments, every glDeleteVertexArrays path decrements (all sites in
+    * this file are wired; none outside it touches VAO creation). */
+   public int vaoCountLive;
+   /** STRATA 1.0 metrics: live GL TEXTURE objects created by Renderer (region
+    * volumes, shadow array, post targets, white/black fillers). The Atlas /
+    * Particles / Shader-owned textures live in their own classes and are
+    * intentionally NOT counted here (kept trivially separable). */
+   public int texCountLive;
+
+   /** STRATA 1.0 metrics: F3 overlay hook - live chunk-mesh GL buffer count. */
+   public int vboCount() {
+      return this.vboCountLive;
+   }
+
+   /** STRATA 1.0 metrics: live GL vertex-array-object count (see vaoCountLive). */
+   public int vaoCount() {
+      return this.vaoCountLive;
+   }
+
+   /** STRATA 1.0 metrics: live Renderer-owned GL texture count (see texCountLive). */
+   public int texCount() {
+      return this.texCountLive;
+   }
+
    public int kitCellCount() {
       int var1 = 0;
 
@@ -348,6 +403,7 @@ public final class Renderer {
       this.particleShader = new Shader("particle");
       this.rainShader = new Shader("rain");
       this.rainVao = GL45C.glGenVertexArrays();
+      this.vaoCountLive++;
       step(var1, "SHADERS 8/20 - PARTICLE", 24);
       this.lineShader = new Shader("line");
       step(var1, "SHADERS 9/20 - LINE", 24);
@@ -377,7 +433,9 @@ public final class Renderer {
       step(var1, "EYE ADAPTATION", 24);
       step(var1, "FULLSCREEN QUAD + REGION TEXTURES", 24);
       this.fsVao = GL45C.glGenVertexArrays();
+      this.vaoCountLive++;
       int var2 = GL45C.glGenBuffers();
+      this.vboCountLive++;
       GL45C.glBindVertexArray(this.fsVao);
       GL45C.glBindBuffer(34962, var2);
       FloatBuffer var3 = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -388,11 +446,13 @@ public final class Renderer {
       GL45C.glBindBuffer(34962, 0);
       GL45C.glBindVertexArray(0);
       this.voxTex = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(32879, this.voxTex);
       GL45C.glTexImage3D(32879, 0, 33330, 128, 256, 128, 0, 36244, 5121, (ByteBuffer)null);
       GL45C.glTexParameteri(32879, 10241, 9728);
       GL45C.glTexParameteri(32879, 10240, 9728);
       this.litTex = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(32879, this.litTex);
       GL45C.glTexImage3D(32879, 0, 33323, 128, 256, 128, 0, 33319, 5121, (ByteBuffer)null);
       GL45C.glTexParameteri(32879, 10241, 9729);
@@ -401,6 +461,7 @@ public final class Renderer {
       GL45C.glTexParameteri(32879, 10243, 33071);
       GL45C.glTexParameteri(32879, 32882, 33071);
       this.colTex = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(32879, this.colTex);
       GL45C.glTexImage3D(32879, 0, 32856, 128, 256, 128, 0, 6408, 5121, (ByteBuffer)null);
       GL45C.glTexParameteri(32879, 10241, 9728);
@@ -488,6 +549,7 @@ public final class Renderer {
       this.shadowSize = this.softwareGL ? 1024 : 2048;
       this.shadowFbo = GL45C.glGenFramebuffers();
       this.shadowTexArray = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(35866, this.shadowTexArray);
       GL45C.glTexStorage3D(35866, 1, 33190, this.shadowSize, this.shadowSize, 3);
       GL45C.glTexParameteri(35866, 10241, 9729);
@@ -503,18 +565,21 @@ public final class Renderer {
       GL45C.glReadBuffer(0);
       GL45C.glBindFramebuffer(36160, 0);
       this.expoSSBO = GL45C.glGenBuffers();
+      this.vboCountLive++;
       GL45C.glBindBuffer(37074, this.expoSSBO);
       GL45C.glBufferData(37074, 4L, 35050);
       ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
       GL45C.glBufferSubData(37074, 0L, var1);
       GL45C.glBindBuffer(37074, 0);
       this.histSSBO = GL45C.glGenBuffers();
+      this.vboCountLive++;
       GL45C.glBindBuffer(37074, this.histSSBO);
       GL45C.glBufferData(37074, 256L, 35050);
       ByteBuffer var2 = ByteBuffer.allocateDirect(256).order(ByteOrder.nativeOrder());
       GL45C.glBufferSubData(37074, 0L, var2);
       GL45C.glBindBuffer(37074, 0);
       this.exposureTex = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(3553, this.exposureTex);
       ByteBuffer var3 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
       var3.putFloat(1.0F).flip();
@@ -588,7 +653,9 @@ public final class Renderer {
             }
 
             int var28 = GL45C.glGenVertexArrays();
+            this.vaoCountLive++;
             int var30 = GL45C.glGenBuffers();
+            this.vboCountLive++;
             GL45C.glBindVertexArray(var28);
             GL45C.glBindBuffer(34962, var30);
             FloatBuffer var31 = ByteBuffer.allocateDirect(var7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -596,6 +663,7 @@ public final class Renderer {
             GL45C.glBufferData(34962, var31, 35044);
             VertexFormat.applyChunkLayout();
             int var32 = GL45C.glGenBuffers();
+            this.vboCountLive++;
             GL45C.glBindBuffer(34963, var32);
             IntBuffer var13 = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder()).asIntBuffer();
             var13.put(var26).flip();
@@ -679,13 +747,16 @@ public final class Renderer {
          for (int[] var12 : var10) {
             if (var12[0] != 0) {
                GL45C.glDeleteVertexArrays(var12[0]);
+               this.vaoCountLive--;
                Integer var13 = this.vboByVao.remove(var12[0]);
                if (var13 != null) {
                   GL45C.glDeleteBuffers(var13);
+                  this.vboCountLive--;
                }
             }
             if (var12[1] != 0) {
                GL45C.glDeleteBuffers(var12[1]);
+               this.vboCountLive--;
             }
          }
          var3.meshDirty = true; // retry next frame with the previous mesh still on screen
@@ -705,6 +776,7 @@ public final class Renderer {
       var5.vaoL = nVaoL;
       var5.iboL = nIboL;
       var5.countL = var4[3].in;
+      var5.chunk = var3;
       var5.minX = (float)(var3.cx * 16);
       var5.maxX = var5.minX + 16.0F;
       var5.minZ = (float)(var3.cz * 16);
@@ -726,6 +798,9 @@ public final class Renderer {
       var5.minY = var6 - 1.0F;
       var5.maxY = var7 + 1.0F;
       var3.triCount = (var4[0].in + var4[1].in + var4[2].in + var4[3].in) / 3;
+      // STRATA 1.0 perf: mirror the chunk's triCount on the mesh - the visible
+      // pass walks the mesh map directly (no boxed Long key lookup per chunk).
+      var5.triCount = var3.triCount;
       var3.meshDirty = false;
       var3.stage = Chunk.Stage.MESHED;
       this.collectKitCells(var3);
@@ -736,10 +811,16 @@ public final class Renderer {
          return 0;
       } else {
          int var5 = GL45C.glGenVertexArrays();
+         this.vaoCountLive++;
          int var6 = GL45C.glGenBuffers();
+         this.vboCountLive++;
          GL45C.glBindVertexArray(var5);
          GL45C.glBindBuffer(34962, var6);
-         FloatBuffer var7 = ByteBuffer.allocateDirect(var1.vn * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         // STRATA 1.0 perf: pooled growable upload scratch (glBufferData copies
+         // the data, so reuse is safe) - was a direct malloc per chunk rebuild.
+         this.vaoUploadBuf = this.ensureBuffer(this.vaoUploadBuf, var1.vn);
+         FloatBuffer var7 = this.vaoUploadBuf;
+         var7.clear();
          var7.put(var1.v, 0, var1.vn).flip();
          GL45C.glBufferData(34962, var7, 35044);
          if (var2 == 13) {
@@ -762,8 +843,12 @@ public final class Renderer {
          return 0;
       } else {
          int var2 = GL45C.glGenBuffers();
+         this.vboCountLive++;
          GL45C.glBindBuffer(34963, var2);
-         IntBuffer var3 = ByteBuffer.allocateDirect(var1.in * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
+         // STRATA 1.0 perf: pooled growable upload scratch, same as makeVao.
+         this.iboUploadBuf = this.ensureIntBuffer(this.iboUploadBuf, var1.in);
+         IntBuffer var3 = this.iboUploadBuf;
+         var3.clear();
          var3.put(var1.i, 0, var1.in).flip();
          GL45C.glBufferData(34963, var3, 35044);
          GL45C.glBindBuffer(34963, 0);
@@ -771,20 +856,44 @@ public final class Renderer {
       }
    }
 
+   private IntBuffer ensureIntBuffer(IntBuffer var1, int var2) {
+      if (var1 != null && var1.capacity() >= var2) {
+         return var1;
+      } else {
+         int var3 = Math.max(var2, var1 == null ? 0 : var1.capacity() * 2);
+         return ByteBuffer.allocateDirect(var3 * 4).order(ByteOrder.nativeOrder()).asIntBuffer();
+      }
+   }
+
    private void deleteMeshParts(Mesh var1) {
-      for (int[] var5 : new int[][]{
-         {var1.vaoO, var1.vboO, var1.iboO}, {var1.vaoC, var1.vboC, var1.iboC}, {var1.vaoT, var1.vboT, var1.iboT}, {var1.vaoL, var1.vboL, var1.iboL}
-      }) {
+      int[][] var2 = this.meshPartsScratch;
+      var2[0][0] = var1.vaoO;
+      var2[0][1] = var1.vboO;
+      var2[0][2] = var1.iboO;
+      var2[1][0] = var1.vaoC;
+      var2[1][1] = var1.vboC;
+      var2[1][2] = var1.iboC;
+      var2[2][0] = var1.vaoT;
+      var2[2][1] = var1.vboT;
+      var2[2][2] = var1.iboT;
+      var2[3][0] = var1.vaoL;
+      var2[3][1] = var1.vboL;
+      var2[3][2] = var1.iboL;
+
+      for (int[] var5 : var2) {
          if (var5[0] != 0) {
             GL45C.glDeleteVertexArrays(var5[0]);
+            this.vaoCountLive--;
             Integer var6 = this.vboByVao.remove(var5[0]);
             if (var6 != null) {
                GL45C.glDeleteBuffers(var6);
+               this.vboCountLive--;
             }
          }
 
          if (var5[2] != 0) {
             GL45C.glDeleteBuffers(var5[2]);
+            this.vboCountLive--;
          }
       }
 
@@ -798,6 +907,27 @@ public final class Renderer {
       Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
       if (var2 != null) {
          this.deleteMeshParts(var2);
+      }
+
+      // STRATA 1.0 perf: also evict this chunk's machine animation state so
+      // machineAnims can never grow with every machine position ever rendered
+      // (animKey packs the world position - decode x/z back and drop the
+      // matching entries; positions are |< 4M blocks so the 22-bit mask decode
+      // is exact for every reachable chunk). A wholesale cap backstop exists at
+      // the insert site.
+      if (!this.machineAnims.isEmpty()) {
+         int var3 = var1.cx * 16 & 4194303;
+         int var4 = var1.cz * 16 & 4194303;
+         Iterator<Map.Entry<Long, MachineAnim>> var5 = this.machineAnims.entrySet().iterator();
+
+         while (var5.hasNext()) {
+            long var6 = var5.next().getKey();
+            int var7 = (int)(var6 >>> 42) & 4194303;
+            int var8 = (int)(var6 & 4194303L);
+            if (var7 - var3 >= 0 && var7 - var3 < 16 && var8 - var4 >= 0 && var8 - var4 < 16) {
+               var5.remove();
+            }
+         }
       }
 
       this.regionDirty.add(Chunk.key(var1.cx, var1.cz));
@@ -1097,15 +1227,18 @@ public final class Renderer {
    }
 
    private void updateFrustum(Matrix4f var1) {
-      FloatBuffer var2 = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      // STRATA 1.0 perf: all four scratch objects are instance/static finals -
+      // the direct buffer is clear()ed before refill, nothing is malloc'd per frame.
+      FloatBuffer var2 = this.frustumMatBuf;
+      var2.clear();
       var1.get(var2);
-      float[] var3 = new float[16];
+      float[] var3 = this.frustumMat;
 
       for (int var4 = 0; var4 < 16; var4++) {
          var3[var4] = var2.get(var4);
       }
 
-      float[][] var10 = new float[4][4];
+      float[][] var10 = this.frustumTranspose;
 
       for (int var5 = 0; var5 < 4; var5++) {
          for (int var6 = 0; var6 < 4; var6++) {
@@ -1113,7 +1246,7 @@ public final class Renderer {
          }
       }
 
-      int[][] var11 = new int[][]{{0, 1}, {0, -1}, {1, 1}, {1, -1}, {2, 1}, {2, -1}};
+      int[][] var11 = FRUSTUM_PLANES;
 
       for (int var12 = 0; var12 < 6; var12++) {
          int var7 = var11[var12][0];
@@ -1383,16 +1516,17 @@ public final class Renderer {
                float var101 = this.dynamicLights.illuminationAt((float)var93.x, (float)(var93.y + 0.8), (float)var93.z);
                int var109 = var1.getSky((int)Math.floor(var93.x), (int)Math.floor(var93.y + 1.0), (int)Math.floor(var93.z));
                float var75 = (float)var109 / 15.0F * var87;
-               float[] var76 = this.dynamicLights.strongestLightAt((float)var93.x, (float)(var93.y + 0.8), (float)var93.z);
-               var93.updateLightExposure(var101 + var75, (double)var76[0], (double)var76[1]);
+               // STRATA 1.0 perf: fill-into variant - no float[3] per gloom mob per frame
+               this.dynamicLights.strongestLightAtInto((float)var93.x, (float)(var93.y + 0.8), (float)var93.z, this.gloomLightScratch);
+               var93.updateLightExposure(var101 + var75, (double)this.gloomLightScratch[0], (double)this.gloomLightScratch[1]);
             }
 
             if (var91 instanceof GloomLurker var94 && !var91.dead) {
                float var102 = this.dynamicLights.illuminationAt((float)var94.x, (float)(var94.y + 0.8), (float)var94.z);
                int var110 = var1.getSky((int)Math.floor(var94.x), (int)Math.floor(var94.y + 1.0), (int)Math.floor(var94.z));
                float var115 = (float)var110 / 15.0F * var87 * 15.0F;
-               float[] var119 = this.dynamicLights.strongestLightAt((float)var94.x, (float)(var94.y + 0.8), (float)var94.z);
-               var94.updateLightExposure(Math.max(var102, var115), (double)var119[0], (double)var119[1]);
+               this.dynamicLights.strongestLightAtInto((float)var94.x, (float)(var94.y + 0.8), (float)var94.z, this.gloomLightScratch);
+               var94.updateLightExposure(Math.max(var102, var115), (double)this.gloomLightScratch[0], (double)this.gloomLightScratch[1]);
             }
          }
       }
@@ -1414,22 +1548,30 @@ public final class Renderer {
       for (Chunk var103 : var1.map.values()) {
          if (var103.stage.ordinal() >= Chunk.Stage.MESHED.ordinal()) {
             var90++;
-            Mesh var111 = this.meshes.get(Chunk.key(var103.cx, var103.cz));
-            if (var111 != null && (var111.countO != 0 || var111.countC != 0 || var111.countT != 0 || var111.countL != 0)) {
-               var92++;
-               if (this.chunkVisible(var111)) {
-                  var88.add(var111);
-                  if (var111.countT != 0) {
-                     this.anyVisibleGlass = true;
-                  }
+         }
+      }
 
-                  if (var111.countL != 0) {
-                     this.anyVisibleLiquid = true;
-                  }
-
-                  this.lastTriCount = this.lastTriCount + var103.triCount;
-                  this.drawChunkCount++;
+      // STRATA 1.0 perf: the visible pass walks the mesh map through the
+      // cached chunk backref - the old meshes.get(Chunk.key(..)) boxed a Long
+      // per meshed chunk PER FRAME (~1k boxes/frame).
+      for (Mesh var111 : this.meshes.values()) {
+         Chunk var103c = var111.chunk;
+         if (var103c != null
+            && var103c.stage.ordinal() >= Chunk.Stage.MESHED.ordinal()
+            && (var111.countO != 0 || var111.countC != 0 || var111.countT != 0 || var111.countL != 0)) {
+            var92++;
+            if (this.chunkVisible(var111)) {
+               var88.add(var111);
+               if (var111.countT != 0) {
+                  this.anyVisibleGlass = true;
                }
+
+               if (var111.countL != 0) {
+                  this.anyVisibleLiquid = true;
+               }
+
+               this.lastTriCount = this.lastTriCount + var111.triCount;
+               this.drawChunkCount++;
             }
          }
       }
@@ -1712,8 +1854,8 @@ public final class Renderer {
       if (var86 && this.rtx.denoise && !var118) {
          GL45C.glDisable(2929);
          this.denoiseShader.bind();
-         int[] var122 = new int[]{1, 2, 4};
-         float[] var79 = new float[]{0.006F, 0.012F, 0.02F};
+         int[] var122 = RT_DENOISE_STEPS;
+         float[] var79 = RT_DENOISE_SIGMA;
          int var80 = var120;
 
          for (int var81 = 0; var81 < 3; var81++) {
@@ -2015,7 +2157,7 @@ public final class Renderer {
          this.waterShader.set("uShadowMap", 5);
 
          for (int var130 = 0; var130 < 3; var130++) {
-            this.waterShader.set("uLightVP[" + var130 + "]", this.csmMatrices[var130]);
+            this.waterShader.set(U_LIGHT_VP[var130], this.csmMatrices[var130]);
          }
 
          this.waterShader.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
@@ -2248,6 +2390,7 @@ public final class Renderer {
    private int blackTex() {
       if (this.blackTex == 0) {
          this.blackTex = GL45C.glGenTextures();
+         this.texCountLive++;
          GL45C.glBindTexture(3553, this.blackTex);
          ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
          var1.put((byte)0).put((byte)0).put((byte)0).put((byte)-1).flip();
@@ -2273,7 +2416,9 @@ public final class Renderer {
       this.dynamicDraws++;
       if (this.dynVao == 0) {
          this.dynVao = GL45C.glGenVertexArrays();
+         this.vaoCountLive++;
          this.dynVbo = GL45C.glGenBuffers();
+         this.vboCountLive++;
          GL45C.glBindVertexArray(this.dynVao);
          GL45C.glBindBuffer(34962, this.dynVbo);
          VertexFormat.applyChunkLayout();
@@ -2343,14 +2488,19 @@ public final class Renderer {
             if (!var8.isEmpty()) {
                float var9 = (float)this.ghostHeightSteps * 0.25F;
                int var10 = !var6 ? 3 : (var5 ? 1 : 2);
-               FloatBuffer var11 = ByteBuffer.allocateDirect(var8.size() * 6 * 6 * 13 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+               // STRATA 1.0 perf: pooled growable scratch (glBufferData copies
+               // the data) + static quad order - was a direct malloc per frame.
+               int var11need = var8.size() * 6 * 6 * 13;
+               this.buildGhostBuf = this.ensureBuffer(this.buildGhostBuf, var11need);
+               FloatBuffer var11 = this.buildGhostBuf;
+               var11.clear();
                int var12 = 0;
 
                for (ShapeMesher.Box var14 : var8) {
                   for (int var15 = 0; var15 < 6; var15++) {
                      int[] var16 = Mesher.FACE_N[var15];
                      float[] var17 = Mesher.FACE_V[var15];
-                     int[] var18 = new int[]{0, 1, 2, 0, 2, 3};
+                     int[] var18 = QUAD_ORDER;
 
                      for (int var22 : var18) {
                         var11.put((float)var1 + (float)(var14.x0 + (double)var17[var22 * 3] * (var14.x1 - var14.x0)))
@@ -2388,14 +2538,19 @@ public final class Renderer {
       double var1 = this.lastCamX;
       double var3 = this.lastCamZ;
       List<int[]> var5 = this.ghostList;
-      if (var5.size() > 96) {
-         var5 = var5.subList(0, 96);
+      int var5lim = Math.min(var5.size(), 96);
+      if (this.ghostMeshBuf == null) {
+         // 179712 bytes = 96 ghosts x 6 faces x 6 verts x 13 floats x 4 - the
+         // old path malloc'd this EVERY FRAME a blueprint ghost was nearby.
+         this.ghostMeshBuf = ByteBuffer.allocateDirect(179712).order(ByteOrder.nativeOrder()).asFloatBuffer();
       }
 
-      FloatBuffer var6 = ByteBuffer.allocateDirect(179712).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      FloatBuffer var6 = this.ghostMeshBuf;
+      var6.clear();
       byte var7 = 0;
 
-      for (int[] var9 : var5) {
+      for (int var8i = 0; var8i < var5lim; var8i++) {
+         int[] var9 = var5.get(var8i);
          if (var9.length >= 4) {
             int var10 = var9[3];
             if (var10 > 0 && var10 < Blocks.COUNT) {
@@ -2409,7 +2564,7 @@ public final class Renderer {
                   float[] var17 = Mesher.FACE_V[var15];
                   float[] var18 = Mesher.FACE_UV[var15];
                   int var19 = var15 == 0 ? var11[0] : (var15 == 1 ? var11[1] : var11[2]);
-                  int[] var20 = new int[]{0, 1, 2, 0, 2, 3};
+                  int[] var20 = QUAD_ORDER;
 
                   for (int var24 : var20) {
                      var6.put(var12 + var17[var24 * 3]).put(var13 + var17[var24 * 3 + 1]).put(var14 + var17[var24 * 3 + 2]);
@@ -2470,15 +2625,25 @@ public final class Renderer {
                float var19 = 1.0F;
                var6 = null;
                var7 = null;
+               // STRATA 1.0 perf: memo cap (same wholesale policy the codebase
+               // uses for other per-position caches) - deleteChunk also decodes
+               // and removes matching entries, so the map tracks live machines.
+               if (this.machineAnims.size() > 4096) {
+                  this.machineAnims.clear();
+               }
+
                MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new MachineAnim());
                var20.pose.clear();
                switch (var13) {
                   case 118:
                      int var35 = var1.fluid.getHeadPressure(var10, var11 + 1, var12);
                      float var39 = (float)this.frame * (0.9F + Math.min(7.0F, (float)var35 * 0.5F)) % 360.0F;
-                     float[] var42 = var20.pose.computeIfAbsent("rotor_wheel", var0 -> new float[6]);
+                     // STRATA 1.0 perf: cached wheel-pose array, re-put into the
+                     // pose map after clear() - was a fresh float[6] per frame.
+                     float[] var42 = var20.wheelPose;
                      var42[0] = var42[1] = var42[2] = var42[3] = var42[4] = var42[5] = 0.0F;
                      var42[0] = -var39;
+                     var20.pose.put("rotor_wheel", var42);
                      var6 = var20.pose;
                      var19 = var35 > 0 ? 1.5F + Math.min(1.5F, (float)var35 / 20.0F) : 0.5F;
                      if (var4) {
@@ -2580,7 +2745,11 @@ public final class Renderer {
                      var20.clipTime = (var20.clipTime + (0.3F + var30 * 0.9F) * 0.016666668F) % 2.0F;
                      var6 = this.designBridge.evaluatePose(var14, "charge_pulse", var20.clipTime, var20.pose);
                      float var33 = gridChargeRatio(var1);
-                     var7 = new HashMap();
+                     // STRATA 1.0 perf: reused uniform scratch (cleared per
+                     // machine) + cached keys - was a HashMap + 4 concats per
+                     // capacitor bank per frame.
+                     var7 = this.machineExtraScratch;
+                     var7.clear();
 
                      for (int var38 = 1; var38 <= 4; var38++) {
                         float var41 = Math.max(0.0F, Math.min(1.0F, var33 * 4.0F - (float)(var38 - 1)));
@@ -2589,7 +2758,7 @@ public final class Renderer {
                            var24 = 0.35F;
                         }
 
-                        var7.put("charge_bar_" + var38, 0.25F + var41 * 2.4F * var24);
+                        var7.put(CHARGE_BAR_KEYS[var38 - 1], 0.25F + var41 * 2.4F * var24);
                      }
 
                      var19 = 0.5F + var30 * 1.2F;
@@ -2619,9 +2788,11 @@ public final class Renderer {
                   case 137:
                      int var31 = var1.fluid.getHeadPressure(var10, var11 + 1, var12);
                      float var22 = (float)this.frame * (0.7F + Math.min(5.0F, (float)var31 * 0.4F)) % 360.0F;
-                     float[] var23 = var20.pose.computeIfAbsent("axle_wheel", var0 -> new float[6]);
+                     // STRATA 1.0 perf: cached wheel-pose array (see case 118).
+                     float[] var23 = var20.wheelPose;
                      var23[0] = var23[1] = var23[2] = var23[3] = var23[4] = var23[5] = 0.0F;
                      var23[2] = -var22;
+                     var20.pose.put("axle_wheel", var23);
                      var6 = var20.pose;
                      var19 = var31 > 0 ? 1.2F + Math.min(1.4F, (float)var31 / 24.0F) : 0.4F;
                      if (var4) {
@@ -2668,7 +2839,9 @@ public final class Renderer {
                         float var43 = (float)this.frame * var40 * 0.02F % (float) (Math.PI * 2);
                         float var44 = 0.55F + 0.45F * (float)Math.sin((double)var43);
                         float var25 = (0.5F + 2.6F * var36) * (var30 > 0.01F ? 1.0F : 0.45F);
-                        var7 = new HashMap();
+                        // STRATA 1.0 perf: reused uniform scratch (see case 134).
+                        var7 = this.machineExtraScratch;
+                        var7.clear();
                         var7.put("oscilloscope", Math.max(0.12F, var25 * var44));
                      }
                      break;
@@ -2847,7 +3020,9 @@ public final class Renderer {
          if (var1) {
             if (this.machineVao == 0) {
                this.machineVao = GL45C.glGenVertexArrays();
+               this.vaoCountLive++;
                this.machineVbo = GL45C.glGenBuffers();
+               this.vboCountLive++;
             }
 
             GL45C.glBindVertexArray(this.machineVao);
@@ -2855,7 +3030,9 @@ public final class Renderer {
          } else {
             if (this.entityVao == 0) {
                this.entityVao = GL45C.glGenVertexArrays();
+               this.vaoCountLive++;
                this.entityVbo = GL45C.glGenBuffers();
+               this.vboCountLive++;
             }
 
             GL45C.glBindVertexArray(this.entityVao);
@@ -3019,10 +3196,12 @@ public final class Renderer {
                      break;
                   case 131:
                      if (!(var14 <= 0.01F)) {
+                        // STRATA 1.0 perf: fill-into socket lookups on reused scratch
+                        // arrays - was two fresh double[3] per floodlight per frame.
                         double[] var33 = this.designBridge
-                           .socketWorld("floodlight_tower", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                           .socketWorldInto("floodlight_tower", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchA);
                         double[] var38 = this.designBridge
-                           .socketWorld("floodlight_tower", "light_target", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                           .socketWorldInto("floodlight_tower", "light_target", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchB);
                         if (var33 != null && var38 != null) {
                            double var39 = var38[0] - var33[0];
                            double var21 = var38[1] - var33[1];
@@ -3055,9 +3234,12 @@ public final class Renderer {
                      break;
                   case 132:
                      double[] var32 = this.designBridge
-                        .socketWorld("arc_brazier", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                        .socketWorldInto("arc_brazier", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchA);
                      if (var32 == null) {
-                        var32 = new double[]{(double)var10 + 0.5, (double)var11 + 1.6, (double)var12 + 0.5};
+                        var32 = this.socketScratchA;
+                        var32[0] = (double)var10 + 0.5;
+                        var32[1] = (double)var11 + 1.6;
+                        var32[2] = (double)var12 + 0.5;
                      }
 
                      float var37 = 1.0F + 0.25F * (0.5F + 0.5F * (float)Math.sin((double)((float)this.frame * 0.062F)));
@@ -3080,9 +3262,12 @@ public final class Renderer {
                      break;
                   case 134:
                      double[] var31 = this.designBridge
-                        .socketWorld("capacitor_bank", "vfx_arc", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                        .socketWorldInto("capacitor_bank", "vfx_arc", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchA);
                      if (var31 == null) {
-                        var31 = new double[]{(double)var10 + 0.5, (double)var11 + 1.9, (double)var12 + 0.5};
+                        var31 = this.socketScratchA;
+                        var31[0] = (double)var10 + 0.5;
+                        var31[1] = (double)var11 + 1.9;
+                        var31[2] = (double)var12 + 0.5;
                      }
 
                      boolean var36 = this.frame % 160L < 14L && var14 > 0.02F;
@@ -3126,9 +3311,12 @@ public final class Renderer {
                   case 224:
                      if (!(var14 <= 0.01F)) {
                         double[] var30 = this.designBridge
-                           .socketWorld("field_tether_stake", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                           .socketWorldInto("field_tether_stake", "light_origin", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchA);
                         if (var30 == null) {
-                           var30 = new double[]{(double)var10 + 0.5, (double)var11 + 1.8, (double)var12 + 0.5};
+                           var30 = this.socketScratchA;
+                           var30[0] = (double)var10 + 0.5;
+                           var30[1] = (double)var11 + 1.8;
+                           var30[2] = (double)var12 + 0.5;
                         }
 
                         this.dynamicLights
@@ -3153,9 +3341,12 @@ public final class Renderer {
                         boolean var17 = this.frame % 40L < 3L;
                         if (var17) {
                            double[] var18 = this.designBridge
-                              .socketWorld("camp_sentry_turret", "muzzle", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F);
+                              .socketWorldInto("camp_sentry_turret", "muzzle", (double)var10, (double)var11, (double)var12, 0.0F, var16, 1.0F, this.socketScratchA);
                            if (var18 == null) {
-                              var18 = new double[]{(double)var10 + 0.5, (double)var11 + 1.1, (double)var12 + 0.5};
+                              var18 = this.socketScratchA;
+                              var18[0] = (double)var10 + 0.5;
+                              var18[1] = (double)var11 + 1.1;
+                              var18[2] = (double)var12 + 0.5;
                            }
 
                            this.dynamicLights
@@ -3262,7 +3453,10 @@ public final class Renderer {
       double var6 = var2.py + (var2.y - var2.py) * (double)var3;
       double var8 = var2.pz + (var2.z - var2.pz) * (double)var3;
       float var10 = (float)Math.toDegrees((double)(-var2.yaw));
-      Map<String, float[]> var11 = new HashMap<>();
+      // STRATA 1.0 perf: static scratch pose, cleared per frame - was a
+      // HashMap per frame (the map is always empty by contract here).
+      Map<String, float[]> var11 = THIRD_PERSON_POSE;
+      var11.clear();
       this.renderBoxmodelEntity(var1, PaperDollRenderer.BASE_RIG, var4, var6, var8, var10, var11, 1.0F, 1.0F);
 
       for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
@@ -3277,7 +3471,18 @@ public final class Renderer {
       // STRATA 1.0 PHASE 4: mobs resolve through the fallback chain so a
       // missing rig degrades to its canon parent instead of vanishing.
       DesignBridge.Model var13 = this.designBridge.mobModel(var2);
-      String var14key = var13 != null ? var13.key : var2;
+      String var14key;
+      if (var13 != null) {
+         var14key = var13.key;
+      } else {
+         // STRATA 1.0 GFX FALLBACK: NEVER an invisible entity. mobModel() already
+         // logged the key once (warn latch); render the cached warning rig at
+         // the same transform. If even the warning rig cannot parse, mobModel
+         // already logged it - log + skip is the final guard (no recursion).
+         var13 = this.designBridge.warningRig();
+         var14key = var13 != null ? var13.key : null;
+      }
+
       if (var13 != null) {
          this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
          FloatBuffer var14 = this.entityMeshBuf;
@@ -3377,7 +3582,7 @@ public final class Renderer {
       var1.set("uSceneTex", 7);
 
       for (int var4 = 0; var4 < 3; var4++) {
-         var1.set("uLightVP[" + var4 + "]", this.csmMatrices[var4]);
+         var1.set(U_LIGHT_VP[var4], this.csmMatrices[var4]);
       }
 
       var1.set("uCascadeSplits[0]", CascadeShadowSystem.SPLITS[0]);
@@ -3432,6 +3637,7 @@ public final class Renderer {
    private int whiteTex() {
       if (this.whiteTex == 0) {
          this.whiteTex = GL45C.glGenTextures();
+         this.texCountLive++;
          GL45C.glBindTexture(3553, this.whiteTex);
          ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
          var1.put((byte)-1).put((byte)-1).put((byte)-1).put((byte)-1).flip();
@@ -3549,38 +3755,101 @@ public final class Renderer {
          float var20 = (var35 + var18) * 0.5F;
          float var21 = (var4 & 1) == 0 ? (float)(var4 == 0 ? 0 : -1) : (float)(var4 == 1 ? 1 : 0);
          float var22 = (var4 & 1) == 0 ? (float)(var4 == 0 ? 1 : 0) : (float)(var4 == 1 ? 0 : -1);
-         float[][] var23 = new float[][]{
-            {var34, var14, var35, var16, var14, var35},
-            {var16, var14, var35, var16, var14, var18},
-            {var16, var14, var18, var34, var14, var18},
-            {var34, var14, var18, var34, var14, var35},
-            {var34, var17, var35, var16, var17, var35},
-            {var16, var17, var35, var16, var17, var18},
-            {var16, var17, var18, var34, var17, var18},
-            {var34, var17, var18, var34, var17, var35},
-            {var34, var14, var35, var34, var17, var35},
-            {var16, var14, var35, var16, var17, var35},
-            {var16, var14, var18, var16, var17, var18},
-            {var34, var14, var18, var34, var17, var18},
-            {var19, var31 + 0.1F, var20, var19 + var21 * 1.2F, var31 + 0.1F, var20 + var22 * 1.2F},
-            {
-                  var19 + var21 * 1.2F,
-                  var31 + 0.1F,
-                  var20 + var22 * 1.2F,
-                  var19 + var21 * 0.7F - var22 * 0.35F,
-                  var31 + 0.45F,
-                  var20 + var22 * 0.7F + var21 * 0.35F
-            },
-            {
-                  var19 + var21 * 1.2F,
-                  var31 + 0.1F,
-                  var20 + var22 * 1.2F,
-                  var19 + var21 * 0.7F - var22 * 0.35F,
-                  var31 - 0.25F,
-                  var20 + var22 * 0.7F + var21 * 0.35F
-            }
-         };
-         FloatBuffer var24 = ByteBuffer.allocateDirect(var23.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         // STRATA 1.0 perf: preallocated 15-row scratch + direct buffer, refilled
+         // per frame (was: new float[15][] + a direct malloc per frame).
+         float[][] var23 = this.templateSegs;
+         var23[0][0] = var34;
+         var23[0][1] = var14;
+         var23[0][2] = var35;
+         var23[0][3] = var16;
+         var23[0][4] = var14;
+         var23[0][5] = var35;
+         var23[1][0] = var16;
+         var23[1][1] = var14;
+         var23[1][2] = var35;
+         var23[1][3] = var16;
+         var23[1][4] = var14;
+         var23[1][5] = var18;
+         var23[2][0] = var16;
+         var23[2][1] = var14;
+         var23[2][2] = var18;
+         var23[2][3] = var34;
+         var23[2][4] = var14;
+         var23[2][5] = var18;
+         var23[3][0] = var34;
+         var23[3][1] = var14;
+         var23[3][2] = var18;
+         var23[3][3] = var34;
+         var23[3][4] = var14;
+         var23[3][5] = var35;
+         var23[4][0] = var34;
+         var23[4][1] = var17;
+         var23[4][2] = var35;
+         var23[4][3] = var16;
+         var23[4][4] = var17;
+         var23[4][5] = var35;
+         var23[5][0] = var16;
+         var23[5][1] = var17;
+         var23[5][2] = var35;
+         var23[5][3] = var16;
+         var23[5][4] = var17;
+         var23[5][5] = var18;
+         var23[6][0] = var16;
+         var23[6][1] = var17;
+         var23[6][2] = var18;
+         var23[6][3] = var34;
+         var23[6][4] = var17;
+         var23[6][5] = var18;
+         var23[7][0] = var34;
+         var23[7][1] = var17;
+         var23[7][2] = var18;
+         var23[7][3] = var34;
+         var23[7][4] = var17;
+         var23[7][5] = var35;
+         var23[8][0] = var34;
+         var23[8][1] = var14;
+         var23[8][2] = var35;
+         var23[8][3] = var34;
+         var23[8][4] = var17;
+         var23[8][5] = var35;
+         var23[9][0] = var16;
+         var23[9][1] = var14;
+         var23[9][2] = var35;
+         var23[9][3] = var16;
+         var23[9][4] = var17;
+         var23[9][5] = var35;
+         var23[10][0] = var16;
+         var23[10][1] = var14;
+         var23[10][2] = var18;
+         var23[10][3] = var16;
+         var23[10][4] = var17;
+         var23[10][5] = var18;
+         var23[11][0] = var34;
+         var23[11][1] = var14;
+         var23[11][2] = var18;
+         var23[11][3] = var34;
+         var23[11][4] = var17;
+         var23[11][5] = var18;
+         var23[12][0] = var19;
+         var23[12][1] = var31 + 0.1F;
+         var23[12][2] = var20;
+         var23[12][3] = var19 + var21 * 1.2F;
+         var23[12][4] = var31 + 0.1F;
+         var23[12][5] = var20 + var22 * 1.2F;
+         var23[13][0] = var19 + var21 * 1.2F;
+         var23[13][1] = var31 + 0.1F;
+         var23[13][2] = var20 + var22 * 1.2F;
+         var23[13][3] = var19 + var21 * 0.7F - var22 * 0.35F;
+         var23[13][4] = var31 + 0.45F;
+         var23[13][5] = var20 + var22 * 0.7F + var21 * 0.35F;
+         var23[14][0] = var19 + var21 * 1.2F;
+         var23[14][1] = var31 + 0.1F;
+         var23[14][2] = var20 + var22 * 1.2F;
+         var23[14][3] = var19 + var21 * 0.7F - var22 * 0.35F;
+         var23[14][4] = var31 - 0.25F;
+         var23[14][5] = var20 + var22 * 0.7F + var21 * 0.35F;
+         FloatBuffer var24 = this.templateBuf;
+         var24.clear();
 
          for (int var25 = 0; var25 < var23.length; var25++) {
             float var26 = var25 < 12 ? 0.36F : 1.0F;
@@ -3664,33 +3933,29 @@ public final class Renderer {
                   double var52 = var40 * var34 - var42 * var66;
                   float var54 = 0.9F;
                   float var55 = 0.34F;
-                  float[][] var56 = new float[][]{
-                     {
-                           (float)var63,
-                           (float)var64,
-                           (float)var65,
-                           (float)(var63 + var66 * (double)var54),
-                           (float)(var64 + var34 * (double)var54),
-                           (float)(var65 + var36 * (double)var54)
-                     },
-                     {
-                           (float)(var63 + var66 * (double)var54),
-                           (float)(var64 + var34 * (double)var54),
-                           (float)(var65 + var36 * (double)var54),
-                           (float)(var63 + var66 * (double)(var54 - var55) + var40 * (double)var55 * 0.5),
-                           (float)(var64 + var34 * (double)(var54 - var55) + var50 * (double)var55 * 0.5),
-                           (float)(var65 + var36 * (double)(var54 - var55) + var52 * (double)var55 * 0.5)
-                     },
-                     {
-                           (float)(var63 + var66 * (double)var54),
-                           (float)(var64 + var34 * (double)var54),
-                           (float)(var65 + var36 * (double)var54),
-                           (float)(var63 + var66 * (double)(var54 - var55) - var40 * (double)var55 * 0.5),
-                           (float)(var64 + var34 * (double)(var54 - var55) - var50 * (double)var55 * 0.5),
-                           (float)(var65 + var36 * (double)(var54 - var55) - var52 * (double)var55 * 0.5)
-                     }
-                  };
-                  FloatBuffer var57 = ByteBuffer.allocateDirect(var56.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                  // STRATA 1.0 perf: preallocated 3-row scratch + direct buffer,
+                  // refilled per frame (was: new float[3][] + a malloc per frame).
+                  float[][] var56 = this.bossArrowLines;
+                  var56[0][0] = (float)var63;
+                  var56[0][1] = (float)var64;
+                  var56[0][2] = (float)var65;
+                  var56[0][3] = (float)(var63 + var66 * (double)var54);
+                  var56[0][4] = (float)(var64 + var34 * (double)var54);
+                  var56[0][5] = (float)(var65 + var36 * (double)var54);
+                  var56[1][0] = (float)(var63 + var66 * (double)var54);
+                  var56[1][1] = (float)(var64 + var34 * (double)var54);
+                  var56[1][2] = (float)(var65 + var36 * (double)var54);
+                  var56[1][3] = (float)(var63 + var66 * (double)(var54 - var55) + var40 * (double)var55 * 0.5);
+                  var56[1][4] = (float)(var64 + var34 * (double)(var54 - var55) + var50 * (double)var55 * 0.5);
+                  var56[1][5] = (float)(var65 + var36 * (double)(var54 - var55) + var52 * (double)var55 * 0.5);
+                  var56[2][0] = (float)(var63 + var66 * (double)var54);
+                  var56[2][1] = (float)(var64 + var34 * (double)var54);
+                  var56[2][2] = (float)(var65 + var36 * (double)var54);
+                  var56[2][3] = (float)(var63 + var66 * (double)(var54 - var55) - var40 * (double)var55 * 0.5);
+                  var56[2][4] = (float)(var64 + var34 * (double)(var54 - var55) - var50 * (double)var55 * 0.5);
+                  var56[2][5] = (float)(var65 + var36 * (double)(var54 - var55) - var52 * (double)var55 * 0.5);
+                  FloatBuffer var57 = this.bossArrowBuf;
+                  var57.clear();
 
                   for (float[] var61 : var56) {
                      var57.put(var61[0]).put(var61[1]).put(var61[2]).put(1.0F).put(0.72F).put(0.29F).put(0.95F);
@@ -3728,21 +3993,83 @@ public final class Renderer {
       float var6 = (float)(var1.x() + 1) + var2;
       float var7 = (float)(var1.y() + 1) + var2;
       float var8 = (float)(var1.z() + 1) + var2;
-      float[][] var9 = new float[][]{
-         {var3, var4, var5, var6, var4, var5},
-         {var6, var4, var5, var6, var4, var8},
-         {var6, var4, var8, var3, var4, var8},
-         {var3, var4, var8, var3, var4, var5},
-         {var3, var7, var5, var6, var7, var5},
-         {var6, var7, var5, var6, var7, var8},
-         {var6, var7, var8, var3, var7, var8},
-         {var3, var7, var8, var3, var7, var5},
-         {var3, var4, var5, var3, var7, var5},
-         {var6, var4, var5, var6, var7, var5},
-         {var6, var4, var8, var6, var7, var8},
-         {var3, var4, var8, var3, var7, var8}
-      };
-      FloatBuffer var10 = ByteBuffer.allocateDirect(var9.length * 2 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+      // STRATA 1.0 perf: preallocated 12-row scratch + direct buffer, refilled
+      // per frame (was: new float[12][] + a 672-byte direct malloc per frame).
+      float[][] var9 = this.selectionEdges;
+      var9[0][0] = var3;
+      var9[0][1] = var4;
+      var9[0][2] = var5;
+      var9[0][3] = var6;
+      var9[0][4] = var4;
+      var9[0][5] = var5;
+      var9[1][0] = var6;
+      var9[1][1] = var4;
+      var9[1][2] = var5;
+      var9[1][3] = var6;
+      var9[1][4] = var4;
+      var9[1][5] = var8;
+      var9[2][0] = var6;
+      var9[2][1] = var4;
+      var9[2][2] = var8;
+      var9[2][3] = var3;
+      var9[2][4] = var4;
+      var9[2][5] = var8;
+      var9[3][0] = var3;
+      var9[3][1] = var4;
+      var9[3][2] = var8;
+      var9[3][3] = var3;
+      var9[3][4] = var4;
+      var9[3][5] = var5;
+      var9[4][0] = var3;
+      var9[4][1] = var7;
+      var9[4][2] = var5;
+      var9[4][3] = var6;
+      var9[4][4] = var7;
+      var9[4][5] = var5;
+      var9[5][0] = var6;
+      var9[5][1] = var7;
+      var9[5][2] = var5;
+      var9[5][3] = var6;
+      var9[5][4] = var7;
+      var9[5][5] = var8;
+      var9[6][0] = var6;
+      var9[6][1] = var7;
+      var9[6][2] = var8;
+      var9[6][3] = var3;
+      var9[6][4] = var7;
+      var9[6][5] = var8;
+      var9[7][0] = var3;
+      var9[7][1] = var7;
+      var9[7][2] = var8;
+      var9[7][3] = var3;
+      var9[7][4] = var7;
+      var9[7][5] = var5;
+      var9[8][0] = var3;
+      var9[8][1] = var4;
+      var9[8][2] = var5;
+      var9[8][3] = var3;
+      var9[8][4] = var7;
+      var9[8][5] = var5;
+      var9[9][0] = var6;
+      var9[9][1] = var4;
+      var9[9][2] = var5;
+      var9[9][3] = var6;
+      var9[9][4] = var7;
+      var9[9][5] = var5;
+      var9[10][0] = var6;
+      var9[10][1] = var4;
+      var9[10][2] = var8;
+      var9[10][3] = var6;
+      var9[10][4] = var7;
+      var9[10][5] = var8;
+      var9[11][0] = var3;
+      var9[11][1] = var4;
+      var9[11][2] = var8;
+      var9[11][3] = var3;
+      var9[11][4] = var7;
+      var9[11][5] = var5;
+      FloatBuffer var10 = this.selectionBuf;
+      var10.clear();
 
       for (float[] var14 : var9) {
          var10.put(var14[0]).put(var14[1]).put(var14[2]).put(0.05F).put(0.07F).put(0.11F).put(0.62F);
@@ -3792,7 +4119,9 @@ public final class Renderer {
    private int selVao() {
       if (this.selVao == 0) {
          this.selVao = GL45C.glGenVertexArrays();
+         this.vaoCountLive++;
          this.selVbo = GL45C.glGenBuffers();
+         this.vboCountLive++;
          GL45C.glBindVertexArray(this.selVao);
          GL45C.glBindBuffer(34962, this.selVbo);
          VertexFormat.applyLineLayout();
@@ -3865,6 +4194,7 @@ public final class Renderer {
          }) {
             if (var9 != 0) {
                GL45C.glDeleteTextures(var9);
+               this.texCountLive--;
             }
          }
 
@@ -3946,6 +4276,7 @@ public final class Renderer {
 
    private int newTex(int var1, int var2, int var3, int var4, int var5, int var6) {
       int var7 = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(3553, var7);
       GL45C.glTexImage2D(3553, 0, var3, var1, var2, 0, var4, var5, (ByteBuffer)null);
       GL45C.glTexParameteri(3553, 10241, var6);
@@ -3957,6 +4288,7 @@ public final class Renderer {
 
    private int newTexDepth(int var1, int var2) {
       int var3 = GL45C.glGenTextures();
+      this.texCountLive++;
       GL45C.glBindTexture(3553, var3);
       GL45C.glTexImage2D(3553, 0, 33190, var1, var2, 0, 6402, 5126, (ByteBuffer)null);
       GL45C.glTexParameteri(3553, 10241, 9728);
@@ -4027,6 +4359,9 @@ public final class Renderer {
    private static final class MachineAnim {
       float clipTime;
       final Map<String, float[]> pose = new HashMap<>();
+      /** STRATA 1.0 perf: cached rotor/axle wheel pose - re-put into the pose
+       * map each frame after pose.clear() instead of allocating float[6]s. */
+      final float[] wheelPose = new float[6];
    }
 
    private static final class Mesh {
@@ -4053,6 +4388,10 @@ public final class Renderer {
       float minZ;
       float maxZ;
       double sortDist;
+      /** STRATA 1.0 perf: chunk backref + triCount mirror, set at upload - the
+       * visible pass walks the mesh map directly (no boxed Long lookups). */
+      Chunk chunk;
+      int triCount;
    }
 
    public static final class Rtx {

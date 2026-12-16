@@ -91,6 +91,16 @@ public final class FeralAutomaton extends BoxmodelMob {
          this.hitCd--;
       }
 
+      // v5.9 UNFREEZE: the base-class stagger decrement was dropped in this
+      // override too - a poise break set staggerTicks=50 and it NEVER counted
+      // down, leaving the automaton permanently staggered. Mirror fix,
+      // same shape as SlagHound:92-94.
+      if (this.staggerTicks > 0) {
+         this.staggerTicks--;
+      }
+
+      this.unstickTick(var1);
+      this.trackStuck(var15 && var13 > 1.9599999999999997, var17);
       if (this.y < -4.0) {
          this.dead = true;
       }

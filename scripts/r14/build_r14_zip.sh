@@ -6,8 +6,8 @@
 # three resolutions). Layout mirrors the R6A/R8/R10-R13 playable zips.
 set -euo pipefail
 ROOT="/home/z/my-project"
-STAGE="$ROOT/work/round14_zip/STRATA_R14_PLAYABLE"
-OUT="$ROOT/download/STRATA_R15_PLAYABLE_LATEST.zip"
+STAGE="$ROOT/work/round14_zip/STRATA_1_0_PLAYABLE"
+OUT="$ROOT/download/STRATA_1_0_PLAYABLE_LATEST.zip"
 rm -rf "$ROOT/work/round14_zip"
 mkdir -p "$STAGE"
 
@@ -79,7 +79,7 @@ cp "$ROOT"/blockforge/bench_*.csv "$STAGE/docs/r14_evidence/bench/" 2>/dev/null 
 echo "== building zip =="
 cd "$ROOT/work/round14_zip"
 rm -f "$OUT"
-zip -qr "$OUT" STRATA_R14_PLAYABLE -x "*.db" -x "*.db-wal" -x "*.db-shm" -x "*/saves/*" -x "*.jar.sha256"
+zip -qr "$OUT" STRATA_1_0_PLAYABLE -x "*.db" -x "*.db-wal" -x "*.db-shm" -x "*/saves/*" -x "*.jar.sha256"
 echo "== verifying =="
 unzip -t "$OUT" > "$ROOT/work/round14_zip/unzip_test.txt"
 tail -1 "$ROOT/work/round14_zip/unzip_test.txt"
@@ -96,7 +96,7 @@ import sys
 zip_path, sums, entries, sha = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 lines = open(sums).read().splitlines()
 name = zip_path.split("/")[-1]
-lines = [l for l in lines if name not in l] + [f"{sha}  {name}  # R14 playable ({entries} entries)"]
+lines = [l for l in lines if name not in l] + [f"{sha}  {name}  # STRATA 1.0 playable ({entries} entries)"]
 open(sums, "w").write("\n".join(lines) + "\n")
 print("SHA256SUMS updated")
 PYEOF

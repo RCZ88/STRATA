@@ -4,18 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PlayerInventory {
-   public static final int SIZE = 36;
+   public static final int SIZE = 45;
    public static final int HOTBAR = 9;
-   public final ItemStack[] slots = new ItemStack[36];
+   public final ItemStack[] slots = new ItemStack[SIZE];
 
    public PlayerInventory() {
-      for (int var1 = 0; var1 < 36; var1++) {
+      for (int var1 = 0; var1 < SIZE; var1++) {
          this.slots[var1] = new ItemStack();
       }
    }
 
    public ItemStack get(int var1) {
-      return this.slots[Math.floorMod(var1, 36)];
+      return this.slots[Math.floorMod(var1, SIZE)];
    }
 
    public ItemStack held(int var1) {
@@ -28,7 +28,7 @@ public final class PlayerInventory {
    }
 
    public void setHotbar(int var1, int var2, int var3) {
-      int var4 = Math.floorMod(var1, 36);
+      int var4 = Math.floorMod(var1, SIZE);
       this.slots[var4].set(var2, var3);
       int var5 = ItemRegistry.maxDurability(var2);
       this.slots[var4].maxDurability = var5;
@@ -113,7 +113,7 @@ public final class PlayerInventory {
    }
 
    public int damageOne(int var1, int var2) {
-      for (int var3 = 0; var3 < 36; var3++) {
+      for (int var3 = 0; var3 < SIZE; var3++) {
          ItemStack var4 = this.slots[var3];
          if (!var4.isEmpty() && var4.itemId == var1) {
             if (var4.damageItem(var2)) {
@@ -139,8 +139,8 @@ public final class PlayerInventory {
    }
 
    public void swap(int var1, int var2) {
-      var1 = Math.floorMod(var1, 36);
-      var2 = Math.floorMod(var2, 36);
+      var1 = Math.floorMod(var1, SIZE);
+      var2 = Math.floorMod(var2, SIZE);
       ItemStack var3 = this.slots[var1];
       this.slots[var1] = this.slots[var2];
       this.slots[var2] = var3;
@@ -180,14 +180,14 @@ public final class PlayerInventory {
    }
 
    public boolean quickMove(int var1) {
-      ItemStack var2 = this.slots[Math.floorMod(var1, 36)];
+      ItemStack var2 = this.slots[Math.floorMod(var1, SIZE)];
       if (var2.isEmpty()) {
          return false;
       } else {
-         int var3 = Math.floorMod(var1, 36);
+         int var3 = Math.floorMod(var1, SIZE);
          boolean var4 = var3 < 9;
          int var5 = var4 ? 9 : 0;
-         int var6 = var4 ? 36 : 9;
+         int var6 = var4 ? SIZE : 9;
          int var7 = var2.maxStack();
 
          for (int var8 = var5; var8 < var6; var8++) {
@@ -217,7 +217,7 @@ public final class PlayerInventory {
    }
 
    public void clearSlot(int var1) {
-      ItemStack var2 = this.slots[Math.floorMod(var1, 36)];
+      ItemStack var2 = this.slots[Math.floorMod(var1, SIZE)];
       var2.itemId = 0;
       var2.count = 0;
       var2.durability = 0;
@@ -225,7 +225,7 @@ public final class PlayerInventory {
    }
 
    public void clear() {
-      for (int var1 = 0; var1 < 36; var1++) {
+      for (int var1 = 0; var1 < SIZE; var1++) {
          this.clearSlot(var1);
       }
    }
@@ -243,7 +243,7 @@ public final class PlayerInventory {
    public void restore(List<ItemStack> var1) {
       this.clear();
 
-      for (int var2 = 0; var2 < 36 && var2 < var1.size(); var2++) {
+      for (int var2 = 0; var2 < SIZE && var2 < var1.size(); var2++) {
          ItemStack var3 = (ItemStack)var1.get(var2);
          if (var3 != null && !var3.isEmpty()) {
             this.slots[var2].set(var3.itemId, var3.count);

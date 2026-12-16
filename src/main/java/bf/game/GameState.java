@@ -15,6 +15,9 @@ public final class GameState {
    // (F3) was ON by default, so every fresh boot drew diagnostics over the
    // world. F3 remains a one-press toggle when wanted.
    public boolean debug = false;
+   /** STRATA 1.0 F3+G: toggles the compact frame/tick sparkline while the
+    * F3 overlay is up (toggled by the SHAPE key G with debug on). */
+   public boolean debugGraph = false;
    public boolean hudOn = true;
    public int slot = 0;
    public final PlayerInventory inventory = new PlayerInventory();

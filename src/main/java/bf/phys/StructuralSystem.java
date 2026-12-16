@@ -290,7 +290,8 @@ public final class StructuralSystem {
       Chunk var4 = this.world.chunkAt(var1, var3);
       if (var4 != null && var2 >= 0 && var2 < 256) {
          int var5 = Chunk.idx(var1 & 15, var2, var3 & 15);
-         return Float.intBitsToFloat(var4.stressLoad[var5]);
+         int[] var6 = var4.stressLoad;
+         return var6 == null ? 0.0F : Float.intBitsToFloat(var6[var5]);
       } else {
          return 0.0F;
       }
@@ -563,7 +564,7 @@ public final class StructuralSystem {
          int var8 = var6.stress[var7] & 255;
          int var9 = Math.min(255, Math.max(0, Math.round(var4 * 255.0F)));
          var6.stress[var7] = (byte)var9;
-         var6.stressLoad[var7] = Float.floatToIntBits(var5);
+         var6.ensureStressLoad()[var7] = Float.floatToIntBits(var5);
          if (var8 >> 4 != var9 >> 4) {
             var6.markDirty();
          }

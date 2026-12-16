@@ -165,6 +165,105 @@ public final class KitDraw {
         this.rect(x + w - 1, y, 1, h, br * 0.72F, bg * 0.72F, bb * 0.72F, ba * 0.9F);
     }
 
+    // ---- S1 TACTILE INDUSTRIAL CHROME PRIMITIVES (quad-batched, zero-alloc) ---
+
+    /** Chamfered plate body + 1px mechanical bevel: bevelHi on top/left,
+    *  bevelLo on bottom/right (milled-edge illusion). 5 primitive calls. */
+    public void bevelPanel(float x, float y, float w, float h, float ch,
+                           float r, float g, float b, float a,
+                           float hr, float hg, float hb,
+                           float lr, float lg, float lb) {
+        if (w <= 0 || h <= 0) return;
+        chamferRect(x, y, w, h, ch, r, g, b, a);
+        float c = Math.min(ch, Math.min(w, h) * 0.49F);
+        // top + left highlight (inside the chamfer notches)
+        this.rect(x + c, y, w - 2 * c, 1, hr, hg, hb, 0.85F);
+        this.rect(x, y + c, 1, h - 2 * c, hr * 0.8F, hg * 0.8F, hb * 0.8F, 0.75F);
+        // bottom + right shadow
+        this.rect(x + c, y + h - 1, w - 2 * c, 1, lr, lg, lb, 0.95F);
+        this.rect(x + w - 1, y + c, 1, h - 2 * c, lr, lg, lb, 0.9F);
+    }
+
+    /** Four 3px rivets inset 4px at the corners, each with a 1px dark
+    *  under-shadow first (8 quads total). Brass tone passed by the caller. */
+    public void rivets(float x, float y, float w, float h,
+                       float br, float bg, float bb, float ba,
+                       float dr, float dg, float db) {
+        float inset = 4;
+        float s = 3;
+        for (int i = 0; i < 4; i++) {
+            float rx = (i & 1) == 0 ? x + inset : x + w - inset - s;
+            float ry = (i & 2) == 0 ? y + inset : y + h - inset - s;
+            this.rect(rx + 1, ry + 1, s, s, dr, dg, db, 0.9F); // under-shadow
+            this.rect(rx, ry, s, s, br, bg, bb, ba);            // brass head
+        }
+    }
+
+    /** L-shaped corner brackets: two 2px-thick 8px-long strips per corner
+    *  (16 quads). The machined clamp frame for detail panels. */
+    public void brackets(float x, float y, float w, float h,
+                         float r, float g, float b, float a) {
+        float len = 8;
+        float th = 2;
+        // top-left
+        this.rect(x, y, len, th, r, g, b, a);
+        this.rect(x, y, th, len, r, g, b, a);
+        // top-right
+        this.rect(x + w - len, y, len, th, r, g, b, a);
+        this.rect(x + w - th, y, th, len, r, g, b, a);
+        // bottom-left
+        this.rect(x, y + h - th, len, th, r, g, b, a);
+        this.rect(x, y + h - len, th, len, r, g, b, a);
+        // bottom-right
+        this.rect(x + w - len, y + h - th, len, th, r, g, b, a);
+        this.rect(x + w - th, y + h - len, th, len, r, g, b, a);
+    }
+
+    /** Horizontal 1px scanlines every step px at low alpha - the CRT shop-floor
+    *  telemetry texture. Static per frame, batched, ~h/step quads (<= 300). */
+    public void scanlines(float x, float y, float w, float h,
+                          float r, float g, float b, float alpha, float step) {
+        if (w <= 0 || h <= 0 || step < 2) return;
+        for (float ly = y + 2; ly + 1 <= y + h - 2; ly += step) {
+            this.rect(x + 2, ly, w - 4, 1, r, g, b, alpha);
+        }
+    }
+
+    /** Slot backing: machined groove texture - 1px horizontal grooves every
+    *  4px + a darker inner top edge (the recessed tray look). Cheap: ~h/4+1
+    *  quads per slot; 45 slots stay far under the frame budget. */
+    public void hatch(float x, float y, float w, float h,
+                      float r, float g, float b, float a,
+                      float er, float eg, float eb) {
+        if (w <= 0 || h <= 0) return;
+        this.rect(x, y, w, 2, er, eg, eb, 0.9F); // darker inner top edge
+        for (float ly = y + 4; ly + 1 <= y + h - 2; ly += 4) {
+            this.rect(x + 2, ly, w - 4, 1, r, g, b, a);
+        }
+    }
+
+    /** S10/paperdoll: restore the batch state after a side-channel Ui2D pass
+    *  drew between our begin/end (the shared2d paper-doll side channel ends
+    *  with depth+cull re-enabled and ITS textures bound). Re-asserts exactly
+    *  what begin() set up and forgets the cached font binding. */
+    public void resumeAfterExternalDraw() {
+        this.boundFontTex = this.fontTex;
+        GL45C.glDisable(2929);
+        GL45C.glEnable(3042);
+        GL45C.glBlendFunc(770, 771);
+        GL45C.glDisable(2884);
+        GL45C.glBindVertexArray(this.vao);
+        GL45C.glActiveTexture(33985);
+        if (this.realAtlas > 0) {
+            GL45C.glBindTexture(35866, this.realAtlas);
+        } else {
+            bindDummyAtlas();
+        }
+        GL45C.glActiveTexture(33984);
+        GL45C.glBindTexture(3553, this.fontTex);
+        applyClip();
+    }
+
     /** Text run. size = requested pixel height; scale = size / 32. */
     private int boundFontTex;
 

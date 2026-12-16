@@ -3,6 +3,7 @@ package bf.gfx;
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
+import java.lang.management.MemoryUsage;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
@@ -25,6 +26,18 @@ public final class GcMonitor {
     private static long lastReadWindowNanos;
     private static long windowPauseNanos;
     private static long windowCollections;
+    // STRATA 1.0 F3: collections that fell inside the LAST poll window (the
+    // same window pollWindowMs() reports pause ms for).
+    private static long windowDeltaCollections;
+
+    // STRATA 1.0 metrics: thread allocation-rate sampling via the HotSpot
+    // com.sun.management.ThreadMXBean. Non-HotSpot / disabled runtimes degrade
+    // to -1. The sampling path itself is allocation-free EXCEPT
+    // getAllThreadIds/getThreadAllocatedBytes(long[]) - once per poll window
+    // (5 s), an accepted, documented cost.
+    private static com.sun.management.ThreadMXBean threadAllocBean;
+    private static long lastAllocTotalBytes = -1L;
+    private static double lastAllocMbPerSec = -1.0;
 
     private GcMonitor() {
     }
@@ -62,10 +75,27 @@ public final class GcMonitor {
                 }
             }
         }
+        // STRATA 1.0 metrics: allocation-rate support probe (HotSpot only).
+        try {
+            java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+            if (bean instanceof com.sun.management.ThreadMXBean sunBean
+                    && sunBean.isThreadAllocatedMemorySupported()) {
+                try {
+                    sunBean.setThreadAllocatedMemoryEnabled(true);
+                } catch (Throwable ignore) {
+                }
+                if (sunBean.isThreadAllocatedMemoryEnabled()) {
+                    threadAllocBean = sunBean;
+                }
+            }
+        } catch (Throwable ignore) {
+            threadAllocBean = null;
+        }
         lastReadWindowNanos = System.nanoTime();
     }
 
-    /** advance the read window: returns GC pause millis SINCE the last call. */
+    /** advance the read window: returns GC pause millis SINCE the last call.
+     * Also samples the per-thread allocation counters for allocMbPerSec(). */
     public static synchronized long pollWindowMs() {
         long now = System.nanoTime();
         long totalPause = GC_PAUSE_NANOS.get();
@@ -74,12 +104,59 @@ public final class GcMonitor {
         long deltaColl = totalColl - windowCollections;
         windowPauseNanos = totalPause;
         windowCollections = totalColl;
+        windowDeltaCollections = deltaColl;
         long windowNanos = now - lastReadWindowNanos;
         lastReadWindowNanos = now;
+        sampleAllocation(windowNanos);
         return deltaPause >= 0 && windowNanos > 0 ? deltaPause / 1_000_000L : 0;
     }
 
+    /** MB/s allocated across ALL threads since the previous poll window, or
+     * -1 when the HotSpot thread-alloc counter is unavailable. */
+    public static double allocMbPerSec() {
+        return lastAllocMbPerSec;
+    }
+
+    private static void sampleAllocation(long windowNanos) {
+        if (threadAllocBean == null) {
+            lastAllocMbPerSec = -1.0;
+            return;
+        }
+        try {
+            // the one per-window allocation (ids + per-thread results), noted above
+            long[] ids = threadAllocBean.getAllThreadIds();
+            long[] bytes = threadAllocBean.getThreadAllocatedBytes(ids);
+            long total = 0L;
+            for (long b : bytes) {
+                if (b > 0L) total += b;
+            }
+            if (lastAllocTotalBytes >= 0L && windowNanos > 0 && total >= lastAllocTotalBytes) {
+                lastAllocMbPerSec =
+                    (double)(total - lastAllocTotalBytes) / (1024.0 * 1024.0) / ((double)windowNanos / 1.0E9);
+            }
+            lastAllocTotalBytes = total;
+        } catch (Throwable t) {
+            lastAllocMbPerSec = -1.0;
+        }
+    }
+
     public static long windowCollections() {
+        return GC_COLLECTIONS.get();
+    }
+
+    /** STRATA 1.0 F3: collections inside the LAST pollWindowMs() window. */
+    public static long lastWindowCollections() {
+        return windowDeltaCollections;
+    }
+
+    /** STRATA 1.0 F3: total accumulated GC pause over the whole run (ms) -
+     * the notification listener's per-collection durations, summed. */
+    public static long totalPauseMs() {
+        return GC_PAUSE_NANOS.get() / 1_000_000L;
+    }
+
+    /** STRATA 1.0 F3: total collections observed since install(). */
+    public static long totalCollections() {
         return GC_COLLECTIONS.get();
     }
 
@@ -109,6 +186,54 @@ public final class GcMonitor {
             return String.format(Locale.ROOT, "direct buffers %d (%d MB)", count, cap);
         } catch (Throwable t) {
             return "direct n/a";
+        }
+    }
+
+    // ---- STRATA 1.0 F3: numeric getters (the overlay composes its own
+    // lines; the String *Line() helpers above stay for the perf log).
+
+    /** heap used, MB (-1 when the bean is unavailable). */
+    public static int heapUsedMb() {
+        try {
+            return (int) (ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() >> 20);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** heap max (-Xmx), MB (-1 unknown). */
+    public static int heapMaxMb() {
+        try {
+            long max = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getMax();
+            return max < 0L ? -1 : (int) (max >> 20);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** heap free (max - used), MB (-1 unknown). */
+    public static int heapFreeMb() {
+        try {
+            MemoryUsage u = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+            long max = u.getMax();
+            return max < 0L ? -1 : (int) ((max - u.getUsed()) >> 20);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** off-heap DIRECT-buffer pool capacity, MB (-1 unavailable). */
+    public static int directMb() {
+        try {
+            long cap = -1L;
+            for (BufferPoolMXBean p : ManagementFactory.getPlatformMXBeans(BufferPoolMXBean.class)) {
+                if ("direct".equals(p.getName())) {
+                    cap = p.getTotalCapacity() >> 20;
+                }
+            }
+            return (int) cap;
+        } catch (Throwable t) {
+            return -1;
         }
     }
 

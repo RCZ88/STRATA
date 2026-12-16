@@ -113,6 +113,8 @@ public class EliteMob extends BoxmodelMob {
       }
 
       this.onGround = var16.onGround;
+      // v5.8 UNSTICK: self-heal embedded spawns (rate-limited by (age & 7))
+      this.unstickTick(var1);
       double var17 = Math.sqrt((this.x - this.px) * (this.x - this.px) + (this.z - this.pz) * (this.z - this.pz));
       if (var17 > 0.005) {
          this.walkAnim += var17 * 6.0;

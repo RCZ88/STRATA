@@ -1388,6 +1388,65 @@ public final class DesignBridge {
       }
    }
 
+   /** STRATA 1.0 perf: allocation-free socketWorld - writes the world socket
+    * position into out[0..2] and returns out, or null when unresolved (same
+    * contract as socketWorld). Hot per-frame light staging goes through here
+    * with a reused scratch array. */
+   public double[] socketWorldInto(
+      String var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11, double[] var12out
+   ) {
+      Model var12 = this.models.get(var1);
+      if (var12 == null) {
+         return null;
+      } else {
+         double[] var13 = var12.sockets.get(var2);
+         String var14 = var12.socketBones.get(var2);
+         if (var13 == null) {
+            Object var15 = null;
+            if (var12.bones.containsKey(var2)) {
+               var15 = var2;
+            } else {
+               var15 = SOCKET_BONE_FALLBACK.get(var1 + ":" + var2);
+            }
+
+            if (var15 != null) {
+               Bone var16 = var12.bones.get(var15);
+               if (var16 != null) {
+                  var13 = var16.pivot;
+                  var14 = (String)var15;
+               }
+            }
+         }
+
+         if (var13 == null) {
+            return null;
+         } else {
+            double var17x = var13[0];
+            double var17y = var13[1];
+            double var17z = var13[2];
+            if (var14 != null && var10 != null && !var10.isEmpty()) {
+               double[] var17t = this.boneTransformPoint(var12, var14, new double[]{var17x, var17y, var17z}, var10);
+               var17x = var17t[0];
+               var17y = var17t[1];
+               var17z = var17t[2];
+            }
+
+            double var22 = var12.entityAnchored ? 0.0 : 0.5;
+            double var24 = var17x - var22;
+            double var26 = var17z - var22;
+            double var28 = (double)var9 * Math.PI / 180.0;
+            double var30 = Math.sin(var28);
+            double var32 = Math.cos(var28);
+            double var34x = var22 + var24 * var32 + var26 * var30;
+            double var34z = var22 - var24 * var30 + var26 * var32;
+            var12out[0] = var3 + var34x * (double)var11;
+            var12out[1] = var5 + var17y * (double)var11;
+            var12out[2] = var7 + var34z * (double)var11;
+            return var12out;
+         }
+      }
+   }
+
    public boolean socketResolves(String var1, String var2) {
       Model var3 = this.models.get(var1);
       if (var3 == null) {
@@ -1413,16 +1472,70 @@ public final class DesignBridge {
    }
 
    /** STRATA 1.0 PHASE 4: entity rig resolution - own key first, then the
-    * canon mob fallback chain (see MOB_MODEL_FALLBACK). Never returns a
-    * placeholder for a mob: a missing rig degrades to its parent rig. */
+    * canon mob fallback chain (see MOB_MODEL_FALLBACK), then the shared
+    * MODEL_ALIASES (valkor_boss -> valkor_iron_colossus etc.). A key that
+    * still resolves to nothing is logged ONCE per session (latch) and the
+    * caller renders the cached warning rig - a mob/boss is NEVER silently
+    * invisible. Never returns a placeholder for a resolved mob: a missing
+    * rig degrades to its parent rig. */
+   private static final Set<String> MOB_MODEL_WARNED = new HashSet<>();
+
    public Model mobModel(String var1) {
       Model var2 = this.models.get(var1);
       if (var2 != null) {
          return var2;
       } else {
          String var3 = MOB_MODEL_FALLBACK.get(var1);
-         return var3 != null && !var3.equals(var1) ? this.models.get(var3) : null;
+         if (var3 != null && !var3.equals(var1)) {
+            var2 = this.models.get(var3);
+            if (var2 != null) {
+               return var2;
+            }
+         }
+
+         String var4 = MODEL_ALIASES.get(var1);
+         if (var4 != null && !var4.equals(var1)) {
+            var2 = this.models.get(var4);
+            if (var2 != null) {
+               return var2;
+            }
+         }
+
+         if (MOB_MODEL_WARNED.add(var1)) {
+            System.err.println("[gfx] unresolved model key: " + var1 + " - falling back to warning rig");
+         }
+
+         return null;
       }
+   }
+
+   /** STRATA 1.0 GFX FALLBACK: the cached WARNING rig - placeholderV1 geometry
+    * re-authored in magenta/black, parsed and material-resolved ONCE on first
+    * use and registered under its own key so appendModel can render it.
+    * Registered lazily (never at boot) so boot-time model counts and the
+    * asset report stay unchanged. */
+   public Model warningRig() {
+      if (this.warningRigCache == null) {
+         try {
+            Model var1 = this.parse((JsonObject)new Gson().fromJson(warningRigV1(), JsonObject.class), "warning_rig");
+            if (var1 != null) {
+               this.resolveModelMaterials(var1);
+               this.models.put(var1.key, var1);
+            }
+
+            this.warningRigCache = var1;
+         } catch (Throwable var3) {
+            System.err.println("[gfx] warning rig unavailable (falling back to log + skip): " + var3);
+         }
+      }
+
+      return this.warningRigCache;
+   }
+
+   private Model warningRigCache;
+
+   private static String warningRigV1() {
+      return "{\"name\": \"WARNING RIG (UNRESOLVED MODEL)\",\"format\": \"designbridge.boxmodel.v1\",\"bones\": [ {\"name\": \"body\", \"parent\": null, \"pivot\": [0, 0, 0], \"cubes\": [  {\"origin\": [-6, 0, -6], \"size\": [12, 14, 12], \"color\": \"#ff00ff\"},  {\"origin\": [-4, 14, -4], \"size\": [8, 6, 8], \"color\": \"#22252a\"},  {\"origin\": [-4, 15, -4], \"size\": [2, 2, 2], \"color\": \"#ff00ff\"},  {\"origin\": [2, 15, -4], \"size\": [2, 2, 2], \"color\": \"#ff00ff\"} ] }, {\"name\": \"leg_l\", \"parent\": \"body\", \"pivot\": [-4, 0, 0], \"cubes\": [ {\"origin\": [-5, 0, -2], \"size\": [2, 8, 4], \"color\": \"#0a0a0a\"} ] }, {\"name\": \"leg_r\", \"parent\": \"body\", \"pivot\": [4, 0, 0], \"cubes\": [ {\"origin\": [3, 0, -2], \"size\": [2, 8, 4], \"color\": \"#0a0a0a\"} ] }]}";
    }
 
    /** the concrete key mobModel() would resolve (own key if shipped, fallback key otherwise) */
@@ -1454,58 +1567,64 @@ public final class DesignBridge {
    }
 
    private void resolveMaterials() {
-      BlockRegistry var1 = BlockRegistry.get();
-
       for (Model var3 : this.models.values()) {
-         Map var4 = this.materialManifests.get(var3.key);
+         this.resolveModelMaterials(var3);
+      }
+   }
 
-         for (Cuboid var6 : var3.cuboids) {
-            int var7 = -1;
-            if (var4 != null && var6.hexColor != null) {
-               String var8 = (String)var4.get(var6.hexColor);
-               if (var8 != null) {
-                  var7 = Atlas.textureLayerAny(var8);
-               }
+   /** STRATA 1.0 gfx fallback: per-model material resolution, split out so the
+    * lazily-parsed warning rig gets the SAME layer/AABB treatment the boot
+    * models get. */
+   private void resolveModelMaterials(Model var1) {
+      BlockRegistry var1x = BlockRegistry.get();
+      Map var4 = this.materialManifests.get(var1.key);
+
+      for (Cuboid var6 : var1.cuboids) {
+         int var7 = -1;
+         if (var4 != null && var6.hexColor != null) {
+            String var8 = (String)var4.get(var6.hexColor);
+            if (var8 != null) {
+               var7 = Atlas.textureLayerAny(var8);
             }
+         }
 
-            if (var7 >= 0) {
-               var6.layerTop = var6.layerSide = var6.layerBottom = var7;
+         if (var7 >= 0) {
+            var6.layerTop = var6.layerSide = var6.layerBottom = var7;
+         } else {
+            int var19 = var1x.id(materialBlockKey(var6.material));
+            BlockRegistry.Def var9 = var19 > 0 ? var1x.def(var19) : null;
+            if (var9 != null) {
+               var6.layerTop = var9.layerTop;
+               var6.layerSide = var9.layerSide;
+               var6.layerBottom = var9.layerBottom;
             } else {
-               int var19 = var1.id(materialBlockKey(var6.material));
-               BlockRegistry.Def var9 = var19 > 0 ? var1.def(var19) : null;
-               if (var9 != null) {
-                  var6.layerTop = var9.layerTop;
-                  var6.layerSide = var9.layerSide;
-                  var6.layerBottom = var9.layerBottom;
-               } else {
-                  BlockRegistry.Def var10 = var1.def(3);
-                  var6.layerTop = var10.layerTop;
-                  var6.layerSide = var10.layerSide;
-                  var6.layerBottom = var10.layerBottom;
+               BlockRegistry.Def var10 = var1x.def(3);
+               var6.layerTop = var10.layerTop;
+               var6.layerSide = var10.layerSide;
+               var6.layerBottom = var10.layerBottom;
+            }
+         }
+
+         var6.rFrom = (double[])var6.from.clone();
+         var6.rTo = (double[])var6.to.clone();
+         if (var6.rot != null) {
+            double[] var20 = new double[]{Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
+            double[] var21 = new double[]{Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE};
+
+            for (int var22 = 0; var22 < 8; var22++) {
+               double var11 = (var22 & 1) == 0 ? var6.from[0] : var6.to[0];
+               double var13 = (var22 & 2) == 0 ? var6.from[1] : var6.to[1];
+               double var15 = (var22 & 4) == 0 ? var6.from[2] : var6.to[2];
+               double[] var17 = rotate(var11, var13, var15, var6);
+
+               for (int var18 = 0; var18 < 3; var18++) {
+                  var20[var18] = Math.min(var20[var18], var17[var18]);
+                  var21[var18] = Math.max(var21[var18], var17[var18]);
                }
             }
 
-            var6.rFrom = (double[])var6.from.clone();
-            var6.rTo = (double[])var6.to.clone();
-            if (var6.rot != null) {
-               double[] var20 = new double[]{Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
-               double[] var21 = new double[]{Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE};
-
-               for (int var22 = 0; var22 < 8; var22++) {
-                  double var11 = (var22 & 1) == 0 ? var6.from[0] : var6.to[0];
-                  double var13 = (var22 & 2) == 0 ? var6.from[1] : var6.to[1];
-                  double var15 = (var22 & 4) == 0 ? var6.from[2] : var6.to[2];
-                  double[] var17 = rotate(var11, var13, var15, var6);
-
-                  for (int var18 = 0; var18 < 3; var18++) {
-                     var20[var18] = Math.min(var20[var18], var17[var18]);
-                     var21[var18] = Math.max(var21[var18], var17[var18]);
-                  }
-               }
-
-               var6.rFrom = var20;
-               var6.rTo = var21;
-            }
+            var6.rFrom = var20;
+            var6.rTo = var21;
          }
       }
    }

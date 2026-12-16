@@ -76,7 +76,7 @@ public final class KitApp {
 
     public static final String[] SCREENS = {
         "pause", "inventory", "armor", "crafting", "character", "controls",
-        "codex", "graphics", "display", "audio", "confirm", "main_menu",
+        "codex", "graphics", "display", "audio", "sim", "confirm", "main_menu",
     };
 
     private static boolean booted;
@@ -155,6 +155,11 @@ public final class KitApp {
             }
             if (svc != null && svc.atlasTexture() > 0) {
                 draw.setAtlasTexture(svc.atlasTexture());
+                // S4: the paper-doll side channel shares the hud shader - give
+                // the shared2d batch the REAL tile atlas so its begin() binds a
+                // valid array texture on unit 1 (same driver-safety rule as
+                // KitDraw.bindDummyAtlas).
+                shared2d.setAtlas(svc.atlasTexture());
             }
             bf.ui.prod.Screens.bindModel(); // initial view-model seed
             GamepadNav.rescan();
@@ -423,17 +428,25 @@ public final class KitApp {
         else emaRenderNanos = emaRenderNanos * 0.992 + lastRenderNanos * 0.008;
     }
 
-    /** the dim veil behind modal screens (world stays visible - R13 law). */
+    /** the dim veil behind modal screens (world stays visible - R13 law).
+    *  S10: steel-tinted (token veilTint) instead of pure black. */
     public static void renderVeil() {
         if (!booted || stack.isEmpty()) return;
         try {
             if (shared2d == null) shared2d = new Ui2D(new Shader("hud"));
+            float[] tint = tok("veilTint");
             shared2d.begin(fbW, fbH);
-            shared2d.rect(0.0F, 0.0F, fbW, fbH, 0.012F, 0.016F, 0.023F, 0.62F);
+            shared2d.rect(0.0F, 0.0F, fbW, fbH, tint[0], tint[1], tint[2], 0.62F);
             shared2d.end();
         } catch (Throwable t) {
             System.err.println("[kitapp] veil failed: " + t);
         }
+    }
+
+    /** S10: tokenized color lookup - returns the CACHED float[] instance
+    *  straight from UiTheme (zero allocation on the render path). */
+    private static float[] tok(String token) {
+        return bf.ui.UiTheme.rgba(token);
     }
 
     private static float[] rgba(String spec) {
@@ -477,8 +490,11 @@ public final class KitApp {
         float trackH = el.h;
         float frac = el.scrollMax > 0 ? el.scrollY / el.scrollMax : 0;
         float thumbY = trackY + (trackH - barH) * frac;
-        draw.rect(el.x + el.w - 4, trackY, 3, trackH, 0.08F, 0.1F, 0.13F, 0.8F);
-        draw.rect(el.x + el.w - 4, thumbY, 3, barH, 0.42F, 0.48F, 0.58F, 0.95F);
+        // S10: steel track + oxidized-brass knob
+        float[] track = tok("scrollTrack");
+        float[] knob = tok("scrollThumb");
+        draw.rect(el.x + el.w - 4, trackY, 3, trackH, track[0], track[1], track[2], 0.8F);
+        draw.rect(el.x + el.w - 4, thumbY, 3, barH, knob[0], knob[1], knob[2], 0.95F);
     }
 
     private static void paintElement(KitElement el) {
@@ -486,43 +502,69 @@ public final class KitApp {
         float x = el.x, y = el.y, w = el.w, h = el.h;
         float ha = el.hoverAmount;
         switch (el.type) {
-            case "text" -> paintText(el, s, x, y, w, h);
+            case "text" -> {
+                // S1: styled text may carry a machined plate background and a
+                // thin brass rule under the run (section headers).
+                if (!"transparent".equals(s.bg)) {
+                    float[] bg = rgba(s.bg);
+                    draw.chamferRect(x, y, w, h, Math.min(3 * uiScale, Math.min(w, h) * 0.3F),
+                        bg[0], bg[1], bg[2], bg[3]);
+                }
+                paintText(el, s, x, y, w, h);
+                if ("brass".equals(s.rule)) {
+                    float[] b = tok("rivetBrass");
+                    draw.rect(x + 2, y + h - Math.max(1, 1 * uiScale), w - 4,
+                        Math.max(1, 1 * uiScale), b[0], b[1], b[2], 0.55F);
+                }
+            }
             case "button" -> {
                 String bg = el.pressed && s.activeBg != null ? s.activeBg
                     : el.hovered && s.hoverBg != null ? s.hoverBg : s.bg;
-                String bc = el.focused ? (s.focusBorder != null ? s.focusBorder : "#3BBDF5")
+                String bc = el.focused ? (s.focusBorder != null ? s.focusBorder : "focusRing")
                     : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken;
                 float[] b = rgba(spec(bc));
                 float cham = Math.max(s.chamfer, 3) * uiScale;
                 float[] bgc = rgba(bg);
                 draw.chamferRect(x, y, w, h, cham, bgc[0], bgc[1], bgc[2], bgc[3]);
+                // S1: 1px bevel highlight on the top edge; press state darkens
+                // the steel body (machined-button feel)
+                float[] hi = tok("bevelHi");
+                draw.rect(x + cham, y, w - 2 * cham, Math.max(1, 1 * uiScale), hi[0], hi[1], hi[2], 0.6F);
+                if (el.pressed && s.activeBg == null) {
+                    float[] d = tok("bevelLo");
+                    draw.rect(x, y, w, h, d[0], d[1], d[2], 0.28F);
+                }
                 draw.border(x, y, w, h, b[0], b[1], b[2], el.enabled ? 0.95F : 0.35F);
                 if (!el.enabled) {
-                    draw.rect(x, y, w, h, 0.02F, 0.02F, 0.03F, 0.45F);
+                    float[] d = tok("bevelLo");
+                    draw.rect(x, y, w, h, d[0], d[1], d[2], 0.45F);
                 }
                 paintText(el, s, x, y, w, h);
             }
             case "toggle" -> {
                 float[] bg = rgba(el.hovered && s.hoverBg != null ? s.hoverBg : s.bg);
-                float[] bc = rgba(spec(el.focused ? "#3BBDF5"
+                float[] bc = rgba(spec(el.focused ? "focusRing"
                     : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken));
                 draw.chamferRect(x, y, w, h, 4 * uiScale, bg[0], bg[1], bg[2], bg[3]);
                 draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
                 float knobW = w * 0.5F - 3 * uiScale;
                 if (el.on) {
-                    float[] v = rgba("#FFB830");
+                    float[] v = tok("toggleOn");
                     draw.rect(x + 2, y + 2, w - 4, h - 4, v[0] * 0.14F, v[1] * 0.14F, v[2] * 0.14F, 0.75F);
                     draw.rect(x + w - knobW - 2, y + 2, knobW, h - 4, v[0], v[1], v[2], 0.95F);
                 } else {
-                    draw.rect(x + 2, y + 2, knobW, h - 4, 0.32F, 0.33F, 0.36F, 0.9F);
+                    float[] v = tok("toggleOff");
+                    draw.rect(x + 2, y + 2, knobW, h - 4, v[0], v[1], v[2], 0.9F);
                 }
             }
             case "slider" -> {
                 float trackY = y + h * 0.5F - 5 * uiScale;
-                draw.chamferRect(x, trackY, w, 10 * uiScale, 3 * uiScale, 0.055F, 0.071F, 0.09F, 0.95F);
-                draw.border(x, trackY, w, 10 * uiScale, 0.17F, 0.21F, 0.27F, 0.9F);
+                float[] tr = tok("layer0Base");
+                draw.chamferRect(x, trackY, w, 10 * uiScale, 3 * uiScale, tr[0], tr[1], tr[2], 0.95F);
+                float[] tb = tok("borderSubtle");
+                draw.border(x, trackY, w, 10 * uiScale, tb[0], tb[1], tb[2], 0.9F);
                 float frac = Math.max(0, Math.min(1, (el.value - el.min) / Math.max(1, el.max - el.min)));
-                float[] v = rgba("#FFB830");
+                float[] v = tok("powerArc");
                 draw.rect(x + 1, trackY + 1, Math.max(0, (w - 2) * frac), 10 * uiScale - 2, v[0] * 0.9F, v[1] * 0.9F, v[2] * 0.9F, 0.95F);
                 draw.rect(x + 1 + (w - 2) * frac - 2, trackY - 2, 4, 14 * uiScale, 1.0F, 0.85F, 0.5F, 1.0F);
             }
@@ -531,30 +573,38 @@ public final class KitApp {
                 for (int i = 0; i < el.options.size(); i++) {
                     float bx = x + i * (bw + 4);
                     boolean sel = i == el.selected;
-                    float[] bg = sel ? rgba("#2A3340") : rgba("#1E2631");
-                    float[] bc = sel ? rgba("#FFB830") : rgba("#47586E");
+                    float[] bg = sel ? tok("optionSelectedBg") : tok("optionBg");
+                    float[] bc = sel ? tok("powerArc") : tok("borderSubtle");
                     draw.chamferRect(bx, y, bw, h, 3 * uiScale, bg[0], bg[1], bg[2], bg[3]);
                     draw.border(bx, y, bw, h, bc[0], bc[1], bc[2], bc[3]);
                     String t = el.options.get(i);
                     float fs = 12 * uiScale;
                     float tw = font.advance(KitFont.REGULAR, t) * (fs / KitFont.unit());
+                    float[] selT = tok("optionSelectedText");
                     draw.text(font, KitFont.REGULAR, t, bx + (bw - tw) * 0.5F,
                         y + (h - font.lineHeight(fs)) * 0.5F,
-                        fs, sel ? 1 : 0.7F, sel ? 0.95F : 0.76F, sel ? 1 : 0.83F, 1);
+                        fs, sel ? selT[0] : 0.7F, sel ? selT[1] : 0.76F, sel ? selT[2] : 0.83F, 1);
                 }
             }
             case "slot" -> {
                 float[] bg = rgba(el.hovered && s.hoverBg != null ? s.hoverBg : s.bg);
-                String bcs = el.focused ? "#3BBDF5"
+                String bcs = el.focused ? "focusRing"
                     : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken;
                 float[] bc = rgba(spec(bcs));
+                // S1: every slot is a recessed tray - dark base + machined
+                // groove hatch + darker inner top edge
+                float[] hatchC = tok("slotHatchLine");
+                float[] edgeC = tok("slotHatch");
                 draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
-                draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
+                draw.hatch(x + 1, y + 1, w - 2, h - 2, hatchC[0], hatchC[1], hatchC[2], 0.5F,
+                    edgeC[0], edgeC[1], edgeC[2]);
+                draw.border(x, y, w, h, bc[0], bc[1], bc[2], el.enabled ? 0.95F : 0.4F);
                 paintIconContent(el, x, y, w, h);
             }
             case "textinput" -> {
-                float[] bg = rgba(el.focused ? "#131A24" : s.bg.equals("transparent") ? "#11161D" : s.bg);
-                float[] bc = rgba(spec(el.focused ? "#FFB830"
+                float[] bg = rgba(el.focused ? spec("inputFocusBg")
+                    : s.bg.equals("transparent") ? spec("layer3Slot") : s.bg);
+                float[] bc = rgba(spec(el.focused ? "powerArc"
                     : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken));
                 draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
                 draw.border(x, y, w, h, bc[0], bc[1], bc[2], bc[3]);
@@ -563,8 +613,9 @@ public final class KitApp {
                 if (shown.isEmpty() && !el.placeholder.isEmpty() && el != textInputOwner) {
                     float fs = s.fontSize * uiScale;
                     float phw = font.advance(KitFont.REGULAR, el.placeholder) * (fs / KitFont.unit());
+                    float[] ph = tok("textMuted");
                     draw.text(font, KitFont.REGULAR, el.placeholder,
-                        x + s.padL * uiScale, y + (h - font.lineHeight(fs)) * 0.5F, fs, 0.32F, 0.38F, 0.46F, 0.9F);
+                        x + s.padL * uiScale, y + (h - font.lineHeight(fs)) * 0.5F, fs, ph[0], ph[1], ph[2], 0.9F);
                 } else if (!shown.isEmpty()) {
                     float fs = s.fontSize * uiScale;
                     float tx = x + s.padL * uiScale;
@@ -574,14 +625,16 @@ public final class KitApp {
                         * (fs / KitFont.unit());
                     float avail = w - (s.padL + s.padR) * uiScale;
                     if (caretW > avail) tx -= caretW - avail;
+                    float[] tp = tok("textPrimary");
                     draw.text(font, KitFont.REGULAR, shown, tx,
-                        y + (h - font.lineHeight(fs)) * 0.5F, fs, 0.87F, 0.92F, 0.96F, 1);
+                        y + (h - font.lineHeight(fs)) * 0.5F, fs, tp[0], tp[1], tp[2], 1);
                     if (tf != null && tf.hasSelection()) {
                         int a = Math.min(tf.caret(), tf.anchor());
                         int b = Math.max(tf.caret(), tf.anchor());
+                        float[] fr = tok("focusRing");
                         float selX = tx + font.advance(KitFont.REGULAR, shown.substring(0, a)) * (fs / KitFont.unit());
                         float selW = font.advance(KitFont.REGULAR, shown.substring(a, b)) * (fs / KitFont.unit());
-                        draw.rect(selX, y + 3 * uiScale, Math.max(2, selW), h - 6 * uiScale, 0.24F, 0.74F, 0.96F, 0.28F);
+                        draw.rect(selX, y + 3 * uiScale, Math.max(2, selW), h - 6 * uiScale, fr[0], fr[1], fr[2], 0.28F);
                     }
                 }
                 if (el == textInputOwner && (el.caretBlink * 2.0F) % 1.0F < 0.5F && tf != null) {
@@ -591,39 +644,167 @@ public final class KitApp {
                     float caretW = font.advance(KitFont.REGULAR, shown.substring(0, tf.caret())) * (fs / KitFont.unit());
                     if (caretW > avail) baseX -= caretW - avail;
                     float cx = baseX + caretW;
-                    draw.caret(cx, y + 4 * uiScale, h - 8 * uiScale, 0.98F, 0.75F, 0.3F, 0.95F);
+                    float[] ct = tok("toggleOn");
+                    draw.caret(cx, y + 4 * uiScale, h - 8 * uiScale, ct[0], ct[1], ct[2], 0.95F);
                 }
             }
             case "tab" -> {
                 boolean sel = el.classes.contains("tab-selected");
-                float[] bg = sel ? rgba("#1E2631") : rgba("#161C24");
+                float[] bg = sel ? tok("layer2Elevated") : tok("layer1Panel");
                 draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
-                draw.border(x, y, w, h, 0.16F, 0.18F, 0.23F, 0.9F);
-                if (sel) draw.rect(x + 2, y + h - 2, w - 4, 2, 1.0F, 0.72F, 0.19F, 0.95F);
+                float[] bc = sel ? tok("rivetBrass") : tok("borderSubtle");
+                draw.border(x, y, w, h, bc[0], bc[1], bc[2], 0.9F);
+                if (sel) {
+                    // S1: amber underline + a 2px brass top bracket
+                    float[] amber = tok("powerArc");
+                    draw.rect(x + 2, y + h - 2, w - 4, 2, amber[0], amber[1], amber[2], 0.95F);
+                    float[] brass = tok("rivetBrass");
+                    draw.rect(x + 2, y, Math.min(10, w * 0.3F), 2, brass[0], brass[1], brass[2], 0.95F);
+                    draw.rect(x + w - 2 - Math.min(10, w * 0.3F), y, Math.min(10, w * 0.3F), 2, brass[0], brass[1], brass[2], 0.95F);
+                }
                 paintText(el, s, x, y, w, h);
             }
             case "bar" -> {
-                draw.chamferRect(x, y, w, h, 2 * uiScale, 0.07F, 0.09F, 0.12F, 1);
+                float[] tr = tok("layer0Base");
+                draw.chamferRect(x, y, w, h, 2 * uiScale, tr[0], tr[1], tr[2], 1);
                 float frac = Math.max(0, Math.min(1, (el.value - el.min) / Math.max(1, el.max - el.min)));
-                draw.rect(x + 1, y + 1, Math.max(0, (w - 2) * frac), h - 2, 0.78F, 0.6F, 0.29F, 0.95F);
+                float[] v = tok("powerArc");
+                draw.rect(x + 1, y + 1, Math.max(0, (w - 2) * frac), h - 2, v[0] * 0.78F, v[1] * 0.6F, v[2] * 0.29F, 0.95F);
             }
-            case "divider" -> draw.rect(x, y, w, Math.max(1, 1 * uiScale), 0.17F, 0.21F, 0.27F, 0.9F);
+            case "divider" -> {
+                float[] bc = tok("borderSubtle");
+                draw.rect(x, y, w, Math.max(1, 1 * uiScale), bc[0], bc[1], bc[2], 0.9F);
+            }
             case "spacer" -> { }
+            case "preview" -> paintPreview(el, x, y, w, h);
+            case "paperdoll" -> paintPaperDoll(el, s, x, y, w, h);
             default -> {
                 // panel / column / row / slotgrid / screen
-                if (!"transparent".equals(s.bg)) {
-                    float[] bg = rgba(s.bg);
-                    if (s.chamfer > 0 || s.radius > 0) {
-                        float ch = Math.max(s.chamfer, s.radius) * uiScale;
-                        draw.chamferRect(x, y, w, h, ch, bg[0], bg[1], bg[2], bg[3]);
-                    } else {
-                        draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
-                    }
+                paintContainer(el, s, x, y, w, h);
+            }
+        }
+    }
+
+    /** S1: container paint driven by the style chrome flag - bevelPanel body,
+    *  corner rivets (>= 80px wide panels), opt-in scanlines. All quads stay in
+    *  the SAME KitDraw batch as the element body (zero state changes). */
+    private static void paintContainer(KitElement el, KitStyle s, float x, float y, float w, float h) {
+        boolean hasBg = !"transparent".equals(s.bg);
+        String chrome = s.chrome == null ? "none" : s.chrome;
+        boolean chromePanel = !"none".equals(chrome);
+        if (hasBg) {
+            float[] bg = rgba(s.bg);
+            if (chromePanel) {
+                float ch = Math.max(Math.max(s.chamfer, s.radius), 4) * uiScale;
+                float[] hi = tok("bevelHi");
+                float[] lo = tok("bevelLo");
+                draw.bevelPanel(x, y, w, h, ch, bg[0], bg[1], bg[2], bg[3],
+                    hi[0], hi[1], hi[2], lo[0], lo[1], lo[2]);
+                if (w >= 80 * uiScale) {
+                    float[] rb = tok("rivetBrass");
+                    float[] rd = tok("rivetDark");
+                    draw.rivets(x, y, w, h, rb[0], rb[1], rb[2], 0.92F, rd[0], rd[1], rd[2]);
                 }
-                if (!"none".equals(s.border)) {
-                    float[] bc = rgba(spec(s.borderColorToken));
-                    draw.border(x, y, w, h, bc[0], bc[1], bc[2], s.borderAlpha);
+                if ("panel-brackets".equals(chrome)) {
+                    // S5: the machined clamp frame for detail panels
+                    float[] rb = tok("rivetBrass");
+                    draw.brackets(x, y, w, h, rb[0], rb[1], rb[2], 0.8F);
                 }
+                if ("panel-scan".equals(chrome)) {
+                    float[] sc = tok("scanline");
+                    float alpha = bf.ui.UiTheme.metric("scanlineAlphaPx", 14) / 255.0F;
+                    float step = Math.max(2, bf.ui.UiTheme.metric("scanlineStepPx", 3)) * Math.max(1, uiScale);
+                    draw.scanlines(x, y, w, h, sc[0], sc[1], sc[2], alpha, step);
+                }
+            } else if (s.chamfer > 0 || s.radius > 0) {
+                float ch = Math.max(s.chamfer, s.radius) * uiScale;
+                draw.chamferRect(x, y, w, h, ch, bg[0], bg[1], bg[2], bg[3]);
+            } else {
+                draw.rect(x, y, w, h, bg[0], bg[1], bg[2], bg[3]);
+            }
+        }
+        if (!"none".equals(s.border)) {
+            float[] bc = rgba(spec(s.borderColorToken));
+            draw.border(x, y, w, h, bc[0], bc[1], bc[2], s.borderAlpha);
+        }
+    }
+
+    /** S1/S5: corner brackets on top of an already-painted panel body - the
+    *  machined clamp frame for detail panels (details panel, doll caption). */
+    private static void paintBrackets(float x, float y, float w, float h, float alpha) {
+        float[] b = tok("rivetBrass");
+        draw.brackets(x, y, w, h, b[0], b[1], b[2], alpha);
+    }
+
+    /** S3: the rotating 3D ITEM ANALYSIS viewport. Paints the recessed tray,
+    *  then the selected item: CUBE -> block tile, MODEL -> slow yaw rotation,
+    *  GLYPH -> static silhouette. Zero per-frame allocation (scratch list). */
+    private static final List<bf.gfx.ItemIcons.IconQuad> PREVIEW_QUADS = new ArrayList<>();
+
+    private static void paintPreview(KitElement el, float x, float y, float w, float h) {
+        float[] base = tok("layer3Slot");
+        draw.chamferRect(x, y, w, h, 4 * uiScale, base[0], base[1], base[2], base[3]);
+        float[] hatchC = tok("slotHatchLine");
+        float[] edgeC = tok("slotHatch");
+        draw.hatch(x + 2, y + 2, w - 4, h - 4, hatchC[0], hatchC[1], hatchC[2], 0.4F,
+            edgeC[0], edgeC[1], edgeC[2]);
+        float[] bc = tok("borderSubtle");
+        draw.border(x, y, w, h, bc[0], bc[1], bc[2], 0.9F);
+        int item = el.iconItemId;
+        if (item <= 0) return;
+        try {
+            float inner = Math.min(w, h) - 14 * uiScale;
+            float ix = x + (w - inner) * 0.5F;
+            float iy = y + (h - inner) * 0.5F;
+            // S3: slow yaw - (System.nanoTime()/1e7) % 360, one turn ~36s
+            float yaw = (System.nanoTime() / 10_000_000L) % 360L;
+            bf.gfx.ItemIcons.IconSpec spec = bf.gfx.ItemIcons.specOf(item);
+            if (spec.kind == bf.gfx.ItemIcons.Kind.CUBE) {
+                bf.game.BlockRegistry.Def def = bf.game.BlockRegistry.get().def(item);
+                int layer = def != null && def.layerTop >= 0 ? def.layerTop
+                    : def != null ? def.layerSide : -1;
+                if (layer >= 0) draw.tile(ix, iy, inner, inner, layer, 1, 1, 1, 1);
+                return;
+            }
+            List<bf.gfx.ItemIcons.IconQuad> quads = bf.gfx.ItemIcons.geometryRotated(item, yaw, PREVIEW_QUADS);
+            if (quads != null) {
+                float scale = inner;
+                for (bf.gfx.ItemIcons.IconQuad q : quads) {
+                    draw.quadRaw(ix + q.xy[0] * scale, iy + q.xy[1] * scale,
+                        ix + q.xy[2] * scale, iy + q.xy[3] * scale,
+                        ix + q.xy[4] * scale, iy + q.xy[5] * scale,
+                        ix + q.xy[6] * scale, iy + q.xy[7] * scale, q.r, q.g, q.b, q.a);
+                }
+            }
+        } catch (Throwable ignore) {
+            // icon resolution must never take the UI down
+        }
+    }
+
+    /** S4: the LIVE PAPER DOLL viewport - the designBridge handle paints the
+    *  base rig + equipped armor meshes into the element rect through the
+    *  shared2d side channel (own batch: flush before + state restore after). */
+    private static void paintPaperDoll(KitElement el, KitStyle s, float x, float y, float w, float h) {
+        paintContainer(el, s, x, y, w, h);
+        paintBrackets(x, y, w, h, 0.75F);
+        Services sv = svc;
+        if (sv == null) return;
+        try {
+            DesignBridgeHandle doll = sv.designBridge();
+            if (doll == null) return;
+            draw.flush(); // panel chrome draws first, doll on top
+            float scale = Math.min(w, h) * 0.88F;
+            float dx = x + w * 0.5F - scale * 0.5F;
+            float dy = y + h * 0.5F - scale * 0.54F;
+            shared2d.begin(fbW, fbH);
+            int quads = doll.renderPaperDoll(shared2d, dx, dy, scale, sv.equipment());
+            shared2d.end();
+            draw.resumeAfterExternalDraw();
+        } catch (Throwable t) {
+            // a broken doll must never take the armor screen down
+            try {
+                draw.resumeAfterExternalDraw();
+            } catch (Throwable ignore) {
             }
         }
     }
@@ -695,14 +876,19 @@ public final class KitApp {
                     }
                 }
             }
-            // stack count (bottom-right, tabular) - generated slots carry it
-            // as their text ("{count}" from the template)
+            // stack count (bottom-right, tabular) - S1: BOLD mono on a small
+            // dark plate so the digits read over bright icons
             String cnt = textOf(el);
             if (!cnt.isEmpty()) {
                 float cfs = 12 * uiScale;
                 float cw = font.advance(KitFont.BOLD, cnt) * (cfs / KitFont.unit());
+                float chH = font.lineHeight(cfs);
+                float[] plate = tok("bevelLo");
+                float[] amber = tok("lumenCurrent");
+                draw.rect(x + w - cw - 7 * uiScale, y + h - chH - 5 * uiScale,
+                    cw + 5 * uiScale, chH + 2 * uiScale, plate[0], plate[1], plate[2], 0.85F);
                 draw.text(font, KitFont.BOLD, cnt, x + w - cw - 4 * uiScale,
-                    y + h - font.lineHeight(cfs) - 3 * uiScale, cfs, 1, 0.85F, 0.45F, 1);
+                    y + h - chH - 4 * uiScale, cfs, amber[0], amber[1], amber[2] * 0.62F, 1);
             }
         } catch (Throwable ignore) {
             // icon resolution must never take the UI down
@@ -719,16 +905,25 @@ public final class KitApp {
         float w = 300 * uiScale;
         float h = 46 * uiScale;
         float y = fbH - h - 24 * uiScale;
+        float[] toast = tok("toastBg");
+        float[] brass = tok("rivetBrass");
+        float[] amber = tok("powerArc");
+        float[] title = tok("lumenCurrent");
+        float[] body = tok("textSecondary");
         for (int i = notifyItems.size() - 1; i >= 0; i--) {
             Notify n = notifyItems.get(i);
             float a = Math.min(1, n.ttl * 2.0F);
             float x = fbW - w - 18 * uiScale;
-            draw.chamferRect(x, y, w, h, 5 * uiScale, 0.043F, 0.055F, 0.075F, 0.92F * a);
-            draw.border(x, y, w, h, 0.78F, 0.62F, 0.29F, 0.85F * a);
-            draw.rect(x, y, 3 * uiScale, h, 0.98F, 0.72F, 0.19F, 0.95F * a);
+            // S10: mini bevelPanel (too small for rivets) + steel/brass tokens
+            float[] hi = tok("bevelHi");
+            float[] lo = tok("bevelLo");
+            draw.bevelPanel(x, y, w, h, 5 * uiScale, toast[0], toast[1], toast[2], 0.92F * a,
+                hi[0], hi[1], hi[2], lo[0], lo[1], lo[2]);
+            draw.border(x, y, w, h, brass[0], brass[1], brass[2], 0.85F * a);
+            draw.rect(x, y, 3 * uiScale, h, amber[0], amber[1], amber[2], 0.95F * a);
             float fs = 12 * uiScale;
-            draw.text(font, KitFont.BOLD, n.title, x + 12 * uiScale, y + 7 * uiScale, fs, 1, 0.85F, 0.5F, a);
-            draw.text(font, KitFont.REGULAR, n.body, x + 12 * uiScale, y + 26 * uiScale, fs, 0.75F, 0.81F, 0.9F, a);
+            draw.text(font, KitFont.BOLD, n.title, x + 12 * uiScale, y + 7 * uiScale, fs, title[0], title[1], title[2], a);
+            draw.text(font, KitFont.REGULAR, n.body, x + 12 * uiScale, y + 26 * uiScale, fs, body[0], body[1], body[2], a);
             y -= h + 8 * uiScale;
         }
     }
@@ -736,8 +931,11 @@ public final class KitApp {
     private static void paintDragGhost() {
         if (held == null || held.isEmpty()) return;
         float s = 40 * uiScale;
-        draw.chamferRect(mouseX - s / 2, mouseY - s / 2, s, s, 4 * uiScale, 0.09F, 0.11F, 0.15F, 0.97F);
-        draw.border(mouseX - s / 2, mouseY - s / 2, s, s, 1.0F, 0.72F, 0.19F, 1.0F);
+        float[] steel = tok("layer2Elevated");
+        float[] amber = tok("powerArc");
+        float[] cnt = tok("lumenCurrent");
+        draw.chamferRect(mouseX - s / 2, mouseY - s / 2, s, s, 4 * uiScale, steel[0], steel[1], steel[2], 0.97F);
+        draw.border(mouseX - s / 2, mouseY - s / 2, s, s, amber[0], amber[1], amber[2], 1.0F);
         try {
             bf.gfx.ItemIcons.IconSpec spec = bf.gfx.ItemIcons.specOf(held.itemId);
             if (spec.kind == bf.gfx.ItemIcons.Kind.CUBE) {
@@ -763,7 +961,7 @@ public final class KitApp {
             String c = String.valueOf(held.count);
             float fs = 13 * uiScale;
             float cw = font.advance(KitFont.BOLD, c) * (fs / KitFont.unit());
-            draw.text(font, KitFont.BOLD, c, mouseX + s / 2 - cw - 4, mouseY + s / 2 - font.lineHeight(fs) - 2, fs, 1, 0.85F, 0.4F, 1);
+            draw.text(font, KitFont.BOLD, c, mouseX + s / 2 - cw - 4, mouseY + s / 2 - font.lineHeight(fs) - 2, fs, cnt[0], cnt[1], cnt[2] * 0.6F, 1);
         }
     }
 
@@ -792,23 +990,29 @@ public final class KitApp {
         float h = pad * 2 + lineH * (1 + bodyLines.size() + (tt.facts != null ? tt.facts.length : 0) + 1);
         float x = Math.min(Math.max(8, mouseX + 16 * uiScale), fbW - w - 8);
         float y = Math.min(Math.max(8, mouseY + 18 * uiScale), fbH - h - 8);
-        draw.chamferRect(x, y, w, h, 5 * uiScale, 0.055F, 0.07F, 0.095F, 0.96F);
-        draw.border(x, y, w, h, 0.23F, 0.27F, 0.35F, 1);
-        draw.rect(x, y, w, 2 * uiScale, 0.98F, 0.72F, 0.19F, 0.9F);
+        float[] tbg = tok("tooltipBg");
+        float[] tbrd = tok("borderSubtle");
+        float[] amber = tok("powerArc");
+        float[] lum = tok("lumenCurrent");
+        float[] body = tok("textSecondary");
+        float[] muted = tok("textMuted");
+        draw.chamferRect(x, y, w, h, 5 * uiScale, tbg[0], tbg[1], tbg[2], tbg[3]);
+        draw.border(x, y, w, h, tbrd[0], tbrd[1], tbrd[2], 1);
+        draw.rect(x, y, w, 2 * uiScale, amber[0], amber[1], amber[2], 0.9F);
         float ty = y + pad;
-        draw.text(font, KitFont.BOLD, tt.title, x + pad, ty, fs, 1, 0.86F, 0.55F, 1);
+        draw.text(font, KitFont.BOLD, tt.title, x + pad, ty, fs, lum[0], lum[1], lum[2], 1);
         ty += lineH;
         for (String b : bodyLines) {
-            draw.text(font, KitFont.REGULAR, b, x + pad, ty, fs, 0.72F, 0.78F, 0.86F, 1);
+            draw.text(font, KitFont.REGULAR, b, x + pad, ty, fs, body[0], body[1], body[2], 1);
             ty += lineH;
         }
         if (tt.facts != null) {
             for (String[] f : tt.facts) {
                 if (f.length < 2) continue;
-                draw.text(font, KitFont.REGULAR, f[0], x + pad, ty, fs, 0.45F, 0.52F, 0.62F, 1);
+                draw.text(font, KitFont.REGULAR, f[0], x + pad, ty, fs, muted[0], muted[1], muted[2], 1);
                 String v = f[1];
                 float vw = font.advance(KitFont.BOLD, v) * (fs / KitFont.unit());
-                draw.text(font, KitFont.BOLD, v, x + w - pad - vw, ty, fs, 0.87F, 0.78F, 0.45F, 1);
+                draw.text(font, KitFont.BOLD, v, x + w - pad - vw, ty, fs, lum[0] * 0.87F, lum[1] * 0.78F, lum[2] * 0.45F, 1);
                 ty += lineH;
             }
         }

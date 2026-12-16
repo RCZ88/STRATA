@@ -1,0 +1,107 @@
+=== STRATA perf log Wed Dec 16 17:11:01 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=ultra renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 176 ms in phase=idle (phase for 177 ms, frame gap 177 ms) stack top:
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.opaque(Blocks.java:527)
+    at bf.world.World.initLight(World.java:517)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:449)
+    at bf.Main.main(Main.java:1079)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=473MB max=7924MB [gc] collections=10 time=76ms [q] mesher=0 upload=0 dirty=23%n[thread] thread=main state=RUNNABLE
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.opacity(Blocks.java:579)
+    at bf.world.World.initLight(World.java:507)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:449)
+    at bf.Main.main(Main.java:1079)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=30 avgMs=33.7 p95=162.8 max=233.2 | poll=0.1 tick=8.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.0 swap=1.7 | gpu: sky=7 terr=0 water=0 post=5 total=0 | heap=509/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=73 loaded=73 | cpu=16% hitches=1
+[hb] fps=33 avgMs=29.9 p95=41.9 max=46.6 | poll=0.0 tick=6.8 gen=0.0 light=0.0 meshUp=1.2 upload=0.6 save=0.0 render=20.9 swap=0.2 | gpu: sky=9 terr=3 water=0 post=4 total=0 | heap=715/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=136 loaded=205 | cpu=12% hitches=1
+[hb] fps=26 avgMs=38.6 p95=52.2 max=98.9 | poll=0.0 tick=9.7 gen=0.0 light=0.0 meshUp=2.0 upload=0.9 save=0.0 render=25.8 swap=0.2 | gpu: sky=4 terr=3 water=0 post=3 total=0 | heap=1395/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=149 loaded=259 | cpu=9% hitches=1
+[hb] fps=26 avgMs=38.3 p95=52.6 max=59.1 | poll=0.2 tick=8.6 gen=0.0 light=0.0 meshUp=1.4 upload=0.7 save=0.0 render=27.2 swap=0.3 | gpu: sky=10 terr=4 water=0 post=4 total=0 | heap=2195/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=121 loaded=281 | cpu=7% hitches=1
+[hb] fps=34 avgMs=29.0 p95=38.6 max=50.9 | poll=0.0 tick=4.9 gen=0.0 light=0.0 meshUp=1.1 upload=0.5 save=0.0 render=22.2 swap=0.2 | gpu: sky=7 terr=2 water=0 post=3 total=0 | heap=895/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=301 | cpu=4% hitches=1
+[hb] fps=62 avgMs=16.2 p95=21.5 max=22.9 | poll=0.0 tick=1.2 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=13.3 swap=1.5 | gpu: sky=2 terr=2 water=0 post=3 total=0 | heap=1655/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=301 | cpu=0% hitches=1
+[hb] fps=62 avgMs=16.0 p95=21.2 max=21.5 | poll=0.0 tick=1.1 gen=0.0 light=0.0 meshUp=0.2 upload=0.1 save=0.0 render=13.5 swap=1.0 | gpu: sky=2 terr=2 water=0 post=3 total=0 | heap=2471/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=301 | cpu=0% hitches=1
+[hb] fps=38 avgMs=26.6 p95=34.4 max=40.5 | poll=0.0 tick=3.6 gen=0.0 light=0.0 meshUp=0.2 upload=0.1 save=0.0 render=22.1 swap=0.4 | gpu: sky=8 terr=3 water=0 post=4 total=0 | heap=987/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=301 | cpu=2% hitches=1
+[hb] fps=42 avgMs=23.6 p95=32.9 max=45.2 | poll=0.0 tick=3.6 gen=0.0 light=0.0 meshUp=0.1 upload=0.0 save=0.0 render=19.6 swap=0.3 | gpu: sky=5 terr=3 water=0 post=4 total=0 | heap=1547/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=301 | cpu=4% hitches=1
+[hb] fps=31 avgMs=31.9 p95=64.3 max=100.2 | poll=0.0 tick=6.6 gen=0.0 light=0.0 meshUp=0.3 upload=0.2 save=0.0 render=24.4 swap=0.4 | gpu: sky=17 terr=2 water=0 post=6 total=0 | heap=2051/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=120 loaded=318 | cpu=7% hitches=1
+[HITCH] 180 ms in phase=idle (phase for 37 ms, frame gap 180 ms) stack top:
+    at java.base/java.lang.ref.Reference.clear0(Native Method)
+    at java.base/java.lang.ref.Reference.clear(Reference.java:398)
+    at java.base/jdk.internal.ref.PhantomCleanable.clean(PhantomCleanable.java:132)
+    at java.base/sun.nio.ch.FileChannelImpl.implCloseChannel(FileChannelImpl.java:232)
+    at java.base/java.nio.channels.spi.AbstractInterruptibleChannel.close(AbstractInterruptibleChannel.java:113)
+    at java.base/sun.nio.ch.ChannelInputStream.close(ChannelInputStream.java:312)
+    at java.base/sun.nio.cs.StreamDecoder.implClose(StreamDecoder.java:445)
+    at java.base/sun.nio.cs.StreamDecoder.lockedClose(StreamDecoder.java:266)
+    at java.base/sun.nio.cs.StreamDecoder.close(StreamDecoder.java:251)
+    at java.base/java.io.InputStreamReader.close(InputStreamReader.java:203)
+    at java.base/java.io.BufferedReader.implClose(BufferedReader.java:636)
+    at java.base/java.io.BufferedReader.close(BufferedReader.java:621)
+    at java.base/jdk.internal.platform.CgroupUtil.readStringValue(CgroupUtil.java:72)
+    at java.base/jdk.internal.platform.CgroupSubsystemController.getStringValue(CgroupSubsystemController.java:65)
+    at java.base/jdk.internal.platform.cgroupv2.CgroupV2Subsystem.getFromCpuMax(CgroupV2Subsystem.java:140)
+[HITCH] 163 ms in phase=renderSubmit (phase for 26 ms, frame gap 163 ms) stack top:
+    at java.base/java.lang.String.intern(Native Method)
+    at java.management/javax.management.ObjectName.setCanonicalName(ObjectName.java:837)
+    at java.management/javax.management.ObjectName.construct(ObjectName.java:664)
+    at java.management/javax.management.ObjectName.<init>(ObjectName.java:1405)
+    at java.management/javax.management.ObjectName.getInstance(ObjectName.java:1295)
+    at java.management/sun.management.Util.newObjectName(Util.java:47)
+    at java.management/sun.management.Util.newObjectName(Util.java:42)
+    at java.management/sun.management.GarbageCollectorImpl.getObjectName(GarbageCollectorImpl.java:53)
+    at jdk.management/com.sun.management.internal.PlatformMBeanProviderImpl$1.nameToMBeanMap(PlatformMBeanProviderImpl.java:118)
+    at java.management/sun.management.spi.PlatformMBeanProvider$PlatformComponent.getMBeans(PlatformMBeanProvider.java:195)
+    at java.management/java.lang.management.ManagementFactory.lambda$getPlatformMXBeans$3(ManagementFactory.java:731)
+    at java.base/java.util.stream.ReferencePipeline$7$1.accept(ReferencePipeline.java:273)
+    at java.base/java.util.HashMap$ValueSpliterator.forEachRemaining(HashMap.java:1787)
+    at java.base/java.util.stream.AbstractPipeline.copyInto(AbstractPipeline.java:509)
+    at java.base/java.util.stream.AbstractPipeline.wrapAndCopyInto(AbstractPipeline.java:499)
+[HITCH] 171 ms in phase=idle (phase for 91 ms, frame gap 171 ms) stack top:
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open0(Native Method)
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open(UnixNativeDispatcher.java:72)
+    at java.base/sun.nio.fs.UnixChannelFactory.open(UnixChannelFactory.java:259)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:133)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:146)
+    at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:259)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+    at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:420)
+    at java.base/java.nio.file.Files.newInputStream(Files.java:160)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2910)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2943)
+    at java.base/jdk.internal.platform.CgroupUtil.lambda$readStringValue$1(CgroupUtil.java:67)
+    at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+    at java.base/jdk.internal.platform.CgroupUtil.readStringValue(CgroupUtil.java:69)
+[HITCH] 213 ms in phase=renderSubmit (phase for 27 ms, frame gap 213 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3675)
+    at bf.gfx.Renderer.render(Renderer.java:2312)
+    at bf.Main.main(Main.java:1996)
+[hb] fps=25 avgMs=39.5 p95=95.5 max=136.2 | poll=0.3 tick=8.5 gen=0.0 light=0.0 meshUp=0.4 upload=0.2 save=0.0 render=29.3 swap=0.8 | gpu: sky=8 terr=7 water=0 post=8 total=0 | heap=2291/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=122 loaded=318 | cpu=2% hitches=5
+[HITCH] 314 ms in phase=idle (phase for 27 ms, frame gap 314 ms) stack top:
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open0(Native Method)
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open(UnixNativeDispatcher.java:72)
+    at java.base/sun.nio.fs.UnixChannelFactory.open(UnixChannelFactory.java:259)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:133)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:146)
+    at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:259)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+    at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:420)
+    at java.base/java.nio.file.Files.newInputStream(Files.java:160)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2910)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2943)
+    at java.base/jdk.internal.platform.CgroupUtil.lambda$readStringValue$1(CgroupUtil.java:67)
+    at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+    at java.base/jdk.internal.platform.CgroupUtil.readStringValue(CgroupUtil.java:69)
+[HITCH] 187 ms in phase=renderSubmit (phase for 14 ms, frame gap 187 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glPolygonOffset(Native Method)
+    at bf.gfx.Renderer.render(Renderer.java:1606)
+    at bf.Main.main(Main.java:1996)
+[hb] fps=25 avgMs=40.8 p95=100.2 max=136.2 | poll=0.4 tick=8.6 gen=0.0 light=0.0 meshUp=0.4 upload=0.2 save=0.0 render=30.4 swap=0.8 | gpu: sky=20 terr=3 water=0 post=12 total=0 | heap=2299/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=122 loaded=318 | cpu=2% hitches=7
+[hb] fps=25 avgMs=40.8 p95=100.2 max=136.2 | poll=0.4 tick=8.6 gen=0.0 light=0.0 meshUp=0.4 upload=0.2 save=0.0 render=30.4 swap=0.8 | gpu: sky=20 terr=3 water=0 post=12 total=0 | heap=2299/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=122 loaded=318 | cpu=2% hitches=7
+[hb] fps=25 avgMs=40.8 p95=100.2 max=136.2 | poll=0.4 tick=8.6 gen=0.0 light=0.0 meshUp=0.4 upload=0.2 save=0.0 render=30.4 swap=0.8 | gpu: sky=20 terr=3 water=0 post=12 total=0 | heap=2299/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=122 loaded=318 | cpu=2% hitches=7
+[hb] fps=25 avgMs=40.8 p95=100.2 max=136.2 | poll=0.4 tick=8.6 gen=0.0 light=0.0 meshUp=0.4 upload=0.2 save=0.0 render=30.4 swap=0.8 | gpu: sky=20 terr=3 water=0 post=12 total=0 | heap=2299/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=122 loaded=318 | cpu=2% hitches=7

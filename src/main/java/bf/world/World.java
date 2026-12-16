@@ -3,6 +3,8 @@ package bf.world;
 import bf.game.Blocks;
 import bf.phys.Aabb;
 import bf.phys.StructuralSystem;
+import bf.util.LongOpenHashSet;
+import bf.util.LongRing;
 import bf.world.gen.CampSpawner;
 import bf.world.gen.MacroPrefabStamper;
 import bf.world.gen.RuinGenerator;
@@ -64,7 +66,9 @@ public final class World implements BlockView {
       };
    }
    public final Set<Long> voxelDirty = ConcurrentHashMap.newKeySet();
-   private final ArrayDeque<Long> relightQ = new ArrayDeque<>();
+   // v6 GC pass: relightQ is an unboxed ring (was ArrayDeque<Long> - one boxed
+   // Long per enqueue at 7 per setBlock, polled thousands of times per tick).
+   private final LongRing relightQ = new LongRing();
    public final FluidSystem fluid = new FluidSystem(this);
    public final StructuralSystem structural = new StructuralSystem(this);
    public final ElectricalSystem electrical = new ElectricalSystem(this);
@@ -91,10 +95,27 @@ public final class World implements BlockView {
    public Map<Long, SaveManager.ChunkExtras> savedExtras;
    private static final Aabb[] EMPTY_BOXES = new Aabb[0];
    private static final int[][] DIRS6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   // v6 GC pass: static copy of setBlock's electrical-neighbor literal (order
+   // preserved exactly - the scan breaks on the first grid block found).
+   private static final int[][] EDIRS = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
    public final ArrayDeque<int[]> events = new ArrayDeque<>();
    private final PriorityQueue<long[]> gravQ = new PriorityQueue<>((var0, var1x) -> Long.compare(var0[0], var1x[0]));
-   private final Set<Long> gravScheduled = new HashSet<>();
+   // v6 GC pass: unboxed scheduled set + recycled long[2] slots (was HashSet<Long>
+   // + a fresh long[2] per scheduled gravity check).
+   private final LongOpenHashSet gravScheduled = new LongOpenHashSet();
+   private final ArrayDeque<long[]> gravSlots = new ArrayDeque<>();
    private long gravTick;
+   // v6 GC pass: light BFS scratch, one per thread (initLight runs on gen
+   // threads, relightChannel on the tick thread). Rings retain their capacity
+   // so steady-state light propagation allocates nothing.
+   private static final ThreadLocal<LightScratch> LIGHT_SCRATCH = ThreadLocal.withInitial(LightScratch::new);
+
+   static final class LightScratch {
+      final LongRing seeds = new LongRing();
+      final LongRing unPos = new LongRing();
+      final LongRing unLvl = new LongRing();
+      final LongRing spread = new LongRing();
+   }
 
    public List<int[]> getFoundryCenters() {
       return this.foundryCenters;
@@ -287,7 +308,7 @@ public final class World implements BlockView {
                   this.enqueueStructural(var1, var2 + 2, var3);
                }
                if (!this.electrical.isGridBlock(var4) && !this.electrical.isGridBlock(var9)) {
-                  for (int[] var21 : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) {
+                  for (int[] var21 : EDIRS) {
                      if (this.electrical.isGridBlock(this.getBlock(var1 + var21[0], var2 + var21[1], var3 + var21[2]))) {
                         this.electrical.enqueueSeed(var1 + var21[0], var2 + var21[1], var3 + var21[2]);
                         break;
@@ -430,7 +451,7 @@ public final class World implements BlockView {
                // v5.6: never silently drop lighting updates - shed the oldest half and log loudly
                int var8 = this.relightQ.size() / 2;
                for (int var9 = 0; var9 < var8; var9++) {
-                  this.relightQ.poll();
+                  this.relightQ.pollLong();
                }
                System.err.println("[light] relight queue overflow guard: shed " + var8 + " oldest jobs (still processing the rest)");
             }
@@ -499,7 +520,10 @@ public final class World implements BlockView {
          }
       }
 
-      ArrayList var10 = new ArrayList();
+      // v6 GC pass: seed lists are unboxed rings drained in place by bfsSpread.
+      LightScratch var10s = LIGHT_SCRATCH.get();
+      LongRing var10 = var10s.seeds;
+      var10.clear();
 
       for (int var11 = 0; var11 < 16; var11++) {
          for (int var13 = 0; var13 < 16; var13++) {
@@ -511,20 +535,20 @@ public final class World implements BlockView {
                }
 
                if (var1.skyLight[var19] != 0) {
-                  var10.add(new long[]{pack(var1.cx * 16 + var11, var16, var1.cz * 16 + var13)});
+                  var10.add(pack(var1.cx * 16 + var11, var16, var1.cz * 16 + var13));
                }
             }
          }
       }
 
       this.bfsSpread(var1, true, var10);
-      ArrayList var12 = new ArrayList();
+      LongRing var12 = var10;
 
       for (int var14 = 0; var14 < 16; var14++) {
          for (int var17 = 0; var17 < 16; var17++) {
             for (int var20 = 0; var20 < 256; var20++) {
                if ((var1.blockLight[Chunk.idx(var14, var20, var17)] & 255) > 0) {
-                  var12.add(new long[]{pack(var1.cx * 16 + var14, var20, var1.cz * 16 + var17)});
+                  var12.add(pack(var1.cx * 16 + var14, var20, var1.cz * 16 + var17));
                }
             }
          }
@@ -548,14 +572,14 @@ public final class World implements BlockView {
       var1.markDirty();
    }
 
-   private void bfsSpread(Chunk var1, boolean var2, List<long[]> var3) {
-      ArrayDeque var4 = new ArrayDeque(var3);
-
-      while (!var4.isEmpty()) {
-         long[] var5 = (long[])var4.poll();
-         int var6 = unpackX(var5[0]);
-         int var7 = unpackY(var5[0]);
-         int var8 = unpackZ(var5[0]);
+   private void bfsSpread(Chunk var1, boolean var2, LongRing var3) {
+      // v6 GC pass: the seed ring doubles as the BFS work queue (FIFO order and
+      // values are identical to the old ArrayDeque copy).
+      while (!var3.isEmpty()) {
+         long var5 = var3.pollLong();
+         int var6 = unpackX(var5);
+         int var7 = unpackY(var5);
+         int var8 = unpackZ(var5);
          int var9 = var6 - var1.cx * 16;
          int var10 = var8 - var1.cz * 16;
          if (var9 >= 0 && var9 <= 15 && var10 >= 0 && var10 <= 15) {
@@ -579,7 +603,7 @@ public final class World implements BlockView {
                               var1.setBlk(var13, var14, var15, var19);
                            }
 
-                           var4.add(new long[]{pack(var1.cx * 16 + var13, var14, var1.cz * 16 + var15)});
+                           var3.add(pack(var1.cx * 16 + var13, var14, var1.cz * 16 + var15));
                         }
                      }
                   }
@@ -606,12 +630,7 @@ public final class World implements BlockView {
             int var7 = 0;
 
             while (var7 < var4 && !this.relightQ.isEmpty()) {
-               Long var8 = this.relightQ.poll();
-               if (var8 == null) {
-                  break;
-               }
-
-               long var9 = var8;
+               long var9 = this.relightQ.pollLong();
                int var11 = unpackX(var9);
                int var12 = unpackY(var9);
                int var13 = unpackZ(var9);
@@ -668,9 +687,17 @@ public final class World implements BlockView {
 
          var11 = Math.clamp((long)var11, 0, 15);
          if (var11 != var8) {
-            ArrayDeque var36 = new ArrayDeque();
-            ArrayDeque var13 = new ArrayDeque();
-            var36.add(new long[]{pack(var1, var2, var3), (long)var8});
+            // v6 GC pass: unlight BFS carries (pos, oldLevel) in two parallel
+            // rings; the spread BFS carries packed positions in one ring.
+            LightScratch lsc = LIGHT_SCRATCH.get();
+            LongRing var36 = lsc.unPos;
+            LongRing unLvl = lsc.unLvl;
+            LongRing var13 = lsc.spread;
+            var36.clear();
+            unLvl.clear();
+            var13.clear();
+            var36.add(pack(var1, var2, var3));
+            unLvl.add((long)var8);
             if (var4) {
                var5.setSky(var6, var2, var7, 0);
             } else {
@@ -678,11 +705,11 @@ public final class World implements BlockView {
             }
 
             while (!var36.isEmpty()) {
-               long[] var14 = (long[])var36.poll();
-               int var15 = unpackX(var14[0]);
-               int var16 = unpackY(var14[0]);
-               int var17 = unpackZ(var14[0]);
-               int var18 = (int)var14[1];
+               long var14 = var36.pollLong();
+               int var15 = unpackX(var14);
+               int var16 = unpackY(var14);
+               int var17 = unpackZ(var14);
+               int var18 = (int)unLvl.pollLong();
 
                for (int var19 = 0; var19 < 6; var19++) {
                   int var20 = var15 + (var19 == 0 ? 1 : (var19 == 1 ? -1 : 0));
@@ -696,7 +723,7 @@ public final class World implements BlockView {
                      if (var26 != 0) {
                         boolean var27 = var4 && var19 == 3 && var18 == 15 && var26 == 15;
                         if (var26 >= var18 && !var27) {
-                           var13.add(new long[]{pack(var20, var21, var22)});
+                           var13.add(pack(var20, var21, var22));
                         } else {
                            if (var4) {
                               var23.setSky(var24, var21, var25, 0);
@@ -704,7 +731,8 @@ public final class World implements BlockView {
                               var23.setBlk(var24, var21, var25, 0);
                            }
 
-                           var36.add(new long[]{pack(var20, var21, var22), (long)var26});
+                           var36.add(pack(var20, var21, var22));
+                           unLvl.add((long)var26);
                            var23.markDirty();
                         }
                      }
@@ -720,14 +748,14 @@ public final class World implements BlockView {
                   var5.setBlk(var6, var2, var7, var37);
                }
 
-               var13.add(new long[]{pack(var1, var2, var3)});
+               var13.add(pack(var1, var2, var3));
             }
 
             while (!var13.isEmpty()) {
-               long[] var38 = (long[])var13.poll();
-               int var39 = unpackX(var38[0]);
-               int var40 = unpackY(var38[0]);
-               int var41 = unpackZ(var38[0]);
+               long var38 = var13.pollLong();
+               int var39 = unpackX(var38);
+               int var40 = unpackY(var38);
+               int var41 = unpackZ(var38);
                Chunk var42 = this.chunkAt(var39, var41);
                if (var42 != null && var40 >= 0 && var40 < 256) {
                   int var43 = var39 & 15;
@@ -756,7 +784,7 @@ public final class World implements BlockView {
                                  }
 
                                  var50.markDirty();
-                                 var13.add(new long[]{pack(var47, var48, var49)});
+                                 var13.add(pack(var47, var48, var49));
                               }
                            }
                         }
@@ -826,20 +854,73 @@ public final class World implements BlockView {
       }
    }
 
+   // v6 GC pass: cellBoxes hands out per-thread rotating scratch arrays with
+   // the Aabb instances filled in place (was a fresh Aabb[] + Aabb per call).
+   // Audit: every caller consumes a result before calling cellBoxes again; a
+   // 4-deep rotation per result-length covers any short nesting as well.
+   private static final ThreadLocal<CellBoxScratch> CELL_SCRATCH = ThreadLocal.withInitial(CellBoxScratch::new);
+
+   static final class CellBoxScratch {
+      private static final int COPIES = 4;
+      final Aabb[][][] byLen = new Aabb[17][][];
+      int rot;
+
+      Aabb[] lease(int var1) {
+         if (var1 > 16) {
+            return null;
+         } else {
+            Aabb[][] var2x = this.byLen[var1];
+            if (var2x == null) {
+               var2x = new Aabb[4][];
+               this.byLen[var1] = var2x;
+            }
+
+            int var3 = this.rot++ & 3;
+            Aabb[] var4 = var2x[var3];
+            if (var4 == null) {
+               var4 = new Aabb[var1];
+
+               for (int var5 = 0; var5 < var1; var5++) {
+                  var4[var5] = new Aabb(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+               }
+
+               var2x[var3] = var4;
+            }
+
+            return var4;
+         }
+      }
+   }
+
    public Aabb[] cellBoxes(int var1, int var2, int var3) {
       int var4 = this.getBlock(var1, var2, var3);
       if (var4 > 0 && Blocks.solid(var4)) {
          int var5 = this.shapeAt(var1, var2, var3);
          if (var5 != 0) {
             List<Aabb> var8 = ShapeMesher.worldBoxes(var1, var2, var3, var5);
-            return var8.toArray(new Aabb[0]);
+            CellBoxScratch var9 = CELL_SCRATCH.get();
+            Aabb[] var10 = var9.lease(var8.size());
+            if (var10 == null) {
+               return var8.toArray(new Aabb[0]);
+            }
+
+            for (int var11 = 0; var11 < var8.size(); var11++) {
+               Aabb var12 = var8.get(var11);
+               var10[var11].set(var12.x1, var12.y1, var12.z1, var12.x2, var12.y2, var12.z2);
+            }
+
+            return var10;
          } else {
             int var6 = this.fracStepsAt(var1, var2, var3);
             if (var6 < 8 && Blocks.isNatural(var4)) {
                float var7 = (float)var6 / 8.0F;
-               return new Aabb[]{new Aabb((double)var1, (double)var2, (double)var3, (double)(var1 + 1), (double)((float)var2 + var7), (double)(var3 + 1))};
+               Aabb[] var13 = CELL_SCRATCH.get().lease(1);
+               var13[0].set((double)var1, (double)var2, (double)var3, (double)(var1 + 1), (double)((float)var2 + var7), (double)(var3 + 1));
+               return var13;
             } else {
-               return new Aabb[]{Aabb.block(var1, var2, var3)};
+               Aabb[] var14 = CELL_SCRATCH.get().lease(1);
+               var14[0].set((double)var1, (double)var2, (double)var3, (double)(var1 + 1), (double)(var2 + 1), (double)(var3 + 1));
+               return var14;
             }
          }
       } else {
@@ -926,7 +1007,14 @@ public final class World implements BlockView {
          long var5 = pack(var1, var2, var3);
          if (!this.gravScheduled.contains(var5)) {
             this.gravScheduled.add(var5);
-            this.gravQ.add(new long[]{this.gravTick + (long)var4, var5});
+            long[] var7 = this.gravSlots.pollLast();
+            if (var7 == null) {
+               var7 = new long[2];
+            }
+
+            var7[0] = this.gravTick + (long)var4;
+            var7[1] = var5;
+            this.gravQ.add(var7);
          }
       }
    }
@@ -939,6 +1027,7 @@ public final class World implements BlockView {
          long[] var2 = this.gravQ.poll();
          this.gravScheduled.remove(var2[1]);
          this.updateSupport(unpackX(var2[1]), unpackY(var2[1]), unpackZ(var2[1]));
+         this.gravSlots.add(var2);
       }
    }
 
@@ -1059,11 +1148,21 @@ public final class World implements BlockView {
       }
    }
 
+   // v6 GC pass: drainEvents rotates two reusable buffers (was a fresh
+   // ArrayList copy per tick). Audit: Main drains once per tick and fully
+   // consumes the list before the next drain, so double-buffering is safe.
+   private final ArrayList<int[]> eventBufA = new ArrayList<>();
+   private final ArrayList<int[]> eventBufB = new ArrayList<>();
+   private boolean eventFlip;
+
    public List<int[]> drainEvents() {
       if (this.events.isEmpty()) {
          return List.of();
       } else {
-         ArrayList var1 = new ArrayList<>(this.events);
+         ArrayList<int[]> var1 = this.eventFlip ? this.eventBufA : this.eventBufB;
+         this.eventFlip = !this.eventFlip;
+         var1.clear();
+         var1.addAll(this.events);
          this.events.clear();
          return var1;
       }

@@ -404,6 +404,8 @@ public class StrataMob extends BoxmodelMob {
       }
 
       this.onGround = var3.onGround;
+      // v5.8 UNSTICK: self-heal embedded spawns (rate-limited by (age & 7))
+      this.unstickTick(var1);
       if (this.onGround && this.staggerTicks <= 0) {
          int var4 = var1.getBlock((int)Math.floor(this.x + Math.sin(this.yaw) * 0.7), (int)Math.floor(this.y), (int)Math.floor(this.z - Math.cos(this.yaw) * 0.7));
          if (var4 != 0 && var4 != 9) {

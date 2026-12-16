@@ -22,6 +22,14 @@ public final class Mesher {
       {0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F}
    };
 
+   // v6 GC pass: per-quad/liquid/corner lookup tables hoisted to constants
+   // (all verified read-only at every call site).
+   private static final float[][] QUAD_UV = new float[][]{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+   private static final float[][] FLAT_QUAD_POS = new float[][]{{0.05F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.95F}, {0.05F, 0.08F, 0.95F}};
+   private static final int[][] LIQUID_DIRS = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+   private static final ThreadLocal<float[][]> CROSS_SCRATCH = ThreadLocal.withInitial(() -> new float[2][12]);
+   private static final ThreadLocal<int[][]> CORNER_SCRATCH = ThreadLocal.withInitial(() -> new int[4][2]);
+
    private static int layerOf(BlockRegistry.Def var0, int var1) {
       if (var1 == 0) {
          return var0.layerTop >= 0 ? var0.layerTop : var0.layerSide;
@@ -33,45 +41,60 @@ public final class Mesher {
    }
 
    public static Buf[] buildBlock(BlockView var0, Chunk var1) {
-      Buf var2 = new Buf(13);
-      Buf var3 = new Buf(13);
-      Buf var4 = new Buf(13);
-      Buf var5 = new Buf(9);
-      int var6 = var1.cx * 16;
-      int var7 = var1.cz * 16;
+      // v6 GC pass: Buf leases come from a per-thread ring; the consumer
+      // releases them via releaseBufs() once the mesh data has been uploaded
+      // (ChunkManager does this). Unreleased results simply stay leased and
+      // later calls fall back to fresh Bufs, so behavior is unchanged for
+      // callers that hold results (tests).
+      Buf[] var2 = Mesher.leaseBufs();
 
-      for (int var8 = 0; var8 < 256; var8++) {
-         for (int var9 = 0; var9 < 16; var9++) {
+      try {
+         Buf var3 = var2[0];
+         Buf var4 = var2[1];
+         Buf var5 = var2[2];
+         Buf var6 = var2[3];
+         int var7 = var1.cx * 16;
+         int var8 = var1.cz * 16;
+
+         for (int var9 = 0; var9 < 256; var9++) {
             for (int var10 = 0; var10 < 16; var10++) {
-               int var11 = var1.getBlock(var10, var8, var9);
-               if (var11 != 0) {
-                  int var12 = var6 + var10;
-                  int var14 = var7 + var9;
-                  BlockRegistry.Def var15 = BlockRegistry.get().def(var11);
-                  if (var15.liquid) {
-                     liquidCells(var0, var5, var12, var8, var14, var11);
-                  } else if (var15.renderType == 1) {
-                     cross(var0, var3, var12, var8, var14, var15);
-                  } else if (var15.renderType == 2) {
-                     flatQuad(var0, var3, var12, var8, var14, var15);
-                  } else if (var15.renderType != 3) {
-                     int var16 = var0.shapeAt(var12, var8, var14);
-                     if (var16 != 0 && var15.solid) {
-                        ShapeMesher.emitShape(var0, var2, var12, var8, var14, var15, var16);
-                     } else if (var15.translucent && !var15.cutout) {
-                        cube(var0, var4, var12, var8, var14, var15);
-                     } else if (var15.cutout && var15.renderType == 0) {
-                        cube(var0, var3, var12, var8, var14, var15);
-                     } else {
-                        cube(var0, var2, var12, var8, var14, var15);
+               for (int var11 = 0; var11 < 16; var11++) {
+                  int var12 = var1.getBlock(var11, var9, var10);
+                  if (var12 != 0) {
+                     int var13 = var7 + var11;
+                     int var14 = var8 + var10;
+                     BlockRegistry.Def var15 = BlockRegistry.get().def(var12);
+                     if (var15.liquid) {
+                        liquidCells(var0, var6, var13, var9, var14, var12);
+                     } else if (var15.renderType == 1) {
+                        cross(var0, var4, var13, var9, var14, var15);
+                     } else if (var15.renderType == 2) {
+                        flatQuad(var0, var4, var13, var9, var14, var15);
+                     } else if (var15.renderType != 3) {
+                        int var16 = var0.shapeAt(var13, var9, var14);
+                        if (var16 != 0 && var15.solid) {
+                           ShapeMesher.emitShape(var0, var3, var13, var9, var14, var15, var16);
+                        } else if (var15.translucent && !var15.cutout) {
+                           cube(var0, var5, var13, var9, var14, var15);
+                        } else if (var15.cutout && var15.renderType == 0) {
+                           cube(var0, var4, var13, var9, var14, var15);
+                        } else {
+                           cube(var0, var3, var13, var9, var14, var15);
+                        }
                      }
                   }
                }
             }
          }
-      }
 
-      return new Buf[]{var2, var3, var4, var5};
+         // v6 GC pass: hand back the leased array itself (zero steady-state
+         // allocation). Callers either consume+releaseBufs (ChunkManager) or
+         // never release, so each live result keeps a distinct set.
+         return var2;
+      } catch (Throwable var17) {
+         Mesher.releaseBufs(var2);
+         throw var17;
+      }
    }
 
    private static void cube(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
@@ -169,7 +192,7 @@ public final class Mesher {
       // cropping and the R10 skirts are untouched. Rotating all four corners
       // by the same cyclic offset preserves the quad's UV winding.
       int r10rot = var6 < 2 ? (int)(hash(var2 * 31 + var6 * 7, var4 * 131 + var3) * 4.0F) & 3 : 0;
-      int[] var21 = new int[3];
+      int[] var21 = var1.aoScratch;
 
       for (int var22 = 0; var22 < 4; var22++) {
          float var23 = var18[var22 * 3];
@@ -273,14 +296,37 @@ public final class Mesher {
       float var18 = 0.85F + var7;
       float var19 = 0.15F + var8;
       float var20 = 0.85F + var8;
-      float[][] var21 = new float[][]{
-         {var17, 0.0F, var19, var18, 0.0F, var20, var18, var15, var20, var17, var15, var19},
-         {var17, 0.0F, var20, var18, 0.0F, var19, var18, var15, var19, var17, var15, var20}
-      };
+      float[][] var21 = CROSS_SCRATCH.get();
+      float[] var22 = var21[0];
+      var22[0] = var17;
+      var22[1] = 0.0F;
+      var22[2] = var19;
+      var22[3] = var18;
+      var22[4] = 0.0F;
+      var22[5] = var20;
+      var22[6] = var18;
+      var22[7] = var15;
+      var22[8] = var20;
+      var22[9] = var17;
+      var22[10] = var15;
+      var22[11] = var19;
+      float[] var23 = var21[1];
+      var23[0] = var17;
+      var23[1] = 0.0F;
+      var23[2] = var20;
+      var23[3] = var18;
+      var23[4] = 0.0F;
+      var23[5] = var19;
+      var23[6] = var18;
+      var23[7] = var15;
+      var23[8] = var19;
+      var23[9] = var17;
+      var23[10] = var15;
+      var23[11] = var20;
 
       for (float[] var25 : var21) {
          int var26 = var1.vn / var1.vertFloats;
-         float[][] var27 = new float[][]{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+         float[][] var27 = QUAD_UV;
 
          for (int var28 = 0; var28 < 4; var28++) {
             var1.vert(
@@ -323,9 +369,9 @@ public final class Mesher {
       int var7 = var0.getSky(var2, var3, var4);
       int var8 = var0.getBlk(var2, var3, var4);
       int var9 = var1.vn / var1.vertFloats;
-      float[][] var10 = new float[][]{{0.05F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.05F}, {0.95F, 0.08F, 0.95F}, {0.05F, 0.08F, 0.95F}};
+      float[][] var10 = FLAT_QUAD_POS;
       float var11 = groundDrop(var0, var2, var3, var4);
-      float[][] var12 = new float[][]{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+      float[][] var12 = QUAD_UV;
 
       for (int var13 = 0; var13 < 4; var13++) {
          var1.vert(
@@ -409,7 +455,7 @@ public final class Mesher {
          var1.quad(var23, var23 + 1, var23 + 2, var23 + 3);
       }
 
-      int[][] var38 = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+      int[][] var38 = LIQUID_DIRS;
 
       for (int[] var45 : var38) {
          int var24 = var2 + var45[0];
@@ -569,7 +615,15 @@ public final class Mesher {
       int var9 = var3 + var5;
       float var10 = 0.0F;
       int var11 = 0;
-      int[][] var12 = new int[][]{{var8, var9}, {var8 - 1, var9}, {var8, var9 - 1}, {var8 - 1, var9 - 1}};
+      int[][] var12 = CORNER_SCRATCH.get();
+      var12[0][0] = var8;
+      var12[0][1] = var9;
+      var12[1][0] = var8 - 1;
+      var12[1][1] = var9;
+      var12[2][0] = var8;
+      var12[2][1] = var9 - 1;
+      var12[3][0] = var8 - 1;
+      var12[3][1] = var9 - 1;
 
       for (int[] var16 : var12) {
          int var17 = var0.getBlock(var16[0], var2, var16[1]);
@@ -603,6 +657,10 @@ public final class Mesher {
       public int in = 0;
       public final int vertFloats;
       public int base;
+      // v6 GC pass: per-build AO scratch (written by vertexAO, never read back)
+      // and the BufSet back-pointer used by releaseBufs().
+      final int[] aoScratch = new int[3];
+      BufSet owner;
 
       void ensureV(int var1) {
          if (this.vn + var1 > this.v.length) {
@@ -630,15 +688,43 @@ public final class Mesher {
          this.i[this.in++] = var4;
       }
 
-      public int vert(float... var1) {
-         int var2 = this.vn / this.vertFloats;
-         this.ensureV(var1.length);
+      // v6 GC pass: fixed-arity vert overloads. Call-site audit: every internal
+      // call (Mesher cube/cross/flatQuad = 13 args, liquidCells/liquidSideBand =
+      // 9 args) and every external caller (ShapeMesher x2, SurfaceNets x2, both
+      // 13 args) binds to one of these; the old varargs vert(float...) had zero
+      // remaining callers and was removed so no float[13] is allocated per vertex.
+      public int vert(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9, float var10, float var11, float var12, float var13) {
+         int var14 = this.vn / this.vertFloats;
+         this.ensureV(13);
+         this.v[this.vn++] = var1;
+         this.v[this.vn++] = var2;
+         this.v[this.vn++] = var3;
+         this.v[this.vn++] = var4;
+         this.v[this.vn++] = var5;
+         this.v[this.vn++] = var6;
+         this.v[this.vn++] = var7;
+         this.v[this.vn++] = var8;
+         this.v[this.vn++] = var9;
+         this.v[this.vn++] = var10;
+         this.v[this.vn++] = var11;
+         this.v[this.vn++] = var12;
+         this.v[this.vn++] = var13;
+         return var14;
+      }
 
-         for (float var6 : var1) {
-            this.v[this.vn++] = var6;
-         }
-
-         return var2;
+      public int vert(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9) {
+         int var10 = this.vn / this.vertFloats;
+         this.ensureV(9);
+         this.v[this.vn++] = var1;
+         this.v[this.vn++] = var2;
+         this.v[this.vn++] = var3;
+         this.v[this.vn++] = var4;
+         this.v[this.vn++] = var5;
+         this.v[this.vn++] = var6;
+         this.v[this.vn++] = var7;
+         this.v[this.vn++] = var8;
+         this.v[this.vn++] = var9;
+         return var10;
       }
 
       public Buf(int var1) {
@@ -648,6 +734,58 @@ public final class Mesher {
       public void clear() {
          this.vn = 0;
          this.in = 0;
+      }
+   }
+
+   // v6 GC pass: per-thread Buf ring. A leased set is only reused after the
+   // consumer called releaseBufs() (AtomicBoolean fence orders the handoff),
+   // so a pending upload can never be clobbered by the next mesh job. If every
+   // set is in flight the lease falls back to fresh (unpooled) Bufs.
+   static final class BufSet {
+      final Buf[] bufs = new Buf[]{new Buf(13), new Buf(13), new Buf(13), new Buf(9)};
+      final java.util.concurrent.atomic.AtomicBoolean inUse = new java.util.concurrent.atomic.AtomicBoolean();
+
+      BufSet() {
+         for (Buf var2 : this.bufs) {
+            var2.owner = this;
+         }
+      }
+   }
+
+   private static final int BUF_RING = 8;
+   private static final ThreadLocal<BufSet[]> BUF_RING_TL = ThreadLocal.withInitial(() -> new BufSet[BUF_RING]);
+   private static final ThreadLocal<int[]> BUF_ROT = ThreadLocal.withInitial(() -> new int[1]);
+
+   private static Buf[] leaseBufs() {
+      BufSet[] var0 = BUF_RING_TL.get();
+      int var1 = BUF_ROT.get()[0];
+
+      for (int var2 = 0; var2 < BUF_RING; var2++) {
+         int var3 = var1 + var2 & BUF_RING - 1;
+         BufSet var4 = var0[var3];
+         if (var4 == null) {
+            var4 = new BufSet();
+            var0[var3] = var4;
+         }
+
+         if (!var4.inUse.get()) {
+            var4.inUse.set(true);
+            BUF_ROT.get()[0] = var3 + 1 & BUF_RING - 1;
+            for (Buf var5 : var4.bufs) {
+               var5.clear();
+            }
+
+            return var4.bufs;
+         }
+      }
+
+      return new Buf[]{new Buf(13), new Buf(13), new Buf(13), new Buf(9)};
+   }
+
+   /** Frees a leased Buf set for reuse. Call once the mesh data has been fully consumed. */
+   public static void releaseBufs(Buf[] var0) {
+      if (var0 != null && var0.length == 4 && var0[0].owner != null) {
+         var0[0].owner.inUse.set(false);
       }
    }
 }

@@ -29,6 +29,14 @@ public final class MobManager {
    private final HashMap<String, DangerVolume> bossDecals = new HashMap<>();
    /** the World the update() loop is currently stepping (for decal audio) */
    private World worldRef;
+   /** v5.9 pathing (mission B): the ONE time-budgeted A* instance - the
+    *  per-tick deadline is enforced inside tryPlan, requests past the
+    *  budget defer to the next tick (legacy steering meanwhile, never a
+    *  block) and the cursor hands the grant window around fairly. */
+   private final PathFinder pathFinder = new PathFinder();
+   private int pathCursor;
+   private int mgrTick;
+   private long pathingNanos;
 
    {
       // R15 (S7): the enemy brain spawns its telegraph volumes through the
@@ -49,6 +57,23 @@ public final class MobManager {
    public Consumer<KilnWarden> kilnWardenDeathHook;
    public Consumer<Mob> bossDeathHook;
    private static final Map<String, BossDef> BOSS_DEFS = loadBossDefs();
+
+   // ------------------------------------------------------------------
+   // v5.9 F3 entity stats (mission C): census snapshot refreshed at the END
+   // of every update(); read by the debug overlay through statsLine().
+   public int entTotal;
+   public int entActive;
+   public int entSuspended;
+   public int entWildlife;
+   public int entHostileMobs;
+   public int entBosses;
+   /** ms of A* planning spent this tick (budget 2.5 ms) */
+   public float pathingMsLast;
+   /** plans granted this tick (deferred requests are NOT counted) */
+   public int pathPlans;
+   /** mobs currently with stuckTicks > 0 / cumulative stuck resets */
+   public int stuckNow;
+   public int stuckTotal;
 
    /** R15 (S8): read access for the BossPhases data layer. */
    public static Map<String, BossDef> bossDefMap() {
@@ -181,16 +206,121 @@ public final class MobManager {
    }
 
    public Mob spawnMobById(String var1, World var2, double var3, double var5, double var7) {
+      // v5.9 UNFREEZE (mission D): eggs/console/bench used to build a BARE Mob
+      // for any kind - plain Mob is not a BoxmodelMob and matches no
+      // MobRenderer case, so every boxmodel kind hatched INVISIBLE. Route
+      // every spawn through the renderable factory instead; spawns.json-only
+      // aliases (slag_lobber/cinder_scavenger/crusher_juggernaut) ride the
+      // ambient table factory directly.
+      if (SpawnTables.get().def(var1) != null) {
+         Mob varTab = SpawnTables.get().create(var1, var3, var5, var7, this.rng);
+         if (varTab != null) {
+            this.mobs.add(varTab);
+            System.out.println("[spawn] mob " + varTab.kind.name() + " (" + var1 + ") at " + (int)var3 + "," + (int)var5 + "," + (int)var7);
+            return varTab;
+         }
+      }
+
       Mob.Kind var9 = resolveMobId(var1);
       if (var9 == null) {
          System.out.println("[spawn] UNKNOWN MOB ID '" + var1 + "' (known: " + mobIds() + ")");
          return null;
       } else {
-         Mob var10 = new Mob(var9, var3, var5, var7, this.rng);
+         Mob var10 = this.createMob(var9, var3, var5, var7);
          this.mobs.add(var10);
          System.out.println("[spawn] mob " + var9.name() + " at " + (int)var3 + "," + (int)var5 + "," + (int)var7);
          return var10;
       }
+   }
+
+   /** the spawns.json id carrying this kind (prefers the kind-named entry) */
+   private static String tableIdOf(Mob.Kind var0) {
+      String var1 = var0.name().toLowerCase();
+      SpawnTables.Def var3 = SpawnTables.get().def(var1);
+      if (var3 != null && var3.kind == var0) {
+         return var1;
+      } else {
+         for (SpawnTables.Def var5 : SpawnTables.get().defs().values()) {
+            if (var5.kind == var0) {
+               return var5.id;
+            }
+         }
+
+         return null;
+      }
+   }
+
+   /** STRATA 1.0 renderable mob factory: every kind resolves to a class the
+    * renderer can draw - the bespoke subclass when one exists, the table
+    * StrataMob for table kinds, else the hand-drawn plain Mob (HUSK, GRAZER,
+    * CINDER, STALKER, HUSK_KING render through MobRenderer's quads). A bare
+    * Mob never spawns for a boxmodel kind again. Bosses spawned through
+    * spawnBossById keep their data-applied stats (this path uses the kind
+    * canon defaults). */
+   public Mob createMob(Mob.Kind var1, double var2, double var4, double var6) {
+      switch (var1) {
+         case GLOOM_STALKER:
+            return new GloomStalker(var2, var4, var6, this.rng);
+         case FERAL_AUTOMATON:
+            return new FeralAutomaton(var2, var4, var6, this.rng);
+         case CRITTER_45A1:
+            return new Critter45a1(var2, var4, var6, this.rng);
+         case MOSS_STALKER:
+            return new MossStalker(var2, var4, var6, this.rng);
+         case GLOOM_LURKER:
+            return new GloomLurker(var2, var4, var6, this.rng);
+         case SLAG_HOUND:
+            return new SlagHound(var2, var4, var6, this.rng);
+         case WELD_HOUND:
+            return new WeldHound(var2, var4, var6, this.rng);
+         case WILDLIFE_CINDER_BEETLE:
+            return new Wildlife(var2, var4, var6, this.rng);
+         case RUSTED_SCUTTLER:
+         case CONDUIT_EEL:
+         case PRESSURE_CRAB:
+         case PRISM_WRAITH:
+         case LOOM_KNIGHT:
+         case MOSS_STAG:
+         case LANTERN_RAY:
+         case CLOUD_GLIDER: {
+            String var8 = tableIdOf(var1);
+            if (var8 != null) {
+               Mob var9 = SpawnTables.get().create(var8, var2, var4, var6, this.rng);
+               if (var9 != null) {
+                  return var9;
+               }
+            }
+            break;
+         }
+         case NPC:
+            // egg NPC: a stand-in keeper with the shipped sluice-keeper rig
+            return new NpcEntity("npc", "Wanderer", "npc_sluice_keeper", 1.0F, var2, var4, var6, 0, this.rng);
+         case VALKOR:
+            return new Valkor(var2, var4, var6);
+         case IRON_COLOSSUS:
+            return new IronColossus(var2, var4, var6, this.rng);
+         case KILN_WARDEN:
+            return new KilnWarden(var2, var4, var6, this.rng);
+         case VALKOR_IRON_COLOSSUS:
+            return new ValkorIronColossus(var2, var4, var6, this.rng);
+         case OPHIR_LEVIATHAN:
+            return new OphirAbyssalLeviathan(var2, var4, var6, this.rng);
+         case SOLIS_ZERO:
+            return new SolisZeroBrokenRelay(var2, var4, var6, this.rng);
+         case BRAMBLE_SENTINEL:
+            return new BrambleSentinel(var2, var4, var6, this.rng);
+         case FURNACE_FOREMAN_K9:
+            return new EliteMob("furnace_foreman_k9", eliteModel("furnace_foreman_k9", "foundry_furnace_lord"), 1.0F, var2, var4, var6, this.rng);
+         case BATHYSPHERE_WARDEN:
+            return new EliteMob("bathysphere_warden", eliteModel("bathysphere_warden", "pressure_crab"), 1.25F, var2, var4, var6, this.rng);
+         case TWIN_RELAY_WARDEN:
+            return new EliteMob("twin_relay_wardens", eliteModel("twin_relay_wardens", "gloom_lurker_299f"), 1.25F, var2, var4, var6, this.rng);
+         default:
+            // HUSK, GRAZER, CINDER, STALKER, HUSK_KING: the hand-drawn quads
+            return new Mob(var1, var2, var4, var6, this.rng);
+      }
+
+      return new Mob(var1, var2, var4, var6, this.rng);
    }
 
    public Mob spawnBossById(String var1, World var2, double var3, double var5, double var7) {
@@ -376,18 +506,106 @@ public final class MobManager {
       this.update(var1, var2, var3, null);
    }
 
+   /** v5.9 unfreeze: chunk-edge suspension check. A mob deep inside its own
+    * chunk ticks normally (battery canon: g2.4/slam tests run deliberately
+    * thin worlds); one whose 3-block corner samples reach into unloaded
+    * space freezes safely instead of grinding the isSolidAt wall at the
+    * loaded-space boundary. Re-checked every 10 ticks per mob (4 lookups). */
+   private boolean suspendCheck(World var1, Mob var2) {
+      int var3 = (int)Math.floor(var2.x);
+      int var4 = (int)Math.floor(var2.z);
+      return !var1.isLoaded(var3 - 3, var4 - 3)
+         || !var1.isLoaded(var3 + 3, var4 - 3)
+         || !var1.isLoaded(var3 - 3, var4 + 3)
+         || !var1.isLoaded(var3 + 3, var4 + 3);
+   }
+
    public void update(World var1, Player var2, boolean var3, GameState var4) {
       // R15 (S9): advance every danger volume on the authoritative clock;
       // active samples test the live player state so dodgeability is
       // evaluated against the ACTUAL collision window
       this.worldRef = var1;
+      this.mgrTick++;
       this.stepDangerVolumes(var1, var2, var4, 50.0);
+      // ------------------------------------------------------------------
+      // v5.9 pathing (mission B): the per-tick AI budget. Every hostile mob
+      // in range may request one plan; grants are handed out in round-robin
+      // order while the shared 2.5 ms deadline holds, then the REST DEFER to
+      // the next tick - a deferred mob keeps the verified legacy direct
+      // chase, so pathing can never block or stall the sim tick.
+      this.pathingNanos = 0L;
+      this.pathPlans = 0;
+      long varAiDeadline = System.nanoTime() + 2_500_000L;
+      int varMobN = this.mobs.size();
+      if (varMobN > 0 && this.pathCursor >= varMobN) {
+         this.pathCursor = 0;
+      }
+
+      for (int varI = 0; varI < varMobN; varI++) {
+         Mob varM = this.mobs.get(this.pathCursor + varI >= varMobN ? this.pathCursor + varI - varMobN : this.pathCursor + varI);
+         if (varM.repathCd > 0) {
+            varM.repathCd--;
+         }
+
+         if (varM.dead || varM.isSuspended || varM.boss || !varM.hostile()) {
+            continue;
+         }
+
+         double varDx = var2.x - varM.x;
+         double varDz = var2.z - varM.z;
+         if (varDx * varDx + varDz * varDz > 576.0) {
+            continue;
+         }
+
+         boolean varNeed = varM.stuckTicks >= 5 || varM.pathX == null || varM.pathIdx >= varM.pathLen
+            || (varM.pathEndX - var2.x) * (varM.pathEndX - var2.x) + (varM.pathEndZ - var2.z) * (varM.pathEndZ - var2.z) > 9.0;
+         if (!varNeed || varM.repathCd > 0) {
+            continue;
+         }
+
+         if (System.nanoTime() >= varAiDeadline) {
+            break;
+         }
+
+         this.pathFinder.tryPlan(var1, varM, var2.x, var2.y, var2.z, varAiDeadline);
+         this.pathingNanos += this.pathFinder.lastPlanNanos;
+         this.pathPlans++;
+         varM.repathCd = 30;
+      }
+
+      if (varMobN > 0) {
+         this.pathCursor = this.pathCursor + 1 >= varMobN ? 0 : this.pathCursor + 1;
+      }
+
+      this.pathingMsLast = (float)((double)this.pathingNanos / 1_000_000.0);
       boolean var5 = !var2.isCreative();
       Iterator var6 = this.mobs.iterator();
 
       while (var6.hasNext()) {
          Mob var7 = (Mob)var6.next();
          var7.playerVulnerable = var5;
+         if (var7.errLogCd > 0) {
+            var7.errLogCd--;
+         }
+
+         // v5.9 unfreeze: chunk-boundary suspension - cached per mob and
+         // re-checked every 10 ticks; suspended mobs keep their list slot
+         // and their state, they just do not tick (no physics, no AI).
+         if (this.mgrTick - var7.suspendCheckTick >= 10) {
+            var7.suspendCheckTick = this.mgrTick;
+            var7.isSuspended = this.suspendCheck(var1, var7);
+         }
+
+         if (var7.isSuspended) {
+            continue;
+         }
+
+         // v5.9 UNFREEZE: per-mob exception fence. One throwing mob used to
+         // abort the WHOLE synchronous pass every tick, freezing every mob
+         // after it in the list. Now the throw is contained: rate-limited
+         // log, strike on the mob, and eviction at 3 strikes so a
+         // persistent offender cannot wedge the pass forever.
+         try {
          // v5.8 EYES: track the player only while actually nearby (~1.2x the
          // 40 m aggro radius). playerSeen used to latch TRUE on the first tick
          // and was NEVER cleared, so every boss head/eye bone stared at the
@@ -646,7 +864,23 @@ public final class MobManager {
                this.bossDeathHook.accept(var7);
             }
 
+            this.retireVolumes(var7);
             var6.remove();
+         }
+         } catch (Throwable varTick) {
+            // v5.9 UNFREEZE: the throw is fenced - the pass continues with
+            // the next mob. One log line per mob per minute, a strike per
+            // throw, eviction at 3 strikes (dead offenders leave at once).
+            var7.strikes++;
+            if (var7.errLogCd <= 0) {
+               var7.errLogCd = 1200;
+               System.err.println("[mobs] tick error on " + var7.kind + " #" + System.identityHashCode(var7) + ": " + varTick);
+            }
+
+            if (var7.dead || var7.strikes >= 3) {
+               this.retireVolumes(var7);
+               var6.remove();
+            }
          }
       }
 
@@ -656,6 +890,8 @@ public final class MobManager {
          while (varPeace.hasNext()) {
             Mob varPeaceMob = varPeace.next();
             if (!varPeaceMob.boss && varPeaceMob.hostile()) {
+               EnemyBrain.cancelTelegraph(varPeaceMob);
+               this.retireVolumes(varPeaceMob);
                varPeace.remove();
             }
          }
@@ -917,6 +1153,74 @@ public final class MobManager {
          }
          } // v5.6.1: end difficulty gate
       }
+
+      // ------------------------------------------------------------------
+      // v5.9 F3 entity stats (mission C): snapshot at the END of update() so
+      // the overlay reads a consistent per-tick census.
+      this.entTotal = this.mobs.size();
+      this.entActive = 0;
+      this.entSuspended = 0;
+      this.entWildlife = 0;
+      this.entHostileMobs = 0;
+      this.entBosses = 0;
+      this.stuckNow = 0;
+      java.util.Set<Mob.Kind> varBossKinds = bossKindSet();
+
+      for (Mob varStat : this.mobs) {
+         if (varStat.isSuspended) {
+            this.entSuspended++;
+         } else {
+            this.entActive++;
+         }
+
+         if (varStat instanceof Wildlife || varStat instanceof StrataMob varStatS && !varStatS.def.hostile) {
+            this.entWildlife++;
+         } else if (varBossKinds.contains(varStat.kind)) {
+            this.entBosses++;
+         } else if (varStat.hostile()) {
+            this.entHostileMobs++;
+         }
+
+         if (varStat.stuckTicks > 0) {
+            this.stuckNow++;
+         }
+      }
+
+      this.stuckTotal = Mob.stuckResets;
+   }
+
+   private static java.util.Set<Mob.Kind> bossKindSet() {
+      java.util.EnumSet<Mob.Kind> var0 = java.util.EnumSet.noneOf(Mob.Kind.class);
+
+      for (String var4 : bossIds()) {
+         Mob.Kind var5 = resolveBossId(var4);
+         if (var5 != null) {
+            var0.add(var5);
+         }
+      }
+
+      return var0;
+   }
+
+   /** compact one-liner for the F3 debug overlay */
+   public String statsLine() {
+      return "total=" + this.entTotal + " active=" + this.entActive + " susp=" + this.entSuspended + " wild=" + this.entWildlife
+         + " mobs=" + this.entHostileMobs + " boss=" + this.entBosses + " path=" + String.format("%.2f", this.pathingMsLast) + "ms"
+         + " stuck=" + this.stuckNow + "/" + this.stuckTotal;
+   }
+
+   /** v5.9 unfreeze: retire every live volume artifact keyed to this mob -
+    *  cancel the brain's armed telegraph (an orphaned volume must never
+    *  land on the player) and drop the cached slam-decal map entry so dead
+    *  bosses stop leaking resolved decals into the map. */
+   private void retireVolumes(Mob var1) {
+      EnemyBrain.cancelTelegraph(var1);
+      if (var1.decalKey != null) {
+         DangerVolume var2 = this.bossDecals.remove(var1.decalKey);
+         if (var2 != null && !var2.done()) {
+            var2.cancel();
+         }
+      }
    }
 
    public KilnWarden spawnKilnWarden(World var1, double var2, double var4, double var6) {
@@ -1126,6 +1430,11 @@ public final class MobManager {
    private void stepDangerVolumes(World var1, Player var2, GameState var3, double var4) {
       List<DangerVolume> var6 = this.dangerVolumes.step(var4);
 
+      // v5.9 UNFREEZE: orphan sweep - a volume whose owning mob died (or was
+      // removed) mid-telegraph is dropped outright; it can never land on the
+      // player from beyond the grave.
+      this.dangerVolumes.live().removeIf(var8x -> var8x.ownerMob != null && var8x.ownerMob.dead);
+
       for (DangerVolume var7 : var6) {
          if (var3 != null && var7.damageAuthority) {
             var3.audio.play(var1, "slam", var7.originX, var7.originY, var7.originZ, 1.0F);
@@ -1173,7 +1482,14 @@ public final class MobManager {
       if (!AttackDefs.loaded()) {
          return;
       } else {
-         String var4 = "decal:" + System.identityHashCode(var0);
+         // v5.9 unfreeze: compose the per-boss key ONCE and cache it on the
+         // mob (was: a fresh "decal:"+identityHashCode concat every tick per
+         // boss; retireVolumes clears the cached key on death so the map
+         // stops leaking resolved decals per boss).
+         String var4 = var0.decalKey;
+         if (var4 == null) {
+            var4 = var0.decalKey = "decal:" + System.identityHashCode(var0);
+         }
          DangerVolume var5 = this.bossDecals.get(var4);
          if (var1 && (var5 == null || var5.done())) {
             AttackDefs.Def var6 = AttackDefs.byId(var2);
@@ -1226,42 +1542,55 @@ public final class MobManager {
       }
    }
 
+   /** v5.9 unfreeze: hitbox half-extents per kind, preallocated ONCE in a
+    * static table (was: a fresh double[3] per mob PER RAYCAST call - the
+    * entity ray path allocated on every crosshair tick). Every kind is
+    * pinned; values are byte-identical to the old switch. */
+   private static final double[][] HITBOXES = new double[Mob.Kind.values().length][];
+
+   static {
+      HITBOXES[Mob.Kind.VALKOR.ordinal()] = new double[]{1.0, 2.75, 1.0};
+      HITBOXES[Mob.Kind.IRON_COLOSSUS.ordinal()] = new double[]{1.1391999745368957, 4.479999899864197, 0.7999999821186066};
+      HITBOXES[Mob.Kind.KILN_WARDEN.ordinal()] = new double[]{0.9, 2.3, 0.9};
+      HITBOXES[Mob.Kind.VALKOR_IRON_COLOSSUS.ordinal()] = new double[]{4.0, 14.0, 4.0};
+      HITBOXES[Mob.Kind.OPHIR_LEVIATHAN.ordinal()] = new double[]{4.2, 7.2, 4.2};
+      HITBOXES[Mob.Kind.SOLIS_ZERO.ordinal()] = new double[]{2.6, 6.5, 2.6};
+      HITBOXES[Mob.Kind.BRAMBLE_SENTINEL.ordinal()] = new double[]{3.5, 9.0, 3.5};
+      HITBOXES[Mob.Kind.HUSK_KING.ordinal()] = new double[]{0.62, 3.4, 0.62};
+      HITBOXES[Mob.Kind.HUSK.ordinal()] = new double[]{0.34, 1.9, 0.34};
+      HITBOXES[Mob.Kind.GRAZER.ordinal()] = new double[]{0.52, 1.35, 0.52};
+      HITBOXES[Mob.Kind.CINDER.ordinal()] = new double[]{0.32, 1.05, 0.32};
+      HITBOXES[Mob.Kind.STALKER.ordinal()] = new double[]{0.34, 2.25, 0.34};
+      HITBOXES[Mob.Kind.GLOOM_STALKER.ordinal()] = new double[]{0.45, 1.62, 0.55};
+      HITBOXES[Mob.Kind.FERAL_AUTOMATON.ordinal()] = new double[]{0.3, 1.45, 0.3};
+      HITBOXES[Mob.Kind.CRITTER_45A1.ordinal()] = new double[]{0.28, 0.9, 0.28};
+      HITBOXES[Mob.Kind.MOSS_STALKER.ordinal()] = new double[]{0.55, 0.95, 0.55};
+      HITBOXES[Mob.Kind.GLOOM_LURKER.ordinal()] = new double[]{0.4, 1.9, 0.4};
+      HITBOXES[Mob.Kind.SLAG_HOUND.ordinal()] = new double[]{0.45, 1.0, 0.55};
+      HITBOXES[Mob.Kind.WILDLIFE_CINDER_BEETLE.ordinal()] = new double[]{0.35, 0.45, 0.35};
+      // STRATA 1.0 PHASE 4 strata mobs (mirrors Mob.aabbBase)
+      HITBOXES[Mob.Kind.WELD_HOUND.ordinal()] = new double[]{0.45, 1.0, 0.55};
+      HITBOXES[Mob.Kind.RUSTED_SCUTTLER.ordinal()] = new double[]{0.4, 0.7, 0.5};
+      HITBOXES[Mob.Kind.CONDUIT_EEL.ordinal()] = new double[]{0.5, 0.8, 0.5};
+      HITBOXES[Mob.Kind.PRESSURE_CRAB.ordinal()] = new double[]{0.85, 1.1, 0.75};
+      HITBOXES[Mob.Kind.PRISM_WRAITH.ordinal()] = new double[]{0.45, 1.9, 0.45};
+      HITBOXES[Mob.Kind.LOOM_KNIGHT.ordinal()] = new double[]{0.6, 2.4, 0.55};
+      HITBOXES[Mob.Kind.MOSS_STAG.ordinal()] = new double[]{0.6, 1.5, 0.6};
+      HITBOXES[Mob.Kind.LANTERN_RAY.ordinal()] = new double[]{0.6, 0.5, 0.6};
+      HITBOXES[Mob.Kind.CLOUD_GLIDER.ordinal()] = new double[]{0.7, 0.6, 0.7};
+      HITBOXES[Mob.Kind.NPC.ordinal()] = new double[]{0.35, 1.8, 0.35};
+      HITBOXES[Mob.Kind.FURNACE_FOREMAN_K9.ordinal()] = new double[]{1.1, 3.4, 1.1};
+      HITBOXES[Mob.Kind.BATHYSPHERE_WARDEN.ordinal()] = new double[]{1.0, 1.6, 1.0};
+      HITBOXES[Mob.Kind.TWIN_RELAY_WARDEN.ordinal()] = new double[]{0.55, 2.2, 0.55};
+   }
+
    private static double[] hitboxOf(Mob var0) {
-      return switch (var0.kind) {
-         case VALKOR -> new double[]{1.0, 2.75, 1.0};
-         case IRON_COLOSSUS -> new double[]{1.1391999745368957, 4.479999899864197, 0.7999999821186066};
-         case KILN_WARDEN -> new double[]{0.9, 2.3, 0.9};
-         case VALKOR_IRON_COLOSSUS -> new double[]{4.0, 14.0, 4.0};
-         case OPHIR_LEVIATHAN -> new double[]{4.2, 7.2, 4.2};
-         case SOLIS_ZERO -> new double[]{2.6, 6.5, 2.6};
-         case BRAMBLE_SENTINEL -> new double[]{3.5, 9.0, 3.5};
-         case HUSK_KING -> new double[]{0.62, 3.4, 0.62};
-         case HUSK -> new double[]{0.34, 1.9, 0.34};
-         case GRAZER -> new double[]{0.52, 1.35, 0.52};
-         case CINDER -> new double[]{0.32, 1.05, 0.32};
-         case STALKER -> new double[]{0.34, 2.25, 0.34};
-         case GLOOM_STALKER -> new double[]{0.45, 1.62, 0.55};
-         case FERAL_AUTOMATON -> new double[]{0.3, 1.45, 0.3};
-         case CRITTER_45A1 -> new double[]{0.28, 0.9, 0.28};
-         case MOSS_STALKER -> new double[]{0.55, 0.95, 0.55};
-         case GLOOM_LURKER -> new double[]{0.4, 1.9, 0.4};
-         case SLAG_HOUND -> new double[]{0.45, 1.0, 0.55};
-         case WILDLIFE_CINDER_BEETLE -> new double[]{0.35, 0.45, 0.35};
-         // STRATA 1.0 PHASE 4 strata mobs (mirrors Mob.aabbBase)
-         case WELD_HOUND -> new double[]{0.45, 1.0, 0.55};
-         case RUSTED_SCUTTLER -> new double[]{0.4, 0.7, 0.5};
-         case CONDUIT_EEL -> new double[]{0.5, 0.8, 0.5};
-         case PRESSURE_CRAB -> new double[]{0.85, 1.1, 0.75};
-         case PRISM_WRAITH -> new double[]{0.45, 1.9, 0.45};
-         case LOOM_KNIGHT -> new double[]{0.6, 2.4, 0.55};
-         case MOSS_STAG -> new double[]{0.6, 1.5, 0.6};
-         case LANTERN_RAY -> new double[]{0.6, 0.5, 0.6};
-         case CLOUD_GLIDER -> new double[]{0.7, 0.6, 0.7};
-         case NPC -> new double[]{0.35, 1.8, 0.35};
-         case FURNACE_FOREMAN_K9 -> new double[]{1.1, 3.4, 1.1};
-         case BATHYSPHERE_WARDEN -> new double[]{1.0, 1.6, 1.0};
-         case TWIN_RELAY_WARDEN -> new double[]{0.55, 2.2, 0.55};
-      };
+      double[] var1 = HITBOXES[var0.kind.ordinal()];
+      if (var1 == null) {
+         var1 = HITBOXES[var0.kind.ordinal()] = new double[]{0.4, 1.8, 0.4};
+      }
+
+      return var1;
    }
 
    private static double rayAabb(

@@ -21,7 +21,24 @@ public final class Chunk {
    public final byte[] skyLight = new byte[65536];
    public final byte[] blockLight = new byte[65536];
    public final byte[] stress = new byte[65536];
-   public final int[] stressLoad = new int[65536];
+   /** v6.0 RAM: lazily allocated (256 KB per chunk) - only structural-stress
+    * activity materializes it; untouched chunks never pay the cost. */
+   public int[] stressLoad;
+
+   public int[] ensureStressLoad() {
+      int[] var1 = this.stressLoad;
+      if (var1 == null) {
+         synchronized (this) {
+            var1 = this.stressLoad;
+            if (var1 == null) {
+               var1 = new int[65536];
+               this.stressLoad = var1;
+            }
+         }
+      }
+
+      return var1;
+   }
    public final byte[] power = new byte[65536];
    public final BitSet playerPlaced = new BitSet(65536);
    public final ArrayList<int[]> ghosts = new ArrayList<>();

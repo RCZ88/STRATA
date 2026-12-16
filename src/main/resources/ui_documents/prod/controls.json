@@ -9,26 +9,37 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
-     "w": 920,
+     "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 10
+      },
       "children": [
        {
         "type": "text",
         "text": "CONTROLS",
         "classes": [
          "h1"
-        ]
+        ],
+        "style": {
+         "fontSize": 17,
+         "letterSpacing": 1
+        }
        },
        {
         "type": "text",
@@ -48,8 +59,9 @@
          "btn"
         ],
         "style": {
-         "w": 140,
-         "h": 32
+         "w": 130,
+         "h": 28,
+         "fontSize": 10
         }
        },
        {
@@ -60,16 +72,58 @@
          "btn"
         ],
         "style": {
-         "w": 100,
-         "h": 32
+         "w": 80,
+         "h": 28,
+         "fontSize": 10
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
+     },
+     {
+      "type": "tabs",
+      "children": [
+       {
+        "type": "tab",
+        "text": "CONTROLS",
+        "action": "nav.controls",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "GRAPHICS",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "DISPLAY",
+        "action": "nav.display",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "AUDIO",
+        "action": "nav.audio",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "SIMULATION",
+        "action": "nav.sim",
+        "classes": [
+         "tab"
+        ]
+       }
+      ]
      },
      {
       "type": "text",
@@ -100,8 +154,8 @@
      {
       "type": "scroll-area",
       "style": {
-       "w": 840,
-       "h": 430,
+       "w": 900,
+       "h": 440,
        "grow": 1
       },
       "bind": {
@@ -114,9 +168,10 @@
        ],
        "action": "kb.rebind",
        "style": {
-        "w": 780,
+        "w": 860,
         "h": 44,
-        "alignCross": "center"
+        "alignCross": "center",
+        "gap": 12
        },
        "children": [
         {
@@ -126,19 +181,42 @@
           "body"
          ],
          "style": {
-          "w": 180,
-          "fontSize": 13
+          "w": 200,
+          "fontSize": 12,
+          "fontWeight": "bold",
+          "letterSpacing": 1
          }
         },
         {
          "type": "text",
          "text": "{key}",
          "classes": [
-          "mono"
+          "key-plate"
          ],
          "style": {
-          "w": 140,
-          "align": "center"
+          "w": 150
+         },
+         "bind": {
+          "visible": "item.rowOk"
+         }
+        },
+        {
+         "type": "text",
+         "text": "{key}",
+         "classes": [
+          "key-plate",
+          "kb-conflict"
+         ],
+         "style": {
+          "w": 150
+         },
+         "bind": {
+          "visible": "item.rowConflict"
+         },
+         "tooltip": {
+          "title": "KEY CONFLICT",
+          "body": "THIS KEY IS BOUND TO MORE THAN ONE ACTION - REBIND IT.",
+          "facts": []
          }
         },
         {

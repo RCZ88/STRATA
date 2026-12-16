@@ -82,6 +82,8 @@ public final class GloomLurker extends BoxmodelMob {
       }
 
       this.onGround = var24.onGround;
+      // v5.8 UNSTICK: self-heal embedded spawns (rate-limited by (age & 7))
+      this.unstickTick(var1);
       this.age++;
       this.alive = !this.dead;
       if (this.hurtFlash > 0) {

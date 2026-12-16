@@ -1,6 +1,9 @@
 package bf.gfx;
 
+import bf.entity.Mob;
+import bf.entity.MobManager;
 import bf.game.BlockRegistry;
+import bf.game.EggRegistry;
 import bf.world.ElectricalSystem;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /**
  * v5.6.3: boot-time asset cross-reference validator.
@@ -24,6 +29,10 @@ import java.util.Map.Entry;
  *  - machines.json model / animPowered / animIdle pointing at files or clips that do not exist
  *  - machines.json blockId (explicit or implicit key) that is not a registered block
  *  - blocks.json paint recipe words the Atlas painter does not know (silent fallback tile)
+ *  - v6.0 EGGS: spawnable entity keys whose model does not resolve through the
+ *    render path (resolver wired via setEntityModelResolver; null = skipped)
+ *  - v6.0 EGGS: registered spawn eggs whose ItemIcons glyph bakes empty
+ *    ("spawn egg icon missing")
  *
  * Runs at boot (Main), on demand via /assets validate, and dumps a
  * machine-readable report via /assets report (asset_report.json) so the
@@ -63,6 +72,23 @@ public final class AssetValidator {
    }
 
    private final List<Finding> findings = new ArrayList<>();
+   /** v6.0 EGGS: entity-model existence oracle, wired by Main at boot. A key
+    * resolves when the RENDER path can produce a model for it (boxmodel,
+    * fallback chain, or procedural rig - Main knows the full vocabulary);
+    * e.g. key -> designBridge.mobModel(key) != null covers the boxmodel side.
+    * null = the entity rule degrades to a single INFO "skipped" finding. */
+   private static Predicate<String> entityModelResolver;
+   private int entityChecked;
+   private int entityMissing;
+   private int eggChecked;
+   private int eggMissing;
+
+   /** v6.0 EGGS: hook for Main - the predicate answers "does this spawnable
+    * entity key resolve a model?". Call before runAll(); when never called,
+    * entity coverage is skipped (INFO, never an ERROR) and nothing hard-fails. */
+   public static void setEntityModelResolver(Predicate<String> resolver) {
+      entityModelResolver = resolver;
+   }
 
    public List<Finding> findings() {
       return this.findings;
@@ -216,12 +242,77 @@ public final class AssetValidator {
       return false;
    }
 
+   /** v6.0 EGGS: every spawnable entity key must resolve a model. Universe:
+    * every Mob.Kind name (lowercased) + every bosses.json id from
+    * MobManager.bossDefMap() + the elite model/modelFallback rig keys the same
+    * defs carry (bosses.json data reached through the public BossDef fields,
+    * so the file is parsed exactly once, at MobManager load). Sorted set =
+    * deterministic report order. */
+   public void validateEntityCoverage() {
+      if (entityModelResolver == null) {
+         this.info("entities", "entity model coverage skipped - no resolver wired (AssetValidator.setEntityModelResolver)");
+         this.entityChecked = -1;
+         return;
+      }
+
+      TreeSet<String> var1 = new TreeSet<>();
+
+      for (Mob.Kind var3 : Mob.Kind.values()) {
+         var1.add(var3.name().toLowerCase());
+      }
+
+      for (MobManager.BossDef var4 : MobManager.bossDefMap().values()) {
+         var1.add(var4.id);
+         if (var4.model != null) {
+            var1.add(var4.model);
+         }
+
+         if (var4.modelFallback != null) {
+            var1.add(var4.modelFallback);
+         }
+      }
+
+      for (String var2 : var1) {
+         this.entityChecked++;
+         if (!entityModelResolver.test(var2)) {
+            this.entityMissing++;
+            this.err("entities", "entity model not found: " + var2);
+         }
+      }
+
+   }
+
+   /** v6.0 EGGS: every registered spawn egg must bake a non-empty egg glyph -
+    * an egg that renders as nothing is exactly the reported bug. Empty
+    * registry (boot order) = skipped (INFO). */
+   public void validateEggIcons() {
+      List<String> var1 = EggRegistry.eggKeys();
+      if (var1.isEmpty()) {
+         this.info("eggs", "egg icon coverage skipped - EggRegistry not populated yet");
+         this.eggChecked = -1;
+         return;
+      }
+
+      for (String var2 : var1) {
+         this.eggChecked++;
+         EggRegistry.Egg var3 = EggRegistry.eggByKey(var2);
+         List<ItemIcons.IconQuad> var4 = var3 != null ? ItemIcons.geometry(var3.itemId) : null;
+         if (var4 == null || var4.isEmpty()) {
+            this.eggMissing++;
+            this.err("eggs", "spawn egg icon missing: " + var2);
+         }
+      }
+
+   }
+
    /** One-shot: run every rule against the loaded game state. */
    public static AssetValidator runAll(DesignBridge var0, ElectricalSystem var1) {
       AssetValidator var2 = new AssetValidator();
       var2.validateModels(var0);
       var2.validateMachines(var0, var1);
       var2.validateBlockPaints();
+      var2.validateEntityCoverage();
+      var2.validateEggIcons();
       return var2;
    }
 
@@ -231,6 +322,12 @@ public final class AssetValidator {
       var1.append("{\n  \"format\": \"strata.asset-report.v1\",\n");
       var1.append("  \"errors\": ").append(this.errorCount()).append(",\n");
       var1.append("  \"warnings\": ").append(this.warningCount()).append(",\n");
+      // v6.0 EGGS: coverage blocks for the two new rule kinds (checked = -1
+      // means the rule was SKIPPED - no resolver wired / registry not loaded).
+      var1.append("  \"entityCoverage\": {\"checked\": ").append(this.entityChecked)
+         .append(", \"missing\": ").append(this.entityMissing).append("},\n");
+      var1.append("  \"eggIcons\": {\"checked\": ").append(this.eggChecked)
+         .append(", \"missing\": ").append(this.eggMissing).append("},\n");
       var1.append("  \"paintRecipes\": [");
       for (int var2 = 0; var2 < PAINT_RECIPES.length; var2++) {
          var1.append(var2 == 0 ? "" : ", ").append('"').append(PAINT_RECIPES[var2]).append('"');

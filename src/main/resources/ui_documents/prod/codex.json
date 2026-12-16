@@ -9,15 +9,16 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
-     "w": 980,
+     "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
@@ -60,7 +61,11 @@
       }
      },
      {
-      "type": "divider"
+      "type": "divider",
+      "style": {
+       "h": 1,
+       "shrink": 0
+      }
      },
      {
       "type": "row",
@@ -68,14 +73,14 @@
        {
         "type": "column",
         "style": {
-         "w": 180,
+         "w": 200,
          "gap": 4
         },
         "children": [
          {
           "type": "scroll-area",
           "style": {
-           "w": 180,
+           "w": 200,
            "h": 470,
            "grow": 1
           },
@@ -89,7 +94,7 @@
             "tab"
            ],
            "style": {
-            "w": 170,
+            "w": 192,
             "h": 30,
             "fontSize": 12
            },
@@ -104,7 +109,7 @@
          "panel"
         ],
         "style": {
-         "w": 640,
+         "w": 690,
          "grow": 1,
          "pad": [
           18,
@@ -123,13 +128,17 @@
           }
          },
          {
-          "type": "divider"
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
          },
          {
           "type": "scroll-area",
           "style": {
-           "w": 600,
-           "h": 420,
+           "w": 670,
+           "h": 470,
            "grow": 1
           },
           "bind": {
@@ -138,7 +147,7 @@
           "template": {
            "type": "column",
            "style": {
-            "w": 520,
+            "w": 620,
             "gap": 6
            },
            "children": [

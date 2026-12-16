@@ -39,6 +39,15 @@ public final class ProfilerOverlay {
    private float gpuScaleMs = 40.0F;
    private final List<PerfTrace.Stats> frames = new ArrayList<>(180);
    public StallWatchdog watchdog;
+   // STRATA 1.0 F3+G: the compact bottom-left frame/tick sparkline - its own
+   // 180-frame ring view + EMA scale state (same idiom as the F4 frame
+   // graph, but a tight 280x64 panel with two overlaid series).
+   private final List<PerfTrace.Stats> sparkFrames = new ArrayList<>(180);
+   private float sparkScaleMs = 50.0F;
+   private static final float SPARK_W = 280.0F;
+   private static final float SPARK_H = 64.0F;
+   private static final float[] C_SPARK_FRAME = new float[]{0.98F, 0.66F, 0.22F};
+   private static final float[] C_SPARK_TICK = new float[]{0.2F, 0.78F, 0.72F};
 
    /** R14B FIX (P0.1): the giant central performance text. The old call drew
     * this panel with s = 8 * (height/720) - the 8px margin had been folded into
@@ -152,6 +161,63 @@ public final class ProfilerOverlay {
          var4,
          new float[][]{C_TICK, C_GEN, C_MESH, C_SAVE, C_REND, C_OTH},
          new String[]{"TICK", "GEN+LIGHT", "MESHUP", "SAVE", "RENDER", "OTHER"}
+      );
+   }
+
+   /** STRATA 1.0 F3+G: the compact real-time frame(ms amber)/tick(ms teal)
+    * sparkline, bottom-anchored at (x, bottomY), scaled to the 720p
+    * baseline like the profiler graphs. Reuses the PerfTrace 180-frame ring
+    * and the frame graph's auto-scale + 60/30/20 FPS reference idiom. The
+    * existing F4 pages are untouched. */
+   public void drawSparkline(Ui2D out, float x, float bottomY, float s) {
+      this.sparkFrames.clear();
+      PerfTrace.I.snapshot(180, this.sparkFrames);
+      if (this.sparkFrames.isEmpty()) {
+         return;
+      }
+
+      float w = SPARK_W * s;
+      float h = SPARK_H * s;
+      float y = bottomY - h;
+      this.panel(out, x, y, w, h);
+      float mx = 0.0F;
+
+      for (PerfTrace.Stats st : this.sparkFrames) {
+         mx = Math.max(mx, st.frameMs);
+      }
+
+      // same EMA auto-scale as drawFrameTimeGraph (50 ms floor keeps the
+      // 20FPS reference on-scale in the calm case)
+      this.sparkScaleMs = this.sparkScaleMs * 0.92F + Math.max(50.0F, mx) * 0.08F;
+      float scale = Math.max(50.0F, this.sparkScaleMs * 1.08F);
+      float gx = x + 4.0F * s;
+      float gy = y + 12.0F * s;
+      float gw = w - 8.0F * s;
+      float gh = h - 20.0F * s;
+      float bw = gw / 180.0F;
+
+      for (int i = 0; i < this.sparkFrames.size(); i++) {
+         PerfTrace.Stats st = this.sparkFrames.get(i);
+         float bx = gx + (float)i * bw;
+         float bwe = Math.max(1.0F, bw * 0.9F);
+         float fh = Math.min(gh, st.frameMs / scale * gh);
+         out.rect(bx, gy + gh - fh, bwe, fh, C_SPARK_FRAME[0], C_SPARK_FRAME[1], C_SPARK_FRAME[2], 0.85F);
+         // tick ms overlays the frame bar (narrower, drawn on top)
+         float th = Math.min(gh, st.tickMs / scale * gh);
+         out.rect(bx, gy + gh - th, Math.max(1.0F, bwe * 0.45F), th, C_SPARK_TICK[0], C_SPARK_TICK[1], C_SPARK_TICK[2], 0.95F);
+      }
+
+      this.refLine(out, gx, gy, gw, gh, 16.6F, scale, C_REF_OK, "60FPS");
+      this.refLine(out, gx, gy, gw, gh, 33.3F, scale, C_REF_WARN, "30FPS");
+      this.refLine(out, gx, gy, gw, gh, 50.0F, scale, C_REF_BAD, "20FPS");
+      out.text(x + 8.0F * s, y + 2.0F * s, "FRAME/TICK " + (int)scale + "MS SCALE", 0.85F, 0.88F, 0.95F, 0.95F, 0.75F * s);
+      this.legend(
+         out,
+         x + 8.0F * s,
+         y + h - 8.0F * s,
+         s,
+         new float[][]{C_SPARK_FRAME, C_SPARK_TICK},
+         new String[]{"FRAME", "TICK"}
       );
    }
 

@@ -9,26 +9,36 @@
    {
     "type": "column",
     "classes": [
-     "panel-elevated"
+     "panel-riveted"
     ],
     "style": {
-     "w": 900,
+     "w": 940,
      "shrink": 0,
      "pad": [
-      22,
-      30
-     ]
+      16,
+      20
+     ],
+     "gap": 8
     },
     "children": [
      {
       "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 10
+      },
       "children": [
        {
         "type": "text",
-        "text": "ARMOR AND LOADOUT",
+        "text": "RIG & EQUIPMENT",
         "classes": [
          "h1"
-        ]
+        ],
+        "style": {
+         "letterSpacing": 3
+        }
        },
        {
         "type": "text",
@@ -48,27 +58,22 @@
          "btn"
         ],
         "style": {
-         "w": 100,
+         "w": 96,
          "h": 32
         }
        }
-      ],
-      "style": {
-       "justify": "between",
-       "alignCross": "center",
-       "dir": "row"
-      }
+      ]
      },
      {
       "type": "row",
       "style": {
-       "gap": 4,
+       "gap": 2,
        "dir": "row"
       },
       "children": [
        {
         "type": "tab",
-        "text": "INVENTORY",
+        "text": "[ F1: CARGO PACK ]",
         "action": "nav.inventory",
         "classes": [
          "tab"
@@ -76,7 +81,7 @@
        },
        {
         "type": "tab",
-        "text": "EQUIPMENT",
+        "text": "[ F2: RIG & EQUIPMENT ]",
         "action": "nav.armor",
         "classes": [
          "tab",
@@ -85,7 +90,31 @@
        },
        {
         "type": "tab",
-        "text": "CHARACTER",
+        "text": "[ F3: CALIBRATION & SCHEMATICS ]",
+        "action": "nav.crafting",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F4: CODEX & LOGS ]",
+        "action": "nav.codex",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ F5: SYSTEM SETTINGS ]",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "[ CHARACTER ]",
         "action": "nav.character",
         "classes": [
          "tab"
@@ -94,52 +123,80 @@
       ]
      },
      {
-      "type": "divider"
+      "type": "divider",
+      "style": {
+       "h": 1,
+       "shrink": 0
+      }
      },
      {
       "type": "row",
+      "style": {
+       "gap": 18,
+       "alignCross": "start",
+       "dir": "row"
+      },
       "children": [
        {
         "type": "column",
         "style": {
-         "w": 330,
-         "gap": 10
+         "w": 320,
+         "gap": 6,
+         "shrink": 0
         },
         "children": [
          {
           "type": "text",
-          "text": "EQUIPPED PIECES",
+          "text": "VANGUARD RECLAMATION RIG - LIVE FITTING",
           "classes": [
            "section-head"
           ]
          },
          {
-          "type": "row",
+          "type": "paperdoll",
+          "id": "armor.dollArea",
+          "classes": [
+           "panel-scan"
+          ],
           "style": {
-           "gap": 8,
-           "shrink": 0
+           "w": 292,
+           "h": 188,
+           "grow": 1,
+           "pad": [
+            8,
+            8
+           ]
+          }
+         },
+         {
+          "type": "column",
+          "style": {
+           "gap": 4
           },
           "bind": {
            "list": "armor.slots"
           },
           "template": {
-           "type": "column",
+           "type": "row",
+           "classes": [
+            "row-panel"
+           ],
+           "action": "armor.unequip",
            "style": {
-            "w": 120,
-            "gap": 4,
-            "alignCross": "center"
+            "h": 48,
+            "alignCross": "center",
+            "gap": 10
            },
            "children": [
             {
              "type": "slot",
-             "action": "armor.unequip",
              "classes": [
               "slot",
               "slot-rare"
              ],
              "style": {
-              "w": 72,
-              "h": 72
+              "w": 36,
+              "h": 36
              },
              "bind": {
               "icon": "item.icon"
@@ -156,66 +213,72 @@
              }
             },
             {
-             "type": "text",
-             "text": "{label}",
-             "classes": [
-              "small"
-             ],
+             "type": "column",
              "style": {
-              "align": "center"
-             }
+              "grow": 1,
+              "gap": 1
+             },
+             "children": [
+              {
+               "type": "text",
+               "text": "{label}",
+               "classes": [
+                "small"
+               ],
+               "style": {
+                "fontSize": 10,
+                "fontWeight": "bold",
+                "letterSpacing": 1
+               }
+              },
+              {
+               "type": "text",
+               "text": "{name}",
+               "classes": [
+                "mono"
+               ],
+               "style": {
+                "fontSize": 11
+               }
+              }
+             ]
             }
            ]
           }
          },
          {
-          "type": "divider"
-         },
-         {
-          "type": "text",
-          "text": "PAPER DOLL",
-          "classes": [
-           "section-head"
-          ]
-         },
-         {
-          "type": "column",
-          "id": "armor.dollArea",
-          "classes": [
-           "panel"
-          ],
-          "style": {
-           "h": 260,
-           "grow": 1
-          },
-          "children": []
-         },
-         {
           "type": "button",
-          "text": "EQUIP HELD PIECE",
+          "text": "[ EQUIP HELD PIECE ]",
           "action": "armor.equipHeld",
           "classes": [
            "btn",
            "btn-primary"
           ],
-          "style": {}
+          "style": {
+           "h": 30,
+           "fontSize": 11
+          }
          }
         ]
        },
        {
         "type": "column",
         "classes": [
-         "panel"
+         "panel-riveted"
         ],
         "style": {
          "w": 300,
          "grow": 1,
-         "gap": 10
+         "gap": 8,
+         "pad": [
+          14,
+          14
+         ]
         },
         "children": [
          {
           "type": "text",
-          "text": "SUIT",
+          "text": "SUIT TELEMETRY",
           "classes": [
            "section-head"
           ]
@@ -223,21 +286,38 @@
          {
           "type": "column",
           "style": {
-           "gap": 4
+           "gap": 5
           },
           "children": [
            {
             "type": "text",
-            "text": "DAMAGE REDUCTION",
+            "text": "[ INTEGRITY ]",
             "classes": [
-             "small"
+             "stat-label"
             ]
            },
            {
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
+            ],
+            "bind": {
+             "text": "armor.hp"
+            }
+           },
+           {
+            "type": "text",
+            "text": "[ ARMOR DR % ]",
+            "classes": [
+             "stat-label"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "stat-value"
             ],
             "bind": {
              "text": "armor.dr"
@@ -247,14 +327,14 @@
             "type": "text",
             "text": "FLAT DEFENSE",
             "classes": [
-             "small"
+             "stat-label"
             ]
            },
            {
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "armor.defense"
@@ -262,16 +342,16 @@
            },
            {
             "type": "text",
-            "text": "POISE RESIST",
+            "text": "[ POISE ]",
             "classes": [
-             "small"
+             "stat-label"
             ]
            },
            {
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "armor.poise"
@@ -279,16 +359,208 @@
            },
            {
             "type": "text",
-            "text": "DOMINANT SET",
+            "text": "[ GRID LOAD ] DEMAND / SUPPLY",
             "classes": [
-             "small"
+             "stat-label"
             ]
            },
            {
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
+            ],
+            "style": {
+             "color": "abyssalCryo"
+            },
+            "bind": {
+             "text": "armor.gridLoad"
+            }
+           }
+          ]
+         },
+         {
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
+         },
+         {
+          "type": "text",
+          "text": "[ HAZARD RESIST ]",
+          "classes": [
+           "stat-label"
+          ],
+          "style": {
+           "letterSpacing": 2
+          }
+         },
+         {
+          "type": "column",
+          "style": {
+           "gap": 5
+          },
+          "children": [
+           {
+            "type": "row",
+            "style": {
+             "justify": "between",
+             "dir": "row"
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "GLOOM",
+              "classes": [
+               "small"
+              ],
+              "style": {
+               "fontSize": 10
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "mono"
+              ],
+              "style": {
+               "fontSize": 12,
+               "fontWeight": "bold"
+              },
+              "bind": {
+               "text": "armor.hazGloom"
+              }
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "style": {
+             "justify": "between",
+             "dir": "row"
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "THERMAL",
+              "classes": [
+               "small"
+              ],
+              "style": {
+               "fontSize": 10
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "mono"
+              ],
+              "style": {
+               "fontSize": 12,
+               "fontWeight": "bold"
+              },
+              "bind": {
+               "text": "armor.hazThermal"
+              }
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "style": {
+             "justify": "between",
+             "dir": "row"
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "PRESSURE",
+              "classes": [
+               "small"
+              ],
+              "style": {
+               "fontSize": 10
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "mono"
+              ],
+              "style": {
+               "fontSize": 12,
+               "fontWeight": "bold"
+              },
+              "bind": {
+               "text": "armor.hazPressure"
+              }
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "style": {
+             "justify": "between",
+             "dir": "row"
+            },
+            "children": [
+             {
+              "type": "text",
+              "text": "THIN AIR",
+              "classes": [
+               "small"
+              ],
+              "style": {
+               "fontSize": 10
+              }
+             },
+             {
+              "type": "text",
+              "text": "",
+              "classes": [
+               "mono"
+              ],
+              "style": {
+               "fontSize": 12,
+               "fontWeight": "bold"
+              },
+              "bind": {
+               "text": "armor.hazThinAir"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
+          }
+         },
+         {
+          "type": "column",
+          "style": {
+           "gap": 4
+          },
+          "children": [
+           {
+            "type": "text",
+            "text": "DOMINANT SET",
+            "classes": [
+             "stat-label"
+            ]
+           },
+           {
+            "type": "text",
+            "text": "",
+            "classes": [
+             "stat-value"
             ],
             "bind": {
              "text": "armor.set"
@@ -298,24 +570,38 @@
             "type": "text",
             "text": "PIECES WORN",
             "classes": [
-             "small"
+             "stat-label"
             ]
            },
            {
             "type": "text",
             "text": "",
             "classes": [
-             "h2"
+             "stat-value"
             ],
             "bind": {
              "text": "armor.setPieces"
             }
            }
           ]
-         },
-         {
-          "type": "divider"
-         },
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "classes": [
+         "panel-riveted"
+        ],
+        "style": {
+         "w": 240,
+         "shrink": 0,
+         "gap": 8,
+         "pad": [
+          14,
+          14
+         ]
+        },
+        "children": [
          {
           "type": "text",
           "text": "WEAPON LOADOUT (3-SOCKET)",
@@ -324,20 +610,22 @@
           ]
          },
          {
-          "type": "row",
+          "type": "column",
           "style": {
-           "gap": 8,
-           "shrink": 0
+           "gap": 4
           },
           "bind": {
            "list": "armor.sockets"
           },
           "template": {
-           "type": "column",
+           "type": "row",
+           "classes": [
+            "row-panel"
+           ],
            "style": {
-            "w": 120,
-            "gap": 4,
-            "alignCross": "center"
+            "h": 48,
+            "alignCross": "center",
+            "gap": 10
            },
            "children": [
             {
@@ -346,8 +634,8 @@
               "slot"
              ],
              "style": {
-              "w": 56,
-              "h": 56
+              "w": 36,
+              "h": 36
              },
              "bind": {
               "icon": "item.icon"
@@ -364,16 +652,44 @@
              }
             },
             {
-             "type": "text",
-             "text": "{label}",
-             "classes": [
-              "small"
-             ],
+             "type": "column",
              "style": {
-              "align": "center"
-             }
+              "grow": 1,
+              "gap": 1
+             },
+             "children": [
+              {
+               "type": "text",
+               "text": "{label}",
+               "classes": [
+                "small"
+               ],
+               "style": {
+                "fontSize": 10,
+                "fontWeight": "bold",
+                "letterSpacing": 1
+               }
+              },
+              {
+               "type": "text",
+               "text": "{name}",
+               "classes": [
+                "mono"
+               ],
+               "style": {
+                "fontSize": 11
+               }
+              }
+             ]
             }
            ]
+          }
+         },
+         {
+          "type": "divider",
+          "style": {
+           "h": 1,
+           "shrink": 0
           }
          },
          {
@@ -381,16 +697,15 @@
           "text": "MODULAR VS MK-LADDER RULING PENDING - DISPLAY ONLY",
           "classes": [
            "small"
-          ]
+          ],
+          "style": {
+           "fontSize": 9,
+           "align": "center"
+          }
          }
         ]
        }
-      ],
-      "style": {
-       "gap": 22,
-       "alignCross": "start",
-       "dir": "row"
-      }
+      ]
      }
     ]
    }

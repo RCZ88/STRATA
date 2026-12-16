@@ -87,6 +87,28 @@ public final class FrameStats {
         return scratch[count - 1];
     }
 
+    // STRATA 1.0 F3: min/max FPS over the ring. min fps = 1000/worstMs
+    // (the deepest dip), max fps = 1000/minMs (the smoothest sample).
+
+    /** best frame time in the ring (ms) - the max-FPS sample. */
+    public float minMs() {
+        if (count == 0) return 0;
+        copySorted();
+        return scratch[0];
+    }
+
+    /** max FPS over the ring: 1000 / best frame time. */
+    public float maxFps() {
+        float ms = minMs();
+        return ms > 0.01F ? 1000.0F / ms : 0;
+    }
+
+    /** min FPS over the ring: 1000 / worst frame time. */
+    public float minFps() {
+        float ms = worstMs();
+        return ms > 0.01F ? 1000.0F / ms : 0;
+    }
+
     public String summaryLine() {
         return String.format(Locale.ROOT,
             "fps %.0f (avg) | 1%% low %.0f | frame %.2fms avg / %.2fms p99 / %.2fms worst | n=%d",

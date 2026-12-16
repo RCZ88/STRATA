@@ -9,7 +9,56 @@ public final class Physics {
    public static final double JUMP_V = 0.42;
    public static final double TERMINAL = 3.6;
    public static final double STEP_HEIGHT = 1.05;
-   private static Aabb steppedBox;
+   // v6 GC pass: move() runs ~10-40 Aabb offsets + a MoveResult + an int[1] per
+   // entity per tick. All of it now comes from a per-thread scratch context
+   // (entities tick on the main thread; ThreadLocal keeps it safe even if a
+   // probe thread ever calls move). Boxes are never reused WITHIN one move()
+   // call, so aliasing semantics are identical to the old fresh allocations.
+   // The returned MoveResult is the same instance every call: every caller
+   // (audited: all entity tick paths + Player) consumes its fields immediately,
+   // except Player.tick which hoists its late reads before its second move().
+   private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
+   static final class Scratch {
+      final MoveResult result = new MoveResult();
+      final int[] boxes = new int[1];
+      Aabb[] pool = new Aabb[16];
+      int used;
+      Aabb stepped;
+
+      void reset() {
+         this.used = 0;
+         this.boxes[0] = 0;
+         this.stepped = null;
+         MoveResult var1 = this.result;
+         var1.x = 0.0;
+         var1.y = 0.0;
+         var1.z = 0.0;
+         var1.hitX = false;
+         var1.hitY = false;
+         var1.hitZ = false;
+         var1.onGround = false;
+         var1.boxesChecked = 0;
+         var1.stepped = false;
+      }
+
+      Aabb next() {
+         if (this.used == this.pool.length) {
+            Aabb[] var1 = new Aabb[this.pool.length * 2];
+            System.arraycopy(this.pool, 0, var1, 0, this.pool.length);
+            this.pool = var1;
+         }
+
+         Aabb var1x = this.pool[this.used];
+         if (var1x == null) {
+            var1x = new Aabb(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+            this.pool[this.used] = var1x;
+         }
+
+         this.used++;
+         return var1x;
+      }
+   }
 
    private Physics() {
    }
@@ -130,8 +179,10 @@ public final class Physics {
    }
 
    public static MoveResult move(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, boolean var9) {
-      MoveResult var10 = new MoveResult();
-      int[] var11 = new int[1];
+      Scratch sc = SCRATCH.get();
+      sc.reset();
+      MoveResult var10 = sc.result;
+      int[] var11 = sc.boxes;
       int var12 = Math.max(1, (int)Math.ceil(Math.max(Math.abs(var2), Math.max(Math.abs(var4), Math.abs(var6))) / 0.25));
       double var13 = var2 / (double)var12;
       double var15 = var4 / (double)var12;
@@ -141,38 +192,38 @@ public final class Physics {
 
       for (int var21 = 0; var21 < var12; var21++) {
          if (var13 != 0.0) {
-            Aabb var22 = var19.offset(var13, 0.0, 0.0);
+            Aabb var22 = var19.offsetInto(var13, 0.0, 0.0, sc.next());
             if (!collides(var0, var22, var8, var11)) {
                var19 = var22;
-            } else if (var9 && tryStep(var0, var19, var22, var10)) {
-               var19 = steppedBox;
-               var20 = steppedBox;
+            } else if (var9 && tryStep(var0, var19, var22, sc)) {
+               var19 = sc.stepped;
+               var20 = sc.stepped;
             } else {
                var10.hitX = true;
-               var19 = refine(var0, var19, var13, 0.0, 0.0, var8, var11);
+               var19 = refine(var0, var19, var13, 0.0, 0.0, var8, var11, sc);
             }
          }
 
          if (var17 != 0.0) {
-            Aabb var24 = var19.offset(0.0, 0.0, var17);
+            Aabb var24 = var19.offsetInto(0.0, 0.0, var17, sc.next());
             if (!collides(var0, var24, var8, var11)) {
                var19 = var24;
-            } else if (var9 && tryStep(var0, var19, var24, var10)) {
-               var19 = steppedBox;
-               var20 = steppedBox;
+            } else if (var9 && tryStep(var0, var19, var24, sc)) {
+               var19 = sc.stepped;
+               var20 = sc.stepped;
             } else {
                var10.hitZ = true;
-               var19 = refine(var0, var19, 0.0, 0.0, var17, var8, var11);
+               var19 = refine(var0, var19, 0.0, 0.0, var17, var8, var11, sc);
             }
          }
 
          if (var15 != 0.0) {
-            Aabb var25 = var19.offset(0.0, var15, 0.0);
+            Aabb var25 = var19.offsetInto(0.0, var15, 0.0, sc.next());
             if (!collides(var0, var25, var8, var11)) {
                var19 = var25;
             } else {
                var10.hitY = true;
-               var19 = refine(var0, var19, 0.0, var15, 0.0, var8, var11);
+               var19 = refine(var0, var19, 0.0, var15, 0.0, var8, var11, sc);
             }
          }
       }
@@ -182,42 +233,42 @@ public final class Physics {
       var10.z = var19.centerZ();
       var10.boxesChecked = var11[0];
       var10.stepped = var20 != null;
-      Aabb var23 = var19.offset(0.0, -0.02, 0.0);
+      Aabb var23 = var19.offsetInto(0.0, -0.02, 0.0, sc.next());
       var10.onGround = collides(var0, var23, var8, var11);
       return var10;
    }
 
-   private static Aabb refine(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, int[] var9) {
+   private static Aabb refine(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, int[] var9, Scratch sc) {
       double var10 = 0.0;
       double var12 = 1.0;
 
       for (int var14 = 0; var14 < 6; var14++) {
          double var15 = (var10 + var12) * 0.5;
-         if (!collides(var0, var1.offset(var2 * var15, var4 * var15, var6 * var15), var8, var9)) {
+         if (!collides(var0, var1.offsetInto(var2 * var15, var4 * var15, var6 * var15, sc.next()), var8, var9)) {
             var10 = var15;
          } else {
             var12 = var15;
          }
       }
 
-      return var10 < 1.0E-5 ? var1 : var1.offset(var2 * var10, var4 * var10, var6 * var10);
+      return var10 < 1.0E-5 ? var1 : var1.offsetInto(var2 * var10, var4 * var10, var6 * var10, sc.next());
    }
 
-   private static boolean tryStep(World var0, Aabb var1, Aabb var2, MoveResult var3) {
+   private static boolean tryStep(World var0, Aabb var1, Aabb var2, Scratch sc) {
       double var4 = var1.y1;
-      double var6 = obstacleTop(var0, var2.grow(0.002, 0.0, 0.002), var4 + 1.05 + 0.6);
+      double var6 = obstacleTop(var0, var2.growInto(0.002, 0.0, 0.002, sc.next()), var4 + 1.05 + 0.6);
       if (var6 < 0.0) {
          return false;
       } else {
          double var8 = var6 - var4;
          if (!(var8 <= 0.01) && !(var8 > 1.05)) {
-            Aabb var10 = var2.offset(0.0, var8 + 0.002, 0.0);
+            Aabb var10 = var2.offsetInto(0.0, var8 + 0.002, 0.0, sc.next());
             if (collides(var0, var10, false, null)) {
                return false;
-            } else if (collides(var0, var1.offset(0.0, var8 + 0.002, 0.0), false, null)) {
+            } else if (collides(var0, var1.offsetInto(0.0, var8 + 0.002, 0.0, sc.next()), false, null)) {
                return false;
             } else {
-               steppedBox = var10;
+               sc.stepped = var10;
                return true;
             }
          } else {

@@ -328,6 +328,8 @@ public final class HeadlessTest {
       R14Checks.autosaveChecks();
       // R15: the combat engineering battery (S11)
       R15Checks.combatChecks(var1);
+      // STRATA 1.0: the memory/mob/egg/UI overhaul battery
+      R16Checks.v6Checks();
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
@@ -1890,19 +1892,23 @@ public final class HeadlessTest {
          var6.setHotbar(1, 1016, 1);
          var6.get(1).durability = 100;
          var6.get(27).set(ItemRegistry.get().resolve("stick"), 12);
+         var6.get(40).set(1016, 7);   // v6 6x6 pack: prove the NEW slot range persists
          int var7 = var30.saveAll(var4, var5, var6, 5);
          check("phase 2 saveAll writes inventory meta", var7 == 0);
          var30.close();
          SaveManager var8 = SaveManager.openAt(var0.resolve("p2.db"));
          List var9 = var8.readInventory();
          boolean var10 = var9 != null
-            && var9.size() == 36
+            && var9.size() == 45
             && ((ItemStack)var9.get(0)).itemId == 3
             && ((ItemStack)var9.get(0)).count == 32
             && ((ItemStack)var9.get(1)).itemId == 1016
             && ((ItemStack)var9.get(1)).durability == 100
-            && ((ItemStack)var9.get(27)).itemId == ItemRegistry.get().resolve("stick");
-         check("36-slot inventory roundtrips (hotbar + backpack + durability)", var10);
+            && ((ItemStack)var9.get(27)).itemId == ItemRegistry.get().resolve("stick")
+            && ((ItemStack)var9.get(40)).itemId == 1016
+            && ((ItemStack)var9.get(40)).count == 7
+            && ((ItemStack)var9.get(44)).isEmpty();
+         check("45-slot inventory roundtrips (hotbar + 36-pack + durability + new-slot range)", var10);
          check("selected slot roundtrips", var8.readSelectedSlot() == 5);
          Map var11 = var8.readMeta();
          check("stamina/poise persisted", "63.5".equals(var11.get("stamina")) && "41.0".equals(var11.get("poise")));
@@ -13076,7 +13082,8 @@ public final class HeadlessTest {
    private static void themeChecks() {
       try {
          check("v5.7 theme: powerArc token = #FFB830", UiTheme.argb("powerArc") == 0xFFFFB830);
-         check("v5.7 theme: layer0Base carries 90% surface alpha (#0E1217E6)", UiTheme.argb("layer0Base") == 0x0E1217E6);
+         check("v6 theme: layer0Base keeps >= 90% surface alpha (the v5.7 world-through law)",
+            (UiTheme.argb("layer0Base") & 0xFF) >= 0xE6);
          check("v5.7 theme: gloomViolet token = #6A249E", UiTheme.argb("gloomViolet") == 0xFF6A249E);
          check("v5.7 theme: chamfer metric 6 px + slot 56 px + tank 44x168", UiTheme.metric("chamferPx", 0) == 6 && UiTheme.metric("slotPx", 0) == 56 && UiTheme.metric("tankWidthPx", 0) == 44 && UiTheme.metric("tankHeightPx", 0) == 168);
          check("v5.7 theme: motion ease bounds 80..110 ms", UiTheme.metric("easeMsMin", 0) == 80 && UiTheme.metric("easeMsMax", 0) == 110);
