@@ -227,6 +227,19 @@ public final class ItemIcons {
                }
             }
 
+            // UI INTEGRATION HANDOFF section 4: ONE baker, one source of
+            // truth - armor pieces go through the SAME boxmodel pipeline as
+            // blocks and weapons. The piece key IS the boxmodel key (the
+            // registry discovered it from boxmodels/armor_*.json), so the
+            // rig pickers, the cargo slots and the doll anchors all draw the
+            // real worn geometry instead of a generic glyph.
+            if (var5 != null && var0 >= bf.game.ArmorRegistry.ARMOR_BASE) {
+               bf.game.ArmorRegistry.Piece var8 = bf.game.ArmorRegistry.pieceFor(var0);
+               if (var8 != null && loadModel(var8.key) != null) {
+                  return new IconSpec(var0, Kind.MODEL, var8.key, null);
+               }
+            }
+
             return var5 != null
                ? new IconSpec(var0, Kind.GLYPH, null, glyphKeyForItem(var5.key, var5.category))
                : new IconSpec(var0, Kind.CUBE, null, null);

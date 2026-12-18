@@ -16,7 +16,6 @@
     ],
     "style": {
      "w": 940,
-     "shrink": 0,
      "pad": [
       16,
       20
@@ -30,7 +29,8 @@
        "justify": "between",
        "alignCross": "center",
        "dir": "row",
-       "gap": 8
+       "gap": 8,
+       "shrink": 0
       },
       "children": [
        {
@@ -157,6 +157,14 @@
        },
        {
         "type": "tab",
+        "text": "CAMERA",
+        "action": "nav.camera",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
         "text": "AUDIO",
         "action": "nav.audio",
         "classes": [
@@ -172,14 +180,18 @@
          "tab"
         ]
        }
-      ]
+      ],
+      "style": {
+       "shrink": 0
+      }
      },
      {
       "type": "row",
       "style": {
        "gap": 8,
        "alignCross": "center",
-       "dir": "row"
+       "dir": "row",
+       "shrink": 0
       },
       "children": [
        {
@@ -276,7 +288,8 @@
       "style": {
        "gap": 10,
        "alignCross": "center",
-       "dir": "row"
+       "dir": "row",
+       "shrink": 0
       },
       "children": [
        {
@@ -330,7 +343,8 @@
       "style": {
        "w": 880,
        "h": 330,
-       "grow": 1
+       "grow": 1,
+       "shrink": 1
       }
      },
      {
@@ -339,7 +353,10 @@
       "classes": [
        "small"
       ],
-      "id": "audio.note"
+      "id": "audio.note",
+      "style": {
+       "shrink": 0
+      }
      }
     ]
    }

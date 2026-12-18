@@ -57,9 +57,17 @@ public final class KitApp {
         /** R14B P0: save world + relaunch with the GPU-mode environment
         *  injected (the only moment the GL driver can be re-picked). */
         default boolean gpuRestart() { return false; }
+        /** STRATA-1.0.1 W3: open the F4 performance-graph page (STATS) from
+        *  the pause menu - the graph view must be reachable through the UI,
+        *  not only through the F4 shortcut. Returns true when it opened. */
+        default boolean openDiagnostics() { return false; }
         /** canonical equip: Equipment.equip + the legacy armorDefense/
    *  equippedArmor mirror (the exact InputController semantics). */
         boolean equipPiece(int itemId);
+        /** STRATA-1.0.1 W2: the armor-picker flow. Verifies pack ownership +
+   *  slot compatibility, CONSUMES one piece from the pack, swaps the previous
+   *  occupant back. 1 = equipped, 0 = not owned/broken, -1 = pack full. */
+        default int equipFromPack(int itemId) { return 0; }
         /** canonical unequip (first production caller): Equipment.unequip +
    *  mirror removal; returns the itemId placed into the pack, 0 on fail. */
         int unequipPiece(int slotIdx);
@@ -69,14 +77,22 @@ public final class KitApp {
         int atlasTexture();
     }
 
-    /** minimal handle so the armor screen can render the paper doll. */
+    /** minimal handle so the armor screen can render the paper doll.
+    *  STRATA-1.0.1 UI FIX (TRUE 3D PAPERDOLL): the old 2D contract projected
+    *  every model through ItemIcons' per-piece icon normalization - each armor
+    *  piece got scaled to ITS OWN bounding box, so the doll drew floating
+    *  mis-sized shards. The handle now receives the ELEMENT RECT + the
+    *  framebuffer size and renders the base rig + armor assembly in the
+    *  SHARED body coordinate system inside a true 3D sub-viewport
+    *  (depth-tested, back-face culled, 3/4 hero-angle camera), restoring the
+    *  full viewport + scissor state before returning. */
     public interface DesignBridgeHandle {
-        int renderPaperDoll(Ui2D out, float x, float y, float scale, bf.item.Equipment eq);
+        void renderPaperDoll(float x, float y, float w, float h, int resW, int resH, bf.item.Equipment eq);
     }
 
     public static final String[] SCREENS = {
         "pause", "inventory", "armor", "crafting", "character", "controls",
-        "codex", "graphics", "display", "audio", "sim", "confirm", "main_menu",
+        "codex", "graphics", "display", "camera", "audio", "sim", "confirm", "main_menu",
     };
 
     private static boolean booted;
@@ -429,14 +445,24 @@ public final class KitApp {
     }
 
     /** the dim veil behind modal screens (world stays visible - R13 law).
-    *  S10: steel-tinted (token veilTint) instead of pure black. */
+    *  S10: steel-tinted (token veilTint) instead of pure black.
+    *  STRATA-1.0.1 UI FIX (overlay occlusion): L3 SYSTEM_OVERLAY / L4
+    *  SYSTEM_MODAL screens (pause, settings family, confirm, hub - the world
+    *  is PAUSED behind them) dim at 0.84 so boss bars / save chips / HUD
+    *  telemetry stop bleeding through the modal; L2 INTERACTIVE WORKSPACE
+    *  screens (inventory, armor, crafting, character, codex - world LIVE)
+    *  keep the classic 0.62 see-through veil. */
     public static void renderVeil() {
         if (!booted || stack.isEmpty()) return;
         try {
             if (shared2d == null) shared2d = new Ui2D(new Shader("hud"));
             float[] tint = tok("veilTint");
+            String c = current();
+            boolean liveWorkspace = "inventory".equals(c) || "armor".equals(c)
+                || "crafting".equals(c) || "character".equals(c) || "codex".equals(c);
+            float alpha = liveWorkspace ? 0.62F : 0.84F;
             shared2d.begin(fbW, fbH);
-            shared2d.rect(0.0F, 0.0F, fbW, fbH, tint[0], tint[1], tint[2], 0.62F);
+            shared2d.rect(0.0F, 0.0F, fbW, fbH, tint[0], tint[1], tint[2], alpha);
             shared2d.end();
         } catch (Throwable t) {
             System.err.println("[kitapp] veil failed: " + t);
@@ -474,12 +500,31 @@ public final class KitApp {
         }
     }
 
-    /** recursive paint with a vertical scroll offset (clip stack active). */
+    /** recursive paint with a vertical scroll offset (clip stack active).
+    *  STRATA-1.0.1 UI FIX (nested scroll clipping): a scroll-area nested inside
+    *  another scroll-area (crafting: the recipe list column inside the page
+    *  scroller) now pushes its OWN screen-space clip - KitDraw.pushClip
+    *  intersects it with the stack top - offsets its subtree by the inherited
+    *  parent offset PLUS its own scrollY, and paints its scrollbar. The old
+    *  path recursed with the parent offset only: nested scroll content
+    *  painted straight through the viewport edge and nested scrollbars
+    *  never drew. */
     private static void paintOffset(KitElement el, float offY) {
         if (!el.visible) return;
         el.y -= offY;
         paintElement(el);
-        for (KitElement c : el.children) paintOffset(c, offY);
+        boolean scroll = "scroll-area".equals(el.type);
+        if (scroll) {
+            draw.pushClip(el.x, el.y, el.w, el.h);
+        }
+        float childOff = scroll ? offY + el.scrollY : offY;
+        for (KitElement c : el.children) {
+            paintOffset(c, childOff);
+        }
+        if (scroll) {
+            draw.popClip();
+            paintScrollbar(el);
+        }
         el.y += offY;
     }
 
@@ -524,15 +569,21 @@ public final class KitApp {
                     : el.hovered && s.hoverBorder != null ? s.hoverBorder : s.borderColorToken;
                 float[] b = rgba(spec(bc));
                 float cham = Math.max(s.chamfer, 3) * uiScale;
-                float[] bgc = rgba(bg);
-                draw.chamferRect(x, y, w, h, cham, bgc[0], bgc[1], bgc[2], bgc[3]);
-                // S1: 1px bevel highlight on the top edge; press state darkens
-                // the steel body (machined-button feel)
-                float[] hi = tok("bevelHi");
-                draw.rect(x + cham, y, w - 2 * cham, Math.max(1, 1 * uiScale), hi[0], hi[1], hi[2], 0.6F);
-                if (el.pressed && s.activeBg == null) {
-                    float[] d = tok("bevelLo");
-                    draw.rect(x, y, w, h, d[0], d[1], d[2], 0.28F);
+                // STRATA-1.0.1 UI FIX (magenta elimination): mirror
+                // paintContainer's transparent gate before the body quad - a
+                // "transparent" bg (menu buttons, chips, tabs) must paint
+                // NOTHING, not a magenta sentinel plate.
+                if (!"transparent".equals(bg) && !"none".equals(bg)) {
+                    float[] bgc = rgba(bg);
+                    draw.chamferRect(x, y, w, h, cham, bgc[0], bgc[1], bgc[2], bgc[3]);
+                    // S1: 1px bevel highlight on the top edge; press state darkens
+                    // the steel body (machined-button feel)
+                    float[] hi = tok("bevelHi");
+                    draw.rect(x + cham, y, w - 2 * cham, Math.max(1, 1 * uiScale), hi[0], hi[1], hi[2], 0.6F);
+                    if (el.pressed && s.activeBg == null) {
+                        float[] d = tok("bevelLo");
+                        draw.rect(x, y, w, h, d[0], d[1], d[2], 0.28F);
+                    }
                 }
                 draw.border(x, y, w, h, b[0], b[1], b[2], el.enabled ? 0.95F : 0.35F);
                 if (!el.enabled) {
@@ -678,11 +729,62 @@ public final class KitApp {
             case "spacer" -> { }
             case "preview" -> paintPreview(el, x, y, w, h);
             case "paperdoll" -> paintPaperDoll(el, s, x, y, w, h);
+            case "strata-bands" -> paintStrataBands(x, y, w, h);
             default -> {
                 // panel / column / row / slotgrid / screen
                 paintContainer(el, s, x, y, w, h);
             }
         }
+        // UI V2 SURVEY SIGNATURE: amber corner brackets on the focused or
+        // selected control (the reference's .brk.on / :focus-visible law).
+        if (s.brackets != null && !"none".equals(s.brackets)
+            && (el.focused || hasSelectedClass(el))) {
+            paintBrackets(x, y, w, h);
+        }
+    }
+
+    /** UI V2 motif: the four stratum bands (brass / teal / amber / verdigris)
+    *  under the wordmark - the references' identity accent. Fixed widths from
+    *  the :root motif, scaled by uiScale, laid out as a 2px-tall band stack. */
+    private static void paintStrataBands(float x, float y, float w, float h) {
+        float[][] bands = {
+            { tok("rivetBrass")[0], tok("rivetBrass")[1], tok("rivetBrass")[2], 26 },
+            { tok("abyssalCryo")[0], tok("abyssalCryo")[1], tok("abyssalCryo")[2], 44 },
+            { tok("powerArc")[0], tok("powerArc")[1], tok("powerArc")[2], 17 },
+            { tok("verdigris")[0], tok("verdigris")[1], tok("verdigris")[2], 33 },
+        };
+        float bandH = Math.max(1, 2 * uiScale);
+        float gap = Math.max(1, 3 * uiScale);
+        float bx = x;
+        float by = y + (h - (bandH * 4 + gap * 3)) * 0.5F;
+        for (float[] b : bands) {
+            draw.rect(bx, by, b[3] * uiScale, bandH, b[0], b[1], b[2], 0.85F);
+            by += bandH + gap;
+        }
+    }
+
+    /** true when the element carries one of the *-selected classes (tabs,
+    *  chips, slots get the bracket treatment for BOTH focus and selection). */
+    private static boolean hasSelectedClass(KitElement el) {
+        if (el.classes == null) return false;
+        for (String c : el.classes) {
+            if (c != null && c.endsWith("-selected")) return true;
+        }
+        return false;
+    }
+
+    /** survey brackets: two 7px amber corner Ls (top-left + bottom-right),
+    *  1px thick, drawn in the same batch - the selection signature. */
+    private static void paintBrackets(float x, float y, float w, float h) {
+        float[] a = tok("powerArc");
+        float arm = Math.min(7 * uiScale, Math.min(w, h) * 0.4F);
+        float t = Math.max(1, 1 * uiScale);
+        // top-left corner: horizontal arm + vertical arm
+        draw.rect(x - t, y - t, arm, t, a[0], a[1], a[2], 0.95F);
+        draw.rect(x - t, y - t, t, arm, a[0], a[1], a[2], 0.95F);
+        // bottom-right corner
+        draw.rect(x + w - arm + t, y + h, arm, t, a[0], a[1], a[2], 0.95F);
+        draw.rect(x + w, y + h - arm + t, t, arm, a[0], a[1], a[2], 0.95F);
     }
 
     /** S1: container paint driven by the style chrome flag - bevelPanel body,
@@ -781,9 +883,14 @@ public final class KitApp {
         }
     }
 
-    /** S4: the LIVE PAPER DOLL viewport - the designBridge handle paints the
-    *  base rig + equipped armor meshes into the element rect through the
-    *  shared2d side channel (own batch: flush before + state restore after). */
+    /** caller-owned clip-intersection scratch (zero-alloc law). */
+    private static final float[] DOLL_CLIP = new float[4];
+
+    /** S4: the LIVE PAPER DOLL viewport - a TRUE 3D sub-viewport render of the
+    *  base rig + equipped armor in the shared body coordinate system (see
+    * DesignBridgeHandle). The tray panel + brackets paint through the KitDraw
+    * batch FIRST, then the handle renders the 3D assembly inside the element
+    * rect (own viewport + scissor + depth pass), then the batch resumes. */
     private static void paintPaperDoll(KitElement el, KitStyle s, float x, float y, float w, float h) {
         paintContainer(el, s, x, y, w, h);
         paintBrackets(x, y, w, h, 0.75F);
@@ -793,12 +900,21 @@ public final class KitApp {
             DesignBridgeHandle doll = sv.designBridge();
             if (doll == null) return;
             draw.flush(); // panel chrome draws first, doll on top
-            float scale = Math.min(w, h) * 0.88F;
-            float dx = x + w * 0.5F - scale * 0.5F;
-            float dy = y + h * 0.5F - scale * 0.54F;
-            shared2d.begin(fbW, fbH);
-            int quads = doll.renderPaperDoll(shared2d, dx, dy, scale, sv.equipment());
-            shared2d.end();
+            // STRATA-1.0.1 UI FIX: the doll rect intersects the active KitDraw
+            // clip (the dollArea lives inside a scroll-area) BEFORE the handle
+            // converts it to its own GL viewport + scissor - the doll can never
+            // paint outside the scroll viewport it sits in.
+            if (draw.activeClip(DOLL_CLIP)) {
+                float cl = Math.max(x, DOLL_CLIP[0]), ct = Math.max(y, DOLL_CLIP[1]);
+                float cr = Math.min(x + w, DOLL_CLIP[0] + DOLL_CLIP[2]);
+                float cb = Math.min(y + h, DOLL_CLIP[1] + DOLL_CLIP[3]);
+                if (cr - cl < 8.0F || cb - ct < 8.0F) return; // fully clipped away
+                x = cl;
+                y = ct;
+                w = cr - cl;
+                h = cb - ct;
+            }
+            doll.renderPaperDoll(x, y, w, h, fbW, fbH, sv.equipment());
             draw.resumeAfterExternalDraw();
         } catch (Throwable t) {
             // a broken doll must never take the armor screen down
@@ -818,14 +934,19 @@ public final class KitApp {
     }
 
     private static void paintText(KitElement el, KitStyle s, float x, float y, float w, float h) {
-        List<String> linesOut = el.lines.isEmpty() ? List.of(textOf(el)) : el.lines;
+        // STRATA-1.0.1 perf: single-line labels (tabs/buttons/chips never wrap
+        // anymore - see KitLayout.reflow) read the element text directly; the
+        // old List.of(...) wrapper allocated on every text element, every
+        // frame (the zero-per-frame-allocation law).
+        int lineCount = el.lines.isEmpty() ? 1 : el.lines.size();
         float fs = s.fontSize * uiScale;
         float lineH = font.lineHeight(fs);
-        float blockH = linesOut.size() * lineH;
+        float blockH = lineCount * lineH;
         float ty = y + (h - blockH) * 0.5F;
         float[] col = rgba(colorOf(el, s));
-        int page = KitStyle.pageOf(s.fontWeight);
-        for (String ln : linesOut) {
+        int page = KitStyle.pageOf(s);
+        for (int i = 0; i < lineCount; i++) {
+            String ln = el.lines.isEmpty() ? textOf(el) : el.lines.get(i);
             float tw = font.advance(page, ln) * (fs / KitFont.unit());
             if (s.letterSpacing > 0) tw += s.letterSpacing * uiScale * Math.max(0, ln.length() - 1);
             float tx = x;

@@ -25,6 +25,64 @@ public class EliteMob extends BoxmodelMob {
 
    public TwinLink twin;
    public boolean enraged;
+   /** R18 W3: THE ELITE ATTACK MACHINE — before this round elites chased
+    * but could NEVER attack (no windup, no damage, no sound). Mirrors the
+    * anchor-boss contract: windup -> telegraph decal + own-voice roar ->
+    * attackLanded (MobManager resolves damage through playerHit).
+    *   state 1: the RANGED signature (mortar lob / pressure vent / beam pulse)
+    *   state 2: the CLOSE signature (poker ram / chain-anchor sweep / linked lunge) */
+   public int attackState;
+   public int attackT;
+   public boolean attackLanded;
+   public boolean telegraphActive;
+
+   public String decalAttackId() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> this.attackState == 1 ? "foreman_mortar_lob" : "foreman_poker_ram";
+         case "bathysphere_warden" -> this.attackState == 1 ? "kiln_warden_vent_burst" : "warden_chain_anchor_sweep";
+         default -> this.attackState == 1 ? "warden_beam_pulse" : "warden_linked_lunge";
+      };
+   }
+
+   public double rangedReach() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> 6.0;
+         case "bathysphere_warden" -> 4.5;
+         default -> 10.0;
+      };
+   }
+
+   public double closeReach() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> 4.0;
+         case "bathysphere_warden" -> 4.5;
+         default -> 5.0;
+      };
+   }
+
+   public String eliteRoarCue() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> "foundry_furnace_lord_roar";
+         case "bathysphere_warden" -> "boss_roar_ophir";
+         default -> "boss_roar_solis";
+      };
+   }
+
+   public String eliteCloseMsg() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> "Rammed by the Foreman's poker";
+         case "bathysphere_warden" -> "Swept by the Warden's chain anchors";
+         default -> "Pierced by the linked lunge";
+      };
+   }
+
+   public String eliteRangedMsg() {
+      return switch (this.eliteId) {
+         case "furnace_foreman_k9" -> "Slagged by the Foreman's mortar lob";
+         case "bathysphere_warden" -> "Pressure-vented by the Bathysphere Warden";
+         default -> "Pulsed by the twin tether beam";
+      };
+   }
 
    public EliteMob(String eliteId, String modelKey, float scale, double x, double y, double z, Rng rng) {
       super(kindFor(eliteId), x, y, z, rng);
@@ -84,6 +142,37 @@ public class EliteMob extends BoxmodelMob {
       double var11 = var6 - this.z;
       double var13 = var9 * var9 + var11 * var11;
       float var15 = this.moveSpeed * (this.enraged ? 1.5F : 1.0F);
+
+      // R18 W3: the bespoke windup/land machine (ranged first at its band,
+      // close signature inside the melee ring). Enrage tightens cooldowns by 1/3.
+      if (this.attackT > 0) {
+         this.attackT--;
+         this.telegraphActive = this.attackT > 4;
+         if (this.attackT == 0) {
+            this.attackLanded = true;
+            this.telegraphActive = false;
+         }
+      } else if (this.staggerTicks <= 0 && this.attackCd <= 0 && var8) {
+         double closeR = this.closeReach();
+         double rangedR = this.rangedReach();
+         int rageDiv = this.enraged ? 3 : 2;
+         if (var13 < closeR * closeR) {
+            this.attackState = 2;
+            this.attackT = 10;
+            this.attackCd = 26 * rageDiv / 2;
+         } else if (var13 < rangedR * rangedR * 2.5) {
+            this.attackState = 1;
+            this.attackT = 16;
+            this.attackCd = 36 * rageDiv / 2;
+         }
+
+         if (this.attackT > 0) {
+            this.attackLanded = false;
+            this.telegraphActive = true;
+            this.queueCue(this.eliteRoarCue(), 0.9F);
+         }
+      }
+
       if (this.staggerTicks <= 0 && this.playerVulnerable) {
          if (var13 > 6.25) {
             this.yaw = (float)Math.atan2(var9, -var11);
@@ -151,13 +240,21 @@ public class EliteMob extends BoxmodelMob {
             return "Hit_Flinch";
          } else if (this.staggerTicks > 0) {
             return "Overheat_Transition";
-         } else if (this.attackCd > 14) {
+         } else if (this.attackT > 4) {
             return "Telegraph_Only";
+         } else if (this.attackState == 1 && this.attackT > 0) {
+            return "Attack_Molten_Chain_Whip";
+         } else if (this.attackState == 2 && this.attackT > 0) {
+            return "Attack_Jaw_Crusher_Clap";
          } else {
             return var1 ? "Move_Chase" : "Idle_Ambient";
          }
+      } else if (this.attackT > 0) {
+         // R18 W3: the fallback-rig elites get a legible windup (brace) then
+         // their one attack clip instead of standing inert while armed.
+         return this.attackT > 4 ? (var1 ? "walk" : "idle") : "slash_attack";
       } else {
-         return this.hurtFlash > 8 ? "hit" : (this.attackCd > 16 ? "slash_attack" : (var1 ? "walk" : "idle"));
+         return this.hurtFlash > 8 ? "hit" : (var1 ? "walk" : "idle");
       }
    }
 }

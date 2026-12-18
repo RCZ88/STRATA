@@ -265,6 +265,60 @@ public final class GpuPrefs {
       }
    }
 
+   // ---- UI INTEGRATION HANDOFF section 3: the NVIDIA driver precondition ----
+   // PRIME render offload only works when the proprietary driver is actually
+   // installed and loadable (RPM Fusion akmod built; Secure Boot needs the MOK
+   // enrolled). Probing with nvidia-smi (4 s timeout) is the honest check the
+   // handoff demands: when it fails the settings screen must SAY the driver
+   // is unavailable and the apply must refuse instead of offering a restart
+   // that boots on the iGPU again. Negative results are cached briefly so the
+   // per-frame display bind pass never spawns a process storm.
+   private static volatile Boolean nvidiaProbeCache;
+   private static volatile long nvidiaProbeAt;
+   private static final long NVIDIA_PROBE_TTL_MS = 30_000L;
+
+   /** true when `nvidia-smi` runs and exits 0 (proprietary driver working).
+    *  Always false on Windows (that path uses the OS GPU preference instead)
+    *  and when the probe cannot run - the caller treats false as "not
+    *  available", never as a silent success. */
+   public static boolean nvidiaDriverAvailable() {
+      if (isWindows()) {
+         return false;
+      }
+      Boolean cachedProbe = nvidiaProbeCache;
+      long now = System.currentTimeMillis();
+      if (cachedProbe != null && now - nvidiaProbeAt < NVIDIA_PROBE_TTL_MS) {
+         return cachedProbe;
+      }
+      boolean ok;
+      try {
+         Process p = new ProcessBuilder("nvidia-smi").start();
+         if (p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) {
+            ok = true;
+         } else {
+            p.destroyForcibly();
+            ok = false;
+         }
+      } catch (Throwable t) {
+         ok = false;
+      }
+      nvidiaProbeCache = ok;
+      nvidiaProbeAt = now;
+      return ok;
+   }
+
+   /** display-screen label for the driver precondition row (three-facts law:
+    *  this is the DRIVER fact, distinct from saved preference / detected
+    *  adapters / active renderer). */
+   public static String nvidiaDriverLabel() {
+      if (isWindows()) {
+         return "NVIDIA DRIVER: OS GPU PREFERENCE PATH (NO PRIME PROBE)";
+      }
+      return nvidiaDriverAvailable()
+         ? "NVIDIA DRIVER: AVAILABLE (nvidia-smi OK) - OFFLOAD OFFERABLE"
+         : "NVIDIA DRIVER: NOT AVAILABLE - OFFLOAD STAYS LOCKED TO AUTO";
+   }
+
    public static void save(Pref var0) {
       cached = var0;
 

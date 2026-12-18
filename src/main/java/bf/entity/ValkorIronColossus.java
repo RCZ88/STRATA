@@ -64,10 +64,13 @@ public final class ValkorIronColossus extends BoxmodelMob {
             this.attackState = 1;
             this.attackT = 12;
             this.attackCd = this.enraged() ? 24 : 40;
+            // R18 W3: his OWN voice at the windup (was silent)
+            this.queueCue("boss_roar_valkor", 1.0F);
          } else if (var13 < 144.0) {
             this.attackState = 2;
             this.attackT = 20;
             this.attackCd = this.enraged() ? 34 : 60;
+            this.queueCue("telegraph_hum", 0.9F);
          }
 
          this.attackLanded = false;
@@ -153,9 +156,11 @@ public final class ValkorIronColossus extends BoxmodelMob {
    @Override
    protected String primaryClip() {
       if (this.attackState == 1 && this.attackT > 0) {
-         return "slam_telegraph";
+         // R18 W3: the windup holds the telegraph pose; the last stretch
+         // plays the real gantry-slam ACTIVE clip (sfx+camera events ride it)
+         return this.attackT > 5 ? "slam_telegraph" : "gantry_slam_active";
       } else if (this.attackState == 2 && this.attackT > 0) {
-         return "phase2_overdrive";
+         return this.attackT > 8 ? "ingot_hurl" : "phase2_overdrive";
       } else if (this.staggerTicks > 0) {
          return "thermal_stun";
       } else {

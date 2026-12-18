@@ -226,6 +226,13 @@ public final class ArmorRegistry {
          }
       }
 
+      // STRATA-1.0.1 UI FIX round: DirectoryStream order is filesystem-defined
+      // (hash order on Linux ext4, alphabetical on Windows NTFS) - unsorted
+      // registration made runtime item ids differ per machine and even made
+      // same-slot pieces replace each other in tests. Sort for a stable,
+      // cross-platform registration order (matches the NTFS order saves were
+      // created with).
+      java.util.Collections.sort(var0);
       return var0;
    }
 

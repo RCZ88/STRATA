@@ -1,23 +1,35 @@
 {
  "format": "strata.ui.style.v1",
- "comment": "TACTICAL INDUSTRIAL design system - weathered steel + oxidized brass, the same token table as ui_theme.json. chrome flags: 'panel' (bevel), 'panel-riveted' (bevel + corner rivets), 'panel-scan' (bevel + rivets + scanlines - opt in per document, never on text-dense panels). rule: 'brass' paints the thin brass rule under a text element (section headers). Editable without touching Java.",
+ "comment": "UI V2 SURVEY-INSTRUMENT style port (two design references). Class NAMES never change (documents + code reference them). The law of this skin: hairline brass frames (16-38% alpha, never solid bars), glass panels over the void ladder, square panels with chamfered controls only, warm ink text, amber selection with the SURVEY-BRACKET signature (corner brackets on focused/selected rows - 'brackets': 'amber'), acid-green success, telemetry in JetBrains Mono, display in Space Grotesk, body in Inter. All bundled OFL TTFs in resources/fonts with OFL-*.txt licenses. Editable without touching Java.",
  "panel": {
-  "bg": "#1B222CF2",
+  "bg": "#0A0F14D1",
   "border": "subtle",
   "borderColor": "borderSubtle",
-  "radius": 6,
+  "chamfer": 0,
   "pad": [
    22,
    26
   ],
   "dir": "column",
-  "chrome": "panel"
+  "chrome": "none"
  },
  "panel-elevated": {
-  "bg": "#252E3AFF",
-  "border": "strong",
+  "bg": "#0E151BB8",
+  "border": "subtle",
   "borderColor": "borderSubtle",
-  "radius": 6,
+  "chamfer": 0,
+  "pad": [
+   22,
+   26
+  ],
+  "dir": "column",
+  "chrome": "none"
+ },
+ "panel-riveted": {
+  "bg": "#0E151BD1",
+  "border": "subtle",
+  "borderColor": "borderSubtle",
+  "chamfer": 0,
   "pad": [
    22,
    26
@@ -25,23 +37,11 @@
   "dir": "column",
   "chrome": "panel"
  },
- "panel-riveted": {
-  "bg": "#252E3AFF",
-  "border": "strong",
-  "borderColor": "borderSubtle",
-  "radius": 6,
-  "pad": [
-   22,
-   26
-  ],
-  "dir": "column",
-  "chrome": "panel-riveted"
- },
  "panel-scan": {
-  "bg": "#252E3AFF",
-  "border": "strong",
+  "bg": "#0E151BD1",
+  "border": "subtle",
   "borderColor": "borderSubtle",
-  "radius": 6,
+  "chamfer": 0,
   "pad": [
    22,
    26
@@ -50,10 +50,10 @@
   "chrome": "panel-scan"
  },
  "panel-brackets": {
-  "bg": "#252E3AFF",
-  "border": "strong",
+  "bg": "#0E151BD1",
+  "border": "subtle",
   "borderColor": "borderSubtle",
-  "radius": 6,
+  "chamfer": 0,
   "pad": [
    22,
    26
@@ -62,10 +62,10 @@
   "chrome": "panel-brackets"
  },
  "row-panel": {
-  "bg": "#1E26318C",
+  "bg": "#131D2540",
   "border": "subtle",
-  "borderColor": "#2C3746",
-  "radius": 3,
+  "borderColor": "#C9A35A1F",
+  "chamfer": 0,
   "dir": "row",
   "alignCross": "center",
   "pad": [
@@ -75,33 +75,34 @@
   "gap": 10
  },
  "section-head": {
-  "bg": "#232D3A",
+  "bg": "transparent",
   "border": "none",
   "pad": [
    10,
    6
   ],
-  "fontSize": 13,
+  "fontSize": 12,
   "fontWeight": "bold",
-  "color": "lumenCurrent",
-  "letterSpacing": 2,
+  "font": "display",
+  "color": "#C9A35A",
+  "letterSpacing": 3,
   "rule": "brass"
  },
  "menu-btn": {
-  "bg": "#252E3A",
+  "bg": "transparent",
   "border": "subtle",
-  "borderColor": "#3A4656",
-  "radius": 3,
+  "borderColor": "#C9A35A29",
   "chamfer": 0,
   "fontSize": 15,
-  "color": "kineticArmor",
-  "letterSpacing": 2,
+  "font": "display",
+  "color": "#ECE4D3",
+  "letterSpacing": 3,
   "align": "center",
-  "hoverBg": "#323D4C",
-  "hoverBorder": "#FFB830",
+  "hoverBg": "#1A273180",
+  "hoverBorder": "#C9A35A61",
   "hoverColor": "#FFFFFF",
-  "activeBg": "#FFB830",
-  "activeColor": "#10151C",
+  "activeBg": "#1A2731",
+  "activeColor": "#FFB454",
   "w": 340,
   "h": 44,
   "pad": [
@@ -110,70 +111,78 @@
   ]
  },
  "btn": {
-  "bg": "#252E3A",
+  "bg": "#1A27318C",
   "border": "subtle",
-  "borderColor": "#4A5A70",
-  "radius": 3,
+  "borderColor": "#C9A35A4D",
+  "chamfer": 5,
   "fontSize": 12,
   "fontWeight": "bold",
-  "color": "kineticArmor",
-  "letterSpacing": 1,
+  "font": "display",
+  "color": "#ECE4D3",
+  "letterSpacing": 1.5,
   "align": "center",
   "pad": [
    16,
    5
   ],
-  "hoverBg": "#323D4C",
-  "hoverBorder": "#FFB830",
+  "hoverBg": "#2A3E4CB3",
+  "hoverBorder": "#C9A35A",
   "hoverColor": "#FFFFFF",
-  "activeBg": "#FFB830",
-  "activeColor": "#10151C",
+  "activeBg": "#FFB454",
+  "activeColor": "#1A1206",
   "h": 32
  },
  "btn-primary": {
-  "borderColor": "#C79A4B",
-  "color": "lumenCurrent",
-  "hoverBorder": "#FFB830"
+  "bg": "#FFB454",
+  "borderColor": "#D9832A",
+  "color": "#1A1206",
+  "hoverBg": "#FFC271",
+  "hoverColor": "#1A1206",
+  "hoverBorder": "#FFB454"
  },
  "btn-danger": {
-  "borderColor": "#EF4444",
-  "color": "#F1A0A0",
-  "hoverBorder": "#FFB830"
+  "bg": "#78241E4D",
+  "borderColor": "#FF5F5273",
+  "color": "#FFD6D2",
+  "hoverBg": "#962C2473",
+  "hoverBorder": "#FF5F52"
  },
  "chip": {
-  "bg": "#1B222C",
+  "bg": "transparent",
   "border": "subtle",
-  "borderColor": "#3A4656",
-  "radius": 2,
+  "borderColor": "#C9A35A29",
+  "chamfer": 0,
   "fontSize": 11,
   "fontWeight": "bold",
+  "font": "mono",
   "letterSpacing": 1,
-  "color": "textSecondary",
+  "color": "#93A6B0",
   "align": "center",
   "pad": [
    12,
    3
   ],
-  "hoverBg": "#2A3340",
-  "hoverBorder": "#C79A4B",
-  "hoverColor": "#EDF1F6",
-  "activeBg": "#FFB830",
-  "activeColor": "#10151C",
+  "hoverBg": "#1A273180",
+  "hoverBorder": "#C9A35A61",
+  "hoverColor": "#ECE4D3",
+  "activeBg": "#FFB454",
+  "activeColor": "#1A1206",
   "h": 26
  },
  "chip-selected": {
-  "bg": "#2A2415",
-  "borderColor": "#FFB830",
-  "color": "#FFD9A0"
+  "bg": "#FFB45414",
+  "borderColor": "#FFB4548C",
+  "color": "#FFB454"
  },
  "key-plate": {
-  "bg": "#131A24",
+  "bg": "#06090C",
   "border": "subtle",
-  "borderColor": "#3A4656",
-  "radius": 2,
+  "borderColor": "#C9A35A61",
+  "chamfer": 0,
   "fontSize": 12,
   "fontWeight": "bold",
-  "color": "lumenCurrent",
+  "font": "mono",
+  "color": "#C9A35A",
   "align": "center",
   "pad": [
    10,
@@ -181,54 +190,63 @@
   ]
  },
  "kb-conflict": {
-  "bg": "#2A1216",
-  "borderColor": "#EF4444",
+  "bg": "#78241E66",
+  "borderColor": "#FF5F52",
   "color": "critJammed"
  },
  "stat-label": {
   "fontSize": 11,
+  "font": "mono",
   "letterSpacing": 1,
-  "color": "#67788E"
+  "color": "#5B6F7C"
  },
  "stat-value": {
   "fontSize": 15,
   "fontWeight": "bold",
-  "color": "lumenCurrent"
+  "font": "mono",
+  "color": "#39D3C5"
  },
  "notice": {
   "fontSize": 12,
+  "font": "mono",
   "letterSpacing": 2,
   "align": "center",
-  "color": "#67788E"
+  "color": "#5B6F7C"
  },
  "display": {
-  "fontSize": 30,
+  "fontSize": 44,
   "fontWeight": "bold",
-  "letterSpacing": 3,
-  "color": "#EDF1F6"
+  "font": "display",
+  "letterSpacing": 11,
+  "color": "#ECE4D3"
  },
  "h1": {
-  "fontSize": 20,
+  "fontSize": 22,
   "fontWeight": "bold",
-  "letterSpacing": 2,
-  "color": "#EDF1F6"
+  "font": "display",
+  "letterSpacing": 5,
+  "color": "#ECE4D3"
  },
  "h2": {
   "fontSize": 16,
   "fontWeight": "bold",
-  "color": "kineticArmor"
+  "font": "display",
+  "color": "#C9A35A"
  },
  "body": {
   "fontSize": 14,
-  "color": "#A3B1C2"
+  "font": "body",
+  "color": "#93A6B0"
  },
  "small": {
   "fontSize": 12,
-  "color": "#67788E"
+  "font": "mono",
+  "color": "#5B6F7C"
  },
  "mono": {
-  "fontSize": 13,
-  "color": "#8E9FB5"
+  "fontSize": 12,
+  "font": "mono",
+  "color": "#93A6B0"
  },
  "accent": {
   "color": "powerArc"
@@ -237,62 +255,67 @@
   "color": "abyssalCryo"
  },
  "hud-chip": {
-  "bg": "#10151CE6",
+  "bg": "#06090CA6",
   "border": "subtle",
-  "borderColor": "#3A4656",
-  "radius": 9,
+  "borderColor": "#C9A35A29",
+  "chamfer": 0,
   "pad": [
    3,
    8
   ],
   "fontSize": 11,
-  "color": "#8E9FB5",
+  "font": "mono",
+  "color": "#93A6B0",
   "h": 20
  },
  "slot": {
-  "bg": "#131922",
+  "bg": "#131D2566",
   "border": "subtle",
-  "borderColor": "#3A4656",
-  "radius": 4,
+  "borderColor": "#C9A35A29",
   "align": "center",
   "fontSize": 11,
-  "color": "#67788E",
-  "hoverBorder": "#FFB830",
-  "hoverBg": "#241D10",
+  "font": "mono",
+  "color": "#5B6F7C",
+  "hoverBorder": "#C9A35ABF",
+  "hoverBg": "#1A27318C",
   "w": 56,
-  "h": 56
+  "h": 56,
+  "brackets": "amber"
  },
  "slot-rare": {
-  "borderColor": "poiseBrass",
-  "bg": "#221A10",
-  "color": "poiseBrass"
+  "borderColor": "#39D3C5",
+  "bg": "#131D2566",
+  "color": "#39D3C5"
  },
  "slot-epic": {
-  "borderColor": "#6A249E",
-  "bg": "#1A1024",
-  "color": "#9D5BD8"
+  "borderColor": "#E06BD8",
+  "bg": "#131D2566",
+  "color": "#E06BD8"
  },
  "tab": {
-  "bg": "#1B222C",
+  "bg": "transparent",
   "border": "subtle",
-  "borderColor": "#232D3A",
+  "borderColor": "transparent",
   "align": "center",
-  "fontSize": 9,
+  "fontSize": 11,
   "fontWeight": "bold",
+  "font": "display",
   "letterSpacing": 0,
-  "color": "#8E9FB5",
-  "hoverBorder": "#4A5A70",
-  "hoverColor": "#C9D1D9",
+  "color": "#93A6B0",
+  "hoverBorder": "#C9A35A29",
+  "hoverBg": "#1A273166",
+  "hoverColor": "#ECE4D3",
   "pad": [
    4,
    0
   ],
-  "h": 32
+  "chamfer": 4,
+  "h": 30
  },
  "tab-selected": {
-  "bg": "#252E3A",
-  "color": "#EDF1F6",
-  "borderColor": "#FFB830"
+  "bg": "#FFB45412",
+  "color": "#FFB454",
+  "borderColor": "#FFB4548C"
  },
  "screen": {
   "bg": "transparent",
@@ -304,7 +327,47 @@
   "shrink": 0
  },
  "voltage-rail": {
-  "bg": "#C79A4B",
+  "bg": "#C9A35A",
   "w": 3
+ },
+ "value-teal": {
+  "font": "mono",
+  "color": "#39D3C5"
+ },
+ "value-amber": {
+  "font": "mono",
+  "color": "#FFB454"
+ },
+ "value-blue": {
+  "font": "mono",
+  "color": "#5AA9FF"
+ },
+ "value-green": {
+  "font": "mono",
+  "color": "#9FE063"
+ },
+ "value-red": {
+  "font": "mono",
+  "color": "#FF5F52"
+ },
+ "value-magenta": {
+  "font": "mono",
+  "color": "#E06BD8"
+ },
+ "value-faint": {
+  "font": "mono",
+  "color": "#5B6F7C"
+ },
+ "micro-label": {
+  "fontSize": 10,
+  "font": "mono",
+  "letterSpacing": 3,
+  "color": "#5B6F7C"
+ },
+ "group-label": {
+  "fontSize": 11,
+  "font": "mono",
+  "letterSpacing": 3,
+  "color": "#C9A35A"
  }
 }

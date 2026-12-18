@@ -12,6 +12,27 @@ public final class BrambleSentinel extends BoxmodelMob {
    public boolean shielded;
    public int liveTethers;
    private int tetherScanCd;
+   /** R18 W3: THE BESPOKE MOVE SET (the Act I anchor used the generic
+    * melee only - no move set of its own). Mirrors the proven
+    * Valkor/Ophir/Solis contract: windup ticks -> attackLanded
+    * (MobManager resolves damage through the canonical playerHit path)
+    * + telegraph decal + its OWN voice.
+    *   state 1: floodgate slam  (CIRCLE 3.4 m, 800 ms windup)
+    *   state 2: vine whip lash  (CONE 4.6 m,   600 ms windup)
+    *   state 3: root burst      (RING 6.0 m,   900 ms windup, unparryable) */
+   public int attackState;
+   public int attackT;
+   public boolean attackLanded;
+   public boolean telegraphActive;
+
+   /** the attacks.json id for the live telegraph decal (geometry parity) */
+   public String decalAttackId() {
+      return switch (this.attackState) {
+         case 1 -> "bramble_floodgate_slam";
+         case 2 -> "bramble_vine_whip_lash";
+         default -> "bramble_root_burst";
+      };
+   }
 
    public BrambleSentinel(double var1, double var3, double var5, Rng var7) {
       super(Kind.BRAMBLE_SENTINEL, var1, var3, var5, var7);
@@ -60,6 +81,42 @@ public final class BrambleSentinel extends BoxmodelMob {
          this.shielded = this.liveTethers > 0;
       }
 
+      // R18 W3: the bespoke attack machine. attackCd is shared with the
+      // legacy melee (super.mobTick) so the two can never double-fire; the
+      // shielded (tethered) state suppresses the whole machine - kill the
+      // tethers first (the canon counterplay).
+      double bdx = var2 - this.x;
+      double bdz = var6 - this.z;
+      double bd2 = bdx * bdx + bdz * bdz;
+      if (this.attackT > 0) {
+         this.attackT--;
+         this.telegraphActive = this.attackT > 4;
+         if (this.attackT == 0) {
+            this.attackLanded = true;
+            this.telegraphActive = false;
+         }
+      } else if (this.staggerTicks <= 0 && this.attackCd <= 0 && var8 && !this.shielded) {
+         if (bd2 < 11.56) {
+            this.attackState = 1;
+            this.attackT = 16;
+            this.attackCd = 34;
+         } else if (bd2 < 21.16) {
+            this.attackState = 2;
+            this.attackT = 12;
+            this.attackCd = 28;
+         } else if (bd2 < 64.0) {
+            this.attackState = 3;
+            this.attackT = 18;
+            this.attackCd = 46;
+         }
+
+         if (this.attackT > 0) {
+            this.attackLanded = false;
+            this.telegraphActive = true;
+            this.queueCue("boss_roar_bramble", 1.0F);
+         }
+      }
+
       super.mobTick(var1, var2, var4, var6, var8);
    }
 
@@ -67,11 +124,20 @@ public final class BrambleSentinel extends BoxmodelMob {
    protected String primaryClip() {
       boolean var1 = Math.abs(this.vx) + Math.abs(this.vz) > 0.05;
       if (this.dead) {
-         return "vine_break";
+         return "death";
+      } else if (this.staggerTicks > 0) {
+         return "stagger";
+      } else if (this.attackState == 1 && this.attackT > 0) {
+         return this.attackT > 7 ? "telegraph_floodgate_slam" : "sluice_slam";
+      } else if (this.attackState == 2 && this.attackT > 0) {
+         return "vine_whip_lash";
+      } else if (this.attackState == 3 && this.attackT > 0) {
+         return "root_burst";
       } else if (this.hurtFlash > 0) {
          return "vine_break";
       } else if (this.shielded) {
-         return "sluice_slam";
+         // the held guard pose (the raised-gate stance from the telegraph clip)
+         return "telegraph_floodgate_slam";
       } else {
          return var1 ? "walk" : "idle";
       }

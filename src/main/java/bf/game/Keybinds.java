@@ -381,6 +381,16 @@ public final class Keybinds {
          save();
          System.out.println("[keybinds] R10 view migration: F5 = third-person camera (VIEW); backface cull moved to F12");
       }
+
+      // UI INTEGRATION HANDOFF section 5: F10 now owns ONLY the RTX voxel-GI
+      // hotkey. Any saved file that still binds DEBUG_VIEW to the old F10
+      // default gets it moved to the free P key once - without this one F10
+      // press fired the GI cycle AND the debug-view cycle.
+      if (BINDS.getOrDefault("DEBUG_VIEW", 80) == 299) {
+         BINDS.put("DEBUG_VIEW", 80);
+         save();
+         System.out.println("[keybinds] UI integration migration: F10 = RTX GLOBAL ILLUM hotkey; debug view moved to P");
+      }
    }
 
    public static enum InputAction {
@@ -424,7 +434,12 @@ public final class Keybinds {
       DEBUG_OVERLAY("F3"),
       PROFILER("F4"),
       PERF_DUMP("F9"),
-      DEBUG_VIEW("F10"),
+      // UI INTEGRATION HANDOFF section 5: F10 is the RTX voxel-GI hotkey and
+      // must stay it (InputController fires the GI cycle on the raw key
+      // BEFORE the binding chain). DEBUG_VIEW therefore leaves F10 for the
+      // free P key - without this one F10 press fired BOTH the GI cycle and
+      // the debug-view cycle (conflict audited 2026-12-16).
+      DEBUG_VIEW("P"),
       CULL("F12"),
       VIEW("F5"),
       HIDE_HUD("F1"),

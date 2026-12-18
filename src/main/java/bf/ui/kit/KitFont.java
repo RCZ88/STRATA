@@ -30,6 +30,16 @@ import org.lwjgl.opengl.GL45C;
  * The atlas is bounded by the on-demand grow cursor; a missing CJK font
  * degrades to the '?' fallback instead of failing boot.
  *
+ * UI V2 SURVEY-INSTRUMENT typography (two design references, bundled OFL
+ * TTFs instanced from the google/fonts variable sources, never hotlinked):
+ * page 0 REGULAR = Inter (body), page 1 BOLD = Space Grotesk Medium
+ * (display/headers/labels, wide tracking comes from style letterSpacing),
+ * page 3 MONO = JetBrains Mono (telemetry/keys/values). Every new face has
+ * a graceful fallback chain through the previous round's faces (Barlow,
+ * Chakra Petch SemiBold, IBM Plex Mono) down to the shipped DejaVu, so a
+ * missing optional TTF degrades to a verified face instead of failing boot.
+ * Licenses ship as OFL-*.txt alongside the fonts. CJK stays page 2.
+ *
  * Rasterization uses headless-safe AWT (verified: java.awt.headless=true
  * still rasterizes BufferedImage text), so this works in every environment
  * the game already runs in - including the headless test gates (construct
@@ -52,7 +62,8 @@ public final class KitFont {
     public static final int REGULAR = 0;
     public static final int BOLD = 1;
     public static final int CJK = 2;       // on-demand fallback page
-    private static final int PAGES = 3;
+    public static final int MONO = 3;      // IBM Plex Mono (telemetry/labels)
+    private static final int PAGES = 4;
     private static final int ATLAS_SIZE = 1024;
     private static final float PX = 32.0F; // rasterization size = 1 font unit
 
@@ -78,16 +89,21 @@ public final class KitFont {
             glyphs[i] = new HashMap<>();
         }
         try {
-            fonts[REGULAR] = loadFont("/fonts/DejaVuSans.ttf");
-            fonts[BOLD] = loadFont("/fonts/DejaVuSans-Bold.ttf");
+            // v2 survey-instrument typography with graceful fallback chains
+            // (bundle first, previous round's face second, verified legacy last)
+            fonts[REGULAR] = loadFontChain("/fonts/Inter-Regular.ttf", "body:/fonts/Barlow-Regular.ttf");
+            fonts[BOLD] = loadFontChain("/fonts/SpaceGrotesk-Medium.ttf", "body:/fonts/ChakraPetch-SemiBold.ttf");
         } catch (Exception e) {
             throw new IllegalStateException("UiKit font resources missing: " + e, e);
         }
         fonts[CJK] = tryLoadFont("/fonts/NotoSansSC-Regular.ttf");
+        fonts[MONO] = tryLoadFontChain("/fonts/JetBrainsMono-Regular.ttf", "/fonts/IBMPlexMono-Regular.ttf");
         // Rasterize the common set up-front so the first screens have zero
         // lazy stalls: ASCII + Latin-1 + Latin Extended-A + arrows/punct.
-        for (int page = 0; page <= BOLD; page++) {
-            rasterizePage(page);
+        for (int page = 0; page < PAGES; page++) {
+            if (page != CJK && fonts[page] != null) {
+                rasterizePage(page);
+            }
         }
         if (!headless) {
             // empty CJK atlas (alpha-masked like the other pages)
@@ -100,6 +116,29 @@ public final class KitFont {
             return loadFont(resource);
         } catch (Exception e) {
             System.err.println("[uikit-font] optional font missing, fallback in use: " + resource);
+            return null;
+        }
+    }
+
+    /** loads the first resource that exists on the classpath. A fallback
+     *  may be prefixed with an arbitrary label + ':' (ignored) so call sites
+     *  can document the role of each chain hop inline. */
+    private static Font loadFontChain(String first, String fallback) throws IOException, FontFormatException {
+        if (KitFont.class.getResourceAsStream(first) != null) {
+            return loadFont(first);
+        }
+        String fb = fallback;
+        int c = fb.indexOf(':');
+        if (c >= 0 && c <= 8) fb = fb.substring(c + 1);
+        return loadFont(fb);
+    }
+
+    /** optional-font variant of the load chain (telemetry mono may be absent in old zips). */
+    private static Font tryLoadFontChain(String first, String fallback) {
+        try {
+            return loadFontChain(first, fallback);
+        } catch (Exception e) {
+            System.err.println("[uikit-font] optional font missing, fallback in use: " + first);
             return null;
         }
     }
@@ -219,6 +258,18 @@ public final class KitFont {
     /** true when the CJK source font shipped (localization readiness). */
     public boolean cjkAvailable() {
         return fonts[CJK] != null;
+    }
+
+    /** true when the IBM Plex Mono telemetry page shipped (prototype typography). */
+    public boolean monoAvailable() {
+        return fonts[MONO] != null;
+    }
+
+    /** which resource face actually backs a page ("barlow"/"chakra petch"/
+     *  "ibm plex mono"/"noto sans sc"/"dejavu sans[ bold]") - test + boot-log hook. */
+    public String faceName(int page) {
+        Font f = (page >= 0 && page < PAGES) ? fonts[page] : null;
+        return f != null ? f.getFamily().toLowerCase(java.util.Locale.ROOT) : "none";
     }
 
     /** R14: rasterize ONE missing glyph into the on-demand CJK atlas page.

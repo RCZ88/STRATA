@@ -51,7 +51,22 @@ public final class Screens {
     /** S3: the active CATEGORY CHIP: all|resources|tools|circuitry|schematics
     *  (the mission chips mapped onto the REAL item data - see invCategoryOf). */
     private static String invCat = "all";
+    /** STRATA-1.0.1 W2 ARMOR PICKER: the slot being fitted (-1 = closed) and
+    *  the selected candidate itemId. Clicking a doll slot opens the picker;
+    *  picking a piece shows the COMPARE readout; EQUIP runs the authoritative
+    *  equipArmorFromPack swap. */
+    private static int armorPickerSlot = -1;
+    private static int armorPickerSel = 0;
     private static String craftTag = "all";
+    // ---- UI INTEGRATION HANDOFF section 5: the generic confirm dialog -------
+    // Destructive navigation (NEW WORLD) must never run without an explicit
+    // confirm, and the confirm itself is data-safe: the YES branch saves the
+    // live world FIRST (zero data loss) and only then regenerates. The old
+    // seed's rows stay in the database (seeds coexist), so nothing is
+    // silently overwritten.
+    private static final int CONFIRM_NONE = 0;
+    private static final int CONFIRM_NEW_WORLD = 1;
+    private static int pendingConfirm = CONFIRM_NONE;
     /** R14B P1: the settings search box - filters registry rows by label,
     *  help text and id (the typed registry is the authority). */
     private static String settingsSearch = "";
@@ -71,11 +86,16 @@ public final class Screens {
     }
 
     public static void onOpen(String screen) {
+        // STRATA-1.0.1 W2: the armor picker is modal to its own screen
+        if (!("armor".equals(screen) || "confirm".equals(screen))) {
+            armorPickerSlot = -1;
+            armorPickerSel = 0;
+        }
         switch (screen) {
             case "inventory" -> invSelected = -1;
             case "crafting" -> {
             }
-            case "graphics", "display", "audio", "sim" -> syncSettingsRows();
+            case "graphics", "display", "audio", "sim", "camera" -> syncSettingsRows();
             default -> {
             }
         }
@@ -99,7 +119,7 @@ public final class Screens {
             case "character" -> bindCharacter(s);
             case "controls" -> bindControls(s);
             case "codex" -> bindCodex(s);
-            case "graphics", "display", "audio", "sim" -> bindSettings(s);
+            case "graphics", "display", "audio", "sim", "camera" -> bindSettings(s);
             case "confirm" -> bindConfirm();
             case "pause" -> bindPause(s);
             default -> {
@@ -811,7 +831,10 @@ public final class Screens {
         KitDocument.MODEL.set("armor.slots", slots);
         setIfChanged("armor.dr", String.format(Locale.ROOT, "%.0f%%", eq.drTotal() * 100));
         setIfChanged("armor.defense", String.valueOf(eq.flatDefense()));
-        setIfChanged("armor.poise", String.format(Locale.ROOT, "%.0f%%", eq.poiseResist() * 100));
+        // STRATA-1.0.1 SPEC: Poise is an ADDITIVE FLAT attribute - pieces sum
+        // their poiseResist (x1.25 at 2+ set pieces) into POISE POINTS on the
+        // 100-point bar, NOT a percentage. The readout shows plain points.
+        setIfChanged("armor.poise", String.valueOf(Math.round(eq.poiseResist() * 100.0F)));
         setIfChanged("armor.set", eq.dominantSet() == null ? "NONE" : eq.dominantSet());
         setIfChanged("armor.setPieces", String.valueOf(
             eq.dominantSet() == null ? 0 : eq.piecesOfSet(eq.dominantSet())));
@@ -842,8 +865,10 @@ public final class Screens {
             setIfChanged("armor.gridLoad", "- / - kW");
         }
 
-        // 3-socket weapon loadout: DISPLAY ONLY (the modular-vs-Mk canon
-        // ruling is open - Track F decision 3; no mutation from this screen)
+        // 3-socket weapon loadout: HEAD / CAPACITOR / RELIC - the canon 1.0
+        // ruling LANDED (3-socket modular, Track F closed): still DISPLAY ONLY
+        // on this screen (no mutation here; sockets are managed by the
+        // loadout/crafting flows).
         bf.item.WeaponLoadout wl = s.loadout();
         String[] socketNames = {"HEAD // CUTTER", "CAPACITOR // ARC CORE", "RELIC // WARDEN'S LAMP"};
         List<Map<String, Object>> sockets = new ArrayList<>(3);
@@ -856,6 +881,113 @@ public final class Screens {
             sockets.add(m);
         }
         KitDocument.MODEL.set("armor.sockets", sockets);
+
+        // ===================================================== W2 ARMOR PICKER
+        syncArmorPicker(s);
+    }
+
+    /** STRATA-1.0.1 W2: builds the picker model - owned pieces compatible with
+     *  the picked slot, plus the COMPARE readout of the selected candidate
+     *  against the currently worn piece. Only REAL owned pieces appear; the
+     *  pack is the authority (state.inventory through Services.inventory()). */
+    private static void syncArmorPicker(KitApp.Services s) {
+        boolean open = armorPickerSlot >= 0 && armorPickerSlot < 4;
+        KitDocument.MODEL.set("armor.pickerOpen", open);
+        KitDocument.MODEL.set("armor.pickerClosed", !open);
+        if (!open) {
+            KitDocument.MODEL.set("armor.picker", List.of());
+            return;
+        }
+
+        String[] slotNames = {"HELMET // VISOR", "CHEST // RIG HARNESS", "LEGS // EXOSKELETON", "BOOTS // MAG-BOOTS"};
+        String[] slotKeys = {"head", "chest", "legs", "boots"};
+
+        // owned compatible pieces, deduped by id, sorted mk-desc
+        Map<Integer, Integer> owned = new LinkedHashMap<>();
+        for (int i = 0; i < PlayerInventory.SIZE; i++) {
+            var st = s.inventory().get(i);
+            if (st.isEmpty()) continue;
+            var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
+            if (piece == null || piece.broken || !piece.slot.equals(slotKeys[armorPickerSlot])) continue;
+            owned.merge(st.itemId, st.count, Integer::sum);
+        }
+        List<Integer> ids = new ArrayList<>(owned.keySet());
+        ids.sort((a, b) -> {
+            var pa = bf.game.ArmorRegistry.pieceFor(a);
+            var pb = bf.game.ArmorRegistry.pieceFor(b);
+            int d = (pb == null ? 0 : pb.mk) - (pa == null ? 0 : pa.mk);
+            return d != 0 ? d : Integer.compare(a, b);
+        });
+        if (armorPickerSel > 0 && !owned.containsKey(armorPickerSel)) {
+            armorPickerSel = 0; // candidate left the pack - selection cleared
+        }
+
+        List<Map<String, Object>> picker = new ArrayList<>(ids.size());
+        for (int id : ids) {
+            var piece = bf.game.ArmorRegistry.pieceFor(id);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("icon", id);
+            m.put("name", piece != null ? piece.key.replace('_', ' ').toUpperCase(Locale.ROOT) : nameOf(id));
+            m.put("mk", piece != null ? "MK" + piece.mk : "");
+            m.put("set", piece != null ? piece.set : "");
+            m.put("count", "x" + owned.get(id));
+            m.put("sel", id == armorPickerSel);
+            picker.add(m);
+        }
+        KitDocument.MODEL.set("armor.picker", picker);
+        setIfChanged("armor.pickerTitle", "FITTING: " + slotNames[armorPickerSlot]
+            + " - " + ids.size() + " OWNED PIECE(S)");
+        setIfChanged("armor.pickerEmpty", ids.isEmpty()
+            ? "NO COMPATIBLE PIECE IN THE CARGO PACK - SALVAGE OR CRAFT ONE FIRST"
+            : "");
+
+        // ---- COMPARE: selected candidate vs the currently worn piece -------
+        bf.item.Equipment eq = s.equipment();
+        int cur = eq.slot(armorPickerSlot);
+        setIfChanged("armor.cmpCur", cur > 0 ? nameOf(cur) : "NONE");
+        if (armorPickerSel > 0) {
+            var cand = bf.game.ArmorRegistry.pieceFor(armorPickerSel);
+            var worn = cur > 0 ? bf.game.ArmorRegistry.pieceFor(cur) : null;
+            setIfChanged("armor.cmpName", nameOf(armorPickerSel));
+            setIfChanged("armor.cmpMk", "MK" + (cand != null ? cand.mk : 0)
+                + " / OWNED: x" + String.valueOf(ownedCount(armorPickerSel)));
+            setIfChanged("armor.cmpSet", cand != null ? cand.set.toUpperCase(Locale.ROOT) : "-");
+            setIfChanged("armor.cmpDef", cmpDelta(cand != null ? cand.defense : 0, worn != null ? worn.defense : 0, false));
+            setIfChanged("armor.cmpDr", cmpDelta(Math.round((cand != null ? cand.dr : 0) * 100),
+                Math.round((worn != null ? worn.dr : 0) * 100), false) + "%");
+            setIfChanged("armor.cmpPoise", cmpDelta(Math.round((cand != null ? cand.poiseResist : 0) * 100),
+                Math.round((worn != null ? worn.poiseResist : 0) * 100), false));
+            setIfChanged("armor.cmpHazGloom", cmpHaz(cand, worn, "gloom"));
+            setIfChanged("armor.cmpHazThermal", cmpHaz(cand, worn, "thermal"));
+            setIfChanged("armor.cmpHazPressure", cmpHaz(cand, worn, "pressure"));
+            setIfChanged("armor.cmpHazThinAir", cmpHaz(cand, worn, "thin_air"));
+        } else {
+            setIfChanged("armor.cmpName", "SELECT A PIECE TO COMPARE");
+            for (String k : new String[]{"armor.cmpMk", "armor.cmpSet", "armor.cmpDef", "armor.cmpDr", "armor.cmpPoise",
+                "armor.cmpHazGloom", "armor.cmpHazThermal", "armor.cmpHazPressure", "armor.cmpHazThinAir"}) {
+                setIfChanged(k, "-");
+            }
+        }
+    }
+
+    /** how many of the candidate id the pack holds (picker list count). */
+    private static int ownedCount(int itemId) {
+        KitApp.Services s = svcRef;
+        return s == null ? 0 : s.inventory().countOf(itemId);
+    }
+
+    /** +2 / -1 / = (higher is better) with an arrow glyph. */
+    private static String cmpDelta(double cand, double worn, boolean lowerBetter) {
+        double d = cand - worn;
+        if (Math.abs(d) < 0.005) return "=";
+        boolean better = lowerBetter ? d < 0 : d > 0;
+        return String.format(Locale.ROOT, "%s%.0f%s", better ? "+" : "", d, better ? " ^" : " v");
+    }
+
+    private static String cmpHaz(bf.game.ArmorRegistry.Piece cand, bf.game.ArmorRegistry.Piece worn, String key) {
+        float cv = cand != null ? cand.hazardResist.getOrDefault(key, 0.0F) : 0.0F;
+        float wv = worn != null ? worn.hazardResist.getOrDefault(key, 0.0F) : 0.0F;
+        return cmpDelta(Math.round(cv * 100), Math.round(wv * 100), false) + "%";
     }
 
     // ===================================================== CHARACTER
@@ -907,6 +1039,7 @@ public final class Screens {
         setIfChanged("kb.conflicts", sb.length() == 0 ? "NO CONFLICTS" : sb.toString());
         setIfChanged("kb.gamepad", bf.ui.kit.GamepadNav.present()
             ? "CONTROLLER: " + bf.ui.kit.GamepadNav.name() : "CONTROLLER: NONE DETECTED");
+        setIfChanged("kb.imeGuard", bf.util.LinuxIme.statusLine());
     }
 
     /** key capture while rebinding (called from KitApp.key). */
@@ -967,6 +1100,13 @@ public final class Screens {
                         m.put("isCard", true);
                         m.put("title", e.title);
                         m.put("desc", e.desc);
+                        // STRATA-1.0.1 W3: the VISUAL codex - cards carry their
+                        // resolved block/item icon (atlas cube, glyph or the
+                        // boxmodel projection through ItemIcons), never a
+                        // text-only row when the asset exists.
+                        int iconId = bf.ui.GuideData.iconId(e.icon);
+                        m.put("icon", iconId);
+                        m.put("hasIcon", iconId > 0);
                         if (e.stats != null && e.stats.length > 0) {
                             m.put("text", String.join(" | ", e.stats));
                         }
@@ -975,6 +1115,25 @@ public final class Screens {
                         m.put("isMob", true);
                         m.put("title", e.title);
                         m.put("desc", e.desc);
+                        // W3: mobs get a REAL icon when a canon spawn egg of
+                        // that name exists (the R16 egg glyphs), else the
+                        // tested bestiary badge initials.
+                        int mobIcon = 0;
+                        try {
+                            String eggKey = "egg_" + e.title.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace("'", "");
+                            mobIcon = bf.game.ItemRegistry.get().resolve(eggKey);
+                        } catch (Exception ignore) {
+                        }
+                        if (mobIcon <= 0) {
+                            var badge = bf.ui.GuideData.mobIconDraw(e.title, e.tag);
+                            m.put("badge", badge.letters);
+                            m.put("hasBadge", Boolean.TRUE);
+                        } else {
+                            m.put("badge", "");
+                            m.put("hasBadge", Boolean.FALSE);
+                        }
+                        m.put("icon", mobIcon);
+                        m.put("hasIcon", mobIcon > 0);
                         m.put("text", "HP " + e.hp + " | DMG " + e.dmg + " | POISE " + e.poise
                             + (e.tag != null && !e.tag.isEmpty() ? " | " + e.tag : ""));
                     }
@@ -995,7 +1154,7 @@ public final class Screens {
      *  (an unregistered setting cannot appear; every row is real). */
     private static void syncSettingsRows() {
         String q = settingsSearch.toLowerCase(Locale.ROOT).trim();
-        for (String screen : new String[]{"graphics", "display", "audio", "sim"}) {
+        for (String screen : new String[]{"graphics", "display", "audio", "sim", "camera"}) {
             KitDocument d = KitApp.document(screen);
             if (d == null) continue;
             KitElement rows = KitApp.findByRawId(d.root, screen + ".rows");
@@ -1007,12 +1166,10 @@ public final class Screens {
                 if (!st.id.startsWith(prefix)) continue;
                 total++;
                 // R14B P1: searchable settings - match on label, help text or
-                // registry id; an empty query shows the full category.
-                if (!q.isEmpty()) {
-                    String hay = (st.label + " " + (st.help == null ? "" : st.help)
-                        + " " + st.id).toLowerCase(Locale.ROOT);
-                    if (!hay.contains(q)) continue;
-                }
+                // registry id; an empty query shows the full category. The
+                // rule is factored into settingMatchesSearch so the R16
+                // findability proof exercises the REAL filter, not a copy.
+                if (!settingMatchesSearch(st, q)) continue;
                 rows.children.add(buildSettingRow(st));
             }
             KitElement note = KitApp.findByRawId(d.root, screen + ".note");
@@ -1023,6 +1180,17 @@ public final class Screens {
                     : rows.children.size() + "/" + total + " SETTINGS MATCH \"" + settingsSearch.toUpperCase(Locale.ROOT) + "\"";
             }
         }
+    }
+
+    /** R14B P1 filter rule (public for the R16 findability proof): a row is
+     *  shown when the query is empty or matches the label, the help text or
+     *  the registry id. THE search path for every settings screen. */
+    public static boolean settingMatchesSearch(bf.gfx.SettingsRegistry.Setting st, String query) {
+        String q = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
+        if (q.isEmpty()) return true;
+        String hay = (st.label + " " + (st.help == null ? "" : st.help) + " " + st.id)
+            .toLowerCase(Locale.ROOT);
+        return hay.contains(q);
     }
 
     /** one registry setting -> label + control + help row (styled by JSON classes). */
@@ -1137,6 +1305,10 @@ public final class Screens {
             setIfChanged("disp.gpuDetected", "DETECTED ADAPTERS: "
                 + (adapters.isEmpty() ? "ENUMERATION UNAVAILABLE ON THIS PLATFORM" : String.join(" | ", adapters)));
             setIfChanged("disp.gpuSaved", bf.gfx.GpuPrefs.savedModeLabel());
+            // HANDOFF SECTION 3: the driver fact is its own line - the
+            // nvidia-smi precondition gates the NVIDIA offload apply, so the
+            // screen must say plainly when the driver is unavailable.
+            setIfChanged("disp.gpuDriver", bf.gfx.GpuPrefs.nvidiaDriverLabel());
             setIfChanged("disp.gpuRestartPending", !bf.gfx.GpuPrefs.savedModeActive());
             setIfChanged("disp.monitors", ds.monitorCount() + " DISPLAY(S)");
         }
@@ -1188,13 +1360,31 @@ public final class Screens {
             case "nav.codex" -> KitApp.show("codex");
             case "nav.graphics" -> KitApp.show("graphics");
             case "nav.display" -> KitApp.show("display");
+            case "nav.camera" -> KitApp.show("camera");
             case "nav.audio" -> KitApp.show("audio");
             case "nav.sim" -> KitApp.show("sim");
+            // UI INTEGRATION HANDOFF section 5: MAIN MENU is reachable from
+            // pause. Zero data loss: the live world is saved BEFORE the hub
+            // opens (the hub's SAVE AND QUIT stays the only path to exit).
+            case "nav.mainMenu" -> {
+                int n = s.saveNow();
+                if (n > 0) {
+                    s.toast("WORLD SAVED (" + n + " CHUNKS)");
+                }
+                KitApp.show("main_menu");
+            }
 
             // ---- pause
             case "pause.new" -> {
-                KitApp.close();
-                s.regenerate(System.currentTimeMillis());
+                // destructive action law: confirm first, save before execute
+                KitDocument.MODEL.set("confirm.title", "START A NEW WORLD?");
+                KitDocument.MODEL.set("confirm.body",
+                    "THE CURRENT WORLD IS SAVED FIRST, THEN A FRESH SEED IS "
+                        + "GENERATED. THE OLD SEED KEEPS ITS SAVE IN THE DATABASE "
+                        + "- NOTHING IS OVERWRITTEN SILENTLY.");
+                KitDocument.MODEL.set("confirm.isGeneric", true);
+                pendingConfirm = CONFIRM_NEW_WORLD;
+                KitApp.push("confirm");
             }
             case "pause.save" -> {
                 int n = s.saveNow();
@@ -1205,6 +1395,13 @@ public final class Screens {
                 int n = s.saveNow();
                 KitApp.notify("SAVE", n > 0 ? "SAVED" : "UNAVAILABLE");
                 s.quit();
+            }
+            case "pause.diagnostics" -> {
+                // W3: the F4 graph page reachable through the UI too - opens the
+                // STATS page and closes the menu so the graphs are in view.
+                if (s.openDiagnostics()) {
+                    KitApp.close();
+                }
             }
             case "pause.quit" -> s.quit();
 
@@ -1248,12 +1445,48 @@ public final class Screens {
                 }
             }
             case "inv.equipHeld" -> {
+                // STRATA-1.0.1 UI FIX (equipment flow): the EQUIP action now
+                // works from BOTH the cursor AND the selection. The old
+                // handler only recognized a picked-up cursor stack - a player
+                // who SELECTED an armor piece in the pack/hotbar and clicked
+                // [ EQUIP TO RIG ] got "CANNOT EQUIP" (armor page and pack
+                // felt like two disconnected worlds). Selection now runs the
+                // AUTHORITATIVE equipFromPack (ownership + slot swap + the
+                // previously worn piece returns to the pack). The held path
+                // also stops discarding the whole stack: exactly ONE piece is
+                // consumed from the cursor stack.
                 ItemStack held = KitApp.heldStack();
-                if (held != null && !held.isEmpty() && s.equipPiece(held.itemId)) {
-                    KitApp.setHeld(null, -1); // the piece is on the doll now
-                    s.toast("ARMOR EQUIPPED");
+                if (held != null && !held.isEmpty()) {
+                    // STRATA-1.0.1 (lossless swap): free the target slot FIRST
+                    // (the previously worn piece returns to the pack) - a bare
+                    // equipPiece would silently overwrite it.
+                    var piece = bf.game.ArmorRegistry.pieceFor(held.itemId);
+                    int slotIdx = piece != null && !piece.broken
+                        ? bf.item.Equipment.slotIndexFor(piece.slot) : -1;
+                    boolean slotFree = slotIdx >= 0
+                        && (s.equipment().slot(slotIdx) == 0 || s.unequipPiece(slotIdx) > 0);
+                    if (slotFree && s.equipPiece(held.itemId)) {
+                        held.count--;
+                        if (held.count <= 0) KitApp.setHeld(null, -1);
+                        s.toast("ARMOR EQUIPPED");
+                    } else if (!slotFree) {
+                        s.toast("CARGO PACK FULL - CLEAR A SLOT TO SWAP");
+                    } else {
+                        s.toast("CANNOT EQUIP (NOT A VALID PIECE, BROKEN, OR ALREADY WORN)");
+                    }
+                } else if (invSelected >= 0 && invSelected < PlayerInventory.SIZE
+                    && !s.inventory().get(invSelected).isEmpty()) {
+                    ItemStack st = s.inventory().get(invSelected);
+                    int rc = s.equipFromPack(st.itemId);
+                    if (rc == 1) {
+                        s.toast("EQUIPPED: " + nameOf(st.itemId));
+                    } else if (rc == -1) {
+                        s.toast("CARGO PACK FULL - SWAP REVERTED");
+                    } else {
+                        s.toast("CANNOT EQUIP (NOT A VALID PIECE, BROKEN, OR ALREADY WORN)");
+                    }
                 } else {
-                    s.toast("CANNOT EQUIP (NOT A VALID PIECE, BROKEN, OR ALREADY WORN)");
+                    s.toast("SELECT OR HOLD AN ARMOR PIECE TO EQUIP");
                 }
             }
             case "inv.dropHeld" -> {
@@ -1312,6 +1545,53 @@ public final class Screens {
             case "craft.tag.special" -> craftTag = "special";
 
             // ---- armor
+            case "armor.slotClick" -> {
+                // W2: clicking a doll slot opens the FITTING PICKER
+                if (itemIndex >= 0 && itemIndex < 4) {
+                    armorPickerSlot = itemIndex;
+                    armorPickerSel = 0;
+                }
+            }
+            case "armor.pickSelect" -> {
+                // W2: select a candidate from the picker list (itemIndex -> row)
+                List<?> picker = (List<?>) KitDocument.MODEL.get("armor.picker");
+                if (picker != null && itemIndex >= 0 && itemIndex < picker.size()) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> m = (Map<String, Object>) picker.get(itemIndex);
+                    Number icon = (Number) m.get("icon");
+                    if (icon != null) {
+                        armorPickerSel = icon.intValue();
+                    }
+                }
+            }
+            case "armor.equipSelected" -> {
+                // W2: the authoritative equip (ownership + swap + mirrors)
+                if (armorPickerSel > 0 && svcRef != null) {
+                    int rc = svcRef.equipFromPack(armorPickerSel);
+                    if (rc == 1) {
+                        svcRef.toast("EQUIPPED: " + nameOf(armorPickerSel));
+                        armorPickerSel = 0;
+                    } else if (rc == -1) {
+                        svcRef.toast("CARGO PACK FULL - SWAP REVERTED");
+                    } else {
+                        svcRef.toast("CANNOT EQUIP (NOT IN THE PACK OR BROKEN)");
+                    }
+                }
+            }
+            case "armor.unequipSlot" -> {
+                // W2: explicit UNEQUIP for the slot being fitted
+                if (armorPickerSlot >= 0 && svcRef != null) {
+                    int removed = svcRef.unequipPiece(armorPickerSlot);
+                    svcRef.toast(removed > 0
+                        ? "UNEQUIPPED: " + nameOf(removed) + " - RETURNED TO THE PACK"
+                        : "SLOT ALREADY EMPTY");
+                    if (removed > 0) armorPickerSel = 0;
+                }
+            }
+            case "armor.pickerClose" -> {
+                armorPickerSlot = -1;
+                armorPickerSel = 0;
+            }
             case "armor.unequip" -> {
                 int removed = s.unequipPiece(itemIndex);
                 if (removed > 0) {
@@ -1321,12 +1601,31 @@ public final class Screens {
                 }
             }
             case "armor.equipHeld" -> {
+                // STRATA-1.0.1 UI FIX (equipment flow): mirror of inv.equipHeld
+                // - consume exactly ONE piece from the cursor stack (the old
+                // path threw the whole stack away after equipping) and point
+                // empty-cursor clicks at the FITTING picker (the slot flow).
                 ItemStack held = KitApp.heldStack();
-                if (held != null && !held.isEmpty() && s.equipPiece(held.itemId)) {
-                    KitApp.setHeld(null, -1);
-                    s.toast("ARMOR EQUIPPED");
+                if (held != null && !held.isEmpty()) {
+                    // STRATA-1.0.1 (lossless swap, mirrors inv.equipHeld): free
+                    // the target slot FIRST, then consume exactly ONE piece
+                    // from the cursor stack.
+                    var piece = bf.game.ArmorRegistry.pieceFor(held.itemId);
+                    int slotIdx = piece != null && !piece.broken
+                        ? bf.item.Equipment.slotIndexFor(piece.slot) : -1;
+                    boolean slotFree = slotIdx >= 0
+                        && (s.equipment().slot(slotIdx) == 0 || s.unequipPiece(slotIdx) > 0);
+                    if (slotFree && s.equipPiece(held.itemId)) {
+                        held.count--;
+                        if (held.count <= 0) KitApp.setHeld(null, -1);
+                        s.toast("ARMOR EQUIPPED");
+                    } else if (!slotFree) {
+                        s.toast("CARGO PACK FULL - CLEAR A SLOT TO SWAP");
+                    } else {
+                        s.toast("NOT AN EQUIPPABLE PIECE");
+                    }
                 } else {
-                    s.toast("NOT AN EQUIPPABLE PIECE");
+                    s.toast("HOLD A PIECE, OR CLICK A RIG SLOT TO FIT FROM THE PACK");
                 }
             }
 
@@ -1343,6 +1642,16 @@ public final class Screens {
                 bf.game.Keybinds.resetDefaults();
                 bf.game.Keybinds.save();
                 s.toast("KEYBINDS RESET TO DEFAULTS");
+            }
+            // R18 W1: re-run the Fedora Ctrl+Space guard on demand and
+            // report the honest status (never throws, degrades to a notice).
+            case "kb.imefix" -> {
+                if (bf.util.LinuxIme.uiFixNow()) {
+                    s.toast(bf.util.LinuxIme.status() == bf.util.LinuxIme.CLEAN
+                        ? "NO CONFLICTING DESKTOP BINDING FOUND" : "CTRL+SPACE GUARD APPLIED");
+                } else {
+                    s.toast("GUARD N/A OR FAILED - SEE CONSOLE FOR THE MANUAL ONE-LINER");
+                }
             }
 
             // ---- codex
@@ -1404,6 +1713,28 @@ public final class Screens {
             // ---- display confirm modal
             case "confirm.keep" -> KitApp.finishDisplayConfirm(true);
             case "confirm.revert" -> KitApp.finishDisplayConfirm(false);
+            // ---- generic confirm (handoff section 5 + 6: destructive
+            //      actions need confirm + data safety)
+            case "confirm.yes" -> {
+                int kind = pendingConfirm;
+                pendingConfirm = CONFIRM_NONE;
+                KitDocument.MODEL.set("confirm.isGeneric", false);
+                KitApp.pop(); // close the dialog BEFORE the world swap
+                if (kind == CONFIRM_NEW_WORLD) {
+                    // HARD REQUIREMENT: save before any destructive action
+                    int n = s.saveNow();
+                    if (n > 0) {
+                        s.toast("WORLD SAVED (" + n + " CHUNKS) - GENERATING NEW SEED");
+                    }
+                    s.regenerate(System.currentTimeMillis());
+                    KitApp.notify("NEW WORLD", "OLD SEED ARCHIVED IN THE SAVE DATABASE");
+                }
+            }
+            case "confirm.no" -> {
+                pendingConfirm = CONFIRM_NONE;
+                KitDocument.MODEL.set("confirm.isGeneric", false);
+                KitApp.pop();
+            }
 
             default -> {
             }
@@ -1422,7 +1753,27 @@ public final class Screens {
             default -> null;
         };
         if (v == null) return;
+        // STRATA-1.0.1: picking LOW/MEDIUM/HIGH/ULTRA stages the WHOLE coherent
+        // preset (every owned row flips immediately); picking CUSTOM stages
+        // nothing (it is a display state, not an action).
+        if ("graphics.qualityTier".equals(settingId)) {
+            if ("custom".equals(v)) {
+                // re-stage the current truth so the row does not stick on custom
+                bf.gfx.SettingsRegistry.stage("graphics.qualityTier",
+                    bf.gfx.SettingsRegistry.detectStagedPreset());
+                return;
+            }
+            bf.gfx.SettingsRegistry.stagePreset(String.valueOf(v));
+            bf.gfx.SettingsRegistry.apply();
+            return;
+        }
         if (bf.gfx.SettingsRegistry.stage(settingId, v)) {
+            // STRATA-1.0.1: hand-editing any graphics row re-detects the profile
+            // (LOW..ULTRA when it happens to match one, else CUSTOM).
+            if (settingId.startsWith("graphics.")) {
+                bf.gfx.SettingsRegistry.stage("graphics.qualityTier",
+                    bf.gfx.SettingsRegistry.detectStagedPreset());
+            }
             boolean displayModeChange = settingId.startsWith("display.mode")
                 || settingId.startsWith("display.resolution")
                 || settingId.startsWith("display.refresh")

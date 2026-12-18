@@ -621,6 +621,22 @@ public final class MobManager {
 
          var7.mobTick(var1, var2.x, var2.y, var2.z, !var3);
          LightLaw.applyGloomBurn(var1, var7);
+         // R18 W3: drain the presentation-cue mailbox — clip sfx/camera
+         // events (BoxmodelMob cosmetic lane) + boss windup roars queued by
+         // the bespoke machines. One cue + one trauma per mob per tick.
+         if (var7.pendingCue != null) {
+            String cue = var7.pendingCue;
+            var7.pendingCue = null;
+            if (var4 != null) {
+               var4.audio.play(var1, cue, var7.x, var7.y + 1.5, var7.z, var7.pendingCueGain);
+            }
+         }
+         if (var7.pendingTrauma > 0.0F) {
+            if (var4 != null) {
+               var4.fx.addTrauma(var7.pendingTrauma);
+            }
+            var7.pendingTrauma = 0.0F;
+         }
          // STRATA 1.0 PHASE 4: conduit_eel arc discharge - queued by the mob
          // when it shares water with the player, resolved here with the
          // player reference the mob never had.
@@ -643,10 +659,86 @@ public final class MobManager {
          // R15 (S8): the legacy boss slams gain geometry-exact TELEGRAPH
          // DECALS (damageAuthority=false - the proven damage path below
          // stays the single applier; the decal never applies anything).
+         // R18 W3: every anchor boss + elite now has telegraph decals + a
+         // kind-specific roar (the amber flip == the parry window).
          if (var7 instanceof Valkor var8v) {
             this.bossSlamDecal(var8v, var8v.telegraph, "valkor_gantry_slam", var4);
          } else if (var7 instanceof KilnWarden var8k) {
             this.bossSlamDecal(var8k, var8k.telegraphing(), "kiln_warden_crucible_slam", var4);
+         } else if (var7 instanceof BrambleSentinel var8b) {
+            this.bossSlamDecal(var8b, var8b.telegraphActive, var8b.decalAttackId(), var4);
+         } else if (var7 instanceof OphirAbyssalLeviathan var8o) {
+            this.bossSlamDecal(var8o, var8o.attackT > 4, var8o.attackState == 1 ? "ophir_jaw_snap" : "ophir_capacitor_surge", var4);
+         } else if (var7 instanceof SolisZeroBrokenRelay var8s) {
+            this.bossSlamDecal(var8s, var8s.attackT > 4, var8s.attackState == 1 ? "solis_mirror_beam_sweep" : "solis_petal_shatter_ring", var4);
+         } else if (var7 instanceof EliteMob var8e) {
+            this.bossSlamDecal(var8e, var8e.telegraphActive, var8e.decalAttackId(), var4);
+         }
+
+         // R18 W3: the Bramble Sentinel's bespoke three-move set lands here
+         // (same contract as Valkor/Ophir/Solis: geometry from attacks.json,
+         // damage through the canonical playerHit path).
+         if (var7 instanceof BrambleSentinel varB && varB.attackLanded) {
+            varB.attackLanded = false;
+            double bdx = var2.x - varB.x;
+            double bdz = var2.z - varB.z;
+            double bd2 = bdx * bdx + bdz * bdz;
+            double bReach = varB.attackState == 1 ? 3.4 : (varB.attackState == 2 ? 4.6 : 6.0);
+            int bDmg = varB.attackState == 1
+               ? Math.round((float)varB.damage * 2.0F)
+               : (varB.attackState == 2 ? Math.round((float)varB.damage) : Math.round((float)varB.damage * 1.4F));
+            String bMsg = varB.attackState == 1
+               ? "Flattened by the Bramble Sentinel's floodgate slam"
+               : (varB.attackState == 2 ? "Lashed by the Sentinel's vine whip" : "Caught in the root burst");
+            if (bd2 < bReach * bReach && this.playerHit(var2, varB, bDmg, bMsg, var4)) {
+               double bN = Math.max(0.01, Math.sqrt(bd2));
+               var2.vx += bdx / bN * (varB.attackState == 1 ? 0.65 : 0.4);
+               var2.vz += bdz / bN * (varB.attackState == 1 ? 0.65 : 0.4);
+               if (var4 != null) {
+                  var4.fx.onDamaged(varB.x, varB.z, var2.x, var2.z);
+                  var4.fx.applyStun(varB.attackState == 1 ? 0.45F : 0.25F);
+               }
+            }
+         }
+
+         // R18 W3: the elites could NEVER attack before this round — the
+         // bespoke windup/land machine (mirrored from the anchor bosses)
+         // resolves here per elite kind.
+         if (var7 instanceof EliteMob varE && varE.attackLanded) {
+            varE.attackLanded = false;
+            double edx = var2.x - varE.x;
+            double edz = var2.z - varE.z;
+            double ed2 = edx * edx + edz * edz;
+            EliteMob el = varE;
+            double eReach = el.closeReach();
+            int eDmg;
+            String eMsg;
+            boolean close;
+            if (el.attackState == 2) {
+               eReach = el.closeReach();
+               eDmg = Math.round((float)el.damage * (el.enraged ? 1.5F : 1.0F));
+               eMsg = el.eliteCloseMsg();
+               close = true;
+            } else {
+               eReach = el.rangedReach();
+               eDmg = Math.round((float)el.damage * 0.8F * (el.enraged ? 1.5F : 1.0F));
+               eMsg = el.eliteRangedMsg();
+               close = false;
+            }
+            if (ed2 < eReach * eReach && this.playerHit(var2, el, eDmg, eMsg, var4)) {
+               double eN = Math.max(0.01, Math.sqrt(ed2));
+               var2.vx += edx / eN * (close ? 0.55 : 0.3);
+               var2.vz += edz / eN * (close ? 0.55 : 0.3);
+               if (var4 != null) {
+                  var4.fx.onDamaged(el.x, el.z, var2.x, var2.z);
+                  if (close) {
+                     var4.fx.applyStun(0.3F);
+                  }
+                  if ("twin_relay_wardens".equals(el.eliteId) && el.attackState == 1) {
+                     var4.fx.applyBlind(0.3F);
+                  }
+               }
+            }
          }
 
          if (var7 instanceof Valkor var8 && var8.slammedThisTick) {
@@ -1476,6 +1568,22 @@ public final class MobManager {
       return this.dangerVolumes.spawn(var11);
    }
 
+   /** R18 W3: every boss roars in its OWN voice when a telegraph decal
+    * spawns (previously every boss played the generic rumble). */
+   private String bossRoarCue(Mob var0) {
+      return switch (var0.kind) {
+         case BRAMBLE_SENTINEL -> "boss_roar_bramble";
+         case VALKOR_IRON_COLOSSUS -> "boss_roar_valkor";
+         case OPHIR_LEVIATHAN -> "boss_roar_ophir";
+         case SOLIS_ZERO -> "boss_roar_solis";
+         case KILN_WARDEN -> "thermal_furnace_roar";
+         case FURNACE_FOREMAN_K9 -> "foundry_furnace_lord_roar";
+         case BATHYSPHERE_WARDEN -> "boss_roar_ophir";
+         case TWIN_RELAY_WARDEN -> "boss_roar_solis";
+         default -> "roar";
+      };
+   }
+
    /** R15 (S8): spawn/maintain/cancel one boss slam telegraph decal per
     * boss instance (edge-detected on the boss's own telegraph flag). */
    private void bossSlamDecal(Mob var0, boolean var1, String var2, GameState var3) {
@@ -1499,7 +1607,7 @@ public final class MobManager {
                var7.ownerMob = var0;
                this.bossDecals.put(var4, this.dangerVolumes.spawn(var7));
                if (var3 != null) {
-                  var3.audio.play(this.mobsWorld(), "roar", var0.x, var0.y + 2.0, var0.z, 0.8F);
+                  var3.audio.play(this.mobsWorld(), bossRoarCue(var0), var0.x, var0.y + 2.0, var0.z, 0.95F);
                }
             }
          } else if (!var1 && var5 != null && !var5.done()) {
@@ -1529,6 +1637,10 @@ public final class MobManager {
             var5.hitstopTicks = 3;
             var5.toast("PARRY!");
             var5.audio.play(var1.world(), "parry", var1.x, var1.y + 1.4, var1.z, 1.2F);
+            // R18 W4 (F3): the parry is a MOMENT — a 150 ms window beat the
+            // attack, reward the read: trauma snap + a small FOV punch.
+            var5.fx.addTrauma(0.25F);
+            var5.fx.kickFov(4.0F);
          }
 
          return false;

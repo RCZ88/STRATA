@@ -1,0 +1,50 @@
+GLGATE REPORT
+PASS world boots and renders (chunks=294)
+PASS FOV choke point live (fov 55 -> 95 -> restored)
+PASS uiprod: KitApp production UI booted (kitapp: init=188.6ms layout=0.00ms render-ema=NaNms fb=1280x1080 scale=1.37 screens=0 held=none)
+PASS uiprod: hotbar grid bound to PlayerInventory (9 slots)
+PASS uiprod: pack grid bound to PlayerInventory (36 slots, the v6 6x6 pack)
+PASS uiprod: LMB pick-up lifted 12x item 1100
+PASS uiprod: move preserved item count exactly (15 -> 15)
+PASS uiprod: split/place-one cycle preserved count (15)
+PASS uiprod: textinput typed+committed through the char path (search=ced)
+PASS uiprod: crafting tag buttons render glyph pixels (627)
+PASS uiprod: crafting bound to the authoritative recipe list (55 rows)
+PASS uiprod: craft.select bound the details panel to Sawn Timber x4 with canCraft=true
+PASS uiprod: select -> CRAFT consumed ingredients and produced 4x Sawn Timber
+PASS uiprod: armor screen bound to Equipment (4 canonical slots)
+PASS uiprod: no armor piece available to equip (empty inventory) - binding verified visually
+PASS uiprod: slot click opened the fitting picker (1 owned compatible piece(s) listed)
+PASS uiprod: picker selection bound the COMPARE panel (BATHYSPHERE CHEST MK1 (DEF 1) vs worn NONE)
+PASS uiprod: picker EQUIP consumed one from the pack and wore it (chest slot 3003, pack 1->0)
+PASS uiprod: equipment save codec carries the worn piece (0,3003,0,0)
+PASS uiprod: picker UNEQUIP returned the piece to the pack
+PASS uiprod: character screen bound to live player vitals (hp=20 / 20)
+PASS uiprod: controls screen bound to Keybinds (50 actions)
+PASS uiprod: rebind captured P for ATTACK
+PASS uiprod: rebind reverted to MOUSE LEFT
+PASS uiprod: codex bound to GuideData (14 topics, 12 entries)
+PASS uiprod: settings rows generated from the registry schema (31 settings)
+PASS uiprod: registry->Settings live value verified (ssr=false)
+PASS uiprod: apply() left no pending changes (rollback path intact)
+PASS uiprod: stage->revert semantics verified
+PASS uiprod: CAMERA screen loads (fov + exposure rows from the registry)
+PASS uiprod: FOV slider reached the real camera projection (55 -> 100)
+PASS uiprod: master profile reads ULTRA after preset, CUSTOM after one hand edit
+PASS uiprod: audio.sfxGain slider reached the AudioBus fader (1.00 -> 0.50)
+PASS uiprod: audio.uiGain slider reached the AudioBus fader (0.25)
+PASS uiprod: audio test dispatched a real event through the bus (category=sfx)
+PASS uiprod: display candidate entered the 12s CONFIRMING phase (12s left)
+PASS uiprod: explicit KEEP kept the candidate mode
+PASS uiprod: cancel/timeout restored the previous mode (auto-recovery intact)
+PASS uiprod: UI-scale consumer verified (100%=1.0 -> 200% capped to 1.6 at 1920x1080)
+PASS uiprod: gamepad poll path exercised (pad present=false)
+PASS uiprod: TAB focus navigation works in production (focused type=button)
+PASS uiprod: notification stack accepts UI events
+PASS uiprod: KitApp closed cleanly (stack depth 0)
+PASS uiprod: settings.json readable after the battery (uiScale persisted)
+PASS uiprod: inventory renders at 960x540 (search box 200px wide at x=541)
+PASS uiprod: inventory renders at 1920x1080 (search box 200px wide at x=541)
+PASS uiprod: fixture files restored after the battery (no working-tree pollution)
+GL debug errors: 0
+RESULT: PASS

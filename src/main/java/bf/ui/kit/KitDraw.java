@@ -242,11 +242,16 @@ public final class KitDraw {
         }
     }
 
-    /** S10/paperdoll: restore the batch state after a side-channel Ui2D pass
-    *  drew between our begin/end (the shared2d paper-doll side channel ends
-    *  with depth+cull re-enabled and ITS textures bound). Re-asserts exactly
-    *  what begin() set up and forgets the cached font binding. */
+    /** S10/paperdoll: restore the batch state after a side-channel draw ran
+    *  between our begin/end (the TRUE 3D paperdoll viewport ends with the
+    *  "line" program, its own VAO and depth+cull enabled - the old Ui2D
+    *  side-channel re-bound the hud program itself, the 3D path does NOT).
+    *  Re-asserts exactly what begin() set up, INCLUDING the program binding
+    *  (STRATA-1.0.1 UI FIX: a missing shader.bind() made every UI quad after
+    *  the doll draw with the doll's program), and forgets the cached font
+    *  binding. */
     public void resumeAfterExternalDraw() {
+        this.shader.bind();
         this.boundFontTex = this.fontTex;
         GL45C.glDisable(2929);
         GL45C.glEnable(3042);
@@ -350,6 +355,24 @@ public final class KitDraw {
         flush();
         float nx = Math.max(x, 0), ny = Math.max(y, 0);
         float nr = Math.min(x + w, resW), nb = Math.min(y + h, resH);
+        // STRATA-1.0.1 UI FIX (nested scroll clipping): a clip pushed while
+        // another clip is active INTERSECTS with the stack top instead of
+        // replacing it - a scroll-area inside a scroll-area must never widen
+        // the visible region, and a hidden (zero-area) parent clip hides the
+        // child content too.
+        if (scissorDepth > 0) {
+            int p = (scissorDepth - 1) * 4;
+            if (scissor[p + 2] <= 0) {
+                nr = 0; nx = 0; // parent hides everything: child stays hidden
+            } else {
+                float pl = scissor[p], pt = scissor[p + 1];
+                float pr = pl + scissor[p + 2], pbb = pt + scissor[p + 3];
+                nx = Math.max(nx, pl);
+                ny = Math.max(ny, pt);
+                nr = Math.min(nr, pr);
+                nb = Math.min(nb, pbb);
+            }
+        }
         if (nr <= nx || nb <= ny) {
             scissor[scissorDepth * 4] = 0; scissor[scissorDepth * 4 + 1] = 0;
             scissor[scissorDepth * 4 + 2] = 0; scissor[scissorDepth * 4 + 3] = 0;
@@ -369,6 +392,23 @@ public final class KitDraw {
         flush();
         if (scissorDepth > 0) scissorDepth--;
         applyClip();
+    }
+
+    /** STRATA-1.0.1 UI FIX: the active clip rect (screen space, y-down) for
+    *  external sub-viewport draws (the TRUE 3D paperdoll) that must INTERSECT
+    *  the KitDraw clip stack instead of replacing it - the doll element lives
+    *  inside a scroll-area, so its own GL scissor can never be wider than the
+    *  scroll viewport. Returns false when no clip is active. Fills the
+    *  CALLER-OWNED scratch; zero allocation. Do not modify the values. */
+    boolean activeClip(float[] out4) {
+        if (scissorDepth <= 0) return false;
+        int i = (scissorDepth - 1) * 4;
+        if (scissor[i + 2] <= 0) return false;
+        out4[0] = scissor[i];
+        out4[1] = scissor[i + 1];
+        out4[2] = scissor[i + 2];
+        out4[3] = scissor[i + 3];
+        return true;
     }
 
     private void applyClip() {

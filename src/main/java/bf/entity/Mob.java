@@ -54,6 +54,19 @@ public class Mob extends Entity {
    /** R15 (S7): per-mob EnemyBrain state (lazy; null for kinds without
     * brain data - those keep the verified legacy chase behavior). */
    public EnemyBrain.State brainState;
+   /** R18 W3: presentation-cue mailbox, drained by MobManager at 20 TPS.
+    * Gameplay classes (and BoxmodelMob's clip-event lane) queue audio/camera
+    * cues here because the entities own no AudioBus/GameState. */
+   public transient String pendingCue;
+   public transient float pendingCueGain = 1.0F;
+   /** R18 W3: queued camera trauma (clip `camera` events), drained per tick. */
+   public transient float pendingTrauma;
+
+   /** queue a positional audio cue for the next MobManager drain */
+   public void queueCue(String cue, float gain) {
+      this.pendingCue = cue;
+      this.pendingCueGain = gain;
+   }
    /** v5.9 unfreeze: chunk-edge suspension - set/cleared by MobManager; a
     * suspended mob stops ticking (no wall-grinding at the loaded-space
     * boundary) and stays in the list until its neighborhood is back. */

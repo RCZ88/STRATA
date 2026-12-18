@@ -49901,3 +49901,2736 @@
 [crash] thread=main java.lang.NoClassDefFoundError: bf/world/World$LightScratch
     at bf.world.World.<clinit>(World.java:111)
     at bf.Main.main(Main.java:366)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 1114 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.gfx.Atlas.sideLayer(Atlas.java:123)
+    at bf.gfx.Particles.tileColor(Particles.java:48)
+    at bf.gfx.Particles.burst(Particles.java:60)
+    at bf.game.InputController.applyMeleeHit(InputController.java:1800)
+    at bf.game.InputController.interact(InputController.java:1143)
+    at bf.Main.main(Main.java:1918)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 1114 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.gfx.Atlas.sideLayer(Atlas.java:123)
+    at bf.gfx.Particles.tileColor(Particles.java:48)
+    at bf.gfx.Particles.burst(Particles.java:60)
+    at bf.game.InputController.applyMeleeHit(InputController.java:1800)
+    at bf.game.InputController.interact(InputController.java:1143)
+    at bf.Main.main(Main.java:1918)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 530
+    at bf.gfx.Atlas.avgColor(Atlas.java:115)
+    at bf.gfx.Renderer.copyChunkInto(Renderer.java:1148)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1026)
+    at bf.gfx.Renderer.render(Renderer.java:1572)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3020 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3032 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3032 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3032 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3032 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3032 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.lang.IndexOutOfBoundsException: Index 3006 out of bounds for length 242
+    at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+    at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+    at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+    at java.base/java.util.Objects.checkIndex(Objects.java:385)
+    at java.base/java.util.ArrayList.get(ArrayList.java:427)
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.InputController.placeSupportOk(InputController.java:2035)
+    at bf.game.InputController.interact(InputController.java:1428)
+    at bf.Main.main(Main.java:1907)
+
+[frame-crash] java.nio.BufferOverflowException
+    at java.base/java.nio.Buffer.nextPutIndex(Buffer.java:736)
+    at java.base/java.nio.DirectFloatBufferU.put(DirectFloatBufferU.java:362)
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:1901)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:1726)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:1692)
+    at bf.gfx.Renderer.appendKit(Renderer.java:3049)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:2999)
+    at bf.gfx.Renderer.render(Renderer.java:1595)
+    at bf.Main.main(Main.java:2012)
+
+[frame-crash] java.nio.BufferOverflowException
+    at java.base/java.nio.Buffer.nextPutIndex(Buffer.java:736)
+    at java.base/java.nio.DirectFloatBufferU.put(DirectFloatBufferU.java:362)
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:1901)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:1726)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:1692)
+    at bf.gfx.Renderer.appendKit(Renderer.java:3049)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:2999)
+    at bf.gfx.Renderer.render(Renderer.java:1595)
+    at bf.Main.main(Main.java:2012)

@@ -56,7 +56,10 @@ final class R14Checks {
                 return removed;
             }
             @Override public bf.ui.kit.KitApp.DesignBridgeHandle designBridge() {
-                return (out, x, y, scale, eq) -> 0;
+                // STRATA-1.0.1: the handle is a true 3D sub-viewport renderer
+                // now - headless tests never invoke the GL path, the mock
+                // just satisfies the interface.
+                return (x, y, w, h, resW, resH, eq) -> { };
             }
             @Override public int atlasTexture() {
                 return 0; // headless: no GL atlas
@@ -183,13 +186,38 @@ final class R14Checks {
             check("r14 kitdoc battery threw: " + t, false);
         }
 
-        // ---- SettingsRegistry: the r13.1+ schema + the R13 bug fixes --------
+        // ---- SettingsRegistry: the r13.2 schema + the R13 bug fixes --------
         try {
             var all = bf.gfx.SettingsRegistry.all();
-            // R14B P0: 24 = 23 (11 graphics + 7 display + 5 audio) + display.gpuMode
-            // v6 UI: 27 = 24 + the 3 new SIMULATION settings (timeScale/freezeTime/autosaveSec)
-            check("r14 registry: schema carries " + all.size() + " settings (11 graphics + 8 display + 5 audio + 3 sim)",
-                all.size() == 27);
+            // STRATA-1.0.1 schema r13.2: 31 = 13 graphics (tiered shadow/GI/
+            // bloom quality rows + bloomIntensity + sharpenStrength) + 8 display
+            // + 5 audio + 3 sim + 2 camera (fov + exposure). Counted per
+            // category - one hard total was exactly how the operator's
+            // "11 registered settings" screenshot hid the other rows.
+            int g = 0, d = 0, a = 0, sim = 0, cam = 0;
+            for (var st : all) {
+                if (st.id.startsWith("graphics.")) g++;
+                else if (st.id.startsWith("display.")) d++;
+                else if (st.id.startsWith("audio.")) a++;
+                else if (st.id.startsWith("sim.")) sim++;
+                else if (st.id.startsWith("camera.")) cam++;
+            }
+            check("r14 registry: schema r13.2 carries " + all.size() + " settings ("
+                + g + " graphics + " + d + " display + " + a + " audio + " + sim + " sim + " + cam + " camera)",
+                g == 13 && d == 8 && a == 5 && sim == 3 && cam == 20 && all.size() == 49);
+            // STRATA-1.0.1: the tiered quality rows exist with real consumers
+            check("r14 registry: shadow/GI/bloom QUALITY tier rows registered",
+                bf.gfx.SettingsRegistry.byId("graphics.shadowQuality") != null
+                    && bf.gfx.SettingsRegistry.byId("graphics.voxelGiQuality") != null
+                    && bf.gfx.SettingsRegistry.byId("graphics.bloomQuality") != null
+                    && bf.gfx.SettingsRegistry.byId("graphics.bloomIntensity") != null
+                    && bf.gfx.SettingsRegistry.byId("graphics.sharpenStrength") != null);
+            // STRATA-1.0.1: the CAMERA rows the operator demanded (FOV!)
+            check("r14 registry: camera.fov + camera.exposure registered",
+                bf.gfx.SettingsRegistry.byId("camera.fov") != null
+                    && bf.gfx.SettingsRegistry.byId("camera.exposure") != null
+                    && "fov".equals(bf.gfx.SettingsRegistry.byId("camera.fov").persistenceKey)
+                    && ((Double) bf.gfx.SettingsRegistry.byId("camera.fov").max) == 110.0);
             int consumers = 0;
             for (var st : all) {
                 if (st.id.startsWith("audio.")) consumers++;

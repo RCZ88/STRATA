@@ -96,9 +96,14 @@ public final class KitLayout {
             gridSize(el);
             return el.h;
         }
-        // leaf: wrap text-bearing elements (textinput stays single-line)
+        // leaf: wrap text-bearing elements (textinput stays single-line).
+        // STRATA-1.0.1 UI FIX (tab wrapping): tabs/buttons/chips are LABELS on
+        // fixed chrome - they NEVER wrap (the F-key workspace tab captions
+        // were breaking their trailing "]" onto a second line at 140% scale).
+        // Their measured width is law; reflow does not re-wrap or re-grow them.
         String t = el.text == null ? "" : el.text;
-        if (!t.isEmpty() && !"textinput".equals(el.type)) {
+        boolean nowrap = "tab".equals(el.type) || "button".equals(el.type) || "chip".equals(el.type);
+        if (!t.isEmpty() && !nowrap && !"textinput".equals(el.type)) {
             wrapText(el, t);
             float lineH = font.lineHeight(px(el.style.fontSize));
             float need = el.lines.size() * lineH + px(el.style.padT) + px(el.style.padB);
@@ -293,12 +298,49 @@ public final class KitLayout {
         }
         if (visible > 1) fixedTotal += px(s.gap) * (visible - 1);
         float slack = availMain - fixedTotal;
-        float eachGrow = growCount > 0 ? Math.max(0, slack) / growCount : 0;
+        // UI INTEGRATION HANDOFF (responsive law): when the content exceeds
+        // the available main axis, a CSS-like SHRINK phase compresses the
+        // children weighted by shrink * base size (shrink=0 pins a child at
+        // its measured size - menus pin their headers and let a scroll-area
+        // absorb the deficit) instead of overflowing the viewport and
+        // clipping. Screens that fit are untouched (slack >= 0 skips this).
+        if (slack < 0 && !"scroll-area".equals(el.type)) {
+            // STRATA-1.0.1 UI FIX (recipe list collapse): scroll-area children
+            // are EXEMPT from the shrink phase. The viewport height of a
+            // scroll-area is a WINDOW, not a content box - compressing the
+            // children to fit it collapsed every recipe row to ~0px and left
+            // scrollMax = content - viewport at 0 (nothing to scroll). Content
+            // keeps its FULL measured height here; computeScroll derives the
+            // real scrollMax afterwards.
+            float shrinkTotal = 0;
+            for (KitElement c : el.children) {
+                if (!c.visible || c.style.shrink <= 0) continue;
+                shrinkTotal += c.style.shrink * (row ? c.w : c.h);
+            }
+            if (shrinkTotal > 0) {
+                float excess = -slack;
+                float absorbed = 0;
+                for (KitElement c : el.children) {
+                    if (!c.visible || c.style.shrink <= 0) continue;
+                    float base = row ? c.w : c.h;
+                    float cut = excess * (c.style.shrink * base) / shrinkTotal;
+                    float newSize = Math.max(0, base - cut);
+                    absorbed += base - newSize;
+                    if (row) c.w = newSize; else c.h = newSize;
+                }
+                fixedTotal -= absorbed;
+                slack = availMain - fixedTotal;
+            }
+        }
+        float eachGrow = growCount > 0 ? slack / growCount : 0;
         float grown = 0;
         for (KitElement c : el.children) {
             if (!c.visible || c.style.grow <= 0) continue;
             float add = eachGrow * c.style.grow;
-            if (row) c.w += add; else c.h += add;
+            // grow children also absorb a DEFICIT (a scroll-area shrinks to
+            // the space that is actually available instead of overflowing);
+            // clamped at 0 so a heavy deficit never inverts a size.
+            if (row) c.w = Math.max(0, c.w + add); else c.h = Math.max(0, c.h + add);
             grown += add;
         }
         // justify distributes only what grow did NOT already consume
@@ -322,6 +364,11 @@ public final class KitLayout {
             placed++;
             if (row) {
                 c.x = el.x + main;
+                // adaptive cross law: NO child may exceed the content box - a
+                // fixed-size child wider/taller than its parent is clamped
+                // (max-width semantics) instead of clipping at the viewport.
+                float contentH = Math.max(0, el.h - padT - padB);
+                if (c.h > contentH) c.h = contentH;
                 switch (s.alignCross) {
                     case "center" -> c.y = el.y + padT + Math.max(0, el.h - padT - padB - c.h) * 0.5F;
                     case "end" -> c.y = el.y + el.h - padB - c.h;
@@ -342,9 +389,19 @@ public final class KitLayout {
                 // box is clamped + re-wrapped - leaf text must never spill
                 // past its parent panel (the "shouldn't overflow" law).
                 float contentW = Math.max(0, el.w - padL - padR);
+                // adaptive cross law: containers with an explicit w are
+                // CLAMPED to the content box too (max-width semantics) - a
+                // 940px panel at 140% UI scale on a 1280px viewport narrows
+                // instead of pushing past the screen edge (handoff: use
+                // adaptive logic rather than scaling to unreadability).
+                if (container && c.w > contentW) c.w = contentW;
                 if (!container && c.w > contentW) {
                     c.w = contentW;
-                    if (c.text != null && !c.text.isEmpty() && !"textinput".equals(c.type)) {
+                    // STRATA-1.0.1 UI FIX (tab wrapping): same never-wrap law as
+                    // reflow() - a clamped tab/button/chip keeps its single line.
+                    boolean nowrapClamp = "tab".equals(c.type) || "button".equals(c.type)
+                        || "chip".equals(c.type);
+                    if (!nowrapClamp && c.text != null && !c.text.isEmpty() && !"textinput".equals(c.type)) {
                         wrapText(c, c.text);
                         if (c.style.h < 0) {
                             float lh = font.lineHeight(px(c.style.fontSize));
@@ -374,6 +431,20 @@ public final class KitLayout {
             if (!c.visible) continue;
             cellW = Math.max(cellW, c.w);
             cellH = Math.max(cellH, c.h);
+        }
+        if (cellW > 0 && cellH > 0) {
+            // adaptive grid law: when the (possibly parent-clamped) grid box
+            // is narrower than the authored cells, the cells shrink to fit
+            // the available width (uniform k so slots stay square) instead of
+            // overflowing right - the cargo grid stays readable at 140% UI
+            // scale on a 1280px viewport.
+            float avail = el.w - padL - padR;
+            float fit = (avail - (cols - 1) * px(s.gap)) / cols;
+            if (fit > 0 && cellW > fit) {
+                float k = fit / cellW;
+                cellW = fit;
+                cellH = cellH * k;
+            }
         }
         int col = 0, rowIdx = 0;
         for (KitElement c : el.children) {

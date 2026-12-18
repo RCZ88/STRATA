@@ -309,6 +309,10 @@ public final class Main {
             throw new IllegalStateException("Window failed (need OpenGL 4.5)");
          } else {
             WinIme.detach(window);
+            // R18 W1: the Linux twin — strips Ctrl+Space from the Fedora
+            // GNOME/IBus input-source switcher while the game runs (restores
+            // on exit; self-heals after a hard kill; never throws).
+            bf.util.LinuxIme.guard(window);
             GLFW.glfwMakeContextCurrent(window);
             GLFW.glfwSwapInterval(Settings.get().bool("vsync") ? 1 : 0);
             GL.createCapabilities();
@@ -647,54 +651,9 @@ public final class Main {
             hand = new HandRenderer(renderer);
             MobRenderer var21 = new MobRenderer();
             var21.setBossPath(renderer, world);
-            state.audio.register("creak", "creak_1", "creak_2", "creak_3");
-            state.audio.register("collapse", "collapse_rumble");
-            state.audio.register("breaker_trip", "breaker_thunk");
-            state.audio.register("breaker_reset", "breaker_clack");
-            state.audio.register("tether_hum", "tether_hum_loop");
-            state.audio.register("turret_lock", "turret_lock_click");
-            state.audio.register("turret_fire", "turret_fire_shot");
-            state.audio.register("magboot_step", "magboot_step_clank");
-            state.audio.register("footstep_stone", "footstep_stone");
-            state.audio.register("footstep_dirt", "footstep_dirt");
-            state.audio.register("footstep_metal", "footstep_metal");
-            state.audio.register("footstep_grate", "footstep_grate");
-            state.audio.register("footstep_water", "footstep_water");
-            state.audio.register("footstep_moss", "footstep_moss");
-            state.audio.register("footstep_sand", "footstep_sand");
-            state.audio.register("place", "block_place");
-            state.audio.register("break", "block_break");
-            state.audio.register("ui", "ui_click");
-            state.audio.register("ui_back", "ui_back");
-            state.audio.register("ui_error", "ui_error");
-            state.audio.register("hotbar", "hotbar_switch");
-            state.audio.register("swing", "weapon_swing");
-            state.audio.register("swing_heavy", "weapon_swing_heavy");
-            state.audio.register("hit", "hit_impact");
-            state.audio.register("parry", "parry_clang");
-            state.audio.register("slam", "heavy_slam");
-            state.audio.register("bubble_small", "bubble_pop_small");
-            state.audio.register("bubble_med", "bubble_pop_med");
-            state.audio.register("bubble_deep", "bubble_pop_deep");
-            state.audio.register("water_stroke", "water_stroke");
-            state.audio.register("crit", "crit_ping");
-            state.audio.register("overcrit", "overcrit_arc");
-            state.audio.register("enhance", "enhance_chime");
-            state.audio.register("reforge", "reforge_relay");
-            state.audio.register("lathe_lock", "lathe_lock_buzz");
-            state.audio.register("quest", "quest_step");
-            state.audio.register("splash", "water_splash");
-            // R15 (S5/S6): the DesignBridge studio voice grammar -> live cues
-            state.audio.register("whoosh", "weapon_swing");
-            state.audio.register("slash", "weapon_swing_heavy");
-            state.audio.register("thump", "heavy_slam");
-            state.audio.register("boom", "collapse_rumble");
-            state.audio.register("roar", "collapse_rumble");
-            state.audio.register("laser", "turret_fire_shot");
-            state.audio.register("chime", "enhance_chime");
-            state.audio.register("blip", "ui_click");
-            state.audio.register("land", "jump_land");
-            state.audio.register("inventory", "inventory_click");
+            // R18 W2: the whole cue table lives in CueBank now (the battery
+            // proves SFX parity: no cue may degrade to the blip fallback).
+            bf.audio.CueBank.registerAll(state.audio);
             audioOut = new OpenAlBackend();
             if (audioOut.init()) {
                state.audio.setBackend(audioOut);
@@ -1324,6 +1283,17 @@ public final class Main {
                state.slot = save.readSelectedSlot();
             }
 
+            // STRATA-1.0.1 W2: the worn rig survived restarts now (pieces are
+            // NOT in inv_N, so the old boot silently lost every equipped item)
+            try {
+               int[] varEq = save.readEquipment();
+               if (varEq != null) {
+                  restoreEquipment(varEq);
+               }
+            } catch (Exception varEqEx) {
+               System.out.println("[save] equipment restore skipped: " + varEqEx);
+            }
+
             try {
                if (System.getenv("BF_YAW") != null) {
                   player.yaw = Float.parseFloat(System.getenv("BF_YAW"));
@@ -1493,6 +1463,17 @@ public final class Main {
                      }
 
                      @Override
+                     public boolean openDiagnostics() {
+                        // W3: pause-menu route to the F4 STATS graph page
+                        if (hud != null && hud.profiler != null) {
+                           hud.profiler.page = bf.gfx.ProfilerOverlay.PAGE_STATS;
+                           state.toast("DIAGNOSTICS: F4 CYCLES GPU / SYSTEM / ALL / STATS");
+                           return true;
+                        }
+                        return false;
+                     }
+
+                     @Override
                      public void quit() {
                         Main.requestQuit();
                      }
@@ -1505,6 +1486,11 @@ public final class Main {
                      @Override
                      public boolean equipPiece(int itemId) {
                         return Main.equipArmorPiece(itemId);
+                     }
+
+                     @Override
+                     public int equipFromPack(int itemId) {
+                        return Main.equipArmorFromPack(itemId);
                      }
 
                      @Override
@@ -1647,8 +1633,11 @@ public final class Main {
                         // (the old code skipped whole world ticks here,
                         // which corrupted sim timing); PresentClock
                         // freezes pose/particle clocks instead.
-                        state.hitstopTicks--;
-                        bf.gfx.PresentClock.publish((float)var104, true);
+                        // R18 W4: the feel hit-stop setting scales the
+                        // remaining freeze (0% = off; the sim is untouched).
+                        state.hitstopTicks = Math.max(0,
+                           (int)Math.ceil((double)state.hitstopTicks * (double)bf.gfx.FeelSettings.hitstopScale) - 1);
+                        bf.gfx.PresentClock.publish((float)var104, state.hitstopTicks > 0 || bf.gfx.FeelSettings.hitstopScale > 0.0F);
                      } else {
                         bf.gfx.PresentClock.publish((float)var104, false);
                         // v6 SIMULATION settings: event-driven push. APPLY bumps
@@ -1850,11 +1839,38 @@ public final class Main {
                            }
 
                            state.audio.play(world, "land", player.x, player.y + 0.2, player.z, (float)Math.min(1.6, 0.5 + Math.abs(var53) * 1.2));
+                           // R18 W4: the landing spring — hard falls dip the
+                           // camera (critically damped, never bounces) and
+                           // heavy impacts add trauma.
+                           state.fx.onLand(var53);
+                           if (var53 < -9.0) {
+                              state.fx.addTrauma(Math.min(0.45F, (float)((-var53 - 9.0) * 0.035F)));
+                           }
                         }
 
                         if (player.inWater() && Math.abs(player.vy) > 0.05) {
                            renderer.particles.splash(world, player.x, player.y + 0.9, player.z, 1);
                            state.audio.play(world, "splash", player.x, player.y + 0.9, player.z, 0.8F);
+                        }
+
+                        // R18 W5: the O2 cue contract — a double-beep at
+                        // 30% breath while submerged, and one gasp when the
+                        // diver surfaces from a low-air dive.
+                        if (player.headUnder()) {
+                           if (player.air < 60 && !player.o2WarnLatch) {
+                              player.o2WarnLatch = true;
+                              player.o2GaspLatch = true;
+                              state.audio.play(world, "o2_warn", player.x, player.y + 1.2, player.z, 0.9F);
+                           }
+                        } else {
+                           if (player.o2GaspLatch) {
+                              player.o2GaspLatch = false;
+                              state.audio.play(world, "drown_gasp", player.x, player.y + 1.3, player.z, 1.0F);
+                           }
+
+                           if (player.air >= 180) {
+                              player.o2WarnLatch = false;
+                           }
                         }
 
                         if (player.inWater()) {
@@ -2552,12 +2568,78 @@ public final class Main {
       return removed;
    }
 
-   /** the working paper-doll renderer, integrated into the armor screen. */
-   public static int renderPaperDoll(bf.gfx.Ui2D out, float x, float y, float scale, bf.item.Equipment eq) {
-      try {
-         return bf.gfx.PaperDollRenderer.render(renderer.designBridge, out, x, y, scale, eq);
-      } catch (Throwable t) {
+   /** STRATA-1.0.1 W2: the ARMOR-PICKER equip path (operator request: a
+    *  visible paper doll alone cannot equip anything). Delegates the
+    *  authoritative swap to Equipment.equipFromPack and layers the legacy
+    *  equippedArmor/armorDefense mirrors on top. Returns 1 = equipped,
+    *  0 = refused, -1 = pack full on the swap-back (state unchanged). */
+   public static int equipArmorFromPack(int itemId) {
+      if (player == null || itemId <= 0) {
          return 0;
+      }
+      var piece = bf.game.ArmorRegistry.pieceFor(itemId);
+      if (piece == null || piece.broken) {
+         return 0;
+      }
+      int slot = bf.item.Equipment.slotIndexFor(piece.slot);
+      if (slot < 0) {
+         return 0;
+      }
+      int prev = player.equipment.slot(slot);
+      int rc = player.equipment.equipFromPack(itemId, state.inventory);
+      if (rc == 1 && prev > 0 && prev != itemId) {
+         // the swapped-out piece's mirror entry goes away with the piece
+         var prevPiece = bf.game.ArmorRegistry.pieceFor(prev);
+         if (state.equippedArmor.contains(prev)) {
+            state.equippedArmor.remove(Integer.valueOf(prev));
+            if (prevPiece != null) {
+               player.armorDefense = Math.max(0, player.armorDefense - prevPiece.defense);
+            }
+         }
+      }
+      if (rc == 1 && !state.equippedArmor.contains(itemId)) {
+         state.equippedArmor.add(itemId);
+         player.armorDefense = player.armorDefense + piece.defense;
+      }
+      return rc;
+   }
+
+   /** STRATA-1.0.1 W2: restore the worn rig from the saved meta (the pieces
+    *  come straight from the "equipped" key; worn items do not live in the
+    *  pack, so no pack mutation happens here). */
+   private static void restoreEquipment(int[] eq) {
+      if (player == null || eq == null) {
+         return;
+      }
+      for (int i = 0; i < bf.item.Equipment.SLOTS && i < eq.length; i++) {
+         int id = eq[i];
+         if (id <= 0) {
+            continue;
+         }
+         var piece = bf.game.ArmorRegistry.pieceFor(id);
+         if (piece == null || piece.broken) {
+            continue; // unknown/broken ids are dropped honestly
+         }
+         if (player.equipment.equip(id) && !state.equippedArmor.contains(id)) {
+            state.equippedArmor.add(id);
+            player.armorDefense = player.armorDefense + piece.defense;
+         }
+      }
+      if (!state.equippedArmor.isEmpty()) {
+         System.out.println("[save] restored equipment: " + state.equippedArmor.size() + " piece(s) worn");
+      }
+   }
+
+   /** the working paper-doll renderer, integrated into the armor screen.
+    *  STRATA-1.0.1 UI FIX: forwards to the TRUE 3D sub-viewport renderer
+    *  (shared body space, depth-tested + back-face-culled, 3/4 hero camera);
+    *  a broken doll must never take the armor screen down. */
+   public static void renderPaperDoll(float x, float y, float w, float h,
+                                      int resW, int resH, bf.item.Equipment eq) {
+      try {
+         bf.gfx.PaperDollRenderer.renderViewport(renderer.designBridge, x, y, w, h, resW, resH, eq);
+      } catch (Throwable t) {
+         return;
       }
    }
 

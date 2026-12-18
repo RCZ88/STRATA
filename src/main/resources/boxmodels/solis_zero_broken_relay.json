@@ -1591,7 +1591,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "sun_split": {
    "loop": false,
@@ -2172,6 +2173,41 @@
       0.0
      ]
     }
+   ],
+   "events": [
+    {
+     "t": 0.15,
+     "type": "sfx",
+     "name": "mirror_ping",
+     "bone": "body"
+    },
+    {
+     "t": 0.35,
+     "type": "telegraph",
+     "name": "sun_split_warning",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "hit",
+     "name": "solis_sun_split",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "sfx",
+     "name": "lumen_flash",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "camera",
+     "name": "sun_split_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.45
+     }
+    }
    ]
   },
   "overload": {
@@ -2302,6 +2338,166 @@
       0.0,
       0.0
      ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "arc_discharge",
+     "bone": "body"
+    },
+    {
+     "t": 0.5,
+     "type": "telegraph",
+     "name": "overload_warning",
+     "bone": "body"
+    },
+    {
+     "t": 0.9,
+     "type": "hit",
+     "name": "solis_overload",
+     "bone": "body"
+    },
+    {
+     "t": 0.9,
+     "type": "sfx",
+     "name": "lumen_flash",
+     "bone": "body"
+    },
+    {
+     "t": 0.9,
+     "type": "camera",
+     "name": "overload_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.5
+     }
+    }
+   ]
+  },
+  "resonance_telegraph": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "body",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "body",
+     "rot": [
+      0,
+      25,
+      0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "body",
+     "pos": [
+      0,
+      2,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.1,
+     "type": "sfx",
+     "name": "mirror_ping",
+     "bone": "body"
+    },
+    {
+     "t": 0.4,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.5,
+     "type": "telegraph",
+     "name": "resonance_warning",
+     "bone": "body"
+    },
+    {
+     "t": 0.55,
+     "type": "sfx",
+     "name": "boss_roar_solis",
+     "bone": "head"
+    }
+   ]
+  },
+  "stagger": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.4,
+     "bone": "body",
+     "pos": [
+      0,
+      -4,
+      0
+     ]
+    },
+    {
+     "t": 2.0,
+     "bone": "body",
+     "pos": [
+      0,
+      -2,
+      0
+     ]
+    },
+    {
+     "t": 3.0,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.1,
+     "type": "sfx",
+     "name": "stagger_break",
+     "bone": "body"
+    },
+    {
+     "t": 0.1,
+     "type": "camera",
+     "name": "solis_stagger_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.35
+     }
     }
    ]
   }

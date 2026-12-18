@@ -70,6 +70,25 @@ public final class Player extends Entity {
    private int noPoiseDamageTicks;
    public float rig = 100.0F;
    public float rigMax = 100.0F;
+   /** R18 W5: O2 armor-rate fractional accumulator (air is an int tick
+    * counter; bathysphere halves the drain — 0.5/tick needs a fraction). */
+   public float o2DrainFrac;
+   /** R18 W5: one-shot latches for the O2 warning/gasp cues (Main drains). */
+   public boolean o2WarnLatch;
+   public boolean o2GaspLatch;
+   /** R18 W5: armor-aware O2 drain multiplier for the live tick (read by tests). */
+   public float o2DrainMult() {
+      if (this.equipment == null) {
+         return 1.0F;
+      } else {
+         int bath = this.equipment.piecesOfSet("bathysphere");
+         if (bath >= 4) {
+            return 0.5F; // SPEC-01 canon: the full Abyssal Seal halves drain (2.0 -> 1.0/s)
+         } else {
+            return bath >= 2 ? 0.75F : 1.0F; // 2-piece: half the protection
+         }
+      }
+   }
    public int healCharges = 3;
    /** v5.9.1 PHASE 3: the 4-slot equipment panel (armor.json driven). */
    public final bf.item.Equipment equipment = new bf.item.Equipment();
@@ -278,6 +297,39 @@ public final class Player extends Entity {
       return this.world.getBlock((int)Math.floor(this.x), (int)Math.floor(this.y + this.eyeH()), (int)Math.floor(this.z)) == 75;
    }
 
+   /** R18 W5: THREE-AXIS SWIM CONTROL (the S3 trench contract, S3_SWIM
+    * TRAVERSAL_DESIGN.md §3): SNEAK DIVES deliberately (-0.22 m/s), JUMP
+    * ascends (canon), and NO input AUTO-LEVELS toward neutral buoyancy —
+    * a swimmer holds depth instead of sinking. The live branch and the
+    * test seam call the SAME law (no drift possible). */
+   private void swimVerticalControl() {
+      if (this.sneak) {
+         this.vy = Math.max(this.vy - 0.05, -0.22);
+      } else if (this.jump) {
+         this.vy = Math.min(this.vy + 0.055, 0.14);
+      } else {
+         this.vy += (0.0 - this.vy) * 0.12;
+      }
+
+      this.vy = Math.clamp(this.vy * 0.92, -0.28, 0.16);
+   }
+
+   /** R18 W5 test seam: one free-swim vertical control step (battery-pinned;
+    * never called by the game). */
+   public void swimTickForTest() {
+      this.swimVerticalControl();
+   }
+
+   /** R18 W5 test seam: one canon breath tick (air 1/tick headUnder).
+    * Pins the 10 s curve; never called by the game. */
+   public void breathTickForTest(boolean headUnder) {
+      if (headUnder) {
+         this.air--;
+      } else {
+         this.air = Math.min(200, this.air + 6);
+      }
+   }
+
    public void startSwing() {
       this.swing = 1.0;
       if (this.onSwing != null) {
@@ -397,19 +449,26 @@ public final class Player extends Entity {
 
          boolean var1 = this.headUnder();
          if (var1) {
+            // R18 W5: breath drains at the canon 10 s curve (1/tick); the
+            // ARMOR-AWARE O2 economy applies to the RIG drain (SPEC-01: the
+            // full bathysphere set halves 2.0 -> 1.0/s; 2 pieces x0.75).
             this.air--;
             if (this.air <= 0 && this.drownCd-- <= 0) {
                this.drownCd = 20;
                this.damage(2, "Drowned");
             }
 
-            this.rig = Math.max(0.0F, this.rig - 0.1F);
+            float o2Mult = this.o2DrainMult();
+            this.rig = Math.max(0.0F, this.rig - 0.1F * o2Mult);
             if (this.rig <= 0.0F && this.drownCd-- <= 0) {
                this.drownCd = 4;
                this.damage(1, "Rig dead - drowned");
             }
          } else {
             this.air = Math.min(200, this.air + 6);
+            this.o2DrainFrac = 0.0F;
+            // R18 W5: surfacing after a low-air dive gasps (the latch resets
+            // only after the cue fired — Main reads o2GaspLatch)
          }
 
          if (this.lanternOn) {
@@ -666,12 +725,7 @@ public final class Player extends Entity {
          } else {
             this.vx = this.vx + (var6 * var13 - this.vx) * 0.2;
             this.vz = this.vz + (var8 * var13 - this.vz) * 0.2;
-            this.vy -= 0.022400000000000003;
-            if (this.jump) {
-               this.vy = Math.min(this.vy + 0.055, 0.14);
-            }
-
-            this.vy = Math.clamp(this.vy * 0.92, -0.28, 0.16);
+            this.swimVerticalControl();
          }
 
          if (this.world != null) {

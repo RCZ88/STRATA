@@ -16,7 +16,6 @@
     ],
     "style": {
      "w": 940,
-     "shrink": 0,
      "pad": [
       16,
       20
@@ -30,7 +29,8 @@
        "justify": "between",
        "alignCross": "center",
        "dir": "row",
-       "gap": 8
+       "gap": 8,
+       "shrink": 0
       },
       "children": [
        {
@@ -158,6 +158,14 @@
        },
        {
         "type": "tab",
+        "text": "CAMERA",
+        "action": "nav.camera",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
         "text": "AUDIO",
         "action": "nav.audio",
         "classes": [
@@ -172,14 +180,18 @@
          "tab"
         ]
        }
-      ]
+      ],
+      "style": {
+       "shrink": 0
+      }
      },
      {
       "type": "row",
       "style": {
        "gap": 14,
        "alignCross": "center",
-       "dir": "row"
+       "dir": "row",
+       "shrink": 0
       },
       "children": [
        {
@@ -230,7 +242,8 @@
       "style": {
        "w": 880,
        "h": 330,
-       "grow": 1
+       "grow": 1,
+       "shrink": 1
       }
      },
      {
@@ -239,12 +252,16 @@
       "classes": [
        "small"
       ],
-      "id": "display.note"
+      "id": "display.note",
+      "style": {
+       "shrink": 0
+      }
      },
      {
       "type": "column",
       "style": {
-       "gap": 4
+       "gap": 4,
+       "shrink": 0
       },
       "children": [
        {
@@ -298,8 +315,22 @@
         }
        },
        {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10,
+         "color": "critJammed"
+        },
+        "bind": {
+         "text": "disp.gpuDriver"
+        }
+       },
+       {
         "type": "button",
-        "text": "SAVE + RESTART TO APPLY GPU MODE",
+        "text": "APPLY & RESTART (SAVES WORLD FIRST)",
         "action": "gpu.restartNow",
         "classes": [
          "btn",
@@ -315,7 +346,7 @@
        },
        {
         "type": "text",
-        "text": "THE DRIVER IS CHOSEN BEFORE THE GAME STARTS - THE RESTART INJECTS THE SELECTED MODE INTO THE NEW PROCESS",
+        "text": "FOUR FACTS, NEVER CONFLATED - SAVED PREFERENCE / DRIVER AVAILABILITY / DETECTED ADAPTERS / ACTIVE RENDERER. THE DRIVER IS CHOSEN BEFORE THE GAME STARTS: THE RESTART INJECTS THE MODE INTO THE NEW PROCESS AND THE GAME VERIFIES GL_RENDERER AFTER IT",
         "classes": [
          "small"
         ],

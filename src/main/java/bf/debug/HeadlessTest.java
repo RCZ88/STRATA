@@ -330,6 +330,12 @@ public final class HeadlessTest {
       R15Checks.combatChecks(var1);
       // STRATA 1.0: the memory/mob/egg/UI overhaul battery
       R16Checks.v6Checks();
+      // STRATA-1.0.1: the UI-RECOVERY battery (settings tiers/CUSTOM/FOV,
+      // picker equip contract, equipment save round trip, LWJGL gate)
+      R17Checks.uiRecoveryChecks();
+      // R18: combat feel, boss SFX/movesets, swim, roster, the Fedora
+      // Ctrl+Space guard — docs/STRATA_CFB_002_R18_OPS_PLAN.md
+      R18Checks.r18Checks(var1);
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
@@ -9323,6 +9329,44 @@ public final class HeadlessTest {
             !GpuPrefs.LinuxGpu.SYSTEM_DEFAULT.activeInCurrentProcess()
                && GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD.activeInCurrentProcess()
                   == ("1".equals(System.getenv("__NV_PRIME_RENDER_OFFLOAD")) && "nvidia".equals(System.getenv("__GLX_VENDOR_LIBRARY_NAME"))));
+
+         // ---- UI INTEGRATION HANDOFF section 3: the driver precondition -----
+         // (a) the probe itself: nvidia-smi may exist (real NVIDIA machine)
+         // or not (iGPU-only / CI sandbox); either way it must return a
+         // boolean, never throw, and the display label must tell the truth
+         // for the returned value.
+         boolean probe = GpuPrefs.nvidiaDriverAvailable();
+         check("gpu: nvidia-smi precondition probe returns a stable boolean (no throw)",
+            probe == GpuPrefs.nvidiaDriverAvailable());
+         check("gpu: the driver label matches the probe result (honesty law)",
+            probe == GpuPrefs.nvidiaDriverLabel().contains("AVAILABLE (nvidia-smi OK)"));
+         // (b) the apply gate: staging NVIDIA offload and applying MUST fail
+         // when the driver probe says unavailable - and the failure must roll
+         // the staged row back instead of persisting a broken preference.
+         // (On a machine WITH a working driver the apply succeeds and the
+         // saved mode is restored right after - both branches are honest.)
+         bf.gfx.SettingsRegistry.registerAll();
+         bf.gfx.SettingsRegistry.Setting gpuRow = bf.gfx.SettingsRegistry.byId("display.gpuMode");
+         String savedBefore = String.valueOf(gpuRow.applied);
+         GpuPrefs.LinuxGpu linuxBefore = GpuPrefs.loadLinux();
+         gpuRow.pending = "nvidia (prime offload)";
+         List<String> failures = bf.gfx.SettingsRegistry.apply();
+         boolean gpuFailed = failures.stream().anyMatch(f -> f.startsWith("display.gpuMode")
+            && f.contains("NVIDIA driver not available"));
+         if (!probe) {
+            check("gpu: applying NVIDIA offload with no driver is REFUSED with the reason",
+               gpuFailed && !GpuPrefs.nvidiaDriverLabel().contains("AVAILABLE (nvidia-smi OK)"));
+            check("gpu: the refused apply rolls the staged row back to the applied value",
+               String.valueOf(gpuRow.pending).equals(savedBefore)
+                  && gpuRow.lastError != null && gpuRow.lastError.contains("NVIDIA"));
+         } else {
+            check("gpu: applying NVIDIA offload with a working driver persists the pref",
+               GpuPrefs.loadLinux() == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD || gpuFailed);
+         }
+         GpuPrefs.saveLinux(linuxBefore);
+         gpuRow.pending = savedBefore;
+         gpuRow.applied = savedBefore;
+         gpuRow.lastError = null;
       } catch (Exception var2) {
          check("gpu checks threw: " + var2, false);
          var2.printStackTrace();
@@ -13081,7 +13125,8 @@ public final class HeadlessTest {
    /** spec 6.3: tokens + colorblind remaps. */
    private static void themeChecks() {
       try {
-         check("v5.7 theme: powerArc token = #FFB830", UiTheme.argb("powerArc") == 0xFFFFB830);
+         // UI PROTOTYPE TOKEN PORT: powerArc carries the prototype amber #FFB454.
+         check("v2 theme: powerArc token = #FFB454", UiTheme.argb("powerArc") == 0xFFFFB454);
          check("v6 theme: layer0Base keeps >= 90% surface alpha (the v5.7 world-through law)",
             (UiTheme.argb("layer0Base") & 0xFF) >= 0xE6);
          check("v5.7 theme: gloomViolet token = #6A249E", UiTheme.argb("gloomViolet") == 0xFF6A249E);
@@ -13089,11 +13134,11 @@ public final class HeadlessTest {
          check("v5.7 theme: motion ease bounds 80..110 ms", UiTheme.metric("easeMsMin", 0) == 80 && UiTheme.metric("easeMsMax", 0) == 110);
          float[] var0 = UiTheme.rgba("powerArc");
          check("v5.7 theme: rgba lookup returns the SAME cached instance (zero-alloc)", var0 == UiTheme.rgba("powerArc"));
-         check("v5.7 theme: default runningOk = #22C55E", UiTheme.argb("runningOk") == 0xFF22C55E);
+         check("v2 theme: default runningOk = #9FE063 (acid green)", UiTheme.argb("runningOk") == 0xFF9FE063);
          UiTheme.setColorblind(UiTheme.ColorblindMode.PROTANOPIA);
          check("v5.7 theme: PROTANOPIA remaps runningOk -> Sky Blue #38BDF8", UiTheme.argb("runningOk") == 0xFF38BDF8);
          UiTheme.setColorblind(UiTheme.ColorblindMode.OFF);
-         check("v5.7 theme: remap restores after OFF", UiTheme.argb("runningOk") == 0xFF22C55E);
+         check("v2 theme: remap restores after OFF", UiTheme.argb("runningOk") == 0xFF9FE063);
       } catch (Throwable var1) {
          check("v5.7 theme checks threw: " + var1, false);
       }

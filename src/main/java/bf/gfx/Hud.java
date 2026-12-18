@@ -392,6 +392,23 @@ public final class Hud {
       }
    }
 
+   /** THE hotbar layout law, extracted from render for the responsive
+    *  fixture proofs (handoff section 6): slot size scales with height
+    *  (30px at the 540p reference) but the 9-slot bar (+16px trim) must
+    *  fit 96% of the window WIDTH with a 16px slot floor, centered on X,
+    *  8px above the bottom edge. Returns {slotSize, barWidth, x, y}. */
+   public static float[] hotbarLayout(float viewW, float viewH) {
+      float slot = 30.0F * Math.max(1.0F, viewH / 540.0F);
+      float slotMax = (viewW * 0.96F - 28.0F) / 9.0F;
+      if (slot > slotMax) {
+         slot = Math.max(16.0F, slotMax);
+      }
+      float barW = slot * 9.0F + 16.0F;
+      float x = viewW / 2.0F - barW / 2.0F;
+      float y = viewH - slot - 8.0F;
+      return new float[]{ slot, barW, x, y };
+   }
+
    public void render(
       int var1,
       int var2,
@@ -483,10 +500,11 @@ public final class Hud {
             }
          }
 
-         float var76 = 30.0F * Math.max(1.0F, (float)var2 / 540.0F);
-         float var77 = var76 * 9.0F + 16.0F;
-         float var78 = (float)var1 / 2.0F - var77 / 2.0F;
-         float var79 = (float)var2 - var76 - 8.0F;
+         float[] var76arr = hotbarLayout((float) var1, (float) var2);
+         float var76 = var76arr[0];
+         float var77 = var76arr[1];
+         float var78 = var76arr[2];
+         float var79 = var76arr[3];
          if (var9.slot != this.lastSlot) {
             this.lastSlot = var9.slot;
             this.slotChangedAt = var19;
@@ -606,6 +624,18 @@ public final class Hud {
          }
 
          var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
+         // R18 W5: the O2 BREATH bar — appears only while diving (submerged
+         // or refilling), red under 30% so the surface decision reads.
+         if (var3.headUnder() || var3.air < 200) {
+            this.statBar(var37, var38, var36, var39, var3.air / 200.0F,
+               var3.air < 60 ? RED : Ui2D.CYAN, NEUTRAL, 1.0F);
+            this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "O2 BREATH", 0.55F, 0.62F, 0.75F, 0.9F, var18 * 0.62F);
+            if (var3.air <= 0) {
+               this.ui.text(var37 + var36 - 66.0F, var38 + var39 + 2.0F, "DROWNING", 1.0F, 0.55F, 0.15F, 0.95F, var18 * 0.62F);
+            }
+
+            var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
+         }
          this.statBar(var37, var38, var36, var39, var3.rig / Math.max(1.0F, var3.rigMax), Ui2D.CYAN, NEUTRAL, var91);
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "RIG CHARGE", 0.55F, 0.62F, 0.75F, 0.9F * var91, var18 * 0.62F);
          if (var3.healChannelTicks > 0) {
@@ -775,7 +805,12 @@ public final class Hud {
             }
          }
 
-         if (var17 != null && !var17.dead && bossHudGate(var3, var17)) {
+         // STRATA-1.0.1 UI FIX (overlay occlusion): the boss health banner is
+         // HUD telemetry - while a production KitApp screen is up it sits UNDER
+         // the dim veil and bleeds through the modal (same law as the save
+         // status chip below: hidden while bf.ui.kit.KitApp.active()).
+         if (var17 != null && !var17.dead && bossHudGate(var3, var17)
+             && !bf.ui.kit.KitApp.active()) {
             float var110 = (float)var1 * 0.46F;
             float var120 = (float)var1 / 2.0F - var110 / 2.0F;
             float var130 = var79 - 30.0F * Math.max(1.0F, (float)var2 / 620.0F);

@@ -2,6 +2,7 @@ package bf.item;
 
 import bf.game.ArmorRegistry;
 import bf.game.ItemRegistry;
+import bf.game.PlayerInventory;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -200,5 +201,94 @@ public final class Equipment {
       }
 
       return var0.length() == 0 ? "UNEQUIPPED" : var0.toString();
+   }
+
+   // =========================================================================
+   // STRATA-1.0.1 W2: the picker equip path + the save round trip. The
+   // authoritative state machine lives HERE (the class that owns the slots);
+   // Main only layers the legacy armorDefense/equippedArmor mirrors on top.
+   // =========================================================================
+
+   /** piece.slot ("head"/"chest"/"legs"/"boots") -> slot index, or -1. */
+   public static int slotIndexFor(String slot) {
+      return switch (slot) {
+         case "head" -> HEAD;
+         case "chest" -> CHEST;
+         case "legs" -> LEGS;
+         case "boots" -> FEET;
+         default -> -1;
+      };
+   }
+
+   /**
+    * The ARMOR-PICKER equip contract (mission P2.5, run headless-testable):
+    * (1) the piece must exist, be intact and fit a real slot;
+    * (2) OWNERSHIP: the pack must hold at least one;
+    * (3) consume exactly ONE from the pack;
+    * (4) swap any previous occupant back into the pack;
+    * (5) update this authoritative state.
+    * Returns 1 = equipped, 0 = refused (unknown/broken/not owned), -1 = pack
+    * full on the swap-back (state and pack unchanged).
+    */
+   public int equipFromPack(int itemId, PlayerInventory pack) {
+      if (itemId <= 0) {
+         return 0;
+      }
+      ArmorRegistry.Piece piece = ArmorRegistry.pieceFor(itemId);
+      if (piece == null || piece.broken) {
+         return 0;
+      }
+      int slot = slotIndexFor(piece.slot);
+      if (slot < 0) {
+         return 0;
+      }
+      int prev = this.items[slot];
+      if (prev == itemId) {
+         return 1; // already worn - honest no-op
+      }
+      if (pack == null || pack.countOf(itemId) <= 0) {
+         return 0; // not owned
+      }
+      if (!pack.consume(itemId, 1)) {
+         return 0;
+      }
+      if (prev > 0) {
+         int leftover = pack.add(prev, 1);
+         if (leftover > 0) {
+            // pack full: revert the consume, keep the old piece on the doll
+            pack.add(itemId, 1);
+            return -1;
+         }
+         this.items[slot] = 0;
+      }
+      this.items[slot] = itemId;
+      return 1;
+   }
+
+   /** the SAVE encoding ("head,chest,legs,feet" ids; 0 = empty slot). */
+   public String encoded() {
+      StringBuilder var0 = new StringBuilder();
+      for (int var1 = 0; var1 < SLOTS; var1++) {
+         if (var1 > 0) var0.append(',');
+         var0.append(this.items[var1]);
+      }
+      return var0.toString();
+   }
+
+   /** decodes the save encoding; null when malformed (caller keeps nothing worn). */
+   public static int[] decode(String encoded) {
+      if (encoded == null || encoded.isBlank()) {
+         return null;
+      }
+      try {
+         String[] var0 = encoded.split(",");
+         int[] var1 = new int[SLOTS];
+         for (int var2 = 0; var2 < SLOTS && var2 < var0.length; var2++) {
+            var1[var2] = Integer.parseInt(var0[var2].trim());
+         }
+         return var1;
+      } catch (NumberFormatException var3) {
+         return null;
+      }
    }
 }

@@ -3,7 +3,7 @@ title STRATA - playable build (self-healing launcher)
 cd /d "%~dp0"
 setlocal enabledelayedexpansion
 
-set VERSION=v5.8
+set VERSION=STRATA-1.0.2
 set STAMP=build\classes\.build-stamp
 set CP=build\classes;src\main\resources;lib\*
 
@@ -75,6 +75,22 @@ if errorlevel 1 (
 echo [launcher] repair OK
 goto gpu
 
+rem ================================================================
+rem  STRATA-1.0.1 LWJGL GUARDIAN: an unzip-over-install can leave OLD
+rem  lwjgl jars next to the new ones - Windows then mixes versions and
+rem  LWJGL prints "Incompatible Java and native library versions".
+rem  BootProbe lwjglfix moves every foreign-version jar to lib\stale\.
+rem ================================================================
+java -cp "%CP%" bf.debug.BootProbe lwjglfix >nul 2>nul
+java -cp "%CP%" bf.debug.BootProbe lwjgl    >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] lib\ holds inconsistent LWJGL jar versions that could not be repaired.
+    echo         Delete every lwjgl*.jar in lib\ and re-extract the release zip over lib\.
+    pause
+    exit /b 1
+)
+goto gpu
+
 :norepair
 echo [WARN] javac not found (JRE-only install) - cannot auto-repair. Trying shipped classes...
 java -cp "%CP%" bf.debug.BootProbe integrity
@@ -83,6 +99,14 @@ if errorlevel 1 (
     echo         is not available. Fix ONE of these ways:
     echo           1^) install a JDK 21 from https://adoptium.net and run this again
     echo           2^) re-extract the complete zip over this folder
+    pause
+    exit /b 1
+)
+java -cp "%CP%" bf.debug.BootProbe lwjglfix >nul 2>nul
+java -cp "%CP%" bf.debug.BootProbe lwjgl    >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] lib\ holds inconsistent LWJGL jar versions that could not be repaired.
+    echo         Delete every lwjgl*.jar in lib\ and re-extract the release zip over lib\.
     pause
     exit /b 1
 )

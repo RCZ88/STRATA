@@ -923,7 +923,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "walk": {
    "loop": true,
@@ -1009,7 +1010,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "shield_bash": {
    "loop": false,
@@ -1122,6 +1124,35 @@
       0.0
      ]
     }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.6,
+     "type": "hit",
+     "name": "kiln_shield_bash",
+     "bone": "body"
+    },
+    {
+     "t": 0.6,
+     "type": "sfx",
+     "name": "guard_block",
+     "bone": "body"
+    },
+    {
+     "t": 0.6,
+     "type": "camera",
+     "name": "kiln_bash_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.25
+     }
+    }
    ]
   },
   "overhead_slam": {
@@ -1208,6 +1239,35 @@
       0.0
      ]
     }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "hit",
+     "name": "kiln_overhead_slam",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "sfx",
+     "name": "boss_slam_crack",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "camera",
+     "name": "kiln_slam_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.45
+     }
+    }
    ]
   },
   "stagger": {
@@ -1285,7 +1345,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "death": {
    "loop": false,
@@ -1352,6 +1413,117 @@
       -9.0,
       0.0
      ]
+    }
+   ],
+   "events": []
+  },
+  "telegraph_overhead_slam": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "arm_r",
+     "rot": [
+      -140,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.8,
+     "bone": "body",
+     "pos": [
+      0,
+      2,
+      -1
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.08,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.45,
+     "type": "sfx",
+     "name": "thermal_furnace_roar",
+     "bone": "head"
+    },
+    {
+     "t": 0.5,
+     "type": "camera",
+     "name": "kiln_slam_charge",
+     "bone": "body",
+     "params": {
+      "strength": 0.2
+     }
+    },
+    {
+     "t": 0.1,
+     "type": "telegraph",
+     "name": "kiln_slam_warning",
+     "bone": "body"
+    }
+   ]
+  },
+  "stagger_recover": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "body",
+     "pos": [
+      0,
+      -3,
+      0
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "body",
+     "pos": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "t": 1.8,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.1,
+     "type": "sfx",
+     "name": "stagger_break",
+     "bone": "body"
     }
    ]
   }

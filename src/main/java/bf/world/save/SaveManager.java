@@ -402,6 +402,14 @@ public final class SaveManager {
       }
    }
 
+   /** STRATA-1.0.1 W2: the worn-equipment ids saved by capturePlayerMeta
+    * ("head,chest,legs,feet"). Null = the save predates equipment persistence
+    * (nothing worn on restore - exactly the old behavior). */
+   public int[] readEquipment() {
+      Map<String, String> var1 = this.readMeta();
+      return bf.item.Equipment.decode(var1.get("equipped"));
+   }
+
    public void saveChunk(Chunk var1) {
       if (this.available()) {
          try {
@@ -953,6 +961,14 @@ public final class SaveManager {
       var4.put("poise", Float.toString(var1.poise));
       var4.put(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var1.unlocks));
       var4.put("selected_slot", Integer.toString(var3));
+      // STRATA-1.0.1 W2 EQUIPMENT SAVE ROUND TRIP: the four worn armor ids.
+      // Missing from every earlier build - the operator lost the whole rig on
+      // restart. Worn pieces do NOT live in inv_N (equipping consumes them
+      // from the pack), so they need their own meta key. The codec is
+      // Equipment.encoded()/decode() - one authority.
+      if (var1 != null) {
+         var4.put("equipped", var1.equipment.encoded());
+      }
       if (var2 != null) {
          for (int var5 = 0; var5 < PlayerInventory.SIZE; var5++) {
             ItemStack var6 = var2.get(var5);

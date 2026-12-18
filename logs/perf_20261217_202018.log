@@ -1,0 +1,1100 @@
+=== STRATA perf log Thu Dec 17 20:20:18 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=ultra renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 192 ms in phase=idle (phase for 193 ms, frame gap 193 ms) stack top:
+    at bf.util.Noise.fbm3(Noise.java:162)
+    at bf.world.WorldGen.stoneOr(WorldGen.java:381)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:332)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:400)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:443)
+    at bf.Main.main(Main.java:1038)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=139MB max=7924MB [gc] collections=5 time=16ms [q] mesher=0 upload=0 dirty=24%n[thread] thread=main state=RUNNABLE
+    at bf.phys.StructuralSystem.revalidateLocked(StructuralSystem.java:475)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:302)
+    at bf.phys.StructuralSystem.validateNow(StructuralSystem.java:589)
+    at bf.world.gen.StructureLoader.preBakeValidation(StructureLoader.java:1398)
+    at bf.world.gen.StructureLoader.stampIntersection(StructureLoader.java:1116)
+    at bf.world.gen.StructureLoader.stampFlora(StructureLoader.java:862)
+    at bf.world.gen.RegionFlora.stampOne(RegionFlora.java:735)
+    at bf.world.gen.RegionFlora.decorate(RegionFlora.java:263)
+    at bf.world.World.applySavedImage(World.java:440)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:404)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:443)
+    at bf.Main.main(Main.java:1038)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=14 avgMs=71.1 p95=259.0 max=259.0 | poll=0.0 tick=9.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=60.8 swap=0.4 | gpu: sky=10 terr=0 water=0 post=6 total=0 | heap=272/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=68 loaded=68 | cpu=8% hitches=1
+[HITCH] 161 ms in phase=renderSubmit (phase for 118 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 167 ms in phase=renderSubmit (phase for 143 ms, frame gap 167 ms) stack top:
+    at bf.ui.kit.KitApp.rgba(KitApp.java:479)
+    at bf.ui.kit.KitApp.paintContainer(KitApp.java:798)
+    at bf.ui.kit.KitApp.paintElement(KitApp.java:735)
+    at bf.ui.kit.KitApp.paintTree(KitApp.java:485)
+    at bf.ui.kit.KitApp.paintTree(KitApp.java:494)
+    at bf.ui.kit.KitApp.render(KitApp.java:431)
+    at bf.Main.main(Main.java:2117)
+[hb] fps=10 avgMs=95.9 p95=184.5 max=259.0 | poll=0.0 tick=13.5 gen=0.0 light=0.0 meshUp=0.9 upload=0.9 save=0.0 render=80.1 swap=0.4 | gpu: sky=22 terr=24 water=0 post=11 total=0 | heap=244/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=91 loaded=108 | cpu=14% hitches=3
+[HITCH] 188 ms in phase=renderSubmit (phase for 104 ms, frame gap 189 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 162 ms in phase=renderSubmit (phase for 133 ms, frame gap 163 ms) stack top:
+    at bf.gfx.Hud.render(Hud.java:563)
+    at bf.Main.main(Main.java:2072)
+[HITCH] 202 ms in phase=renderSubmit (phase for 171 ms, frame gap 202 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 128 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 171 ms in phase=glfwSwapBuffers (phase for 0 ms, frame gap 171 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[HITCH] 151 ms in phase=renderSubmit (phase for 94 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 158 ms in phase=renderSubmit (phase for 133 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 209 ms in phase=glfwSwapBuffers (phase for 1 ms, frame gap 210 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[hb] fps=8 avgMs=129.2 p95=395.9 max=416.4 | poll=0.4 tick=16.4 gen=0.0 light=0.0 meshUp=1.7 upload=1.1 save=0.0 render=108.9 swap=0.7 | gpu: sky=32 terr=49 water=0 post=18 total=0 | heap=320/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=107 loaded=137 | cpu=14% hitches=11
+[HITCH] 150 ms in phase=renderSubmit (phase for 117 ms, frame gap 150 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 169 ms in phase=renderSubmit (phase for 148 ms, frame gap 169 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 182 ms in phase=renderSubmit (phase for 115 ms, frame gap 182 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=134.9 p95=259.0 max=416.4 | poll=0.3 tick=17.2 gen=0.0 light=0.0 meshUp=1.8 upload=0.9 save=0.0 render=113.8 swap=0.8 | gpu: sky=10 terr=26 water=0 post=11 total=0 | heap=336/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=119 loaded=167 | cpu=11% hitches=14
+[HITCH] 156 ms in phase=renderSubmit (phase for 131 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 187 ms in phase=renderSubmit (phase for 159 ms, frame gap 188 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 168 ms in phase=renderSubmit (phase for 142 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 167 ms in phase=renderSubmit (phase for 137 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=146.2 p95=395.9 max=418.0 | poll=0.3 tick=16.2 gen=0.0 light=0.0 meshUp=2.1 upload=1.0 save=0.0 render=125.7 swap=0.8 | gpu: sky=12 terr=45 water=0 post=20 total=0 | heap=380/7924MB gc=1/2ms | q: mesher=14 upload=14 dirty=125 loaded=195 | cpu=7% hitches=18
+[HITCH] 186 ms in phase=renderSubmit (phase for 165 ms, frame gap 187 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 125 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 118 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 154 ms in phase=renderSubmit (phase for 119 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 150 ms in phase=renderSubmit (phase for 121 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 155 ms in phase=renderSubmit (phase for 131 ms, frame gap 155 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 152 ms in phase=renderSubmit (phase for 93 ms, frame gap 153 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 188 ms in phase=renderSubmit (phase for 163 ms, frame gap 189 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=157.5 p95=317.4 max=418.0 | poll=0.3 tick=16.8 gen=0.0 light=0.0 meshUp=2.7 upload=1.1 save=0.0 render=135.7 swap=0.9 | gpu: sky=11 terr=44 water=0 post=33 total=0 | heap=455/7924MB gc=1/3ms | q: mesher=20 upload=20 dirty=145 loaded=261 | cpu=22% hitches=26
+[HITCH] 156 ms in phase=renderSubmit (phase for 135 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=421MB max=7924MB [gc] collections=30 time=92ms [q] mesher=5 upload=5 dirty=131%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 183 ms in phase=renderSubmit (phase for 151 ms, frame gap 183 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 164 ms in phase=renderSubmit (phase for 139 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=565MB max=7924MB [gc] collections=30 time=92ms [q] mesher=20 upload=20 dirty=134%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=6 avgMs=178.3 p95=416.4 max=677.6 | poll=0.3 tick=17.1 gen=0.0 light=0.0 meshUp=2.9 upload=1.2 save=0.0 render=156.0 swap=0.9 | gpu: sky=11 terr=36 water=0 post=14 total=0 | heap=525/7924MB gc=0/0ms | q: mesher=19 upload=19 dirty=139 loaded=272 | cpu=7% hitches=29
+[HITCH] 173 ms in phase=renderSubmit (phase for 151 ms, frame gap 173 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 179 ms in phase=renderSubmit (phase for 150 ms, frame gap 179 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=589MB max=7924MB [gc] collections=30 time=92ms [q] mesher=10 upload=10 dirty=127%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 154 ms in phase=renderSubmit (phase for 131 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 190 ms in phase=renderSubmit (phase for 170 ms, frame gap 190 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 185 ms in phase=renderSubmit (phase for 160 ms, frame gap 185 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 194 ms in phase=renderSubmit (phase for 173 ms, frame gap 195 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=5 avgMs=213.8 p95=463.8 max=929.8 | poll=0.3 tick=18.1 gen=0.0 light=0.0 meshUp=3.2 upload=1.4 save=0.0 render=189.9 swap=1.0 | gpu: sky=19 terr=38 water=0 post=30 total=0 | heap=653/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=120 loaded=272 | cpu=2% hitches=35
+[HITCH] 175 ms in phase=renderSubmit (phase for 149 ms, frame gap 175 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 190 ms in phase=renderSubmit (phase for 165 ms, frame gap 190 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 198 ms in phase=renderSubmit (phase for 176 ms, frame gap 198 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 177 ms in phase=renderSubmit (phase for 152 ms, frame gap 178 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 179 ms in phase=renderSubmit (phase for 153 ms, frame gap 179 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 155 ms in phase=renderSubmit (phase for 134 ms, frame gap 155 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 190 ms in phase=renderSubmit (phase for 168 ms, frame gap 191 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=4 avgMs=233.9 p95=463.8 max=929.8 | poll=0.3 tick=18.2 gen=0.0 light=0.0 meshUp=3.4 upload=1.3 save=0.0 render=209.5 swap=1.3 | gpu: sky=18 terr=57 water=0 post=24 total=0 | heap=729/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=121 loaded=272 | cpu=1% hitches=42
+[HITCH] 158 ms in phase=renderSubmit (phase for 136 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 154 ms in phase=renderSubmit (phase for 135 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 172 ms in phase=renderSubmit (phase for 152 ms, frame gap 172 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 154 ms in phase=renderSubmit (phase for 137 ms, frame gap 155 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 160 ms in phase=renderSubmit (phase for 144 ms, frame gap 160 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=4 avgMs=229.2 p95=463.8 max=929.8 | poll=0.2 tick=16.0 gen=0.0 light=0.0 meshUp=3.4 upload=1.2 save=0.0 render=207.1 swap=1.3 | gpu: sky=11 terr=37 water=0 post=14 total=0 | heap=587/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=120 loaded=272 | cpu=1% hitches=47
+[HITCH] 161 ms in phase=renderSubmit (phase for 155 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=4 avgMs=223.9 p95=463.8 max=929.8 | poll=0.0 tick=11.6 gen=0.0 light=0.0 meshUp=3.2 upload=1.1 save=0.0 render=206.7 swap=1.2 | gpu: sky=9 terr=34 water=0 post=9 total=0 | heap=711/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=118 loaded=272 | cpu=1% hitches=48
+[HITCH] 161 ms in phase=renderSubmit (phase for 154 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 189 ms in phase=renderSubmit (phase for 180 ms, frame gap 190 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=5 avgMs=210.0 p95=463.8 max=929.8 | poll=0.0 tick=9.3 gen=0.0 light=0.0 meshUp=2.9 upload=1.0 save=0.0 render=195.6 swap=1.2 | gpu: sky=9 terr=33 water=0 post=12 total=0 | heap=519/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=50
+[HITCH] 191 ms in phase=renderSubmit (phase for 186 ms, frame gap 192 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 164 ms in phase=renderSubmit (phase for 161 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 194 ms in phase=renderSubmit (phase for 189 ms, frame gap 195 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=162.2 p95=272.5 max=396.4 | poll=0.0 tick=5.8 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=152.5 swap=1.1 | gpu: sky=9 terr=77 water=3 post=14 total=0 | heap=647/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=53
+[HITCH] 169 ms in phase=renderSubmit (phase for 165 ms, frame gap 170 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=134.8 p95=193.8 max=236.2 | poll=0.0 tick=2.3 gen=0.0 light=0.0 meshUp=1.8 upload=0.5 save=0.0 render=129.4 swap=0.8 | gpu: sky=13 terr=23 water=0 post=11 total=0 | heap=462/7924MB gc=1/2ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=3% hitches=54
+[HITCH] 187 ms in phase=renderSubmit (phase for 184 ms, frame gap 188 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=8 avgMs=127.7 p95=197.7 max=236.2 | poll=0.0 tick=2.1 gen=0.0 light=0.0 meshUp=1.7 upload=0.5 save=0.0 render=122.6 swap=0.8 | gpu: sky=12 terr=30 water=0 post=12 total=0 | heap=590/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=1% hitches=55
+[HITCH] 181 ms in phase=renderSubmit (phase for 172 ms, frame gap 181 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 281 ms in phase=glfwSwapBuffers (phase for 0 ms, frame gap 282 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[HITCH] 195 ms in phase=renderSubmit (phase for 173 ms, frame gap 196 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 160 ms in phase=renderSubmit (phase for 148 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 196 ms in phase=renderSubmit (phase for 176 ms, frame gap 197 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 166 ms in phase=renderSubmit (phase for 153 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 178 ms in phase=idle (phase for 4 ms, frame gap 179 ms) stack top:
+    at java.management/javax.management.ObjectName.construct(ObjectName.java:555)
+    at java.management/javax.management.ObjectName.<init>(ObjectName.java:1405)
+    at java.management/javax.management.ObjectName.getInstance(ObjectName.java:1295)
+    at java.management/sun.management.Util.newObjectName(Util.java:47)
+    at java.management/sun.management.Util.newObjectName(Util.java:42)
+    at java.management/sun.management.GarbageCollectorImpl.getObjectName(GarbageCollectorImpl.java:53)
+    at jdk.management/com.sun.management.internal.PlatformMBeanProviderImpl$1.nameToMBeanMap(PlatformMBeanProviderImpl.java:118)
+    at java.management/sun.management.spi.PlatformMBeanProvider$PlatformComponent.getMBeans(PlatformMBeanProvider.java:195)
+    at java.management/java.lang.management.ManagementFactory.lambda$getPlatformMXBeans$3(ManagementFactory.java:731)
+    at java.base/java.util.stream.ReferencePipeline$7$1.accept(ReferencePipeline.java:273)
+    at java.base/java.util.HashMap$ValueSpliterator.forEachRemaining(HashMap.java:1787)
+    at java.base/java.util.stream.AbstractPipeline.copyInto(AbstractPipeline.java:509)
+    at java.base/java.util.stream.AbstractPipeline.wrapAndCopyInto(AbstractPipeline.java:499)
+    at java.base/java.util.stream.ReduceOps$ReduceOp.evaluateSequential(ReduceOps.java:921)
+    at java.base/java.util.stream.AbstractPipeline.evaluate(AbstractPipeline.java:234)
+[HITCH] 150 ms in phase=renderSubmit (phase for 139 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=143.9 p95=264.8 max=480.1 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=1.9 upload=0.6 save=0.0 render=137.8 swap=1.1 | gpu: sky=19 terr=112 water=0 post=68 total=0 | heap=646/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=63
+[HITCH] 150 ms in phase=renderSubmit (phase for 145 ms, frame gap 150 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 165 ms in phase=renderSubmit (phase for 161 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 174 ms in phase=renderSubmit (phase for 168 ms, frame gap 174 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=146.8 p95=286.9 max=480.1 | poll=0.0 tick=2.5 gen=0.0 light=0.0 meshUp=1.8 upload=0.6 save=0.0 render=140.8 swap=1.1 | gpu: sky=9 terr=24 water=0 post=7 total=0 | heap=766/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=66
+[HITCH] 162 ms in phase=renderSubmit (phase for 157 ms, frame gap 163 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 195 ms in phase=renderSubmit (phase for 191 ms, frame gap 196 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=148.6 p95=286.9 max=480.1 | poll=0.0 tick=2.4 gen=0.0 light=0.0 meshUp=1.8 upload=0.6 save=0.0 render=142.7 swap=1.1 | gpu: sky=9 terr=33 water=2 post=13 total=0 | heap=548/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=0% hitches=68
+[HITCH] 196 ms in phase=renderSubmit (phase for 193 ms, frame gap 197 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 146 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=151.5 p95=286.9 max=480.1 | poll=0.0 tick=2.4 gen=0.0 light=0.0 meshUp=1.9 upload=0.6 save=0.0 render=145.6 swap=1.1 | gpu: sky=10 terr=15 water=0 post=7 total=0 | heap=688/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=70
+[HITCH] 171 ms in phase=renderSubmit (phase for 165 ms, frame gap 171 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 182 ms in phase=renderSubmit (phase for 177 ms, frame gap 183 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 147 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 197 ms in phase=renderSubmit (phase for 191 ms, frame gap 198 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=154.8 p95=286.9 max=480.1 | poll=0.0 tick=2.4 gen=0.0 light=0.0 meshUp=2.0 upload=0.6 save=0.0 render=148.7 swap=1.1 | gpu: sky=9 terr=25 water=0 post=12 total=0 | heap=824/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=74
+[HITCH] 194 ms in phase=renderSubmit (phase for 191 ms, frame gap 195 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=8 avgMs=132.8 p95=214.7 max=265.4 | poll=0.0 tick=1.7 gen=0.0 light=0.0 meshUp=1.8 upload=0.5 save=0.0 render=128.0 swap=0.7 | gpu: sky=9 terr=27 water=0 post=9 total=0 | heap=597/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=117 loaded=272 | cpu=1% hitches=75
+[HITCH] 159 ms in phase=renderSubmit (phase for 155 ms, frame gap 160 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 166 ms in phase=renderSubmit (phase for 163 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 169 ms in phase=renderSubmit (phase for 164 ms, frame gap 169 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=8 avgMs=130.5 p95=206.3 max=215.1 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=1.8 upload=0.5 save=0.0 render=125.8 swap=0.7 | gpu: sky=9 terr=27 water=0 post=8 total=0 | heap=749/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=117 loaded=272 | cpu=1% hitches=78
+[HITCH] 156 ms in phase=renderSubmit (phase for 152 ms, frame gap 157 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 155 ms in phase=renderSubmit (phase for 148 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 161 ms in phase=renderSubmit (phase for 142 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 173 ms in phase=renderSubmit (phase for 159 ms, frame gap 174 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 178 ms in phase=renderSubmit (phase for 156 ms, frame gap 178 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=136.0 p95=214.7 max=288.3 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=1.9 upload=0.6 save=0.0 render=130.7 swap=0.9 | gpu: sky=14 terr=121 water=0 post=17 total=0 | heap=841/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=3% hitches=83
+[HITCH] 175 ms in phase=renderSubmit (phase for 161 ms, frame gap 175 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=471MB max=7924MB [gc] collections=36 time=108ms [q] mesher=3 upload=3 dirty=119%n[thread] thread=main state=RUNNABLE
+    at bf.gfx.ItemIcons.draw(ItemIcons.java:201)
+    at bf.gfx.Hud.render(Hud.java:528)
+    at bf.Main.main(Main.java:2072)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 167 ms in phase=renderSubmit (phase for 161 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 159 ms in phase=renderSubmit (phase for 145 ms, frame gap 160 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 194 ms in phase=renderSubmit (phase for 182 ms, frame gap 194 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=150.4 p95=238.3 max=535.4 | poll=0.0 tick=2.3 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=144.0 swap=1.1 | gpu: sky=22 terr=37 water=1 post=14 total=0 | heap=519/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=120 loaded=272 | cpu=2% hitches=87
+[HITCH] 160 ms in phase=renderSubmit (phase for 150 ms, frame gap 160 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 173 ms in phase=renderSubmit (phase for 166 ms, frame gap 174 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=158.1 p95=288.3 max=535.4 | poll=0.0 tick=2.5 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=151.4 swap=1.2 | gpu: sky=12 terr=38 water=2 post=19 total=0 | heap=643/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=89
+[HITCH] 150 ms in phase=renderSubmit (phase for 143 ms, frame gap 150 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 174 ms in phase=renderSubmit (phase for 170 ms, frame gap 175 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=161.3 p95=288.3 max=535.4 | poll=0.0 tick=2.7 gen=0.0 light=0.0 meshUp=2.2 upload=0.8 save=0.0 render=154.3 swap=1.3 | gpu: sky=9 terr=27 water=0 post=10 total=0 | heap=779/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=1% hitches=91
+[HITCH] 156 ms in phase=renderSubmit (phase for 152 ms, frame gap 157 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 184 ms in phase=renderSubmit (phase for 178 ms, frame gap 185 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 165 ms in phase=renderSubmit (phase for 159 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 171 ms in phase=renderSubmit (phase for 164 ms, frame gap 171 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=164.1 p95=288.3 max=535.4 | poll=0.0 tick=2.9 gen=0.0 light=0.0 meshUp=2.3 upload=0.8 save=0.0 render=156.8 swap=1.3 | gpu: sky=10 terr=37 water=1 post=16 total=0 | heap=523/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=1% hitches=95
+[HITCH] 156 ms in phase=renderSubmit (phase for 151 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=153.3 p95=233.4 max=535.4 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=2.3 upload=0.7 save=0.0 render=146.7 swap=1.0 | gpu: sky=10 terr=32 water=0 post=13 total=0 | heap=703/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=1% hitches=96
+[hb] fps=8 avgMs=129.3 p95=192.3 max=237.8 | poll=0.0 tick=2.1 gen=0.0 light=0.0 meshUp=2.0 upload=0.6 save=0.0 render=123.7 swap=0.8 | gpu: sky=9 terr=24 water=0 post=8 total=0 | heap=479/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=117 loaded=272 | cpu=1% hitches=96
+[HITCH] 170 ms in phase=glfwSwapBuffers (phase for 1 ms, frame gap 170 ms) stack top:
+    at bf.world.ChunkManager.dirtyMeshCount(ChunkManager.java:700)
+    at bf.Main.main(Main.java:2312)
+[HITCH] 150 ms in phase=renderSubmit (phase for 144 ms, frame gap 150 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=8 avgMs=126.4 p95=183.7 max=197.2 | poll=0.0 tick=2.1 gen=0.0 light=0.0 meshUp=2.0 upload=0.6 save=0.3 render=120.6 swap=0.8 | gpu: sky=16 terr=31 water=0 post=11 total=0 | heap=627/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=98
+[HITCH] 193 ms in phase=renderSubmit (phase for 186 ms, frame gap 194 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 150 ms in phase=renderSubmit (phase for 125 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 201 ms in phase=glfwSwapBuffers (phase for 0 ms, frame gap 202 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[HITCH] 198 ms in phase=renderSubmit (phase for 186 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 181 ms in phase=renderSubmit (phase for 155 ms, frame gap 181 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 163 ms in phase=renderSubmit (phase for 144 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 185 ms in phase=renderSubmit (phase for 164 ms, frame gap 185 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 158 ms in phase=renderSubmit (phase for 143 ms, frame gap 159 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=140.1 p95=228.7 max=327.8 | poll=0.0 tick=2.8 gen=0.0 light=0.0 meshUp=2.3 upload=0.6 save=0.4 render=132.9 swap=1.0 | gpu: sky=31 terr=49 water=0 post=18 total=0 | heap=703/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=120 loaded=272 | cpu=2% hitches=106
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=715MB max=7924MB [gc] collections=38 time=112ms [q] mesher=2 upload=2 dirty=117%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING%n  strata-save WAITING
+[HITCH] 157 ms in phase=renderSubmit (phase for 137 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 170 ms in phase=renderSubmit (phase for 157 ms, frame gap 170 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 159 ms in phase=renderSubmit (phase for 150 ms, frame gap 160 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 162 ms in phase=renderSubmit (phase for 152 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 212 ms in phase=glfwSwapBuffers (phase for 1 ms, frame gap 212 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[HITCH] 153 ms in phase=renderSubmit (phase for 147 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 154 ms in phase=renderSubmit (phase for 148 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=155.4 p95=319.3 max=661.3 | poll=0.0 tick=3.0 gen=0.0 light=0.0 meshUp=2.6 upload=0.7 save=0.5 render=147.5 swap=1.1 | gpu: sky=12 terr=38 water=2 post=13 total=0 | heap=803/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=113
+[HITCH] 153 ms in phase=renderSubmit (phase for 149 ms, frame gap 153 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 189 ms in phase=renderSubmit (phase for 184 ms, frame gap 190 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=158.1 p95=319.3 max=661.3 | poll=0.0 tick=3.1 gen=0.0 light=0.0 meshUp=2.6 upload=0.7 save=0.6 render=150.0 swap=1.1 | gpu: sky=14 terr=26 water=1 post=9 total=0 | heap=563/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=115
+[HITCH] 153 ms in phase=renderSubmit (phase for 147 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 191 ms in phase=renderSubmit (phase for 188 ms, frame gap 192 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 199 ms in phase=glfwSwapBuffers (phase for 0 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2298)
+[HITCH] 151 ms in phase=renderSubmit (phase for 147 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=autosave (phase for 1 ms, frame gap 152 ms) stack top:
+    at java.base/java.lang.String.join(String.java:3510)
+    at java.base/java.lang.String.join(String.java:3570)
+    at bf.game.Progression.encode(Progression.java:179)
+    at bf.world.save.SaveManager.capturePlayerMeta(SaveManager.java:962)
+    at bf.world.save.SaveManager.submitAutosave(SaveManager.java:823)
+    at bf.Main.main(Main.java:2242)
+[HITCH] 199 ms in phase=renderSubmit (phase for 194 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=166.7 p95=319.3 max=661.3 | poll=0.0 tick=3.1 gen=0.0 light=0.0 meshUp=2.6 upload=0.7 save=0.6 render=158.5 swap=1.1 | gpu: sky=10 terr=25 water=0 post=13 total=0 | heap=695/7924MB gc=0/0ms | q: mesher=6 upload=6 dirty=120 loaded=272 | cpu=1% hitches=121
+[HITCH] 167 ms in phase=renderSubmit (phase for 162 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=6 avgMs=169.5 p95=319.3 max=661.3 | poll=0.0 tick=3.1 gen=0.0 light=0.0 meshUp=2.7 upload=0.7 save=0.4 render=161.5 swap=1.1 | gpu: sky=10 terr=31 water=0 post=14 total=0 | heap=855/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=1% hitches=122
+[HITCH] 164 ms in phase=renderSubmit (phase for 160 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=144.2 p95=221.7 max=246.6 | poll=0.0 tick=2.2 gen=0.0 light=0.0 meshUp=2.2 upload=0.6 save=0.2 render=138.3 swap=0.8 | gpu: sky=9 terr=31 water=0 post=8 total=0 | heap=618/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=1% hitches=123
+[HITCH] 153 ms in phase=renderSubmit (phase for 148 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 178 ms in phase=renderSubmit (phase for 173 ms, frame gap 179 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 151 ms in phase=renderSubmit (phase for 146 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=135.7 p95=201.4 max=244.8 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=2.0 upload=0.5 save=0.2 render=130.2 swap=0.7 | gpu: sky=11 terr=25 water=1 post=8 total=0 | heap=794/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=1% hitches=126
+[HITCH] 188 ms in phase=renderSubmit (phase for 181 ms, frame gap 189 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 158 ms in phase=renderSubmit (phase for 143 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 195 ms in phase=renderSubmit (phase for 182 ms, frame gap 196 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=135.8 p95=210.7 max=282.4 | poll=0.0 tick=2.1 gen=0.0 light=0.0 meshUp=2.2 upload=0.6 save=0.2 render=130.0 swap=0.8 | gpu: sky=42 terr=34 water=0 post=11 total=0 | heap=544/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=129
+[HITCH] 173 ms in phase=renderSubmit (phase for 161 ms, frame gap 174 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 165 ms in phase=renderSubmit (phase for 129 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 179 ms in phase=renderSubmit (phase for 166 ms, frame gap 180 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 155 ms in phase=renderSubmit (phase for 150 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 181 ms in phase=renderSubmit (phase for 173 ms, frame gap 181 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 187 ms in phase=renderSubmit (phase for 182 ms, frame gap 188 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=146.2 p95=282.4 max=322.9 | poll=0.0 tick=2.5 gen=0.0 light=0.0 meshUp=2.4 upload=0.7 save=0.2 render=139.5 swap=0.9 | gpu: sky=11 terr=28 water=2 post=10 total=0 | heap=632/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=135
+[HITCH] 167 ms in phase=renderSubmit (phase for 161 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=143.2 p95=282.4 max=322.9 | poll=0.0 tick=2.5 gen=0.0 light=0.0 meshUp=2.4 upload=0.7 save=0.1 render=136.5 swap=0.9 | gpu: sky=11 terr=35 water=0 post=15 total=0 | heap=800/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=1% hitches=136
+[HITCH] 154 ms in phase=renderSubmit (phase for 148 ms, frame gap 155 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=141.9 p95=282.4 max=322.9 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=2.3 upload=0.7 save=0.1 render=135.2 swap=1.0 | gpu: sky=9 terr=28 water=0 post=11 total=0 | heap=553/7924MB gc=0/0ms | q: mesher=2 upload=2 dirty=116 loaded=272 | cpu=1% hitches=137
+[hb] fps=8 avgMs=131.7 p95=271.7 max=322.9 | poll=0.0 tick=2.5 gen=0.0 light=0.0 meshUp=2.2 upload=0.7 save=0.0 render=125.4 swap=0.9 | gpu: sky=10 terr=25 water=0 post=8 total=0 | heap=757/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=117 loaded=272 | cpu=2% hitches=137
+[hb] fps=10 avgMs=103.2 p95=138.2 max=248.2 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=1.7 upload=0.5 save=0.0 render=98.2 swap=0.7 | gpu: sky=10 terr=21 water=0 post=8 total=0 | heap=560/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=117 loaded=272 | cpu=1% hitches=137
+[hb] fps=11 avgMs=92.4 p95=100.1 max=110.3 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=1.8 upload=0.5 save=0.0 render=87.5 swap=0.7 | gpu: sky=9 terr=25 water=0 post=8 total=0 | heap=800/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=119 loaded=272 | cpu=1% hitches=137
+[HITCH] 157 ms in phase=renderSubmit (phase for 151 ms, frame gap 157 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=10 avgMs=97.0 p95=117.6 max=302.1 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=2.0 upload=0.6 save=0.0 render=91.8 swap=0.7 | gpu: sky=18 terr=34 water=2 post=22 total=0 | heap=582/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=1% hitches=138
+[HITCH] 175 ms in phase=renderSubmit (phase for 162 ms, frame gap 176 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 193 ms in phase=renderSubmit (phase for 174 ms, frame gap 194 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 193 ms in phase=renderSubmit (phase for 183 ms, frame gap 193 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 177 ms in phase=renderSubmit (phase for 164 ms, frame gap 178 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 169 ms in phase=renderSubmit (phase for 139 ms, frame gap 169 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=646MB max=7924MB [gc] collections=48 time=126ms [q] mesher=4 upload=4 dirty=122%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING%n  strata-save WAITING
+[HITCH] 157 ms in phase=renderSubmit (phase for 143 ms, frame gap 157 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=9 avgMs=114.9 p95=214.6 max=577.1 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=2.2 upload=0.7 save=0.0 render=108.4 swap=0.9 | gpu: sky=16 terr=36 water=0 post=16 total=0 | heap=666/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=122 loaded=272 | cpu=1% hitches=144
+[HITCH] 168 ms in phase=renderSubmit (phase for 155 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 182 ms in phase=renderSubmit (phase for 167 ms, frame gap 182 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 161 ms in phase=renderSubmit (phase for 148 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 175 ms in phase=renderSubmit (phase for 162 ms, frame gap 176 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 160 ms in phase=renderSubmit (phase for 149 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 172 ms in phase=renderSubmit (phase for 157 ms, frame gap 173 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=134.0 p95=302.1 max=577.1 | poll=0.0 tick=3.1 gen=0.0 light=0.0 meshUp=2.6 upload=0.8 save=0.0 render=126.4 swap=1.1 | gpu: sky=31 terr=40 water=0 post=17 total=0 | heap=766/7924MB gc=0/0ms | q: mesher=4 upload=4 dirty=118 loaded=272 | cpu=2% hitches=150
+[HITCH] 166 ms in phase=renderSubmit (phase for 153 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 199 ms in phase=renderSubmit (phase for 189 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 154 ms in phase=renderSubmit (phase for 139 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 167 ms in phase=renderSubmit (phase for 155 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[HITCH] 159 ms in phase=renderSubmit (phase for 151 ms, frame gap 159 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:3857)
+    at bf.gfx.Renderer.render(Renderer.java:2406)
+    at bf.Main.main(Main.java:2012)
+[hb] fps=7 avgMs=149.2 p95=319.9 max=577.1 | poll=0.0 tick=3.4 gen=0.0 light=0.0 meshUp=2.8 upload=0.9 save=0.0 render=140.7 swap=1.3 | gpu: sky=12 terr=27 water=0 post=10 total=0 | heap=465/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=120 loaded=272 | cpu=2% hitches=155
+=== final summary Thu Dec 17 20:21:55 WIB 2026 ===
+[sum] uptime=97.3s frames=2937 avgFps=6.6 hitches=155 freezes=7
+[sum] phase totals: glfwPollEvents=190ms simTick=15582ms meshSnapshot=6616ms vboUpload=2171ms autosave=252ms renderSubmit=413036ms glfwSwapBuffers=2859ms 
+[tail] last 60 frames:
+  f=   90.81 gpu=  0.0 heap=764/7924MB gc=0/0ms q=6/6 hitch=false
+  f=   84.33 gpu=  0.0 heap=776/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   88.66 gpu=  0.0 heap=788/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   92.02 gpu=  0.0 heap=800/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   86.21 gpu=  0.0 heap=812/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   84.67 gpu=  0.0 heap=820/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   93.07 gpu=  0.0 heap=828/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   85.02 gpu=  0.0 heap=840/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   97.84 gpu=  0.0 heap=852/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   87.40 gpu=  0.0 heap=864/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   89.95 gpu=  0.0 heap=462/7924MB gc=3/4ms q=5/5 hitch=false
+  f=   94.30 gpu=  0.0 heap=470/7924MB gc=0/0ms q=4/4 hitch=false
+  f=   85.16 gpu=  0.0 heap=482/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   87.77 gpu=  0.0 heap=494/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   90.04 gpu=  0.0 heap=502/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  103.63 gpu=  0.0 heap=514/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  302.08 gpu=  0.0 heap=526/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  115.95 gpu=  0.0 heap=538/7924MB gc=0/0ms q=5/5 hitch=false
+  f=   86.99 gpu=  0.0 heap=550/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  117.56 gpu=  0.0 heap=562/7924MB gc=0/0ms q=6/6 hitch=false
+  f=  138.27 gpu=  0.0 heap=570/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  160.68 gpu=  0.0 heap=582/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  157.23 gpu=  0.0 heap=594/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  180.41 gpu=  0.0 heap=606/7924MB gc=0/0ms q=4/4 hitch=true
+  f=  196.36 gpu=  0.0 heap=614/7924MB gc=0/0ms q=2/2 hitch=true
+  f=  214.58 gpu=  0.0 heap=626/7924MB gc=0/0ms q=7/7 hitch=true
+  f=  257.24 gpu=  0.0 heap=634/7924MB gc=0/0ms q=3/3 hitch=true
+  f=  577.06 gpu=  0.0 heap=646/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  136.31 gpu=  0.0 heap=654/7924MB gc=0/0ms q=3/3 hitch=true
+  f=  172.12 gpu=  0.0 heap=666/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  164.07 gpu=  0.0 heap=678/7924MB gc=0/0ms q=6/6 hitch=true
+  f=  235.98 gpu=  0.0 heap=690/7924MB gc=0/0ms q=4/4 hitch=true
+  f=  319.87 gpu=  0.0 heap=698/7924MB gc=0/0ms q=4/4 hitch=true
+  f=  283.47 gpu=  0.0 heap=710/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  328.88 gpu=  0.0 heap=722/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  182.92 gpu=  0.0 heap=730/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  175.80 gpu=  0.0 heap=742/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  161.78 gpu=  0.0 heap=754/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  205.23 gpu=  0.0 heap=766/7924MB gc=0/0ms q=4/4 hitch=true
+  f=  166.59 gpu=  0.0 heap=778/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  394.66 gpu=  0.0 heap=786/7924MB gc=0/0ms q=3/3 hitch=true
+  f=  185.25 gpu=  0.0 heap=798/7924MB gc=0/0ms q=5/5 hitch=true
+  f=  229.24 gpu=  0.0 heap=810/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  174.61 gpu=  0.0 heap=818/7924MB gc=0/0ms q=6/6 hitch=true
+  f=  161.13 gpu=  0.0 heap=830/7924MB gc=0/0ms q=3/3 hitch=false
+  f=  151.16 gpu=  0.0 heap=838/7924MB gc=0/0ms q=6/6 hitch=false
+  f=  132.61 gpu=  0.0 heap=850/7924MB gc=0/0ms q=3/3 hitch=false
+  f=  116.26 gpu=  0.0 heap=862/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  115.78 gpu=  0.0 heap=453/7924MB gc=1/1ms q=2/2 hitch=false
+  f=  128.81 gpu=  0.0 heap=465/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  124.57 gpu=  0.0 heap=477/7924MB gc=0/0ms q=3/3 hitch=false
+  f=  121.80 gpu=  0.0 heap=485/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  107.01 gpu=  0.0 heap=493/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  119.23 gpu=  0.0 heap=505/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  105.70 gpu=  0.0 heap=517/7924MB gc=0/0ms q=4/4 hitch=false
+  f=  102.24 gpu=  0.0 heap=529/7924MB gc=0/0ms q=5/5 hitch=false
+  f=  101.42 gpu=  0.0 heap=537/7924MB gc=0/0ms q=3/3 hitch=false
+  f=  106.58 gpu=  0.0 heap=549/7924MB gc=0/0ms q=6/6 hitch=false
+  f=  110.97 gpu=  0.0 heap=557/7924MB gc=0/0ms q=3/3 hitch=false
+  f=  110.26 gpu=  0.0 heap=569/7924MB gc=0/0ms q=5/5 hitch=false
+=== end of log ===

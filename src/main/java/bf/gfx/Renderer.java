@@ -53,6 +53,9 @@ public final class Renderer {
     * path (char_lineman + the PaperDoll attachment models, which are
     * authored in the same body space). */
    public boolean thirdPerson;
+   /** R18 W4: the smoothed TP boom distance (eases at 12/s toward the
+    * camera.tpDistance target, tightens 25% in combat). */
+   public double tpBoomDist = 3.2;
    public boolean softwareGL = false;
    public int visorLensMode = 0;
    public boolean pom = true;
@@ -541,12 +544,74 @@ public final class Renderer {
       GL45C.glEndQuery(35007);
    }
 
+   /** STRATA-1.0.1 SHADOW QUALITY (real tier): reallocates the 3-layer CSM
+    * texture array. LOW=1024, HIGH=2048 (engine default), ULTRA=4096. Software
+    * GL (llvmpipe) is clamped to 1024. No-op when the size is unchanged, so
+    * the every-apply() Settings path never causes churn.
+    * PRE-INIT GUARD (the black-screen bug this fixed): Settings.apply() runs
+    * at Main-boot BEFORE renderer.init() -> shadowFbo is still 0 there, and
+    * binding framebuffer 0 + glDrawBuffer(GL_NONE) poisoned the DEFAULT
+    * framebuffer so every final draw went to the void (GLGate uiprod caught
+    * it: 100% black captures on a tree whose logic checks all passed, while
+    * the shipped build captured 59k colors under the same harness). Before
+    * init the tier is only REMEMBERED; initPhase7 materializes it. */
+   private int pendingShadowSize;
+
+   public void setShadowSize(int size) {
+      int s = Math.max(512, size);
+      if (this.softwareGL) {
+         s = Math.min(s, 1024);
+      }
+
+      if (this.shadowFbo == 0) {
+         // renderer.init() has not built the GL state yet - stash the tier
+         this.pendingShadowSize = s;
+         return;
+      }
+
+      if (s == this.shadowSize && this.shadowTexArray != 0) {
+         return;
+      }
+
+      if (this.shadowTexArray != 0) {
+         GL45C.glDeleteTextures(this.shadowTexArray);
+         this.texCountLive--;
+      }
+
+      this.shadowSize = s;
+      this.shadowTexArray = GL45C.glGenTextures();
+      this.texCountLive++;
+      GL45C.glBindTexture(35866, this.shadowTexArray);
+      GL45C.glTexStorage3D(35866, 1, 33190, s, s, 3);
+      GL45C.glTexParameteri(35866, 10241, 9729);
+      GL45C.glTexParameteri(35866, 10240, 9729);
+      GL45C.glTexParameteri(35866, 34892, 34894);
+      GL45C.glTexParameteri(35866, 34893, 515);
+      GL45C.glTexParameteri(35866, 10242, 33069);
+      GL45C.glTexParameteri(35866, 10243, 33069);
+      GL45C.glTexParameterfv(35866, 4100, new float[]{1.0F, 1.0F, 1.0F, 1.0F});
+      GL45C.glBindFramebuffer(36160, this.shadowFbo);
+      GL45C.glFramebufferTextureLayer(36160, 36096, this.shadowTexArray, 0, 0);
+      GL45C.glDrawBuffer(0);
+      GL45C.glReadBuffer(0);
+      GL45C.glBindFramebuffer(36160, 0);
+   }
+
+   /** current shadow resolution (F3/DIAG + tests read it). */
+   public int shadowSize() {
+      return this.shadowSize;
+   }
+
    private void gpuRingNext() {
       this.gpuQueryRing = (this.gpuQueryRing + 1) % 3;
    }
 
    private void initPhase7() {
-      this.shadowSize = this.softwareGL ? 1024 : 2048;
+      // STRATA-1.0.1: honor the tier Settings.apply() staged BEFORE init (the
+      // pre-init setShadowSize guard stashed it); 0 = the engine default.
+      this.shadowSize = this.pendingShadowSize > 0
+         ? this.pendingShadowSize
+         : (this.softwareGL ? 1024 : 2048);
       this.shadowFbo = GL45C.glGenFramebuffers();
       this.shadowTexArray = GL45C.glGenTextures();
       this.texCountLive++;
@@ -1349,24 +1414,38 @@ public final class Renderer {
       // v5.9.1: interpolate the view bob with the frame partial tick - the old
       // code sampled the 20 Hz bob directly, so the walk cycle juddered at
       // 60-144 fps (the second half of the "screen shakes" complaint).
-      float var25 = (float)Math.sin((double)var2.bobAt(var3) * 1.35) * 0.045F;
+      float var25 = (float)Math.sin((double)var2.bobAt(var3) * 1.35) * 0.045F * FeelSettings.bobScale;
       double var27 = var2.onGround ? (double)var25 : 0.0;
       float var29 = var14 != null ? var14.recoilPitch : 0.0F;
       float var30 = var14 != null ? var14.swayYaw : 0.0F;
       float var31 = var14 != null ? var14.swayPitch : 0.0F;
       float var32 = var14 != null ? var14.shakeYaw : 0.0F;
       float var33 = var14 != null ? var14.shakePitch : 0.0F;
+      // R18 W4: the landing spring offsets the eye height (the land dip)
+      float varLandSpring = var14 != null ? var14.landOffset : 0.0F;
+      var21 += varLandSpring;
       float var34 = var2.yaw + var30 + var32;
       float var35 = (float)Math.clamp((double)(var2.pitch + var29 + var31 + var33), -1.55, 1.55);
-      float var36 = (float)this.rtx.fov + (var2.sprinting() ? 5.0F : 0.0F);
+      // R18 W4: the FOV punch channel (kickFov) rides the projection
+      float varKick = var14 != null ? var14.fovKick : 0.0F;
+      float var36 = (float)this.rtx.fov + (var2.sprinting() ? 5.0F : 0.0F) + varKick;
       double var37 = Math.cos((double)var35);
       double var39 = Math.sin((double)var34) * var37;
       double var41 = -Math.sin((double)var35);
       double var43 = -Math.cos((double)var34) * var37;
-      // ROUND 10: third-person camera - pull the eye back along the view ray,
-      // clamped against intervening blocks so walls never swallow the body.
+      // ROUND 10 + R18 W4: the third-person camera - the boom length now
+      // (a) follows the camera.tpDistance setting, (b) tightens 25% while
+      // the player is mid-attack (combat zoom, readable arcs), (c) eases
+      // toward its target at 12/s (no snap on view changes), and (d) pulls
+      // to the right-shoulder offset so the crosshair owns the screen.
       if (this.thirdPerson) {
-         double varDist = 3.2;
+         double varDistTarget = (double) FeelSettings.tpDistance;
+         if (FeelSettings.tpCombatZoom && var2.actions != null && var2.actions.inOwnedAttackState()) {
+            varDistTarget *= 0.75;
+         }
+
+         this.tpBoomDist += (varDistTarget - this.tpBoomDist) * Math.min(1.0D, (double)var3 * 12.0D);
+         double varDist = this.tpBoomDist;
          Raycast.Hit varHit = Raycast.cast(var1, var19, var21, var23, -var39, -var41, -var43, varDist);
          if (varHit != null) {
             double varHd = Math.sqrt(
@@ -1375,6 +1454,21 @@ public final class Renderer {
                   + (double)(varHit.z() + 0.5 - var23) * (double)(varHit.z() + 0.5 - var23)
             );
             varDist = Math.max(0.5, Math.min(varDist, varHd - 0.35));
+         }
+
+         // right-shoulder offset: slide the eye along the camera's local
+         // right axis, then re-cast so the offset itself can not clip walls
+         double varSh = (double) FeelSettings.tpShoulder;
+         if (varSh > 0.001D) {
+            double varRightX = Math.cos((double)var34);
+            double varRightZ = Math.sin((double)var34);
+            Raycast.Hit varShHit = Raycast.cast(var1, var19, var21, var23, varRightX, 0.0D, varRightZ, varSh + 0.1D);
+            if (varShHit != null) {
+               varSh *= 0.35;
+            }
+
+            var19 += varRightX * varSh;
+            var23 += varRightZ * varSh;
          }
 
          var19 -= var39 * varDist;
@@ -2301,7 +2395,7 @@ public final class Renderer {
          GL45C.glActiveTexture(33984);
          GL45C.glBindTexture(3553, var140);
          this.rcasShader.set("uTex", 0);
-         this.rcasShader.set("uSharpness", var136 ? 0.3F : 0.12F);
+         this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.12F) * Math.max(0.0F, this.rtx.sharpenStrength));
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
          var141 = this.sharpColor;
@@ -2334,7 +2428,10 @@ public final class Renderer {
       this.postShader.set("uToneMode", this.toneMode);
       this.postShader.set("uUnder", var18);
       // v5.6.1: bloom now has LOW (0.06) and HIGH (0.14) levels instead of a fixed 0.1
-      this.postShader.set("uBloomAmt", this.rtx.bloom ? (this.rtx.bloomHigh ? 0.14F : 0.06F) : 0.0F);
+      // STRATA-1.0.1: the user's BLOOM INTENSITY slider scales the tier base amount.
+      this.postShader.set("uBloomAmt", this.rtx.bloom
+         ? (this.rtx.bloomHigh ? 0.14F : 0.06F) * Math.max(0.0F, this.rtx.bloomIntensity)
+         : 0.0F);
       this.postShader.set("uVignette", this.rtx.vignette ? 1.0F : 0.0F);
       this.postShader.set("uAdaptOn", this.rtx.eyeAdapt ? 1 : 0);
       this.setPostFxUniforms(var14, var2);
@@ -3448,15 +3545,100 @@ public final class Renderer {
     * parity dump). Yaw sign follows the mob convention (degrees of -yaw).
     * v1 ships a static pose; limb swing needs the armor bone contract
     * first (see the ROUND 10 report limitations). */
+   private String tpActiveClip = "";
+   private float tpClipTime;
+   private final Map<String, float[]> tpClipLive = new HashMap<>();
+   private final Map<String, float[]> tpPoseScratch = new HashMap<>();
+
+   /** the authoritative clip for the player's live action state */
+   private String tpClipFor(Player var0) {
+      bf.entity.PlayerActions.State var1 = var0.actions.state();
+      switch (var1) {
+         case LIGHT_ATTACK:
+         case CHARGED_ATTACK:
+         case ATTACK_FOLLOWUP:
+            return (var0.actions.chainStep() & 1) == 1 ? "attack_2" : "attack";
+         case ROLL:
+            return "roll";
+         case BACKSTEP:
+            return "backstep";
+         case GUARD:
+            return "guard";
+         case PARRY:
+            return "parry";
+         case STAGGER:
+         case KNOCKDOWN:
+         case HIT_REACTION:
+         case DEATH:
+            return "hurt";
+         case SPRINT:
+            return "run";
+         case JUMP:
+         case FALLING:
+         case LANDING:
+            return "jump";
+         case LOCOMOTION:
+            return "walk";
+         default:
+            return var0.onGround ? "idle" : "jump";
+      }
+   }
+
+   /** R18 W4: evaluate the animated TP body pose (mirrors the verified
+    * BoxmodelMob clip pipeline: evalClip + exp(-dt*12) per-bone smoothing).
+    * Looping locomotion clips wrap; one-shot combat clips clamp. */
+   private Map<String, float[]> thirdPersonPose(Player var0) {
+      String var1 = this.tpClipFor(var0);
+      if (!var1.equals(this.tpActiveClip)) {
+         this.tpActiveClip = var1;
+         this.tpClipTime = 0.0F;
+      }
+
+      DesignBridge.Model var2 = this.designBridge != null
+         ? this.designBridge.mobModel(PaperDollRenderer.BASE_RIG) : null;
+      DesignBridge.Clip var3 = var2 != null ? var2.clips.get(this.tpActiveClip) : null;
+      float var4 = PresentClock.poseDt();
+      if (var3 != null) {
+         float var5 = var0.sprinting() && this.tpActiveClip.equals("walk") ? 1.35F : 1.0F;
+         this.tpClipTime += var4 * var5;
+      }
+
+      this.tpPoseScratch.clear();
+      if (var3 != null) {
+         DesignBridge.evalClip(var3, this.tpClipTime, this.tpPoseScratch);
+      }
+
+      THIRD_PERSON_POSE.clear();
+      float var6 = 1.0F - (float)Math.exp((double)(-var4 * 12.0D));
+      if (var2 != null) {
+         for (DesignBridge.Bone var8b : var2.boneOrder) {
+            String var8 = var8b.name;
+            float[] var9 = this.tpPoseScratch.get(var8);
+            float[] var10 = this.tpClipLive.computeIfAbsent(var8, var0x -> new float[6]);
+            for (int var11 = 0; var11 < 6; var11++) {
+               float var12 = var9 == null ? 0.0F : var9[var11];
+               var10[var11] += (var12 - var10[var11]) * var6;
+            }
+
+            if (var10[0] != 0.0F || var10[1] != 0.0F || var10[2] != 0.0F || var10[3] != 0.0F || var10[4] != 0.0F || var10[5] != 0.0F) {
+               THIRD_PERSON_POSE.put(var8, var10);
+            }
+         }
+      }
+
+      return THIRD_PERSON_POSE;
+   }
+
    private void renderThirdPersonBody(World var1, Player var2, float var3) {
       double var4 = var2.px + (var2.x - var2.px) * (double)var3;
       double var6 = var2.py + (var2.y - var2.py) * (double)var3;
       double var8 = var2.pz + (var2.z - var2.pz) * (double)var3;
       float var10 = (float)Math.toDegrees((double)(-var2.yaw));
-      // STRATA 1.0 perf: static scratch pose, cleared per frame - was a
-      // HashMap per frame (the map is always empty by contract here).
-      Map<String, float[]> var11 = THIRD_PERSON_POSE;
-      var11.clear();
+      // R18 W4: the TP body is ANIMATED now (it rendered with an EMPTY pose
+      // map before this round — a frozen mannequin). The clip comes from
+      // the authoritative PlayerActions state; the pose evaluates on the
+      // presentation clock (hit-stop-safe by PresentClock law).
+      Map<String, float[]> var11 = this.thirdPersonPose(var2);
       this.renderBoxmodelEntity(var1, PaperDollRenderer.BASE_RIG, var4, var6, var8, var10, var11, 1.0F, 1.0F);
 
       for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
@@ -4412,5 +4594,9 @@ public final class Renderer {
       public float sensMult = 1.0F;
       public int renderScale = 100;
       public boolean darkOut = false;
+      // STRATA-1.0.1: user-facing per-effect intensity knobs (settings rows
+      // bloomIntensity / sharpenStrength, 0..2 float; 1.0 = engine default).
+      public float bloomIntensity = 1.0F;
+      public float sharpenStrength = 1.0F;
    }
 }

@@ -27,7 +27,7 @@ import java.util.Map;
  * this registry OWNS the schema that reads/writes it.
  */
 public final class SettingsRegistry {
-    public static final String SCHEMA_VERSION = "r13.1";
+    public static final String SCHEMA_VERSION = "r13.2";
 
     public enum Type {
         BOOL, NUMBER, OPTION, ACTION
@@ -100,31 +100,40 @@ public final class SettingsRegistry {
     public static synchronized void registerAll() {
         if (!BY_ID.isEmpty()) return;
 
-        reg("graphics.qualityTier", "Quality tier", Type.OPTION, "medium",
-            List.of("low", "medium", "high", "ultra"),
-            "One-click preset: sets every graphics toggle coherently.",
+        reg("graphics.qualityTier", "Master graphics profile", Type.OPTION, "medium",
+            List.of("low", "medium", "high", "ultra", "custom"),
+            "One-click preset: sets every graphics setting coherently. Shows CUSTOM "
+                + "the moment you change any single row - exactly like the big engines.",
             "preset", false);
         reg("graphics.renderScale", "Render scale", Type.NUMBER, 100.0, 50.0, 100.0,
             "Renders the 3D scene at this fraction and upscales. Lower it for stable frame time.",
             "scalePct", false);
-        reg("graphics.shadows", "Shadow cascades", Type.BOOL, Boolean.TRUE,
-            "Cascaded shadow maps. Costs one shadow pass per frame.",
-            "shadows", false);
+        reg("graphics.shadowQuality", "Shadow quality", Type.OPTION, "HIGH",
+            List.of(Settings.SHADOW_QUALITY),
+            "Cascaded shadow-map resolution: OFF / LOW 1024 / HIGH 2048 / ULTRA 4096.",
+            "shadowQualityIdx", false);
+        reg("graphics.voxelGiQuality", "Voxel GI quality", Type.OPTION, "OFF",
+            List.of(Settings.GI_QUALITY),
+            "Indirect light re-uploads: STANDARD or HIGH (2x rays). Strongest on discrete GPUs.",
+            "giQualityIdx", false);
+        reg("graphics.bloomQuality", "Bloom quality", Type.OPTION, "STANDARD",
+            List.of(Settings.BLOOM_QUALITY),
+            "Emissive glow pass: OFF / STANDARD / HIGH (wider, brighter).", "bloomQualityIdx", false);
+        reg("graphics.bloomIntensity", "Bloom intensity", Type.NUMBER, 100.0, 0.0, 200.0,
+            "0-200% scaling of the bloom tier's base amount. 100 = engine default.",
+            "bloomIntensity", false);
         reg("graphics.ssr", "Screen-space reflections", Type.BOOL, Boolean.TRUE,
             "Water and metal reflect the scene. Heavy at ULTRA.",
             "ssr", false);
-        reg("graphics.rtgi", "Voxel GI", Type.BOOL, Boolean.FALSE,
-            "Indirect light re-uploads; strongest on discrete GPUs.",
-            "rtgi", false);
         reg("graphics.gtao", "Ambient occlusion", Type.BOOL, Boolean.TRUE,
             "Contact shadowing in corners and under props.",
             "gtao", false);
-        reg("graphics.bloom", "Bloom", Type.BOOL, Boolean.TRUE,
-            "Emissive glow. Keep OFF if the scene reads washed out.",
-            "bloom", false);
         reg("graphics.taa", "TAA + Sharpen", Type.BOOL, Boolean.TRUE,
             "Smooths voxel edges. Test OFF if pixel art softens.",
             "taa", false);
+        reg("graphics.sharpenStrength", "Sharpen strength", Type.NUMBER, 100.0, 0.0, 200.0,
+            "0-200% RCAS sharpening. 100 = engine default.",
+            "sharpenStrength", false);
         reg("graphics.pom", "Parallax (POM)", Type.BOOL, Boolean.FALSE,
             "Depth on 16x16 tiles. Requires a world reload.",
             "pom", true);
@@ -134,6 +143,68 @@ public final class SettingsRegistry {
         reg("graphics.vignette", "Vignette", Type.BOOL, Boolean.TRUE,
             "Subtle screen-edge darkening.",
             "vignette", false);
+
+        // STRATA-1.0.1 CAMERA: the operator-demanded FOV + exposure rows. The
+        // persistence keys "fov"/"exposure" are the SAME keys GameSettings has
+        // round-tripped since v5.x, and the live consumers are the real camera
+        // projection (Renderer.rtx.fov, consumed every frame) and the tone-map
+        // exposure uniform.
+        reg("camera.fov", "Field of view", Type.NUMBER, 85.0, 55.0, 110.0,
+            "Camera FOV in degrees. Live: the projection updates the same frame.",
+            "fov", false);
+        reg("camera.exposure", "Exposure", Type.NUMBER, 1.0, 0.3, 3.0,
+            "Scene brightness for the tone map. 1.0 = default.",
+            "exposure", false);
+
+        // ---- R18 W4: THE FEEL SETTINGS (accessibility-first combat motion).
+        // Every value syncs through FeelSettings at APPLY time (and boot).
+        // THE PHOTOSENSITIVITY CONTRACT: the flash clamp caps ONLY roll +
+        // flashes — never the translational shake (it carries combat info).
+        reg("camera.feelShake", "Combat shake amplitude", Type.NUMBER, 100.0, 0.0, 150.0,
+            "Camera shake strength. 0% for motion sickness, 100% canon, 150% heavy.",
+            "feelShakeScale", false);
+        reg("camera.feelRoll", "Camera roll", Type.NUMBER, 100.0, 0.0, 150.0,
+            "Roll channel strength (the banking/sway of impacts).", "feelRollScale", false);
+        reg("camera.feelFovKick", "FOV punch", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The field-of-view punch on heavy hits and ripostes.", "feelFovKickScale", false);
+        reg("camera.feelBob", "Walk bob", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The walk-cycle head bob amplitude.", "feelBobScale", false);
+        reg("camera.feelHitstop", "Hit-stop", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The freeze-frame on heavy impacts. 0% disables it.", "feelHitstopScale", false);
+        reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0,
+            "Caps ONLY flashes + roll (strobe safety). Never reduces positional shake.",
+            "feelFlashClamp", false);
+        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0,
+            "The F5 third-person boom length (meters).", "tpDistance", false);
+        reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6,
+            "Right-shoulder offset (meters) so the crosshair owns the screen.", "tpShoulder", false);
+        reg("camera.tpCombatZoom", "Third-person combat zoom", Type.BOOL, true,
+            "Pull the boom in 25% while you are attacking for readable arcs.", "tpCombatZoom", false);
+
+        // ---- R18 W4: THE FEEL SETTINGS (accessibility-first combat motion).
+        // Every value syncs through FeelSettings at APPLY time (and boot).
+        // THE PHOTOSENSITIVITY CONTRACT: the flash clamp caps ONLY roll +
+        // flashes — never the translational shake (it carries combat info).
+        reg("camera.feelShake", "Combat shake amplitude", Type.NUMBER, 100.0, 0.0, 150.0,
+            "Camera shake strength. 0% for motion sickness, 100% canon, 150% heavy.",
+            "feelShakeScale", false);
+        reg("camera.feelRoll", "Camera roll", Type.NUMBER, 100.0, 0.0, 150.0,
+            "Roll channel strength (the banking/sway of impacts).", "feelRollScale", false);
+        reg("camera.feelFovKick", "FOV punch", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The field-of-view punch on heavy hits and ripostes.", "feelFovKickScale", false);
+        reg("camera.feelBob", "Walk bob", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The walk-cycle head bob amplitude.", "feelBobScale", false);
+        reg("camera.feelHitstop", "Hit-stop", Type.NUMBER, 100.0, 0.0, 150.0,
+            "The freeze-frame on heavy impacts. 0% disables it.", "feelHitstopScale", false);
+        reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0,
+            "Caps ONLY flashes + roll (strobe safety). Never reduces positional shake.",
+            "feelFlashClamp", false);
+        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0,
+            "The F5 third-person boom length (meters).", "tpDistance", false);
+        reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6,
+            "Right-shoulder offset (meters) so the crosshair owns the screen.", "tpShoulder", false);
+        reg("camera.tpCombatZoom", "Third-person combat zoom", Type.BOOL, true,
+            "Pull the boom in 25% while you are attacking for readable arcs.", "tpCombatZoom", false);
 
         reg("display.uiScale", "UI scale", Type.OPTION, "125%",
             List.of("100%", "125%", "150%", "175%", "200%"),
@@ -219,6 +290,15 @@ public final class SettingsRegistry {
                 st.pending = v;
                 st.applied = v;
             }
+        }
+        // STRATA-1.0.1: the master profile row shows the TRUTH of the flat
+        // state, not a stale saved label - preset rows that no longer match
+        // their settings read CUSTOM the moment the screen opens.
+        Setting qt = byId("graphics.qualityTier");
+        if (qt != null) {
+            String detected = s.detectPreset();
+            qt.pending = detected;
+            qt.applied = detected;
         }
         // S7: push the persisted sim values into the live SimSettings state
         // (mirrors the pushAudioToBus boot-time consumer push).
@@ -366,6 +446,54 @@ public final class SettingsRegistry {
         return value;
     }
 
+    /** STRATA-1.0.1: stage EVERY graphics setting a preset owns, so the rows
+     * flip visibly the moment the user picks LOW/MEDIUM/HIGH/ULTRA (APPLY
+     * then persists the whole coherent set). Stages the profile row last so
+     * apply() reaches rows in registration order without churn. */
+    public static void stagePreset(String name) {
+        registerAll();
+        Map<String, Object> table = Settings.GRAPHIC_PRESETS.get(name);
+        if (table == null) return;
+
+        for (Setting st : BY_ID.values()) {
+            if (!st.id.startsWith("graphics.") || st.id.equals("graphics.qualityTier")) continue;
+            Object want = table.get(st.persistenceKey);
+            if (want == null) continue;
+
+            Object v = want instanceof Boolean b ? b : st.options.get(((Number) want).intValue());
+            stage(st.id, v);
+        }
+        stage("graphics.qualityTier", name);
+    }
+
+    /** STRATA-1.0.1: which profile the STAGED (not yet applied) graphics rows
+     * currently match - "custom" when the user hand-edited anything. Screens
+     * calls this after every graphics stage so the profile row never lies. */
+    public static String detectStagedPreset() {
+        registerAll();
+
+        for (String name : new String[]{"low", "medium", "high", "ultra"}) {
+            Map<String, Object> table = Settings.GRAPHIC_PRESETS.get(name);
+            boolean match = true;
+
+            for (Setting st : BY_ID.values()) {
+                if (!st.id.startsWith("graphics.") || st.id.equals("graphics.qualityTier")) continue;
+                Object want = table.get(st.persistenceKey);
+                if (want == null) continue;
+
+                Object have = st.pending;
+                if (want instanceof Boolean b) {
+                    if (!b.equals(have)) { match = false; break; }
+                } else {
+                    int idx = st.options.indexOf(String.valueOf(have));
+                    if (idx != ((Number) want).intValue()) { match = false; break; }
+                }
+            }
+            if (match) return name;
+        }
+        return "custom";
+    }
+
     private static Object readPersisted(Setting st, Settings s) {
         switch (st.type) {
             case BOOL:
@@ -473,6 +601,8 @@ public final class SettingsRegistry {
             }
         }
         pushAudioToBus();
+        // R18 W4: every successful apply re-syncs the live feel knobs
+        FeelSettings.syncFromSettings();
         pushSimToState(); // S7: SIMULATION rows reach bf.game.SimSettings
         // B2: the uiScale consumer - the whole Kit layout re-scales live
         if (byId("display.uiScale") != null) {
@@ -486,7 +616,51 @@ public final class SettingsRegistry {
 
     private static void applyOne(Setting st, Settings s, Renderer renderer) {
         switch (st.id) {
-            case "graphics.qualityTier" -> s.applyPreset(String.valueOf(st.pending));
+            case "graphics.qualityTier" -> {
+                // "custom" is a DISPLAY state: the user made a mix; the flat
+                // keys already hold it, so only the label is persisted.
+                if (!"custom".equals(st.pending)) {
+                    s.applyPreset(String.valueOf(st.pending));
+                }
+            }
+            case "graphics.shadowQuality" -> {
+                int idx = st.options.indexOf(String.valueOf(st.pending));
+                s.nums.put("shadowQualityIdx", (double) idx);
+                s.setBool("shadows", idx > 0);
+            }
+            case "graphics.voxelGiQuality" -> {
+                int idx = st.options.indexOf(String.valueOf(st.pending));
+                s.nums.put("giQualityIdx", (double) idx);
+                s.setBool("rtgi", idx > 0);
+            }
+            case "graphics.bloomQuality" -> {
+                int idx = st.options.indexOf(String.valueOf(st.pending));
+                s.nums.put("bloomQualityIdx", (double) idx);
+                s.setBool("bloom", idx > 0);
+                s.setBool("bloomHigh", idx >= 2);
+            }
+            case "graphics.bloomIntensity" -> s.setNum("bloomIntensity", ((Number) st.pending).doubleValue() / 100.0);
+            case "graphics.sharpenStrength" -> s.setNum("sharpenStrength", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.fov" -> {
+                if (renderer != null) {
+                    renderer.rtx.fov = (int) Math.round(((Number) st.pending).doubleValue());
+                }
+            }
+            case "camera.exposure" -> {
+                if (renderer != null) {
+                    renderer.rtx.exposure = (float) ((Number) st.pending).doubleValue();
+                }
+            }
+            // R18 W4: the feel rows persist as fractions + sync the live knobs
+            case "camera.feelShake" -> s.setNum("feelShakeScale", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.feelRoll" -> s.setNum("feelRollScale", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.feelFovKick" -> s.setNum("feelFovKickScale", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.feelBob" -> s.setNum("feelBobScale", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.feelHitstop" -> s.setNum("feelHitstopScale", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.feelFlash" -> s.setNum("feelFlashClamp", ((Number) st.pending).doubleValue() / 100.0);
+            case "camera.tpDistance" -> s.setNum("tpDistance", ((Number) st.pending).doubleValue());
+            case "camera.tpShoulder" -> s.setNum("tpShoulder", ((Number) st.pending).doubleValue());
+            case "camera.tpCombatZoom" -> s.setBool("tpCombatZoom", (Boolean) st.pending);
             case "graphics.renderScale" -> s.setScalePct((int)Math.round((Double)st.pending));
             case "audio.masterGain" -> s.setNum("masterGain", ((Number)st.pending).doubleValue() / 100.0);
             case "audio.sfxGain" -> s.setNum("audio.sfxGain", ((Number)st.pending).doubleValue());
@@ -512,6 +686,18 @@ public final class SettingsRegistry {
                     GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? GpuPrefs.LinuxGpu.DRI_PRIME_1
                         : opt.startsWith("nvidia") ? GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
                         : GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
+                    // HANDOFF SECTION 3 PRECONDITION: NVIDIA PRIME offload is
+                    // only offerable when the proprietary driver actually runs
+                    // (nvidia-smi exit 0). A missing/broken driver (akmod not
+                    // built, Secure Boot MOK missing) must REFUSE here and keep
+                    // Auto - the rollback path below reverts the staged value
+                    // and reports the reason - instead of offering a restart
+                    // that silently boots on the iGPU again.
+                    if (m == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        && !GpuPrefs.nvidiaDriverAvailable()) {
+                        throw new IllegalStateException(
+                            "NVIDIA driver not available (nvidia-smi failed) - keeping AUTO");
+                    }
                     GpuPrefs.saveLinux(m);
                 }
             }

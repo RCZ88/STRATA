@@ -9,7 +9,7 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
    * native scale (was 0.62 on top of a double-scale bug -> 67.8 m serpent). */
    public static final float RENDER_SCALE = 1.0F;
    public int attackState;
-   private int attackT;
+   public int attackT;
    public boolean attackLanded;
 
    public OphirAbyssalLeviathan(double var1, double var3, double var5, Rng var7) {
@@ -57,6 +57,8 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
             this.attackState = 1;
             this.attackT = 10;
             this.attackCd = 30;
+            // R18 W3: his OWN voice at the windup (was silent)
+            this.queueCue("boss_roar_ophir", 1.0F);
          } else if (var13 < 196.0) {
             this.attackState = 2;
             this.attackT = 16;

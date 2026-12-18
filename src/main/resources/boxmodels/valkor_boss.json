@@ -2013,7 +2013,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "slam_telegraph": {
    "loop": false,
@@ -2182,6 +2183,35 @@
       0.0
      ]
     }
+   ],
+   "events": [
+    {
+     "t": 0.1,
+     "type": "telegraph",
+     "name": "gantry_slam_warning",
+     "bone": "body"
+    },
+    {
+     "t": 0.35,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.7,
+     "type": "sfx",
+     "name": "boss_roar_valkor",
+     "bone": "head"
+    },
+    {
+     "t": 0.8,
+     "type": "camera",
+     "name": "valkor_slam_charge",
+     "bone": "body",
+     "params": {
+      "strength": 0.3
+     }
+    }
    ]
   },
   "phase2_overdrive": {
@@ -2338,7 +2368,8 @@
       0.0
      ]
     }
-   ]
+   ],
+   "events": []
   },
   "thermal_stun": {
    "loop": true,
@@ -2501,6 +2532,239 @@
       0.0,
       0.0
      ]
+    }
+   ],
+   "events": []
+  },
+  "gantry_slam_active": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      -120,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.35,
+     "bone": "arm_r",
+     "rot": [
+      35,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 1.0,
+     "bone": "arm_r",
+     "rot": [
+      25,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.0,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.35,
+     "bone": "body",
+     "pos": [
+      0,
+      -6,
+      4
+     ]
+    },
+    {
+     "t": 1.2,
+     "bone": "body",
+     "pos": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.42,
+     "type": "hit",
+     "name": "gantry_slam_impact",
+     "bone": "body"
+    },
+    {
+     "t": 0.42,
+     "type": "sfx",
+     "name": "boss_slam_crack",
+     "bone": "body"
+    },
+    {
+     "t": 0.42,
+     "type": "camera",
+     "name": "gantry_slam_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.55
+     }
+    },
+    {
+     "t": 0.42,
+     "type": "fx",
+     "name": "gantry_dust_wave",
+     "bone": "body",
+     "params": {
+      "fx": "dirt_burst",
+      "count": 18
+     }
+    }
+   ]
+  },
+  "crucible_sweep": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.5,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      80,
+      0
+     ]
+    },
+    {
+     "t": 0.9,
+     "bone": "arm_r",
+     "rot": [
+      10,
+      -95,
+      0
+     ]
+    },
+    {
+     "t": 1.5,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "telegraph_hum",
+     "bone": "body"
+    },
+    {
+     "t": 0.62,
+     "type": "sfx",
+     "name": "boss_slam_crack",
+     "bone": "arm_r"
+    },
+    {
+     "t": 0.62,
+     "type": "camera",
+     "name": "crucible_sweep_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.4
+     }
+    },
+    {
+     "t": 0.6,
+     "type": "hit",
+     "name": "crucible_sweep_impact",
+     "bone": "arm_r"
+    }
+   ]
+  },
+  "ingot_hurl": {
+   "loop": false,
+   "keys": [
+    {
+     "t": 0.0,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.6,
+     "bone": "arm_r",
+     "rot": [
+      -150,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 0.85,
+     "bone": "arm_r",
+     "rot": [
+      55,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 1.6,
+     "bone": "arm_r",
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "mortar_charge",
+     "bone": "arm_r"
+    },
+    {
+     "t": 0.62,
+     "type": "sfx",
+     "name": "boss_roar_valkor",
+     "bone": "head"
+    },
+    {
+     "t": 0.85,
+     "type": "sfx",
+     "name": "mortar_launch",
+     "bone": "arm_r"
+    },
+    {
+     "t": 0.85,
+     "type": "camera",
+     "name": "ingot_hurl_camera",
+     "bone": "body",
+     "params": {
+      "strength": 0.3
+     }
     }
    ]
   }

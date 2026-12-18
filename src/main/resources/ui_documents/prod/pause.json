@@ -13,7 +13,6 @@
     ],
     "style": {
      "w": 520,
-     "shrink": 0,
      "pad": [
       30,
       44
@@ -26,7 +25,8 @@
       "style": {
        "justify": "between",
        "alignCross": "end",
-       "dir": "row"
+       "dir": "row",
+       "shrink": 0
       },
       "children": [
        {
@@ -37,6 +37,14 @@
         ],
         "style": {
          "letterSpacing": 8
+        }
+       },
+       {
+        "type": "strata-bands",
+        "style": {
+         "w": 46,
+         "h": 17,
+         "shrink": 0
         }
        },
        {
@@ -58,94 +66,122 @@
        "small"
       ],
       "style": {
-       "letterSpacing": 6
+       "letterSpacing": 6,
+       "shrink": 0
       }
      },
      {
       "type": "spacer",
       "style": {
-       "h": 18
+       "h": 18,
+       "shrink": 0
       }
      },
      {
-      "type": "button",
-      "text": "CONTINUE",
-      "action": "nav.continue",
-      "classes": [
-       "menu-btn"
-      ]
-     },
-     {
-      "type": "button",
-      "text": "SETTINGS",
-      "action": "nav.graphics",
-      "classes": [
-       "menu-btn"
-      ]
-     },
-     {
-      "type": "button",
-      "text": "CONTROLS",
-      "action": "nav.controls",
-      "classes": [
-       "menu-btn"
-      ]
-     },
-     {
-      "type": "button",
-      "text": "CODEX",
-      "action": "nav.codex",
-      "classes": [
-       "menu-btn"
-      ]
-     },
-     {
-      "type": "button",
-      "text": "SAVE WORLD",
-      "action": "pause.save",
-      "classes": [
-       "menu-btn"
-      ]
-     },
-     {
-      "type": "button",
-      "text": "SAVE AND QUIT",
-      "action": "pause.savequit",
-      "classes": [
-       "menu-btn",
-       "btn-primary"
-      ]
-     },
-     {
-      "type": "spacer",
+      "type": "scroll-area",
       "style": {
-       "h": 10
-      }
-     },
-     {
-      "type": "text",
-      "text": "[E] INVENTORY WORKSPACE   [ESC] RESUME",
-      "classes": [
-       "small"
-      ],
-      "style": {
-       "color": "textSecondary",
-       "align": "center"
-      }
-     },
-     {
-      "type": "text",
-      "text": "",
-      "classes": [
-       "small"
-      ],
-      "style": {
-       "color": "poiseBrass",
-       "align": "center"
+       "grow": 1,
+       "gap": 6,
+       "shrink": 1
       },
-      "bind": {
-       "text": "pause.saveStatus"
-      }
+      "children": [
+       {
+        "type": "button",
+        "text": "CONTINUE",
+        "action": "nav.continue",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "SETTINGS",
+        "action": "nav.graphics",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "CONTROLS",
+        "action": "nav.controls",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "PERFORMANCE DIAGNOSTICS",
+        "action": "pause.diagnostics",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "CODEX",
+        "action": "nav.codex",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "SAVE WORLD",
+        "action": "pause.save",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "MAIN MENU",
+        "action": "nav.mainMenu",
+        "classes": [
+         "menu-btn"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "SAVE AND QUIT",
+        "action": "pause.savequit",
+        "classes": [
+         "menu-btn",
+         "btn-primary"
+        ]
+       },
+       {
+        "type": "spacer",
+        "style": {
+         "h": 10
+        }
+       },
+       {
+        "type": "text",
+        "text": "[E] INVENTORY WORKSPACE   [ESC] RESUME",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "color": "textSecondary",
+         "align": "center"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "color": "poiseBrass",
+         "align": "center"
+        },
+        "bind": {
+         "text": "pause.saveStatus"
+        }
+       }
+      ]
      }
     ]
    }

@@ -38,10 +38,17 @@ public final class KitStyle {
     public String chrome = "none";
     // S1: thin brass rule under a text element (section headers).
     public String rule = "none";
+    // UI V2 survey signature: "amber" paints corner brackets on the focused
+    // or selected element ("none" = off).
+    public String brackets = "none";
 
     // typography
     public float fontSize = 14;
     public String fontWeight = "normal";
+    // prototype typography families: "auto" (default), "body" (Barlow),
+    // "display" (Chakra Petch), "mono" (IBM Plex Mono). The page resolver
+    // treats display + bold weight as the BOLD atlas page.
+    public String font = "auto";
     public String colorToken = "textPrimary";
     public float letterSpacing = 0; // px between glyphs (approximation)
     public String align = "left";   // left|center|right (text)
@@ -147,8 +154,10 @@ public final class KitStyle {
                 case "chamfer" -> s.chamfer = v.getAsFloat();
                 case "chrome" -> s.chrome = v.getAsString();
                 case "rule" -> s.rule = v.getAsString();
+                case "brackets" -> s.brackets = v.getAsString();
                 case "fontSize" -> s.fontSize = v.getAsFloat();
                 case "fontWeight" -> s.fontWeight = v.getAsString();
+                case "font" -> s.font = v.getAsString();
                 case "color" -> s.colorToken = colorSpec(v);
                 case "letterSpacing" -> s.letterSpacing = v.getAsFloat();
                 case "align" -> s.align = v.getAsString();
@@ -201,7 +210,19 @@ public final class KitStyle {
     }
 
     // -- colour resolution through the shipped theme --------------------------
+    /** STRATA-1.0.1 UI FIX: fully transparent, returned for "transparent" /
+    *  "none" specs. A SHARED immutable instance - callers on the render path
+    *  only ever read [0..3]; never write into it. */
+    public static final float[] CLEAR = { 0, 0, 0, 0 };
+
     public static float[] rgba(String spec) {
+        if (spec == null) return CLEAR;
+        // STRATA-1.0.1 UI FIX (magenta elimination): "transparent"/"none"
+        // previously fell through to the {1,0,1,1} debug sentinel and painted
+        // magenta plates/borders everywhere a style said "no fill". These
+        // names are an explicit "paint nothing" contract - the sentinel only
+        // stays for genuinely malformed specs.
+        if ("transparent".equals(spec) || "none".equals(spec)) return CLEAR;
         float alpha = 1.0F;
         String hex = spec;
         if (spec.startsWith("token:")) {
@@ -226,6 +247,21 @@ public final class KitStyle {
 
     public static int pageOf(String weight) {
         return "bold".equalsIgnoreCase(weight) ? KitFont.BOLD : KitFont.REGULAR;
+    }
+
+    /** style-aware font page: explicit family wins (mono/display/body), then
+     *  the weight. Unknown family names degrade to the classic weight rule so
+     *  a typo in a document can never crash the paint pass. */
+    public static int pageOf(KitStyle s) {
+        if (s != null && s.font != null) {
+            switch (s.font.toLowerCase(java.util.Locale.ROOT)) {
+                case "mono": return KitFont.MONO;
+                case "display": return KitFont.BOLD;
+                case "body": return KitFont.REGULAR;
+                default: { } // "auto" and unknowns fall through to the weight rule
+            }
+        }
+        return pageOf(s != null ? s.fontWeight : "normal");
     }
 
     /** parse helper for documents. */

@@ -16,6 +16,14 @@ public abstract class BoxmodelMob extends Mob {
    private final Map<String, float[]> offsets = new HashMap<>();
    protected String activeClip = "";
    protected float clipTime;
+   /** R18 W3: cosmetic-lane clip-event cursor - fires sfx/camera events
+    * exactly once per clip activation (and once per loop of a looping
+    * clip). Gameplay-lane events (hit/telegraph/window/projectile) are
+    * deliberately NOT consumed here: the bespoke machines and
+    * MobManager/DangerVolume stay the damage authorities. */
+   private String eventClip = "";
+   private int eventCursor;
+   private float eventLastLoopT = -1.0F;
    /** STRATA 1.0 PHASE 6: live sub-part state (vine plates, coolant pipes,
     * dorsal capacitors, mirror petals); null on mobs without a part table. */
    public BossSubPart.PartState[] subparts;
@@ -111,6 +119,43 @@ public abstract class BoxmodelMob extends Mob {
       return var0;
    }
 
+   /** R18 W3: the cosmetic-lane consumer. Runs on the RENDER thread with
+    * presentation dt (this method is called from pose()). sfx events queue
+    * a positional cue on the pendingCue mailbox (drained by MobManager at
+    * 20 TPS - bounded latency, no render-thread audio calls); camera events
+    * queue trauma. Exactly-once per activation + per loop. */
+   private void fireClipCosmeticEvents(DesignBridge.Clip clip) {
+      if (clip.events.isEmpty()) {
+         return;
+      }
+      if (!clip.name.equals(this.eventClip)) {
+         this.eventClip = clip.name;
+         this.eventCursor = 0;
+         this.eventLastLoopT = -1.0F;
+      }
+
+      float tEff = this.clipTime;
+      if (clip.loop && clip.duration > 1.0E-6F) {
+         tEff = this.clipTime % clip.duration;
+         if (tEff < this.eventLastLoopT) {
+            this.eventCursor = 0;
+         }
+
+         this.eventLastLoopT = tEff;
+      }
+
+      while (this.eventCursor < clip.events.size()
+         && (double)tEff >= clip.events.get(this.eventCursor).t) {
+         DesignBridge.ClipEvent e = clip.events.get(this.eventCursor++);
+         if ("sfx".equals(e.type)) {
+            this.queueCue(e.paramS("sfx", e.name), 1.0F);
+         } else if ("camera".equals(e.type)) {
+            float strength = (float)e.paramD("strength", 0.3);
+            this.pendingTrauma = Math.max(this.pendingTrauma, Math.min(0.5F, strength));
+         }
+      }
+   }
+
    public Map<String, float[]> pose(float var1) {
       Map var6 = CLIPS_BY_MODEL.get(this.modelKey());
       if (var6 == null || var6.isEmpty()) {
@@ -131,6 +176,7 @@ public abstract class BoxmodelMob extends Mob {
       DesignBridge.Clip var5 = var6 == null ? null : (DesignBridge.Clip)var6.get(this.activeClip);
       if (var5 != null) {
          this.clipTime = this.clipTime + var1 * this.clipSpeed();
+         this.fireClipCosmeticEvents(var5);
       }
 
       this.primaryPose.clear();

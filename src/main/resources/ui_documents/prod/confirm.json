@@ -91,6 +91,43 @@
         }
        }
       ]
+     },
+     {
+      "type": "row",
+      "bind": {
+       "visible": "confirm.isGeneric"
+      },
+      "children": [
+       {
+        "type": "button",
+        "text": "CONFIRM",
+        "action": "confirm.yes",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "w": 150,
+         "h": 34
+        }
+       },
+       {
+        "type": "button",
+        "text": "CANCEL",
+        "action": "confirm.no",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 120,
+         "h": 34
+        }
+       }
+      ],
+      "style": {
+       "gap": 10,
+       "justify": "center"
+      }
      }
     ]
    }

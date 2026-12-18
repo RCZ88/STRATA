@@ -13,7 +13,6 @@
     ],
     "style": {
      "w": 940,
-     "shrink": 0,
      "pad": [
       16,
       20
@@ -27,7 +26,8 @@
        "justify": "between",
        "alignCross": "center",
        "dir": "row",
-       "gap": 10
+       "gap": 10,
+       "shrink": 0
       },
       "children": [
        {
@@ -109,6 +109,14 @@
        },
        {
         "type": "tab",
+        "text": "CAMERA",
+        "action": "nav.camera",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
         "text": "AUDIO",
         "action": "nav.audio",
         "classes": [
@@ -123,7 +131,10 @@
          "tab"
         ]
        }
-      ]
+      ],
+      "style": {
+       "shrink": 0
+      }
      },
      {
       "type": "text",
@@ -132,7 +143,8 @@
        "small"
       ],
       "style": {
-       "color": "powerArc"
+       "color": "powerArc",
+       "shrink": 0
       },
       "bind": {
        "text": "kb.rebindHint"
@@ -145,18 +157,55 @@
        "small"
       ],
       "style": {
-       "color": "critJammed"
+       "color": "critJammed",
+       "shrink": 0
       },
       "bind": {
        "text": "kb.conflicts"
       }
      },
      {
+      "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 10,
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "",
+        "bind": {
+         "text": "kb.imeGuard"
+        },
+        "classes": [
+         "small"
+        ]
+       },
+       {
+        "type": "button",
+        "text": "FIX CTRL+SPACE",
+        "action": "kb.imefix",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 150,
+         "h": 28,
+         "fontSize": 10
+        }
+       }
+      ]
+     },
+     {
       "type": "scroll-area",
       "style": {
        "w": 900,
        "h": 440,
-       "grow": 1
+       "grow": 1,
+       "shrink": 1
       },
       "bind": {
        "list": "kb.rows"

@@ -8,7 +8,7 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
    /** v5.8 SIZE FIX: model authored at its intended 6.5 m - render native. */
    public static final float RENDER_SCALE = 1.0F;
    public int attackState;
-   private int attackT;
+   public int attackT;
    public boolean attackLanded;
 
    public SolisZeroBrokenRelay(double var1, double var3, double var5, Rng var7) {
@@ -55,10 +55,13 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
             this.attackState = 2;
             this.attackT = 8;
             this.attackCd = var16 - 12;
+            // R18 W3: her OWN voice at the windup (was silent)
+            this.queueCue("boss_roar_solis", 0.9F);
          } else if (var13 < 256.0) {
             this.attackState = 1;
             this.attackT = 18;
             this.attackCd = var16;
+            this.queueCue("mirror_ping", 0.9F);
          }
 
          this.attackLanded = false;

@@ -32,6 +32,14 @@
       }
      },
      {
+      "type": "strata-bands",
+      "style": {
+       "w": 46,
+       "h": 17,
+       "shrink": 0
+      }
+     },
+     {
       "type": "text",
       "text": "THE LIVING GRID",
       "classes": [

@@ -13,7 +13,7 @@ import java.util.Map.Entry;
 public final class Settings {
    private static final Path FILE = Path.of("settings.json");
    private static final Settings INSTANCE = new Settings();
-   public static final String[] PRESETS = new String[]{"low", "medium", "high", "ultra"};
+   public static final String[] PRESETS = new String[]{"low", "medium", "high", "ultra", "custom"};
    final Map<String, Boolean> flags = new HashMap<>();
    final Map<String, Double> nums = new HashMap<>();
    int scalePct = 100;
@@ -23,6 +23,70 @@ public final class Settings {
    public String presetName = "medium";
    public boolean manualPreset;
    public boolean dirty;
+
+   // =========================================================================
+   // STRATA-1.0.1 GRAPHICS QUALITY TIERS - the single authority for presets,
+   // CUSTOM detection and per-effect tiers. Persisted flat keys (old files
+   // migrate on load):
+   //   shadowQualityIdx  0=OFF 1=LOW(1024) 2=HIGH(2048) 3=ULTRA(4096)
+   //   giQualityIdx     0=OFF 1=STANDARD 2=HIGH          (rtx.gi)
+   //   bloomQualityIdx  0=OFF 1=STANDARD 2=HIGH          (rtx.bloom/bloomHigh)
+   // The tier indexes are also the registry row option indexes, so the UI,
+   // the flat file and the renderer can never disagree.
+   // =========================================================================
+   public static final String[] SHADOW_QUALITY = {"OFF", "LOW", "HIGH", "ULTRA"};
+   public static final int[] SHADOW_SIZE = {0, 1024, 2048, 4096};
+   public static final String[] GI_QUALITY = {"OFF", "STANDARD", "HIGH"};
+   public static final String[] BLOOM_QUALITY = {"OFF", "STANDARD", "HIGH"};
+
+   /** preset -> flat-key -> value. LOW/MEDIUM/HIGH/ULTRA set every
+    * preset-controlled key coherently; CUSTOM owns none (user-made mix).
+    * User-taste keys (renderScale, bloomIntensity, sharpenStrength, fov,
+    * exposure) are NEVER preset-controlled. */
+   public static final Map<String, Map<String, Object>> GRAPHIC_PRESETS = Map.of(
+      "low", Map.ofEntries(
+         Map.entry("ssr", false), Map.entry("pom", false), Map.entry("denoise", (Object) true),
+         Map.entry("taa", true), Map.entry("sharpen", true), Map.entry("gtao", false),
+         Map.entry("fog", true), Map.entry("vignette", true),
+         Map.entry("shadowQualityIdx", 0), Map.entry("giQualityIdx", 0), Map.entry("bloomQualityIdx", 0)),
+      "medium", Map.ofEntries(
+         Map.entry("ssr", true), Map.entry("pom", false), Map.entry("denoise", (Object) true),
+         Map.entry("taa", true), Map.entry("sharpen", true), Map.entry("gtao", true),
+         Map.entry("fog", true), Map.entry("vignette", true),
+         Map.entry("shadowQualityIdx", 1), Map.entry("giQualityIdx", 0), Map.entry("bloomQualityIdx", 1)),
+      "high", Map.ofEntries(
+         Map.entry("ssr", true), Map.entry("pom", true), Map.entry("denoise", (Object) true),
+         Map.entry("taa", true), Map.entry("sharpen", true), Map.entry("gtao", true),
+         Map.entry("fog", true), Map.entry("vignette", true),
+         Map.entry("shadowQualityIdx", 2), Map.entry("giQualityIdx", 1), Map.entry("bloomQualityIdx", 2)),
+      "ultra", Map.ofEntries(
+         Map.entry("ssr", true), Map.entry("pom", true), Map.entry("denoise", (Object) true),
+         Map.entry("taa", true), Map.entry("sharpen", true), Map.entry("gtao", true),
+         Map.entry("fog", true), Map.entry("vignette", true),
+         Map.entry("shadowQualityIdx", 3), Map.entry("giQualityIdx", 2), Map.entry("bloomQualityIdx", 2))
+   );
+
+   // ---- tier accessors (flat keys, migration-aware) ------------------------
+   public int shadowTier() {
+      int var1 = (int) this.num("shadowQualityIdx", 2.0);
+      return Math.max(0, Math.min(3, var1));
+   }
+
+   public int giTier() {
+      return Math.max(0, Math.min(2, (int) this.num("giQualityIdx", 0.0)));
+   }
+
+   public int bloomTier() {
+      return Math.max(0, Math.min(2, (int) this.num("bloomQualityIdx", 1.0)));
+   }
+
+   public float bloomIntensity() {
+      return (float) Math.max(0.0, Math.min(2.0, this.num("bloomIntensity", 1.0)));
+   }
+
+   public float sharpenStrength() {
+      return (float) Math.max(0.0, Math.min(2.0, this.num("sharpenStrength", 1.0)));
+   }
 
    public static Settings get() {
       return INSTANCE;
@@ -125,64 +189,75 @@ public final class Settings {
    public void applyPreset(String var1) {
       this.presetName = var1;
       this.markDirty();
-      switch (var1) {
-         case "low":
-            this.flags.put("rtgi", false);
-            this.flags.put("pom", false);
-            this.flags.put("ssr", false);
-            this.flags.put("shadows", false);
-            this.flags.put("denoise", true);
-            this.flags.put("bloom", false);
-            break;
-         case "medium":
-            this.flags.put("rtgi", false);
-            this.flags.put("pom", false);
-            this.flags.put("ssr", true);
-            this.flags.put("shadows", true);
-            this.flags.put("denoise", true);
-            this.flags.put("bloom", true);
-            break;
-         case "high":
-            this.flags.put("rtgi", true);
-            this.flags.put("pom", true);
-            this.flags.put("ssr", true);
-            this.flags.put("shadows", true);
-            this.flags.put("denoise", true);
-            this.flags.put("bloom", true);
-            break;
-         default:
-            this.flags.put("rtgi", true);
-            this.flags.put("pom", true);
-            this.flags.put("ssr", true);
-            this.flags.put("shadows", true);
-            this.flags.put("denoise", true);
-            this.flags.put("bloom", true);
+      // STRATA-1.0.1: presets are the GRAPHIC_PRESETS table - the SAME table the
+      // registry uses for CUSTOM detection, so a preset can never drift from
+      // what the rows show.
+      Map<String, Object> var2 = GRAPHIC_PRESETS.get(var1);
+      if (var2 != null) {
+         for (Entry<String, Object> var3 : var2.entrySet()) {
+            if (var3.getValue() instanceof Boolean var4) {
+               this.flags.put(var3.getKey(), var4);
+            } else if (var3.getValue() instanceof Number var5) {
+               this.nums.put(var3.getKey(), var5.doubleValue());
+            }
+         }
       }
-      // v5.9.1: presets also set the v5.8-era live toggles so the settings
-      // file is the single source of truth (the old live-only rows silently
-      // reverted every boot - "settings don't do anything" bug).
-      this.flags.put("taa", true);
-      this.flags.put("sharpen", true);
+      // keep the legacy booleans in sync so old code paths + the R14 tests
+      // that read them see coherent values
+      this.flags.put("shadows", this.shadowTier() > 0);
+      this.flags.put("rtgi", this.giTier() > 0);
+      this.flags.put("bloom", this.bloomTier() > 0);
+      this.flags.put("bloomHigh", this.bloomTier() >= 2);
       // v5.6.1: presets NO LONGER touch renderScale - graphics quality and
       // resolution are two separate settings (user request). scalePct stays
       // exactly what the user set in the RENDER SCALE row.
    }
 
+   /** STRATA-1.0.1: which preset the CURRENT flat state matches, or "custom".
+    * The registry's quality-tier row displays exactly this. */
+   public String detectPreset() {
+      for (String var1 : new String[]{"low", "medium", "high", "ultra"}) {
+         Map<String, Object> var2 = GRAPHIC_PRESETS.get(var1);
+         boolean var3 = true;
+
+         for (Entry<String, Object> var4 : var2.entrySet()) {
+            if (var4.getValue() instanceof Boolean var5) {
+               if (this.flags.getOrDefault(var4.getKey(), false) != var5) {
+                  var3 = false;
+                  break;
+               }
+            } else if (var4.getValue() instanceof Number var6) {
+               if ((int) this.num(var4.getKey(), -1.0) != var6.intValue()) {
+                  var3 = false;
+                  break;
+               }
+            }
+         }
+
+         if (var3) {
+            return var1;
+         }
+      }
+
+      return "custom";
+   }
+
    public boolean apply(Renderer var1) {
       Renderer.Rtx var2 = var1.rtx;
-      var2.gi = this.bool("rtgi") ? (this.presetName.equals("ultra") ? 2 : 1) : 0;
-      // STRATA 1.0 "SETTINGS ARE ALIVE" FIX: on software GL (llvmpipe) GI/SSR
-      // used to be silently forced OFF on every apply(), which read as "the
-      // graphics settings do nothing". They now honor the user's choice on
-      // every driver - software GL only prints a one-time performance warning
-      // (Renderer warns when it first dispatches GI on a software renderer).
+      // STRATA-1.0.1: quality TIERS replace the flat booleans for the tiered
+      // effects (voxel GI, shadows, bloom). The flat booleans stay in sync
+      // for shader branches that only need on/off.
+      var2.gi = this.giTier();
       var2.ssr = this.bool("ssr");
-      var2.shadows = this.bool("shadows");
+      var2.shadows = this.shadowTier() > 0;
+      var1.setShadowSize(SHADOW_SIZE[this.shadowTier()]);
       var2.denoise = this.bool("denoise");
-      var2.bloom = this.bool("bloom");
-      // STRATA 1.0: a MISSING key must not default bloom to HIGH - bool()
-      // defaults true, so fresh installs booted with the strongest glow.
-      var2.bloomHigh = this.flags.containsKey("bloomHigh") && this.flags.get("bloomHigh").booleanValue();
+      var2.bloom = this.bloomTier() > 0;
+      // STRATA 1.0: a MISSING key must not default bloom to HIGH - the tier
+      // migration (load) handles old files; fresh installs read idx default 1.
+      var2.bloomHigh = this.bloomTier() >= 2;
+      var2.bloomIntensity = this.bloomIntensity();
+      var2.sharpenStrength = this.sharpenStrength();
       var1.pom = this.bool("pom");
       // v5.9.1: the v5.8 live-only toggles are persisted settings now.
       var2.taa = this.bool("taa");
@@ -247,6 +322,49 @@ public final class Settings {
          }
       } catch (Exception var5) {
       }
+
+      this.migrateQualityTiers();
+   }
+
+   /** STRATA-1.0.1 one-time schema migration r13.1 -> r13.2: derive the tier
+    * indexes from the legacy booleans so an old settings.json boots with
+    * EXACTLY the look it had before (shadows on = HIGH 2048, bloom on with
+    * bloomHigh = HIGH, rtgi on = STANDARD GI; ULTRA-preset GI users get HIGH).
+    * The legacy booleans stay authoritative for every code path that still
+    * reads them; the tier keys are what the new rows render. */
+   private void migrateQualityTiers() {
+      if (!this.nums.containsKey("shadowQualityIdx")) {
+         this.nums.put("shadowQualityIdx", this.bool("shadows") ? 2.0 : 0.0);
+      }
+
+      if (!this.nums.containsKey("giQualityIdx")) {
+         int var1 = 0;
+         if (this.bool("rtgi")) {
+            var1 = "ultra".equals(this.presetName) ? 2 : 1;
+         }
+         this.nums.put("giQualityIdx", (double)var1);
+      }
+
+      if (!this.nums.containsKey("bloomQualityIdx")) {
+         int var2 = 0;
+         if (this.bool("bloom")) {
+            var2 = this.flags.getOrDefault("bloomHigh", false) ? 2 : 1;
+         }
+         this.nums.put("bloomQualityIdx", (double)var2);
+      }
+   }
+
+   /** test hook: the load-time migration, callable on demand (R17 checks). */
+   public void migrateTiersForTest() {
+      this.migrateQualityTiers();
+   }
+
+   /** test hook: forget the tier keys so the r13.1->r13.2 migration can be
+    * replayed against a simulated OLD settings state (R17 checks). */
+   public void resetTiersForTest() {
+      this.nums.remove("shadowQualityIdx");
+      this.nums.remove("giQualityIdx");
+      this.nums.remove("bloomQualityIdx");
    }
 
    private void save() {

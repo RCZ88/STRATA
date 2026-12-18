@@ -1,15 +1,20 @@
 #!/bin/sh
-# STRATA v5.7 launcher - SELF-HEALING.
+# STRATA v5.7.1 launcher - SELF-HEALING + LIB GUARDIAN.
 #
-# This fixes the "NoClassDefFoundError: bf/debug/StallWatchdog$QueueDepths"
-# class of boot failures for good. Updating by unzipping over an existing
-# install can leave build/classes in a mixed state (some new files, some old,
-# some missing). Before starting the game this launcher:
-#   1. checks the build stamp (build/classes/.build-stamp),
-#   2. loads+links every installed class (bf.debug.BootProbe integrity),
-#   3. and if anything is off, REBUILDS all classes from the shipped sources
-#      (needs javac from a JDK 21; with only a JRE it falls back to the shipped
-#      classes and explains the problem instead of failing silently).
+# This launcher fixes BOTH known "unzip-over-install" failure classes for good:
+#
+#  A) MIXED build/classes ("NoClassDefFoundError: bf/world/World$LightScratch"):
+#     updating by unzipping over an existing install can leave build/classes
+#     half-new/half-old. The OLD integrity probe loaded every .class but never
+#     resolved the classes each one references - so a new World.class whose
+#     nested World$LightScratch.class never arrived PASSED the probe and died
+#     at World.<clinit>. The probe now constant-pool-scans every class and
+#     resolves every referenced type, and the launcher rebuilds on any miss.
+#
+#  B) MIXED lib/ ("[LWJGL] Incompatible Java and native library versions"):
+#     old LWJGL jars from a previous install sitting next to the new ones get
+#     ALL loaded via lib/*. This launcher keeps only the newest LWJGL version
+#     family and moves every foreign-version jar to lib/stale/ (never deleted).
 #
 # Usage:
 #   ./play-linux-mac.sh                 normal boot (verify + auto-repair)
@@ -18,7 +23,7 @@
 #   ./play-linux-mac.sh --atlas F.png   dump the block-atlas contact sheet + audit
 cd "$(dirname "$0")" || exit 1
 
-VERSION=STRATA-1.0
+VERSION=STRATA-1.0.2
 STAMP=build/classes/.build-stamp
 CP="build/classes:src/main/resources:lib/*"
 
@@ -32,6 +37,38 @@ if [ "$MAJOR" -lt 21 ] 2>/dev/null; then
     echo "[ERROR] STRATA needs Java 21+ (found major version $MAJOR)."
     echo "        Install from https://adoptium.net and retry."
     exit 1
+fi
+
+# ---- B) LWJGL jar guardian (pure sh - runs even if build/classes is broken) ----
+# Rule: every lwjgl*.jar version must equal the newest core lwjgl-<v>.jar.
+# Foreign versions (left behind by an unzip-over-install) -> lib/stale/.
+ver3() {
+    echo "$1" | awk -F. '{printf "%d%03d%03d\n", $1+0, ($2+0 < 999 ? $2+0 : 999), ($3+0 < 999 ? $3+0 : 999)}'
+}
+CORE=""; COREN=0
+for f in lib/lwjgl-[0-9]*.jar; do
+    [ -e "$f" ] || continue
+    v=$(basename "$f" | sed -nE 's/^lwjgl-([0-9]+\.[0-9]+(\.[0-9]+)?)\.jar$/\1/p')
+    [ -n "$v" ] || continue
+    n=$(ver3 "$v")
+    if [ -z "$CORE" ] || [ "$n" -gt "$COREN" ]; then CORE=$v; COREN=$n; fi
+done
+if [ -n "$CORE" ]; then
+    MOVED=0
+    mkdir -p lib/stale
+    for f in lib/lwjgl*.jar; do
+        [ -e "$f" ] || continue
+        v=$(basename "$f" | sed -nE 's/^lwjgl(-[a-z0-9]+)?-([0-9]+\.[0-9]+(\.[0-9]+)?)((-natives-)?[a-z0-9-]*)*\.jar$/\2/p')
+        [ -n "$v" ] || continue
+        n=$(ver3 "$v")
+        if [ "$n" != "$COREN" ]; then
+            mv "$f" "lib/stale/$(basename "$f")"
+            MOVED=$((MOVED+1))
+        fi
+    done
+    if [ "$MOVED" -gt 0 ]; then
+        echo "[launcher] lib guardian: moved $MOVED foreign-version LWJGL jar(s) to lib/stale/ (kept LWJGL $CORE)"
+    fi
 fi
 
 case "${1:-}" in
@@ -53,7 +90,8 @@ if [ "$NEED" -eq 0 ] && [ "$(cat "$STAMP" 2>/dev/null)" != "$VERSION" ]; then
 fi
 
 if [ "$NEED" -eq 0 ]; then
-    # fast path: classes match the shipped stamp - still verify they link
+    # fast path: classes match the shipped stamp - still verify they link AND
+    # that every referenced class (nested classes included) is really there.
     java -cp "$CP" bf.debug.BootProbe integrity >/dev/null 2>&1 || NEED=1
 fi
 
@@ -89,6 +127,13 @@ if [ "$NEED" -ne 0 ]; then
             exit 1
         fi
     fi
+fi
+
+# ---- final LWJGL gate: the game must boot with ONE version family or not at all
+if ! java -cp "$CP" bf.debug.BootProbe lwjgl >/dev/null 2>&1; then
+    echo "[ERROR] lib/ still holds inconsistent LWJGL jar versions."
+    echo "        Delete every lwjgl*.jar in lib/ and re-extract the release zip over lib/."
+    exit 1
 fi
 
 echo "Starting STRATA... (first boot compiles shaders, give it ~30 seconds)"

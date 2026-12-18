@@ -371,9 +371,21 @@ final class R15Checks {
    }
 
    // ------------------------------------------------------------------ S5 events
+   /** resolves a repo source path under BOTH run CWDs: CWD=blockforge (the
+    * developer flow) and the isolated headless scratch dir (which exposes the
+    * repo as the symlink ./blockforge). The r15 event checks crashed with
+    * NoSuchFileException under the scratch dir before this. */
+   private static Path repoPath(String relative) {
+      Path p = Path.of(relative);
+      if (Files.isRegularFile(p)) return p;
+      Path viaRoot = Path.of("blockforge", relative);
+      if (Files.isRegularFile(viaRoot)) return viaRoot;
+      return p; // let the caller report the honest missing-file error
+   }
+
    private static void animationEventChecks() {
       try {
-         String var0 = Files.readString(Path.of("src/main/resources/boxmodels/valkor.json"), StandardCharsets.UTF_8);
+         String var0 = Files.readString(repoPath("src/main/resources/boxmodels/valkor.json"), StandardCharsets.UTF_8);
          DesignBridge var1 = new DesignBridge();
          DesignBridge.Model var2 = var1.parseJson(var0, "valkor");
          java.lang.reflect.Field var3 = DesignBridge.class.getDeclaredField("models");

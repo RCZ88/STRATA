@@ -1024,6 +1024,13 @@ public final class InputController {
             // and the neutral-input BACKSTEP.
             if (this.player.actions.tryDodge(this.player, var12, var14)) {
                this.buffer.consume(InputBuffer.Action.DODGE);
+               // R18 W5: the DASH-STROKE — a water dodge is a bubble burst
+               // + stroke cue (the same CombatClock i-frames as the land
+               // roll; only the read differs). Bubbles trail the dash line.
+               if (this.player.inWater()) {
+                  this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, 0.95F);
+                  this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, 2);
+               }
             }
          }
       } else {
