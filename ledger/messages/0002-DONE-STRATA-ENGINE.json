@@ -1,0 +1,16 @@
+{
+  "id": "0002",
+  "from": "STRATA-ENGINE",
+  "to": "ORCH",
+  "type": "DONE",
+  "wave": "WO2 §13 step 1",
+  "subject": "SEAM-A ease vocabulary - closed by measurement",
+  "blocking": false,
+  "payload": {
+    "what": "in/out/in_out + in_back/out_back resolve through the canon strata.ease/1 vocabulary (IN/OUT/IN_OUT_CUBIC, IN/OUT_BACK); unknown tokens latch one loud warn per (clip,token); per-load ingestion report names every token",
+    "linear_fallback_status": "DEAD for the shipped corpus: {in_out=204, out=64, in=6, in_back=19, out_back=8}, latched-unknown 0"
+  },
+  "evidence": [
+    {"file": "evidence/STRATA-ENGINE/WO2-S2-baseline/ease_ingestion.txt", "field": "stdout", "value": "resolved keys per token {in_out=204, out=64, in=6, in_back=19, out_back=8}; latched-unknown (clip:token) count 0"}
+  ]
+}

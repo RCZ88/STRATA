@@ -21,7 +21,7 @@ public final class IronColossus extends BoxmodelMob {
    private final Rng bossRng;
 
    public IronColossus(double var1, double var3, double var5, Rng var7) {
-      super(Kind.IRON_COLOSSUS, var1, var3, var5, var7);
+      super(Mob.Kind.IRON_COLOSSUS, var1, var3, var5, var7);
       this.bossRng = new Rng(3222296037L ^ (long)Double.hashCode(var1) ^ (long)Double.hashCode(var5));
    }
 

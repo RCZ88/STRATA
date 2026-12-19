@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class RelayLogs {
-   private static List<LogEntry> logs = new ArrayList<>();
+   private static List<RelayLogs.LogEntry> logs = new ArrayList<>();
 
    public static void load() {
       ArrayList var0 = new ArrayList();
@@ -25,7 +25,7 @@ public final class RelayLogs {
 
          for (JsonElement var5 : var2.getAsJsonArray("logs")) {
             JsonObject var6 = var5.getAsJsonObject();
-            var0.add(new LogEntry(var6.get("id").getAsString(), var6.get("speaker").getAsString(), var6.get("line").getAsString()));
+            var0.add(new RelayLogs.LogEntry(var6.get("id").getAsString(), var6.get("speaker").getAsString(), var6.get("line").getAsString()));
          }
       } catch (Exception var7) {
          System.err.println("[logs] relay_logs.json load failed: " + var7);
@@ -34,7 +34,7 @@ public final class RelayLogs {
       logs = var0;
    }
 
-   public static List<LogEntry> all() {
+   public static List<RelayLogs.LogEntry> all() {
       return logs;
    }
 
@@ -42,8 +42,8 @@ public final class RelayLogs {
       return logs.size();
    }
 
-   public static LogEntry nextFor(WorldStateLedger var0) {
-      for (LogEntry var2 : logs) {
+   public static RelayLogs.LogEntry nextFor(WorldStateLedger var0) {
+      for (RelayLogs.LogEntry var2 : logs) {
          if (!var0.getBool("log.heard." + var2.id)) {
             return var2;
          }
@@ -52,7 +52,7 @@ public final class RelayLogs {
       return logs.isEmpty() ? null : logs.get(logs.size() - 1);
    }
 
-   public static void play(LogEntry var0, WorldStateLedger var1) {
+   public static void play(RelayLogs.LogEntry var0, WorldStateLedger var1) {
       if (var0 != null && var1 != null) {
          var1.setBool("log.heard." + var0.id, true);
          Barks.pushRadio(var0.speaker, var0.line, 4.0);

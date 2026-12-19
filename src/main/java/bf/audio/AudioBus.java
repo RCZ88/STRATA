@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AudioBus {
-   private final Map<String, SoundKind> kinds = new HashMap<>();
-   private Backend backend = new SilentBackend();
+   private final Map<String, AudioBus.SoundKind> kinds = new HashMap<>();
+   private AudioBus.Backend backend = new AudioBus.SilentBackend();
    public boolean debug;
    public volatile float masterGain = 1.0F;
    /** R14 B3: per-category faders, consumed by play()/setWeatherAmbient().
@@ -32,13 +32,13 @@ public final class AudioBus {
    public boolean underwaterListener;
    public float[] ambientMix = new float[4];
 
-   public void setBackend(Backend var1) {
+   public void setBackend(AudioBus.Backend var1) {
       if (var1 != null) {
          this.backend = var1;
       }
    }
 
-   public Backend backend() {
+   public AudioBus.Backend backend() {
       return this.backend;
    }
 
@@ -86,7 +86,7 @@ public final class AudioBus {
    }
 
    public void register(String var1, String... var2) {
-      this.kinds.put(var1, new SoundKind(var2));
+      this.kinds.put(var1, new AudioBus.SoundKind(var2));
    }
 
    public void play(World var1, String var2, double var3, double var5, double var7) {
@@ -95,7 +95,7 @@ public final class AudioBus {
 
    public void play(World var1, String var2, double var3, double var5, double var7, float var9) {
       if (!isWaterEvent(var2) || this.waterSfxAllowed(var2, var3, var5, var7)) {
-         SoundKind var10 = this.kinds.get(var2);
+         AudioBus.SoundKind var10 = this.kinds.get(var2);
          String var11 = var2;
          if (var10 != null && var10.clips.length > 0) {
             if (var10.clips.length > 1 && var10.clips[var10.next % var10.clips.length].equals(var10.last)) {
@@ -132,6 +132,19 @@ public final class AudioBus {
       return var1.contains("splash") || var1.contains("footstep_water") || var1.equals("water");
    }
 
+   // R19 W3: single-owner surface-crossing audio duck (A7's ruling: A7 raises
+   // consumeAudioDuckRequest, the AUDIO BUS executes it — never double-duck).
+   private float duckRemainingSec;
+   private float duckAmount01;
+
+   /** amount01 = 0..1 gain reduction, durationMs = recovery time. */
+   public void duck(float var1, float var2) {
+      if (!(var1 < 0.05F) && !(var1 > 1.0F) && !(var2 <= 0.0F)) {
+         this.duckAmount01 = Math.max(this.duckAmount01, var1);
+         this.duckRemainingSec = Math.max(this.duckRemainingSec, var2 / 1000.0F);
+      }
+   }
+
    private boolean waterSfxAllowed(String var1, double var2, double var4, double var6) {
       long var8 = System.currentTimeMillis();
       long var10 = (long)Math.floor(var2 / 8.0) << 40 ^ (long)Math.floor(var4 / 8.0) << 20 ^ (long)Math.floor(var6 / 8.0);
@@ -160,7 +173,17 @@ public final class AudioBus {
       this.listenerY = var4;
       this.listenerZ = var6;
       this.backend.updateListener(var2, var4, var6);
-      this.backend.setMaster(this.masterGain);
+      // R19 W3: the single-owner audio duck (A7 raises a one-shot request;
+      // the bus executes it). Linear recovery; masterGain itself untouched.
+      float varDuck = 1.0F;
+      if (this.duckRemainingSec > 0.0F) {
+         this.duckRemainingSec -= 0.05F; // updateListener runs at 20 TPS
+         varDuck = 1.0F - this.duckAmount01;
+      } else {
+         this.duckAmount01 = 0.0F;
+      }
+
+      this.backend.setMaster(this.masterGain * varDuck);
       int var8 = (int)Math.floor(var2);
       int var9 = (int)Math.floor(var4);
       int var10 = (int)Math.floor(var6);
@@ -227,7 +250,7 @@ public final class AudioBus {
       }
    }
 
-   public static final class SilentBackend implements Backend {
+   public static final class SilentBackend implements AudioBus.Backend {
       public int played;
 
       @Override

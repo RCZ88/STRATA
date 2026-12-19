@@ -136,7 +136,7 @@ public final class GLGate {
    private static int docPlatX;
    private static int docPlatY;
    private static int docPlatZ;
-   private static final List<int[]> docPlatBlocks = new ArrayList<>();
+   private static final java.util.List<int[]> docPlatBlocks = new java.util.ArrayList<>();
    private static int docWpnIdx;
    private static final String[] DOC_WPNS = new String[]{"cutter_blade", "arc_pike", "breaker_maul"};
    private static final String[] BOSSDOC_VIEWS = new String[]{
@@ -1074,8 +1074,8 @@ public final class GLGate {
    private static final String[] TREE_SPECIES = {
       "tree_sluice_cedar", "tree_cinder_banyan", "tree_spire_cypress", "tree_abyssal_mangrove"
    };
-   private static final List<int[]> treeTargets = new ArrayList<>();
-   private static final List<String> treeTargetKeys = new ArrayList<>();
+   private static final java.util.List<int[]> treeTargets = new java.util.ArrayList<>();
+   private static final java.util.List<String> treeTargetKeys = new java.util.ArrayList<>();
    private static int treeIdx = -1;
    private static int treeShot = 0;      // 0 arrive, 1 far, 2 mid, 3 near
    private static double treeBaseY = 64;
@@ -1085,7 +1085,7 @@ public final class GLGate {
    private static void treesBegin(World world, Player player) {
       int pcx = Math.floorDiv((int)Math.floor(player.x), 16);
       int pcz = Math.floorDiv((int)Math.floor(player.z), 16);
-      java.util.Map<String, List<int[]>> cands = new java.util.LinkedHashMap<>();
+      java.util.Map<String, java.util.List<int[]>> cands = new java.util.LinkedHashMap<>();
       java.util.Map<String, Integer> seen = new java.util.HashMap<>();
       int foundRings = 0;
       // spiral out to 24 rings (384 blocks): strata are regional, so each
@@ -1110,7 +1110,7 @@ public final class GLGate {
                         if (world.gen.reservedAt(a.x, a.z)
                             || world.gen.reservedAt(a.x + 1, a.z) || world.gen.reservedAt(a.x - 1, a.z)
                             || world.gen.reservedAt(a.x, a.z + 1) || world.gen.reservedAt(a.x, a.z - 1)) continue;
-                        List<int[]> list = cands.computeIfAbsent(sp, k -> new ArrayList<>());
+                        java.util.List<int[]> list = cands.computeIfAbsent(sp, k -> new java.util.ArrayList<>());
                         int rank = a.key.endsWith("_xl") ? 3 : a.key.endsWith("_l") ? 2 : 1;
                         if (list.size() >= 3) continue;
                         boolean dup = false;
@@ -1127,7 +1127,7 @@ public final class GLGate {
          // keep spiraling until every species has candidates or the ring cap
       }
       for (String sp : TREE_SPECIES) {
-         List<int[]> list = cands.getOrDefault(sp, new ArrayList<>());
+         java.util.List<int[]> list = cands.getOrDefault(sp, new java.util.ArrayList<>());
          list.sort((a, b) -> Integer.compare(b[2], a[2])); // largest first
          for (int[] t : list) {
             treeTargets.add(t);
@@ -1139,6 +1139,20 @@ public final class GLGate {
          }
       }
       System.out.println("[trees] spiral rings=" + foundRings + " targets=" + treeTargetKeys);
+      // ENG-T1 ROOT-CAUSE FIX (the capture flight): Player.java:722 force-clears
+      // flying EVERY TICK in SURVIVAL ("if (this.flying && this.isSurvival())"),
+      // so the old gate's flying=true was dead the very next tick - the
+      // capture player PLUMMETED from y=80 at every arrival, the shots fired
+      // mid-fall, and the tiles framed sky/hillside instead of the trees (the
+      // R14B "evidence" tiles were taken while falling; measured run 2:
+      // "[death] Fell from a high place"). CREATIVE flight is legal and
+      // invulnerable - exactly what a screenshot photographer needs.
+      try {
+         player.mode = bf.entity.Player.Mode.CREATIVE;
+      } catch (Throwable t) {
+         System.err.println("[trees] creative switch failed (fall risk): " + t);
+      }
+      player.health = 20;
       treeIdx = 0;
       treeShot = 0;
    }
@@ -1157,6 +1171,7 @@ public final class GLGate {
          if (phaseFrame == 0) {
             world.dayTime = 0.3;
             player.flying = true;
+            player.health = 20; // ENG-T1: no accumulated damage can kill the capture run
             player.setPosition(tx, 80.0, tz);
             player.vx = player.vy = player.vz = 0;
             System.out.println("[trees] targeting " + key + " at " + t[0] + "," + t[1]);
@@ -1255,24 +1270,114 @@ public final class GLGate {
       // shots: far / mid / near with fixed deterministic cameras
       phaseFrame++;
       if (phaseFrame == 1) {
-         double dist = treeShot == 1 ? 30.0 : (treeShot == 2 ? 12.0 : 5.5);
-         double eye = treeShot == 1 ? treeBaseY + treeH * 0.85
-            : (treeShot == 2 ? treeBaseY + treeH * 0.45 : treeBaseY + 2.0);
-         double az = Math.toRadians(35.0 + treeIdx * 90.0);
-         double cx = tx + Math.cos(az) * dist;
-         double cz = tz + Math.sin(az) * dist;
+         // ENG-T1: pin DAY at every shot - the llvmpipe runs are so slow that
+         // the day cycle drifts into dusk between shots (measured: mid/near
+         // tiles drowned in gloom brown (42,46,59) with a 280-bright sun row).
+         world.dayTime = 0.3;
+         player.flying = true;
+         double dist = treeShot == 1 ? 30.0 : ((treeShot == 2 || treeShot == 4 || treeShot == 5) ? 12.0 : 5.5);
+         // ENG-T1: the OLD camera put the eye at a FIXED azimuth (35 + idx*90)
+         // regardless of terrain - measured on the seed-1337 cedars the mid/far
+         // cameras landed INSIDE hills (tiles showed rock/sky, no tree). Now:
+         // 8 deterministic candidate azimuths per shot, each scored by
+         // SIGHTLINE CLEARANCE (terrain sampled at 25/50/75% of the line to
+         // the crown must sit below the line) with the lowest camera column
+         // as tie-break - a clear line to the crown, never a hillside in
+         // front of the lens, never a valley looking up through a ridge.
+         // ENG-T4: shots 4/5 are the SWAY A/B pair - the same mid camera,
+         // 48 frames apart (a deterministic 0.768 s advance of the sway
+         // clock), so the crown pixels between them = visible wind motion.
+         double baseAz = Math.toRadians(35.0 + treeIdx * 90.0);
+         double lookY = treeShot == 3 ? treeBaseY + 2.2 : treeBaseY + treeH * 0.7;
+         double aimY = treeShot == 1 ? treeBaseY + treeH * 0.6
+            : (treeShot == 2 ? treeBaseY + treeH * 0.7 : treeBaseY + 2.5);
+         double bestAz = baseAz;
+         double bestScore = Double.NEGATIVE_INFINITY;
+         for (int k = 0; k < 8; k++) {
+            double a = baseAz + k * Math.PI / 4.0;
+            double cx2 = tx + Math.cos(a) * dist;
+            double cz2 = tz + Math.sin(a) * dist;
+            double g = world.gen.exactHeightAt((int)Math.floor(cx2), (int)Math.floor(cz2));
+            double eyeY = Math.max(aimY, Math.floor(g) + 2.0);
+            // ENG-T1: the REAL occlusion test, upgraded after the framing rays
+            // exposed it: terrain-height sampling missed STRUCTURES - the
+            // spawn-area cedars sit behind stone-brick ruins and the "clearest"
+            // cameras framed brick walls. Now each candidate casts a live
+            // world ray to the shot's aim point: any non-tree SOLID hit means
+            // blocked; the clear azimuth wins.
+            int blocked = 0;
+            double rdx = tx - cx2, rdy = aimY - eyeY, rdz = tz - cz2;
+            double rd = Math.sqrt(rdx * rdx + rdy * rdy + rdz * rdz);
+            if (rd > 0.5) {
+               bf.phys.Raycast.Hit rh = bf.phys.Raycast.cast(world, cx2, eyeY, cz2,
+                  rdx / rd, rdy / rd, rdz / rd, rd + 2.0);
+               if (rh != null) {
+                  int b = world.getBlock(rh.x(), rh.y(), rh.z());
+                  if (b != 0 && bf.game.Blocks.solid(b) && b != bf.game.Blocks.BUTTRESS_CEDAR_LOG
+                     && b != bf.game.Blocks.CEDAR_CANOPY_PLATE && b != bf.game.Blocks.BRAMBLE_VINE
+                     && b != bf.game.Blocks.MAG_RAIL_PLATE && b != bf.game.Blocks.BUTTRESS_CEDAR_ROOT) {
+                     blocked++;
+                  }
+               }
+            }
+            // clearance first (integers dominate), low camera column second
+            double score = -blocked * 1000.0 - g;
+            if (score > bestScore) {
+               bestScore = score;
+               bestAz = a;
+            }
+         }
+         double bestCamGround = world.gen.exactHeightAt(
+            (int)Math.floor(tx + Math.cos(bestAz) * dist), (int)Math.floor(tz + Math.sin(bestAz) * dist));
+         double eye = Math.max(aimY, Math.floor(bestCamGround) + 2.0);
+         double cx = tx + Math.cos(bestAz) * dist;
+         double cz = tz + Math.sin(bestAz) * dist;
          player.setPosition(cx, eye, cz);
          player.vx = player.vy = player.vz = 0;
-         double lookY = treeShot == 3 ? treeBaseY + 2.2 : treeBaseY + treeH * 0.5;
          double dx = tx - cx, dy = lookY - eye, dz = tz - cz;
          double horiz = Math.sqrt(dx * dx + dz * dz);
-         player.yaw = (float) Math.toDegrees(Math.atan2(dx, dz));
+         // ENG-T1 ROOT-CAUSE FIX (framing): the game's yaw convention is yaw 0
+         // = -Z with view dir (sin(yaw), ., -cos(yaw)) - so the yaw that faces
+         // (dx,dz) is atan2(dx, -dz). The OLD formula atan2(dx, dz) faced the
+         // MIRRORED direction: every tile the trees gate ever shipped framed
+         // AWAY from its tree (sky/hillside), and no one could tell through
+         // the fog. Same fix applies to pitch (unchanged convention).
+         player.yaw = (float) Math.toDegrees(Math.atan2(dx, -dz));
          player.pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
+         pass("trees: " + key + " shot " + (treeShot == 1 ? "far" : treeShot == 2 ? "mid" : treeShot == 3 ? "near" : treeShot == 4 ? "swayA" : "swayB")
+            + " camera ground=" + (int) bestCamGround + " eye=" + (int) eye + " dist=" + (int) dist
+            + " az=" + (int) Math.toDegrees(bestAz));
       }
-      if (phaseFrame == 13) {
-         String tag = treeShot == 1 ? "far" : (treeShot == 2 ? "mid" : "near");
+      int shotAt = treeShot == 5 ? 61 : 13;
+      if (phaseFrame == shotAt) {
+         String tag = treeShot == 1 ? "far" : (treeShot == 2 ? "mid" : treeShot == 3 ? "near" : treeShot == 4 ? "swayA" : "swayB");
          shot(renderer, "r14b_tree_" + key + "_" + treeTerrain.toLowerCase() + "_" + tag + ".png");
-         if (treeShot == 3) {
+         // ENG-T1: machine-checked framing - a real ray from the camera eye to
+         // the SHOT'S OWN LOOK TARGET must hit the tree's OWN material first
+         // (not terrain, not a structure). No more taking "evidence" tiles on
+         // faith.
+         double eyeX = player.x, eyeY = player.y + 1.62, eyeZ = player.z;
+         double rayAimY = treeShot == 3 ? treeBaseY + 2.2 : treeBaseY + treeH * 0.5;
+         double ddx = tx - eyeX, ddy = rayAimY - eyeY, ddz = tz - eyeZ;
+         double dd = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+         bf.phys.Raycast.Hit varRay = bf.phys.Raycast.cast(world, eyeX, eyeY, eyeZ,
+            ddx / dd, ddy / dd, ddz / dd, dd + 2.0);
+         int hitId = varRay != null ? world.getBlock(varRay.x(), varRay.y(), varRay.z()) : 0;
+         boolean treeFirst = hitId == bf.game.Blocks.BUTTRESS_CEDAR_LOG
+            || hitId == bf.game.Blocks.CEDAR_CANOPY_PLATE || hitId == bf.game.Blocks.BRAMBLE_VINE
+            || hitId == bf.game.Blocks.MAG_RAIL_PLATE || hitId == bf.game.Blocks.BUTTRESS_CEDAR_ROOT;
+         if (treeFirst) {
+            double rayDist = varRay != null
+               ? Math.sqrt((varRay.x() + 0.5 - eyeX) * (varRay.x() + 0.5 - eyeX)
+                  + (varRay.y() + 0.5 - eyeY) * (varRay.y() + 0.5 - eyeY)
+                  + (varRay.z() + 0.5 - eyeZ) * (varRay.z() + 0.5 - eyeZ)) : -1.0;
+            pass("trees: " + key + " " + tag + " framing ray hits the tree first (id " + hitId
+               + " at " + (int) rayDist + "m)");
+         } else {
+            fail("trees: " + key + " " + tag + " framing ray hits " + bf.game.Blocks.key(hitId)
+               + " (id " + hitId + ") - the tree is OCCLUDED, the tile proves nothing");
+         }
+         if (treeShot == 5) {
             treeIdx++;
             treeShot = 0;
          } else {
@@ -1813,12 +1918,12 @@ public final class GLGate {
          // PROOF: the grids bound to the REAL PlayerInventory (9 hotbar + 36 pack = v6 6x6 grid)
          Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
          Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
-         if (hotbar instanceof List<?> l1 && l1.size() == 9) {
+         if (hotbar instanceof java.util.List<?> l1 && l1.size() == 9) {
             pass("uiprod: hotbar grid bound to PlayerInventory (9 slots)");
          } else {
             fail("uiprod: hotbar grid binding broken");
          }
-         if (pack instanceof List<?> l2 && l2.size() == 36) {
+         if (pack instanceof java.util.List<?> l2 && l2.size() == 36) {
             pass("uiprod: pack grid bound to PlayerInventory (36 slots, the v6 6x6 pack)");
          } else {
             fail("uiprod: pack grid binding broken");
@@ -1890,8 +1995,8 @@ public final class GLGate {
          // the R14 clip-boundary batch defect (0 text pixels - the whole
          // button batch was scissored away by the scroll-area below it).
          {
-            ByteBuffer px = ByteBuffer.allocateDirect(4 * 200 * 50)
-                .order(ByteOrder.nativeOrder());
+            java.nio.ByteBuffer px = java.nio.ByteBuffer.allocateDirect(4 * 200 * 50)
+                .order(java.nio.ByteOrder.nativeOrder());
             GL45C.glReadPixels(60, 720 - 130, 200, 50, 6408, 5121, px);
             int light = 0;
             for (int i = 0; i < 200 * 50; i++) {
@@ -1908,7 +2013,7 @@ public final class GLGate {
          }
          // PROOF: real recipes bound with per-recipe availability facts
          Object rows = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-         int recipeCount = rows instanceof List<?> l ? l.size() : 0;
+         int recipeCount = rows instanceof java.util.List<?> l ? l.size() : 0;
          if (recipeCount == bf.game.Crafting.all().size()) {
             pass("uiprod: crafting bound to the authoritative recipe list ("
                + recipeCount + " rows)");
@@ -1932,7 +2037,7 @@ public final class GLGate {
                bf.ui.kit.KitApp.show("crafting");
                bf.ui.kit.KitApp.update(1.0F / 60.0F); // rebind with the seeded inventory
                Object rows2 = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-               List<?> rlist2 = rows2 instanceof List<?> l ? l : List.of();
+               java.util.List<?> rlist2 = rows2 instanceof java.util.List<?> l ? l : java.util.List.of();
                for (int i = 0; i < rlist2.size(); i++) {
                   Object o = rlist2.get(i);
                   if (o instanceof java.util.Map<?, ?> m && Boolean.TRUE.equals(m.get("craftable"))) {
@@ -1987,7 +2092,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_armor_1280x720.png");
          Object eqSlots = bf.ui.kit.KitDocument.MODEL.get("armor.slots");
-         if (eqSlots instanceof List<?> l4 && l4.size() == 4) {
+         if (eqSlots instanceof java.util.List<?> l4 && l4.size() == 4) {
             pass("uiprod: armor screen bound to Equipment (4 canonical slots)");
          } else {
             fail("uiprod: armor slots binding broken");
@@ -2043,7 +2148,7 @@ public final class GLGate {
             bf.ui.kit.KitApp.render();
             shot(renderer, "r17_armor_picker_1280x720.png");
             var pickerList = bf.ui.kit.KitDocument.MODEL.get("armor.picker");
-            if (pickerList instanceof List<?> pl && !pl.isEmpty()) {
+            if (pickerList instanceof java.util.List<?> pl && !pl.isEmpty()) {
                pass("uiprod: slot click opened the fitting picker ("
                   + pl.size() + " owned compatible piece(s) listed)");
                // select the first row -> COMPARE readout binds
@@ -2121,7 +2226,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_controls_1280x720.png");
          Object kbRows = bf.ui.kit.KitDocument.MODEL.get("kb.rows");
-         int kbCount = kbRows instanceof List<?> l ? l.size() : 0;
+         int kbCount = kbRows instanceof java.util.List<?> l ? l.size() : 0;
          if (kbCount == bf.game.Keybinds.all().size()) {
             pass("uiprod: controls screen bound to Keybinds (" + kbCount + " actions)");
          } else {
@@ -2153,8 +2258,8 @@ public final class GLGate {
          shot(renderer, "r14_codex_1280x720.png");
          Object topics = bf.ui.kit.KitDocument.MODEL.get("codex.topics");
          Object entries = bf.ui.kit.KitDocument.MODEL.get("codex.entries");
-         int topicCount = topics instanceof List<?> lt ? lt.size() : 0;
-         int entryCount = entries instanceof List<?> le ? le.size() : 0;
+         int topicCount = topics instanceof java.util.List<?> lt ? lt.size() : 0;
+         int entryCount = entries instanceof java.util.List<?> le ? le.size() : 0;
          if (topicCount > 0 && entryCount > 0) {
             pass("uiprod: codex bound to GuideData (" + topicCount + " topics, "
                + entryCount + " entries)");
@@ -2181,9 +2286,9 @@ public final class GLGate {
          }
          // PROOF 2: a row stage -> live renderer apply -> rollback path
          boolean shadowsBefore = renderer.rtx.shadows;
-         bf.gfx.SettingsRegistry.stage("graphics.ssr", !Settings.get().bool("ssr"));
+         bf.gfx.SettingsRegistry.stage("graphics.ssr", !bf.gfx.Settings.get().bool("ssr"));
          bf.gfx.SettingsRegistry.apply();
-         boolean ssrAfter = Settings.get().bool("ssr");
+         boolean ssrAfter = bf.gfx.Settings.get().bool("ssr");
          pass("uiprod: registry->Settings live value verified (ssr=" + ssrAfter + ")");
          if (bf.gfx.SettingsRegistry.hasPendingChanges()) {
             fail("uiprod: registry reports pending changes after apply");
@@ -2412,8 +2517,8 @@ public final class GLGate {
    }
 
    private static int probeBright(int x0, int y0, int w, int h) {
-      ByteBuffer pb = ByteBuffer.allocateDirect(4 * w * h)
-          .order(ByteOrder.nativeOrder());
+      java.nio.ByteBuffer pb = java.nio.ByteBuffer.allocateDirect(4 * w * h)
+          .order(java.nio.ByteOrder.nativeOrder());
       GL45C.glReadPixels(x0, 720 - y0 - h, w, h, 6408, 5121, pb);
       int n = 0;
       for (int i = 0; i < w * h; i++) {

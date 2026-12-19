@@ -126,6 +126,12 @@ public final class AttackDefs {
       public final Shape shape;
       public final Map<String, Double> dims;
       public final boolean sweep;       // swept collision between sim samples
+      /** WO2 (SEAM-W): the hit capsule is VALIDATED against the exported
+       * held-rig geometry every time it is measured (measured blade extent
+       * + lateral through the parsed DesignBridge document) - the code
+       * contains no reach constant; reach lives in items.json/attacks.json
+       * data and is cross-checked against the rig the player sees. */
+      public final boolean sweepFromHeldRig;
       public final MovementType movement;
       public final double moveDistance; // meters
       public final double moveDuringMs;
@@ -178,6 +184,7 @@ public final class AttackDefs {
             this.dims.put(var4, var3.getAsJsonObject("dims").get(var4).getAsDouble());
          }
          this.sweep = !var1.has("sweep") || var1.get("sweep").getAsBoolean();
+         this.sweepFromHeldRig = var1.has("sweepFromHeldRig") && var1.get("sweepFromHeldRig").getAsBoolean();
          this.movement = var1.has("movement") ? MovementType.valueOf(var1.getAsJsonObject("movement").get("type").getAsString()) : MovementType.NONE;
          this.moveDistance = var1.has("movement") ? var1.getAsJsonObject("movement").has("distance") ? var1.getAsJsonObject("movement").get("distance").getAsDouble() : 0.0 : 0.0;
          this.moveDuringMs = var1.has("movement") && var1.getAsJsonObject("movement").has("duringMs") ? var1.getAsJsonObject("movement").get("duringMs").getAsDouble() : 0.0;

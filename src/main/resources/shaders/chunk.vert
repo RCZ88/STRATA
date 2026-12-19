@@ -23,6 +23,9 @@ layout(location = 7) in float aEmis;
 
 uniform mat4 uVP;
 uniform vec3 uOffset;   // crack overlay shift (0,0,0 for terrain)
+uniform vec2 uWindDir;   // ENG-T4: the Environmental Shear Vector (strata_layout
+                         // landforms.hexBenches.windDir, normalized, camera stratum)
+uniform float uWindPhase; // ENG-T4: the wind clock phase (radians, time-driven)
 
 out vec3 vPos;
 out vec2 vUV;
@@ -54,12 +57,15 @@ void main() {
         }
     }
     // sway marker encoded in the AO slot: >1.5 means vegetation/leaves
+    // ENG-T4: the displacement now runs ALONG the Environmental Shear Vector
+    // (uWindDir) with the wind clock phase - canopy bends with the authored
+    // stratum wind; trunks (never in the sway band) stay rigid.
     if (aAO > 1.5 && aAO < 6.0) {   // sway markers only - power/stress bands (8..23) never wobble
         float amt = (aAO - 1.5) * 0.55;
-        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7);
-        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4);
-        p.x += w1 * 0.055 * amt;
-        p.z += w2 * 0.045 * amt;
+        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
+        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
+        vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
+        p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
     }
     vPos = p;
     vUV = aUV;

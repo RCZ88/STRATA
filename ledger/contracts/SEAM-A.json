@@ -1,0 +1,18 @@
+{
+  "format": "strata.contract.v1",
+  "id": "SEAM-A",
+  "title": "ease vocabulary - stop the linear fallback",
+  "producer": "STRATA-ENGINE",
+  "consumer": "STRATA-ENGINE (DesignBridge evalClip)",
+  "state": "FROZEN + IMPLEMENTED (WO2 section 13 step 1, completed in the prior session, evidence re-verified this session)",
+  "body": {
+    "canonical_vocabulary": "strata.ease/1: LINEAR, IN_QUAD, OUT_QUAD, IN_OUT_QUAD, IN_CUBIC, OUT_CUBIC, IN_OUT_CUBIC, IN_BACK, OUT_BACK, IN_OUT_BACK, IN_ELASTIC, IN_ELASTIC, OUT_ELASTIC, STEP, BOUNCE",
+    "legacy_alias_map": {"in": "IN_CUBIC", "out": "OUT_CUBIC", "in_out": "IN_OUT_CUBIC", "in_back": "IN_BACK", "out_back": "OUT_BACK"},
+    "unknown_token_policy": "linear fallback in the hot path is SAFE but BANNED SILENT: one latched warn per (clip, token) + the per-load ingestion report names every token seen",
+    "files": ["src/main/java/bf/gfx/AnimEases.java", "src/main/java/bf/gfx/DesignBridge.java (ingestion report + latch)", "src/main/java/bf/debug/HeadlessTest.java (battery: strata.ease/1 short-form resolution)"]
+  },
+  "evidence": [
+    {"file": "evidence/STRATA-ENGINE/WO2-S2-baseline/ease_ingestion.txt", "field": "stdout", "value": "resolved keys per token {in_out=204, out=64, in=6, in_back=19, out_back=8}; latched-unknown count 0"}
+  ],
+  "notes": "301 authored ease keys resolved through the canon vocabulary; zero silent linear fallbacks remain in the shipped clip corpus. The step-1 mandate ('stop linear fallback') is closed by measurement, not assertion."
+}

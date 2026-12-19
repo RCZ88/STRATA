@@ -192,12 +192,12 @@ public final class Combat {
       }
    }
 
-   private static final Result SHARED = new Result();
+   private static final Combat.Result SHARED = new Combat.Result();
 
    /** Resolve one hit through the canon order of operations. Thread of the
     * 20 TPS sim only. Returns a SHARED result - read it immediately. */
-   public static Result resolveHit(Hit var0, PoiseState var1, StatusSet var2) {
-      Result var3 = SHARED;
+   public static Combat.Result resolveHit(Combat.Hit var0, Combat.PoiseState var1, StatusSet var2) {
+      Combat.Result var3 = SHARED;
       var3.reset();
       // 1. PARRY
       if (var0.parryActive) {

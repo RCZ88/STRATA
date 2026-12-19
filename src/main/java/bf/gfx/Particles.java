@@ -12,7 +12,7 @@ import org.lwjgl.opengl.GL45C;
 public final class Particles {
    private static final int MAX = 2048;
    private static final int FLOATS = 8;
-   private final List<P> live = new ArrayList<>();
+   private final List<Particles.P> live = new ArrayList<>();
    private final Atlas atlas;
    private int vao;
    private int vbo;
@@ -44,6 +44,19 @@ public final class Particles {
       if (Tools.isTool(var1)) {
          Tools.Def var3 = Tools.def(var1);
          var2 = var3 != null ? var3.layer : -1;
+      } else if (var1 >= 1000) {
+         // W2 FIX (the FSM-sweep connect bug, found by the attack_connect
+         // capture): ITEM ids (weapons, materials) are NOT block ids - the
+         // old else routed them into Atlas.sideLayer -> BlockRegistry.def,
+         // which threw IndexOutOfBounds (item 1112 vs a 242-entry block
+         // registry) and ABORTED applyMeleeHit mid-hit: damage landed but
+         // hit-stop, combo toast, crit audio and durability never ran, with
+         // only a frame-crash line in the log. Dormant in 1.0 (no release
+         // weapon carries a melee family) - the probe scene woke it. Items
+         // now route through their icon layer, the same resolution
+         // HandRenderer/appendHeldItemCube use.
+         bf.game.ItemRegistry.ItemDef var3i = bf.game.ItemRegistry.get().def(var1);
+         var2 = var3i != null ? var3i.layer : -1;
       } else {
          var2 = Atlas.sideLayer(var1);
       }
@@ -60,7 +73,7 @@ public final class Particles {
       float[] var7 = this.tileColor(var5);
 
       for (int var8 = 0; var8 < var6 && this.live.size() < 2048; var8++) {
-         P var9 = new P();
+         Particles.P var9 = new Particles.P();
          var9.x = (double)var2 + 0.15 + Math.random() * 0.7;
          var9.y = (double)var3 + 0.15 + Math.random() * 0.7;
          var9.z = (double)var4 + 0.15 + Math.random() * 0.7;
@@ -82,7 +95,7 @@ public final class Particles {
       float[] var9 = this.tileColor(var8 > 0 ? var8 : 2);
 
       for (int var10 = 0; var10 < 2 && this.live.size() < 2048; var10++) {
-         P var11 = new P();
+         Particles.P var11 = new Particles.P();
          var11.x = var2 + (Math.random() - 0.5) * 0.7;
          var11.y = var4 + 0.03;
          var11.z = var6 + (Math.random() - 0.5) * 0.7;
@@ -101,7 +114,7 @@ public final class Particles {
 
    public void splash(World var1, double var2, double var4, double var6, int var8) {
       for (int var9 = 0; var9 < var8 && this.live.size() < 2048; var9++) {
-         P var10 = new P();
+         Particles.P var10 = new Particles.P();
          var10.x = var2 + (Math.random() - 0.5) * 0.8;
          var10.y = var4 + 0.05;
          var10.z = var6 + (Math.random() - 0.5) * 0.8;
@@ -120,7 +133,7 @@ public final class Particles {
 
    public void update(World var1, float var2) {
       for (int var3 = this.live.size() - 1; var3 >= 0; var3--) {
-         P var4 = this.live.get(var3);
+         Particles.P var4 = this.live.get(var3);
          var4.life -= (double)var2;
          if (var4.life <= 0.0) {
             this.live.remove(var3);
@@ -159,7 +172,7 @@ public final class Particles {
          this.buf.clear();
 
          for (int var10 = 0; var10 < this.count; var10++) {
-            P var11 = this.live.get(var10);
+            Particles.P var11 = this.live.get(var10);
             this.buf.putFloat((float)var11.x).putFloat((float)var11.y).putFloat((float)var11.z);
             this.buf.putFloat(var11.r).putFloat(var11.g).putFloat(var11.b);
             this.buf.putFloat(var11.size).putFloat((float)(var11.life / var11.maxLife));
@@ -173,6 +186,7 @@ public final class Particles {
          GL45C.glEnable(3042);
          GL45C.glBlendFunc(770, 771);
          GL45C.glDrawArrays(0, 0, this.count);
+         bf.debug.Observe.countDraw();
          GL45C.glDisable(3042);
          GL45C.glDepthMask(true);
          GL45C.glBindBuffer(34962, 0);

@@ -311,7 +311,7 @@ public final class SpawnTables {
    }
 
    public static Mob.Kind kindOf(String var0) {
-      Def var1 = get().def(var0);
+      SpawnTables.Def var1 = get().def(var0);
       return var1 == null ? null : var1.kind;
    }
 }

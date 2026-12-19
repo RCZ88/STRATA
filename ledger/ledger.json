@@ -1,0 +1,77 @@
+{
+  "format": "strata.ledger.v1",
+  "owner": "ORCH",
+  "maintained_by": "STRATA-ENGINE (single coding agent present this session; ORCH reviewed scope in-prompt)",
+  "agents": {
+    "STRATA-ENGINE": {
+      "owns": [
+        "src/main/java/bf/**",
+        "src/main/resources/**"
+      ],
+      "state": "ACTIVE - executing WORK ORDER 2 (GAMEPLAY & FEEL)"
+    },
+    "DESIGNBRIDGE": {
+      "owns": [
+        "tools/designbridge/**",
+        "studio/**"
+      ],
+      "state": "counterparty by message; last delivery = 20-assets_head_mapped_20261219-002602.zip (vanguard_base_rig v6 head-mapped, 6 vanguard textures, 6 SFX banks, materials sidecar; 7 VFX docs skipped: death_thud no-compile, cutter_trail/pike_spark/maul_dust/muzzle_flash/parry_flash/dodge_puff VfxDoc.parts missing)"
+    }
+  },
+  "contracts": {
+    "SEAM-A": {
+      "file": "contracts/SEAM-A.json",
+      "state": "FROZEN",
+      "implemented": true
+    },
+    "SEAM-W": {
+      "file": "contracts/SEAM-W.json",
+      "state": "FROZEN (both sides ACK in one body, SEAM-5 precedent)"
+    },
+    "CLIP-ALIAS": {
+      "file": "contracts/CLIP-ALIAS.json",
+      "state": "FROZEN"
+    },
+    "SEAM-WATER": {
+      "file": "contracts/SEAM-WATER.json",
+      "state": "FROZEN",
+      "implemented": true
+    }
+  },
+  "gates": {
+    "WO2-S2-baseline": "PASS (measured before any feel change - evidence/STRATA-ENGINE/WO2-S2-baseline)",
+    "G-C1-weapon-bridge": "PASS (capture + battery + regression - evidence/STRATA-ENGINE/G-C1/GATE_REPORT.txt)",
+    "WO2-S3-iframe-pin": "PASS (ms-exact [100,300) - evidence/STRATA-ENGINE/WO2-S3-pins/GATE_REPORT.txt)",
+    "WO2-S4-feedback": "PASS (dodge/poise/jump moments wired at executor hooks; parry/land pre-existing cited - same GATE_REPORT)",
+    "WO2-S5-sfx-bank": "PASS (6 designed synth cases + CueBank repoint + zero-blip parity - evidence/STRATA-ENGINE/WO2-assets/GATE_REPORT.txt)",
+    "WO2-assets-v6": "PASS (v6 rig + sidecar + 6 textures ingested; counterparty partial deliveries recorded)",
+    "WO2-S7-eco-drops": "BLOCKED (producer data flora_drops.json not delivered - message 0004)",
+    "WO2-kit-buffer": "BLOCKED (dedicated renderer wave required - message 0004; 57.8x finding unchanged)",
+    "WO2-S8-to-S11": "NOT_RUN (follow-up wave per \u00a713 order after the feedback gates - message 0004)",
+    "WO2-S11-perf": "var20-class G1.3 straddles on this llvmpipe host (1973/1, 1974/0, 1974/0 series; 680/700 ms vs 600 budget) - R9 PERF FINDING, budget untouched",
+    "WO3-W-baseline": "\u00a70 Task 0.1/0.2 published at HEAD 14ff816: all 6 W2 items PRESENT (Observe fields Observe.java:81-102; boneMatrixInto DesignBridge.java:1560; observe/asset-probe flags in ObserveScene:94/AssetProbe:143); 61a7c25 ABSENT from lineage; B3 CONFIRMED = sim body + accumulator drain sat in the hitstop else (Main:1736-2034)",
+    "WO3-W-b3fix": "B3 FIXED (R19 Main.java:1736-1750): sim runs EVERY tick iteration during hitstop, accumulator always drains, only PresentClock freezes (R15:467 pin intact); attack_connect AFTER capture frame2 hitStopObservedMs=100 WITH simTicksThisFrame=2; latent unbounded in-frame freeze burn removed",
+    "WO3-W-place-layer": "bf.water (A1 4 files + WaterRuntime bridge + regions JSON) + bf.ui.a7 (A7 7 files + HudRingUi2D consumer) LIVE in-tree: A1 contract gates G-A1.1/2/3/4/6 PASS; A7 G-A7.1/2/3/4/6 PASS; A7 HudSnapshotBuffer nested-import defect found+fixed; W3WaterChecks battery 77/77; FULL SUITE 2051 passed 0 failed (R14-R18/W2/WO2 unregressed)",
+    "WO3-W-c1": "C1 traversal capability bitmask LIVE at the real tick (caps observed in captures: 3 bare / 4099 undertow); A4 UNBLOCKED; water lunge verb shipped (stamina 18 A4 canon) with Q preserved for bare rigs"
+  },
+  "rulings_in_force": [
+    "R1 hitstop presentation-only",
+    "R2 no lodBias",
+    "R3 bone-as-socket legal",
+    "R4 weld_hound live hostile",
+    "R5 crusher 380/160 deferred",
+    "R6 StructureLoader correct",
+    "R7 poise format shipped",
+    "R8 45-unbound stale = 3 water + 1 orphan",
+    "R9 var20 PERF FINDING never retune budget",
+    "R10 hitstop engine values win over canon 34/62ms"
+  ],
+  "laws": [
+    "Law 2 block ids",
+    "Law 3 +Z forward",
+    "Law 4 entities 12-LUT",
+    "Law 7 zero alloc per frame/tick",
+    "ONE clip-event dispatcher per channel (mobs=BoxmodelMob.fireClipCosmeticEvents, player=AnimRuntime.Player)",
+    "animation never owns damage"
+  ]
+}

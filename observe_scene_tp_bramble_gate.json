@@ -1,0 +1,11 @@
+{
+  "name": "tp_bramble_gate",
+  "seed": 1337,
+  "ticks": 90,
+  "frames": 400,
+  "entity": "bramble_sentinel",
+  "clip": "sluice_slam",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "label": "mob-lane anchor capture: bramble_sentinel forced onto its floodgate slam clip (the rig authors sluice_slam + telegraph_floodgate_slam; the dispatch's 'gate_slam' name does not exist on the live rig - engine wins)"
+}

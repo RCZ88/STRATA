@@ -32,3 +32,9 @@ wpn_iron_dark
 wpn_lens_glass
 wpn_paint_rust
 wpn_titanium_frost
+vanguard_shell
+vanguard_plate
+vanguard_brass
+vanguard_visor
+vanguard_core
+vanguard_mech

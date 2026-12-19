@@ -3,16 +3,16 @@ package bf.game;
 import bf.gfx.Settings;
 
 public final class GameSettings {
-   private static volatile Live live = new SimpleLive();
+   private static volatile GameSettings.Live live = new GameSettings.SimpleLive();
 
    private GameSettings() {
    }
 
-   public static void bind(Live var0) {
-      live = (Live)(var0 == null ? new SimpleLive() : var0);
+   public static void bind(GameSettings.Live var0) {
+      live = (GameSettings.Live)(var0 == null ? new GameSettings.SimpleLive() : var0);
    }
 
-   public static Live live() {
+   public static GameSettings.Live live() {
       return live;
    }
 
@@ -180,7 +180,7 @@ public final class GameSettings {
       void timeOfDay(double var1);
    }
 
-   public static final class SimpleLive implements Live {
+   public static final class SimpleLive implements GameSettings.Live {
       public float fov = 70.0F;
       public float exposure = 1.0F;
       public float sensitivity = 1.0F;

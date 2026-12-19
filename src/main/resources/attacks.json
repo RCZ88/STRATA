@@ -49,6 +49,15 @@
    "ballast_winch_pendulum",
    "fold_axis_singularity",
    "induction_arc_bola"
+  ],
+  "CUTTER_HEAD": [
+   "cutter_blade"
+  ],
+  "PIKE_HEAD": [
+   "arc_pike"
+  ],
+  "MAUL_HEAD": [
+   "breaker_maul"
   ]
  },
  "attacks": [
@@ -1570,6 +1579,244 @@
    "recoveryPunishMs": 900,
    "element": "LUMEN",
    "comment_live": "Tether-beam pulse toward the player (break LOS with pillars to sever)."
+  },
+  {
+   "id": "cutter_head_light",
+   "actor": "family:CUTTER_HEAD",
+   "family": "CUTTER_HEAD",
+   "referenceReach": 3.6,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 171,
+   "activeMs": 99,
+   "recoveryMs": 180,
+   "damageScale": 1.0,
+   "poiseScale": 1.0,
+   "reach": 2.2,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.25
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.6,
+    "duringMs": 120
+   },
+   "anim": {
+    "clip": "attack_cutter_light",
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "swing_slash",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 315,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "comment_wo2": "SEAM-W side 1: the canon cutter HEAD through the FSM. Windows are the canon W2.2 row (0-171-270-450, cancel 315). Sweep capsule validated against the exported wpn_rim_caster geometry (measured blade 0.65 m fwd / 0.80 m lat)."
+  },
+  {
+   "id": "cutter_head_charged",
+   "actor": "family:CUTTER_HEAD",
+   "family": "CUTTER_HEAD",
+   "referenceReach": 3.6,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 171,
+   "activeMs": 99,
+   "recoveryMs": 180,
+   "damageScale": 2.0,
+   "poiseScale": 3.0,
+   "reach": 2.2,
+   "hitbox": {
+    "shape": "SPHERE",
+    "dims": {
+     "radius": 1.5
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.8,
+    "duringMs": 99
+   },
+   "anim": {
+    "clip": "attack_cutter_heavy",
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "swing_slash",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 315,
+   "cancelInto": [],
+   "recoveryPunishMs": 150,
+   "comment_wo2": "Charged = the canon window with the legacy heavy multiplier curve (PlayerActions CHARGE_BONUS preserved); clip attack_cutter_heavy is the authored heavy."
+  },
+  {
+   "id": "pike_head_light",
+   "actor": "family:PIKE_HEAD",
+   "family": "PIKE_HEAD",
+   "referenceReach": 4.2,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 209,
+   "activeMs": 121,
+   "recoveryMs": 220,
+   "damageScale": 1.0,
+   "poiseScale": 0.9,
+   "reach": 3.2,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.55,
+     "length": 3.2
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 0.9,
+    "duringMs": 121
+   },
+   "anim": {
+    "clip": "attack_pike_thrust",
+    "blendMs": 60
+   },
+   "audio": {
+    "swing": "thrust_whoosh",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 385,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP",
+    "GUARD"
+   ],
+   "comment_wo2": "SEAM-W: canon pike windows (0-209-330-550, cancel 385), capsule thrust. NOTE the +25% ARC conductivity rider is DATA-BLOCKED: items.json carries no conductivity stat field (producer side must add it; a code-side constant would violate the no-hardcode rule)."
+  },
+  {
+   "id": "pike_head_charged",
+   "actor": "family:PIKE_HEAD",
+   "family": "PIKE_HEAD",
+   "referenceReach": 4.2,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 209,
+   "activeMs": 121,
+   "recoveryMs": 220,
+   "damageScale": 2.0,
+   "poiseScale": 2.0,
+   "reach": 3.2,
+   "hitbox": {
+    "shape": "CAPSULE",
+    "dims": {
+     "radius": 0.55,
+     "length": 3.2
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "movement": {
+    "type": "LUNGE",
+    "distance": 1.2,
+    "duringMs": 121
+   },
+   "anim": {
+    "clip": "attack_pike_thrust",
+    "blendMs": 80
+   },
+   "audio": {
+    "swing": "thrust_whoosh",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 385,
+   "cancelInto": [],
+   "recoveryPunishMs": 200
+  },
+  {
+   "id": "maul_head_light",
+   "actor": "family:MAUL_HEAD",
+   "family": "MAUL_HEAD",
+   "referenceReach": 3.6,
+   "requiredState": "LIGHT_ATTACK",
+   "startupMs": 285,
+   "activeMs": 165,
+   "recoveryMs": 300,
+   "damageScale": 1.0,
+   "poiseScale": 2.0,
+   "reach": 2.4,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 2.0,
+     "height": 1.6,
+     "depth": 1.9
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "anim": {
+    "clip": "attack_maul_heavy",
+    "blendMs": 70
+   },
+   "audio": {
+    "swing": "maul_thud",
+    "hit": "hit"
+   },
+   "cancelAfterMs": 525,
+   "cancelInto": [
+    "ROLL",
+    "BACKSTEP"
+   ],
+   "comment_wo2": "SEAM-W: canon maul windows (0-285-450-750, cancel 525), poiseScale 2.0 (the canon 2.0x poise rider). Armour shatter stays the structural rule on the charged side."
+  },
+  {
+   "id": "maul_head_charged",
+   "actor": "family:MAUL_HEAD",
+   "family": "MAUL_HEAD",
+   "referenceReach": 3.6,
+   "requiredState": "CHARGED_ATTACK",
+   "startupMs": 285,
+   "activeMs": 165,
+   "recoveryMs": 300,
+   "damageScale": 2.0,
+   "poiseScale": 3.0,
+   "reach": 2.4,
+   "hitbox": {
+    "shape": "BOX",
+    "dims": {
+     "width": 2.2,
+     "height": 1.8,
+     "depth": 2.1
+    }
+   },
+   "sweep": true,
+   "sweepFromHeldRig": true,
+   "area": {
+    "shape": "CIRCLE",
+    "dims": {
+     "radius": 1.8
+    },
+    "damageScale": 0.5
+   },
+   "anim": {
+    "clip": "smash",
+    "blendMs": 90
+   },
+   "audio": {
+    "swing": "maul_thud",
+    "hit": "slam"
+   },
+   "cancelAfterMs": 525,
+   "cancelInto": [],
+   "recoveryPunishMs": 250,
+   "comment_wo2": "The charged maul slam rides the v6 rig's authored 'smash' clip (slam_ring/shock debris/quake camera events) + the CIRCLE ground splash (family convention)."
   }
  ]
 }

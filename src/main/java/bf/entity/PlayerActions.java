@@ -56,6 +56,7 @@ public final class PlayerActions {
       LANDING,
       BACKSTEP,
       ROLL,
+      WATER_LUNGE,
       GUARD,
       PARRY,
       LIGHT_ATTACK,
@@ -329,6 +330,12 @@ public final class PlayerActions {
                double var9 = Math.sin(var0.yaw);
                double var11 = -Math.cos(var0.yaw);
                if (var0.dodge(-var9, -var11)) {
+                  // WO2 §4: the camera moment fires from the executor hook so
+                  // every dodge path (live input OR programmatic) shares it.
+                  if (var0.onDodge != null) {
+                     var0.onDodge.accept(Boolean.TRUE);
+                  }
+
                   this.endOwnedAttack("dodge-cancel");
                   this.state = State.BACKSTEP;
                   this.ageMs = 0.0;
@@ -337,6 +344,10 @@ public final class PlayerActions {
 
                return false;
             } else if (var0.dodge(var1, var3)) {
+               if (var0.onDodge != null) {
+                  var0.onDodge.accept(Boolean.FALSE);
+               }
+
                this.endOwnedAttack("dodge-cancel");
                this.state = State.ROLL;
                this.ageMs = 0.0;
@@ -344,6 +355,29 @@ public final class PlayerActions {
             } else {
                return false;
             }
+         }
+      }
+   }
+
+   /** R19 W3 (§4 C1): the WATER LUNGE — the fifth movement verb. Same
+    * commitment gates as the dodge (stagger/death/cancel-window), but the
+    * executor is Player.waterLunge (A4 canon stamina 18, proposal timings)
+    * and it is only accepted for dive-capable rigs in water. Falls through
+    * as a plain false so the caller can route the input to the legacy
+    * dash-stroke dodge (Q's established behaviour is preserved). */
+   public boolean tryWaterLunge(Player var0, double var1, double var3) {
+      if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
+         return false;
+      } else {
+         if (this.inOwnedAttackState() && !this.canCancelInto(State.ROLL) && !this.canCancelInto(State.BACKSTEP)) {
+            return false;
+         } else if (var0.waterLunge(var1, var3)) {
+            this.endOwnedAttack("water-lunge-cancel");
+            this.state = State.WATER_LUNGE;
+            this.ageMs = 0.0;
+            return true;
+         } else {
+            return false;
          }
       }
    }
@@ -545,8 +579,8 @@ public final class PlayerActions {
          }
       } else {
          this.ageMs += TICK_MS;
-         if (this.state == State.BACKSTEP || this.state == State.ROLL) {
-            if (var0.dodgeTicks <= 0) {
+         if (this.state == State.BACKSTEP || this.state == State.ROLL || this.state == State.WATER_LUNGE) {
+            if (var0.dodgeTicks <= 0 && var0.lungeTicks <= 0) {
                this.lastDodgeEndMs = this.simNowMs;
                this.state = State.IDLE;
             }
@@ -577,6 +611,8 @@ public final class PlayerActions {
             this.state = State.STAGGER;
          } else if (var0.parryTicks > 0) {
             this.state = State.PARRY;
+         } else if (var0.lungeTicks > 0) {
+            this.state = State.WATER_LUNGE;
          } else if (var0.dodgeTicks > 0) {
             this.state = this.lastDodgeWasBackstep ? State.BACKSTEP : State.ROLL;
          } else if (var0.blocking) {

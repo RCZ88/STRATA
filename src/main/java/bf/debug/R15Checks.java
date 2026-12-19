@@ -82,8 +82,11 @@ final class R15Checks {
    // ------------------------------------------------------------------ S3 registry
    private static void attackRegistryChecks() {
       check("r15: attack registry loaded", AttackDefs.loaded() && AttackDefs.count() >= 22);
-      check("r15: three families mapped over seven melee weapons", AttackDefs.weaponFamilies().size() == 7
-         && AttackDefs.weaponFamilies().values().stream().distinct().count() == 3L);
+      // WO2 (SEAM-W): the three canon HEADS joined the family map as their
+      // own families (CUTTER_HEAD/PIKE_HEAD/MAUL_HEAD, canon windows) - 6
+      // families over 10 roster weapons now (was 3/7).
+      check("r15: six families mapped over ten melee weapons (WO2: canon heads joined)", AttackDefs.weaponFamilies().size() == 10
+         && AttackDefs.weaponFamilies().values().stream().distinct().count() == 6L);
       int var0 = 0;
 
       for (String var2 : AttackDefs.weaponFamilies().keySet()) {
@@ -92,7 +95,7 @@ final class R15Checks {
          }
       }
 
-      check("r15: every family weapon resolves a full moveset", var0 == 7);
+      check("r15: every family weapon resolves a full moveset", var0 == 10);
       check("r15: ranged primaries keep the legacy projectile path (no family)", AttackDefs.familyOf("kinetic_rim_caster") == null
          && AttackDefs.familyOf("seam_pinner") == null && AttackDefs.familyOf("cavitation_implosion_bell") == null);
       boolean var20 = true;
@@ -375,10 +378,10 @@ final class R15Checks {
     * developer flow) and the isolated headless scratch dir (which exposes the
     * repo as the symlink ./blockforge). The r15 event checks crashed with
     * NoSuchFileException under the scratch dir before this. */
-   private static Path repoPath(String relative) {
-      Path p = Path.of(relative);
+   private static java.nio.file.Path repoPath(String relative) {
+      java.nio.file.Path p = java.nio.file.Path.of(relative);
       if (Files.isRegularFile(p)) return p;
-      Path viaRoot = Path.of("blockforge", relative);
+      java.nio.file.Path viaRoot = java.nio.file.Path.of("blockforge", relative);
       if (Files.isRegularFile(viaRoot)) return viaRoot;
       return p; // let the caller report the honest missing-file error
    }
@@ -390,7 +393,7 @@ final class R15Checks {
          DesignBridge.Model var2 = var1.parseJson(var0, "valkor");
          java.lang.reflect.Field var3 = DesignBridge.class.getDeclaredField("models");
          var3.setAccessible(true);
-         ((Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
+         ((java.util.Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
          DesignBridge.Clip var4 = var1.clip("valkor", "slam_telegraph");
          check("r15: clip events parsed and validated (5 on valkor slam)", var4.events.size() == 5);
          boolean var5 = true;

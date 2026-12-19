@@ -244,7 +244,7 @@ public final class SettingsRegistry {
         // registry default so the row always shows the truth; applying writes
         // gpu_prefs.json and the restart injects the driver env into the child
         // process (the only moment the GL adapter can be re-picked).
-        List<String> gpuOptions = GpuPrefs.isWindows()
+        List<String> gpuOptions = bf.gfx.GpuPrefs.isWindows()
             ? List.of("system default", "power saving (integrated)", "high performance (discrete)")
             : List.of("auto", "integrated (dri prime)", "nvidia (prime offload)");
         reg("display.gpuMode", "Preferred GPU", Type.OPTION,
@@ -330,7 +330,7 @@ public final class SettingsRegistry {
     // ---- display discovery helpers (headless-safe: GLFW may be uninit) ----
     private static List<String> displayResolutions() {
         try {
-            List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
+            java.util.List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
             return r.isEmpty() ? List.of("1280x720") : r;
         } catch (Throwable t) {
             return List.of("1280x720");
@@ -339,7 +339,7 @@ public final class SettingsRegistry {
 
     private static List<String> displayRefresh() {
         try {
-            List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
+            java.util.List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
             return r.isEmpty() ? List.of("60 Hz") : r;
         } catch (Throwable t) {
             return List.of("60 Hz");
@@ -349,7 +349,7 @@ public final class SettingsRegistry {
     private static List<String> displayMonitors() {
         try {
             int n = bf.ui.kit.DisplayService.get().monitorCount();
-            List<String> out = new ArrayList<>();
+            java.util.List<String> out = new ArrayList<>();
             for (int i = 0; i < Math.max(1, n); i++) out.add("DISPLAY " + (i + 1));
             return out;
         } catch (Throwable t) {
@@ -677,15 +677,15 @@ public final class SettingsRegistry {
                 (int) Math.round(((Number) st.pending).doubleValue()));
             case "display.gpuMode" -> {
                 String opt = String.valueOf(st.pending).toLowerCase();
-                if (GpuPrefs.isWindows()) {
-                    GpuPrefs.Pref pref = opt.contains("power") ? GpuPrefs.Pref.POWER_SAVING
-                        : opt.contains("high") ? GpuPrefs.Pref.HIGH_PERFORMANCE
-                        : GpuPrefs.Pref.SYSTEM_DEFAULT;
-                    GpuPrefs.save(pref);
+                if (bf.gfx.GpuPrefs.isWindows()) {
+                    bf.gfx.GpuPrefs.Pref pref = opt.contains("power") ? bf.gfx.GpuPrefs.Pref.POWER_SAVING
+                        : opt.contains("high") ? bf.gfx.GpuPrefs.Pref.HIGH_PERFORMANCE
+                        : bf.gfx.GpuPrefs.Pref.SYSTEM_DEFAULT;
+                    bf.gfx.GpuPrefs.save(pref);
                 } else {
-                    GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? GpuPrefs.LinuxGpu.DRI_PRIME_1
-                        : opt.startsWith("nvidia") ? GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        : GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
+                    bf.gfx.GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? bf.gfx.GpuPrefs.LinuxGpu.DRI_PRIME_1
+                        : opt.startsWith("nvidia") ? bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        : bf.gfx.GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
                     // HANDOFF SECTION 3 PRECONDITION: NVIDIA PRIME offload is
                     // only offerable when the proprietary driver actually runs
                     // (nvidia-smi exit 0). A missing/broken driver (akmod not
@@ -693,12 +693,12 @@ public final class SettingsRegistry {
                     // Auto - the rollback path below reverts the staged value
                     // and reports the reason - instead of offering a restart
                     // that silently boots on the iGPU again.
-                    if (m == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        && !GpuPrefs.nvidiaDriverAvailable()) {
+                    if (m == bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        && !bf.gfx.GpuPrefs.nvidiaDriverAvailable()) {
                         throw new IllegalStateException(
                             "NVIDIA driver not available (nvidia-smi failed) - keeping AUTO");
                     }
-                    GpuPrefs.saveLinux(m);
+                    bf.gfx.GpuPrefs.saveLinux(m);
                 }
             }
             case "display.vsync" -> s.setBool("vsync", (Boolean)st.pending);
@@ -719,14 +719,14 @@ public final class SettingsRegistry {
     /** R14B P0: the saved gpu_prefs.json mode as the registry option string,
      *  so the Preferred GPU row opens on the persisted truth. */
     private static String savedGpuModeOption() {
-        if (GpuPrefs.isWindows()) {
-            return switch (GpuPrefs.load()) {
+        if (bf.gfx.GpuPrefs.isWindows()) {
+            return switch (bf.gfx.GpuPrefs.load()) {
                 case POWER_SAVING -> "power saving (integrated)";
                 case HIGH_PERFORMANCE -> "high performance (discrete)";
                 default -> "system default";
             };
         } else {
-            return switch (GpuPrefs.loadLinux()) {
+            return switch (bf.gfx.GpuPrefs.loadLinux()) {
                 case DRI_PRIME_1 -> "integrated (dri prime)";
                 case NVIDIA_OFFLOAD -> "nvidia (prime offload)";
                 default -> "auto";

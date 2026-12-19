@@ -24,8 +24,8 @@ import java.util.Set;
 import java.util.Map.Entry;
 
 public final class ElectricalSystem {
-   private final Map<String, MachineDef> machineDefs = new HashMap<>();
-   private final Map<Integer, MachineDef> machineById = new HashMap<>();
+   private final Map<String, ElectricalSystem.MachineDef> machineDefs = new HashMap<>();
+   private final Map<Integer, ElectricalSystem.MachineDef> machineById = new HashMap<>();
    private final Set<Integer> gridBlocks = new HashSet<>();
    private final Set<Integer> gridLampIds = new HashSet<>();
    private int turbineId = -1;
@@ -39,11 +39,11 @@ public final class ElectricalSystem {
    public int maxHops = 24;
    private final Set<String> o_alwaysDraw = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console", "mach_floodlight_pylon");
    private static final Set<String> ESSENTIAL = Set.of("floodlight_tower", "arc_brazier", "oscilloscope_field_console", "mach_floodlight_pylon");
-   private GridListener gridListener;
+   private ElectricalSystem.GridListener gridListener;
    int gridLampOn;
    int gridLampOff;
    public int lampSwapsThisTick;
-   public final Map<Long, MachineState> machineState = new HashMap<>();
+   public final Map<Long, ElectricalSystem.MachineState> machineState = new HashMap<>();
    /** v5.9.1 PHASE 1: per-position canonical machine BlockEntities (tier/ports/
     * hw/overload/temp - the cold path; MachineState stays the 0-alloc hot path). */
    public final Map<Long, MachineEntity> machineEntities = new HashMap<>();
@@ -75,11 +75,11 @@ public final class ElectricalSystem {
       return (long)(var0 & 67108863) << 38 ^ (long)(var2 & 67108863) << 12 ^ (long)(var1 & 4095);
    }
 
-   public Map<String, MachineDef> machineDefs() {
+   public Map<String, ElectricalSystem.MachineDef> machineDefs() {
       return this.machineDefs;
    }
 
-   public MachineDef machineDef(int var1) {
+   public ElectricalSystem.MachineDef machineDef(int var1) {
       return this.machineById.get(var1);
    }
 
@@ -107,7 +107,7 @@ public final class ElectricalSystem {
       return var1 > 0 && this.sourceIds.contains(var1);
    }
 
-   public void setGridListener(GridListener var1) {
+   public void setGridListener(ElectricalSystem.GridListener var1) {
       this.gridListener = var1;
    }
 
@@ -138,7 +138,7 @@ public final class ElectricalSystem {
       for (JsonElement var7 : var16.has("machines") ? var16.getAsJsonArray("machines") : new JsonArray()) {
          JsonObject var8 = var7.getAsJsonObject();
          String var9 = var8.get("key").getAsString();
-         MachineDef var10 = new MachineDef(var9);
+         ElectricalSystem.MachineDef var10 = new ElectricalSystem.MachineDef(var9);
          if (var8.has("power")) {
             var10.watts = var8.get("power").getAsInt();
          }
@@ -156,7 +156,7 @@ public final class ElectricalSystem {
                JsonObject var13 = var12.getAsJsonObject();
                var10.recipes
                   .add(
-                     new Recipe(
+                     new ElectricalSystem.Recipe(
                         var13.get("in").getAsString(),
                         var13.has("count") ? var13.get("count").getAsInt() : 1,
                         var13.get("out").getAsString(),
@@ -173,7 +173,7 @@ public final class ElectricalSystem {
       this.gridLampIds.clear();
 
       for (String var19 : this.machineDefs.keySet()) {
-         MachineDef var21 = this.machineDefs.get(var19);
+         ElectricalSystem.MachineDef var21 = this.machineDefs.get(var19);
          var21.blockId = BlockRegistry.get().id(var19);
          if (this.o_alwaysDraw.contains(var19)) {
             var21.alwaysDraw = true;
@@ -391,7 +391,7 @@ public final class ElectricalSystem {
       this.shedDemandBefore = this.totalDemand;
 
       for (int[] var2 : this.knownCells.values()) {
-         MachineDef var3 = this.machineById.get(this.world.getBlock(var2[0], var2[1], var2[2]));
+         ElectricalSystem.MachineDef var3 = this.machineById.get(this.world.getBlock(var2[0], var2[1], var2[2]));
          if (var3 != null && !ESSENTIAL.contains(var3.key)) {
             this.zeroPowerAt(var2[0], var2[1], var2[2]);
          }
@@ -402,7 +402,7 @@ public final class ElectricalSystem {
       }
    }
 
-   public boolean isEssential(MachineDef var1) {
+   public boolean isEssential(ElectricalSystem.MachineDef var1) {
       return var1 != null && ESSENTIAL.contains(var1.key);
    }
 
@@ -485,9 +485,9 @@ public final class ElectricalSystem {
                }
             }
          } else {
-            MachineDef var5 = this.machineById.get(var4);
+            ElectricalSystem.MachineDef var5 = this.machineById.get(var4);
             if (var5 != null && (!this.breakerTripped || ESSENTIAL.contains(var5.key))) {
-               MachineState var6 = this.machineState.get(key(var3[0], var3[1], var3[2]));
+               ElectricalSystem.MachineState var6 = this.machineState.get(key(var3[0], var3[1], var3[2]));
                if (var6 == null || var6.active == null && var6.inKey.isEmpty()) {
                   if (var5.alwaysDraw) {
                      this.totalDemand = this.totalDemand + (float)var5.watts;
@@ -643,10 +643,10 @@ public final class ElectricalSystem {
 
       for (int[] var28 : var1) {
          int var30 = this.world.getBlock(var28[0], var28[1], var28[2]);
-         MachineDef var32 = this.machineById.get(var30);
+         ElectricalSystem.MachineDef var32 = this.machineById.get(var30);
          if (var32 != null) {
-            MachineState var34 = this.machineState
-               .computeIfAbsent(key(var28[0], var28[1], var28[2]), var0 -> new MachineState());
+            ElectricalSystem.MachineState var34 = this.machineState
+               .computeIfAbsent(key(var28[0], var28[1], var28[2]), var0 -> new ElectricalSystem.MachineState());
             if (var34.active != null || !var34.inKey.isEmpty() || var32.alwaysDraw) {
                Integer var36 = (Integer)var18.get(key(var28[0], var28[1], var28[2]));
                float var38 = var36 != null ? (float)var32.watts * (float)Math.pow((double)(1.0F - this.lossPerHop), (double)var36.intValue()) : 0.0F;
@@ -722,16 +722,16 @@ public final class ElectricalSystem {
 
       while (var1.hasNext()) {
          Entry var4 = (Entry)var1.next();
-         MachineState var5 = (MachineState)var4.getValue();
+         ElectricalSystem.MachineState var5 = (ElectricalSystem.MachineState)var4.getValue();
          int[] var6 = unpack((Long)var4.getKey());
          int var7 = this.world.getBlock(var6[0], var6[1], var6[2]);
-         MachineDef var8 = this.machineById.get(var7);
+         ElectricalSystem.MachineDef var8 = this.machineById.get(var7);
          if (var8 == null) {
             var1.remove();
             this.setCellPower(var6[0], var6[1], var6[2], 0);
          } else {
             if (var5.active == null && !var5.inKey.isEmpty()) {
-               for (Recipe var10 : var8.recipes) {
+               for (ElectricalSystem.Recipe var10 : var8.recipes) {
                   if (var10.inKey.equals(var5.inKey) && var5.inCount >= var10.inCount) {
                      var5.active = var10;
                      var5.progress = 0;
@@ -762,7 +762,7 @@ public final class ElectricalSystem {
       MachineEntity var6 = this.machineEntities.get(var4);
       if (var6 == null) {
          int var7 = this.world.getBlock(var1, var2, var3);
-         MachineDef var8 = this.machineById.get(var7);
+         ElectricalSystem.MachineDef var8 = this.machineById.get(var7);
          var6 = new MachineEntity(var1, var2, var3, var7, var8 != null ? var8.key : "machine");
          this.machineEntities.put(var4, var6);
       }
@@ -774,7 +774,7 @@ public final class ElectricalSystem {
     * can never sever the buried backbone. Surface grid cables and wire
     * conduits are severable. */
    public static boolean chewImmune(int var0) {
-      return var0 == Blocks.BURIED_CONDUIT;
+      return var0 == bf.game.Blocks.BURIED_CONDUIT;
    }
 
    public List<SaveManager.MachineRow> machineRows() {
@@ -782,7 +782,7 @@ public final class ElectricalSystem {
 
       for (Entry var3 : this.machineState.entrySet()) {
          int[] var4 = unpack((Long)var3.getKey());
-         MachineState var5 = (MachineState)var3.getValue();
+         ElectricalSystem.MachineState var5 = (ElectricalSystem.MachineState)var3.getValue();
          var1.add(new SaveManager.MachineRow(var4[0], var4[1], var4[2], var5.inKey, var5.inCount, var5.outKey, var5.outCount, var5.progress));
       }
 
@@ -792,7 +792,7 @@ public final class ElectricalSystem {
    public void restoreMachines(List<SaveManager.MachineRow> var1) {
       if (var1 != null) {
          for (SaveManager.MachineRow var3 : var1) {
-            MachineState var4 = this.machineState.computeIfAbsent(key(var3.x, var3.y, var3.z), var0 -> new MachineState());
+            ElectricalSystem.MachineState var4 = this.machineState.computeIfAbsent(key(var3.x, var3.y, var3.z), var0 -> new ElectricalSystem.MachineState());
             var4.inKey = var3.inKey;
             var4.inCount = var3.inCount;
             var4.outKey = var3.outKey;
@@ -812,13 +812,13 @@ public final class ElectricalSystem {
 
    public boolean tryInsert(int var1, int var2, int var3, int var4, int var5) {
       int var6 = this.world.getBlock(var1, var2, var3);
-      MachineDef var7 = this.machineById.get(var6);
+      ElectricalSystem.MachineDef var7 = this.machineById.get(var6);
       if (var7 != null && var4 > 0 && var5 > 0) {
          String var8 = ItemRegistry.get().key(var4);
          if (var8 != null && !var8.isEmpty()) {
-            for (Recipe var10 : var7.recipes) {
+            for (ElectricalSystem.Recipe var10 : var7.recipes) {
                if (var10.inKey.equals(var8)) {
-                  MachineState var11 = this.machineState.computeIfAbsent(key(var1, var2, var3), var0 -> new MachineState());
+                  ElectricalSystem.MachineState var11 = this.machineState.computeIfAbsent(key(var1, var2, var3), var0 -> new ElectricalSystem.MachineState());
                   if (!var11.inKey.isEmpty() && !var11.inKey.equals(var8)) {
                      return false;
                   }
@@ -841,11 +841,11 @@ public final class ElectricalSystem {
 
    public ItemStack tryExtract(int var1, int var2, int var3) {
       int var5 = this.world.getBlock(var1, var2, var3);
-      MachineDef var6 = this.machineById.get(var5);
+      ElectricalSystem.MachineDef var6 = this.machineById.get(var5);
       if (var6 == null) {
          return null;
       } else {
-         MachineState var7 = this.machineState.get(key(var1, var2, var3));
+         ElectricalSystem.MachineState var7 = this.machineState.get(key(var1, var2, var3));
          if (var7 != null && !var7.outKey.isEmpty() && var7.outCount > 0) {
             String var8 = var7.outKey;
             int var9 = Math.min(var7.outCount, ItemRegistry.maxStack(ItemRegistry.get().resolve(var8)));
@@ -863,7 +863,7 @@ public final class ElectricalSystem {
    }
 
    public String status(int var1, int var2, int var3) {
-      MachineState var4 = this.machineState.get(key(var1, var2, var3));
+      ElectricalSystem.MachineState var4 = this.machineState.get(key(var1, var2, var3));
       if (var4 == null) {
          return "idle";
       } else {
@@ -918,7 +918,7 @@ public final class ElectricalSystem {
       public boolean alwaysDraw;
       public float visualScale = 1.0F;
       public String hint = "";
-      public final List<Recipe> recipes = new ArrayList<>();
+      public final List<ElectricalSystem.Recipe> recipes = new ArrayList<>();
 
       MachineDef(String var1) {
          this.key = var1;
@@ -933,7 +933,7 @@ public final class ElectricalSystem {
       public String outKey = "";
       public int outCount;
       public int progress;
-      public Recipe active;
+      public ElectricalSystem.Recipe active;
       public int powerLevel;
    }
 

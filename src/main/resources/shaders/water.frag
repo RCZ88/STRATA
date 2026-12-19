@@ -33,6 +33,15 @@ uniform float uFogDensity;
 uniform int uSSR;
 uniform float uShadow;
 uniform int uCheap;         // 1 = software renderer: skip noise-heavy paths
+// ---- W2 (A3/T2): the spillway water UV binding. D0.4 proved the three
+// spillway PNGs are baked into the atlas but sampled by NOTHING (water
+// rendered fully procedural). This block binds them into the water pass,
+// keyed off the live fluid state.
+uniform int uWaterTex;              // 1 = all three layers bound + sampled
+uniform sampler2DArray uWaterAtlas; // the shared block albedo atlas (16x16/array)
+uniform int uWaterLayerSurface;     // spillway_water_surface   - STATIC_POOL
+uniform int uWaterLayerSheet;      // spillway_water_horizontal - SPREADING_SHEET / ADVECTIVE_CURRENT
+uniform int uWaterLayerFall;       // spillway_water_vertical  - DRAINING_FALL (vertical curtains)
 // ---- Phase 7: CSM shadows + dynamic socket lights on water ----
 uniform sampler2DArrayShadow uShadowMap;
 uniform mat4  uLightVP[3];
@@ -286,6 +295,29 @@ void main() {
     // Phase 8: refraction composites the (distorted) scene into shallow
     // water; Beer-Lambert absorption takes over as the column deepens
     body = mix(behind * vec3(0.62, 0.82, 0.86), body, clamp(dBelow * 0.42, 0.0, 0.88));
+
+    // W2 (A3/T2): sample the designed spillway layer, keyed off the live
+    // fluid state - vLvl (source level 0..1), flow magnitude (vFlow) and
+    // the face plane map onto the canon states:
+    //   STATIC_POOL        (full source, no outflow)      -> _surface layer
+    //   SPREADING_SHEET    (level < 1, gentle flow)        -> _horizontal layer
+    //   ADVECTIVE_CURRENT  (strong outflow, azimuth follows
+    //                       the flow dir already baked into scrollA/B) -> _horizontal layer
+    //   DRAINING_FALL      (vertical curtain face)         -> _vertical layer
+    // The UV basis is the SAME face-plane scrolled coordinate the wave
+    // noise uses (wuv - scrollA), so the texture scrolls WITH the wave and
+    // the flow azimuth; tiling = one 16x16 tile per metre (block law). The
+    // Beer-Lambert absorption composite ABOVE and the Fresnel mix BELOW
+    // are untouched - the layer TINTS the body, it never replaces the water
+    // look. uWaterTex = 0 (a layer missing from the atlas) degrades to the
+    // exact previous procedural body.
+    if (uWaterTex == 1) {
+        int wLayer = verticalFace
+            ? uWaterLayerFall
+            : (vLvl < 0.999 || flowMag > 0.15 ? uWaterLayerSheet : uWaterLayerSurface);
+        vec3 wTex = texture(uWaterAtlas, vec3(fract(wuv - scrollA), float(wLayer))).rgb;
+        body *= mix(vec3(1.0), wTex * 1.45, 0.42);
+    }
 
     // Phase 7: dynamic socket-anchored lights ripple colored light on water
     vec3 dyn = vec3(0.0);

@@ -1,0 +1,13 @@
+{
+  "name": "fp_player_dash",
+  "seed": 1337,
+  "ticks": 120,
+  "frames": 400,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": false,
+  "held": "cutter_blade",
+  "playerAction": "dodge",
+  "playerActionAtTick": 2,
+  "label": "SEAM-5 gate (FP): same dodge, first-person - fpClipName is now measurable (the FP blind-spot close), the AnimRuntime lane fires camera-independently, body not drawn (skipReason first-person:body-not-drawn)"
+}

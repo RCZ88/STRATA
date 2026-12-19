@@ -44,7 +44,7 @@ import java.util.List;
  */
 public final class GuideData {
    public static final String FORMAT = "strata.guide.v1";
-   private static List<Topic> cached;
+   private static List<GuideData.Topic> cached;
 
    public static final class Entry {
       public static final int HEADER = 0;
@@ -75,9 +75,9 @@ public final class GuideData {
    public static final class Topic {
       public final String id;
       public final String title;
-      public final List<Entry> entries;
+      public final List<GuideData.Entry> entries;
 
-      Topic(String var1, String var2, List<Entry> var3) {
+      Topic(String var1, String var2, List<GuideData.Entry> var3) {
          this.id = var1;
          this.title = var2;
          this.entries = var3;
@@ -129,28 +129,28 @@ public final class GuideData {
     * Items in the WEAPON category and anything with an ItemIcons boxmodel
     * (MODEL kind, e.g. the canon machines) are WEAPON descriptors because
     * both render through the same ItemIcons projection path. */
-   public static IconDraw iconDraw(String var0) {
+   public static GuideData.IconDraw iconDraw(String var0) {
       String var1 = var0 == null ? "" : var0.trim();
       int var2 = iconId(var1);
       if (var2 <= 0) {
-         return new IconDraw(IconDraw.NONE, 0, var1, null, null);
+         return new GuideData.IconDraw(IconDraw.NONE, 0, var1, null, null);
       } else if (var2 >= 1000) {
          ItemIcons.IconSpec var3 = ItemIcons.specOf(var2);
          return (var3.kind == ItemIcons.Kind.MODEL || ItemRegistry.get().category(var2) == ItemRegistry.Category.WEAPON)
-            ? new IconDraw(IconDraw.WEAPON, var2, var1, null, null)
-            : new IconDraw(IconDraw.GLYPH, var2, var1, null, null);
+            ? new GuideData.IconDraw(IconDraw.WEAPON, var2, var1, null, null)
+            : new GuideData.IconDraw(IconDraw.GLYPH, var2, var1, null, null);
       } else {
          ItemIcons.IconSpec var4 = ItemIcons.specOf(var2);
          return var4.kind == ItemIcons.Kind.MODEL
-            ? new IconDraw(IconDraw.WEAPON, var2, var1, null, null)
-            : new IconDraw(IconDraw.CUBE, var2, var1, null, null);
+            ? new GuideData.IconDraw(IconDraw.WEAPON, var2, var1, null, null)
+            : new GuideData.IconDraw(IconDraw.CUBE, var2, var1, null, null);
       }
    }
 
    /** Bestiary badge tile: mobs have no textures, so every mob card renders a
     * colored rect + initials instead - amber "B" for bosses, red for elites,
     * green for wildlife, gloom violet for dark-spawners. */
-   public static IconDraw mobIconDraw(String var0, String var1) {
+   public static GuideData.IconDraw mobIconDraw(String var0, String var1) {
       String var2 = var1 == null ? "" : var1.toUpperCase();
       String var3;
       String var4;
@@ -171,7 +171,7 @@ public final class GuideData {
          var4 = "lumenCurrent";
       }
 
-      return new IconDraw(IconDraw.BADGE, 0, null, var3, UiTheme.rgba(var4));
+      return new GuideData.IconDraw(IconDraw.BADGE, 0, null, var3, UiTheme.rgba(var4));
    }
 
    private static String initials(String var0) {
@@ -187,12 +187,12 @@ public final class GuideData {
       }
    }
 
-   public static synchronized List<Topic> topics() {
+   public static synchronized List<GuideData.Topic> topics() {
       if (cached == null) {
          cached = load();
          if (cached.isEmpty()) {
             cached = new ArrayList<>();
-            Topic var0 = new Topic("start", "GETTING STARTED", new ArrayList<>());
+            GuideData.Topic var0 = new GuideData.Topic("start", "GETTING STARTED", new ArrayList<>());
             var0.entries.add(mkHeader("GUIDE CONTENT MISSING"));
             var0.entries.add(mkPara("guide.json COULD NOT BE LOADED - CHECK THE INSTALL."));
             cached.add(var0);
@@ -202,19 +202,19 @@ public final class GuideData {
       return cached;
    }
 
-   private static Entry mkHeader(String var0) {
-      Entry var1 = new Entry(Entry.HEADER);
+   private static GuideData.Entry mkHeader(String var0) {
+      GuideData.Entry var1 = new GuideData.Entry(Entry.HEADER);
       var1.text = var0;
       return var1;
    }
 
-   private static Entry mkPara(String var0) {
-      Entry var1 = new Entry(Entry.PARA);
+   private static GuideData.Entry mkPara(String var0) {
+      GuideData.Entry var1 = new GuideData.Entry(Entry.PARA);
       var1.text = var0;
       return var1;
    }
 
-   private static List<Topic> load() {
+   private static List<GuideData.Topic> load() {
       String var0 = null;
 
       try {
@@ -243,24 +243,24 @@ public final class GuideData {
             if (var15 == null || !var15.has("topics")) {
                return new ArrayList<>();
             } else {
-               List<Topic> var16 = new ArrayList<>();
+               List<GuideData.Topic> var16 = new ArrayList<>();
 
                for (JsonElement var3 : var15.getAsJsonArray("topics")) {
                   JsonObject var4 = var3.getAsJsonObject();
                   String var5 = str(var4, "id", "topic");
                   String var6 = str(var4, "title", var5.toUpperCase());
-                  List<Entry> var7 = new ArrayList<>();
+                  List<GuideData.Entry> var7 = new ArrayList<>();
                   if (var4.has("entries")) {
                      for (JsonElement var8 : var4.getAsJsonArray("entries")) {
                         JsonObject var9 = var8.getAsJsonObject();
-                        Entry var10 = parseEntry(var9);
+                        GuideData.Entry var10 = parseEntry(var9);
                         if (var10 != null) {
                            var7.add(var10);
                         }
                      }
                   }
 
-                  var16.add(new Topic(var5, var6, var7));
+                  var16.add(new GuideData.Topic(var5, var6, var7));
                }
 
                return var16;
@@ -274,8 +274,8 @@ public final class GuideData {
 
    /** Parses one entry object; the optional top-level "icon" field (block
     * key, item key or "none") overrides the per-kind icon on any entry. */
-   private static Entry parseEntry(JsonObject var0) {
-      Entry var1 = parseEntryKind(var0);
+   private static GuideData.Entry parseEntry(JsonObject var0) {
+      GuideData.Entry var1 = parseEntryKind(var0);
       if (var1 != null) {
          String var2 = str(var0, "icon", null);
          if (var2 != null) {
@@ -286,14 +286,14 @@ public final class GuideData {
       return var1;
    }
 
-   private static Entry parseEntryKind(JsonObject var0) {
+   private static GuideData.Entry parseEntryKind(JsonObject var0) {
       if (var0.has("h")) {
          return mkHeader(str(var0, "h", ""));
       } else if (var0.has("p")) {
          return mkPara(str(var0, "p", ""));
       } else if (var0.has("keys")) {
          JsonObject var1 = var0.getAsJsonObject("keys");
-         Entry var5 = new Entry(Entry.KEYS);
+         GuideData.Entry var5 = new GuideData.Entry(Entry.KEYS);
          var5.label = str(var1, "label", "KEYS");
          JsonArray var6 = var1.has("actions") ? var1.getAsJsonArray("actions") : new JsonArray();
 
@@ -305,7 +305,7 @@ public final class GuideData {
          return var5;
       } else if (var0.has("card")) {
          JsonObject var2 = var0.getAsJsonObject("card");
-         Entry var9 = new Entry(Entry.CARD);
+         GuideData.Entry var9 = new GuideData.Entry(Entry.CARD);
          var9.icon = str(var2, "icon", "");
          var9.title = str(var2, "title", "");
          var9.desc = str(var2, "desc", "");
@@ -319,7 +319,7 @@ public final class GuideData {
          return var9;
       } else if (var0.has("mob")) {
          JsonObject var3 = var0.getAsJsonObject("mob");
-         Entry var13 = new Entry(Entry.MOB);
+         GuideData.Entry var13 = new GuideData.Entry(Entry.MOB);
          var13.title = str(var3, "name", "");
          var13.tag = str(var3, "tag", "");
          var13.desc = str(var3, "desc", "");
@@ -328,7 +328,7 @@ public final class GuideData {
          var13.poise = var3.has("poise") ? var3.get("poise").getAsInt() : 0;
          return var13;
       } else if (var0.has("gap")) {
-         Entry var4 = new Entry(Entry.GAP);
+         GuideData.Entry var4 = new GuideData.Entry(Entry.GAP);
          var4.gap = var0.get("gap").getAsFloat();
          return var4;
       } else {

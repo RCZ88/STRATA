@@ -111,6 +111,50 @@ public final class CueBank {
       reg("boss_roar_cindermaul", "boss_roar_cindermaul");
       reg("boss_roar_tidecutter", "boss_roar_tidecutter");
       reg("boss_roar_cathexis", "boss_roar_cathexis");
+
+      // ---- W1 (vanguard batch 2026-12-17): the player base rig's authored
+      // clip-event cues, mapped onto the existing native synth clips so the
+      // SFX PARITY LAW holds for the new rig (r18/w2 enforces: ZERO rig cues
+      // may fall to the blip fallback). Aliases, not new synth cases.
+      reg("swing_slash", "weapon_swing");       // attack_cutter_light/heavy wind-up
+      reg("thrust_whoosh", "weapon_thrust");    // attack_pike_thrust
+      reg("maul_thud", "heavy_slam");           // attack_maul_heavy
+      reg("shot_crack", "turret_fire_shot");    // shoot_seam discharge
+      reg("swap_click", "hotbar_switch");       // quickdraw_swap
+      reg("dodge_whoosh", "dodge_roll");        // dodge roll/backstep
+      reg("death_thud", "jump_land");           // death body-fall
+
+      // ---- WO2 (§4/§5, sfx_bank delivery 20261219): the six DESIGNED
+      // voices now exist as real synth cases (Synth "WO2 SFX BANK" block,
+      // authored from the delivered sfx.json recipes). The rig cue names
+      // STAY THE SAME; the underlying clip upgrades from the generic alias
+      // to the designed case. Same key = overwrite, so the W1 alias lines
+      // above are superseded for these entries; the SFX PARITY LAW holds
+      // (every kind routes to a real authored case - r18/w2 enforces).
+      reg("swing_slash", "swing_slash");
+      reg("thrust_whoosh", "thrust_whoosh");
+      reg("maul_thud", "maul_thud");
+      reg("parry_clang", "parry_clang");
+      reg("shot_crack", "shot_crack");
+      reg("dodge_whoosh", "dodge_whoosh");
+      // the v6 rig's short voice names -> the designed bank cases
+      // (fixes three rig cues that previously fell to the blip fallback:
+      // "clang", "thud", "crack" never had kinds of their own)
+      reg("whoosh", "dodge_whoosh");       // dodge/backstep
+      reg("slash", "swing_slash");         // cutter light/heavy wind-up
+      reg("heavy_slash", "swing_slash");
+      reg("thrust", "thrust_whoosh");       // pike thrust
+      reg("thud", "maul_thud");            // maul slam
+      reg("clang", "parry_clang");         // parry deflect
+      reg("crack", "shot_crack");          // seam shot
+      // WO2 (v6 head-mapped rig): the five NEW clip voices the vanguard v6
+      // authors (jump/land/smash/use_item/swim) - mapped onto existing
+      // native cases so the r18/w2 parity law keeps holding at ZERO blips.
+      reg("item_blip", "ui_click");        // use_item chirp
+      reg("jump_push", "gasp");            // jump effort breath
+      reg("land_thump", "jump_land");      // land impact
+      reg("smash_boom", "heavy_slam");     // maul smash quake
+      reg("swim_stroke", "water_stroke");  // swim strokes
    }
 
    private CueBank() {

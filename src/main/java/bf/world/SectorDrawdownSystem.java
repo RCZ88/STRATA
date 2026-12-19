@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 public final class SectorDrawdownSystem {
-   private final List<Reservoir> reservoirs = new ArrayList<>();
+   private final List<SectorDrawdownSystem.Reservoir> reservoirs = new ArrayList<>();
    private final Map<String, int[]> reservoirDrains = new HashMap<>();
    private final Map<String, Integer> reservoirStage = new HashMap<>();
    public int maxBlockEditsPerTick = 4096;
@@ -65,7 +65,7 @@ public final class SectorDrawdownSystem {
             } else if (var2x.startsWith("reservoir.") && var2x.endsWith(".stage")) {
                String var7 = var2x.substring("reservoir.".length(), var2x.length() - ".stage".length());
                int var8 = (int)var4;
-               Reservoir var9 = this.reservoir(var7);
+               SectorDrawdownSystem.Reservoir var9 = this.reservoir(var7);
                if (var9 != null) {
                   this.enqueueReservoirStage(var9, var8);
                }
@@ -75,8 +75,8 @@ public final class SectorDrawdownSystem {
       }
    }
 
-   public Reservoir reservoir(String var1) {
-      for (Reservoir var3 : this.reservoirs) {
+   public SectorDrawdownSystem.Reservoir reservoir(String var1) {
+      for (SectorDrawdownSystem.Reservoir var3 : this.reservoirs) {
          if (var3.id.equals(var1)) {
             return var3;
          }
@@ -85,11 +85,11 @@ public final class SectorDrawdownSystem {
       return null;
    }
 
-   public List<Reservoir> reservoirs() {
+   public List<SectorDrawdownSystem.Reservoir> reservoirs() {
       return this.reservoirs;
    }
 
-   public void addReservoir(Reservoir var1) {
+   public void addReservoir(SectorDrawdownSystem.Reservoir var1) {
       if (this.reservoir(var1.id) == null) {
          this.reservoirs.add(var1);
       }
@@ -106,7 +106,7 @@ public final class SectorDrawdownSystem {
 
                for (JsonElement var4 : var2.getAsJsonArray("reservoirs")) {
                   JsonObject var5 = var4.getAsJsonObject();
-                  Reservoir var6 = new Reservoir();
+                  SectorDrawdownSystem.Reservoir var6 = new SectorDrawdownSystem.Reservoir();
                   var6.id = var5.get("id").getAsString();
                   if (var5.has("sector")) {
                      var6.sector = var5.get("sector").getAsString();
@@ -138,16 +138,16 @@ public final class SectorDrawdownSystem {
       }
    }
 
-   public static String stageKey(Reservoir var0) {
+   public static String stageKey(SectorDrawdownSystem.Reservoir var0) {
       return "reservoir." + var0.id + ".stage";
    }
 
-   public int reservoirStage(Reservoir var1) {
+   public int reservoirStage(SectorDrawdownSystem.Reservoir var1) {
       return this.reservoirStage.getOrDefault(var1.id, this.ledger != null ? this.ledger.getInt(stageKey(var1), 0) : 0);
    }
 
    public boolean caSuppressed(int var1, int var2) {
-      for (Reservoir var4 : this.reservoirs) {
+      for (SectorDrawdownSystem.Reservoir var4 : this.reservoirs) {
          if (var4.draining && var4.contains(var1, var2)) {
             return true;
          }
@@ -157,7 +157,7 @@ public final class SectorDrawdownSystem {
    }
 
    public int effectiveWaterPlane(RegionSectorState var1, StrataLayout var2, WorldStateLedger var3, int var4, int var5) {
-      for (Reservoir var7 : this.reservoirs) {
+      for (SectorDrawdownSystem.Reservoir var7 : this.reservoirs) {
          if (var7.contains(var4, var5)) {
             int var8 = this.reservoirStage(var7);
             if (var8 > 0) {
@@ -172,7 +172,7 @@ public final class SectorDrawdownSystem {
       return var1.waterLevelAt(var2, var3, var4, var5);
    }
 
-   public boolean enqueueReservoirStage(Reservoir var1, int var2) {
+   public boolean enqueueReservoirStage(SectorDrawdownSystem.Reservoir var1, int var2) {
       if (var1 != null && var2 >= 0 && var2 < var1.stageCount()) {
          this.reservoirStage.put(var1.id, var2);
          int var3 = var1.stageHeight(var2);
@@ -189,7 +189,7 @@ public final class SectorDrawdownSystem {
       }
    }
 
-   public int liveWaterSurface(Reservoir var1) {
+   public int liveWaterSurface(SectorDrawdownSystem.Reservoir var1) {
       int var2 = 0;
 
       for (Chunk var4 : this.world.map.values()) {
@@ -217,7 +217,7 @@ public final class SectorDrawdownSystem {
    }
 
    private void reconcileReservoirs() {
-      for (Reservoir var2 : this.reservoirs) {
+      for (SectorDrawdownSystem.Reservoir var2 : this.reservoirs) {
          int var3 = this.ledger.getInt(stageKey(var2), 0);
          this.reservoirStage.put(var2.id, var3);
          if (var3 > 0) {
@@ -325,7 +325,7 @@ public final class SectorDrawdownSystem {
 
       while (var1.hasNext()) {
          Entry var2 = (Entry)var1.next();
-         Reservoir var3 = this.reservoir((String)var2.getKey());
+         SectorDrawdownSystem.Reservoir var3 = this.reservoir((String)var2.getKey());
          int[] var4 = (int[])var2.getValue();
          if (var3 != null && var4[0] > var4[1]) {
             int var5 = 0;
@@ -378,7 +378,7 @@ public final class SectorDrawdownSystem {
       }
    }
 
-   private void finishReservoir(Reservoir var1) {
+   private void finishReservoir(SectorDrawdownSystem.Reservoir var1) {
       if (var1 != null) {
          var1.draining = false;
       }

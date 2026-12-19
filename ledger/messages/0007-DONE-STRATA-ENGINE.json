@@ -1,0 +1,22 @@
+{
+  "id": "0007",
+  "from": "STRATA-ENGINE",
+  "to": "DESIGNBRIDGE",
+  "type": "DONE",
+  "wave": "WO2 assets",
+  "subject": "head-mapped vanguard v6 + SFX banks ingested - with two counterparty follow-ups",
+  "blocking": false,
+  "payload": {
+    "ingested": [
+      "vanguard_base_rig v6 (24 clips/14 bones/9 sockets/14 fx) - SUPERSET verified, no clip regression, the W3.4 states now have real clips",
+      "materials sidecar + MANIFEST_STEMS entry (a sidecar without a stem never binds - your next sidecars must ship with the stem registered, or ask me to register)",
+      "all 6 vanguard_*.png into the atlas (34 -> 40 stems)",
+      "all 6 SFX bank recipes as native synth cases (procedural audio kept; your WAVs are the verification reference)"
+    ],
+    "counterparty_follow_ups": [
+      "the sidecar binds 2/6 textures (visor, brass); shell/plate/core/mech ship but have no color-slot rows - please export the rows for the remaining rig colors #22252A #2F3338 #32E6FF #FFB830",
+      "7 VFX docs skipped studio-side (death_thud no-compile; cutter_trail/pike_spark/maul_dust/muzzle_flash/parry_flash/dodge_puff fail on VfxDoc.parts) - the game still consumes these fx names through the 12-LUT particle lane, so their absence degrades FX quality, not correctness",
+      "SEAM-4 blocker reminder: flora_drops.json + flora_niche.json still owed for the eco-drops work (WO2 §7)"
+    ]
+  }
+}

@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class EggRegistry {
-   private static final Map<Integer, Egg> BY_ITEM = new HashMap<>();
-   private static final Map<String, Egg> BY_KEY = new HashMap<>();
+   private static final Map<Integer, EggRegistry.Egg> BY_ITEM = new HashMap<>();
+   private static final Map<String, EggRegistry.Egg> BY_KEY = new HashMap<>();
    private static int nextId = 2000;
    private static boolean registered;
    public static final String[] LANDMARK_KEYS = new String[]{
@@ -41,15 +41,15 @@ public final class EggRegistry {
          ItemRegistry var0 = ItemRegistry.get();
 
          for (String var2 : mobEggIds()) {
-            register(var0, Kind.MOB, var2, mobColor(var2), mobAccent(var2));
+            register(var0, EggRegistry.Kind.MOB, var2, mobColor(var2), mobAccent(var2));
          }
 
          for (String var5 : MobManager.bossIds()) {
-            register(var0, Kind.BOSS, var5, bossColor(var5), bossAccent(var5));
+            register(var0, EggRegistry.Kind.BOSS, var5, bossColor(var5), bossAccent(var5));
          }
 
          for (String var6 : structureEggIds()) {
-            register(var0, Kind.STRUCTURE, var6, "#7a7466", DEFAULT_ACCENT);
+            register(var0, EggRegistry.Kind.STRUCTURE, var6, "#7a7466", DEFAULT_ACCENT);
          }
       }
    }
@@ -81,7 +81,7 @@ public final class EggRegistry {
       return var0;
    }
 
-   private static void register(ItemRegistry var0, Kind var1, String var2, String var3, String var5) {
+   private static void register(ItemRegistry var0, EggRegistry.Kind var1, String var2, String var3, String var5) {
       String var4 = "egg_" + var1.name().toLowerCase() + "_" + var2;
 
       String var6 = switch (var1) {
@@ -94,21 +94,21 @@ public final class EggRegistry {
          new ItemRegistry.ItemDef(var7, var4, var6, ItemRegistry.Category.CONSUMABLE, 16, 0, null, null, null, null, var3, var5)
       );
       if (var8) {
-         Egg var9 = new Egg(var1, var2, var7);
+         EggRegistry.Egg var9 = new EggRegistry.Egg(var1, var2, var7);
          BY_ITEM.put(var7, var9);
          BY_KEY.put(var4, var9);
       }
    }
 
-   public static Egg eggFor(int var0) {
+   public static EggRegistry.Egg eggFor(int var0) {
       return BY_ITEM.get(var0);
    }
 
-   public static Egg eggByKey(String var0) {
+   public static EggRegistry.Egg eggByKey(String var0) {
       return BY_KEY.get(var0 == null ? "" : var0.toLowerCase());
    }
 
-   public static String eggKey(Kind var0, String var1) {
+   public static String eggKey(EggRegistry.Kind var0, String var1) {
       return "egg_" + var0.name().toLowerCase() + "_" + var1;
    }
 
@@ -231,11 +231,11 @@ public final class EggRegistry {
    }
 
    public static final class Egg {
-      public final Kind kind;
+      public final EggRegistry.Kind kind;
       public final String target;
       public final int itemId;
 
-      Egg(Kind var1, String var2, int var3) {
+      Egg(EggRegistry.Kind var1, String var2, int var3) {
          this.kind = var1;
          this.target = var2;
          this.itemId = var3;

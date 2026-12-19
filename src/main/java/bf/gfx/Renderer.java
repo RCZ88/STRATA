@@ -71,24 +71,54 @@ public final class Renderer {
    public String gpuName = "";
    public String glVendor = "";
    public String glVersion = "";
-   private final List<Mesh> visibleList = new ArrayList<>(256);
+   private final List<Renderer.Mesh> visibleList = new ArrayList<>(256);
    private boolean anyVisibleGlass;
    private boolean anyVisibleLiquid;
-   private static final Comparator<Mesh> FAR_FIRST = Comparator.<Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
+   private static final Comparator<Renderer.Mesh> FAR_FIRST = Comparator.<Renderer.Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
    /** R14 E3: opaque passes draw NEAR chunks first so hardware early-Z
     *  rejects occluded fragments (the water pass re-sorts far-first for
     *  correct blending - that path is unchanged). */
-   private static final Comparator<Mesh> NEAR_FIRST = Comparator.comparingDouble(var0 -> var0.sortDist);
+   private static final Comparator<Renderer.Mesh> NEAR_FIRST = Comparator.comparingDouble(var0 -> var0.sortDist);
    public int toneMode = 0;
    public final DesignBridge designBridge = new DesignBridge();
    public List<int[]> machines;
+   /** ENG-T1: the kit-bake scratch buffer (growable, reused across chunk
+    * rebuilds; glBufferData copies so reuse is safe - same contract as
+    * vaoUploadBuf). NEVER grows toward the per-frame machine accum: the
+    * 524,288-float cap stays untouched, statics leave that buffer entirely. */
+   private FloatBuffer kitBakeBuf;
+   /** ENG-T1 observe counters, noted into Observe each frame from the two
+    * draw lanes (static bake pass + dynamic appendKit remainder). */
+   public int kitStaticsDrawn;
+   public int kitDynamicsDrawn;
+   public int kitDroppedCells;
+   /** ENG-T4: sway-marked static cells drawn this frame (observe evidence). */
+   public int kitSwayCellsDrawn;
+   /** ENG-T1: baked static kit verts currently resident (for VRAM/tri
+    * accounting in the trees gate evidence; maintained by bake/free). */
+   public long kitStaticVertsLive;
+   /** ENG-T4 (SWAY): the Environmental Shear Vector - the authored per-stratum
+    * wind direction from strata_layout.json (landforms.hexBenches.windDir,
+    * normalized), of the CAMERA's stratum - plus the deterministic wind
+    * clock phase. The baked kit sway markers displace along this vector in
+    * chunk.vert/shadow.vert; floraSwayAmplitude/driver + structureWindPhase
+    * are noted from the static kit pass every frame.
+    * Sway marker law: AO slot in (1.5, 6.0) -> amt = (AO - 1.5) * 0.55;
+    * wind-axis amplitude = 0.055 * amt blocks. */
+   static final float KIT_SWAY_AO_MARKER = 3.0F;
+   static final float KIT_SWAY_AMT = (KIT_SWAY_AO_MARKER - 1.5F) * 0.55F;
+   static final float KIT_SWAY_WIND_AXIS_AMPLITUDE = 0.055F * KIT_SWAY_AMT;
+   private float windDirX = 0.83F;
+   private float windDirZ = 0.56F;
+   private float windPhase;
+   private String windDriverName = "strata_wind:s1";
    private final Map<Long, List<int[]>> kitByChunk = new HashMap<>();
-   private final Map<Long, MachineAnim> machineAnims = new HashMap<>();
+   private final Map<Long, Renderer.MachineAnim> machineAnims = new HashMap<>();
    private FloatBuffer machineMeshBuf;
    private FloatBuffer entityMeshBuf;
    public List<int[]> ghostList = List.of();
    public List<FallingBlockEntity> fallingBlocks = List.of();
-   public final Rtx rtx = new Rtx();
+   public final Renderer.Rtx rtx = new Renderer.Rtx();
    private Shader chunkShader;
    private Shader waterShader;
    private Shader skyShader;
@@ -115,7 +145,7 @@ public final class Renderer {
    private Shader taaProg;
    private Shader histProg;
    private Shader adaptProg;
-   private final Map<Long, Mesh> meshes = new HashMap<>();
+   private final Map<Long, Renderer.Mesh> meshes = new HashMap<>();
    private int fsVao;
    private int sceneFbo;
    private int sceneColor;
@@ -314,8 +344,8 @@ public final class Renderer {
    private static final float[] RT_DENOISE_SIGMA = new float[]{0.006F, 0.012F, 0.02F};
    private static final String[] U_LIGHT_VP = new String[]{"uLightVP[0]", "uLightVP[1]", "uLightVP[2]"};
    private static final String[] CHARGE_BAR_KEYS = new String[]{"charge_bar_1", "charge_bar_2", "charge_bar_3", "charge_bar_4"};
-   private final HashMap<String, Float> machineExtraScratch = new HashMap<>();
-   private static final Map<String, float[]> THIRD_PERSON_POSE = new HashMap<>();
+   private final java.util.HashMap<String, Float> machineExtraScratch = new java.util.HashMap<>();
+   private static final java.util.Map<String, float[]> THIRD_PERSON_POSE = new java.util.HashMap<>();
    private final float[] gloomLightScratch = new float[3];
    private final double[] socketScratchA = new double[3];
    private final double[] socketScratchB = new double[3];
@@ -779,13 +809,303 @@ public final class Renderer {
       }
    }
 
+   // =====================================================================
+   // ENG-T1 (KIT OPTION A): STATIC KIT BAKE
+   //
+   // Measured BEFORE (KitBudgetProbe, seed 1337 r8, 4 probe runs): the
+   // per-frame accum holds 524,288 floats; the loaded world's kit population
+   // needs 30,322,266 (57.8x); the append loops BREAK at capacity silently,
+   // machines first, nature last -> 389/16,200 cells drawn (2.4%), 15,868
+   // canopy/flora cells dropped EVERY FRAME (98%), and kitByChunk is a
+   // HashMap iterated whole with no frustum or distance cull, so the
+   // "winning subset" reshuffles as the player moves and canopies pop in
+   // and out. NO STYLE FIX IS VISIBLE UNTIL THIS IS FIXED - a perfectly
+   // authored block tree still loses 98% of its canopy.
+   //
+   // THE FIX (Option A, the R15 diagnostic's own recommendation): bake each
+   // chunk's STATIC kit geometry ONCE at chunk-mesh rebuild into its own
+   // persistent VBO - same 13-float vertex format, same accum/chunk shader,
+   // frustum/distance culled like chunk geometry (it rides the SAME
+   // visibleList walk). The per-frame accum keeps ONLY animated machines.
+   // The 524,288-float cap is NOT grown (option B was the P0.3 symptom
+   // class). Frustum+distance priority is inherent to the visible list.
+   // =====================================================================
+
+   /** Does this kit cell animate PER FRAME and therefore stay on the dynamic
+    * accum? Everything else bakes. Measured against the LIVE render paths
+    * (a model HAVING a looping clip is not enough - the clip must actually
+    * RUN):
+    *  (a) machines.json machines (machineDef != null): the per-frame machine
+    *      pass plays their clips, power glow, brownout flicker and visualScale
+    *      (visibleMachinesInto(160m) spans the whole loaded radius);
+    *  (b) grid blocks the machine pass drives WHEN WIRED into an electrical
+    *      network: hydro_turbine's rotor (118, head-pressure speed) and
+    *      relay_pylon's glow (119, delivered power) - both animate only as
+    *      knownCells members. Unwired ones have been STATIC in the live
+    *      render since R1 (the switch cases never ran for them; the old
+    *      appendKit drew them at constant glow 1.0), so they bake.
+    * NOT dynamic: the flora prop models with authored looping clips
+    * (tree_sluice_cedar_s wind_rustle, reed_sway, ...) - the kit lane never
+    * evaluates clips (appendKit/appendModel pass pose=null), so baking them
+    * is bit-exact with what the dynamic lane drew; their sway ships via the
+    * ENG-T4 shader time term instead. */
+   private boolean kitCellDynamic(World var1, int var2, int var3, int var4x, int var5y, int var6z) {
+      if (var1 != null && var1.electrical != null) {
+         if (var1.electrical.machineDef(var2) != null) {
+            return true;
+         }
+
+         if ((var2 == 118 || var2 == 119)
+            && var1.electrical.knownCells.containsKey(bf.world.ElectricalSystem.key(var4x, var5y, var6z))) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   /** ENG-T1: how many world-Y blocks a kit model can extend above its cell
+   * origin - bounds the chunk mesh so frustum culling never clips a crown
+   * the opaque mesher never saw. Flora meshes declare h in px (16 px = 1 m);
+   * boxmodels report their tallest cuboid top (rotated bounds included).
+   * Over-extension is safe (only culling generosity), under is not. */
+   private final java.util.HashMap<String, Float> kitYExtentCache = new java.util.HashMap<>();
+
+   private float kitModelYExtent(String var1) {
+      Float var2 = this.kitYExtentCache.get(var1);
+      if (var2 != null) {
+         return var2;
+      } else {
+         float var3 = 1.0F;
+         bf.gfx.FloraMesh var4 = this.designBridge.floraMesh(var1);
+         if (var4 != null) {
+            var3 = Math.max(1.0F, (float)Math.ceil((double)((float)var4.h / 16.0F)));
+         } else {
+            DesignBridge.Model var5 = this.designBridge.modelForRender(var1);
+            float var6 = 0.0F;
+            if (var5 != null) {
+               for (DesignBridge.Cuboid var8 : var5.cuboids) {
+                  bf.gfx.DesignBridge.ensureBoundsPublic(var8);
+                  var6 = (float)Math.max((double)var6, Math.max(var8.to[1], var8.rTo != null ? var8.rTo[1] : var8.to[1]));
+               }
+            }
+
+            var3 = Math.max(1.0F, (float)Math.ceil((double)(var6 / 16.0)));
+         }
+
+         this.kitYExtentCache.put(var1, var3);
+         return var3;
+      }
+   }
+
+   /** ENG-T1 (KIT OPTION A): bake this chunk's static kit cells into the
+    * chunk's persistent kit VBO. Runs ONCE per chunk-mesh rebuild (same
+    * lifecycle as the chunk mesher: block edits mark the chunk dirty, the
+    * rebuild re-bakes). Mirrors appendKit's exact resolution/emission
+    * (kitModelKey, pod hull selection, flora-mesh lane, kit yaw, chunk light
+    * sampling) so the baked geometry is byte-identical to what the dynamic
+    * lane wrote for the same cells - the only change is WHERE it lives. */
+   private void bakeKitMesh(World var1, Chunk var2) {
+      long var3 = Chunk.key(var2.cx, var2.cz);
+      Renderer.Mesh var5 = this.meshes.get(var3);
+      java.util.List<int[]> var6 = this.kitByChunk.get(var3);
+      if (var5 == null) {
+         return;
+      }
+
+      // no statics (or no kit cells at all): free any previous bake, done
+      int var7 = 0;
+      if (var6 != null) {
+         for (int[] var9 : var6) {
+            if (!this.kitCellDynamic(var1, var9[3], var9.length > 4 ? var9[4] : 0, var9[0], var9[1], var9[2])) {
+               var7 += this.modelFloatNeed(kitModelKey(var9[3], var9.length > 4 ? var9[4] : 0));
+            }
+         }
+      }
+
+      if (var7 == 0) {
+         this.freeKitMeshParts(var5);
+         return;
+      }
+
+      try {
+         this.kitBakeBuf = this.ensureBuffer(this.kitBakeBuf, var7);
+         FloatBuffer var10 = this.kitBakeBuf;
+         var10.clear();
+         int var11 = 0;
+         int var11cells = 0;
+         int var11sway = 0;
+         int var12minY = Integer.MAX_VALUE;
+         int var13maxY = Integer.MIN_VALUE;
+
+         for (int[] var14 : var6) {
+            int var15 = var14[0];
+            int var16 = var14[1];
+            int var17 = var14[2];
+            int var18 = var14[3];
+            int var19 = var14.length > 4 ? var14[4] : 0;
+            if (this.kitCellDynamic(var1, var18, var19, var15, var16, var17)) {
+               continue;
+            }
+
+            // appendKit's resolution, verbatim
+            String var20 = kitModelKey(var18, var19);
+            if (var18 == bf.game.Blocks.ORBITAL_LOOT_POD) {
+               int var21p = var19 >= 1 && var19 <= 10 ? var19 : bf.world.DropPodBlockEntity.podIdFor(var1 != null ? var1.seed : 1337L, var15, var16, var17);
+               var20 = bf.world.DropPodBlockEntity.modelFor(var21p);
+            }
+
+            if (var20 == null) {
+               continue;
+            }
+
+            int var22lx = var15 - var2.cx * 16;
+            int var23lz = var17 - var2.cz * 16;
+            if (var22lx < 0 || var22lx > 15 || var23lz < 0 || var23lz > 15) {
+               continue;
+            }
+
+            // liveness is by construction here (the cells came from this
+            // chunk's own blocks array); light sampled from the chunk's own
+            // arrays - the same values world.getSky/getBlk return for the
+            // same column while this chunk owns it
+            float var24 = Math.min(1.0F, (float)(var16 + 1 < 256 ? var2.getSky(var22lx, var16 + 1, var23lz) : 15) / 15.0F + 0.06F);
+            float var25 = Math.min(1.0F, (float)(var16 + 1 < 256 ? var2.getBlk(var22lx, var16 + 1, var23lz) : 0) / 15.0F);
+            float var26 = var1 != null
+               ? this.kitYaw(var1, var15, var16, var17, var18, var19)
+               : (var19 > 0 ? (float)(var19 & 3) * 90.0F : kitYawNoWorld(var15, var17));
+            int var27;
+            int varCellStart = var11;
+            if (this.designBridge.isFloraMesh(var20)) {
+               var27 = this.designBridge.appendFloraMesh(var10, var20, (float)var15, (float)var16, (float)var17, var24, var25, var26);
+            } else {
+               var27 = this.designBridge.appendModel(var10, var20, (float)var15, (float)var16, (float)var17, 1.0F, var24, var25, var26, null, 1.0F);
+            }
+
+            if (var27 > 0) {
+               // ENG-T4 (SWAY): canopy bends, trunks stay rigid. Sway-eligible
+               // cells (flora meshes, flora_prop carriers, and kit blocks whose
+               // structure provenance IS a tree) get the AO-slot sway marker;
+               // the shader time term (driven by the Environmental Shear
+               // Vector) does the actual bending. Non-tree kit (industrial
+               // plates, rubble, mag-rail on buildings) stays rigid.
+               if (this.kitCellSways(var1, var18, var19, var20, var15, var16, var17)) {
+                  for (int varV = varCellStart * 13 + 10; varV < var11 * 13 + 10 + var27 * 13; varV += 13) {
+                     var10.put(varV, KIT_SWAY_AO_MARKER);
+                  }
+                  var11sway++;
+               }
+               var11 += var27;
+               var11cells++;
+               var12minY = Math.min(var12minY, var16);
+               var13maxY = Math.max(var13maxY, var16 + (int)this.kitModelYExtent(var20));
+            }
+         }
+
+         if (var11 == 0) {
+            this.freeKitMeshParts(var5);
+            return;
+         }
+
+         var10.flip();
+         // build-new-then-swap (the v5.6.1 upload contract)
+         int var28 = GL45C.glGenVertexArrays();
+         this.vaoCountLive++;
+         int var29 = GL45C.glGenBuffers();
+         this.vboCountLive++;
+         GL45C.glBindVertexArray(var28);
+         GL45C.glBindBuffer(34962, var29);
+         GL45C.glBufferData(34962, var10, 35044);
+         VertexFormat.applyChunkLayout();
+         GL45C.glBindBuffer(34962, 0);
+         GL45C.glBindVertexArray(0);
+         this.freeKitMeshParts(var5);
+         var5.kitVao = var28;
+         var5.kitVbo = var29;
+         var5.kitVerts = var11;
+         var5.kitCells = var11cells;
+         this.kitStaticVertsLive += (long)var11;
+         this.vboByVao.put(var28, var29);
+         // the frustum box must contain geometry the opaque mesher never
+         // saw (chunkVisible tests minY/maxY per plane)
+         var5.minY = Math.min(var5.minY, (float)var12minY - 0.5F);
+         var5.maxY = Math.max(var5.maxY, (float)var13maxY + 0.5F);
+      } catch (Throwable var30) {
+         System.err.println("[render] kit bake failed for chunk " + var2.cx + "," + var2.cz + " - statics retry next rebuild: " + var30);
+         var30.printStackTrace();
+         this.freeKitMeshParts(var5);
+      }
+   }
+
+   /** ENG-T4: does this baked kit cell SWAY? Three measured classes:
+    *  (a) organic flora MESH species (strata.flora.v1 - ferns/shrubs);
+    *  (b) flora_prop carriers (241 - the boxmodel ground flora band);
+    *  (c) kit blocks STAMPED BY A TREE: RegionFlora.provenanceAt answers
+    *      which JSON model placed this cell (memoized, bake-time only);
+    *      provenance starting "tree_" = crown -> sway. Industrial usage of
+    *      the same blocks (mag-rail on machines, rubble on ruins) has no
+    *      tree provenance -> rigid, exactly the canopy-vs-structure split.
+    * Trunks never reach this path at all (renderType 0 -> chunk mesher),
+    * so "canopy bends; trunks stay rigid" holds by construction. */
+   private boolean kitCellSways(World var1, int var2, int var3, String var4key, int var5x, int var6y, int var7z) {
+      if (var2 == bf.game.Blocks.FLORA_PROP) {
+         return true;
+      }
+
+      if (this.designBridge.isFloraMesh(var4key)) {
+         return true;
+      }
+
+      if (var1 != null && var1.gen != null && var1.gen.regionFlora != null) {
+         String var8 = var1.gen.regionFlora.provenanceAt(var5x, var6y, var7z);
+         return var8 != null && var8.startsWith("tree_");
+      }
+
+      return false;
+   }
+
+   /** ENG-T1: worldless kit-yaw fallback (position hash only - the masonry
+    * peek on id 128 needs a World; callers without one keep the hash lane,
+    * which is what appendKit produced for every non-128 id anyway). */
+   private static float kitYawNoWorld(int var0, int var1) {
+      long var2 = (long)var0 * -7046029254386353131L ^ (long)var1 * -4417276706812531889L;
+      var2 ^= var2 >>> 33;
+      return (float)Math.floorMod(var2, 4L) * 90.0F;
+   }
+
+   /** ENG-T1: free a mesh's kit VAO/VBO (rebuild-replace and deleteChunk
+    * both land here; GL-object bookkeeping mirrors deleteMeshParts). */
+   private void freeKitMeshParts(Renderer.Mesh var1) {
+      if (var1.kitVao != 0) {
+         GL45C.glDeleteVertexArrays(var1.kitVao);
+         this.vaoCountLive--;
+         Integer var2 = this.vboByVao.remove(var1.kitVao);
+         if (var2 != null) {
+            GL45C.glDeleteBuffers(var2);
+            this.vboCountLive--;
+         }
+
+         this.kitStaticVertsLive -= (long)var1.kitVerts;
+         var1.kitVao = 0;
+         var1.kitVbo = 0;
+         var1.kitVerts = 0;
+      }
+   }
+
    public void uploadBuffers(long var1, Chunk var3, Mesher.Buf[] var4) {
+      this.uploadBuffers(var1, var3, var4, null);
+   }
+
+   /** ENG-T1 (KIT OPTION A): uploadBuffers now carries the World so the kit
+    * bake can resolve yaw (masonry facing on id 128), chunk light and the
+    * electrical machine registry exactly like the per-frame lane did. */
+   public void uploadBuffers(long var1, Chunk var3, Mesher.Buf[] var4, World world) {
       // v5.6.1: build the NEW GL objects first, swap, THEN delete the old ones.
       // The old order (delete -> create) meant any exception between the two left
       // the chunk with deleted VAOs and zero counts = permanently invisible chunk
       // after a block break (reported on real hardware). Now a failure keeps the
       // previous mesh on screen and the chunk stays queued for retry.
-      Mesh var5 = this.meshes.computeIfAbsent(var1, var0 -> new Mesh());
+      Renderer.Mesh var5 = this.meshes.computeIfAbsent(var1, var0 -> new Renderer.Mesh());
       int nVaoO = 0;
       int nIboO = 0;
       int nVaoC = 0;
@@ -869,9 +1189,17 @@ public final class Renderer {
       var3.meshDirty = false;
       var3.stage = Chunk.Stage.MESHED;
       this.collectKitCells(var3);
+      // ENG-T1 (KIT OPTION A): bake this chunk's STATIC kit geometry ONCE,
+      // here at mesh rebuild, into its own persistent VBO - the per-frame
+      // accum keeps only animated machines. The old draw walked every kit
+      // cell every frame into a 524,288-float buffer and silently dropped
+      // 98% of the loaded world's canopy (measured seed 1337 r8: 16,200 kit
+      // cells, 30.3M floats needed, 389 drawn). Statics no longer compete
+      // for that buffer at all.
+      this.bakeKitMesh(world, var3);
    }
 
-   private int makeVao(Mesher.Buf var1, int var2, Mesh var3, int var4) {
+   private int makeVao(Mesher.Buf var1, int var2, Renderer.Mesh var3, int var4) {
       if (var1.in == 0) {
          return 0;
       } else {
@@ -930,7 +1258,10 @@ public final class Renderer {
       }
    }
 
-   private void deleteMeshParts(Mesh var1) {
+   private void deleteMeshParts(Renderer.Mesh var1) {
+      // ENG-T1: the chunk's static kit VBO is a mesh part too - unload and
+      // rebuild both land here, same GL-object bookkeeping.
+      this.freeKitMeshParts(var1);
       int[][] var2 = this.meshPartsScratch;
       var2[0][0] = var1.vaoO;
       var2[0][1] = var1.vboO;
@@ -969,7 +1300,7 @@ public final class Renderer {
    }
 
    public void deleteChunk(Chunk var1) {
-      Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
+      Renderer.Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
       if (var2 != null) {
          this.deleteMeshParts(var2);
       }
@@ -983,7 +1314,7 @@ public final class Renderer {
       if (!this.machineAnims.isEmpty()) {
          int var3 = var1.cx * 16 & 4194303;
          int var4 = var1.cz * 16 & 4194303;
-         Iterator<Map.Entry<Long, MachineAnim>> var5 = this.machineAnims.entrySet().iterator();
+         Iterator<Map.Entry<Long, Renderer.MachineAnim>> var5 = this.machineAnims.entrySet().iterator();
 
          while (var5.hasNext()) {
             long var6 = var5.next().getKey();
@@ -1286,6 +1617,7 @@ public final class Renderer {
       GL45C.glBlendFunc(770, 771);
       GL45C.glDepthMask(false);
       GL45C.glDrawArrays(4, 0, 4800);
+      bf.debug.Observe.countDraw();
       GL45C.glDepthMask(true);
       GL45C.glDisable(3042);
       GL45C.glBindVertexArray(0);
@@ -1336,7 +1668,7 @@ public final class Renderer {
       }
    }
 
-   private boolean chunkVisible(Mesh var1) {
+   private boolean chunkVisible(Renderer.Mesh var1) {
       for (int var2 = 0; var2 < 6; var2++) {
          float[] var3 = this.frustum[var2];
          float var4 = var3[0] > 0.0F ? var1.maxX : var1.minX;
@@ -1407,14 +1739,57 @@ public final class Renderer {
       this.profT0 = System.nanoTime();
       boolean var17 = var2.headUnder();
       int var18 = var2.headInLava() ? 2 : (var17 ? 1 : 0);
+      // W1 (Stratum-3 water visibility): the dive lamp - rig lantern ON or a
+      // held torch/lantern/glowstone (the same ids collectDynamicLights lights
+      // the world with). Underwater, carried light is the authored
+      // counterplay: fog thins + brightens; an unlit dive keeps the murk.
+      boolean rDiveLamp = var2.lanternOn
+         || var2.heldItemId == Blocks.GLOWSTONE
+         || var2.heldItemId == Blocks.LANTERN
+         || var2.heldItemId == Blocks.TORCH;
+      // R19 W3 (region fog): resolve the live water region ONCE per frame.
+      // Index 0 is the default_shallows fallback, so any OTHER in-bounds
+      // index is an authored region with its own fog identity; varWrFogMul
+      // stays 1.0F outside authored regions (identical stock behavior).
+      bf.water.WaterRuntime varWr = bf.water.WaterRuntime.active();
+      bf.water.WaterRegionRegistry varWrReg = null;
+      int varWrIdx = -1;
+      float varWrFogMul = 1.0F;
+      if (varWr != null) {
+         varWrReg = varWr.registry();
+         if (varWr.regionIdx > 0
+             && varWr.regionIdx < varWrReg.getRegionCount()) {
+            varWrIdx = varWr.regionIdx;
+            varWrFogMul = varWrReg.fogDensityMult[varWrIdx];
+         }
+      }
       this.computeSky(var1, var4, var17, var18);
+      if (var17 && var18 == 1 && rDiveLamp) {
+         // lamp-lifted underwater fog color: the teal fog itself brightens
+         // ~2x so the lit reach reads through the whole fog channel
+         // (chunk.frag under-branch samples uFogColor directly)
+         this.fogColor.set(0.075F, 0.22F, 0.27F);
+      }
+      if (varWrIdx >= 0 && var17 && var18 == 1) {
+         // R19 W3 (region fog): while the head is under inside an authored
+         // (non-default-shallows) region, the region's fogRgb replaces the
+         // stock teal; the dive lamp keeps its ~2x brightening lift on top
+         // so lit dives still read through. The matching fogDensityMult is
+         // applied at the var85 Beer-Lambert computation below.
+         int varWrRgb = varWrReg.fogRgb[varWrIdx];
+         float varWrLift = rDiveLamp ? 2.0F : 1.0F;
+         this.fogColor.set(
+            (float)((varWrRgb >> 16) & 0xFF) * (1.0F / 255.0F) * varWrLift,
+            (float)((varWrRgb >> 8) & 0xFF) * (1.0F / 255.0F) * varWrLift,
+            (float)(varWrRgb & 0xFF) * (1.0F / 255.0F) * varWrLift);
+      }
       double var19 = var2.px + (var2.x - var2.px) * (double)var3;
       double var21 = var2.py + (var2.y - var2.py) * (double)var3 + var2.eyeH() + (double)var2.eyeOffsetY;
       double var23 = var2.pz + (var2.z - var2.pz) * (double)var3;
       // v5.9.1: interpolate the view bob with the frame partial tick - the old
       // code sampled the 20 Hz bob directly, so the walk cycle juddered at
       // 60-144 fps (the second half of the "screen shakes" complaint).
-      float var25 = (float)Math.sin((double)var2.bobAt(var3) * 1.35) * 0.045F * FeelSettings.bobScale;
+      float var25 = (float)Math.sin((double)var2.bobAt(var3) * 1.35) * 0.045F * bf.gfx.FeelSettings.bobScale;
       double var27 = var2.onGround ? (double)var25 : 0.0;
       float var29 = var14 != null ? var14.recoilPitch : 0.0F;
       float var30 = var14 != null ? var14.swayYaw : 0.0F;
@@ -1439,8 +1814,8 @@ public final class Renderer {
       // toward its target at 12/s (no snap on view changes), and (d) pulls
       // to the right-shoulder offset so the crosshair owns the screen.
       if (this.thirdPerson) {
-         double varDistTarget = (double) FeelSettings.tpDistance;
-         if (FeelSettings.tpCombatZoom && var2.actions != null && var2.actions.inOwnedAttackState()) {
+         double varDistTarget = (double)bf.gfx.FeelSettings.tpDistance;
+         if (bf.gfx.FeelSettings.tpCombatZoom && var2.actions != null && var2.actions.inOwnedAttackState()) {
             varDistTarget *= 0.75;
          }
 
@@ -1458,7 +1833,7 @@ public final class Renderer {
 
          // right-shoulder offset: slide the eye along the camera's local
          // right axis, then re-cast so the offset itself can not clip walls
-         double varSh = (double) FeelSettings.tpShoulder;
+         double varSh = (double)bf.gfx.FeelSettings.tpShoulder;
          if (varSh > 0.001D) {
             double varRightX = Math.cos((double)var34);
             double varRightZ = Math.sin((double)var34);
@@ -1550,7 +1925,16 @@ public final class Renderer {
          var14.gloom = var14.gloom + (var74 - var14.gloom) * 0.055F;
       }
 
-      float var85 = this.rtx.fog ? (var17 ? 0.016F : 2.6E-5F * (1.0F + 9.0F * this.gloom) * this.weatherFogMul) : 0.0F;
+      // W1 (Stratum-3 water visibility): the dive-lamp fog thinning. With
+      // a carried light the underwater Beer-Lambert density halves
+      // (0.016 -> 0.0075: ~8 m unlit murk -> ~16 m lit reach); unlit dives
+      // keep the authored pressure. fogColor lift happens at computeSky.
+      // R19 W3 (region fog): the authored region's fogDensityMult scales the
+      // underwater branch only (varWrFogMul is 1.0F in default shallows and
+      // when no WaterRuntime is bound), so surface/air fog is untouched.
+      float var85 = this.rtx.fog
+         ? (var17 ? (rDiveLamp ? 0.0075F : 0.016F) * varWrFogMul : 2.6E-5F * (1.0F + 9.0F * this.gloom) * this.weatherFogMul)
+         : 0.0F;
       this.curFogDensity = var85;
       if (this.rtx.shadows) {
          this.csm
@@ -1573,6 +1957,22 @@ public final class Renderer {
       }
 
       this.ubo.time = (float)this.frame * 0.016F;
+      // ENG-T4 (SWAY): resolve the Environmental Shear Vector once per frame -
+      // the CAMERA stratum's authored wind direction (strata_layout.json
+      // landforms.hexBenches.windDir, normalized at load) - plus the
+      // deterministic wind clock phase. The baked kit sway markers displace
+      // along this vector in chunk.vert/shadow.vert.
+      if (var1.gen != null && var1.gen.strata != null) {
+         int varWSt = var1.gen.getStratumAt((int)Math.floor(this.lastCamX), (int)Math.floor(this.lastCamZ));
+         bf.world.gen.StrataLayout.Stratum varWStr = var1.gen.strata.stratum(varWSt);
+         if (varWStr != null) {
+            this.windDirX = (float)varWStr.windX;
+            this.windDirZ = (float)varWStr.windZ;
+            String varWName = varWStr.name == null ? "" : varWStr.name.trim().toLowerCase().replace(' ', '_');
+            this.windDriverName = "environmental_shear:strata_layout.windDir[s" + varWSt + ":" + varWName + "]";
+         }
+      }
+      this.windPhase = (float)((double)this.frame * 0.016 * 0.125 * Math.PI * 2.0);
       this.ubo.worldGravity = 0.08F;
       if (var14 != null) {
          this.ubo.gloomDensity = var14.gloom;
@@ -1629,7 +2029,7 @@ public final class Renderer {
       this.ubo.update();
       this.ubo.updateLights(this.dynamicLights);
       this.probe("D-ubo-done");
-      List<Mesh> var88 = this.visibleList;
+      List<Renderer.Mesh> var88 = this.visibleList;
       var88.clear();
       this.anyVisibleGlass = false;
       this.anyVisibleLiquid = false;
@@ -1648,11 +2048,11 @@ public final class Renderer {
       // STRATA 1.0 perf: the visible pass walks the mesh map through the
       // cached chunk backref - the old meshes.get(Chunk.key(..)) boxed a Long
       // per meshed chunk PER FRAME (~1k boxes/frame).
-      for (Mesh var111 : this.meshes.values()) {
+      for (Renderer.Mesh var111 : this.meshes.values()) {
          Chunk var103c = var111.chunk;
          if (var103c != null
             && var103c.stage.ordinal() >= Chunk.Stage.MESHED.ordinal()
-            && (var111.countO != 0 || var111.countC != 0 || var111.countT != 0 || var111.countL != 0)) {
+            && (var111.countO != 0 || var111.countC != 0 || var111.countT != 0 || var111.countL != 0 || var111.kitVerts != 0)) {
             var92++;
             if (this.chunkVisible(var111)) {
                var88.add(var111);
@@ -1682,7 +2082,7 @@ public final class Renderer {
       // unordered baseline; the win is hardware early-Z - llvmpipe shows the
       // sort itself is free at 30..300 visible chunks)
       if (!var88.isEmpty()) {
-         for (Mesh vm : var88) {
+         for (Renderer.Mesh vm : var88) {
             vm.sortDist = this.dist2(vm, this.lastCamX, this.lastCamZ);
          }
          var88.sort(NEAR_FIRST);
@@ -1705,6 +2105,10 @@ public final class Renderer {
          this.shadowProg.set("uAtlas", 0);
          this.shadowProg.set("uOffset", 0.0F, 0.0F, 0.0F);
          this.shadowProg.set("uAlphaTest", 0);
+         // ENG-T4: the shadow sway matches chunk.vert (leaf shadows follow the
+         // bending canopy)
+         this.shadowProg.set("uWindDir", this.windDirX, this.windDirZ);
+         this.shadowProg.set("uWindPhase", this.windPhase);
 
          for (int var96 = 0; var96 < 3; var96++) {
             GL45C.glFramebufferTextureLayer(36160, 36096, this.shadowTexArray, 0, var96);
@@ -1714,11 +2118,12 @@ public final class Renderer {
             this.probe("csm-c" + var96 + "-uniform");
             int var104 = 0;
 
-            for (Mesh var116 : var88) {
+            for (Renderer.Mesh var116 : var88) {
                if (var116.countO != 0) {
                   GL45C.glBindVertexArray(var116.vaoO);
                   GL45C.glBindBuffer(34963, var116.iboO);
                   GL45C.glDrawElements(4, var116.countO, 5125, 0L);
+                  bf.debug.Observe.countDraw();
                   if (++var104 == 1) {
                      this.probe("csm-c" + var96 + "-firstdraw");
                   }
@@ -1729,11 +2134,19 @@ public final class Renderer {
             if (this.machineVerts > 0) {
                GL45C.glBindVertexArray(this.machineVao);
                GL45C.glDrawArrays(4, 0, this.machineVerts);
+               bf.debug.Observe.countDraw();
             }
+
+            // ENG-T1 (KIT OPTION A): the per-chunk static kit VBOs join the
+            // cascade shadow pass through the SAME visibleList the terrain
+            // shadows draw from - canopy finally casts shadows too (it is
+            // real geometry now, not a capacity lottery).
+            this.drawStaticKitShadow(var88);
 
             if (this.entityVerts > 0) {
                GL45C.glBindVertexArray(this.entityVao);
                GL45C.glDrawArrays(4, 0, this.entityVerts);
+               bf.debug.Observe.countDraw();
             }
 
             this.probe("csm-c" + var96 + "-accum");
@@ -1744,11 +2157,12 @@ public final class Renderer {
             this.probe("csm-c" + var96 + "-mobs");
             this.shadowProg.set("uAlphaTest", 1);
 
-            for (Mesh var117 : var88) {
+            for (Renderer.Mesh var117 : var88) {
                if (var117.countC != 0) {
                   GL45C.glBindVertexArray(var117.vaoC);
                   GL45C.glBindBuffer(34963, var117.iboC);
                   GL45C.glDrawElements(4, var117.countC, 5125, 0L);
+                  bf.debug.Observe.countDraw();
                }
             }
 
@@ -1787,21 +2201,23 @@ public final class Renderer {
       this.prepassShader.set("uAlbedo", 0);
       this.prepassShader.set("uVP", this.vp);
 
-      for (Mesh var105 : var88) {
+      for (Renderer.Mesh var105 : var88) {
          if (var105.countO != 0) {
             GL45C.glBindVertexArray(var105.vaoO);
             GL45C.glBindBuffer(34963, var105.iboO);
             GL45C.glDrawElements(4, var105.countO, 5125, 0L);
+            bf.debug.Observe.countDraw();
          }
       }
 
       GL45C.glDisable(2884);
 
-      for (Mesh var106 : var88) {
+      for (Renderer.Mesh var106 : var88) {
          if (var106.countC != 0) {
             GL45C.glBindVertexArray(var106.vaoC);
             GL45C.glBindBuffer(34963, var106.iboC);
             GL45C.glDrawElements(4, var106.countC, 5125, 0L);
+            bf.debug.Observe.countDraw();
          }
       }
 
@@ -1813,11 +2229,13 @@ public final class Renderer {
       if (this.machineVerts > 0) {
          GL45C.glBindVertexArray(this.machineVao);
          GL45C.glDrawArrays(4, 0, this.machineVerts);
+         bf.debug.Observe.countDraw();
       }
 
       if (this.entityVerts > 0) {
          GL45C.glBindVertexArray(this.entityVao);
          GL45C.glDrawArrays(4, 0, this.entityVerts);
+         bf.debug.Observe.countDraw();
       }
 
       if (this.cullEnabled) {
@@ -2015,6 +2433,7 @@ public final class Renderer {
       this.skyShader.set("uUnder", var18);
       GL45C.glBindVertexArray(this.fsVao);
       GL45C.glDrawArrays(4, 0, 3);
+      bf.debug.Observe.countDraw();
       GL45C.glEnable(2929);
       GL45C.glDepthMask(true);
       this.profTerrain = System.nanoTime() - this.profFrameMark;
@@ -2048,21 +2467,23 @@ public final class Renderer {
       this.chunkShader.set("uUnderDepth", var17 ? 6.0F : 0.0F);
       this.chunkShader.set("uStressVis", this.stressVeins ? 1 : 0);
 
-      for (Mesh var127 : var88) {
+      for (Renderer.Mesh var127 : var88) {
          if (var127.countO != 0) {
             GL45C.glBindVertexArray(var127.vaoO);
             GL45C.glBindBuffer(34963, var127.iboO);
             GL45C.glDrawElements(4, var127.countO, 5125, 0L);
+            bf.debug.Observe.countDraw();
          }
       }
 
       GL45C.glDisable(2884);
 
-      for (Mesh var128 : var88) {
+      for (Renderer.Mesh var128 : var88) {
          if (var128.countC != 0) {
             GL45C.glBindVertexArray(var128.vaoC);
             GL45C.glBindBuffer(34963, var128.iboC);
             GL45C.glDrawElements(4, var128.countC, 5125, 0L);
+            bf.debug.Observe.countDraw();
          }
       }
 
@@ -2093,11 +2514,12 @@ public final class Renderer {
       this.chunkShader.set("uSceneTex", 7);
       this.chunkShader.set("uGlass", 1.0F);
 
-      for (Mesh var129 : var88) {
+      for (Renderer.Mesh var129 : var88) {
          if (var129.countT != 0) {
             GL45C.glBindVertexArray(var129.vaoT);
             GL45C.glBindBuffer(34963, var129.iboT);
             GL45C.glDrawElements(4, var129.countT, 5125, 0L);
+            bf.debug.Observe.countDraw();
          }
       }
 
@@ -2134,6 +2556,10 @@ public final class Renderer {
       }
 
       this.drawAccum(this.machineVao, this.machineVerts);
+      // ENG-T1 (KIT OPTION A): the baked static kit population - canopy
+      // plates, flora carriers, flora meshes, props - drawn per visible
+      // chunk through the same accum/chunk shader the machines use.
+      this.drawStaticKitPass(var88);
       if (this.ghostList != null && !this.ghostList.isEmpty()) {
          this.drawGhostPass();
       }
@@ -2179,6 +2605,9 @@ public final class Renderer {
          this.renderThirdPersonBody(var1, var2, var3);
          this.endEntityMesh();
          this.drawAccum(this.entityVao, this.entityVerts);
+         // W1 OBSERVE HOOK C: flip AFTER the real GL draw (drawAccum issued
+         // its glDrawArrays above). var10 = equipped item id.
+         bf.debug.Observe.noteRigSubmitted(var10);
       }
 
       this.probe("scene-terrain");
@@ -2262,22 +2691,50 @@ public final class Renderer {
          this.waterShader.set("uCascadeTexel[2]", this.csmTexelWorld[2]);
          this.waterShader.set("uShadowTaps", this.softwareGL ? 8 : 16);
          this.waterShader.set("uCSM", this.rtx.shadows ? 1.0F : 0.0F);
+         // W2 (A3/T2, the real remaining texture work): bind the three
+         // spillway material layers into the WATER pass. D0.4 proved they are
+         // baked into the atlas (MATERIAL_LAYERS) but referenced by NO
+         // document and sampled by NO pass - water rendered procedurally.
+         // This is a SHADER binding, not a blocks.json entry: the frag samples
+         // the layer keyed off the live fluid state (static pool / spreading
+         // sheet / advective current -> surface+horizontal layers; draining
+         // fall / vertical face -> vertical layer) with the SAME face-plane
+         // scrolled basis the wave noise uses, and the Fresnel + Beer-Lambert
+         // composites below it are untouched. uWaterTex = 0 degrades to the
+         // pure procedural look when a layer is missing.
+         int wSurfaceL = bf.gfx.Atlas.materialLayer("spillway_water_surface");
+         int wSheetL = bf.gfx.Atlas.materialLayer("spillway_water_horizontal");
+         int wFallL = bf.gfx.Atlas.materialLayer("spillway_water_vertical");
+         boolean waterTexLive = wSurfaceL >= 0 && wSheetL >= 0 && wFallL >= 0
+            // W2 probe kill-switch: the A3 gate requires a measured before/after
+            // pixel diff of the SAME build; BF_WATER_TEX_OFF=1 forces the
+            // uWaterTex=0 degradation (the exact pre-binding look) without a
+            // second binary. Probe-only; one branch.
+            && !"1".equals(System.getenv("BF_WATER_TEX_OFF"));
+         GL45C.glActiveTexture(33990);
+         GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+         this.waterShader.set("uWaterAtlas", 6);
+         this.waterShader.set("uWaterLayerSurface", waterTexLive ? wSurfaceL : 0);
+         this.waterShader.set("uWaterLayerSheet", waterTexLive ? wSheetL : 0);
+         this.waterShader.set("uWaterLayerFall", waterTexLive ? wFallL : 0);
+         this.waterShader.set("uWaterTex", waterTexLive ? 1 : 0);
          this.probe("Z2-post-blit");
          double var131 = var19;
          double var137 = var23;
 
-         for (Mesh var84 : var88) {
+         for (Renderer.Mesh var84 : var88) {
             var84.sortDist = (double)this.dist2(var84, var131, var137);
          }
 
          var88.sort(FAR_FIRST);
          GL45C.glDepthMask(true);
 
-         for (Mesh var143 : var88) {
+         for (Renderer.Mesh var143 : var88) {
             if (var143.countL != 0) {
                GL45C.glBindVertexArray(var143.vaoL);
                GL45C.glBindBuffer(34963, var143.iboL);
                GL45C.glDrawElements(4, var143.countL, 5125, 0L);
+               bf.debug.Observe.countDraw();
                this.drawCalls++;
             }
          }
@@ -2325,6 +2782,25 @@ public final class Renderer {
             var1.getBlk(var132, var134, var138)
          );
          var16.renderHand(var1, var2, var10);
+         // W1 OBSERVE HOOK C: flip AFTER the real GL draw (the hand + held
+         // item viewmodel just submitted). handSocket = the FP hand-space
+         // anchor (HandRenderer); the TP rig binds through its live hand socket.
+         bf.debug.Observe.noteHandSubmitted(var10, true);
+         // D0.5: the FP anchor is the hand-space anchor-slot convention
+         // (HandRenderer emitCuboidForward) - a named constant, not a rig socket.
+         bf.debug.Observe.noteHandSocket("hand_space");
+         // W2 (A5/T2 - the FP blind-spot close): the FP viewmodel has no rig
+         // clip - HandRenderer drives it from player.swing (1.0 -> 0.0 at
+         // 0.12/tick) plus the bob phase. Note the honest motion state so
+         // EVERY FP frame is measurable: "fp_swing" while the swing decays
+         // (time = ms since startSwing, from the same decay constant), else
+         // "fp_idle". Constant String refs; instrumentation only - the FP
+         // rendering path itself is untouched.
+         if (var2.swing > 0.0) {
+            bf.debug.Observe.noteFpClip("fp_swing", (float)((1.0 - var2.swing) / 0.12 * 50.0));
+         } else {
+            bf.debug.Observe.noteFpClip("fp_idle", 0.0F);
+         }
          this.handVpActive = false;
          GL45C.glDisable(3042);
          if (this.cullEnabled) {
@@ -2364,6 +2840,7 @@ public final class Renderer {
          this.taaProg.set("uHistoryValid", this.taaHistoryValid ? 1 : 0);
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
+         bf.debug.Observe.countDraw();
          var133 = var135;
          this.taaIndex ^= 1;
          this.taaHistoryValid = true;
@@ -2383,6 +2860,7 @@ public final class Renderer {
          this.easuShader.set("uDstSize", (float)this.fboW, (float)this.fboH);
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
+         bf.debug.Observe.countDraw();
          var140 = this.upColor;
       }
 
@@ -2398,6 +2876,7 @@ public final class Renderer {
          this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.12F) * Math.max(0.0F, this.rtx.sharpenStrength));
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
+         bf.debug.Observe.countDraw();
          var141 = this.sharpColor;
       }
 
@@ -2437,6 +2916,7 @@ public final class Renderer {
       this.setPostFxUniforms(var14, var2);
       GL45C.glBindVertexArray(this.fsVao);
       GL45C.glDrawArrays(4, 0, 3);
+      bf.debug.Observe.countDraw();
       GL45C.glEnable(2929);
       this.probe("post");
       this.prevVp.set(this.vp);
@@ -2499,7 +2979,7 @@ public final class Renderer {
       return this.blackTex;
    }
 
-   private float dist2(Mesh var1, double var2, double var4) {
+   private float dist2(Renderer.Mesh var1, double var2, double var4) {
       float var6 = (float)((double)(var1.minX + 8.0F) - var2);
       float var7 = (float)((double)(var1.minZ + 8.0F) - var4);
       return var6 * var6 + var7 * var7;
@@ -2556,6 +3036,7 @@ public final class Renderer {
       GL45C.glBindBuffer(34962, this.dynVbo);
       GL45C.glBufferData(34962, var1, 35040);
       GL45C.glDrawArrays(4, 0, var2);
+      bf.debug.Observe.countDraw();
       GL45C.glBindBuffer(34962, 0);
       GL45C.glBindVertexArray(0);
       this.chunkShader.set("uGhost", 0);
@@ -2650,7 +3131,7 @@ public final class Renderer {
          int[] var9 = var5.get(var8i);
          if (var9.length >= 4) {
             int var10 = var9[3];
-            if (var10 > 0 && var10 < Blocks.COUNT) {
+            if (var10 > 0 && var10 < bf.game.Blocks.COUNT) {
                int[] var11 = Blocks.tiles(var10);
                float var12 = (float)var9[0];
                float var13 = (float)var9[1];
@@ -2729,7 +3210,7 @@ public final class Renderer {
                   this.machineAnims.clear();
                }
 
-               MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new MachineAnim());
+               Renderer.MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new Renderer.MachineAnim());
                var20.pose.clear();
                switch (var13) {
                   case 118:
@@ -3007,12 +3488,58 @@ public final class Renderer {
       if (this.kitByChunk.isEmpty()) {
          return var3;
       } else {
+         // W2 (A5/T3 + SEAM-3 gate fields): the kit flora lane runs this frame -
+         // note its sway state. Measured truth today: the kit draw has NO time
+         // term (NATURE_ROOT_CAUSE Link 5), so amplitude = 0 / driver = "none";
+         // the day the canopy wind binding lands these become non-zero and the
+         // captures prove it. Constant String ref; one branch, off by default.
+         bf.debug.Observe.noteFloraSway(0.0F, "none");
+         bf.debug.Observe.noteStructureWindPhase(0.0F);
          this.kitByChunk.keySet().retainAll(var1.map.keySet());
 
+         // ENG-T1 (KIT OPTION A): this lane now carries ONLY the dynamic
+         // remainder (animated machines, wired grid animators, looping-clip
+         // models). Every static kit cell - canopy plates, flora carriers,
+         // flora meshes, props, pods - is baked once per chunk rebuild into
+         // its own persistent VBO and drawn by drawStaticKitPass; it no longer
+         // competes for the per-frame accum. The capacity break below still
+         // protects the buffer, but the population it walks is now small.
+         this.kitDroppedCells = 0;
+         this.kitDynamicsDrawn = 0;
          for (List<int[]> var5 : this.kitByChunk.values()) {
-            for (int[] var7 : var5) {
+            for (int var6i = 0; var6i < var5.size(); var6i++) {
+               int[] var7 = var5.get(var6i);
+               if (!this.kitCellDynamic(var1, var7[3], var7.length > 4 ? var7[4] : 0, var7[0], var7[1], var7[2])) {
+                  continue; // ENG-T1: baked into this chunk's static kit VBO
+               }
+
                String var8 = kitModelKey(var7[3], var7.length > 4 ? var7[4] : 0);
+               // W5d (A3/T1): the dead flora band 48..63 resolves null in BOTH
+               // species tables and falls through to the generic "flora_prop"
+               // key - an INVISIBLE PLANT, silently (NATURE-D0.3). The range
+               // checks stay (no AIOOBE); resolution semantics unchanged (the
+               // HeadlessTest:605 pins and kitModelKey contract hold); this
+               // LATCH-3 WARN makes the fallback never silent again - the same
+               // loud-once discipline as MOB_MODEL_WARNED/StructureLoader:343.
+               if (var7[3] == bf.game.Blocks.FLORA_PROP && "flora_prop".equals(var8) && KIT_FLORA_FALLBACK_WARNED < 3) {
+                  KIT_FLORA_FALLBACK_WARNED++;
+                  System.err.println("[kit] WARN (" + KIT_FLORA_FALLBACK_WARNED + "/3) flora_prop carrier at ("
+                     + var7[0] + "," + var7[1] + "," + var7[2] + ") has variant " + (var7.length > 4 ? var7[4] : 0)
+                     + " - BOTH species tables resolve null (band 48..63 is reserved head-room, boxmodel table is 0..43,"
+                     + " mesh band 44..47) - resolved fallback key 'flora_prop' has NO geometry = INVISIBLE PLANT."
+                     + " Fix the spawner/save data, or author the variant. This is never silent again.");
+               }
+
                if (var3 * 13 + this.modelFloatNeed(var8) > var2.capacity()) {
+                  // ENG-T1: the remaining dynamic cells of THIS chunk cannot
+                  // fit - they are DROPPED this frame (the old silent break is
+                  // now a counted, observable drop). Statics are unaffected.
+                  for (int varDi = var6i; varDi < var5.size(); varDi++) {
+                     int[] varDrop = var5.get(varDi);
+                     if (this.kitCellDynamic(var1, varDrop[3], varDrop.length > 4 ? varDrop[4] : 0, varDrop[0], varDrop[1], varDrop[2])) {
+                        this.kitDroppedCells++;
+                     }
+                  }
                   break;
                }
 
@@ -3020,7 +3547,7 @@ public final class Renderer {
                int var10 = var7[1];
                int var11 = var7[2];
                int var12 = var7[3];
-               if (var12 == Blocks.ORBITAL_LOOT_POD) {
+               if (var12 == bf.game.Blocks.ORBITAL_LOOT_POD) {
                   // STRATA 1.0 PHASE 4: stamped pod variant wins, else the
                   // deterministic position-derived pod id selects the hull.
                   int var14p = var7.length > 4 ? var7[4] : 0;
@@ -3046,7 +3573,11 @@ public final class Renderer {
                   float var13 = Math.min(1.0F, (float)var1.getSky(var9, var10 + 1, var11) / 15.0F + 0.06F);
                   float var14 = Math.min(1.0F, (float)var1.getBlk(var9, var10 + 1, var11) / 15.0F);
                   float var15 = this.kitYaw(var1, var9, var10, var11, var12, var7.length > 4 ? var7[4] : 0);
-                  var3 += this.designBridge.appendModel(var2, var8, (float)var9, (float)var10, (float)var11, 1.0F, var13, var14, var15, null, 1.0F);
+                  int varWrote = this.designBridge.appendModel(var2, var8, (float)var9, (float)var10, (float)var11, 1.0F, var13, var14, var15, null, 1.0F);
+                  var3 += varWrote;
+                  if (varWrote > 0) {
+                     this.kitDynamicsDrawn++;
+                  }
                }
             }
          }
@@ -3059,25 +3590,29 @@ public final class Renderer {
       return kitModelKey(var0, 0);
    }
 
+   /** W5d latch counter (see appendKit): loud for the FIRST THREE fallback
+    * hits, quiet after (the pattern is a diagnosis, not a spam channel). */
+   private static int KIT_FLORA_FALLBACK_WARNED = 0;
+
    /** V5.9: kit model key for a block id. The generic flora_prop carrier (241)
     * resolves its region-species boxmodel through the 6-bit shape variant;
     * ROUND 11 extends the SAME carrier to the organic mesh band (variants
     * 44..63 -> strata.flora.v1 assets). STRATA 1.0 PHASE 4: the orbital loot
     * pod (229) resolves its hull through the deterministic pod id. */
    private static String kitModelKey(int var0, int var1) {
-      if (var0 == Blocks.ORBITAL_LOOT_POD) {
+      if (var0 == bf.game.Blocks.ORBITAL_LOOT_POD) {
          int varpod = var1 >= 1 && var1 <= 10 ? var1 : 0;
          return bf.world.DropPodBlockEntity.modelFor(varpod == 0 ? 1 : varpod);
-      } else if (var0 == Blocks.FLORA_PROP) {
+      } else if (var0 == bf.game.Blocks.FLORA_PROP) {
          // ROUND 11: the mesh band first (44+ is outside the boxmodel table
          // by construction, so boxmodel resolution below is unchanged).
-         String var3m = DesignBridge.floraMeshKeyForVariant(var1);
+         String var3m = bf.gfx.DesignBridge.floraMeshKeyForVariant(var1);
          if (var3m != null) {
             return var3m;
          }
 
-         String var2x = var1 >= 0 && var1 < DesignBridge.FLORA_PROP_MODELS.length
-            ? DesignBridge.FLORA_PROP_MODELS[var1]
+         String var2x = var1 >= 0 && var1 < bf.gfx.DesignBridge.FLORA_PROP_MODELS.length
+            ? bf.gfx.DesignBridge.FLORA_PROP_MODELS[var1]
             : null;
          if (var2x != null) {
             return var2x;
@@ -3187,7 +3722,7 @@ public final class Renderer {
             int var13 = var1.getBlock(var10, var11, var12);
             if (var13 > 0) {
                float var14 = var1.powerAt(var10, var11, var12);
-               MachineAnim var15 = this.machineAnims.get(animKey(var10, var11, var12));
+               Renderer.MachineAnim var15 = this.machineAnims.get(animKey(var10, var11, var12));
                Map var16 = var15 != null ? var15.pose : null;
                switch (var13) {
                   case 118:
@@ -3547,8 +4082,77 @@ public final class Renderer {
     * first (see the ROUND 10 report limitations). */
    private String tpActiveClip = "";
    private float tpClipTime;
-   private final Map<String, float[]> tpClipLive = new HashMap<>();
-   private final Map<String, float[]> tpPoseScratch = new HashMap<>();
+   private final java.util.Map<String, float[]> tpClipLive = new java.util.HashMap<>();
+   private final java.util.Map<String, float[]> tpPoseScratch = new java.util.HashMap<>();
+
+   // =====================================================================
+   // W1 (vanguard batch): the third-person player rig + clip grammar
+   // =====================================================================
+   /** tpClipFor keeps the LEGACY char_lineman clip vocabulary (attack,
+    * attack_2, roll, backstep, guard, parry, hurt, jump, walk, run, idle).
+    * The vanguard rig ships its own clip set; this DECLARED alias chain
+    * (not a silent default) translates the legacy action names onto it.
+    * Exact clip name always wins; a state with neither exact clip nor
+    * alias degrades to no-pose with a one-time loud warn (Rule 19). */
+   private static final java.util.Map<String, String> TP_CLIP_ALIASES = java.util.Map.of(
+      "attack", "attack_cutter_light",
+      "attack_2", "attack_cutter_heavy",
+      "roll", "dodge",
+      "backstep", "dodge",
+      "guard", "parry",
+      "hurt", "hit_react",
+      // the vanguard rig ships no jump clip; the dodge tuck is the closest
+      // authored airborne pose (legs drawn up, arms in)
+      "jump", "dodge"
+   );
+   private static final java.util.Set<String> tpWarnedClips = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+   /** the ACTIVE third-person body rig: the vanguard base rig when it
+    * parses, else char_lineman (one loud warn on the fallback - never a
+    * silent swap). Cached per frame from the design bridge. */
+   private String tpRigKey() {
+      if (this.designBridge != null && this.designBridge.modelAny(PaperDollRenderer.PLAYER_TP_RIG) != null) {
+         return PaperDollRenderer.PLAYER_TP_RIG;
+      }
+      if (tpWarnedClips.add("#tp-rig-fallback")) {
+         System.err.println("[tp-rig] vanguard_base_rig not loadable - the third-person "
+            + "body stays on the char_lineman fallback (fix the boxmodels/vanguard_base_rig.json document)");
+      }
+      return PaperDollRenderer.BASE_RIG;
+   }
+
+   /** resolve the legacy action clip name against the ACTIVE rig's clips:
+    * exact -> declared alias -> null (static pose) with a one-time warn. */
+   private String tpResolveClip(String legacyName, DesignBridge.Model rig) {
+      if (rig == null || legacyName == null) {
+         return legacyName;
+      }
+      if (rig.clips.containsKey(legacyName)) {
+         return legacyName;
+      }
+      String aliased = TP_CLIP_ALIASES.get(legacyName);
+      if (aliased != null && rig.clips.containsKey(aliased)) {
+         return aliased;
+      }
+      if (tpWarnedClips.add(rig.key + ":" + legacyName)) {
+         System.err.println("[tp-rig] rig '" + rig.key + "' has no clip named '" + legacyName
+            + "' and no TP_CLIP_ALIASES entry - that action state renders a static "
+            + "pose. FIX: author the clip or extend Renderer.TP_CLIP_ALIASES.");
+      }
+      return null;
+   }
+
+   /** W1: the active TP body rig model (vanguard_base_rig preferred,
+    * char_lineman fallback), cached for the frame after the resolve warn. */
+   private DesignBridge.Model tpRigModelCache;
+
+   private DesignBridge.Model tpRigModel() {
+      if (this.tpRigModelCache == null) {
+         this.tpRigModelCache = this.designBridge != null
+            ? this.designBridge.modelAny(this.tpRigKey()) : null;
+      }
+      return this.tpRigModelCache;
+   }
 
    /** the authoritative clip for the player's live action state */
    private String tpClipFor(Player var0) {
@@ -3557,6 +4161,15 @@ public final class Renderer {
          case LIGHT_ATTACK:
          case CHARGED_ATTACK:
          case ATTACK_FOLLOWUP:
+            // WO2 (SEAM-W / CLIP-ALIAS): a live FSM swing plays the DATA's
+            // clip - the family def's anim.clip (authored per head family:
+            // attack_cutter_light, attack_pike_thrust, attack_maul_heavy,
+            // smash...) wins over the generic legacy alias; the alias stays
+            // the declared fallback for family-less paths and lineman.
+            bf.game.AttackDefs.Def var2 = var0.actions.currentAttack();
+            if (var2 != null && var2.animClip != null) {
+               return var2.animClip;
+            }
             return (var0.actions.chainStep() & 1) == 1 ? "attack_2" : "attack";
          case ROLL:
             return "roll";
@@ -3587,15 +4200,19 @@ public final class Renderer {
    /** R18 W4: evaluate the animated TP body pose (mirrors the verified
     * BoxmodelMob clip pipeline: evalClip + exp(-dt*12) per-bone smoothing).
     * Looping locomotion clips wrap; one-shot combat clips clamp. */
-   private Map<String, float[]> thirdPersonPose(Player var0) {
-      String var1 = this.tpClipFor(var0);
+   private java.util.Map<String, float[]> thirdPersonPose(Player var0) {
+      String var1 = this.tpForcedClipProbe != null
+         ? this.tpResolveClip(this.tpForcedClipProbe, this.tpRigModel())
+         : this.tpResolveClip(this.tpClipFor(var0), this.tpRigModel());
+      if (var1 == null) {
+         var1 = "";
+      }
       if (!var1.equals(this.tpActiveClip)) {
          this.tpActiveClip = var1;
          this.tpClipTime = 0.0F;
       }
 
-      DesignBridge.Model var2 = this.designBridge != null
-         ? this.designBridge.mobModel(PaperDollRenderer.BASE_RIG) : null;
+      DesignBridge.Model var2 = this.tpRigModel();
       DesignBridge.Clip var3 = var2 != null ? var2.clips.get(this.tpActiveClip) : null;
       float var4 = PresentClock.poseDt();
       if (var3 != null) {
@@ -3638,13 +4255,388 @@ public final class Renderer {
       // map before this round — a frozen mannequin). The clip comes from
       // the authoritative PlayerActions state; the pose evaluates on the
       // presentation clock (hit-stop-safe by PresentClock law).
-      Map<String, float[]> var11 = this.thirdPersonPose(var2);
-      this.renderBoxmodelEntity(var1, PaperDollRenderer.BASE_RIG, var4, var6, var8, var10, var11, 1.0F, 1.0F);
+      java.util.Map<String, float[]> var11 = this.thirdPersonPose(var2);
+      // D0.5 OBSERVE: the authoritative TP player clip + cursor (String ref +
+      // primitive; proves the W2 lane from any capture).
+      bf.debug.Observe.notePlayerClip(this.tpActiveClip, this.tpClipTime * 1000.0F);
+      // W1 (vanguard batch): the body renders on the vanguard base rig at
+      // the 28/34 frame scale so the silhouette stays at the authored
+      // 1.75 m frame AND the armor overlays (authored in the char_lineman
+      // 28-vox frame, scale 1.0) stay aligned with the body.
+      String rRigKey = this.tpRigKey();
+      boolean rVanguard = rRigKey.equals(PaperDollRenderer.PLAYER_TP_RIG);
+      float rBodyScale = rVanguard ? PaperDollRenderer.PLAYER_TP_RIG_SCALE : 1.0F;
+      this.renderBoxmodelEntity(var1, rRigKey, var4, var6, var8, var10, var11, 1.0F, rBodyScale);
+
+      // W1 FIX (D0.1 Fork A): the held item binds to the LIVE hand socket of
+      // the ACTIVE rig and rides the same pose map the body just evaluated.
+      // vanguard_base_rig authors the "grip_r" socket; the char_lineman
+      // fallback carries the dedicated cube-free "weapon_hand_r" anchor bone,
+      // which the PRODUCTION resolver treats as a socket natively
+      // (socketWorldInto's bone-name fallback, DesignBridge.java:1409-1420 ->
+      // boneTransformPoint walks weapon_hand_r -> hand_r -> arm_r_forearm ->
+      // ... applying the animated pose). No second resolver, no hardcoded
+      // offset: the anchor position inherits every clip that animates the arm
+      // chain (attack/attack_2/walk/... rotate arm_r_upper/forearm/hand_r).
+      // Held-kind dispatch mirrors the FP contract (HandRenderer.renderHand):
+      // canon/registered weapon head -> its weapon rig; block -> textured
+      // block cube; tool/item -> its icon layer, all through the SAME
+      // drawAccum path as the body.
+      int rHeld = var2.heldItemId;
+      String rSocketName = rVanguard ? "grip_r" : "weapon_hand_r";
+      double[] rGrip = null;
+      float[] rMat = null;
+      if (rHeld > 0) {
+         rGrip = this.designBridge.socketWorldInto(
+            rRigKey, rSocketName, var4, var6, var8, var10, var11, rBodyScale, this.tpHandScratch);
+         // W2 (A2 dispatch, SEAM-2 lease): the held item now follows the FULL
+         // arm chain ORIENTATION, not just body yaw. boneMatrixInto (beside
+         // socketWorldInto, DesignBridge) composes rotation through
+         // weapon_hand_r -> hand_r -> arm_r_forearm -> arm_r_upper -> torso ->
+         // pelvis -> root (depth cap 8) with the SAME Euler grammar, and its
+         // translation IS the socketWorldInto position - so the grip
+         // position is unchanged from W1 (socketWorldInto stays untouched)
+         // while the orientation now swings with the attack keyframes.
+         // ADDITIVE: rMat == null (no bones in pose) degrades to the exact
+         // legacy body-yaw path below.
+         if (rGrip != null) {
+            rMat = this.designBridge.boneMatrixInto(
+               rRigKey, rSocketName, var4, var6, var8, var10, var11, rBodyScale, this.tpHandMatrix);
+         }
+      }
+
+      boolean rHandDrawn = false;
+      if (rGrip != null) {
+         if (rHeld >= 1100 && bf.game.ItemRegistry.get().category(rHeld) == bf.game.ItemRegistry.Category.WEAPON) {
+            // WO2 (SEAM-W side 2): canon HEADS draw their head rig (existing
+            // headModelFor path); a held FSM FAMILY weapon draws ITS boxmodel
+            // document at the same hand socket through the same boneMatrixInto
+            // lane - never a floating cube. Exact on-disk rig names, mk1 for
+            // now (the TP lane has no inventory sightline - see the contract).
+            String rWpnKey = bf.item.WeaponLoadout.headModelFor(rHeld, 1);
+            if (rWpnKey == null) {
+               rWpnKey = bf.item.WeaponLoadout.familyWeaponModel(
+                  bf.game.ItemRegistry.get().key(rHeld), 1);
+            }
+            if (rWpnKey != null && this.designBridge.modelAny(rWpnKey) != null) {
+               if (rMat != null) {
+                  this.renderBoxmodelEntityMatrix(var1, rWpnKey, rMat);
+               } else {
+                  this.renderBoxmodelEntity(var1, rWpnKey, rGrip[0], rGrip[1], rGrip[2], var10, null, 1.0F, 1.0F);
+               }
+               rHandDrawn = true;
+            }
+         } else if (rHeld < 1000) {
+            // a held BLOCK: textured cube at the hand socket, per-face layers
+            // from BlockRegistry (no Blocks.tiles - that allocates per call)
+            rHandDrawn = rMat != null
+               ? this.appendHeldBlockCube(var1, rHeld, rMat)
+               : this.appendHeldBlockCube(var1, rHeld, rGrip[0], rGrip[1], rGrip[2], var10);
+         } else {
+            rHandDrawn = rMat != null
+               ? this.appendHeldItemCube(var1, rHeld, rMat)
+               : this.appendHeldItemCube(var1, rHeld, rGrip[0], rGrip[1], rGrip[2], var10);
+         }
+      }
+
+      // W1 GATE WIRING (hook C): flip ONLY when the held item actually
+      // submitted geometry into the entity accumulate that drawAccum draws
+      // this frame - never on an empty hand or a failed socket resolve (an
+      // unflagged draw would be a false pass; the boundary samples at frame
+      // end, after that draw).
+      if (rHandDrawn) {
+         bf.debug.Observe.noteHandSubmitted(var2.heldItemId, rGrip != null);
+         bf.debug.Observe.noteHandSocket(rGrip != null ? rSocketName : null);
+         // W2 (A5/T3): WHICH orientation transform drove the held item -
+         // the W1 limitation-fix gate field. "bone_matrix" = the arm-chain
+         // composite; "body_yaw" = the legacy fallback (no live pose).
+         bf.debug.Observe.noteHeldOrientation(rMat != null ? "bone_matrix" : "body_yaw");
+         // W2: the held TIP ray - socket-forward (-Z weapon-local, the
+         // shipped muzzle convention) traced 0.45 m. Over t=0/171/270/450 ms
+         // of an attack it must trace an ARC once orientation follows the
+         // arm chain (with body_yaw it traces the grip path only).
+         if (rMat != null) {
+            bf.debug.Observe.noteHeldTip(
+               rMat[8] * -0.45F + rMat[12],
+               rMat[9] * -0.45F + rMat[13],
+               rMat[10] * -0.45F + rMat[14]);
+         } else {
+            double rr = Math.toRadians((double)var10);
+            bf.debug.Observe.noteHeldTip(
+               (float)(rGrip[0] - Math.sin(rr) * 0.45),
+               (float)rGrip[1],
+               (float)(rGrip[2] - Math.cos(rr) * 0.45));
+         }
+      }
 
       for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
          this.renderBoxmodelEntity(var1, var13.modelKey, var4, var6, var8, var10, var11, 1.0F, 1.0F);
       }
 
+   }
+
+   /** W1: caller-owned scratch for socketWorldInto (Law 7: no per-frame
+    * allocation on the TP hand pass; render thread only). */
+   private final double[] tpHandScratch = new double[3];
+
+   /** W2: caller-owned scratch for boneMatrixInto (Law 7; render thread
+    * only - the TP hand pass is the sole writer). */
+   private final float[] tpHandMatrix = new float[16];
+
+   /** W1: precomputed held-cube geometry - unit half-extent-1 corner table in
+    * DesignBridge.faceCorners winding (:2081-2088) per face, the face normals,
+    * the {0,1,2,0,2,3} index pattern, and full-tile planar UVs per corner.
+    * ALL STATIC: the hot path only scales/rotates/translates (Law 7). */
+   private static final int[] HELD_FACE_IDX = new int[]{0, 1, 2, 0, 2, 3};
+   private static final float[][] HELD_UVS = new float[6][8];
+   private static final float[][][] HELD_CORNERS = new float[6][4][3];
+   private static final float[] HELD_NX = new float[6];
+   private static final float[] HELD_NY = new float[6];
+   private static final float[] HELD_NZ = new float[6];
+
+   static {
+      float[][][] fc = new float[][][]{ // faceCorners winding on [from=-1, to=1]
+         {{1.0F, -1.0F, 1.0F}, {1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, // +X
+         {{-1.0F, -1.0F, -1.0F}, {-1.0F, -1.0F, 1.0F}, {-1.0F, 1.0F, 1.0F}, {-1.0F, 1.0F, -1.0F}}, // -X
+         {{-1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, -1.0F}, {-1.0F, 1.0F, -1.0F}}, // +Y
+         {{-1.0F, -1.0F, -1.0F}, {1.0F, -1.0F, -1.0F}, {1.0F, -1.0F, 1.0F}, {-1.0F, -1.0F, 1.0F}}, // -Y
+         {{-1.0F, -1.0F, 1.0F}, {1.0F, -1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, {-1.0F, 1.0F, 1.0F}}, // +Z
+         {{1.0F, -1.0F, -1.0F}, {-1.0F, -1.0F, -1.0F}, {-1.0F, 1.0F, -1.0F}, {1.0F, 1.0F, -1.0F}} // -Z
+      };
+      float[][] n = new float[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+      for (int f = 0; f < 6; f++) {
+         HELD_CORNERS[f] = fc[f];
+         HELD_NX[f] = n[f][0];
+         HELD_NY[f] = n[f][1];
+         HELD_NZ[f] = n[f][2];
+
+         for (int c = 0; c < 4; c++) {
+            float u;
+            float v;
+            switch (f) {
+               case 2:
+               case 3: // Y faces: u from x, v from z
+                  u = (fc[f][c][0] + 1.0F) * 0.5F;
+                  v = (fc[f][c][2] + 1.0F) * 0.5F;
+                  break;
+               case 0:
+               case 1: // X faces: u from z, v from y
+                  u = (fc[f][c][2] + 1.0F) * 0.5F;
+                  v = (fc[f][c][1] + 1.0F) * 0.5F;
+                  break;
+               default: // Z faces: u from x, v from y
+                  u = (fc[f][c][0] + 1.0F) * 0.5F;
+                  v = (fc[f][c][1] + 1.0F) * 0.5F;
+            }
+
+            HELD_UVS[f][c * 2] = u;
+            HELD_UVS[f][c * 2 + 1] = v;
+         }
+      }
+   }
+
+   /** W1: emit a held BLOCK as a textured cube into the entity accumulate
+    * (drawAccum path). Per-face atlas layers mirror Blocks.tiles' selection
+    * (top/bottom/side) read straight off BlockRegistry.Def - zero allocation
+    * (Blocks.tiles allocates a fresh int[3] per call; hot path must not). */
+   private boolean appendHeldBlockCube(World var1, int var2, double var3, double var5, double var7, float var9) {
+      bf.game.BlockRegistry.Def var10def = bf.game.BlockRegistry.get().def(var2);
+      if (var10def == null) {
+         return false;
+      } else {
+         int var11top = var10def.layerTop >= 0 ? var10def.layerTop : var10def.layerSide;
+         int var12bot = var10def.layerBottom >= 0 ? var10def.layerBottom : var11top;
+         int var13side = var10def.layerSide >= 0 ? var10def.layerSide : var10def.layerTop;
+         float var14em = bf.game.Blocks.emissive(var2) ? 0.85F : 0.0F;
+         return this.appendHeldCube(var1, var3, var5, var7, 0.15F, var9, var11top, var12bot, var13side, var14em);
+      }
+   }
+
+   /** W1: emit a held TOOL/ITEM (id >= 1000) as its icon-layer cube - the
+    * same layer HandRenderer sprites in FP (Tools.def, else ItemRegistry). */
+   private boolean appendHeldItemCube(World var1, int var2, double var3, double var5, double var7, float var9) {
+      bf.game.Tools.Def var10t = bf.game.Tools.def(var2);
+      int var11layer = var10t != null ? var10t.layer : -1;
+      if (var11layer < 0) {
+         bf.game.ItemRegistry.ItemDef var12d = bf.game.ItemRegistry.get().def(var2);
+         if (var12d != null) {
+            var11layer = var12d.layer;
+         }
+      }
+
+      if (var11layer < 0) {
+         return false;
+      } else {
+         return this.appendHeldCube(var1, var3, var5, var7, 0.13F, var9, var11layer, var11layer, var11layer, 0.0F);
+      }
+   }
+
+   // ---- W2 matrix-orientation overloads (m16 = boneMatrixInto output). The
+   // yaw-only variants above stay as the fallback; these keep the SAME
+   // HELD_CORNERS/HELD_UVS/HELD_N* static tables, the same BlockRegistry.Def
+   // face layers, the same drawAccum - only the corner/normal transform
+   // changes (rotY+translate -> full matrix). No Blocks.tiles in any of them.
+
+   private boolean appendHeldBlockCube(World var1, int var2, float[] m16) {
+      bf.game.BlockRegistry.Def var10def = bf.game.BlockRegistry.get().def(var2);
+      if (var10def == null) {
+         return false;
+      } else {
+         int var11top = var10def.layerTop >= 0 ? var10def.layerTop : var10def.layerSide;
+         int var12bot = var10def.layerBottom >= 0 ? var10def.layerBottom : var11top;
+         int var13side = var10def.layerSide >= 0 ? var10def.layerSide : var10def.layerTop;
+         float var14em = bf.game.Blocks.emissive(var2) ? 0.85F : 0.0F;
+         return this.appendHeldCubeMatrix(var1, 0.15F, var11top, var12bot, var13side, var14em, m16);
+      }
+   }
+
+   private boolean appendHeldItemCube(World var1, int var2, float[] m16) {
+      bf.game.Tools.Def var10t = bf.game.Tools.def(var2);
+      int var11layer = var10t != null ? var10t.layer : -1;
+      if (var11layer < 0) {
+         bf.game.ItemRegistry.ItemDef var12d = bf.game.ItemRegistry.get().def(var2);
+         if (var12d != null) {
+            var11layer = var12d.layer;
+         }
+      }
+
+      if (var11layer < 0) {
+         return false;
+      } else {
+         return this.appendHeldCubeMatrix(var1, 0.13F, var11layer, var11layer, var11layer, 0.0F, m16);
+      }
+   }
+
+   /** W2: the matrix variant of appendHeldCube - identical emission contract
+    * (36 verts x 13 floats from the static tables, zero allocation), with
+    * corners world-transformed by m16 and normals rotated by its 3x3. */
+   private boolean appendHeldCubeMatrix(
+      World var1, float var8h, int var10top, int var11bot, int var12side, float var13em, float[] m16
+   ) {
+      FloatBuffer var14buf = this.entityMeshBuf;
+      if (var14buf == null) {
+         return false;
+      } else {
+         var14buf = this.ensureBuffer(var14buf, var14buf.position() + 468);
+         this.entityMeshBuf = var14buf;
+         int var15cx = (int)Math.floor((double)m16[12]);
+         int var16cy = (int)Math.floor((double)m16[13] + 1.5);
+         int var17cz = (int)Math.floor((double)m16[14]);
+         float var18sky = Math.min(1.0F, (float)var1.getSky(var15cx, var16cy, var17cz) / 15.0F + 0.34F);
+         float var19blk = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var15cx, var16cy, var17cz) / 15.0F));
+
+         for (int var26face = 0; var26face < 6; var26face++) {
+            float var27layer = var26face == 2 ? (float)var10top : (var26face == 3 ? (float)var11bot : (float)var12side);
+            float[] var28corners = HELD_CORNERS[var26face][0];
+            float[] var29corners1 = HELD_CORNERS[var26face][1];
+            float[] var30corners2 = HELD_CORNERS[var26face][2];
+            float[] var31corners3 = HELD_CORNERS[var26face][3];
+            float[] var32uvs = HELD_UVS[var26face];
+            // normal rotated by the matrix 3x3 (column-major: m[r][c]=m16[c*4+r])
+            float var33nx = m16[0] * HELD_NX[var26face] + m16[4] * HELD_NY[var26face] + m16[8] * HELD_NZ[var26face];
+            float var34ny = m16[1] * HELD_NX[var26face] + m16[5] * HELD_NY[var26face] + m16[9] * HELD_NZ[var26face];
+            float var35nz = m16[2] * HELD_NX[var26face] + m16[6] * HELD_NY[var26face] + m16[10] * HELD_NZ[var26face];
+
+            for (int var36i = 0; var36i < 6; var36i++) {
+               float[] var37c;
+               switch (HELD_FACE_IDX[var36i]) {
+                  case 1:
+                     var37c = var29corners1;
+                     break;
+                  case 2:
+                     var37c = var30corners2;
+                     break;
+                  default:
+                     var37c = var31corners3;
+                     break;
+                  case 0:
+                     var37c = var28corners;
+               }
+
+               float var38lx = var37c[0] * var8h;
+               float var39ly = var37c[1] * var8h;
+               float var40lz = var37c[2] * var8h;
+               float var41wx = m16[0] * var38lx + m16[4] * var39ly + m16[8] * var40lz + m16[12];
+               float var42wy = m16[1] * var38lx + m16[5] * var39ly + m16[9] * var40lz + m16[13];
+               float var43wz = m16[2] * var38lx + m16[6] * var39ly + m16[10] * var40lz + m16[14];
+               int var44ci = HELD_FACE_IDX[var36i] * 2;
+               var14buf.put(var41wx).put(var42wy).put(var43wz);
+               var14buf.put(var32uvs[var44ci]).put(var32uvs[var44ci + 1]).put(var27layer);
+               var14buf.put(var33nx).put(var34ny).put(var35nz);
+               var14buf.put(var18sky).put(var19blk).put(1.0F).put(var13em);
+            }
+         }
+
+         return true;
+      }
+   }
+
+   /** W1: the shared held-cube emitter - 36 verts x 13 floats into
+    * entityMeshBuf from the STATIC corner/normal/UV tables (zero allocation),
+    * yawed around the socket with the DesignBridge.rotY convention, ambient-
+    * lifted light exactly like renderBoxmodelEntity, wear 1. */
+   private boolean appendHeldCube(
+      World var1, double var2x, double var4y, double var6z, float var8h, float var9yaw, int var10top, int var11bot, int var12side, float var13em
+   ) {
+      FloatBuffer var14buf = this.entityMeshBuf;
+      if (var14buf == null) {
+         return false;
+      } else {
+         var14buf = this.ensureBuffer(var14buf, var14buf.position() + 468);
+         this.entityMeshBuf = var14buf;
+         int var15cx = (int)Math.floor(var2x);
+         int var16cy = (int)Math.floor(var4y + 1.5);
+         int var17cz = (int)Math.floor(var6z);
+         float var18sky = Math.min(1.0F, (float)var1.getSky(var15cx, var16cy, var17cz) / 15.0F + 0.34F);
+         float var19blk = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var15cx, var16cy, var17cz) / 15.0F));
+         double var20rad = (double)var9yaw * Math.PI / 180.0;
+         double var22sin = Math.sin(var20rad);
+         double var24cos = Math.cos(var20rad);
+
+         for (int var26face = 0; var26face < 6; var26face++) {
+            float var27layer = var26face == 2 ? (float)var10top : (var26face == 3 ? (float)var11bot : (float)var12side);
+            float[] var28corners = HELD_CORNERS[var26face][0];
+            float[] var29corners1 = HELD_CORNERS[var26face][1];
+            float[] var30corners2 = HELD_CORNERS[var26face][2];
+            float[] var31corners3 = HELD_CORNERS[var26face][3];
+            float[] var32uvs = HELD_UVS[var26face];
+            float var33nx = HELD_NX[var26face];
+            float var34ny = HELD_NY[var26face];
+            float var35nz = HELD_NZ[var26face];
+
+            for (int var36i = 0; var36i < 6; var36i++) {
+               float[] var37c;
+               switch (HELD_FACE_IDX[var36i]) {
+                  case 1:
+                     var37c = var29corners1;
+                     break;
+                  case 2:
+                     var37c = var30corners2;
+                     break;
+                  default:
+                     var37c = var31corners3;
+                     break;
+                  case 0:
+                     var37c = var28corners;
+               }
+
+               float var38lx = var37c[0];
+               float var39ly = var37c[1];
+               float var40lz = var37c[2];
+               double var41wx = var2x + (double)(var38lx * var8h) * var24cos + (double)(var40lz * var8h) * var22sin;
+               double var42wy = var4y + (double)(var39ly * var8h);
+               double var43wz = var6z + (-(double)(var38lx * var8h) * var22sin + (double)(var40lz * var8h) * var24cos);
+               int var44ci = HELD_FACE_IDX[var36i] * 2;
+               var14buf.put((float)var41wx).put((float)var42wy).put((float)var43wz);
+               var14buf.put(var32uvs[var44ci]).put(var32uvs[var44ci + 1]).put(var27layer);
+               var14buf.put(var33nx).put(var34ny).put(var35nz);
+               var14buf.put(var18sky).put(var19blk).put(1.0F).put(var13em);
+            }
+         }
+
+         return true;
+      }
    }
 
    public void renderBoxmodelEntity(
@@ -3696,8 +4688,80 @@ public final class Renderer {
       return this.entityVerts;
    }
 
+   /** W2 (A2 dispatch): the held-weapon variant of renderBoxmodelEntity -
+    * identical mobModel resolution (fallback chain + warning rig, NEVER an
+    * invisible entity), identical ensureBuffer/light sampling contract, but
+    * the model appends through appendModelMatrix with the boneMatrixInto
+    * local->world matrix instead of yaw+translate. Used ONLY by the TP held
+    * item pass (renderThirdPersonEntityBody); the yaw-only path above stays
+    * for mobs, armor attachments and the fallback. */
+   private void renderBoxmodelEntityMatrix(World var1, String var2, float[] m16) {
+      DesignBridge.Model var13 = this.designBridge.mobModel(var2);
+      String var14key;
+      if (var13 != null) {
+         var14key = var13.key;
+      } else {
+         var13 = this.designBridge.warningRig();
+         var14key = var13 != null ? var13.key : null;
+      }
+
+      if (var13 != null && var14key != null) {
+         this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
+         FloatBuffer var14 = this.entityMeshBuf;
+         int var15cx = (int)Math.floor((double)m16[12]);
+         int var16cy = (int)Math.floor((double)m16[13] + 1.5);
+         int var17cz = (int)Math.floor((double)m16[14]);
+         float var18 = Math.min(1.0F, (float)var1.getSky(var15cx, var16cy, var17cz) / 15.0F + 0.34F);
+         float var19 = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var15cx, var16cy, var17cz) / 15.0F));
+         this.designBridge.appendModelMatrix(var14, var14key, 0.0F, var18, var19, m16, null);
+      }
+   }
+
+   /** W2 (SEAM-5): the authoritative PLAYER clip for the live action state,
+   * resolved against the ACTIVE TP rig (exact clip -> TP_CLIP_ALIASES ->
+   * null), camera-independent. Main drives AnimRuntime.Player with this so
+   * the event lane fires in BOTH camera modes (thirdPersonPose only runs in
+   * TP; the AnimRuntime lane must run in FP too). Package contract only -
+   * null means "render a static pose, fire no events this state". */
+   public String playerClipFor(Player var0) {
+      return this.tpForcedClipProbe != null
+         ? this.tpResolveClip(this.tpForcedClipProbe, this.tpRigModel())
+         : this.tpResolveClip(this.tpClipFor(var0), this.tpRigModel());
+   }
+
+   /** W2: probe-only PLAYER clip forcing - the same deterministic discipline
+    * as the mob observeForcedClip. NULL in every live-game path (only the
+    * ObserveScene runner sets it); the render lane and the AnimRuntime event
+    * lane both resolve through playerClipFor, so a forced capture drives body
+    * pose and clip events from ONE clip name. */
+   private String tpForcedClipProbe;
+
+   public void forcePlayerClipForProbe(String clip) {
+      this.tpForcedClipProbe = clip != null && clip.isEmpty() ? null : clip;
+   }
+
+   /** W2 (SEAM-5): the ACTIVE player rig key (vanguard_base_rig preferred,
+    * char_lineman fallback) - the AnimRuntime.Player owner key must match
+    * the rig the body renders on, or the event lane would read a different
+    * document than the visible pose. */
+   public String playerRigKey() {
+      return this.tpRigKey();
+   }
+
    public int machineVerts() {
       return this.machineVerts;
+   }
+
+   /** W2 (A5/T1): the water-pass texture binding state, for the asset
+    * probe's L3 ("sampled by a consumer") evidence: {surfaceLayer,
+    * sheetLayer, fallLayer, enabled} - enabled = uWaterTex==1 this frame.
+    * Allocation is fine here (probe-only, once per report). */
+   public int[] waterTexLayersProbe() {
+      int s = bf.gfx.Atlas.materialLayer("spillway_water_surface");
+      int h = bf.gfx.Atlas.materialLayer("spillway_water_horizontal");
+      int v = bf.gfx.Atlas.materialLayer("spillway_water_vertical");
+      boolean live = s >= 0 && h >= 0 && v >= 0 && !"1".equals(System.getenv("BF_WATER_TEX_OFF"));
+      return new int[]{s, h, v, live ? 1 : 0};
    }
 
    public int lastFrameWidth() {
@@ -3716,7 +4780,7 @@ public final class Renderer {
       }
       float scale = 1.0F;
       if (world != null && world.electrical != null) {
-         int blockId = BlockRegistry.get().id(modelKey);
+         int blockId = bf.game.BlockRegistry.get().id(modelKey);
          ElectricalSystem.MachineDef def = blockId > 0 ? world.electrical.machineDef(blockId) : null;
          if (def != null) {
             scale = def.visualScale;
@@ -3809,11 +4873,99 @@ public final class Renderer {
          GL45C.glDisable(2884);
          GL45C.glBindVertexArray(var1);
          GL45C.glDrawArrays(4, 0, var2);
+         bf.debug.Observe.countDraw();
          GL45C.glBindVertexArray(0);
          if (this.cullEnabled) {
             GL45C.glEnable(2884);
          }
       }
+   }
+
+   /** ENG-T1 (KIT OPTION A): bind the accum state ONCE for the whole static
+    * kit pass (the same uniform block drawAccum sets per call), then draw
+    * every visible chunk's baked kit VBO. Frustum + distance priority are
+    * inherited from the visibleList walk (chunkVisible + NEAR_FIRST sort).
+    * Counts into the observe kitStaticsDrawn field every frame. */
+   private void drawStaticKitPass(List<Renderer.Mesh> var1) {
+      int var2 = 0;
+
+      for (Renderer.Mesh var4 : var1) {
+         if (var4.kitVerts > 0) {
+            var2++;
+         }
+      }
+
+      this.kitStaticsDrawn = 0;
+      if (var2 != 0) {
+         this.chunkShader.bind();
+         GL45C.glActiveTexture(33984);
+         GL45C.glBindTexture(35866, this.atlas.albedoTexture());
+         GL45C.glActiveTexture(33985);
+         GL45C.glBindTexture(35866, this.atlas.matTexture());
+         GL45C.glActiveTexture(33986);
+         GL45C.glBindTexture(3553, this.blackTex());
+         this.chunkShader.set("uAlbedo", 0);
+         this.chunkShader.set("uMat", 1);
+         this.chunkShader.set("uRT", 2);
+         this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+         this.chunkShader.set("uVP", this.vp);
+         this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
+         this.chunkShader.set("uSunColor", this.sunColor);
+         this.chunkShader.set("uSkyAmbient", this.skyAmbient);
+         this.chunkShader.set("uGroundBounce", this.groundBounce);
+         this.chunkShader.set("uFogColor", this.fogColor);
+         this.chunkShader.set("uFogDensity", this.curFogDensity);
+         this.chunkShader.set("uDebug", 0);
+         this.chunkShader.set("uCheap", this.softwareGL ? 1 : 0);
+         this.chunkShader.set("uGI", 0.0F);
+         this.chunkShader.set("uShadow", 0.0F);
+         this.chunkShader.set("uUnder", 0);
+         this.chunkShader.set("uUnderDepth", 0.0F);
+         this.chunkShader.set("uGhost", 0);
+         this.chunkShader.set("uOffset", 0.0F, 0.0F, 0.0F);
+         // ENG-T4: the Environmental Shear Vector + wind clock for the sway band
+         this.chunkShader.set("uWindDir", this.windDirX, this.windDirZ);
+         this.chunkShader.set("uWindPhase", this.windPhase);
+         this.bindChunkPhase7Textures(this.chunkShader, 4, 5);
+         GL45C.glDisable(2884);
+
+         for (Renderer.Mesh var5 : var1) {
+            if (var5.kitVerts > 0) {
+               GL45C.glBindVertexArray(var5.kitVao);
+               GL45C.glDrawArrays(4, 0, var5.kitVerts);
+               bf.debug.Observe.countDraw();
+               this.kitStaticsDrawn += var5.kitCells;
+               this.kitSwayCellsDrawn += var5.kitSwayCells;
+            }
+         }
+
+         GL45C.glBindVertexArray(0);
+         if (this.cullEnabled) {
+            GL45C.glEnable(2884);
+         }
+
+         bf.debug.Observe.noteKit(this.kitStaticsDrawn, this.kitDynamicsDrawn, this.kitDroppedCells);
+         // ENG-T4: the sway lane's honest state, noted AFTER the real GL draw -
+         // amplitude > 0 with the named Environmental Shear driver + the wind
+         // clock phase (supersedes the appendKit placeholder zero above).
+         bf.debug.Observe.noteFloraSway(KIT_SWAY_WIND_AXIS_AMPLITUDE, this.windDriverName);
+         bf.debug.Observe.noteStructureWindPhase(this.windPhase);
+      }
+   }
+
+   /** ENG-T1: the static kit VBOs inside the cascade shadow pass - one bind
+    * of shadowProg is already active at the call site; each visible chunk's
+    * baked kit geometry draws as arrays in the same 13-float layout. */
+   private void drawStaticKitShadow(List<Renderer.Mesh> var1) {
+      for (Renderer.Mesh var3 : var1) {
+         if (var3.kitVerts > 0) {
+            GL45C.glBindVertexArray(var3.kitVao);
+            GL45C.glDrawArrays(4, 0, var3.kitVerts);
+            bf.debug.Observe.countDraw();
+         }
+      }
+
+      GL45C.glBindVertexArray(0);
    }
 
    private int whiteTex() {
@@ -3872,6 +5024,7 @@ public final class Renderer {
       this.brightShader.set("uThreshold", 1.6F);
       GL45C.glBindVertexArray(this.fsVao);
       GL45C.glDrawArrays(4, 0, 3);
+      bf.debug.Observe.countDraw();
       this.blurShader.bind();
 
       for (int var2 = 0; var2 < 2; var2++) {
@@ -3881,12 +5034,14 @@ public final class Renderer {
          this.blurShader.set("uTex", 0);
          this.blurShader.set("uDir", 1.0F / (float)this.bloomW, 0.0F);
          GL45C.glDrawArrays(4, 0, 3);
+         bf.debug.Observe.countDraw();
          GL45C.glBindFramebuffer(36160, this.bloomFboA);
          GL45C.glActiveTexture(33984);
          GL45C.glBindTexture(3553, this.bloomTexB);
          this.blurShader.set("uTex", 0);
          this.blurShader.set("uDir", 0.0F, 1.0F / (float)this.bloomH);
          GL45C.glDrawArrays(4, 0, 3);
+         bf.debug.Observe.countDraw();
       }
    }
 
@@ -4054,6 +5209,7 @@ public final class Renderer {
          GL45C.glBlendFunc(770, 771);
          GL45C.glLineWidth(1.0F);
          GL45C.glDrawArrays(1, 0, var23.length * 2);
+         bf.debug.Observe.countDraw();
          GL45C.glDisable(3042);
          GL45C.glBindBuffer(34962, 0);
          GL45C.glBindVertexArray(0);
@@ -4156,6 +5312,7 @@ public final class Renderer {
                   GL45C.glBlendFunc(770, 771);
                   GL45C.glDepthMask(false);
                   GL45C.glDrawArrays(1, 0, var56.length * 2);
+                  bf.debug.Observe.countDraw();
                   GL45C.glDepthMask(true);
                   GL45C.glDisable(3042);
                   GL45C.glBindBuffer(34962, 0);
@@ -4269,6 +5426,7 @@ public final class Renderer {
       GL45C.glEnable(3042);
       GL45C.glBlendFunc(770, 771);
       GL45C.glDrawArrays(1, 0, var9.length * 2);
+      bf.debug.Observe.countDraw();
       GL45C.glDisable(3042);
       GL45C.glBindBuffer(34962, 0);
       GL45C.glBindVertexArray(0);
@@ -4286,6 +5444,7 @@ public final class Renderer {
             GL45C.glBindVertexArray(this.crackVao[var2]);
             GL45C.glBindBuffer(34963, this.crackIbo[var2]);
             GL45C.glDrawElements(4, this.crackIndexCount, 5125, 0L);
+            bf.debug.Observe.countDraw();
             GL45C.glBindVertexArray(0);
             GL45C.glDepthMask(true);
             GL45C.glDisable(3042);
@@ -4530,7 +5689,7 @@ public final class Renderer {
    }
 
    public void shutdown() {
-      for (Mesh var2 : this.meshes.values()) {
+      for (Renderer.Mesh var2 : this.meshes.values()) {
          this.deleteMeshParts(var2);
       }
 
@@ -4563,6 +5722,23 @@ public final class Renderer {
       int vboL;
       int iboL;
       int countL;
+      /** ENG-T1 (KIT OPTION A): this chunk's STATIC kit geometry (canopy
+       * plates, flora carriers/meshes, props - everything the old per-frame
+       * appendKit silently dropped at 98%), baked ONCE at chunk-mesh rebuild
+       * into its own persistent VBO in the SAME 13-float accum vertex format
+       * the machine accumulate uses, drawn with the same chunk shader and
+       * frustum/distance-culled exactly like chunk geometry (the visibleList
+       * walk). kitVerts == 0 means nothing was baked for this chunk.
+       * deleteMeshParts frees these with the rest of the mesh parts. */
+      int kitVao;
+      int kitVbo;
+      int kitVerts;
+      /** ENG-T1: number of kit CELLS baked into kitVao (observe counts draw
+       * cells, matching the dynamic lane's kitDynamicsDrawn unit). */
+      int kitCells;
+      /** ENG-T4: baked cells carrying the sway marker (flora + tree-provenance
+       * canopy) - observe evidence for the wind lane. */
+      int kitSwayCells;
       float minY = 0.0F;
       float maxY = 255.0F;
       float minX;

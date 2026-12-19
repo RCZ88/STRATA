@@ -142,6 +142,15 @@ public final class AnimRuntime {
 
          while (this.simCursor < var2.events.size() && var2.events.get(this.simCursor).t * 1000.0 <= this.simTimeMs) {
             DesignBridge.ClipEvent var4 = var2.events.get(this.simCursor++);
+            // W2 (SEAM-5): the PLAYER event lane records into the observe
+            // ring exactly like the ONE mob call site
+            // (BoxmodelMob.fireClipCosmeticEvents:159). entityId 0 = the
+            // player dispatcher (AnimRuntime.Player IS the player channel;
+            // this is not a third dispatcher). One branch, off by default.
+            if (bf.debug.Observe.ENABLED) {
+               bf.debug.Observe.recordClipEvent(0, var4.name, (long)this.simTimeMs);
+            }
+
             if (isGameplayEvent(var4.type) && this.sink != null) {
                this.sink.onClipEvent(var4, this.ownerKey, this.clipName, this.actionId);
             }
@@ -164,6 +173,14 @@ public final class AnimRuntime {
 
          while (this.presCursor < var2.events.size() && var2.events.get(this.presCursor).t <= this.presTimeSec) {
             DesignBridge.ClipEvent var4 = var2.events.get(this.presCursor++);
+            // W2 (SEAM-5): player-lane record - see advanceSim. tick here is
+            // the presentation cursor in ms (the lane PresentClock froze
+            // during hitstop reads zero dt, so events hold until the freeze
+            // ends - exactly the R1 presentation-only hitstop law).
+            if (bf.debug.Observe.ENABLED) {
+               bf.debug.Observe.recordClipEvent(0, var4.name, (long)(this.presTimeSec * 1000.0));
+            }
+
             if (!isGameplayEvent(var4.type) && this.sink != null) {
                this.sink.onClipEvent(var4, this.ownerKey, this.clipName, this.actionId);
             }
@@ -311,12 +328,26 @@ public final class AnimRuntime {
       public final Particles particles;
       /** gameplay-lane listener (the EnemyBrain / boss controller) */
       public EventSink gameplay;
+      /** W2 (SEAM-5 reconciliation, engine-wins): the LIVE game already has
+       * surface-aware procedural footsteps for the PLAYER (Main's stepAccum
+       * lane, footstepKind()). The player's AnimRuntime sink SUPPRESSES the
+       * clip-footstep cue so a walking player never double-fires audio;
+       * mob/boss runtimes keep the clip route (they have no procedural
+       * lane). The vanguard walk/run clips still AUTHOR footstep events and
+       * they still record in observe - only the player's duplicate AUDIO
+       * is suppressed. */
+      public final boolean suppressFootstepAudio;
 
       public DefaultSink(bf.game.GameState var0, bf.world.World var1, bf.entity.Entity var2, Particles var3) {
+         this(var0, var1, var2, var3, false);
+      }
+
+      public DefaultSink(bf.game.GameState var0, bf.world.World var1, bf.entity.Entity var2, Particles var3, boolean suppressFootstepAudio) {
          this.state = var0;
          this.world = var1;
          this.anchor = var2;
          this.particles = var3;
+         this.suppressFootstepAudio = suppressFootstepAudio;
       }
 
       @Override
@@ -353,7 +384,7 @@ public final class AnimRuntime {
                   break;
                }
                case "footstep": {
-                  if (this.state != null) {
+                  if (!this.suppressFootstepAudio && this.state != null) {
                      this.state.audio.play(this.world, "footstep_stone", var5, var7 - 0.9, var9, 0.7F);
                   }
                   break;

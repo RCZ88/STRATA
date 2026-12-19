@@ -28,9 +28,9 @@ final class R14Checks {
 
     static bf.ui.kit.KitApp.Services services() {
         return new bf.ui.kit.KitApp.Services() {
-            @Override public GameState state() { return state; }
-            @Override public Player player() { return null; }
-            @Override public PlayerInventory inventory() { return inv; }
+            @Override public bf.game.GameState state() { return state; }
+            @Override public bf.entity.Player player() { return null; }
+            @Override public bf.game.PlayerInventory inventory() { return inv; }
             @Override public bf.item.Equipment equipment() { return equipment; }
             @Override public bf.item.WeaponLoadout loadout() { return new bf.item.WeaponLoadout(); }
             @Override public boolean creativeMode() { return false; }
@@ -39,7 +39,7 @@ final class R14Checks {
             @Override public void regenerate(long seed) { }
             @Override public int saveNow() { return 0; }
             @Override public void quit() { }
-            @Override public void dropStack(ItemStack stack) {
+            @Override public void dropStack(bf.game.ItemStack stack) {
                 if (stack != null && !stack.isEmpty()) dropped += stack.count;
             }
             @Override public boolean equipPiece(int itemId) {
@@ -81,7 +81,7 @@ final class R14Checks {
         for (ItemStack st : inv.slots) {
             if (!st.isEmpty()) n += st.count;
         }
-        ItemStack held = bf.ui.kit.KitApp.heldStack();
+        bf.game.ItemStack held = bf.ui.kit.KitApp.heldStack();
         if (held != null && !held.isEmpty()) n += held.count;
         for (int i = 0; i < 4; i++) {
             if (equipment.slot(i) > 0) n += 1;
@@ -364,7 +364,7 @@ final class R14Checks {
             bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             int heldNow = bf.ui.kit.KitApp.heldStack() == null || bf.ui.kit.KitApp.heldStack().isEmpty()
                 ? 0 : bf.ui.kit.KitApp.heldStack().count;
-            ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
+            bf.game.ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
             if (heldSt != null && !heldSt.isEmpty()) {
                 bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             }
@@ -540,6 +540,56 @@ final class R14Checks {
             }
             check("r14 kb: the original binding is restored",
                 bf.game.Keybinds.key(action) == original);
+
+            // ---- W1 settings battery: the REAL click chain, end to end -----
+            // Proves the exact in-game path mouseDown -> activate(el) ->
+            // Screens.onAction("set.<id>") -> onSettingAction -> registry
+            // stage -> live apply for all three control kinds (the settings
+            // rows are registry-built, so the element shapes here are the
+            // same shapes buildSettingRow produces).
+            bf.gfx.SettingsRegistry.registerAll();
+            double fovBefore = ((Number) bf.gfx.SettingsRegistry.byId("camera.fov").pending).doubleValue();
+            bf.ui.kit.KitElement fovSlider = new bf.ui.kit.KitElement("slider", "set.camera.fov",
+                java.util.List.of(), bf.ui.kit.KitStyle.resolve("slider", java.util.List.of(), null));
+            fovSlider.min = 60; fovSlider.max = 110; fovSlider.value = 95;
+            fovSlider.action = "set.camera.fov";
+            bf.ui.prod.Screens.onAction("set.camera.fov", fovSlider, -1, 0, 0);
+            double fovNow = ((Number) bf.gfx.SettingsRegistry.byId("camera.fov").pending).doubleValue();
+            check("w1 settings: SLIDER click stages+applies camera.fov=95 (pending="
+                + fovNow + ", was " + fovBefore + ")", fovNow == 95.0
+                && bf.gfx.Settings.get().num("fov", 0.0) == 95.0);
+
+            boolean ssrBefore = bf.gfx.Settings.get().bool("ssr");
+            bf.ui.kit.KitElement ssrToggle = new bf.ui.kit.KitElement("toggle", "set.graphics.ssr",
+                java.util.List.of(), bf.ui.kit.KitStyle.resolve("toggle", java.util.List.of(), null));
+            ssrToggle.on = ssrBefore;
+            ssrToggle.action = "set.graphics.ssr";
+            bf.ui.prod.Screens.onAction("set.graphics.ssr", ssrToggle, -1, 0, 0);
+            check("w1 settings: TOGGLE click flips+applies graphics.ssr ("
+                + ssrBefore + " -> " + bf.gfx.Settings.get().bool("ssr") + ")",
+                bf.gfx.Settings.get().bool("ssr") == !ssrBefore);
+
+            bf.ui.kit.KitElement tier = new bf.ui.kit.KitElement("option", "set.graphics.qualityTier",
+                java.util.List.of(), bf.ui.kit.KitStyle.resolve("option", java.util.List.of(), null));
+            tier.options = java.util.List.of("low", "medium", "high", "ultra", "custom");
+            tier.selected = 3; // ULTRA
+            tier.action = "set.graphics.qualityTier";
+            bf.ui.prod.Screens.onAction("set.graphics.qualityTier", tier, -1, 0, 0);
+            Object tierNow = bf.gfx.SettingsRegistry.byId("graphics.qualityTier").pending;
+            Object shadowNow = bf.gfx.SettingsRegistry.byId("graphics.shadowQuality").pending;
+            check("w1 settings: OPTION click stages the COHERENT ultra preset (tier="
+                + tierNow + ", shadowQuality=" + shadowNow + ")",
+                "ultra".equals(String.valueOf(tierNow)) && "ULTRA".equals(String.valueOf(shadowNow)));
+
+            // restore: back to the pre-battery truth so later groups are clean
+            bf.gfx.SettingsRegistry.stage("camera.fov", (int) fovBefore);
+            bf.gfx.SettingsRegistry.stage("graphics.ssr", ssrBefore);
+            bf.gfx.SettingsRegistry.stage("graphics.qualityTier",
+                bf.gfx.SettingsRegistry.detectStagedPreset());
+            bf.gfx.SettingsRegistry.apply();
+            check("w1 settings: battery restores the pre-click state",
+                ((Number) bf.gfx.SettingsRegistry.byId("camera.fov").pending).doubleValue() == fovBefore
+                    && bf.gfx.Settings.get().bool("ssr") == ssrBefore);
         } catch (Throwable t) {
             check("r14 production-ui battery threw: " + t, false);
             t.printStackTrace();
@@ -848,7 +898,7 @@ final class R14Checks {
                 Math.abs(p2.z - 8.0) > 3.0);
 
             // ---- P7: projectile trajectory is a drag-damped parabola ------------
-            ProjectileSpec spec = new ProjectileSpec();
+            bf.entity.ProjectileSpec spec = new bf.entity.ProjectileSpec();
             spec.id = "r14_audit";
             spec.gravityScale = 0.5F;
             spec.drag = 0.99F;
@@ -955,11 +1005,11 @@ final class R14Checks {
             c.stage = bf.world.Chunk.Stage.TERRAIN;
             c.modified = true;
             w.map.put(bf.world.Chunk.key(2, -3), c);
-            Player p = new Player(w);
+            bf.entity.Player p = new bf.entity.Player(w);
             p.setPosition(4.5, 22.2, 4.5);
             p.health = 11;
             p.xp = 5;
-            PlayerInventory pi = new PlayerInventory();
+            bf.game.PlayerInventory pi = new bf.game.PlayerInventory();
             bf.world.save.WorldStateLedger ledger = new bf.world.save.WorldStateLedger();
             sm.enableAsyncWriter();
             check("r14b autosave: async writer live", sm.asyncWriterLive());

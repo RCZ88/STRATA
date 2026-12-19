@@ -377,8 +377,15 @@ void main() {
     float dist = length(uCamPos - vPos);
     float fogF = 1.0 - exp(-dist * dist * uFogDensity);
     if (uUnder == 1) {
-        vec3 uwFog = vec3(0.035, 0.13, 0.18) * (0.25 + vSky * 0.75);
-        color = mix(color, uwFog, clamp(uUnderDepth * 0.35, 0.0, 0.92));
+        // W1 (Stratum 3 water visibility): underwater fog is DISTANCE-based
+        // (Beer-Lambert through the uFogDensity the CPU sets for the dive,
+        // lamp-lifted by Renderer), NOT the old constant uUnderDepth*0.35
+        // wall that flattened the whole drowned stratum at 92% mix one
+        // block from the eye. uFogColor already carries the CPU's underwater
+        // fog color (computeSky), so lamp counterplay brightens the whole
+        // channel; vSky keeps deep/cave water naturally darker.
+        vec3 uwFog = uFogColor * (0.25 + vSky * 0.75);
+        color = mix(color, uwFog, clamp(fogF, 0.0, 0.95));
     } else if (uUnder == 2) {
         color = mix(color, vec3(0.42, 0.1, 0.02), clamp(uUnderDepth * 0.5, 0.0, 0.95));
     } else {

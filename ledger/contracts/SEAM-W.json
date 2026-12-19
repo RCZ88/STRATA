@@ -1,0 +1,35 @@
+{
+  "format": "strata.contract.v1",
+  "id": "SEAM-W",
+  "title": "canon HEADS <-> melee FSM bridge (the G-C1 two-sided gap)",
+  "producer": "STRATA-ENGINE (attacks.json data + AttackDefs/InputController/Renderer wiring)",
+  "consumer": "DESIGNBRIDGE (rig documents: sockets + geometry ARE the authority the sweep validates against)",
+  "state": "FROZEN - ACK by both sides recorded in one body (SEAM-5 precedent: producer + consumer are in-session together; DESIGNBRIDGE's delivery of the head-mapped v6 rig + SFX banks is taken as the counterparty ACK of the socket-geometry clause)",
+  "ack_messages": ["messages/0003-ACK-STRATA-ENGINE.json"],
+  "body": {
+    "side_1_heads_into_FSM": {
+      "families": {
+        "CUTTER_HEAD": {"roster": ["cutter_blade"], "total_ms": 450, "windows_ms": [0, 171, 270, 450], "cancel_ms": 315, "reach_m": 2.2, "shape": "SPHERE", "clip": "attack_cutter_light"},
+        "PIKE_HEAD": {"roster": ["arc_pike"], "total_ms": 550, "windows_ms": [0, 209, 330, 550], "cancel_ms": 385, "reach_m": 3.2, "shape": "CAPSULE", "element_rider": "+25% ARC conductivity", "clip": "attack_pike_thrust"},
+        "MAUL_HEAD": {"roster": ["breaker_maul"], "total_ms": 750, "windows_ms": [0, 285, 450, 750], "cancel_ms": 525, "reach_m": 2.4, "shape": "BOX", "poise_rider": "2.0x poise, armour shatter vs >=0.75 structural stress (legacy maul rule preserved)", "clip": "attack_maul_heavy"}
+      },
+      "sweep_rule": "the hit capsule is VALIDATED against the EXPORTED rig geometry every time it is measured (DesignBridge parsed document: blade forward extent + lateral from the bones/cubes the player actually sees); the CODE contains no reach constant - reach numbers live in data (items.json weapon.reach, attacks.json referenceReach) and are cross-checked against the measured rig",
+      "active_window_rule": "the FSM active window IS the attack's own data window (attacks.json startup/active/recovery); clip hit events are never a second timing source for damage (gameplay listener stays NULL - MobManager/DangerVolume/InputController keep damage authority)"
+    },
+    "side_2_FSM_weapons_get_held_rig_draw": {
+      "rule": "a weapon whose key resolves a family in AttackDefs AND a boxmodel document draws that document at the live hand socket (grip_r / weapon_hand_r) through the same boneMatrixInto lane as the canon heads - never a floating cube",
+      "mk_rule": "the drawn rig follows the held weapon's family AND mark level; NOTE (measured): the TP lane has no inventory sightline (Renderer holds no GameState ref) so BOTH canon heads and family weapons draw their mk1 document today (Renderer.java held-dispatch passes literal mk 1) - the mk-aware upgrade lands with the inventory sightline, tracked here, not silently"
+    },
+    "both_sides": {
+      "tp_clip_rule": "a live swing through the FSM drives the TP body into the def's anim clip (exact clip name first, TP_CLIP_ALIASES as the declared fallback); the legacy raycast path keeps player.startSwing (FP-only swing) for NON-family held items"
+    }
+  },
+  "reconciliations": [
+    {"conflict": "canon arc_pike sweep 3.2 m vs live items.json reach 4.2 m (pinned by HeadlessTest p10)", "ruling": "ENGINE WINS on the items.json stat (the pin holds, untouched). The family def anchors referenceReach to the ITEM's reach (3.6/4.2/3.6) so reachScale pins 1.0, and authors the sweep geometry AT the canon numbers (reach+dims 2.2/3.2/2.4) - the canon sweep lands exactly, no pinned stat changes, no code constant", "citation": "HeadlessTest.java:2533-2534"},
+    {"conflict": "raw-JSON blade estimate (0.65/0.78/0.97 m) vs the parser-measured extents (0.1125/0.275/0.469 m)", "ruling": "THE PARSER IS AUTHORITATIVE (bone pivots composed + centering shift); the estimate missed pivot composition. Recorded correction in the baseline evidence file E8", "citation": "evidence/STRATA-ENGINE/WO2-S2-baseline/baseline_metrics.txt"}
+  ],
+  "follow_up_blocked": {
+    "item": "blade-anchored live sweep volume (hit test anchored at the animated hand socket instead of the player center)",
+    "block": "needs a sim-lane hand-pose sample; the pose evaluates on the presentation clock (R1). Not in this wave - BLOCKED honestly rather than half-implemented."
+  }
+}

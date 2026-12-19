@@ -36,6 +36,14 @@ public final class Equipment {
       return var0 >= 0 && var0 < SLOTS ? this.items[var0] : 0;
    }
 
+   /** R19 W3 (A7 HUD contract): whether the piece in the given slot belongs
+    * to the named armor set (slot 0 = HEAD — the bathysphere helmet gates
+    * the A7 pressure vignette / breath-fog lane). */
+   public boolean slotIsSet(int var0, String var1) {
+      ArmorRegistry.Piece var2 = ArmorRegistry.pieceFor(this.slot(var0));
+      return var2 != null && var2.set.equals(var1);
+   }
+
    /** Equips into the piece's own slot; returns false for broken/unknown pieces. */
    public boolean equip(int var0) {
       if (var0 <= 0) {

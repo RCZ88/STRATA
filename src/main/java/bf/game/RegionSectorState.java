@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class RegionSectorState {
-   private final List<Sector> sectors = new ArrayList<>();
+   private final List<RegionSectorState.Sector> sectors = new ArrayList<>();
 
    private RegionSectorState() {
    }
@@ -29,7 +29,7 @@ public final class RegionSectorState {
 
          for (JsonElement var4 : var2.getAsJsonArray("sectors")) {
             JsonObject var5 = var4.getAsJsonObject();
-            Sector var6 = new Sector();
+            RegionSectorState.Sector var6 = new RegionSectorState.Sector();
             var6.id = var5.get("id").getAsString();
             var6.name = var5.has("name") ? var5.get("name").getAsString() : var6.id;
             var6.stratum = var5.get("stratum").getAsInt();
@@ -57,12 +57,12 @@ public final class RegionSectorState {
       return this.sectors.size();
    }
 
-   public List<Sector> all() {
+   public List<RegionSectorState.Sector> all() {
       return this.sectors;
    }
 
-   public Sector sector(String var1) {
-      for (Sector var3 : this.sectors) {
+   public RegionSectorState.Sector sector(String var1) {
+      for (RegionSectorState.Sector var3 : this.sectors) {
          if (var3.id.equals(var1)) {
             return var3;
          }
@@ -71,10 +71,10 @@ public final class RegionSectorState {
       return null;
    }
 
-   public List<Sector> sectorsof(int var1) {
+   public List<RegionSectorState.Sector> sectorsof(int var1) {
       ArrayList var2 = new ArrayList();
 
-      for (Sector var4 : this.sectors) {
+      for (RegionSectorState.Sector var4 : this.sectors) {
          if (var4.stratum == var1) {
             var2.add(var4);
          }
@@ -83,24 +83,24 @@ public final class RegionSectorState {
       return var2;
    }
 
-   public Sector sectorAt(StrataLayout var1, int var2, int var3) {
+   public RegionSectorState.Sector sectorAt(StrataLayout var1, int var2, int var3) {
       int var4 = var1.stratumAt(var2, var3);
       double var5 = Math.toDegrees(Math.atan2((double)var3, (double)var2));
-      List<Sector> var7 = this.sectorsof(var4);
+      List<RegionSectorState.Sector> var7 = this.sectorsof(var4);
       if (var7.isEmpty()) {
          return null;
       } else {
-         for (Sector var9 : var7) {
+         for (RegionSectorState.Sector var9 : var7) {
             if (inWedge(var9, var5)) {
                return var9;
             }
          }
 
-         return (Sector)var7.get(0);
+         return (RegionSectorState.Sector)var7.get(0);
       }
    }
 
-   private static boolean inWedge(Sector var0, double var1) {
+   private static boolean inWedge(RegionSectorState.Sector var0, double var1) {
       double var3 = (var1 % 360.0 + 360.0) % 360.0;
       return var0.thetaMin <= var0.thetaMax ? var3 >= var0.thetaMin && var3 < var0.thetaMax : var3 >= var0.thetaMin || var3 < var0.thetaMax;
    }
@@ -142,7 +142,7 @@ public final class RegionSectorState {
    }
 
    public int waterLevelAt(StrataLayout var1, WorldStateLedger var2, int var3, int var4) {
-      Sector var5 = this.sectorAt(var1, var3, var4);
+      RegionSectorState.Sector var5 = this.sectorAt(var1, var3, var4);
       if (var5 == null) {
          return 62;
       } else {

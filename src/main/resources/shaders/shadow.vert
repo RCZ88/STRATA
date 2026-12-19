@@ -22,6 +22,8 @@ layout(std140, binding = 0) uniform GameplayStateUBO {
 
 uniform mat4 uLightVP;
 uniform vec3 uOffset;   // crack-overlay style world shift (0 for everything else)
+uniform vec2 uWindDir;   // ENG-T4: matches chunk.vert's Environmental Shear Vector
+uniform float uWindPhase; // ENG-T4: the wind clock phase (radians)
 
 out vec2 vUV;
 flat out int vLayer;
@@ -30,12 +32,13 @@ void main() {
     vec3 p = aPos + uOffset;
     // vegetation sway (same math as chunk.vert; marker range 1.5..6 only -
     // power/stress bands 8..23 must NOT wobble machines)
+    // ENG-T4: displacement runs along the Environmental Shear Vector.
     if (aAO > 1.5 && aAO < 6.0) {
         float amt = (aAO - 1.5) * 0.55;
-        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7);
-        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4);
-        p.x += w1 * 0.055 * amt;
-        p.z += w2 * 0.045 * amt;
+        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
+        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
+        vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
+        p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
     }
     vUV = aUV;
     vLayer = int(floor(aLayer + 0.5));

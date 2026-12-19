@@ -1,0 +1,19 @@
+{
+  "name": "attack_connect",
+  "seed": 1337,
+  "ticks": 60,
+  "frames": 300,
+  "entity": "kiln_warden",
+  "clip": "idle",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "playerAction": "light_attack",
+  "playerActionAtTick": 1,
+  "playerWeapon": "crucible_vacuum_forge",
+  "label": "SEAM-5 hitstop gate: the real FSM attack (crucible_vacuum_forge family) sweeps its active window into the kiln 2.6m ahead -> applyMeleeHit -> hitStopMs>0 on connect while the camera channels keep moving (fx integrates on frame dt through the freeze)",
+  "spawnPlayer": [
+    0.0,
+    1.0,
+    -1.2
+  ]
+}

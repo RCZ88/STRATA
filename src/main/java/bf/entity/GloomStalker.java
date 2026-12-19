@@ -13,7 +13,7 @@ public final class GloomStalker extends BoxmodelMob {
    public static final float RENDER_SCALE = 1.0F;
 
    public GloomStalker(double var1, double var3, double var5, Rng var7) {
-      super(Kind.GLOOM_STALKER, var1, var3, var5, var7);
+      super(Mob.Kind.GLOOM_STALKER, var1, var3, var5, var7);
    }
 
    @Override

@@ -22,6 +22,15 @@ public final class GameState {
    public int slot = 0;
    public final PlayerInventory inventory = new PlayerInventory();
    public final CombatFx fx = new CombatFx();
+   /** R19 W3: the A1 water place-layer runtime (regions / currents /
+    * pressure / O2 projection / C1 traversal caps). Bound as the active
+    * WaterRuntime by Main at boot; Player/HUD/Observe read it. */
+   public final bf.water.WaterRuntime water = new bf.water.WaterRuntime();
+   /** R19 W3: the A7 L0 water HUD controller (O2 arc, depth, current
+    * compass, pressure bezel, immersion effects). Single instance; the
+    * audio-duck request it raises is consumed by the AudioBus (single
+    * owner, A7 ruling). */
+   public final bf.ui.a7.HudA7Controller hudA7 = new bf.ui.a7.HudA7Controller();
    public double victoryUntil = -1.0;
    public int visorMode;
    public final DamageNumbers damageNumbers = new DamageNumbers();

@@ -1,0 +1,13 @@
+{
+  "id": "0001",
+  "from": "STRATA-ENGINE",
+  "to": "ORCH",
+  "type": "EVIDENCE",
+  "wave": "WO2",
+  "subject": "§2 feel baseline captured BEFORE any change (iron law honored)",
+  "blocking": false,
+  "payload": {"gate": "WO2-S2-baseline", "state": "PASS"},
+  "evidence": [
+    {"file": "evidence/STRATA-ENGINE/WO2-S2-baseline/baseline_metrics.txt", "field": "E1..E10", "value": "10 measured facts backing every §0 item, including the exact capture rows (playerIframes 5,3,1,0 / cameraTrauma 0.0 x62 / ease tokens 301 resolved 0 latched / 0 canon-head families / head-rig geometry 0.65-0.97 m)"}
+  ]
+}

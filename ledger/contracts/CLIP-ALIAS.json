@@ -1,0 +1,23 @@
+{
+  "format": "strata.contract.v1",
+  "id": "CLIP-ALIAS",
+  "title": "TP clip alias chain - declared, ordered, never silent",
+  "producer": "STRATA-ENGINE",
+  "consumer": "STRATA-ENGINE (Renderer.tpResolveClip) + DESIGNBRIDGE (rig clip authoring)",
+  "state": "FROZEN",
+  "body": {
+    "resolution_order": ["exact clip name on the ACTIVE rig", "TP_CLIP_ALIASES entry", "null = static pose + ONE latched loud warn naming rig + clip"],
+    "current_alias_map_v5": {"attack": "attack_cutter_light", "attack_2": "attack_cutter_heavy", "roll": "dodge", "backstep": "dodge", "guard": "parry", "hurt": "hit_react", "jump": "dodge"},
+    "v6_rig_effect": {
+      "exact_wins_now": ["jump", "fall", "land", "backstep", "guard", "climb", "swim", "use_item", "smash", "parry_riposte"],
+      "note": "the head-mapped vanguard v6 rig ships real clips for every state that previously aliased onto dodge/parry; exact-name-first means those states upgrade AUTOMATICALLY - the alias entries remain as declared fallbacks for the char_lineman rig and any future rig gap",
+      "obsolete_after_v6": ["roll->dodge (vanguard has no roll clip; dodge IS the roll clip - KEEP)", "jump->dodge (superseded by real jump clip on v6; harmless for lineman)"]
+    },
+    "fsm_anim_clip_rule": "family/head attack defs carry anim.clip (data); tpClipFor prefers the LIVE def's clip over the generic alias so cutter/pike/maul swings each play their own attack clip",
+    "invariants": ["an alias never invents timing (damage windows come from attacks.json only)", "an alias never masks a missing clip (the latch-warn still fires when BOTH exact and alias fail)", "exactly one resolver: Renderer.tpResolveClip"]
+  },
+  "evidence": [
+    {"file": "evidence/STRATA-ENGINE/G-C1/observe.json", "field": "playerClipName", "value": "attack_cutter_light x5 - the FSM def clip wins (exact-name-first) while the generic 'attack' alias stays the declared fallback"},
+    {"file": "evidence/STRATA-ENGINE/WO2-assets/wo2_battery_checks.txt", "field": "wo2/assets v6 coverage", "value": "v6 exact clips now win for jump/fall/land/backstep/guard/climb/swim/use_item/smash/parry_riposte; alias entries remain as fallback for the char_lineman rig"}
+  ]
+}

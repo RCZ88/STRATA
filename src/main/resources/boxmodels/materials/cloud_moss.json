@@ -1,13 +1,13 @@
 {
   "format": "strata.materials.v1",
   "asset": "cloud_moss",
-  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "note": "ENG-T2 repoint: this canopy kit block owns the dedicated texture 'cloud_moss_surface' in blocks.json (bound for the chunk-mesher channel); the kit path resolves through this sidecar first, so the sidecar now binds the SAME texture the block contract names - cedar needles, not a timber deck. Old binding: lush_moss_turf (the R15 nature diagnostic's 'every canopy plate is a TIMBER DECK' defect).",
   "tileVoxels": 16,
   "slots": [
     {
       "color": "#4E7D70",
-      "texture": "lush_moss_turf",
-      "textureAsset": "lush_moss_turf",
+      "texture": "cloud_moss_surface",
+      "textureAsset": "cloud_moss_surface",
       "target": "block"
     }
   ]

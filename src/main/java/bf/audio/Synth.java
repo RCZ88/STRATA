@@ -90,8 +90,12 @@ public final class Synth {
             return whoosh(var1, 0.26, 1800.0, 380.0, 0.75);
          case "hit_impact":
             return impact(var1, 0.13, 130.0, 0.95);
+         // WO2 (sfx_bank 20261219): the DESIGNED parry voice replaces the
+         // old generic clang IN PLACE (same cue name - bank def: chime,
+         // square 1800->2400 Hz rising ring, dur .25, gain .6, attack .004,
+         // decay .3, noise .0, tune 2.0). The delivered WAV is the reference.
          case "parry_clang":
-            return clang(var1, 0.33);
+            return mix(sweep(var1, 0.25, 1800.0, 2400.0, 0.6), clang(var1, 0.25));
          case "heavy_slam":
             return slam(var1, 0.56);
          case "quest_step":
@@ -207,6 +211,38 @@ public final class Synth {
             return mix(growl(var1, 1.2, 48.0, 0.8, 0.9), waterChurn(var1, 1.0, 0.7, 2));
          case "boss_roar_cathexis":
             return mix(clang(var1, 0.65), chime(0.8));
+         // ===========================================================
+         // WO2 (§4/§5) — THE DESIGNED SFX BANK VOICES, authored from the
+         // DESIGNBRIDGE sfx_bank delivery 20261219 (six sfx.json recipes,
+         // each carrying a rendered WAV reference mix). The native grammar
+         // reproduces each def (voice/wave/freq/freq2/dur/gain/attack/decay/
+         // noise) at 22050 Hz mono; the delivered WAV is the verification
+         // reference, not a shipped asset (the engine audio stays
+         // procedural - zero sample payload, Law 4 discipline).
+         // ===========================================================
+         case "swing_slash":
+            // bank def: slash, saw 900->300 Hz, dur .18, gain .6,
+            // attack .002, decay .12, noise .4
+            return mix(sweep(var1, 0.18, 900.0, 300.0, 0.6),
+               noiseBurst(var1, 0.12, 1400.0, 0.24, 1.6));
+         case "thrust_whoosh":
+            // bank def: whoosh, noise 700->200 Hz, dur .25, gain .5,
+            // attack .08, decay .2, noise .8
+            return mix(whoosh(var1, 0.25, 700.0, 200.0, 0.5),
+               noiseBurst(var1, 0.2, 500.0, 0.4, 1.1));
+         case "maul_thud":
+            // bank def: thump, triangle 90->35 Hz, dur .4, gain .9,
+            // attack .002, decay .14, noise .6
+            return mix(thud(var1, 0.4, 90.0, 0.9),
+               noiseBurst(var1, 0.14, 240.0, 0.54, 0.8));
+         case "shot_crack":
+            // bank def: laser, saw 1600->240 Hz (exp), dur .3, gain .7,
+            // attack .001, decay .1, noise .15
+            return mix(impact(var1, 0.3, 1600.0, 0.7), crack(var1));
+         case "dodge_whoosh":
+            // bank def: whoosh, noise 500->150 Hz, dur .3, gain .45,
+            // attack .08, decay .2, noise .9
+            return whoosh(var1, 0.3, 500.0, 150.0, 0.45);
          // ---- rig-authored machine/NPC voices (previously blip fallbacks)
          case "tick":
             return tick(1250.0, 0.03, 0.4);

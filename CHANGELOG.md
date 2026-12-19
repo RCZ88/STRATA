@@ -63,3 +63,14 @@ User verbatim requests driving this round:
 - `BootProbe.BUILD_STAMP`, both self-healing launchers and the shipped
   `.build-stamp` are bumped to `STRATA-1.0.2` in lockstep, so the fast path
   boots without triggering a rebuild on JRE-only machines.
+
+## 2026-12-19 — WORK ORDER 2: GAMEPLAY & FEEL (WO2)
+- SHARED LEDGER installed (ledger/): ledger.json + contracts SEAM-A/SEAM-W/CLIP-ALIAS + append-only messages + evidence/STRATA-ENGINE/<gate>.
+- SEAM-A closed by measurement: 301 authored ease keys resolve on the strata.ease/1 vocabulary, 0 latched-unknown tokens (the linear fallback is dead for the shipped corpus).
+- G-C1 (SEAM-W): the three canon heads (cutter_blade/arc_pike/breaker_maul) are FSM families with canon windows (450/550/750 ms, cancel 315/385/525, maul 2.0x poise) + charged defs; a held head swings through the FSM and drives the TP body into the def clip; family weapons draw their held rigs at the live hand socket; the sweep capsule is measured from the exported rig documents (bladeExtentInto) and validated against the authored geometry — the code carries no reach constant.
+- §3 pin: dodge i-frames are the ms-exact canon [100,300) sub-window (was 6 whole ticks from t=0, tail ~350 ms). Captures before/after: 5,3,1,0 → 0,1,1,0.
+- §4 feedback: dodge/roll/backstep camera moments wired at the executor hook (trauma +0.10/+0.14, FOV +7.0 measured in capture); poise break +0.62/-9.0/150 ms; jump +0.05. Parry/land channels pre-existing (R18 W4), cited.
+- §5 SFX: the six delivered bank recipes (swing_slash/thrust_whoosh/maul_thud/parry_clang/shot_crack/dodge_whoosh) are real synth cases; CueBank repointed; three previously-unbound rig voices (clang/thud/crack) now resolve; r18/w2 zero-blip parity holds.
+- Assets: head-mapped vanguard_base_rig v6 ingested (24 clips, pack bone, 9 sockets — superset verified); materials sidecar + stem registered; 6 vanguard textures baked (34→40 stems).
+- HeadlessTest: +21 wo2/* checks, series 1973/1, 1974/0, 1974/0 (single fail = the known G1.3 host straddle, R9: budget untouched).
+- BLOCKED (honest): kit-buffer fix (Order 1 §3, needs a renderer wave), eco-drops (SEAM-4 producer data), §8-§11 follow-up wave — ledger message 0004.

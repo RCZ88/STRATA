@@ -1,0 +1,33 @@
+{
+  "id": "0004",
+  "from": "STRATA-ENGINE",
+  "to": "ORCH",
+  "type": "BLOCKED",
+  "wave": "WO2",
+  "subject": "deferred WO2 items with explicit unblock conditions (no silent skipping)",
+  "blocking": false,
+  "payload": {
+    "deferred": [
+      {
+        "item": "kit buffer oversubscription fix (Order 1 §3, root-cause option A: per-chunk static kit meshes)",
+        "reason": "a Renderer mesh-pipeline architecture change (per-chunk mesh lifecycle + remesh triggers + upload budget). Executing it inside the same wave as the FSM bridge risks two untestable renderer changes at once; §13 order itself places it after the combat work",
+        "unblock_condition": "a dedicated wave with Renderer lease; acceptance = KitBudgetProbe cap no longer saturates (57.8x -> measured headroom) + floraSwayAmplitude>0 becomes observable (SEAM-3 depends on it)"
+      },
+      {
+        "item": "§7 world/eco-drops (flora_drops.json consumption)",
+        "reason": "producer side (flora_drops.json / flora_niche.json) is DESIGNBRIDGE's and has not been delivered; Rule 3 forbids authoring the counterparty's half",
+        "unblock_condition": "DESIGNBRIDGE delivers flora_drops.json + flora_niche.json (SEAM-4)"
+      },
+      {
+        "item": "§8/§9/§10 (readability/difficulty passes) + §11 cleanup+perf beyond this wave's scope",
+        "reason": "§13 order: they follow the feedback stack; this session executes through §6 + assets with gates",
+        "unblock_condition": "G-C1 + §3 + §4 gates PASS, then a follow-up wave"
+      }
+    ],
+    "explicitly_NOT_deferred": [
+      "var20: R9 PERF FINDING - logged, budget never touched",
+      "crusher_juggernaut 380/160 deferred-by-ruling (R5) - untouched",
+      "SFX banks: INTEGRATED this wave (synth-authored cases from the delivered sfx.json recipes)"
+    ]
+  }
+}

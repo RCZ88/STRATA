@@ -42,8 +42,8 @@ public final class RegionFlora {
    private static final int GROUND_SALT = 770017;
    private final WorldGen gen;
    private final StructureLoader structures;
-   private final Map<Integer, Plan> plans = new HashMap<>();
-   private final Map<String, Override> overrides = new HashMap<>();
+   private final Map<Integer, RegionFlora.Plan> plans = new HashMap<>();
+   private final Map<String, RegionFlora.Override> overrides = new HashMap<>();
    private final List<double[]> sectorRanges = new ArrayList<>();
    private final List<String> sectorIds = new ArrayList<>();
    private long stamped;
@@ -85,7 +85,7 @@ public final class RegionFlora {
 
             for (JsonElement var5 : var4) {
                JsonObject var6 = var5.getAsJsonObject();
-               Plan var7 = new Plan();
+               RegionFlora.Plan var7 = new RegionFlora.Plan();
                var7.stratum = var6.get("stratum").getAsInt();
                var7.name = var6.has("name") ? var6.get("name").getAsString() : ("Stratum " + var7.stratum);
                var7.density = var6.has("density") ? var6.get("density").getAsFloat() : 1.0F;
@@ -116,7 +116,7 @@ public final class RegionFlora {
             if (var18.has("sectorOverrides")) {
                for (JsonElement var8 : var18.getAsJsonArray("sectorOverrides")) {
                   JsonObject var9 = var8.getAsJsonObject();
-                  Override var10 = new Override();
+                  RegionFlora.Override var10 = new RegionFlora.Override();
                   var10.densityMul = var9.has("densityMul") ? var9.get("densityMul").getAsFloat() : 1.0F;
                   var10.lithoChanceMul = var9.has("lithoChanceMul") ? var9.get("lithoChanceMul").getAsFloat() : 1.0F;
                   if (var9.has("canopyAdd")) {
@@ -177,12 +177,12 @@ public final class RegionFlora {
       }
    }
 
-   private List<Entry> readEntries(JsonArray var1) {
+   private List<RegionFlora.Entry> readEntries(JsonArray var1) {
       ArrayList var2 = new ArrayList();
 
       for (JsonElement var3 : var1) {
          JsonObject var4 = var3.getAsJsonObject();
-         Entry var5 = new Entry();
+         RegionFlora.Entry var5 = new RegionFlora.Entry();
          var5.key = var4.get("key").getAsString();
          var5.weight = var4.has("weight") ? var4.get("weight").getAsInt() : 1;
          var2.add(var5);
@@ -192,7 +192,7 @@ public final class RegionFlora {
    }
 
    public boolean hasPlan(int var1) {
-      Plan var2 = this.plans.get(var1);
+      RegionFlora.Plan var2 = this.plans.get(var1);
       return var2 != null && !var2.postRelease;
    }
 
@@ -234,7 +234,7 @@ public final class RegionFlora {
     * chunk independently computes the IDENTICAL accepted set. */
    public void decorate(Chunk var1) {
       int var2 = this.gen.getStratumAt(var1.cx * 16 + 8, var1.cz * 16 + 8);
-      Plan var3 = this.plans.get(var2);
+      RegionFlora.Plan var3 = this.plans.get(var2);
       if (var3 != null && !var3.postRelease) {
          // R14B P2 FIX (the phantom-anchor defect): the greedy Chebyshev-14
          // spacing filter used to run per DECORATING chunk over ITS 3x3
@@ -249,17 +249,17 @@ public final class RegionFlora {
          // winning anchor stamps in EVERY footprint chunk. Cross-stratum
          // phantom stamps (a neighbor stratum's candidates stamped through
          // this chunk's plan) are gone with it.
-         HashMap<Long, List<Cand>> passMemo = new HashMap<>();
+         java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> passMemo = new java.util.HashMap<>();
 
          for (int var10 = -1; var10 <= 1; var10++) {
             for (int var11 = -1; var11 <= 1; var11++) {
                int var12 = var1.cx + var10;
                int var13 = var1.cz + var11;
-               List<Cand> pass = this.ownerPass(passMemo, var12, var13);
+               java.util.List<RegionFlora.Cand> pass = this.ownerPass(passMemo, var12, var13);
                if (pass == null) continue;
 
                for (int var14 = 0; var14 < pass.size(); var14++) {
-                  Cand var15 = pass.get(var14);
+                  RegionFlora.Cand var15 = pass.get(var14);
                   this.stampOne(var1, var15.e, var15.x, var15.z);
                }
             }
@@ -275,18 +275,18 @@ public final class RegionFlora {
     *  many neighbor decorates ask for it. Capped; cleared wholesale when the
     *  cap is hit (chunk passes are cheap to recompute and worlds regenerate
     *  far less than 4096 chunks between flushes in practice). */
-   private final HashMap<Long, List<Cand>> passCache = new HashMap<>();
+   private final java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> passCache = new java.util.HashMap<>();
    private static final int PASS_CACHE_CAP = 4096;
 
    /** The owner chunk's accepted candidate pass: the exact rng stream the old
     *  per-chunk loop produced for (cx,cz) under (cx,cz)'s OWN plan + sector
     *  override, then the greedy Chebyshev-14 filter. Deterministic and
     *  identical for every caller. */
-   private List<Cand> ownerPass(
-           Map<Long, List<Cand>> memo, int var1, int var2
+   private java.util.List<RegionFlora.Cand> ownerPass(
+      java.util.Map<Long, java.util.List<RegionFlora.Cand>> memo, int var1, int var2
    ) {
       Long key = (long)var1 << 32 | var2 & 0xFFFFFFFFL;
-      List<Cand> hit = memo.get(key);
+      java.util.List<RegionFlora.Cand> hit = memo.get(key);
       if (hit != null) return hit;
       hit = this.passCache.get(key);
       if (hit != null) {
@@ -297,16 +297,16 @@ public final class RegionFlora {
          this.passCache.clear();
       }
       int varStratum = this.gen.getStratumAt(var1 * 16 + 8, var2 * 16 + 8);
-      Plan var3 = this.plans.get(varStratum);
+      RegionFlora.Plan var3 = this.plans.get(varStratum);
       if (var3 == null || var3.postRelease) {
          memo.put(key, null);
          return null;
       } else {
          String var4 = this.sectorAt(varStratum, var1 * 16 + 8, var2 * 16 + 8);
-         Override var5 = var4 != null ? this.overrides.get(var4) : null;
+         RegionFlora.Override var5 = var4 != null ? this.overrides.get(var4) : null;
          float var6 = var3.density * (var5 != null ? var5.densityMul : 1.0F);
          float var7 = var3.lithoChance * (var5 != null ? var5.lithoChanceMul : 1.0F);
-         ArrayList<Cand> var8 = new ArrayList<>();
+         ArrayList<RegionFlora.Cand> var8 = new ArrayList<>();
 
          for (int var10 = -1; var10 <= 1; var10++) {
             for (int var11 = -1; var11 <= 1; var11++) {
@@ -323,29 +323,29 @@ public final class RegionFlora {
                   int var17z = var13 * 16 + var14.nextInt(16);
                   // V5.9: position first, then the pool - the Under-Shelf band
                   // (Y < 55) swaps to its own species list before picking.
-                  Entry var17 = this.pickPoolEntry(var3, var17x, var17z, var5, var14);
+                  RegionFlora.Entry var17 = this.pickPoolEntry(var3, var17x, var17z, var5, var14);
                   if (var17 != null) {
-                     var8.add(new Cand(var17x, var17z, var17));
+                     var8.add(new RegionFlora.Cand(var17x, var17z, var17));
                   }
                }
 
                if (var3.litho != null && !var3.litho.isEmpty() && var14.chance(var7)) {
-                  Entry var18 = this.pickLitho(var3, var14);
+                  RegionFlora.Entry var18 = this.pickLitho(var3, var14);
                   if (var18 != null) {
-                     var8.add(new Cand(var12 * 16 + var14.nextInt(16), var13 * 16 + var14.nextInt(16), var18));
+                     var8.add(new RegionFlora.Cand(var12 * 16 + var14.nextInt(16), var13 * 16 + var14.nextInt(16), var18));
                   }
                }
             }
          }
 
-         ArrayList<Cand> var19 = new ArrayList<>();
+         ArrayList<RegionFlora.Cand> var19 = new ArrayList<>();
 
          for (int var20 = 0; var20 < var8.size(); var20++) {
-            Cand var21 = var8.get(var20);
+            RegionFlora.Cand var21 = var8.get(var20);
             boolean var22 = true;
 
             for (int var23 = 0; var23 < var20; var23++) {
-               Cand var24 = var8.get(var23);
+               RegionFlora.Cand var24 = var8.get(var23);
                if (Math.abs(var21.x - var24.x) < 14 && Math.abs(var21.z - var24.z) < 14) {
                   var22 = false;
                   break;
@@ -367,9 +367,9 @@ public final class RegionFlora {
    private static final class Cand {
       final int x;
       final int z;
-      final Entry e;
+      final RegionFlora.Entry e;
 
-      Cand(int var1, int var2, Entry var3) {
+      Cand(int var1, int var2, RegionFlora.Entry var3) {
          this.x = var1;
          this.z = var2;
          this.e = var3;
@@ -403,9 +403,9 @@ public final class RegionFlora {
    }
 
    public String provenanceAt(int var1, int var2, int var3) {
-      Anchor[] var4 = this.acceptedAnchorsNear(Math.floorDiv(var1, 16), Math.floorDiv(var3, 16));
+      RegionFlora.Anchor[] var4 = this.acceptedAnchorsNear(Math.floorDiv(var1, 16), Math.floorDiv(var3, 16));
 
-      for (Anchor var5 : var4) {
+      for (RegionFlora.Anchor var5 : var4) {
          if (this.anchorCovers(var5, var1, var2, var3)) {
             return var5.key;
          }
@@ -418,11 +418,11 @@ public final class RegionFlora {
     * maxDist blocks - powers the "NEARBY:" proximity debug line. Returns
     * "KEY (+Dm)" or null. */
    public String nearestAnchorTag(int var1, int var2, int var3) {
-      Anchor[] var4 = this.acceptedAnchorsNear(Math.floorDiv(var1, 16), Math.floorDiv(var2, 16));
+      RegionFlora.Anchor[] var4 = this.acceptedAnchorsNear(Math.floorDiv(var1, 16), Math.floorDiv(var2, 16));
       String var5 = null;
       double var6 = (double)var3;
 
-      for (Anchor var9 : var4) {
+      for (RegionFlora.Anchor var9 : var4) {
          double var10 = Math.hypot((double)var9.x - (double)var1, (double)var9.z - (double)var2);
          if (var10 < var6) {
             var6 = var10;
@@ -442,32 +442,32 @@ public final class RegionFlora {
     *  stamp cells near the query chunk, matching what decorate() really did.
     *  provenanceAt/NEARBY/debug gates all read this, so the debug answers can
     *  no longer report phantom trees. */
-   private Anchor[] acceptedAnchorsNear(int var1, int var2) {
-      HashMap<Long, List<Cand>> memo = new HashMap<>();
+   private RegionFlora.Anchor[] acceptedAnchorsNear(int var1, int var2) {
+      java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> memo = new java.util.HashMap<>();
       java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
-      ArrayList<Anchor> out = new ArrayList<>();
+      ArrayList<RegionFlora.Anchor> out = new ArrayList<>();
 
       for (int dx = -1; dx <= 1; dx++) {
          for (int dz = -1; dz <= 1; dz++) {
-            List<Cand> pass = this.ownerPass(memo, var1 + dx, var2 + dz);
+            java.util.List<RegionFlora.Cand> pass = this.ownerPass(memo, var1 + dx, var2 + dz);
             if (pass == null) continue;
 
-            for (Cand c : pass) {
+            for (RegionFlora.Cand c : pass) {
                Long id = (long)c.x << 32 | c.z & 0xFFFFFFFFL;
                if (seen.add(id)) {
-                  out.add(new Anchor(c.x, c.z, c.e.key));
+                  out.add(new RegionFlora.Anchor(c.x, c.z, c.e.key));
                }
             }
          }
       }
 
-      return out.toArray(new Anchor[0]);
+      return out.toArray(new RegionFlora.Anchor[0]);
    }
 
    /** Does the accepted anchor place structure geometry covering world cell
     * (x,y,z)? Applies stampOne's exact footprint math (footprint-max anchor,
     * cliff reject) so rejected candidates never mislabel. */
-   private boolean anchorCovers(Anchor var1, int var2, int var3, int var4) {
+   private boolean anchorCovers(RegionFlora.Anchor var1, int var2, int var3, int var4) {
       if (var1.key.equals("special:kelp_cluster")) {
          return Math.abs(var2 - var1.x) <= 1 && Math.abs(var4 - var1.z) <= 1;
       } else {
@@ -506,7 +506,7 @@ public final class RegionFlora {
    /** V5.9 UNDERSTORY PASS (canon Pass 6): per-chunk ground species stamped as
     * flora_prop carrier blocks (single cell, no cross-chunk footprint needed).
     * Uses its own salt so the canopy rng stream stays bit-identical to v5.8. */
-   private void decorateGroundcover(Chunk var1, Plan var2) {
+   private void decorateGroundcover(Chunk var1, RegionFlora.Plan var2) {
       if (var2.groundcover != null && !var2.groundcover.isEmpty()) {
          Rng var3 = Rng.seed2(this.gen.seed(), GROUND_SALT, var1.cx, var1.cz);
          int var4 = (int)var2.groundcoverDensity;
@@ -536,7 +536,7 @@ public final class RegionFlora {
          for (int[] var11 : var5) {
             int var12 = var1.cx * 16 + var11[0];
             int var13 = var1.cz * 16 + var11[1];
-            Entry var14 = this.pickUnderShelfOrGround(var2, var12, var13, var3);
+            RegionFlora.Entry var14 = this.pickUnderShelfOrGround(var2, var12, var13, var3);
             if (var14 != null) {
                this.stampOne(var1, var14, var12, var13);
             }
@@ -544,13 +544,13 @@ public final class RegionFlora {
       }
    }
 
-   private Entry pickPoolEntry(Plan var1, int var2, int var3, Override var4, Rng var5) {
-      List<Entry> var6 = this.activePool(var1, var2, var3);
+   private RegionFlora.Entry pickPoolEntry(RegionFlora.Plan var1, int var2, int var3, RegionFlora.Override var4, Rng var5) {
+      List<RegionFlora.Entry> var6 = this.activePool(var1, var2, var3);
       return this.pickWeighted(var6, var4 != null && var4.canopyAdd != null && var6 == var1.canopy ? var4.canopyAdd : null, var5, var6.isEmpty() ? null : var6.get(0));
    }
 
-   private Entry pickUnderShelfOrGround(Plan var1, int var2, int var3, Rng var4) {
-      List<Entry> var5 = this.activePool(var1, var2, var3);
+   private RegionFlora.Entry pickUnderShelfOrGround(RegionFlora.Plan var1, int var2, int var3, Rng var4) {
+      List<RegionFlora.Entry> var5 = this.activePool(var1, var2, var3);
       if (var5 != var1.groundcover && var1.groundcover != null && !var1.groundcover.isEmpty()) {
          var5 = var1.groundcover;
       }
@@ -559,7 +559,7 @@ public final class RegionFlora {
    }
 
    /** The Under-Shelf band (Y < underShelfY) swaps to the underShelf pool. */
-   private List<Entry> activePool(Plan var1, int var2, int var3) {
+   private List<RegionFlora.Entry> activePool(RegionFlora.Plan var1, int var2, int var3) {
       if (var1.underShelf != null && !var1.underShelf.isEmpty()) {
          int var4 = this.gen.heightAt(var2, var3) + 1;
          if (var4 < var1.underShelfY) {
@@ -570,15 +570,15 @@ public final class RegionFlora {
       return var1.canopy;
    }
 
-   private Entry pickWeighted(List<Entry> var1, List<Entry> var2, Rng var3, Entry var4) {
+   private RegionFlora.Entry pickWeighted(List<RegionFlora.Entry> var1, List<RegionFlora.Entry> var2, Rng var3, RegionFlora.Entry var4) {
       int var5 = 0;
 
-      for (Entry var6 : var1) {
+      for (RegionFlora.Entry var6 : var1) {
          var5 += var6.weight;
       }
 
       if (var2 != null) {
-         for (Entry var7 : var2) {
+         for (RegionFlora.Entry var7 : var2) {
             var5 += var7.weight;
          }
       }
@@ -589,7 +589,7 @@ public final class RegionFlora {
          int var8 = var3.nextInt(var5);
          int var9 = 0;
 
-         for (Entry var10 : var1) {
+         for (RegionFlora.Entry var10 : var1) {
             var9 += var10.weight;
             if (var8 < var9) {
                return var10;
@@ -597,7 +597,7 @@ public final class RegionFlora {
          }
 
          if (var2 != null) {
-            for (Entry var11 : var2) {
+            for (RegionFlora.Entry var11 : var2) {
                var9 += var11.weight;
                if (var8 < var9) {
                   return var11;
@@ -609,17 +609,17 @@ public final class RegionFlora {
       }
    }
 
-   private Entry pickLitho(Plan var1, Rng var2) {
+   private RegionFlora.Entry pickLitho(RegionFlora.Plan var1, Rng var2) {
       int var3 = 0;
 
-      for (Entry var4 : var1.litho) {
+      for (RegionFlora.Entry var4 : var1.litho) {
          var3 += var4.weight;
       }
 
       int var5 = var2.nextInt(var3);
       int var6 = 0;
 
-      for (Entry var7 : var1.litho) {
+      for (RegionFlora.Entry var7 : var1.litho) {
          var6 += var7.weight;
          if (var5 < var6) {
             return var7;
@@ -629,7 +629,7 @@ public final class RegionFlora {
       return var1.litho.get(0);
    }
 
-   private void stampOne(Chunk var1, Entry var5, int var6, int var7) {
+   private void stampOne(Chunk var1, RegionFlora.Entry var5, int var6, int var7) {
       if (var5 == null) {
          return;
       }
@@ -787,12 +787,12 @@ public final class RegionFlora {
       int stratum;
       String name;
       float density;
-      List<Entry> canopy = new ArrayList<>();
-      List<Entry> litho;
+      List<RegionFlora.Entry> canopy = new ArrayList<>();
+      List<RegionFlora.Entry> litho;
       float lithoChance;
-      List<Entry> groundcover;
+      List<RegionFlora.Entry> groundcover;
       float groundcoverDensity = 3.0F;
-      List<Entry> underShelf;
+      List<RegionFlora.Entry> underShelf;
       int underShelfY = 55;
       boolean postRelease;
    }
@@ -800,6 +800,6 @@ public final class RegionFlora {
    private static final class Override {
       float densityMul = 1.0F;
       float lithoChanceMul = 1.0F;
-      List<Entry> canopyAdd;
+      List<RegionFlora.Entry> canopyAdd;
    }
 }

@@ -1,0 +1,23 @@
+{
+  "id": "0006",
+  "from": "STRATA-ENGINE",
+  "to": "ORCH",
+  "type": "DONE",
+  "wave": "WO2 §13 steps 1-5",
+  "subject": "G-C1 bridge + §3 pin + §4 feedback - all gates PASS with captures",
+  "blocking": false,
+  "payload": {
+    "gc1_side_1": "the three canon heads are FSM families (CUTTER_HEAD/PIKE_HEAD/MAUL_HEAD) with canon windows 450/550/750 ms (cancel 315/385/525, maul poiseScale 2.0) + charged defs; a held head swings through the FSM and the TP body plays the def clip (attack_cutter_light in capture, 5 frames, bone_matrix orientation, arc-tracing tip)",
+    "gc1_side_2": "family weapons draw their held-rig documents at the live hand socket (WeaponLoadout.familyWeaponModel, all 7 roster keys x mk1..3, same lane as canon heads)",
+    "seam_w_sweep": "bladeExtentInto measures the exported rig through the parser (rim 0.1125/0.8125 m, pinner 0.275/0.7431 m, clamp 0.46875/0.8063 m); the loud runtime latch prints measured vs authored on every head-family swing; the code carries no reach constant; reachScale pins 1.0 with referenceReach anchored to the item stats (pinned p10 4.2 m untouched)",
+    "s3_pin": "i-frames are the ms-exact canon [100,300) sub-window: capture AFTER shows 0,1,1,0 vs BEFORE 5,3,1,0 - windup vulnerable, no 350 ms tail",
+    "s4_feedback": "dodge/roll/backstep camera moments wired at the executor hook (Player.onDodge, Main-bound): capture shows trauma 0.14 + FOV 7.0 on the dodge frame decaying exp(-dt*9); poise break now lands +0.62/-9.0/150ms; jump +0.05; parry/land pre-existing channels cited unchanged",
+    "s5_sfx": "the six delivered bank recipes are real Synth cases; CueBank repointed; the rig's clang/thud/crack voices (previously blip-fallback class) now resolve; 5 new v6 voices mapped; r18/w2 zero-blip parity holds"
+  },
+  "evidence": [
+    {"file": "evidence/STRATA-ENGINE/G-C1/GATE_REPORT.txt", "field": "AFTER playerClipName", "value": "attack_cutter_light x5, handSubmitted true, bone_matrix, tip arc (-1.68,78.84,-0.23)->(-1.32,79.26,-0.65)->(-1.76,78.67,-0.53)"},
+    {"file": "evidence/STRATA-ENGINE/WO2-S3-pins/GATE_REPORT.txt", "field": "playerIframes", "value": "BEFORE 5,3,1,0 (tail ~350 ms) -> AFTER 0,1,1,0 (ms-exact 100..300 ms)"},
+    {"file": "evidence/STRATA-ENGINE/WO2-S3-pins/GATE_REPORT.txt", "field": "cameraTrauma/cameraFovDeg on the dodge frame", "value": "BEFORE 0.0/0.0 x62 -> AFTER 0.14/7.0 decaying"},
+    {"file": "evidence/STRATA-ENGINE/WO2-assets/wo2_battery_checks.txt", "field": "wo2/* battery", "value": "21 PASS lines; full battery series 1973/1, 1974/0, 1974/0 (single fail = G1.3 host straddle, R9)"}
+  ]
+}

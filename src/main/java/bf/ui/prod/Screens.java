@@ -904,7 +904,7 @@ public final class Screens {
 
         // owned compatible pieces, deduped by id, sorted mk-desc
         Map<Integer, Integer> owned = new LinkedHashMap<>();
-        for (int i = 0; i < PlayerInventory.SIZE; i++) {
+        for (int i = 0; i < bf.game.PlayerInventory.SIZE; i++) {
             var st = s.inventory().get(i);
             if (st.isEmpty()) continue;
             var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
@@ -1301,7 +1301,7 @@ public final class Screens {
                 ? rt.gpuName.toUpperCase() + " (VENDOR " + rt.glVendor.toUpperCase() + ")"
                 : "GL CONTEXT NOT UP YET";
             setIfChanged("disp.gpuActive", "ACTIVE NOW: " + active);
-            List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
+            java.util.List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
             setIfChanged("disp.gpuDetected", "DETECTED ADAPTERS: "
                 + (adapters.isEmpty() ? "ENUMERATION UNAVAILABLE ON THIS PLATFORM" : String.join(" | ", adapters)));
             setIfChanged("disp.gpuSaved", bf.gfx.GpuPrefs.savedModeLabel());
@@ -1659,7 +1659,7 @@ public final class Screens {
 
             // ---- settings apply/revert/reset
             case "set.apply" -> {
-                List<String> failures = bf.gfx.SettingsRegistry.apply();
+                java.util.List<String> failures = bf.gfx.SettingsRegistry.apply();
                 if (failures.isEmpty()) {
                     s.toast("SETTINGS APPLIED");
                     KitApp.notify("SETTINGS", "APPLIED");

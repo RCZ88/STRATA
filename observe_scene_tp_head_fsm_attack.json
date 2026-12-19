@@ -1,0 +1,14 @@
+{
+  "name": "tp_head_fsm_attack",
+  "seed": 1337,
+  "ticks": 120,
+  "frames": 400,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "playerWeapon": "cutter_blade",
+  "playerAction": "light_attack",
+  "playerActionAtTick": 2,
+  "label": "WO2 G-C1 gate (SEAM-W): a held canon HEAD attacks through the FSM - family CUTTER_HEAD, canon 450ms window, TP body enters the def clip attack_cutter_light, the seam-w latch prints the measured rig capsule"
+}

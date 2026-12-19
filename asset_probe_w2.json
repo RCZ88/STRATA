@@ -1,0 +1,89 @@
+{
+  "name": "w2_asset_probe",
+  "seed": 1337,
+  "settleFrames": 6,
+  "frames": 3000,
+  "assets": [
+    {
+      "kind": "flora_variant",
+      "variant": 10,
+      "label": "boxmodel species band (0..43) - good"
+    },
+    {
+      "kind": "flora_variant",
+      "variant": 44,
+      "label": "organic mesh band (44..47) - good"
+    },
+    {
+      "kind": "flora_variant",
+      "variant": 50,
+      "label": "DEAD BAND 48..63 - the invisible-plant class, must read RESOLVED_NOT_DRAWN and latch a WARN"
+    },
+    {
+      "kind": "flora_variant",
+      "variant": 63,
+      "label": "dead band upper edge"
+    },
+    {
+      "kind": "block",
+      "key": "cedar_canopy_plate",
+      "label": "kit canopy plate (id 169, rt3) - the designed-tree paint path"
+    },
+    {
+      "kind": "structure",
+      "key": "tree_sluice_cedar_l",
+      "label": "canopy S1 cedar L - stamps, must reach the kit accum"
+    },
+    {
+      "kind": "structure",
+      "key": "tree_conduit_strangler_xl",
+      "label": "MISSING structure asset - the A4 export backlog, must read MISSING"
+    },
+    {
+      "kind": "boxmodel",
+      "key": "kiln_warden",
+      "clip": "shield_bash",
+      "label": "boss rig: appendModel contract + the 4-event clip"
+    },
+    {
+      "kind": "boxmodel",
+      "key": "char_lineman",
+      "clip": "attack",
+      "socket": "weapon_hand_r",
+      "label": "player fallback rig: weapon_hand_r anchor bone resolves as a socket (D0.1 Fork A)"
+    },
+    {
+      "kind": "boxmodel",
+      "key": "vanguard_base_rig",
+      "clip": "attack_cutter_light",
+      "socket": "grip_r",
+      "label": "player TP rig: grip_r socket + the authored event clip"
+    },
+    {
+      "kind": "texture",
+      "key": "spillway_water_surface",
+      "label": "W5a binding: STATIC_POOL layer - post-fix must read APPLIED (water pass samples it)"
+    },
+    {
+      "kind": "texture",
+      "key": "spillway_water_horizontal",
+      "label": "W5a binding: SPREADING_SHEET / ADVECTIVE_CURRENT layer"
+    },
+    {
+      "kind": "texture",
+      "key": "spillway_water_vertical",
+      "label": "W5a binding: DRAINING_FALL layer (vertical curtains)"
+    },
+    {
+      "kind": "texture",
+      "key": "untitled_7d59_material",
+      "label": "orphaned material PNG - must read LOADED_ONLY"
+    },
+    {
+      "kind": "machine_block",
+      "key": "mach_rotary_drill",
+      "label": "id 193 - the A4 EXPORT backlog: registered machine with no game-side rig"
+    }
+  ],
+  "warmupFrames": 600
+}

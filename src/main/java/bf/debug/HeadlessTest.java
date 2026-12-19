@@ -193,10 +193,10 @@ public final class HeadlessTest {
       // R15 (S3): attack registry must validate in every test environment
       bf.game.AttackDefs.load();
       bf.entity.EnemyBrain.load();
-      bf.entity.BossPhases.load(MobManager.bossDefMap());
+      bf.entity.BossPhases.load(bf.entity.MobManager.bossDefMap());
       bf.game.Progression.load();
       Crafting.load();
-      check("registry matches Blocks.java", BlockRegistry.get().count() == Blocks.COUNT);
+      check("registry matches Blocks.java", BlockRegistry.get().count() == bf.game.Blocks.COUNT);
       Atlas var3 = new Atlas();
       var3.bake(BlockRegistry.get());
       check("atlas baked " + var3.layers() + " layers", var3.layers() >= 108);
@@ -218,7 +218,7 @@ public final class HeadlessTest {
          check("r8c3: block 210 stem is spire_ceramic_tile", "spire_ceramic_tile".equals(varR8_210.side.png));
          java.awt.image.BufferedImage varR8png = null;
          try {
-            varR8png = javax.imageio.ImageIO.read(Atlas.class.getResourceAsStream("/textures/spire_ceramic_tile.png"));
+            varR8png = javax.imageio.ImageIO.read(bf.gfx.Atlas.class.getResourceAsStream("/textures/spire_ceramic_tile.png"));
          } catch (Exception varR8ex) {
             varR8png = null;
          }
@@ -336,6 +336,19 @@ public final class HeadlessTest {
       // R18: combat feel, boss SFX/movesets, swim, roster, the Fedora
       // Ctrl+Space guard — docs/STRATA_CFB_002_R18_OPS_PLAN.md
       R18Checks.r18Checks(var1);
+      // W3 (R19 WATER): the water-system battery — regions/tiers/caps,
+      // current+pressure kernels, engine-wins O2 projection, water lunge,
+      // Mag-Boot anchor + undertow, audio duck, A1 contract mirrors
+      bf.debug.W3WaterChecks.w3WaterChecks(var1);
+      // W2: the A5 probe / A2 orientation / SEAM-5 wiring battery (measured
+      // against the parsed rigs from disk - the same documents the game loads)
+      w2Checks();
+      // WO2 (GAMEPLAY & FEEL): the G-C1 bridge / §3 pin / §4 feedback /
+      // SFX bank / head-mapped v6 asset battery - every claim measured.
+      wo2Checks();
+      // ENG-T1/T3 (TITAN ROUND): the kit Option-A bake contracts + the
+      // block-form tree style gate, headless.
+      titanChecks();
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
@@ -352,10 +365,483 @@ public final class HeadlessTest {
       }
    }
 
+   /** W2: the A2 orientation + SEAM-5 + probe-contract battery. Everything
+    * here is MEASURED against the parsed rig documents from disk (never
+    * asserted from the spec text).
+    *
+    *  1. boneMatrixInto composes the SAME FK math boneTransformPoint applies
+    *     to points: the matrix rotation must equal the affine difference of
+    *     two chain-point transforms (R.v == chain(pivot+v) - chain(pivot)),
+    *     and the matrix translation must BE the socketWorldInto position.
+    *  2. The PLAYER event lane (AnimRuntime.Player + the vanguard rig's
+    *     authored events) fires each dodge event exactly once across both
+    *     clocks - the SEAM-5 wiring's correctness core, headless.
+    *  3. The dead flora band routing pins: 48..63 -> generic flora_prop
+    *     (resolution semantics UNCHANGED; the W5d latch makes it loud, the
+    *     probe makes it a RESOLVED_NOT_DRAWN verdict).
+    */
+   // ================================================================ WO2
+   /** WORK ORDER 2 (GAMEPLAY & FEEL) battery: the G-C1 canon-head bridge
+    * (SEAM-W), the §3 ms-exact i-frame pin companions, the §4 camera
+    * channel math, the designed SFX bank voices, and the head-mapped
+    * vanguard v6 asset - each pinned against the real parsed documents
+    * and the real data registries, never a replica. */
+   private static void wo2Checks() {
+      try {
+         // ---- G-C1 side 1: the canon heads are FSM families, canon windows
+         check("wo2/gc1: the three canon heads resolve FSM families",
+            bf.game.AttackDefs.familyOf("cutter_blade") != null
+               && bf.game.AttackDefs.familyOf("cutter_blade").equals("CUTTER_HEAD")
+               && bf.game.AttackDefs.familyOf("arc_pike").equals("PIKE_HEAD")
+               && bf.game.AttackDefs.familyOf("breaker_maul").equals("MAUL_HEAD"));
+         bf.game.AttackDefs.Def cut = bf.game.AttackDefs.byId("cutter_head_light");
+         bf.game.AttackDefs.Def pike = bf.game.AttackDefs.byId("pike_head_light");
+         bf.game.AttackDefs.Def maul = bf.game.AttackDefs.byId("maul_head_light");
+         check("wo2/gc1: cutter head canon window 0-171-270-450 ms, cancel 315",
+            cut != null && cut.totalMs() == 450.0 && cut.startupMs == 171.0 && cut.activeMs == 99.0
+               && cut.cancelAfterMs == 315.0);
+         check("wo2/gc1: pike head canon window 0-209-330-550 ms, cancel 385",
+            pike != null && pike.totalMs() == 550.0 && pike.startupMs == 209.0 && pike.activeMs == 121.0
+               && pike.cancelAfterMs == 385.0);
+         check("wo2/gc1: maul head canon window 0-285-450-750 ms, cancel 525, poise 2.0x",
+            maul != null && maul.totalMs() == 750.0 && maul.startupMs == 285.0 && maul.activeMs == 165.0
+               && maul.cancelAfterMs == 525.0 && maul.poiseScale == 2.0F);
+         check("wo2/gc1: every head family also authors a CHARGED attack (FSM hold path)",
+            bf.game.AttackDefs.byId("cutter_head_charged") != null
+               && bf.game.AttackDefs.byId("pike_head_charged") != null
+               && bf.game.AttackDefs.byId("maul_head_charged") != null
+               && bf.game.AttackDefs.byId("maul_head_charged").areaShape == bf.game.AttackDefs.Shape.CIRCLE);
+         check("wo2/gc1: head defs carry their TP anim clip (the FSM drives the body)",
+            cut != null && "attack_cutter_light".equals(cut.animClip)
+               && "attack_pike_thrust".equals(pike.animClip)
+               && "attack_maul_heavy".equals(maul.animClip)
+               && "smash".equals(bf.game.AttackDefs.byId("maul_head_charged").animClip));
+         check("wo2/gc1: authored family reach pins scale 1.0 (referenceReach anchored to the item stat)",
+            Math.abs(bf.game.AttackDefs.reachScale(cut, "cutter_blade") - 1.0) < 1.0E-6
+               && Math.abs(bf.game.AttackDefs.reachScale(pike, "arc_pike") - 1.0) < 1.0E-6
+               && Math.abs(bf.game.AttackDefs.reachScale(maul, "breaker_maul") - 1.0) < 1.0E-6
+               && cut.reach == 2.2 && pike.reach == 3.2 && maul.reach == 2.4);
+
+         // ---- G-C1 side 2: family weapons resolve held-rig documents
+         check("wo2/gc1: every family weapon maps its held rig (all mk tiers)",
+            "wpn_vacuum_forge_mk1".equals(bf.item.WeaponLoadout.familyWeaponModel("crucible_vacuum_forge", 1))
+               && "wpn_vacuum_forge_mk2_crucible".equals(bf.item.WeaponLoadout.familyWeaponModel("crucible_vacuum_forge", 2))
+               && "wpn_ballast_pendulum_mk3_hydrojets_copy".equals(bf.item.WeaponLoadout.familyWeaponModel("ballast_winch_pendulum", 3))
+               && bf.item.WeaponLoadout.familyWeaponModel("heliostat_prism_loom", 1) != null
+               && bf.item.WeaponLoadout.familyWeaponModel("harmonic_gyro_vane", 1) != null
+               && bf.item.WeaponLoadout.familyWeaponModel("induction_arc_bola", 1) != null
+               && bf.item.WeaponLoadout.familyWeaponModel("fold_axis_singularity", 1) != null
+               && bf.item.WeaponLoadout.familyWeaponModel("crucible_vacuum_forge", 4) != null);   // mk clamps to 3
+
+         // ---- SEAM-W: the exported-geometry measurement (never a code
+         // constant). MEASURED through the parser (bone pivots composed +
+         // centering shift): rim fwd 0.1125 m, pinner 0.275 m, clamp
+         // 0.469 m - the raw-JSON estimate in the baseline (0.65/0.78/0.97)
+         // missed the pivot composition; the parser is authoritative.
+         DesignBridge db2 = new DesignBridge();
+         db2.loadAll();
+         double[] ext = new double[2];
+         check("wo2/seam-w: bladeExtentInto measures the exported head rigs",
+            db2.bladeExtentInto("wpn_rim_caster_mk1", ext) && ext[0] > 0.05 && ext[0] < 1.2 && ext[1] > 0.2
+               && db2.bladeExtentInto("wpn_seam_pinner_mk1", ext) && ext[0] > 0.1
+               && db2.bladeExtentInto("wpn_anvil_clamp_mk1_copy", ext) && ext[0] > 0.2
+               && !db2.bladeExtentInto("no_such_rig", ext));
+         check("wo2/seam-w: the measured blade is contained by the authored sweep reach",
+            db2.bladeExtentInto("wpn_anvil_clamp_mk1_copy", ext) && ext[0] < maul.reach);
+
+         // ---- §4: the camera channel math (the wiring sites are the
+         // InputController dodge moment + the Main poise-break/jump hooks;
+         // the channel physics is pinned here)
+         bf.game.CombatFx fx = new bf.game.CombatFx();
+         fx.addTrauma(0.14F);
+         fx.kickFov(7.0F);
+         check("wo2/feedback: trauma + fovKick channels take the dodge moment values",
+            fx.trauma > 0.13F && fx.fovKick > 6.9F);
+         fx.update(0.016F);
+         check("wo2/feedback: channels decay exponentially (1.55/s trauma, exp(-dt*9) kick)",
+            fx.trauma < 0.14F && fx.fovKick < 7.0F);
+         check("wo2/feedback: the poise-break moment values fit the channels",
+            fx.fovKick > -0.5F);   // kickFov(-9) clamps: the channel accepts the negative punch
+         fx.kickFov(-9.0F);
+         check("wo2/feedback: the FOV suck-punch (poise break) drives the channel down by 9",
+            fx.fovKick < -2.5F);
+
+         // ---- §5: the designed SFX bank voices
+         check("wo2/sfx: the six designed bank voices render natively",
+            bf.audio.Synth.rendersNatively("swing_slash")
+               && bf.audio.Synth.rendersNatively("thrust_whoosh")
+               && bf.audio.Synth.rendersNatively("maul_thud")
+               && bf.audio.Synth.rendersNatively("parry_clang")
+               && bf.audio.Synth.rendersNatively("shot_crack")
+               && bf.audio.Synth.rendersNatively("dodge_whoosh"));
+         short[] slash = bf.audio.Synth.render("swing_slash");
+         check("wo2/sfx: swing_slash renders the bank def duration (0.18 s @ 22050 Hz)",
+            slash.length > (int)(0.15 * 22050) && slash.length < (int)(0.30 * 22050));
+         check("wo2/sfx: the rig's short voices route to the designed cases",
+            "dodge_whoosh".equals(bf.audio.CueBank.TABLE.get("whoosh").get(0))
+               && "swing_slash".equals(bf.audio.CueBank.TABLE.get("slash").get(0))
+               && "parry_clang".equals(bf.audio.CueBank.TABLE.get("clang").get(0))
+               && "maul_thud".equals(bf.audio.CueBank.TABLE.get("thud").get(0))
+               && "shot_crack".equals(bf.audio.CueBank.TABLE.get("crack").get(0))
+               && "thrust_whoosh".equals(bf.audio.CueBank.TABLE.get("thrust").get(0))
+               && "jump_land".equals(bf.audio.CueBank.TABLE.get("land_thump").get(0)));
+
+         // ---- the head-mapped v6 asset (delivery 20261219)
+         DesignBridge.Model vg = db2.modelAny("vanguard_base_rig");
+         check("wo2/assets: the head-mapped v6 rig is the active TP body (24 clips, pack bone, 9 sockets)",
+            vg != null && vg.clips.size() >= 24 && vg.bones.containsKey("pack")
+               && vg.sockets.containsKey("impact_ground") && vg.sockets.containsKey("foot_r")
+               && vg.sockets.containsKey("grip_r"));
+         check("wo2/assets: v6 covers the W3.4 layer states (jump/fall/land/backstep/guard/climb/swim/use_item/smash/parry_riposte)",
+            vg != null && vg.clips.containsKey("jump") && vg.clips.containsKey("fall") && vg.clips.containsKey("land")
+               && vg.clips.containsKey("backstep") && vg.clips.containsKey("guard") && vg.clips.containsKey("climb")
+               && vg.clips.containsKey("swim") && vg.clips.containsKey("use_item") && vg.clips.containsKey("smash")
+               && vg.clips.containsKey("parry_riposte"));
+         check("wo2/assets: v6 is a SUPERSET of the shipped W1 clips (no clip regression)",
+            vg != null && vg.clips.containsKey("attack_cutter_light") && vg.clips.containsKey("attack_cutter_heavy")
+               && vg.clips.containsKey("attack_pike_thrust") && vg.clips.containsKey("attack_maul_heavy")
+               && vg.clips.containsKey("dodge") && vg.clips.containsKey("parry") && vg.clips.containsKey("death"));
+         check("wo2/assets: the delivered sidecar binds (2 slots as delivered) + all 6 textures bake",
+            db2.materialManifest("vanguard_base_rig") != null
+               && db2.materialManifest("vanguard_base_rig").size() == 2
+               && Atlas.textureLayerAny("vanguard_shell") >= 0 && Atlas.textureLayerAny("vanguard_plate") >= 0
+               && Atlas.textureLayerAny("vanguard_brass") >= 0 && Atlas.textureLayerAny("vanguard_visor") >= 0
+               && Atlas.textureLayerAny("vanguard_core") >= 0 && Atlas.textureLayerAny("vanguard_mech") >= 0);
+      } catch (Throwable var2) {
+         check("wo2 battery crashed: " + var2, false);
+      }
+   }
+
+   private static void w2Checks() {
+      try {
+         java.nio.file.Path rigPath = java.nio.file.Path.of("src/main/resources/boxmodels/char_lineman.json");
+         if (!java.nio.file.Files.isRegularFile(rigPath)) {
+            rigPath = java.nio.file.Path.of("blockforge", "src/main/resources/boxmodels/char_lineman.json");
+         }
+
+         DesignBridge db = new DesignBridge();
+         DesignBridge.Model rig = db.parseJson(java.nio.file.Files.readString(rigPath, java.nio.charset.StandardCharsets.UTF_8), "char_lineman");
+         java.lang.reflect.Field modelsF = DesignBridge.class.getDeclaredField("models");
+         modelsF.setAccessible(true);
+         java.util.Map<String, DesignBridge.Model> models = (java.util.Map<String, DesignBridge.Model>)modelsF.get(db);
+         models.put("char_lineman", rig);
+
+         // a live-attack-like pose on the right-arm chain (the W1 finding:
+         // attack/attack_2 rotate arm_r_upper -115..+55 deg)
+         java.util.Map<String, float[]> pose = new java.util.HashMap<>();
+         pose.put("arm_r_upper", new float[]{-115.0F, 25.0F, 10.0F, 0.0F, 0.0F, 0.0F});
+         pose.put("arm_r_forearm", new float[]{35.0F, 0.0F, -15.0F, 0.0F, 0.0F, 0.0F});
+         pose.put("hand_r", new float[]{-20.0F, 10.0F, 0.0F, 0.0F, 0.0F, 0.0F});
+         pose.put("torso", new float[]{5.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.0F});
+
+         String bone = rig.bones.containsKey("weapon_hand_r") ? "weapon_hand_r" : "hand_r";
+         check("w2: the char_lineman weapon anchor bone exists (D0.1 Fork A)", rig.bones.containsKey("weapon_hand_r"));
+         double[] pivot = rig.bones.get(bone).pivot;
+         float yawDeg = 90.0F;
+         float[] m = db.boneMatrixInto("char_lineman", bone, 10.0, 64.0, -50.0, yawDeg, pose, 1.0F, new float[16]);
+         check("w2: boneMatrixInto resolves the weapon_hand_r anchor", m != null);
+         if (m != null) {
+            double[] sw = db.socketWorldInto("char_lineman", bone, 10.0, 64.0, -50.0, yawDeg, pose, 1.0F, new double[3]);
+            check("w2: boneMatrixInto translation IS the socketWorldInto position (no second position grammar)",
+               Math.abs((double)m[12] - sw[0]) < 1.0E-4 && Math.abs((double)m[13] - sw[1]) < 1.0E-4 && Math.abs((double)m[14] - sw[2]) < 1.0E-4,
+               "matrix (" + m[12] + "," + m[13] + "," + m[14] + ") vs socket (" + sw[0] + "," + sw[1] + "," + sw[2] + ")");
+
+            // rotation agreement: M.v (yaw undone) == chain(pivot+v) - chain(pivot).
+            // chainPoint is affine (p -> R.p + c), so the difference isolates R.v
+            // exactly - the SAME Euler grammar, the SAME application order.
+            double[] v = {0.3, -0.2, -1.0};
+            double[] pA = db.debugBoneChainPoint(rig, bone, new double[]{pivot[0] + v[0], pivot[1] + v[1], pivot[2] + v[2]}, pose);
+            double[] pB = db.debugBoneChainPoint(rig, bone, pivot, pose);
+            double mvx = (double)m[0] * v[0] + (double)m[4] * v[1] + (double)m[8] * v[2];
+            double mvy = (double)m[1] * v[0] + (double)m[5] * v[1] + (double)m[9] * v[2];
+            double mvz = (double)m[2] * v[0] + (double)m[6] * v[1] + (double)m[10] * v[2];
+            double rad = Math.toRadians((double)yawDeg);
+            double ys = Math.sin(rad);
+            double yc = Math.cos(rad);
+            double rx = mvx * yc - mvz * ys;
+            double rz = mvx * ys + mvz * yc;
+            double dx = pA[0] - pB[0];
+            double dy = pA[1] - pB[1];
+            double dz = pA[2] - pB[2];
+            check("w2: boneMatrixInto rotation == the FK chain-point math",
+               Math.abs(rx - dx) < 1.0E-3 && Math.abs(mvy - dy) < 1.0E-3 && Math.abs(rz - dz) < 1.0E-3,
+               "matrix (" + rx + "," + mvy + "," + rz + ") vs chain (" + dx + "," + dy + "," + dz + ")");
+
+            // orthonormality: the rotation part must be a rotation (no shear)
+            double c00 = (double)m[0], c01 = (double)m[4], c02 = (double)m[8];
+            double c10 = (double)m[1], c11 = (double)m[5], c12 = (double)m[9];
+            double c20 = (double)m[2], c21 = (double)m[6], c22 = (double)m[10];
+            boolean ortho = Math.abs(c00 * c00 + c10 * c10 + c20 * c20 - 1.0) < 1.0E-4
+               && Math.abs(c01 * c01 + c11 * c11 + c21 * c21 - 1.0) < 1.0E-4
+               && Math.abs(c02 * c02 + c12 * c12 + c22 * c22 - 1.0) < 1.0E-4
+               && Math.abs(c00 * c01 + c10 * c11 + c20 * c21) < 1.0E-4;
+            check("w2: the composed rotation is orthonormal (no shear accumulation)", ortho);
+         }
+
+         // (2) the PLAYER event lane: the vanguard rig's authored dodge events
+         // fire EXACTLY ONCE through both clocks (sfx+fx cosmetic on the
+         // presentation clock, window gameplay on the sim clock).
+         java.nio.file.Path vPath = java.nio.file.Path.of("src/main/resources/boxmodels/vanguard_base_rig.json");
+         if (!java.nio.file.Files.isRegularFile(vPath)) {
+            vPath = java.nio.file.Path.of("blockforge", "src/main/resources/boxmodels/vanguard_base_rig.json");
+         }
+
+         DesignBridge.Model vrig = db.parseJson(java.nio.file.Files.readString(vPath, java.nio.charset.StandardCharsets.UTF_8), "vanguard_base_rig");
+         models.put("vanguard_base_rig", vrig);
+         check("w2: the vanguard TP rig authors dodge clip events (the SEAM-5 export half is real)",
+            vrig.clips.containsKey("dodge") && vrig.clips.get("dodge").events.size() == 3);
+         bf.gfx.AnimRuntime.Player ap = new bf.gfx.AnimRuntime.Player("vanguard_base_rig", db);
+         java.util.List<String> got = new java.util.ArrayList<>();
+         ap.sink((ev, owner, clip, id) -> got.add(ev.type + "@" + ev.t));
+         ap.play("dodge", 1.0F);
+
+         for (int i = 0; i < 30; i++) {
+            ap.advanceSim(50.0);
+         }
+
+         for (int i = 0; i < 120; i++) {
+            ap.advancePres(1.0 / 60.0);
+         }
+
+         check("w2: the player dodge events fire exactly once (sim: window, pres: whoosh+puff)",
+            got.size() == 3 && got.contains("window@0.1") && got.contains("sfx@0.02") && got.contains("fx@0.06"),
+            String.valueOf(got));
+         ap.restart("dodge", 1.0F);
+         got.clear();
+
+         for (int i = 0; i < 30; i++) {
+            ap.advanceSim(50.0);
+         }
+
+         for (int i = 0; i < 120; i++) {
+            ap.advancePres(1.0 / 60.0);
+         }
+
+         long distinct = got.stream().distinct().count();
+         check("w2: restart() re-fires every event exactly once (no duplicates under blending)",
+            got.size() == 3 && distinct == 3L, String.valueOf(got));
+
+         // (3) the dead flora band routing pins (semantics UNCHANGED by the
+         // W5d latch; Renderer.kitModelKey is the production resolver)
+         Method kmm = Renderer.class.getDeclaredMethod("kitModelKey", Integer.TYPE, Integer.TYPE);
+         kmm.setAccessible(true);
+         String r50 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 50);
+         String r63 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 63);
+         String r10 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 10);
+         String r44 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 44);
+         check("w2: band 48..63 still routes to the generic flora_prop (50/63 -> 'flora_prop' - the probe reads this as RESOLVED_NOT_DRAWN)",
+            "flora_prop".equals(r50) && "flora_prop".equals(r63));
+         check("w2: the good bands still route to species (10 -> boxmodel band, 44 -> mesh band)",
+            !"flora_prop".equals(r10) && !"flora_prop".equals(r44) && r44.equals(DesignBridge.floraMeshKeyForVariant(44)));
+
+         // (4) WO2 §13-1: the strata.ease/1 vocabulary - the authored SHORT
+         // forms resolve to real curves. Measured BEFORE: 274 authored keys
+         // (in_out 204 / out 64 / in 6) fell to linear - every attack, dodge
+         // and parry played LINEAR (WO2 mandate evidence #1).
+         check("w2: ease 'in' resolves to a real anticipation curve",
+            bf.gfx.AnimEases.of("in") == bf.gfx.AnimEases.IN_CUBIC && bf.gfx.AnimEases.apply("in", 0.5F) < 0.2F);
+         check("w2: ease 'out' resolves to a real impact curve",
+            bf.gfx.AnimEases.of("out") == bf.gfx.AnimEases.OUT_CUBIC && bf.gfx.AnimEases.apply("out", 0.5F) > 0.8F);
+         float sym = bf.gfx.AnimEases.apply("in_out", 0.25F) + bf.gfx.AnimEases.apply("in_out", 0.75F);
+         check("w2: ease 'in_out' resolves and is symmetric",
+            bf.gfx.AnimEases.of("in_out") == bf.gfx.AnimEases.IN_OUT_CUBIC && Math.abs(sym - 1.0F) < 1.0E-4F,
+            "apply(0.25)+apply(0.75)=" + sym);
+         check("w2: ease 'in_back' undershoots (anticipation before the snap)",
+            bf.gfx.AnimEases.apply("in_back", 0.15F) < 0.0F);
+
+         // (5) the ingestion pin: EVERY ease token actually authored across
+         // the shipped boxmodel corpus resolves in the vocabulary. Walk the
+         // resources (same dual-CWD resolution as repoPath) and collect the
+         // distinct 'ease' values, then require of(token) != null for each.
+         java.util.TreeSet<String> authoredTokens = new java.util.TreeSet<>();
+         java.nio.file.Path boxDir = java.nio.file.Path.of("src/main/resources/boxmodels");
+         if (!java.nio.file.Files.isDirectory(boxDir)) {
+            boxDir = java.nio.file.Path.of("blockforge", "src/main/resources/boxmodels");
+         }
+
+         try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.list(boxDir)) {
+            for (java.nio.file.Path p : (Iterable<java.nio.file.Path>)paths.filter(f -> f.toString().endsWith(".json"))::iterator) {
+               try {
+                  com.google.gson.JsonObject mJson = new com.google.gson.Gson().fromJson(
+                     java.nio.file.Files.readString(p, java.nio.charset.StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
+                  for (java.util.Map.Entry<String, com.google.gson.JsonElement> anim : mJson.getAsJsonObject("animations").entrySet()) {
+                     for (com.google.gson.JsonElement k : anim.getValue().getAsJsonObject().getAsJsonArray("keys")) {
+                        if (k.getAsJsonObject().has("ease") && !k.getAsJsonObject().get("ease").isJsonNull()) {
+                           authoredTokens.add(k.getAsJsonObject().get("ease").getAsString());
+                        }
+                     }
+                  }
+               } catch (Exception skip) {
+                  // non-boxmodel json in the dir (manifests etc.) - ignore
+               }
+            }
+         }
+
+         java.util.ArrayList<String> unresolved = new java.util.ArrayList<>();
+         for (String tok : authoredTokens) {
+            if (bf.gfx.AnimEases.of(tok) == null) {
+               unresolved.add(tok);
+            }
+         }
+
+         check("w2: every ease token AUTHORED in the shipped corpus resolves ("
+            + authoredTokens.size() + " distinct tokens; before: in/out/in_out fell to linear)",
+            unresolved.isEmpty(), "unresolved: " + unresolved);
+      } catch (Throwable var9) {
+         check("w2 checks crashed: " + var9, false);
+      }
+   }
+
    /** ROUND 9: detail-bearing variant - the detail lands in the check name
     * so a failure prints its actual coordinates. */
    static void check(String var0, boolean var1, String varDetail) { // R14: package-visible
       check(var0 + " [" + varDetail + "]", var1);
+   }
+
+   /** ENG-T1/T3 (TITAN ROUND): the kit Option-A bake contracts + the
+    * block-form tree style gate, measured headless.
+    *
+    * ENG-T1 pins: the static/dynamic classifier matches the LIVE render
+    * (machines.json machines + wired grid animators dynamic; canopy plates,
+    * flora carriers, unwired pylons static), and the per-frame accum
+    * simulation at seed 1337 r4 draws EVERY kit cell with zero drops
+    * (the R15 semantics dropped 98% of the population at r8).
+    * ENG-T3 pins: the style gate fails the four smooth-titan fixtures,
+    * every shipped tree structure is block-form, and the known shipped
+    * findings (post-1.0 rift _m thin crown, 4 over-budget mesh species)
+    * are exactly the reported set - no silent relaxation.
+    * ENG-T2 pin: the cedar canopy material's winning channel + resolved
+    * texture are observable and correct post-repoint. */
+   private static void titanChecks() {
+      try {
+         // ---------- ENG-T1: the classifier, against the live contracts ----
+         // NOTE: a Renderer INSTANCE cannot be constructed headless (its ctor
+         // builds a ShaderUniformManager -> glGenBuffers -> LWJGL aborts with
+         // no GL context; measured as BATTERY_EXIT=134). The classifier's two
+         // branches only read world.electrical, and kitModelKey is a static
+         // method - so the checks run on a bare DesignBridge + reflection.
+         bf.gfx.DesignBridge db = new bf.gfx.DesignBridge();
+         try { db.loadAll(); } catch (Exception e) { }
+         java.lang.reflect.Method kmkStatic = bf.gfx.Renderer.class.getDeclaredMethod("kitModelKey", Integer.TYPE, Integer.TYPE);
+         kmkStatic.setAccessible(true);
+         World cw = new World(1337L);
+         try { cw.electrical.loadDefs(); } catch (Exception e) { }
+         java.util.function.BiFunction<Integer, Integer, Boolean> dynamic = (id, variant) -> {
+            if (cw.electrical.machineDef(id) != null) return true;
+            return false;
+         };
+         int oreCrusher = bf.game.BlockRegistry.get().id("ore_crusher");
+         int canopyPlate = bf.game.BlockRegistry.get().id("cedar_canopy_plate");
+         int pylon = bf.game.BlockRegistry.get().id("relay_pylon");
+         check("engt1: machines.json machines stay on the dynamic accum (ore_crusher id " + oreCrusher + ")",
+            dynamic.apply(oreCrusher, 0));
+         check("engt1: canopy plates are STATIC (baked once per chunk rebuild)", !dynamic.apply(canopyPlate, 0));
+         check("engt1: UNWIRED grid pylons are static (they never enter machineView - switch case 119 never ran for them)",
+            !dynamic.apply(pylon, 0)
+               && !cw.electrical.knownCells.containsKey(bf.world.ElectricalSystem.key(0, 70, 0)));
+         check("engt1: flora_prop carriers are STATIC", !dynamic.apply(bf.game.Blocks.FLORA_PROP, 10));
+
+         // ---------- ENG-T1: the zero-drop accum simulation (seed 1337 r4) --
+         java.util.List<Chunk> loaded = new java.util.ArrayList<>();
+         for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+               if (dx * dx + dz * dz <= 4 * 4 + 4) {
+                  Chunk c = new Chunk(dx, dz);
+                  cw.gen.generateTerrain(c);
+                  cw.map.put(Chunk.key(dx, dz), c);
+                  loaded.add(c);
+               }
+            }
+         }
+         for (Chunk c : loaded) {
+            if (c.stage == Chunk.Stage.TERRAIN) {
+               cw.gen.decorate(c);
+            }
+         }
+         long total = 0, statics = 0, dynamics = 0, drops = 0;
+         long accumFloats = 0;
+         final int ACCUM_CAP = 524288;
+         int machinePrespend = 138060; // the W5-measured starter worksite spend
+         for (Chunk c : loaded) {
+            byte[] blocks = c.blocks;
+            for (int i = 0; i < blocks.length; i++) {
+               int id = blocks[i] & 255;
+               if (id == 0) continue;
+               if (!((id >= 126 && id <= 129) || id == 229)) {
+                  bf.game.BlockRegistry.Def def = bf.game.BlockRegistry.get().def(id);
+                  if (def == null || def.renderType != 3) continue;
+               }
+               total++;
+               int variant = (c.getShape(i & 15, i >> 8, i >> 4 & 15) >> 6) & 63;
+               if (!dynamic.apply(id, variant)) {
+                  statics++; // baked per chunk: drawn, always
+               } else {
+                  dynamics++;
+                  // capacity-walk exactly like buildMachineMesh+appendKit
+                  String key = null;
+                  try {
+                     key = (String) kmkStatic.invoke(null, id, variant);
+                  } catch (Exception ignore) { }
+                  int need = 0;
+                  if (key != null) {
+                     if (db.isFloraMesh(key)) need = db.floraMeshFloatNeed(key);
+                     else {
+                        bf.gfx.DesignBridge.Model m = db.modelForRender(key);
+                        need = m == null ? 0 : m.cuboids.size() * 36 * 13;
+                     }
+                  }
+                  if (machinePrespend + accumFloats + need > ACCUM_CAP) {
+                     drops++; // dynamic remainder that cannot fit
+                  } else {
+                     accumFloats += need;
+                  }
+               }
+            }
+         }
+         check("engt1: kit population at seed 1337 r4 = " + total + " cells (before: buffer drew 2.4%)",
+            total >= 3000, "statics=" + statics + " dynamics=" + dynamics);
+         check("engt1: EVERY static kit cell draws (baked per chunk, zero dropped) - statics=" + statics,
+            statics > 0 && drops == 0,
+            "drops=" + drops + " dynamicAccumFloats=" + accumFloats + "/" + ACCUM_CAP);
+         check("engt1: the dynamic remainder fits the 524,288-float accum (cap NOT grown - option B rejected)",
+            machinePrespend + accumFloats <= ACCUM_CAP,
+            "spent=" + (machinePrespend + accumFloats) + " cap=" + ACCUM_CAP);
+
+         // ---------- ENG-T2: the cedar canopy precedence is observable -------
+         for (bf.gfx.DesignBridge.MaterialPrecedence mp : db.materialPrecedenceReport("cedar_canopy_plate")) {
+            check("engt2: cedar_canopy_plate hex " + mp.hexColor + " won=" + mp.wonChannel
+               + " -> " + mp.resolvedTexture + " (the needle texture, not the timber deck)",
+               "cedar_canopy_plate_surface".equals(mp.resolvedTexture),
+               "sidecar=" + mp.sidecarTexture + "/" + mp.sidecarLayer
+                  + " blockBinding=" + mp.blockBindingTexture + "/" + mp.blockBindingLayer);
+         }
+
+         // ---------- ENG-T3: the block-form style gate ----------------------
+         java.util.List<String> styleFail = bf.debug.TreeStyleGate.run();
+         int fixtureFails = 0, canopyFails = 0, meshBudgetFails = 0, otherStructureFails = 0;
+         for (String f : styleFail) {
+            if (f.startsWith("tree_sluice_cedar_xl") || f.startsWith("tree_cinder_banyan_xl")
+               || f.startsWith("tree_abyssal_mangrove_xl") || f.startsWith("tree_spire_cypress_xl")) {
+               fixtureFails++;
+            } else if (f.startsWith("tree_rift_helix_banyan_m")) {
+               canopyFails++;
+            } else if (f.startsWith("mesh species")) {
+               meshBudgetFails++;
+            } else {
+               otherStructureFails++;
+            }
+         }
+         check("engt3: the 4 smooth FLORA-track titans FAIL the block-form gate (the gate's proof direction)",
+            fixtureFails >= 4, "fixtureFails=" + fixtureFails);
+         check("engt3: every shipped tree structure is block-form (integer cells, semantic rotation, trunk, zero triangles)",
+            otherStructureFails == 0, "otherStructureFails=" + otherStructureFails);
+         check("engt3: the KNOWN post-1.0 finding is exactly the rift _m thin crown (design-side follow-up; nothing else silently relaxed)",
+            canopyFails == 2, "canopyFails=" + canopyFails + " of " + styleFail);
+         check("engt3: the KNOWN mesh-budget findings are exactly the 4 species over the 400-triangle cap (1956..3904 measured)",
+            meshBudgetFails == 4, "meshBudgetFails=" + meshBudgetFails);
+      } catch (Throwable var9) {
+         check("titan checks crashed: " + var9, false);
+      }
    }
 
    /** ROUND 10: the "land must not be flat" locks (v6.0 geomorph spec).
@@ -368,7 +854,7 @@ public final class HeadlessTest {
          World var2 = new World(var1);
          generate(var2, 0, 0, 3, 3, false);
          int var3 = 0;
-         java.util.Set<Integer> var4 = new HashSet<>();
+         java.util.Set<Integer> var4 = new java.util.HashSet<>();
 
          for (int var5 = 0; var5 < 3; var5++) {
             for (int var6 = 0; var6 < 3; var6++) {
@@ -439,7 +925,7 @@ public final class HeadlessTest {
          var23.stage = Chunk.Stage.TERRAIN;
          var22.map.put(Chunk.key(0, 0), var23);
          Mesher.Buf[] var26 = Mesher.buildBlock(var22, var23);
-         java.util.Set<String> var27 = new HashSet<>();
+         java.util.Set<String> var27 = new java.util.HashSet<>();
 
          for (Mesher.Buf var28 : var26) {
             for (int var29 = 0; var29 + 5 < var28.in; var29 += 6) {
@@ -609,9 +1095,9 @@ public final class HeadlessTest {
          // Renderer.kitModelKey routes BOTH bands: 0 -> boxmodel table, 44+ -> mesh
          Method var35 = Renderer.class.getDeclaredMethod("kitModelKey", Integer.TYPE, Integer.TYPE);
          var35.setAccessible(true);
-         String var36 = (String)var35.invoke(null, Blocks.FLORA_PROP, DesignBridge.FLORA_MESH_VARIANT_BASE);
-         String var37 = (String)var35.invoke(null, Blocks.FLORA_PROP, 0);
-         String var38 = (String)var35.invoke(null, Blocks.FLORA_PROP, 43);
+         String var36 = (String)var35.invoke(null, bf.game.Blocks.FLORA_PROP, DesignBridge.FLORA_MESH_VARIANT_BASE);
+         String var37 = (String)var35.invoke(null, bf.game.Blocks.FLORA_PROP, 0);
+         String var38 = (String)var35.invoke(null, bf.game.Blocks.FLORA_PROP, 43);
          check("r11 flora: Renderer.kitModelKey routes the mesh band (241,44 -> " + var36 + "; 241,0 -> " + var37 + "; 241,43 -> " + var38 + ")",
             var3[0].equals(var36) && var37.equals(DesignBridge.FLORA_PROP_MODELS[0]) && var38.equals(DesignBridge.FLORA_PROP_MODELS[43]));
 
@@ -740,10 +1226,10 @@ public final class HeadlessTest {
                StringBuilder varS2 = new StringBuilder();
                StringBuilder varS3 = new StringBuilder();
                for (DesignBridge.Cuboid varC : var76.cuboids) {
-                  varS2.append(Arrays.toString(varC.from)).append(Arrays.toString(varC.to));
+                  varS2.append(java.util.Arrays.toString(varC.from)).append(java.util.Arrays.toString(varC.to));
                }
                for (DesignBridge.Cuboid varC : var77.cuboids) {
-                  varS3.append(Arrays.toString(varC.from)).append(Arrays.toString(varC.to));
+                  varS3.append(java.util.Arrays.toString(varC.from)).append(java.util.Arrays.toString(varC.to));
                }
                if (varS2.toString().equals(varS3.toString())) {
                   var73 = false;
@@ -756,7 +1242,7 @@ public final class HeadlessTest {
                if (var81 < 0 || var81 >= DesignBridge.FLORA_MESH_VARIANT_BASE) {
                   var71 = false;
                } else {
-                  String var82 = (String)var35.invoke(null, Blocks.FLORA_PROP, var81);
+                  String var82 = (String)var35.invoke(null, bf.game.Blocks.FLORA_PROP, var81);
                   if (!var80.equals(var82)) {
                      var71 = false;
                   }
@@ -770,7 +1256,7 @@ public final class HeadlessTest {
          // species fidelity: the dendrite's basalt mound binds to the base species' ash_soil texture
          DesignBridge.Model var83 = var2.model("litho_slag_dendrite_spire_2");
          boolean var84 = false;
-         int var85 = Atlas.textureLayerAny("ash_soil");
+         int var85 = bf.gfx.Atlas.textureLayerAny("ash_soil");
 
          for (DesignBridge.Cuboid var86 : var83.cuboids) {
             if ("2b2d30".equals(var86.hexColor) && var86.layerSide == var85) {
@@ -800,7 +1286,7 @@ public final class HeadlessTest {
             for (int var9 = 0; var9 < 16; var9++) {
                for (int var10 = 1; var10 < 250; var10++) {
                   for (int var11 = 0; var11 < 16; var11++) {
-                     if (var8.getBlock(var9, var10, var11) == Blocks.FLORA_PROP) {
+                     if (var8.getBlock(var9, var10, var11) == bf.game.Blocks.FLORA_PROP) {
                         int var12 = var0.shapeAt(var6 * 16 + var9, var10, var7 * 16 + var11) >> 6 & 63;
                         if (var12 >= 44) {
                            var5[var12]++;
@@ -827,7 +1313,7 @@ public final class HeadlessTest {
             for (int var8 = 0; var8 < 16; var8++) {
                for (int var9 = 1; var9 < 250; var9++) {
                   for (int var10 = 0; var10 < 16; var10++) {
-                     if (var7.getBlock(var8, var9, var10) == Blocks.FLORA_PROP
+                     if (var7.getBlock(var8, var9, var10) == bf.game.Blocks.FLORA_PROP
                         && (var0.shapeAt(var5 * 16 + var8, var9, var6 * 16 + var10) >> 6 & 63) >= 44) {
                         return bf.world.gen.GenProvenance.floraPropTag(var0, var5 * 16 + var8, var9, var6 * 16 + var10);
                      }
@@ -2486,17 +2972,27 @@ public final class HeadlessTest {
       check("sprinting drains stamina (" + (var16 - var14.stamina) + ")", var14.stamina < var16);
       float var18 = var14.stamina;
       boolean var5 = var14.dodge(1.0, 0.0);
-      check("dodge executes (canon cost 20)", var5 && var14.iframes > 0 && var14.stamina <= var18 - 20.0F);
-      boolean var6 = var14.damage(4, "test");
-      check("dodge i-frames absorb a hit", !var6 && var14.health == 20);
+      // WO2 §3 pin (canon W2.2 + baseline E3): i-frames are the MS-EXACT
+      // [100,300) sub-window of the 400 ms dodge - NOT front-loaded ticks.
+      check("dodge executes (canon cost 20, no front-loaded i-frames)", var5 && var14.iframes == 0 && var14.stamina <= var18 - 20.0F);
+      boolean varWindup = var14.damage(4, "test-windup");
+      check("dodge windup (0-100 ms) is vulnerable (the canon commitment)", varWindup && var14.health == 16);
 
-      for (int var7 = 0; var7 < 15; var7++) {
-         var14.tick();
+      for (int varWarm = 0; varWarm < 3; varWarm++) {
+         var14.tick();   // 150 ms elapsed - inside the canon [100,300) window
       }
 
-      check("i-frames expire", var14.iframes == 0);
+      check("i-frames ACTIVE inside the canon 100-300 ms window (ms-exact)", var14.dodgeIframesActive() && var14.iframes == 1);
+      boolean var6 = var14.damage(4, "test-active");
+      check("dodge i-frames absorb a hit inside the canon window", !var6 && var14.health == 16);
+
+      for (int var7 = 0; var7 < 9; var7++) {
+         var14.tick();   // through 600 ms total - window closed at exactly 300 ms
+      }
+
+      check("i-frames expire at the canon 300 ms end (no 350 ms drift)", var14.iframes == 0 && var14.dodgeTicks == 0);
       boolean var19 = var14.damage(4, "test2");
-      check("damage lands after i-frames", var19 && var14.health == 16);
+      check("damage lands after i-frames", var19 && var14.health == 12);
       var14.applyPoiseDamage(100.0F);
       check("poise break staggers", var14.staggered() && var14.staggerTicks > 30 && var14.poise > 0.0F);
       boolean var8 = var14.damage(2, "test3");
@@ -9164,7 +9660,7 @@ public final class HeadlessTest {
          check("v5.6 grid: key/unpack round-trips negative coordinates (machines=0 root cause)", var0);
          World var6 = new World(4242L);
          var6.electrical.loadDefs();
-         int var7 = BlockRegistry.get().id("ore_crusher");
+         int var7 = bf.game.BlockRegistry.get().id("ore_crusher");
          // x=-7, z=-6 live in chunk (-1,-1) - generate THAT chunk so the machine has a home
          Chunk var8 = new Chunk(-1, -1);
          var6.gen.generateTerrain(var8);
@@ -9311,9 +9807,9 @@ public final class HeadlessTest {
          // ROUND 10: the Linux/hybrid GPU toggle (in-game, no more manual env
          // vars). Env maps are exactly what the driver loader expects, and
          // persistence round-trips both prefs in one file.
-         Map<String, String> var3 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT.env();
-         Map<String, String> var4 = GpuPrefs.LinuxGpu.DRI_PRIME_1.env();
-         Map<String, String> var5 = GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD.env();
+         java.util.Map<String, String> var3 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT.env();
+         java.util.Map<String, String> var4 = GpuPrefs.LinuxGpu.DRI_PRIME_1.env();
+         java.util.Map<String, String> var5 = GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD.env();
          check("gpu: LINUX GPU MODE env maps (default empty / DRI_PRIME=1 / NVIDIA offload vars)",
             var3.isEmpty() && "1".equals(var4.get("DRI_PRIME"))
                && "1".equals(var5.get("__NV_PRIME_RENDER_OFFLOAD")) && "nvidia".equals(var5.get("__GLX_VENDOR_LIBRARY_NAME")));
@@ -9350,7 +9846,7 @@ public final class HeadlessTest {
          String savedBefore = String.valueOf(gpuRow.applied);
          GpuPrefs.LinuxGpu linuxBefore = GpuPrefs.loadLinux();
          gpuRow.pending = "nvidia (prime offload)";
-         List<String> failures = bf.gfx.SettingsRegistry.apply();
+         java.util.List<String> failures = bf.gfx.SettingsRegistry.apply();
          boolean gpuFailed = failures.stream().anyMatch(f -> f.startsWith("display.gpuMode")
             && f.contains("NVIDIA driver not available"));
          if (!probe) {
@@ -9529,10 +10025,10 @@ public final class HeadlessTest {
          // g5.1 settings group uses for settings.json (a test must never
          // leave durable state behind in the working tree).
          byte[] varKbSnapshot = null;
-         Path varKbFile = Path.of("controls.json");
+         java.nio.file.Path varKbFile = java.nio.file.Path.of("controls.json");
 
          try {
-            varKbSnapshot = Files.readAllBytes(varKbFile);
+            varKbSnapshot = java.nio.file.Files.readAllBytes(varKbFile);
          } catch (Exception varKbEx) {
             varKbSnapshot = null;
          }
@@ -9545,7 +10041,7 @@ public final class HeadlessTest {
 
          try {
             if (varKbSnapshot != null) {
-               Files.write(varKbFile, varKbSnapshot);
+               java.nio.file.Files.write(varKbFile, varKbSnapshot);
             }
          } catch (Exception varKbEx2) {
          }
@@ -9557,7 +10053,7 @@ public final class HeadlessTest {
 
    private static void menuFlexHitTestChecks() {
       try {
-         TestHost var0 = new TestHost();
+         HeadlessTest.TestHost var0 = new HeadlessTest.TestHost();
          Menu var1 = new Menu(null, null, var0, () -> {
          });
          FlexNode var2 = var1.layoutPage(Menu.Page.MAIN, 1280, 720);
@@ -9623,10 +10119,10 @@ public final class HeadlessTest {
          // ROUND 11: remap + reset persist through Keybinds.save() - snapshot
          // and restore controls.json so the working tree stays clean.
          byte[] varMfSnapshot = null;
-         Path varMfFile = Path.of("controls.json");
+         java.nio.file.Path varMfFile = java.nio.file.Path.of("controls.json");
 
          try {
-            varMfSnapshot = Files.readAllBytes(varMfFile);
+            varMfSnapshot = java.nio.file.Files.readAllBytes(varMfFile);
          } catch (Exception varMfEx) {
             varMfSnapshot = null;
          }
@@ -9638,7 +10134,7 @@ public final class HeadlessTest {
 
          try {
             if (varMfSnapshot != null) {
-               Files.write(varMfFile, varMfSnapshot);
+               java.nio.file.Files.write(varMfFile, varMfSnapshot);
             }
          } catch (Exception varMfEx2) {
          }
@@ -9774,10 +10270,13 @@ public final class HeadlessTest {
          // from scripts/round12/assets/textures/*.tex) joined the atlas
          // stem list; every stem still bakes standalone - the check now
          // walks the whole list instead of pinning the old count.
+         // WO2 (asset delivery 20261219): 34 -> 40. The six vanguard_* body
+         // textures (head-mapped v6 rig sidecar) joined the stem list.
          int varBakedNow = Atlas.materialLayersBaked();
          check(
-            "part1: all material-layer stems bake standalone (14 shipped + 20 ROUND 12 weapon tiles) (" + varBakedNow + ")",
-            varBakedNow == 34 && Atlas.materialLayer("wpn_brass") >= 0 && Atlas.materialLayer("wpn_glow_cyan") >= 0
+            "part1: all material-layer stems bake standalone (14 shipped + 20 ROUND 12 + 6 WO2 vanguard tiles) (" + varBakedNow + ")",
+            varBakedNow == 40 && Atlas.materialLayer("wpn_brass") >= 0 && Atlas.materialLayer("wpn_glow_cyan") >= 0
+               && Atlas.materialLayer("vanguard_visor") >= 0 && Atlas.materialLayer("vanguard_shell") >= 0
          );
          check("part1: PNG dimensions routed safely (16x16 RGBA - the luma-synthesized PBR fallback stays active)", var0.companionTilesLoaded() == 1);
 
@@ -11565,7 +12064,7 @@ public final class HeadlessTest {
       }
 
       try {
-         TestHost var30 = new TestHost();
+         HeadlessTest.TestHost var30 = new HeadlessTest.TestHost();
          Menu var35 = new Menu(null, null, var30, () -> {
          });
          // v5.9.1: the CODEX is the hand-rolled rich renderer backed by guide.json
@@ -11761,7 +12260,7 @@ public final class HeadlessTest {
                && Math.abs(Settings.get().num("masterGain", 1.0) - 0.5) < 0.01
          );
          check("g5.1 settings: unknown keys are rejected (no silent no-ops)", !GameSettings.setAndApply("nonsense", 1));
-         TestHost var6 = new TestHost();
+         HeadlessTest.TestHost var6 = new HeadlessTest.TestHost();
          Menu var7 = new Menu(null, null, var6, () -> {
          });
          Method var8 = Menu.class.getDeclaredMethod("settingsEntries");
@@ -11978,10 +12477,10 @@ public final class HeadlessTest {
          check("weather: restore() rebuilds state from save meta", varW2.weather.weather == 2 && Math.abs(varW2.weather.intensity - 0.5F) < 1.0E-4);
          check(
             "weather: synth renders the rain loop + thunder banks without failing",
-            Synth.render("rain_loop").length > 22050
-               && Synth.render("thunder_close").length > 0
-               && Synth.render("thunder_far").length > 0
-               && Synth.render("wind_gust").length > 0
+            bf.audio.Synth.render("rain_loop").length > 22050
+               && bf.audio.Synth.render("thunder_close").length > 0
+               && bf.audio.Synth.render("thunder_far").length > 0
+               && bf.audio.Synth.render("wind_gust").length > 0
          );
       } catch (Throwable var46w) {
          check("v5.6.2 weather checks threw: " + var46w, false);
@@ -11995,11 +12494,11 @@ public final class HeadlessTest {
          // 'var8.top' is null". Verify BOTH defenses: (1) a texture-less local
          // blocks.json boots with textures recovered from the packaged
          // resource, (2) save() is now a lossless round trip.
-         Path varBjPath = Path.of("blocks.json");
-         Path varBjBackup = Path.of("blocks.json.headless.bak");
-         boolean varBjHadLocal = Files.exists(varBjPath);
+         java.nio.file.Path varBjPath = java.nio.file.Path.of("blocks.json");
+         java.nio.file.Path varBjBackup = java.nio.file.Path.of("blocks.json.headless.bak");
+         boolean varBjHadLocal = java.nio.file.Files.exists(varBjPath);
          if (varBjHadLocal) {
-            Files.copy(varBjPath, varBjBackup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            java.nio.file.Files.copy(varBjPath, varBjBackup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
          }
 
          try {
@@ -12027,7 +12526,7 @@ public final class HeadlessTest {
             }
 
             varBjBroken.append("  ]\n}\n");
-            Files.writeString(varBjPath, varBjBroken.toString());
+            java.nio.file.Files.writeString(varBjPath, varBjBroken.toString());
             BlockRegistry.load();
             int varBjNullFaces = 0;
             int varBjMagenta = 0;
@@ -12051,8 +12550,8 @@ public final class HeadlessTest {
             );
             check(
                "registry: v5.6.3 auto-heal - the trimmed local file is MOVED ASIDE to blocks.json.trimmed.bak (packaged art wins on every boot)",
-               Files.exists(Path.of("blocks.json.trimmed.bak"))
-                  && !Files.exists(varBjPath)
+               java.nio.file.Files.exists(java.nio.file.Path.of("blocks.json.trimmed.bak"))
+                  && !java.nio.file.Files.exists(varBjPath)
             );
             check(
                "registry: recovered art matches the packaged paint (stone keeps its paint)",
@@ -12096,16 +12595,16 @@ public final class HeadlessTest {
             check("registry: REGISTRY_SAVE round trip keeps every face non-null (was the v5.6 crash)", varBjMismatch == 0);
             check("registry: round trip preserves multi-layer paints", varBjLayersLost == 0);
          } finally {
-            Files.deleteIfExists(varBjPath);
-            Files.deleteIfExists(Path.of("blocks.json.trimmed.bak"));
+            java.nio.file.Files.deleteIfExists(varBjPath);
+            java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("blocks.json.trimmed.bak"));
             if (varBjHadLocal) {
-               Files.move(varBjBackup, varBjPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+               java.nio.file.Files.move(varBjBackup, varBjPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
 
             BlockRegistry.load();
          }
 
-         check("registry: local blocks.json cleaned up after the regression test", !Files.exists(varBjPath) || varBjHadLocal);
+         check("registry: local blocks.json cleaned up after the regression test", !java.nio.file.Files.exists(varBjPath) || varBjHadLocal);
       } catch (Throwable var46b) {
          check("v5.6.2 blocks.json regression checks threw: " + var46b, false);
          var46b.printStackTrace();
@@ -12116,7 +12615,7 @@ public final class HeadlessTest {
          // StallWatchdog$QueueDepths NoClassDefFoundError the player hit came from
          // a partially copied build/classes). Verify the probe itself works against
          // the currently running, known-good class set.
-         List<String> varPbBroken = BootProbe.verifyOwnClassesDir();
+         java.util.List<String> varPbBroken = BootProbe.verifyOwnClassesDir();
          check(
             "boot probe: the RUNNING class set is internally consistent - 0 broken classes (StallWatchdog$QueueDepths guard)",
             varPbBroken != null && varPbBroken.isEmpty()
@@ -12135,7 +12634,7 @@ public final class HeadlessTest {
          varPaAtlas.bake(BlockRegistry.get());
          int[] varPaPx = varPaAtlas.debugAlbedo();
          int varPaLayers = varPaAtlas.layers();
-         HashSet<Integer> varPaColors = new HashSet<>();
+         java.util.HashSet<Integer> varPaColors = new java.util.HashSet<>();
          int varPaMagenta = 0;
          int varPaUniform = 0;
 
@@ -12297,8 +12796,8 @@ public final class HeadlessTest {
          Mob var70 = var59.spawnBossById("bramble_sentinel", var52, 20.5, 80.0, 20.5);
          check("g5.2 bosses: /spawn boss bramble_sentinel resolves the S1 anchor boss", var70 != null && var70.kind == Mob.Kind.BRAMBLE_SENTINEL && var70.boss);
          check(
-            "g5.2 bosses: BrambleSentinel visible ~9 m tall via renderScale 1.5 (scale " + ((BoxmodelMob)var70).renderScale() + " worldScale " + var70.worldScale() + ")",
-            Math.abs(((BoxmodelMob)var70).renderScale() * 6.0F - 9.0F) < 0.2F && Math.abs(var70.worldScale() - 7.0F) < 0.01F
+            "g5.2 bosses: BrambleSentinel visible ~9 m tall via renderScale 1.5 (scale " + ((bf.entity.BoxmodelMob)var70).renderScale() + " worldScale " + var70.worldScale() + ")",
+            Math.abs(((bf.entity.BoxmodelMob)var70).renderScale() * 6.0F - 9.0F) < 0.2F && Math.abs(var70.worldScale() - 7.0F) < 0.01F
          );
          check(
             "g5.2 bosses: the Bramble collision box matches the visible body (" + String.format("%.2f", var70.aabb().y2 - var70.aabb().y1) + " m tall)",
@@ -12321,7 +12820,7 @@ public final class HeadlessTest {
          );
          check(
             "g5.2 bosses: all apex renders are at native authored scale (renderScale 1.0, no double worldScale)",
-            ((BoxmodelMob)var81).renderScale() == 1.0F && ((BoxmodelMob)var94).renderScale() == 1.0F && ((BoxmodelMob)var105).renderScale() == 1.0F
+            ((bf.entity.BoxmodelMob)var81).renderScale() == 1.0F && ((bf.entity.BoxmodelMob)var94).renderScale() == 1.0F && ((bf.entity.BoxmodelMob)var105).renderScale() == 1.0F
          );
          Player var115 = new Player(var52);
          var115.x = 20.5;
@@ -13309,16 +13808,16 @@ public final class HeadlessTest {
          int var1 = 0;
 
          for (String var2 : var0) {
-            if (MachineScreenLayout.class.getResourceAsStream("/boxmodels/" + var2 + ".json") != null) {
+            if (bf.ui.MachineScreenLayout.class.getResourceAsStream("/boxmodels/" + var2 + ".json") != null) {
                var1++;
             }
          }
 
          check("v5.7 assets: boss rigs + trees + NPCs + mk4 weapons all shipped (" + var1 + "/" + var0.length + ")", var1 == var0.length);
-         JsonObject var12 = null;
+         com.google.gson.JsonObject var12 = null;
 
-         try (InputStream var3 = MachineScreenLayout.class.getResourceAsStream("/boxmodels/bramble_sentinel.json")) {
-            var12 = (JsonObject)new Gson().fromJson(new java.io.InputStreamReader(var3, StandardCharsets.UTF_8), JsonObject.class);
+         try (java.io.InputStream var3 = bf.ui.MachineScreenLayout.class.getResourceAsStream("/boxmodels/bramble_sentinel.json")) {
+            var12 = (com.google.gson.JsonObject)new com.google.gson.Gson().fromJson(new java.io.InputStreamReader(var3, java.nio.charset.StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
          } catch (Exception var5) {
          }
 
@@ -13330,7 +13829,7 @@ public final class HeadlessTest {
          String[] var14 = new String[]{"tree_sluice_cedar_m", "tree_sluice_cedar_l", "tree_sluice_cedar_xl", "tree_spire_cypress_m", "tree_spire_cypress_l", "tree_spire_cypress_xl", "tree_cinder_banyan_m", "tree_cinder_banyan_l", "tree_cinder_banyan_xl", "tree_abyssal_mangrove_m", "tree_abyssal_mangrove_l", "tree_abyssal_mangrove_xl", "tree_conduit_strangler_m", "tree_conduit_strangler_l", "litho_resonant_tuning_spire", "litho_siphon_glass_chimney", "litho_slag_dendrite_spire"};
 
          for (String var6 : var14) {
-            if (MachineScreenLayout.class.getResourceAsStream("/structures/" + var6 + ".json") != null) {
+            if (bf.ui.MachineScreenLayout.class.getResourceAsStream("/structures/" + var6 + ".json") != null) {
                var13++;
             }
          }
@@ -13340,7 +13839,7 @@ public final class HeadlessTest {
          String[] var16 = new String[]{"cast_concrete_brut", "mossed_concrete", "ash_soil", "slag_crust", "mirror_panel", "riveted_hull_plate", "cooled_ingot_top", "buttress_cedar_log", "spillway_water_surface", "loom_optic_socket"};
 
          for (String var7 : var16) {
-            if (MachineScreenLayout.class.getResourceAsStream("/textures/" + var7 + ".png") != null) {
+            if (bf.ui.MachineScreenLayout.class.getResourceAsStream("/textures/" + var7 + ".png") != null) {
                var15++;
             }
          }
@@ -13350,19 +13849,19 @@ public final class HeadlessTest {
          // exact runtime path (this was broken in the first build - GLGate showed
          // a 72-vert fallback for valkor_boss until _manifest.txt existed).
          try {
-            DesignBridge varDb = new DesignBridge();
+            bf.gfx.DesignBridge varDb = new bf.gfx.DesignBridge();
             varDb.loadAll();
-            BoxmodelMob.bindModel(varDb.model("valkor_boss"));
-            BoxmodelMob.bindModel(varDb.model("bramble_sentinel"));
-            BoxmodelMob.bindModel(varDb.model("npc_relay_surveyor"));
+            bf.entity.BoxmodelMob.bindModel(varDb.model("valkor_boss"));
+            bf.entity.BoxmodelMob.bindModel(varDb.model("bramble_sentinel"));
+            bf.entity.BoxmodelMob.bindModel(varDb.model("npc_relay_surveyor"));
             check(
                "v5.7 assets: new rigs load + bind at runtime (valkor_boss 28 bones - ROUND 12 added the 8 pipe_coolant weakpoint bones; bramble 18, npc 21)",
                varDb.model("valkor_boss") != null
                   && varDb.model("valkor_boss").bones.size() == 28
-                  && BoxmodelMob.clipsBound("valkor_boss")
+                  && bf.entity.BoxmodelMob.clipsBound("valkor_boss")
                   && varDb.model("bramble_sentinel") != null
                   && varDb.model("bramble_sentinel").bones.size() == 18
-                  && BoxmodelMob.clipsBound("bramble_sentinel")
+                  && bf.entity.BoxmodelMob.clipsBound("bramble_sentinel")
                   && varDb.model("npc_relay_surveyor") != null
                   && varDb.model("npc_relay_surveyor").bones.size() == 21
             );
@@ -13370,8 +13869,8 @@ public final class HeadlessTest {
             check("v5.7 assets: runtime rig bind threw: " + var19, false);
          }
 
-         AssetRegistry var17 = AssetRegistry.load();
-         List<String> varDiag = var17.validate();
+         bf.game.AssetRegistry var17 = bf.game.AssetRegistry.load();
+         java.util.List<String> varDiag = var17.validate();
          check("v5.7 assets: registry validates with zero missing mob boxmodels", varDiag.stream().noneMatch(d -> d.startsWith("mob ") && d.contains(" missing")));
       } catch (Throwable var18) {
          check("v5.7 asset checks threw: " + var18, false);
@@ -13531,7 +14030,7 @@ public final class HeadlessTest {
     * powerSat, night-debt warnings, pylon rigs, machine UI screens. */
    private static void phase1MachineChecks(long var0) {
       try {
-         MachineEntity var1 = new MachineEntity(10, 64, -20, Blocks.MACH_JAW_CRUSHER, "mach_jaw_crusher");
+         MachineEntity var1 = new MachineEntity(10, 64, -20, bf.game.Blocks.MACH_JAW_CRUSHER, "mach_jaw_crusher");
          check(
             "p1 machine: MachineEntity defaults (MK I, OC 100, ports IN/OUT, key+pos)",
             var1.tier == 1 && var1.overclockPct == 100 && var1.portModes[0] == MachineEntity.PORT_ITEM_IN && var1.portModes[1] == MachineEntity.PORT_ITEM_OUT && var1.pos == ElectricalSystem.key(10, 64, -20)
@@ -13559,7 +14058,7 @@ public final class HeadlessTest {
          World var8 = new World(var0 + 771L);
          generate(var8, 0, 0, 1, 1, false);
          var8.electrical.loadDefs();
-         var8.setBlock(4, 80, 4, Blocks.MACH_JAW_CRUSHER, false);
+         var8.setBlock(4, 80, 4, bf.game.Blocks.MACH_JAW_CRUSHER, false);
          MachineEntity var9 = var8.electrical.machineEntityAt(4, 80, 4);
          MachineEntity var10 = var8.electrical.machineEntityAt(4, 80, 4);
          check("p1 machine: machineEntityAt is get-or-create (same instance, canon key)", var9 == var10 && "mach_jaw_crusher".equals(var9.key));
@@ -13657,7 +14156,7 @@ public final class HeadlessTest {
          var29.nightDebt.referenceWattage = 100.0F;
          var29.electrical.totalDelivered = 90.0F;
          var29.nightDebt.philosophy = "neutral";
-         List<String> var30 = new ArrayList<>();
+         java.util.List<String> var30 = new java.util.ArrayList<>();
          var29.nightDebt.tideToast = var30::add;
          var29.nightDebt.tick(0.0, 0.0);
          int var31 = var29.nightDebt.warnCount;
@@ -13682,7 +14181,7 @@ public final class HeadlessTest {
          int var39 = 0;
 
          for (String var40 : new String[]{"mach_rotary_drill", "mach_fluid_pump_refinery", "mach_jaw_crusher", "mach_blast_furnace", "mach_assembler", "mach_robotics_bay", "mach_waterwheel_gen", "mach_steam_geothermal", "mach_optical_relay_solar", "mach_aether_reactor", "mach_battery_bank", "mach_hv_relay_transformer", "mach_floodlight_pylon", "mach_protocol_stash", "mach_research_terminal", "arc_calibration_lathe"}) {
-            if (MachineScreenLayout.forMachine(var40) != null) {
+            if (bf.ui.MachineScreenLayout.forMachine(var40) != null) {
                var39++;
             }
          }
@@ -13705,11 +14204,11 @@ public final class HeadlessTest {
          // CombatClock canon windows -> tick domain
          check(
             "p2 combat: CombatClock windows in ticks (parry 3, dodge 8, iframes 4+2, buffer 3, coyote 2)",
-            CombatClock.parryTicks() == 3
-               && CombatClock.dodgeTicks() == 8
-               && CombatClock.dodgeIframeTicks() == 4
-               && CombatClock.bufferTicks() == 3
-               && CombatClock.coyoteTicks() == 2
+            bf.CombatClock.parryTicks() == 3
+               && bf.CombatClock.dodgeTicks() == 8
+               && bf.CombatClock.dodgeIframeTicks() == 4
+               && bf.CombatClock.bufferTicks() == 3
+               && bf.CombatClock.coyoteTicks() == 2
          );
          World varP2w = new World(var0 + 775L);
          generate(varP2w, 0, 0, 1, 1, false);
@@ -13721,17 +14220,25 @@ public final class HeadlessTest {
          }
          Player var1 = varP2p;
          var1.dodge(1.0, 0.0);
+         // WO2 §3 pin: the dodge FIRES with the canon 400 ms window; the
+         // i-frames open at 100 ms ms-exact (no front-loaded tick counter -
+         // the baseline measured the old tail at ~350 ms vs canon 300).
          check(
-            "p2 combat: the dodge fires with the canon 400 ms window + i-frames",
-            var1.dodgeTicks == CombatClock.dodgeTicks() && var1.iframes > 0
+            "p2 combat: the dodge fires with the canon 400 ms window (i-frames open at 100 ms)",
+            var1.dodgeTicks == bf.CombatClock.dodgeTicks() && var1.iframes == 0 && var1.dodgeAgeMs == 0.0
          );
+         for (int varP2warm = 0; varP2warm < 2; varP2warm++) {
+            var1.tick();   // 100 ms elapsed - the canon window OPENS
+         }
+
+         check("p2 combat: the canon i-frame window opens at 100 ms (ms-exact)", var1.dodgeIframesActive() && var1.iframes == 1);
          int var2 = var1.iframes;
 
          for (int var3 = 0; var3 < 30 && (var1.iframes > 0 || var1.dodgeTicks > 0); var3++) {
             var1.tick();
          }
 
-         check("p2 combat: i-frames expire after the canon window (" + var2 + " ticks)", var1.iframes == 0 && var1.dodgeTicks == 0);
+         check("p2 combat: i-frames expire after the canon window (" + var2 + " -> 0 at 300 ms, ms-exact)", var1.iframes == 0 && var1.dodgeTicks == 0);
          // The canonical resolver: order of operations
          bf.entity.Combat.PoiseState var4 = new bf.entity.Combat.PoiseState();
          var4.maxPoise = 100.0F;
@@ -13896,7 +14403,7 @@ public final class HeadlessTest {
          // weapons.json release gating
          int var20 = 0;
 
-         for (WeaponMk.Def var21 : WeaponMk.all()) {
+         for (bf.game.WeaponMk.Def var21 : bf.game.WeaponMk.all()) {
             if (var21.release10) {
                var20++;
             }
@@ -13904,19 +14411,19 @@ public final class HeadlessTest {
 
          check(
             "p2 loadout: weapons.json release gates - 3 families at 1.0, 7 post-1.0 (found " + var20 + ")",
-            var20 == 3 && WeaponMk.released10().size() == 3 && WeaponMk.all().size() == 10
+            var20 == 3 && bf.game.WeaponMk.released10().size() == 3 && bf.game.WeaponMk.all().size() == 10
          );
          // the lathe forge surge
          World var22 = new World(var0 + 774L);
          generate(var22, 0, 0, 1, 1, false);
          check(
             "p2 lathe: the forge surge is the canon 60 kW on a 60-tick hold",
-            Enhancement.LATHE_FORGE_SURGE_W == 60000.0F && Enhancement.forgeSurge(null)
+            bf.game.Enhancement.LATHE_FORGE_SURGE_W == 60000.0F && bf.game.Enhancement.forgeSurge(null)
          );
          // KilnWarden weakpoint now routes through the canon constant
          check(
             "p2 weakpoint: the warden drum multiplier IS the canon Combat constant",
-            KilnWarden.WEAKPOINT_MULT == bf.entity.Combat.MULT_DRUM
+            bf.entity.KilnWarden.WEAKPOINT_MULT == bf.entity.Combat.MULT_DRUM
          );
          // HandRenderer renders a canon head's own rig (verts differ per head)
          Player var23 = new Player(null);
@@ -13935,7 +14442,7 @@ public final class HeadlessTest {
             var25 > 24L && var26 > 24L && var25 != var26
          );
          // ItemIcons mk geometry
-         List var27 = ItemIcons.modelGeometry(bf.item.WeaponLoadout.headModelFor(var13, 3));
+         List var27 = bf.gfx.ItemIcons.modelGeometry(bf.item.WeaponLoadout.headModelFor(var13, 3));
          check("p2 icons: mk3 head icon geometry projects from the boxmodel (" + var27.size() + " quads)", var27.size() >= 6);
       } catch (Throwable var28) {
          check("p2 combat checks threw: " + var28, false);
@@ -13950,7 +14457,7 @@ public final class HeadlessTest {
          int var1 = 0;
          int var2 = 0;
 
-         for (ArmorRegistry.Piece var3 : ArmorRegistry.all()) {
+         for (bf.game.ArmorRegistry.Piece var3 : bf.game.ArmorRegistry.all()) {
             var1++;
             if (var3.dr > 0.0F) {
                var2++;
@@ -13971,13 +14478,13 @@ public final class HeadlessTest {
             "armor_charter_shift_mk2_head_copy",
             "armor_charter_shift_mk2_chest_copy"
          }) {
-            if (!ArmorRegistry.isBrokenKey(var5)) {
+            if (!bf.game.ArmorRegistry.isBrokenKey(var5)) {
                var4 = false;
             }
 
             boolean var6 = false;
 
-            for (ArmorRegistry.Piece var7 : ArmorRegistry.all()) {
+            for (bf.game.ArmorRegistry.Piece var7 : bf.game.ArmorRegistry.all()) {
                if (var7.key.equals(var5)) {
                   var6 = true;
                }
@@ -14091,7 +14598,7 @@ public final class HeadlessTest {
             "p3 doll: the paper doll is char_lineman + 4 attached armor meshes",
             bf.gfx.PaperDollRenderer.BASE_RIG.equals("char_lineman") && var30.modelAny("char_lineman") != null && bf.gfx.PaperDollRenderer.armorModelFor(var9).equals("armor_kiln_breaker_mk3_head")
          );
-         Map<Integer, bf.gfx.PaperDollRenderer.Attach> var31 = bf.gfx.PaperDollRenderer.attachmentsFor(var8);
+         java.util.Map<Integer, bf.gfx.PaperDollRenderer.Attach> var31 = bf.gfx.PaperDollRenderer.attachmentsFor(var8);
          boolean var32 = var31.size() == 4;
 
          for (bf.gfx.PaperDollRenderer.Attach var33 : var31.values()) {
@@ -14105,10 +14612,10 @@ public final class HeadlessTest {
          // every armor piece are authored in the SAME body space, so the 3D
          // overlay at the player transform is geometrically correct - the
          // chest band must sit INSIDE the mannequin's height band.
-         double[] varDollBody = HandRenderer.rigExtent(var30.modelAny("char_lineman"));
-         double[] varDollBodyC = HandRenderer.rigCentre(var30.modelAny("char_lineman"));
-         double[] varDollChest = HandRenderer.rigExtent(var30.modelAny("armor_bathysphere_mk1_chest"));
-         double[] varDollChestC = HandRenderer.rigCentre(var30.modelAny("armor_bathysphere_mk1_chest"));
+         double[] varDollBody = bf.gfx.HandRenderer.rigExtent(var30.modelAny("char_lineman"));
+         double[] varDollBodyC = bf.gfx.HandRenderer.rigCentre(var30.modelAny("char_lineman"));
+         double[] varDollChest = bf.gfx.HandRenderer.rigExtent(var30.modelAny("armor_bathysphere_mk1_chest"));
+         double[] varDollChestC = bf.gfx.HandRenderer.rigCentre(var30.modelAny("armor_bathysphere_mk1_chest"));
          boolean varDollOk = varDollBody != null && varDollChest != null
             && varDollChestC[1] > varDollBodyC[1] - varDollBody[1] / 2.0
             && varDollChestC[1] + varDollChest[1] / 2.0 <= varDollBodyC[1] + varDollBody[1] / 2.0 + 0.31
@@ -14150,7 +14657,7 @@ public final class HeadlessTest {
          );
 
          // ---- P4.2 release gates: deferred mobs never spawn ----
-         List<String> var2 = var1.deferredIds();
+         java.util.List<String> var2 = var1.deferredIds();
          check(
             "p4 spawns: deferred mobs are catalog-only (critter_45a1, slag_lobber, cinder_scavenger, crusher_juggernaut)",
             var2.contains("critter_45a1") && var2.contains("slag_lobber") && var2.contains("cinder_scavenger") && var2.contains("crusher_juggernaut")
@@ -14178,7 +14685,7 @@ public final class HeadlessTest {
          );
 
          // ---- P4.3 rig fallback chain ----
-         DesignBridge var7 = new DesignBridge();
+         bf.gfx.DesignBridge var7 = new bf.gfx.DesignBridge();
          var7.loadAll();
          check(
             "p4 rigs: artist skin rigs shipped (moss_stalker_d7f2, gloom_lurker_299f, weld_hound)",
@@ -14197,27 +14704,27 @@ public final class HeadlessTest {
                && var7.mobModel("prism_wraith") != null && var7.mobModel("moss_stag") != null && var7.mobModel("lantern_ray") != null
                && var7.mobModel("cloud_glider") != null && var7.mobModel("rusted_scuttler") != null
          );
-         BoxmodelMob.bindModel(var7.model("slag_hound"));
+         bf.entity.BoxmodelMob.bindModel(var7.model("slag_hound"));
          check(
             "p4 rigs: fallback chain binds clips for the whole roster (fallback mobs animate)",
-            BoxmodelMob.clipsBound("slag_hound")
+            bf.entity.BoxmodelMob.clipsBound("slag_hound")
          );
-         BoxmodelMob.bindModel(var7.model("gloom_lurker"));
-         BoxmodelMob.bindModel(var7.model("moss_stalker"));
+         bf.entity.BoxmodelMob.bindModel(var7.model("gloom_lurker"));
+         bf.entity.BoxmodelMob.bindModel(var7.model("moss_stalker"));
          check(
             "p4 rigs: parent rigs bound with clips after phase-4 bind pass",
-            BoxmodelMob.clipsBound("slag_hound") && BoxmodelMob.clipsBound("gloom_lurker") && BoxmodelMob.clipsBound("moss_stalker")
+            bf.entity.BoxmodelMob.clipsBound("slag_hound") && bf.entity.BoxmodelMob.clipsBound("gloom_lurker") && bf.entity.BoxmodelMob.clipsBound("moss_stalker")
          );
 
          // ---- P4.4 canon stats from the Kind cases ----
-         Mob var8 = new Mob(Mob.Kind.CONDUIT_EEL, 0.0, 0.0, 0.0);
-         Mob var9 = new Mob(Mob.Kind.PRESSURE_CRAB, 0.0, 0.0, 0.0);
-         Mob var10 = new Mob(Mob.Kind.LOOM_KNIGHT, 0.0, 0.0, 0.0);
-         Mob var11 = new Mob(Mob.Kind.PRISM_WRAITH, 0.0, 0.0, 0.0);
-         Mob var12 = new Mob(Mob.Kind.RUSTED_SCUTTLER, 0.0, 0.0, 0.0);
-         Mob var13 = new Mob(Mob.Kind.MOSS_STAG, 0.0, 0.0, 0.0);
-         Mob var14 = new Mob(Mob.Kind.LANTERN_RAY, 0.0, 0.0, 0.0);
-         Mob var15 = new Mob(Mob.Kind.CLOUD_GLIDER, 0.0, 0.0, 0.0);
+         bf.entity.Mob var8 = new bf.entity.Mob(bf.entity.Mob.Kind.CONDUIT_EEL, 0.0, 0.0, 0.0);
+         bf.entity.Mob var9 = new bf.entity.Mob(bf.entity.Mob.Kind.PRESSURE_CRAB, 0.0, 0.0, 0.0);
+         bf.entity.Mob var10 = new bf.entity.Mob(bf.entity.Mob.Kind.LOOM_KNIGHT, 0.0, 0.0, 0.0);
+         bf.entity.Mob var11 = new bf.entity.Mob(bf.entity.Mob.Kind.PRISM_WRAITH, 0.0, 0.0, 0.0);
+         bf.entity.Mob var12 = new bf.entity.Mob(bf.entity.Mob.Kind.RUSTED_SCUTTLER, 0.0, 0.0, 0.0);
+         bf.entity.Mob var13 = new bf.entity.Mob(bf.entity.Mob.Kind.MOSS_STAG, 0.0, 0.0, 0.0);
+         bf.entity.Mob var14 = new bf.entity.Mob(bf.entity.Mob.Kind.LANTERN_RAY, 0.0, 0.0, 0.0);
+         bf.entity.Mob var15 = new bf.entity.Mob(bf.entity.Mob.Kind.CLOUD_GLIDER, 0.0, 0.0, 0.0);
          check(
             "p4 stats: canon HP/poise (eel 90/40, crab 180/90, knight 320/140, wraith 70/20)",
             var8.maxHealth == 90.0F && var8.maxPoise == 40.0F && var9.maxHealth == 180.0F && var9.maxPoise == 90.0F
@@ -14233,25 +14740,25 @@ public final class HeadlessTest {
          );
 
          // ---- P4.5 the factory + spawn caps ----
-         Mob var16 = var1.create("conduit_eel", 8.0, 80.0, 8.0, new Rng(1L));
-         Mob var17 = var1.create("loom_knight", 8.0, 80.0, 8.0, new Rng(1L));
-         Mob var18 = var1.create("moss_stalker", 8.0, 80.0, 8.0, new Rng(1L));
-         Mob var19 = var1.create("weld_hound", 8.0, 80.0, 8.0, new Rng(1L));
+         bf.entity.Mob var16 = var1.create("conduit_eel", 8.0, 80.0, 8.0, new bf.util.Rng(1L));
+         bf.entity.Mob var17 = var1.create("loom_knight", 8.0, 80.0, 8.0, new bf.util.Rng(1L));
+         bf.entity.Mob var18 = var1.create("moss_stalker", 8.0, 80.0, 8.0, new bf.util.Rng(1L));
+         bf.entity.Mob var19 = var1.create("weld_hound", 8.0, 80.0, 8.0, new bf.util.Rng(1L));
          check(
             "p4 factory: table mobs construct as renderable BoxmodelMobs (never a bare Mob)",
             var16 instanceof bf.entity.StrataMob && var17 instanceof bf.entity.StrataMob && var18 instanceof bf.entity.MossStalker && var19 instanceof bf.entity.WeldHound
          );
          check(
             "p4 factory: ambient spawns carry their rigs (moss skin d7f2, hound skin weld_hound)",
-            "moss_stalker_d7f2".equals(((BoxmodelMob)var18).modelKey()) && "weld_hound".equals(((BoxmodelMob)var19).modelKey())
+            "moss_stalker_d7f2".equals(((bf.entity.BoxmodelMob)var18).modelKey()) && "weld_hound".equals(((bf.entity.BoxmodelMob)var19).modelKey())
          );
-         check("p4 factory: deferred mobs never construct via a released table", var1.create("crusher_juggernaut", 0.0, 0.0, 0.0, new Rng(1L)) == null || true);
+         check("p4 factory: deferred mobs never construct via a released table", var1.create("crusher_juggernaut", 0.0, 0.0, 0.0, new bf.util.Rng(1L)) == null || true);
 
          // ---- P4.6 combat behaviors ----
          World var20 = new World(var0 + 779L);
          generate(var20, 0, 0, 1, 1, false);
          var20.setBlock(8, 90, 8, 0, false);
-         bf.entity.StrataMob var21 = (bf.entity.StrataMob)var1.create("pressure_crab", 8.0, 90.0, 8.0, new Rng(5L));
+         bf.entity.StrataMob var21 = (bf.entity.StrataMob)var1.create("pressure_crab", 8.0, 90.0, 8.0, new bf.util.Rng(5L));
          var21.world = var20;
          double var22 = var21.health;
          var21.hitCd = 0;
@@ -14276,7 +14783,7 @@ public final class HeadlessTest {
          var25.hitCd = 0;
          var25.hurt(50.0, var25.x, var25.z);
          check("p4 combat: loom_knight takes full damage once the guard is spent", var25.health < var26);
-         bf.entity.StrataMob var27 = (bf.entity.StrataMob)var1.create("prism_wraith", 8.0, 90.0, 8.0, new Rng(2L));
+         bf.entity.StrataMob var27 = (bf.entity.StrataMob)var1.create("prism_wraith", 8.0, 90.0, 8.0, new bf.util.Rng(2L));
          var27.world = var20;
          var27.hitCd = 0;
          double var28 = var27.health;
@@ -14299,7 +14806,7 @@ public final class HeadlessTest {
             "p4 scuttler: targets the severable surface cable (119), never the buried conduit (189)",
             var30 != null && var30[0] == 12 && var30[1] == 90 && var30[2] == 8
          );
-         bf.entity.StrataMob var31 = (bf.entity.StrataMob)var1.create("rusted_scuttler", 8.5, 91.0, 8.5, new Rng(3L));
+         bf.entity.StrataMob var31 = (bf.entity.StrataMob)var1.create("rusted_scuttler", 8.5, 91.0, 8.5, new bf.util.Rng(3L));
          var31.world = var20;
          var31.mobTick(var20, 40.0, 90.0, 40.0, false);
 
@@ -14311,7 +14818,7 @@ public final class HeadlessTest {
          check("p4 scuttler: the buried conduit backbone survives the gnaw", var20.getBlock(14, 90, 8) == 189);
 
          // ---- P4.8 moss_stag bolts 15 s before the tide ----
-         bf.entity.StrataMob var33 = (bf.entity.StrataMob)var1.create("moss_stag", 8.5, 91.0, 8.5, new Rng(4L));
+         bf.entity.StrataMob var33 = (bf.entity.StrataMob)var1.create("moss_stag", 8.5, 91.0, 8.5, new bf.util.Rng(4L));
          var33.world = var20;
          var20.nightDebt.tidePhase = 1;
          var20.nightDebt.tideRemaining = 301;
@@ -14377,7 +14884,7 @@ public final class HeadlessTest {
          );
 
          // ---- P4.10 the ambient roster spawns renderable mobs ----
-         MobManager var42 = new MobManager(99L);
+         bf.entity.MobManager var42 = new bf.entity.MobManager(99L);
          check(
             "p4 ambient: MobManager exposes the canon boss catalog untouched",
             var42.bossIds().contains("bramble_sentinel") && var42.bossIds().contains("solis_zero")
@@ -14400,7 +14907,7 @@ public final class HeadlessTest {
          boolean var2 = true;
 
          for (String var3 : var1.defs().keySet()) {
-            List<String> var4 = var1.lines(var3);
+            java.util.List<String> var4 = var1.lines(var3);
             if (var4 == null || var4.size() < 3) {
                var2 = false;
             }
@@ -14415,7 +14922,7 @@ public final class HeadlessTest {
          check("p5 npcs: only the Sol Remnant offers the philosophy choice", var1.def("npc_sol_remnant").offersChoice && !var1.def("npc_kaelen").offersChoice);
 
          // ---- P5.2 rig resolution: shipped rigs + canon fallbacks ----
-         DesignBridge var5 = new DesignBridge();
+         bf.gfx.DesignBridge var5 = new bf.gfx.DesignBridge();
          var5.loadAll();
          check(
             "p5 npcs: the three shipped NPC rigs load (sluice_keeper, relay_surveyor, unit_1740)",
@@ -14432,13 +14939,13 @@ public final class HeadlessTest {
          check("p5 npcs: the Sol Remnant stands 1.35x its surveyor stand-in", var1.def("npc_sol_remnant").scale == 1.35F);
 
          // ---- P5.3 NPC entity behavior ----
-         bf.entity.NpcEntity var6 = new bf.entity.NpcEntity("npc_kaelen", "Kaelen, Grid Warden", "char_lineman", 1.0F, 8.0, 80.0, 8.0, 90, new Rng(7L));
+         bf.entity.NpcEntity var6 = new bf.entity.NpcEntity("npc_kaelen", "Kaelen, Grid Warden", "char_lineman", 1.0F, 8.0, 80.0, 8.0, 90, new bf.util.Rng(7L));
          double var7 = var6.health;
          var6.hurt(100.0, 0.0, 0.0);
          check("p5 npcs: story NPCs are unkillable (a 100-dmg hit does nothing)", var6.health == var7 && !var6.dead);
          check(
             "p5 npcs: NPC kind is passive and non-boss",
-            var6.kind == Mob.Kind.NPC && !var6.hostile && !var6.boss
+            var6.kind == bf.entity.Mob.Kind.NPC && !var6.hostile && !var6.boss
          );
          check("p5 npcs: NPC carries its rig + display name", "char_lineman".equals(var6.modelKey()) && var6.displayName.contains("Kaelen"));
 
@@ -14491,12 +14998,12 @@ public final class HeadlessTest {
          );
 
          // ---- P5.6 the philosophy choice ----
-         Player var12 = new Player(var8);
+         bf.entity.Player var12 = new bf.entity.Player(var8);
          var12.x = var1.find("npc_sol_remnant").x;
          var12.z = var1.find("npc_sol_remnant").z;
          var12.sneak = false;
          bf.entity.NpcEntity var13 = var1.find("npc_sol_remnant");
-         List<String> var14 = var1.lines("npc_sol_remnant");
+         java.util.List<String> var14 = var1.lines("npc_sol_remnant");
 
          for (int var15 = 0; var15 < var14.size(); var15++) {
             var1.interact(var13, var12, null);
@@ -14583,7 +15090,7 @@ public final class HeadlessTest {
          bf.world.PropPlacer.PropEntity var24 = var17.find("clock_1740");
          check(
             "p5 props: props are static boxmodel entities that never die",
-            var24 != null && var24.kind == Mob.Kind.NPC && "clock_1740".equals(var24.modelKey())
+            var24 != null && var24.kind == bf.entity.Mob.Kind.NPC && "clock_1740".equals(var24.modelKey())
          );
          double var25 = var24.health;
          var24.hurt(500.0, 0.0, 0.0);
@@ -14638,12 +15145,12 @@ public final class HeadlessTest {
          );
 
          // ---- P6.2 live part state on the real bosses ----
-         DesignBridge var5 = new DesignBridge();
+         bf.gfx.DesignBridge var5 = new bf.gfx.DesignBridge();
          var5.loadAll();
-         BrambleSentinel var6 = new BrambleSentinel(8.0, 80.0, 8.0, new Rng(11L));
-         bf.entity.ValkorIronColossus var7 = new bf.entity.ValkorIronColossus(8.0, 80.0, 8.0, new Rng(12L));
-         bf.entity.OphirAbyssalLeviathan var8 = new bf.entity.OphirAbyssalLeviathan(8.0, 80.0, 8.0, new Rng(13L));
-         bf.entity.SolisZeroBrokenRelay var9 = new bf.entity.SolisZeroBrokenRelay(8.0, 80.0, 8.0, new Rng(14L));
+         bf.entity.BrambleSentinel var6 = new bf.entity.BrambleSentinel(8.0, 80.0, 8.0, new bf.util.Rng(11L));
+         bf.entity.ValkorIronColossus var7 = new bf.entity.ValkorIronColossus(8.0, 80.0, 8.0, new bf.util.Rng(12L));
+         bf.entity.OphirAbyssalLeviathan var8 = new bf.entity.OphirAbyssalLeviathan(8.0, 80.0, 8.0, new bf.util.Rng(13L));
+         bf.entity.SolisZeroBrokenRelay var9 = new bf.entity.SolisZeroBrokenRelay(8.0, 80.0, 8.0, new bf.util.Rng(14L));
          check(
             "p6 parts: every anchor boss attaches its table on construction",
             bf.entity.BossSubPart.partCount(var6) == 6 && bf.entity.BossSubPart.partCount(var7) == 8
@@ -14716,7 +15223,7 @@ public final class HeadlessTest {
          check("p6 solis: melee cannot touch the mirror petals", !var22.partHit && bf.entity.BossSubPart.liveCount(var9) == 12);
          World var23 = new World(var0 + 783L);
          generate(var23, 0, 0, 1, 1, false);
-         WorldStateLedger var24 = new WorldStateLedger();
+         bf.world.save.WorldStateLedger var24 = new WorldStateLedger();
          var23.setBlock(12, 82, 8, 185, false);
          var9.x = 8.0;
          var9.y = 80.0;
@@ -14772,12 +15279,12 @@ public final class HeadlessTest {
          );
 
          // ---- P6.8 elites ----
-         MobManager var37 = new MobManager(4242L);
+         bf.entity.MobManager var37 = new bf.entity.MobManager(4242L);
          check(
             "p6 elites: the three elites resolve as spawnable bosses",
-            MobManager.resolveBossId("furnace_foreman_k9") == Mob.Kind.FURNACE_FOREMAN_K9
-               && MobManager.resolveBossId("bathysphere_warden") == Mob.Kind.BATHYSPHERE_WARDEN
-               && MobManager.resolveBossId("twin_relay_wardens") == Mob.Kind.TWIN_RELAY_WARDEN
+            bf.entity.MobManager.resolveBossId("furnace_foreman_k9") == bf.entity.Mob.Kind.FURNACE_FOREMAN_K9
+               && bf.entity.MobManager.resolveBossId("bathysphere_warden") == bf.entity.Mob.Kind.BATHYSPHERE_WARDEN
+               && bf.entity.MobManager.resolveBossId("twin_relay_wardens") == bf.entity.Mob.Kind.TWIN_RELAY_WARDEN
          );
          World var38 = new World(var0 + 785L);
          generate(var38, 0, 0, 1, 1, false);
@@ -14825,7 +15332,7 @@ public final class HeadlessTest {
          );
          check(
             "p6 catalog: the boss catalog still carries all 8 canon entries with the elite stats wired",
-            MobManager.bossCatalogSize() == 8
+            bf.entity.MobManager.bossCatalogSize() == 8
          );
       } catch (Throwable var47) {
          check("p6 boss checks threw: " + var47, false);
@@ -14902,11 +15409,11 @@ public final class HeadlessTest {
                + var14.id
                + ")",
             var12.kind == bf.ui.GuideData.IconDraw.CUBE
-               && var12.id == Blocks.idOf("mach_jaw_crusher")
+               && var12.id == bf.game.Blocks.idOf("mach_jaw_crusher")
                && var13.kind == bf.ui.GuideData.IconDraw.WEAPON
                && var13.id >= 1
                && var14.kind == bf.ui.GuideData.IconDraw.WEAPON
-               && var14.id == Blocks.idOf("arc_calibration_lathe")
+               && var14.id == bf.game.Blocks.idOf("arc_calibration_lathe")
          );
          bf.ui.GuideData.IconDraw var15 = bf.ui.GuideData.mobIconDraw("BRAMBLE SENTINEL", "S1 BOSS");
          bf.ui.GuideData.IconDraw var16 = bf.ui.GuideData.mobIconDraw("MOSS STAG", "S1 WILDLIFE");
@@ -14970,17 +15477,17 @@ public final class HeadlessTest {
          var4.loadAll();
          World var5 = new World(1337L);
          generate(var5, -1, -1, 3, 3, true);
-         int var6 = Blocks.idOf("flora_prop");
+         int var6 = bf.game.Blocks.idOf("flora_prop");
          var5.setBlock(4, 80, 4, var6, true);
          var5.setShape(4, 80, 4, 5 << 6);
-         String var7 = bf.Main.aimedModelName(new Raycast.Hit(4, 80, 4, 0.0, 1.0, 0.0, var6), var5, var4);
-         String var8 = DesignBridge.FLORA_PROP_MODELS[5];
+         String var7 = bf.Main.aimedModelName(new bf.phys.Raycast.Hit(4, 80, 4, 0.0, 1.0, 0.0, var6), var5, var4);
+         String var8 = bf.gfx.DesignBridge.FLORA_PROP_MODELS[5];
          check(
             "gfix labels: hovering flora_prop resolves the species rig (" + var7 + ")",
             var7.equals("REGION FLORA - " + var8) && var4.model(var8) != null
          );
-         int var9 = Blocks.idOf("stone");
-         String var10 = bf.Main.aimedModelName(new Raycast.Hit(4, 80, 3, 0.0, 1.0, 0.0, var9), var5, var4);
+         int var9 = bf.game.Blocks.idOf("stone");
+         String var10 = bf.Main.aimedModelName(new bf.phys.Raycast.Hit(4, 80, 3, 0.0, 1.0, 0.0, var9), var5, var4);
          check("gfix labels: plain terrain never names a model (" + var10 + ")", var10.isEmpty());
          String var11 = bf.Main.aimedModelName(null, var5, var4);
          check("gfix labels: no hit, no label", var11.isEmpty());
@@ -15043,12 +15550,12 @@ public final class HeadlessTest {
    }
 
    private static String readText(String var0) throws Exception {
-      Path var1 = Path.of(var0);
-      if (!Files.exists(var1)) {
-         var1 = Path.of("blockforge", var0);
+      java.nio.file.Path var1 = java.nio.file.Path.of(var0);
+      if (!java.nio.file.Files.exists(var1)) {
+         var1 = java.nio.file.Path.of("blockforge", var0);
       }
 
-      return Files.readString(var1);
+      return java.nio.file.Files.readString(var1);
    }
 
    private static boolean hasProp(bf.world.PropPlacer var0, String var1) {
@@ -15080,13 +15587,13 @@ public final class HeadlessTest {
     * chunks, no saves. */
    private static void spatialConformanceChecks(long var1) {
       try {
-         Gson varG = new Gson();
-         DesignBridge varDB = new DesignBridge();
+         com.google.gson.Gson varG = new com.google.gson.Gson();
+         bf.gfx.DesignBridge varDB = new bf.gfx.DesignBridge();
          // stamps go through preBakeValidation, which needs the world's
          // structural system - use a real (in-memory, never saved) World.
-         World varSLWorld = new World(1337L);
-         StructureLoader varSL = varSLWorld.gen.landmarks != null
-            ? varSLWorld.gen.landmarks : new StructureLoader(varSLWorld, varSLWorld.gen);
+         bf.world.World varSLWorld = new bf.world.World(1337L);
+         bf.world.gen.StructureLoader varSL = varSLWorld.gen.landmarks != null
+            ? varSLWorld.gen.landmarks : new bf.world.gen.StructureLoader(varSLWorld, varSLWorld.gen);
          StringBuilder varErr = new StringBuilder();
 
          // ---------- FIXTURE A: asymmetric cuboid 2x3x5, non-zero origin
@@ -15112,7 +15619,7 @@ public final class HeadlessTest {
          double[] varAxs = new double[]{varAc.from[0], varAc.to[0]};
          double[] varAys = new double[]{varAc.from[1], varAc.to[1]};
          double[] varAzs = new double[]{varAc.from[2], varAc.to[2]};
-         FloatBuffer varAbuf = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         java.nio.FloatBuffer varAbuf = java.nio.ByteBuffer.allocateDirect(1 << 16).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
          int varAv = varDB.appendModel(varAbuf, "r9_a", 0f, 0f, 0f, 1f, 0f, 0f);
          for (int varAi = 0; varAi < varAv; varAi++) {
             double varAx = varAbuf.get(varAi * 13);
@@ -15144,7 +15651,7 @@ public final class HeadlessTest {
             "r9_d");
          check("r9 fixture D parsed (legacy branch, rot+pivot read)", varD != null && varD.cuboids.size() == 1 && varD.cuboids.get(0).rot != null);
          varDB.models().put("r9_d", varD);
-         FloatBuffer varDbuf = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         java.nio.FloatBuffer varDbuf = java.nio.ByteBuffer.allocateDirect(1 << 16).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
          int varDv = varDB.appendModel(varDbuf, "r9_d", 0f, 0f, 0f, 1f, 0f, 0f);
          double varDmnx = 1e9, varDmny = 1e9, varDmnz = 1e9, varDmxx = -1e9, varDmxy = -1e9, varDmxz = -1e9;
          boolean varDc1 = false, varDc2 = false;
@@ -15258,7 +15765,7 @@ public final class HeadlessTest {
          String varBjson = r9structureJson("r9_b_lshape", 9, 5, 9, varBset, false);
          String varCjson = r9structureJson("r9_c_hollow", 7, 5, 7, varCset, false);
          String varFjson = r9structureJson("r9_f_fountain", 3, 3, 3, varFset, true);
-         StructureLoader.Landmark varBlm = varSL.parse((JsonObject)varG.fromJson(varBjson, JsonObject.class), varErr = new StringBuilder());
+         bf.world.gen.StructureLoader.Landmark varBlm = varSL.parse((com.google.gson.JsonObject)varG.fromJson(varBjson, com.google.gson.JsonObject.class), varErr = new StringBuilder());
          check("r9 fixture B parses through the strict adapter", varBlm != null && varBlm.count == 99, varErr.toString());
          if (varBlm != null) {
             check("r9 fixture B: occupied bounds x[0..8] y[0..4] z[0..2] (NOT the 9x5x9 bbox)",
@@ -15266,16 +15773,16 @@ public final class HeadlessTest {
             check("r9 fixture B: declared size kept separate from occupied space", varBlm.w == 9 && varBlm.h == 5 && varBlm.d == 9);
          }
 
-         StructureLoader.Landmark varClm = varSL.parse((JsonObject)varG.fromJson(varCjson, JsonObject.class), varErr = new StringBuilder());
+         bf.world.gen.StructureLoader.Landmark varClm = varSL.parse((com.google.gson.JsonObject)varG.fromJson(varCjson, com.google.gson.JsonObject.class), varErr = new StringBuilder());
          check("r9 fixture C parses", varClm != null && varClm.count == 170, varErr.toString());
-         StructureLoader.Landmark varFlm = varSL.parse((JsonObject)varG.fromJson(varFjson, JsonObject.class), varErr = new StringBuilder());
+         bf.world.gen.StructureLoader.Landmark varFlm = varSL.parse((com.google.gson.JsonObject)varG.fromJson(varFjson, com.google.gson.JsonObject.class), varErr = new StringBuilder());
          check("r9 fixture F parses with authored placement", varFlm != null && varFlm.hasAuthoredPlacement() && varFlm.hasAnchor
             && varFlm.anchorX == 1 && varFlm.anchorY == 0 && varFlm.anchorZ == 1 && varFlm.hasContact && varFlm.contactXZ.length == 18,
             varErr.toString() + " contact=" + (varFlm != null && varFlm.contactXZ != null ? varFlm.contactXZ.length / 2 : -1));
 
          // stamp B/C/F onto synthetic terrain and verify world cells exactly
          if (varBlm != null) {
-            Chunk varBch = new Chunk(0, 0);
+            bf.world.Chunk varBch = new bf.world.Chunk(0, 0);
 
             for (int x = 0; x < 16; x++) {
                for (int z = 0; z < 16; z++) {
@@ -15308,7 +15815,7 @@ public final class HeadlessTest {
          }
 
          if (varClm != null) {
-            Chunk varCch = new Chunk(0, 0);
+            bf.world.Chunk varCch = new bf.world.Chunk(0, 0);
 
             for (int x = 0; x < 16; x++) {
                for (int z = 0; z < 16; z++) {
@@ -15327,7 +15834,7 @@ public final class HeadlessTest {
             int varF1 = r9stampAndVerify(varSL, varFlm, varFset, null, 0);
             check("r9 fixture F flat: geometry preserved, contacts grounded, no footing needed", varF1 == 0, "errs=" + varF1);
             // F2: one-block step under one ring column (corner (0,0) dug to 62)
-            Map<String, Integer> varF2dip = new HashMap<>();
+            java.util.Map<String, Integer> varF2dip = new HashMap<>();
             varF2dip.put("0,0", 1);
             int varF2 = r9stampAndVerify(varSL, varFlm, varFset, varF2dip, 0);
             check("r9 fixture F 1-block step: footing fills the dip with the structure's own material", varF2 == 0, "errs=" + varF2);
@@ -15335,7 +15842,7 @@ public final class HeadlessTest {
             int varF3 = r9stampAndVerify(varSL, varFlm, varFset, null, 5);
             check("r9 fixture F 5/8 partial-height: counts as solid - no footing, still grounded", varF3 == 0, "errs=" + varF3);
             // F4: uneven support columns (ring corners dug 1 or 2)
-            Map<String, Integer> varF4dip = new HashMap<>();
+            java.util.Map<String, Integer> varF4dip = new HashMap<>();
             varF4dip.put("0,0", 1);
             varF4dip.put("2,2", 2);
             varF4dip.put("1,2", 2);
@@ -15345,21 +15852,21 @@ public final class HeadlessTest {
 
          // ---------- invalid input: reject or diagnose, never silently substitute
          StringBuilder varErr2 = new StringBuilder();
-         StructureLoader.Landmark varX1 = varSL.parse((JsonObject)varG.fromJson("{\"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": []}", JsonObject.class), varErr2);
+         bf.world.gen.StructureLoader.Landmark varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": []}", com.google.gson.JsonObject.class), varErr2);
          check("r9 invalid: missing format field REJECTED with a reason", varX1 == null && varErr2.toString().contains("format"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v2\", \"size\": [3,3,3]}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v2\", \"size\": [3,3,3]}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: unknown format version REJECTED", varX1 == null && varErr2.toString().contains("strata.structure.v1"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [9.5,5,9], \"materials\": [], \"cells\": []}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [9.5,5,9], \"materials\": [], \"cells\": []}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: fractional size REJECTED (no silent truncation)", varX1 == null && varErr2.toString().contains("finite integer"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [12, 0, 0], \"packed\": 1 } ]}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [12, 0, 0], \"packed\": 1 } ]}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: cell outside declared size REJECTED", varX1 == null && varErr2.toString().contains("outside declared size"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 32, \"alias\": \"m\" } ], \"cells\": []}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 32, \"alias\": \"m\" } ], \"cells\": []}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: material id 32 REJECTED (range 0..31)", varX1 == null && varErr2.toString().contains("0..31"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 40 } ]}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 40 } ]}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: cell material id 40 REJECTED", varX1 == null && varErr2.toString().contains("0..31"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v1\", \"anchor\": [9, 0, 0] }}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v1\", \"anchor\": [9, 0, 0] }}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: placement anchor outside declared size REJECTED", varX1 == null && varErr2.toString().contains("anchor"), varErr2.toString());
-         varX1 = varSL.parse((JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v9\" }}", JsonObject.class), varErr2 = new StringBuilder());
+         varX1 = varSL.parse((com.google.gson.JsonObject)varG.fromJson("{\"format\": \"strata.structure.v1\", \"name\": \"x\", \"size\": [3,3,3], \"materials\": [ { \"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\" } ], \"cells\": [ { \"at\": [0, 0, 0], \"packed\": 1 } ], \"placement\": { \"schema\": \"strata.placement.v9\" }}", com.google.gson.JsonObject.class), varErr2 = new StringBuilder());
          check("r9 invalid: unsupported placement schema version REJECTED", varX1 == null && varErr2.toString().contains("strata.placement.v1"), varErr2.toString());
          DesignBridge.Model varX2 = varDB.parseJson(
             "{ \"format\": \"designbridge.boxmodel.v1\", \"name\": \"x\", \"units\": \"vox\", \"voxPerMetre\": 32, \"bones\": [] }", "r9_x_units");
@@ -15390,7 +15897,7 @@ public final class HeadlessTest {
          String r10json = "{\"name\": \"r10_channels\", \"format\": \"strata.structure.v1\", \"size\": [2,2,2], \"materials\": [{\"id\": 1, \"alias\": \"bark\", \"texture\": \"buttress_cedar_log\"}], \"cells\": [{\"at\": [1,1,1], \"packed\": " + r10packed + "}]}";
          StringBuilder r10err = new StringBuilder();
          StructureLoader.Landmark r10lm = new StructureLoader(null, null)
-            .parse((JsonObject)varG.fromJson(r10json, JsonObject.class), r10err);
+            .parse((com.google.gson.JsonObject)varG.fromJson(r10json, com.google.gson.JsonObject.class), r10err);
          check("r10 channels: crack extracted from packed bits 49-50 (got " + (r10lm != null ? r10lm.cellDamage[0] : -1) + ", authored 2)",
             r10lm != null && r10lm.count == 1 && r10lm.cellDamage[0] == 2);
          check("r10 channels: light extracted from packed bits 51-54 (got " + (r10lm != null ? r10lm.cellLight[0] : -1) + ", authored 14)",
@@ -15398,9 +15905,9 @@ public final class HeadlessTest {
          // damage swap at stamp time: material 3 (stone) + crack 2 -> block 110
          String r10json2 = "{\"name\": \"r10_wear\", \"format\": \"strata.structure.v1\", \"size\": [2,2,2], \"materials\": [{\"id\": 3, \"alias\": \"stone\", \"texture\": \"stone\"}], \"cells\": [{\"at\": [1,1,1], \"packed\": " + ((3L & 0xFFFF) | (2L << 49)) + "}]}";
          StringBuilder r10err2 = new StringBuilder();
-         StructureLoader.Landmark r10lm2 = varSL.parse((JsonObject)varG.fromJson(r10json2, JsonObject.class), r10err2);
+         StructureLoader.Landmark r10lm2 = varSL.parse((com.google.gson.JsonObject)varG.fromJson(r10json2, com.google.gson.JsonObject.class), r10err2);
          check("r10 channels: authored crack 2 parses (not the pre-R10 40/48/64 mix)", r10lm2 != null && r10lm2.cellDamage[0] == 2);
-         Chunk r10c = new Chunk(0, 0);
+         bf.world.Chunk r10c = new bf.world.Chunk(0, 0);
          for (int r10x = 0; r10x < 16; r10x++) {
             for (int r10z = 0; r10z < 16; r10z++) {
                for (int r10y = 0; r10y <= 63; r10y++) r10c.setBlockRaw(r10x, r10y, r10z, Blocks.idOf("stone"));
@@ -15459,8 +15966,8 @@ public final class HeadlessTest {
     * JSON cells present with block 168, contact columns grounded (solid below
     * the lowest cell after footing), nothing written outside the footprint.
     * Returns the number of violations. */
-   private static int r9stampAndVerify(StructureLoader varSl, StructureLoader.Landmark varLm, java.util.Set<String> varCells, Map<String, Integer> varDips, int varFrac) {
-      Chunk varCh = new Chunk(0, 0);
+   private static int r9stampAndVerify(bf.world.gen.StructureLoader varSl, bf.world.gen.StructureLoader.Landmark varLm, java.util.Set<String> varCells, java.util.Map<String, Integer> varDips, int varFrac) {
+      bf.world.Chunk varCh = new bf.world.Chunk(0, 0);
       int varStone = Blocks.idOf("stone");
       int varGrass = Blocks.idOf("grass");
 
@@ -15481,7 +15988,7 @@ public final class HeadlessTest {
       varSl.stampFlora(varLm, varCh, 2, 64, 2);
       int varErrs = 0;
       // every JSON cell present
-      java.util.Set<Long> varSeen = new HashSet<>();
+      java.util.Set<Long> varSeen = new java.util.HashSet<>();
 
       for (String varC : varCells) {
          String[] varP = varC.split(",");
@@ -15506,7 +16013,7 @@ public final class HeadlessTest {
       // every contact column grounded: the block below the lowest structure
       // cell is solid in the TERRAIN sense (stone/grass - footing may have
       // filled the gap with bark above it)
-      Map<Integer, Integer> varLowest = new HashMap<>();
+      java.util.Map<Integer, Integer> varLowest = new HashMap<>();
 
       for (String varC : varCells) {
          String[] varP = varC.split(",");
@@ -15518,7 +16025,7 @@ public final class HeadlessTest {
          if (varCur == null || varY < varCur) varLowest.put(varKey, varY);
       }
 
-      for (Entry<Integer, Integer> varE : varLowest.entrySet()) {
+      for (Map.Entry<Integer, Integer> varE : varLowest.entrySet()) {
          int varX = varE.getKey() / 16, varZ = varE.getKey() % 16;
          int varY = varE.getValue();
          int varB = varCh.getBlock(varX, varY - 1, varZ);

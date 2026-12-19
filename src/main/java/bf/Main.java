@@ -113,6 +113,8 @@ public final class Main {
    private static Quests quests;
    private static Player player;
    private static GameState state;
+   /** R19 W3: single-owner audio-duck scratch (A7 raises via consumeAudioDuckRequest; the AudioBus executes). */
+   private static final float[] hudDuckScratch = new float[2];
    private static CampaignStateMachine campaign;
    private static RegionSectorState sectors;
    private static boolean campaignBusy;
@@ -134,6 +136,16 @@ public final class Main {
    private static PerfLogger perfLog;
    private static StallWatchdog watchdog;
    private static String inputTeleportArg;
+
+   /** W2 (SEAM-5): the PLAYER animation event runtime - the ONE player
+    * dispatcher (the mob channel is BoxmodelMob.fireClipCosmeticEvents).
+    * Constructed once at boot, owned by Main for its lifetime; the sink is
+    * the LIVE consumer set (state.audio / CombatFx.addTrauma / particles),
+    * NOT the R15Checks harness stub. Null only before boot completes. */
+   private static bf.gfx.AnimRuntime.Player playerAnim;
+   /** W1: --tp-body - boot straight into the third-person body view
+    * (debug/evidence CLI; pairs with --shot <frame> to capture the body). */
+   private static boolean tpBodyArg;
    private static String[] bootArgs = new String[0];
    private static final Set<Long> defeatedFoundries = GameState.defeatedFoundries;
    private static final Set<Long> defeatedForges = GameState.defeatedForges;
@@ -217,7 +229,7 @@ public final class Main {
          // R15 (S7): the enemy combat controller - validated at boot
          bf.entity.EnemyBrain.load();
          // R15 (S8): the boss encounter data layer over bosses.json canon
-         bf.entity.BossPhases.load(MobManager.bossDefMap());
+         bf.entity.BossPhases.load(bf.entity.MobManager.bossDefMap());
          // R15 (S10): the unlock registry - validated at boot
          bf.game.Progression.load();
          Crafting.load();
@@ -251,6 +263,8 @@ public final class Main {
             var6 = Integer.parseInt(var0[++var11]);
          } else if ("--tp".equals(var0[var11]) && var11 + 1 < var0.length) {
             inputTeleportArg = var0[++var11];
+         } else if ("--tp-body".equals(var0[var11])) {
+            tpBodyArg = true;
          } else if ("--seconds".equals(var0[var11]) && var11 + 1 < var0.length) {
             var7 = Double.parseDouble(var0[++var11]);
          }
@@ -258,9 +272,29 @@ public final class Main {
 
       bf.debug.GLGate.configure(var0);
       bf.debug.BenchMode.configure(var0);
+      // W1 OBSERVE (hook D): the deterministic scene runner (--observe-scene).
+      // Parses the scene spec BEFORE the world is created so the fixed seed
+      // below can take effect.
+      bf.debug.ObserveScene.configure(var0);
+      // W2 (A5/T1): the ASSET PROBE runner (--asset-probe). Same pre-world
+      // contract: the spec is parsed before the seed decision.
+      bf.debug.AssetProbe.configure(var0);
 
       if ("1".equals(System.getenv("BF_SYNC_MESH"))) {
          var10 = true;
+      }
+
+      // W1 OBSERVE (hook D): a scene run pins the world seed - fixed, never
+      // restored from the save (deterministic capture contract).
+      if (bf.debug.ObserveScene.active()) {
+         var1 = bf.debug.ObserveScene.seed();
+         var9 = true;
+      }
+
+      // W2: a probe run pins its seed the same way.
+      if (bf.debug.AssetProbe.active()) {
+         var1 = bf.debug.AssetProbe.seed();
+         var9 = true;
       }
 
       GLFWErrorCallback.createPrint(System.err).set();
@@ -357,6 +391,10 @@ public final class Main {
             Shader.rendererTag = var91 == null ? "" : var91;
             Shader.versionTag = var92 == null ? "" : var92;
             state = new GameState();
+            // R19 W3: bind the water place-layer runtime as the engine-wide
+            // active instance (the Observe/CombatClock static-binding pattern)
+            // so Player / InputController / HeadlessTest all read ONE runtime.
+            bf.water.WaterRuntime.bind(state.water);
             save = SaveManager.open();
             Map var14 = save.hasSave() ? save.readMeta() : Map.of();
             if (!var9 && var14.containsKey("seed")) {
@@ -544,7 +582,7 @@ public final class Main {
             try {
                bf.gfx.AssetValidator.setEntityModelResolver(varKey -> renderer.designBridge.mobModel(varKey) != null);
                bf.gfx.AssetValidator varValidator = bf.gfx.AssetValidator.runAll(renderer.designBridge, world.electrical);
-               varValidator.writeReport(Path.of("asset_report.json"));
+               varValidator.writeReport(java.nio.file.Path.of("asset_report.json"));
                System.out.println("[assets] validator: " + varValidator.findings().size() + " findings -> asset_report.json");
             } catch (Throwable varAv) {
                System.err.println("[assets] validator failed: " + varAv);
@@ -787,12 +825,12 @@ public final class Main {
 
                // STRATA 1.0 PHASE 5/6 canon drops: Bramble -> Warden's Lamp +
                // Aqueduct Blueprint; Valkor -> mag boots (unlock mag-rail climb).
-               if (var0x.kind == Mob.Kind.BRAMBLE_SENTINEL) {
+               if (var0x.kind == bf.entity.Mob.Kind.BRAMBLE_SENTINEL) {
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("wardens_lamp"), 1);
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 1.2, var0x.z + 0.5, ItemRegistry.get().resolve("aqueduct_blueprint"), 1);
                }
 
-               if (var0x.kind == Mob.Kind.VALKOR_IRON_COLOSSUS || var0x.kind == Mob.Kind.VALKOR) {
+               if (var0x.kind == bf.entity.Mob.Kind.VALKOR_IRON_COLOSSUS || var0x.kind == bf.entity.Mob.Kind.VALKOR) {
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("mag_boots"), 1);
                }
 
@@ -943,8 +981,8 @@ public final class Main {
                      // mode (DRI_PRIME=1 / NVIDIA PRIME offload) is injected
                      // into the RESTART child - the one moment it takes
                      // effect. Windows keeps the registry path.
-                     Map<String, String> var1 = GpuPrefs.isWindows()
-                        ? Map.of()
+                     java.util.Map<String, String> var1 = GpuPrefs.isWindows()
+                        ? java.util.Map.of()
                         : GpuPrefs.loadLinux().env();
                      if (GpuPrefs.restartProcess(Main.launchArguments(), var1)) {
                         GLFW.glfwSetWindowShouldClose(Main.window, true);
@@ -1003,7 +1041,7 @@ public final class Main {
                   // R14 B2: DPI = framebuffer / window size (HiDPI displays)
                   int[] winW = new int[1];
                   int[] winH = new int[1];
-                  GLFW.glfwGetWindowSize(window, winW, winH);
+                  org.lwjgl.glfw.GLFW.glfwGetWindowSize(window, winW, winH);
                   if (winW[0] > 0 && winH[0] > 0) {
                      bf.ui.kit.KitApp.setDpiRatio(Math.max(1.0F, Math.max(
                         (float)var2 / (float)winW[0], (float)var3x / (float)winH[0])));
@@ -1260,7 +1298,25 @@ public final class Main {
             }
 
             player.onSwing = () -> state.audio.play(world, "swing", player.x, player.y + 1.4, player.z, 0.9F);
-            player.onPoiseBreak = () -> state.fx.applyStun(1.0F);
+            // WO2 §4 (W3.3 rows: poise break +0.62 trauma / -9.0 FOV / 150 ms
+            // hitstop; jump +0.05 trauma): the R18 hook kept only the stun
+            // channel - the poise break now lands the full camera moment
+            // (150 ms = 3 ticks, engine granularity, R10), and the jump hook
+            // binds its small lift through the same Runnable pattern.
+            player.onPoiseBreak = () -> {
+               state.fx.applyStun(1.0F);
+               state.fx.addTrauma(0.62F);
+               state.fx.kickFov(-9.0F);
+               state.hitstopTicks = Math.max(state.hitstopTicks, 3);
+            };
+            player.onJump = () -> state.fx.addTrauma(0.05F);
+            // WO2 §4 (W3.3 dash/roll rows): dash/backstep +0.10 trauma,
+            // directional roll +0.14; both FOV +7.0 (the executor hook - see
+            // PlayerActions.tryDodge).
+            player.onDodge = varBackstep -> {
+               state.fx.addTrauma(varBackstep ? 0.10F : 0.14F);
+               state.fx.kickFov(7.0F);
+            };
             double[] var96 = findSpawn(world);
             state.spawnX = var96[0];
             state.spawnY = var96[1];
@@ -1311,6 +1367,12 @@ public final class Main {
 
             input.setPlayer(player);
             input.setTeleportArg(inputTeleportArg);
+            if (tpBodyArg) {
+               renderer.thirdPerson = true;
+               System.out.println("[tp-body] third-person body view forced at boot (rig="
+                  + (renderer.designBridge.modelAny(bf.gfx.PaperDollRenderer.PLAYER_TP_RIG) != null
+                     ? bf.gfx.PaperDollRenderer.PLAYER_TP_RIG : bf.gfx.PaperDollRenderer.BASE_RIG) + ")");
+            }
             commands = new CommandDispatcher(state, world, player, renderer, manager, mobs, var16, new CommandDispatcher.Host() {
                @Override
                public void regenerate(long var1) {
@@ -1366,7 +1428,7 @@ public final class Main {
                   }
 
                   @Override
-                  public void gotoPage(Menu.Page page) {
+                  public void gotoPage(bf.ui.Menu.Page page) {
                      menu.gotoPage(page);
                   }
                });
@@ -1386,12 +1448,12 @@ public final class Main {
                   bf.gfx.SettingsRegistry.attachAudioBus(state.audio);
                   bf.ui.kit.KitApp.Services kitServices = new bf.ui.kit.KitApp.Services() {
                      @Override
-                     public GameState state() {
+                     public bf.game.GameState state() {
                         return Main.state;
                      }
 
                      @Override
-                     public Player player() {
+                     public bf.entity.Player player() {
                         return Main.player;
                      }
 
@@ -1451,8 +1513,8 @@ public final class Main {
                            Main.saveSession();
                         }
 
-                        Map<String, String> env = GpuPrefs.isWindows()
-                           ? Map.of()
+                        java.util.Map<String, String> env = GpuPrefs.isWindows()
+                           ? java.util.Map.of()
                            : GpuPrefs.loadLinux().env();
                         if (GpuPrefs.restartProcess(Main.launchArguments(), env)) {
                            GLFW.glfwSetWindowShouldClose(Main.window, true);
@@ -1547,7 +1609,7 @@ public final class Main {
             System.out.println("CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage");
             // v5.9.1: Linux IME hotkey warning - fcitx/ibus grab CTRL+SPACE
             // before GLFW sees it, which silently kills sprint-jump.
-            if (InputController.imeHotkeyRisk()) {
+            if (bf.game.InputController.imeHotkeyRisk()) {
                System.out.println(
                   "[ime] LINUX IME DETECTED (XMODIFIERS=" + System.getenv("XMODIFIERS") + ")."
                      + " CTRL+SPACE is likely the IME hotkey: sprint-jump will not fire while the IME owns it."
@@ -1558,6 +1620,35 @@ public final class Main {
             // STRATA 1.0: safe-transition GC hint - the world (spawn area) is
             // generated and the main loop is about to start.
             gcHint();
+            // W1 OBSERVE (hook D): boot the deterministic scene runner - spawn
+            // the scene entity, force its clip, flip Observe.ENABLED. Runs only
+            // under --observe-scene (one predictable branch otherwise).
+            if (bf.debug.ObserveScene.active()) {
+               bf.debug.ObserveScene.onBoot(world, mobs, player, renderer, state);
+            }
+            // W2 (A5/T1): the asset probe boots beside the scene runner
+            // (they are mutually exclusive by invocation, never both).
+            if (bf.debug.AssetProbe.active()) {
+               bf.debug.AssetProbe.onBoot(world, mobs, player, renderer, state);
+            }
+            // W2 (SEAM-5 CONTRACT - ACK'd both sides, one body): the PLAYER
+            // event runtime goes live. Construction: owner = the ACTIVE TP
+            // rig key (renderer.playerRigKey), bridge = the live parsed
+            // documents; lifetime owner = Main (the process). The DefaultSink
+            // is bound to the LIVE consumers - state.audio.play (positional
+            // cue), state.fx.addTrauma (CombatFx.java:57), particles.burst -
+            // with the player FOOTSTEP AUDIO SUPPRESSED (engine-wins
+            // reconciliation: Main's stepAccum lane already owns the player's
+            // surface-aware footsteps; a walking player would double-fire
+            // otherwise). The sink's `gameplay` listener stays NULL:
+            // gameplay-lane events (hit/window) are NOT consumed by the
+            // cosmetic lane; MobManager/DangerVolume/PlayerActions keep the
+            // damage authority (the R15 separation, BoxmodelMob.java:19-23
+            // stays correct).
+            bf.gfx.AnimRuntime.DefaultSink playerAnimSink = new bf.gfx.AnimRuntime.DefaultSink(
+               state, world, player, renderer.particles, true);
+            playerAnim = new bf.gfx.AnimRuntime.Player(renderer.playerRigKey(), renderer.designBridge);
+            playerAnim.sink(playerAnimSink);
             long var98 = System.nanoTime();
             double var100 = GLFW.glfwGetTime();
             double var27 = 0.0;
@@ -1627,6 +1718,11 @@ public final class Main {
                   while (var27 >= 0.05 && var108 < 3) {
                      long var50 = System.nanoTime();
                      fractureWarnedThisTick = 0;
+                     // W1 OBSERVE (hook D): deterministic tick accounting for the
+                     // scene runner (single branch, off by default).
+                     if (bf.debug.ObserveScene.active()) {
+                        bf.debug.ObserveScene.onSimTick();
+                     }
                      if (state.hitstopTicks > 0) {
                         // R15 (S5): HITSTOP IS PRESENTATION-ONLY. The
                         // authoritative 20 TPS world sim keeps running
@@ -1637,9 +1733,27 @@ public final class Main {
                         // remaining freeze (0% = off; the sim is untouched).
                         state.hitstopTicks = Math.max(0,
                            (int)Math.ceil((double)state.hitstopTicks * (double)bf.gfx.FeelSettings.hitstopScale) - 1);
+                        // W2 (SEAM-5 gate instrumentation): a 100 ms freeze
+                        // can start and burn entirely inside ONE frame's tick
+                        // batch - the boundary samples hitstopTicks too late
+                        // to see it. Note the live value here (one branch).
+                        bf.debug.Observe.noteHitstopSeen(state.hitstopTicks);
                         bf.gfx.PresentClock.publish((float)var104, state.hitstopTicks > 0 || bf.gfx.FeelSettings.hitstopScale > 0.0F);
                      } else {
                         bf.gfx.PresentClock.publish((float)var104, false);
+                     }
+                     // R19 (B3 FIX): HITSTOP IS PRESENTATION-ONLY (R15/S5).
+                     // The sim body below now runs on EVERY tick — including
+                     // hitstop ticks — so the accumulator (var27) always drains
+                     // and the world/player simulation never pauses. Only the
+                     // PRESENTATION clock freezes: PresentClock.poseDt()==0
+                     // while hitstopTicks>0, freezing mob pose advance, the
+                     // animation lanes and particle motion. Before this fix the
+                     // whole sim sat in the else branch, DEFERRING ticks while
+                     // hitstopTicks>0 (measured: simTicksThisFrame==0 during a
+                     // 2-tick hitstop), which contradicted the presentation-
+                     // only law the comments and R15Checks:467 already pinned.
+                     {
                         // v6 SIMULATION settings: event-driven push. APPLY bumps
                         // SimSettings.rev; /time commands write world.* directly
                         // and stay authoritative until the next settings apply.
@@ -1677,6 +1791,27 @@ public final class Main {
                         // v5.8: publish the held hotbar item so the renderer can
                         // stage a held-torch dynamic light around the player.
                         player.heldItemId = state.inventory.heldId(state.slot);
+                        // R19 W3 (§4 C1): the water place-layer tick — regions,
+                        // tiers, currents, pressure, O2 projection, traversal
+                        // caps. Runs BEFORE player.tick() so the swim branch
+                        // reads THIS tick's current; Player.air/rig stay the
+                        // authoritative O2 stores (no second damage resolver).
+                        state.water.tick(player);
+                        bf.debug.Observe.noteWater(
+                           state.water.registry().ids[state.water.regionIdx],
+                           state.water.tier, state.water.depthM, state.water.caps,
+                           state.water.o2.o2SecondsRemaining, state.water.o2.o2DrainPerSec,
+                           state.water.current.horizontalSpeedMs,
+                           state.water.undertowActive ? 1 : 0,
+                           state.water.pressure.helmetStressCue01);
+                        // R19 W3: AUDIO DUCK single-owner (A7's ruling) — the HUD
+                        // immersion lane raises ONE one-shot surface-cross
+                        // request; the audio bus consumes and executes it here.
+                        // A7 never calls audio directly: exactly one owner.
+                        if (state.hudA7.immersion.hasPendingAudioDuck()
+                              && state.hudA7.immersion.consumeAudioDuckRequest(hudDuckScratch)) {
+                           state.audio.duck(hudDuckScratch[0], hudDuckScratch[1]);
+                        }
                         player.tick();
                         world.tickFluid();
                         world.tickGravity();
@@ -1911,6 +2046,24 @@ public final class Main {
                         }
 
                         var27 -= 0.05;
+                        // W2 (SEAM-5): the player event lane's SIM step. The
+                        // clip is selected from the LIVE action state via
+                        // renderer.playerClipFor (exact -> TP_CLIP_ALIASES ->
+                        // null; camera-independent so FP runs fire too),
+                        // idempotent play() then the 50 ms advance. Runs
+                        // INSIDE the tick - the gameplay lane advances even
+                        // during hitstop (hitstop is presentation-only, R1).
+                        if (playerAnim != null) {
+                           String varAnimClip = renderer.playerClipFor(player);
+                           if (varAnimClip != null) {
+                              float varAnimRate = player.sprinting() && varAnimClip.equals("walk") ? 1.35F : 1.0F;
+                              playerAnim.play(varAnimClip, varAnimRate);
+                              playerAnim.advanceSim(50.0);
+                           } else {
+                              playerAnim.stop();
+                           }
+                        }
+
                         var108++;
                         var39++;
                         var37 += (double)(System.nanoTime() - var50);
@@ -1920,6 +2073,10 @@ public final class Main {
                         }
                      }
                   }
+
+                  // D0.5 OBSERVE: sim ticks executed THIS frame (the accumulator
+                  // clamps at 3; the capture must show the ceiling + realtime ratio).
+                  bf.debug.Observe.noteSimTicks(var108);
 
                   if (state.respawnAt > 0.0 && GLFW.glfwGetTime() >= state.respawnAt) {
                      state.respawnAt = -1.0;
@@ -1984,7 +2141,7 @@ public final class Main {
                      renderer.triggerValkorShockwave(var137);
                   }
 
-                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < Blocks.COUNT
+                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < bf.game.Blocks.COUNT
                      ? state.heldShapeForm | state.heldShapeOrient << 6
                      : 0;
                   // STRATA 1.0 PHASE 5: the entity render list is mobs + NPCs
@@ -2007,6 +2164,14 @@ public final class Main {
                   bf.game.ItemStack varHeldStack = state.inventory.held(state.slot);
                   hand.heldMk = varHeldStack != null ? Math.max(1, varHeldStack.mk) : 1;
                   renderer.gloom = gloomAt(player.x, player.z);
+                  // W2 (SEAM-5): the player event lane's PRESENTATION step -
+                  // once per frame on PresentClock.poseDt() (zero during
+                  // hitstop: cosmetic events hold through the freeze while
+                  // the sim lane keeps ticking - the R1 gate).
+                  if (playerAnim != null) {
+                     playerAnim.advancePres(bf.gfx.PresentClock.poseDt());
+                  }
+
                   PerfTrace.enter(8);
                   double var140 = (world.dayTime + (double)var109 * 4.166666666666667E-5) % 1.0;
                   renderer.render(
@@ -2069,6 +2234,39 @@ public final class Main {
                            {"p", "STRATA BLEND ACROSS WIDE TRANSITION BELTS - NO HARD SEAMS. THE HUD BADGE UPDATES LIVE AS YOU CROSS THEM."}
                         };
                      }
+                     // R19 W3: the A7 water HUD lane — populate the snapshot
+                     // from the authoritative water runtime + the live player
+                     // (camera basis from the look yaw so FP and TP share ONE
+                     // polarity — A7's reconciliation ruling), publish, and
+                     // build the zero-alloc command ring (A7's own dirty
+                     // masks decide what the ring carries this frame).
+                     bf.ui.a7.HudSnapshot varA7Snap = state.hudA7.snapshots.beginWrite();
+                     double varA7Yaw = (double)player.yaw;
+                     varA7Snap.copyFromA1(
+                        state.water.headSubmerged, state.water.feetSubmerged,
+                        player.equipment != null && player.equipment.slotIsSet(0, "bathysphere"),
+                        state.water.tier, state.water.caps, state.water.depthM,
+                        state.water.o2, state.water.current, state.water.pressure);
+                     varA7Snap.tickSeq = state.water.simTicks;
+                     varA7Snap.simTimeSec = (double)state.water.simTicks * 0.05;
+                     varA7Snap.frameDtMs = (float)(var104 * 1000.0);
+                     varA7Snap.thirdPerson = renderer.thirdPerson;
+                     varA7Snap.playerX = player.x;
+                     varA7Snap.playerY = player.y;
+                     varA7Snap.playerZ = player.z;
+                     varA7Snap.camForwardX = (float)Math.sin(varA7Yaw);
+                     varA7Snap.camForwardZ = (float)-Math.cos(varA7Yaw);
+                     varA7Snap.camRightX = (float)Math.cos(varA7Yaw);
+                     varA7Snap.camRightZ = (float)-Math.sin(varA7Yaw);
+                     varA7Snap.hp = (float)player.health;
+                     varA7Snap.maxHp = 20.0F;
+                     // honest mask: only DIMMED exists on the live player today
+                     varA7Snap.statusMask = player.dimmedTicks > 0 ? bf.ui.a7.HudStatusGlyphs.STATUS_DIMMED : 0;
+                     varA7Snap.lightLevel = world.getBlk((int)Math.floor(player.x), (int)Math.floor(player.y + 1.6), (int)Math.floor(player.z));
+                     varA7Snap.gloomStripProgress01 = 0.0F;
+                     varA7Snap.activeTopLayer = bf.ui.a7.HudCommandRing.LAYER_L0_HUD;
+                     state.hudA7.snapshots.publish();
+                     state.hudA7.updateAndBuildFrame(false);
                      hud.render(
                         width,
                         height,
@@ -2295,6 +2493,13 @@ public final class Main {
                         }
                      }
                   }
+                  // W1 OBSERVE HOOK A: the frame boundary - GL_RENDERER cached
+                  // once, primitive drawCalls sampled, elapsed ns recorded, and a
+                  // center-tile post-render readback when a capture is armed
+                  // (into the preallocated buffer; the framebuffer is final
+                  // here, one line before the swap). Law 7: one branch, OFF by
+                  // default, zero allocation, serialization only on flush.
+                  bf.debug.Observe.frameBoundary(renderer, width, height);
                   GLFW.glfwSwapBuffers(window);
                   prevSwapNanos = System.nanoTime();
                   PerfTrace.exit(9);
@@ -2739,7 +2944,7 @@ public final class Main {
             return "";
          } else {
             String var7 = null;
-            if (var6 == Blocks.FLORA_PROP) {
+            if (var6 == bf.game.Blocks.FLORA_PROP) {
                int var8 = var1.shapeAt(var3, var4, var5) >> 6 & 63;
                // ROUND 11: the 6-bit band covers BOTH species tables - the
                // boxmodel props (0..43) and the organic mesh band (44..63).
@@ -2748,7 +2953,7 @@ public final class Main {
                } else {
                   var7 = bf.gfx.DesignBridge.floraMeshKeyForVariant(var8);
                }
-            } else if (var6 == Blocks.ORBITAL_LOOT_POD) {
+            } else if (var6 == bf.game.Blocks.ORBITAL_LOOT_POD) {
                var7 = bf.world.DropPodBlockEntity.modelFor(bf.world.DropPodBlockEntity.podIdFor(var1.seed, var3, var4, var5));
             } else {
                String var9 = Blocks.key(var6);
@@ -2767,7 +2972,7 @@ public final class Main {
    /** Hover label for the aimed ENTITY (mob / boss / NPC / narrative prop).
     * Proximity tags stay debug-gated for regular mobs; the crosshair-hover
     * line is always on so any JSON rig can be identified without F10. */
-   public static String aimedEntityName(Player var0, MobManager var1) {
+   public static String aimedEntityName(Player var0, bf.entity.MobManager var1) {
       if (var0 == null || var1 == null) {
          return "";
       } else {
@@ -2783,7 +2988,7 @@ public final class Main {
          } else if (var10 instanceof bf.world.PropPlacer.PropEntity var12) {
             return var12.note != null && !var12.note.isEmpty() ? var12.propModel + " - " + var12.note : var12.propModel;
          } else {
-            String var13 = var10 instanceof BoxmodelMob var14 ? var14.modelKey() : "";
+            String var13 = var10 instanceof bf.entity.BoxmodelMob var14 ? var14.modelKey() : "";
             String var15 = var10.kind.name().replace('_', ' ');
             return var15.toUpperCase() + (var13.isEmpty() ? "" : " - " + var13)
                + "  HP " + (int)Math.max(0.0F, var10.health) + "/" + (int)var10.maxHealth;
@@ -3161,7 +3366,7 @@ public final class Main {
 
          for (int var5 = 0; var5 < 65536 && !var4; var5++) {
             int var6 = var3.blocks[var5] & 255;
-            if (var6 != 0 && (World.isLog(var6) || World.isLeaf(var6) || var6 == Blocks.FLORA_PROP)) {
+            if (var6 != 0 && (World.isLog(var6) || World.isLeaf(var6) || var6 == bf.game.Blocks.FLORA_PROP)) {
                var4 = true;
             }
          }

@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 
 public final class AssetManifest {
-   public static final List<Entry> ENTRIES = new ArrayList<>();
+   public static final List<AssetManifest.Entry> ENTRIES = new ArrayList<>();
    public static final List<String> DIAGNOSTICS = new ArrayList<>();
    public static boolean valid;
 
@@ -44,7 +44,7 @@ public final class AssetManifest {
 
          for (JsonElement var4 : var10.getAsJsonArray("blocks")) {
             JsonObject var5 = var4.getAsJsonObject();
-            Entry var6 = new Entry();
+            AssetManifest.Entry var6 = new AssetManifest.Entry();
             var6.key = var5.has("key") ? var5.get("key").getAsString() : "";
             var6.track = var5.has("track") ? var5.get("track").getAsString() : "block";
             var6.stratum = var5.has("stratum") ? var5.get("stratum").getAsString() : "ALL";
@@ -68,7 +68,7 @@ public final class AssetManifest {
       HashSet var0 = new HashSet();
       HashSet var1 = new HashSet();
 
-      for (Entry var3 : ENTRIES) {
+      for (AssetManifest.Entry var3 : ENTRIES) {
          if (var3.key != null && !var3.key.isBlank()) {
             if (!var0.add(var3.key)) {
                DIAGNOSTICS.add("manifest: DUPLICATE key " + var3.key);

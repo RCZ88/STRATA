@@ -112,6 +112,27 @@ public enum AnimEases {
 
    abstract float apply(float var0);
 
+   // ------------------------------------------------------------------
+   // WO2 §13 step 1 / SEAM-A: the strata.ease/1 canonical vocabulary + the
+   // legacy alias map. The shipped rigs author the SHORT studio forms
+   // ('in', 'out', 'in_out' - 274 keys measured across the corpus) which
+   // previously resolved to NOTHING and fell to linear with a per-key
+   // warn: every attack, dodge, parry and hit-react played LINEAR (WO2
+   // mandate evidence #1 - "no anticipation, no snap, no overshoot").
+   // They are canon now:
+   //   in     -> IN_CUBIC     (anticipation: slow start, snap out)
+   //   out    -> OUT_CUBIC    (impact: fast start, settle - attack swings)
+   //   in_out -> IN_OUT_CUBIC (smooth locomotion cycles)
+   // Unknown tokens still fall to linear (the hot path stays safe) but the
+   // parser LATCHES one loud warn per (clip, token) and the ingestion report
+   // names every token it saw - silent fallback is BANNED (SEAM-A).
+   // ------------------------------------------------------------------
+   private static final java.util.Map<String, AnimEases> ALIASES = java.util.Map.of(
+      "in", IN_CUBIC,
+      "out", OUT_CUBIC,
+      "in_out", IN_OUT_CUBIC
+   );
+
    public static float apply(String var0, float var1) {
       AnimEases var2 = of(var0);
       return var2 == null ? var1 : var2.apply(var1);
@@ -121,13 +142,15 @@ public enum AnimEases {
       if (var0 == null) {
          return null;
       } else {
+         String var3 = var0.toLowerCase(java.util.Locale.ROOT);
+
          for (AnimEases var4 : values()) {
-            if (var4.name().toLowerCase(java.util.Locale.ROOT).equals(var0.toLowerCase(java.util.Locale.ROOT))) {
+            if (var4.name().toLowerCase(java.util.Locale.ROOT).equals(var3)) {
                return var4;
             }
          }
 
-         return null;
+         return ALIASES.get(var3);
       }
    }
 }

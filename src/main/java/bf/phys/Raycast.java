@@ -9,7 +9,7 @@ public final class Raycast {
    private Raycast() {
    }
 
-   public static Hit cast(World var0, double var1, double var3, double var5, double var7, double var9, double var11, double var13) {
+   public static Raycast.Hit cast(World var0, double var1, double var3, double var5, double var7, double var9, double var11, double var13) {
       double var15 = Math.sqrt(var7 * var7 + var9 * var9 + var11 * var11);
       if (var15 < 1.0E-9) {
          return null;
@@ -53,7 +53,7 @@ public final class Raycast {
                if (var47 == 0) {
                   int var48 = var0.fracStepsAt(var17, var18, var19);
                   if (var48 >= 8 || !Blocks.isNatural(var46)) {
-                     return new Hit(var17, var18, var19, var40, var42, var44, var46);
+                     return new Raycast.Hit(var17, var18, var19, var40, var42, var44, var46);
                   }
 
                   float var49 = (float)var48 / 8.0F;
@@ -68,12 +68,12 @@ public final class Raycast {
                      var13
                   );
                   if (var50 >= 0.0) {
-                     return new Hit(var17, var18, var19, var40, var42, var44, var46);
+                     return new Raycast.Hit(var17, var18, var19, var40, var42, var44, var46);
                   }
                } else {
                   double var55 = shapeHit(var0, var17, var18, var19, var47, var1, var3, var5, var7, var9, var11, var13);
                   if (var55 >= 0.0) {
-                     return new Hit(var17, var18, var19, var40, var42, var44, var46);
+                     return new Raycast.Hit(var17, var18, var19, var40, var42, var44, var46);
                   }
                }
             }

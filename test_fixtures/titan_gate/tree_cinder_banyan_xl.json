@@ -1,0 +1,150 @@
+{
+ "format": "strata.flora.v1",
+ "name": "tree_cinder_banyan_xl",
+ "size_px": [
+  560,
+  520,
+  560
+ ],
+ "size_m": [
+  35.0,
+  32.5,
+  35.0
+ ],
+ "px_per_m": 16.0,
+ "seed": 4208,
+ "triangles": 0,
+ "materials": {
+  "stem": {
+   "texture": "iron_pine_trunk",
+   "color": "#5a4a3a"
+  },
+  "crown": {
+   "texture": "cooled_ingot",
+   "color": "#7a4a2a"
+  }
+ },
+ "parts": [
+  {
+   "kind": "trunk",
+   "id": "stem",
+   "params": {
+    "material": "stem",
+    "path": [
+     [
+      280.0,
+      0.0,
+      280.0
+     ],
+     [
+      284.3,
+      58.0,
+      276.8
+     ],
+     [
+      277.1,
+      116.0,
+      284.5
+     ],
+     [
+      280.6,
+      188.0,
+      279.8
+     ]
+    ],
+    "radius": 2.9,
+    "taper": 0.62,
+    "lobes": 5,
+    "wobble": 0.4
+   }
+  },
+  {
+   "kind": "canopy",
+   "id": "crown0",
+   "params": {
+    "material": "crown",
+    "path": [
+     [
+      281.0,
+      190.5,
+      279.0
+     ],
+     [
+      268.4,
+      198.0,
+      288.2
+     ],
+     [
+      293.1,
+      203.4,
+      270.6
+     ],
+     [
+      280.0,
+      210.0,
+      280.5
+     ]
+    ],
+    "radius": 4.0,
+    "taper": 0.8,
+    "lobes": 7,
+    "wobble": 0.5
+   }
+  },
+  {
+   "kind": "canopy",
+   "id": "crown1",
+   "params": {
+    "material": "crown",
+    "path": [
+     [
+      272.0,
+      215.0,
+      287.0
+     ],
+     [
+      295.2,
+      221.0,
+      273.8
+     ],
+     [
+      265.9,
+      226.4,
+      292.0
+     ],
+     [
+      281.0,
+      230.0,
+      278.0
+     ]
+    ],
+    "radius": 4.7,
+    "taper": 0.8,
+    "lobes": 7,
+    "wobble": 0.5
+   }
+  },
+  {
+   "kind": "root",
+   "id": "hold",
+   "params": {
+    "material": "stem",
+    "on": "stem",
+    "at": 0.05,
+    "count": 6,
+    "reach": 3.4,
+    "drop": 1.9,
+    "embed": 1.2
+   }
+  }
+ ],
+ "floats": 0,
+ "notes": [
+  "GATE FIXTURE (ENG-T3): represents the design side's FLORA-track XL titan.",
+  "The live engine never loads this document; TreeStyleGate must FAIL it.",
+  "Smooth swept tubes - fractional paths, free triangles, no block grid."
+ ],
+ "verdicts": {
+  "style": "smooth-swept-tube (must FAIL the block-form gate)"
+ }
+}

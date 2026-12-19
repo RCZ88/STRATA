@@ -41,10 +41,10 @@ public final class CommandDispatcher {
    private final ChunkManager manager;
    private final MobManager mobs;
    private final Console console;
-   private final Host host;
+   private final CommandDispatcher.Host host;
 
    public CommandDispatcher(
-      GameState var1, World var2, Player var3, Renderer var4, ChunkManager var5, MobManager var6, Console var7, Host var8
+      GameState var1, World var2, Player var3, Renderer var4, ChunkManager var5, MobManager var6, Console var7, CommandDispatcher.Host var8
    ) {
       this.state = var1;
       this.world = var2;
@@ -774,7 +774,7 @@ public final class CommandDispatcher {
                   break;
                case "creative":
                   this.console.say("STRATA CREATIVE CATALOG  (mode: " + this.player.mode + ")");
-                  this.console.say("blocks: " + Blocks.COUNT + " registered");
+                  this.console.say("blocks: " + bf.game.Blocks.COUNT + " registered");
                   this.console
                      .say(
                         "structures: /stamp "

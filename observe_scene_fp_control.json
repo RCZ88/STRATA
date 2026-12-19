@@ -1,0 +1,10 @@
+{
+  "name": "fp_cutter_hold",
+  "seed": 1337,
+  "ticks": 60,
+  "frames": 900,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": false,
+  "held": "cutter_blade"
+}

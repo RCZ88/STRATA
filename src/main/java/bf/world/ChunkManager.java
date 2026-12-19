@@ -18,7 +18,7 @@ public final class ChunkManager {
    private final Renderer renderer;
    private final SaveManager save;
    private int radius;
-   private final ConcurrentLinkedQueue<MeshResult> finished = new ConcurrentLinkedQueue<>();
+   private final ConcurrentLinkedQueue<ChunkManager.MeshResult> finished = new ConcurrentLinkedQueue<>();
    private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
    private ExecutorService mesherPool;
    private final AtomicInteger poolThreadNo = new AtomicInteger();
@@ -299,7 +299,7 @@ public final class ChunkManager {
          if (this.syncMeshing) {
             Mesher.Buf[] var6 = Mesher.buildBlock(var4, var5);
             if (this.renderer != null) {
-               this.renderer.uploadBuffers(var2, var1, var6);
+               this.renderer.uploadBuffers(var2, var1, var6, this.world);
             } else {
                this.markMeshed(var1);
             }
@@ -313,7 +313,7 @@ public final class ChunkManager {
             this.mesherPool.submit(() -> {
                try {
                   Mesher.Buf[] var6x = Mesher.buildBlock(var4, var5);
-                  this.finished.add(new MeshResult(var2, var1, var6x));
+                  this.finished.add(new ChunkManager.MeshResult(var2, var1, var6x));
                } catch (Throwable var10) {
                   System.err.println("[mesher] job failed for chunk " + var1.cx + "," + var1.cz + ": " + var10);
                   this.inFlight.remove(var2);
@@ -335,14 +335,14 @@ public final class ChunkManager {
          long var1 = System.nanoTime() + 2000000L;
          PerfTrace.enter(6);
 
-         MeshResult var3;
+         ChunkManager.MeshResult var3;
          while ((var3 = this.finished.poll()) != null) {
             this.inFlight.remove(var3.key);
             this.diagUploaded++;
             Chunk var4 = this.world.map.get(var3.key);
             if (var4 != null && var4 == var3.chunk) {
                if (this.renderer != null) {
-                  this.renderer.uploadBuffers(var3.key, var3.chunk, var3.bufs);
+                  this.renderer.uploadBuffers(var3.key, var3.chunk, var3.bufs, this.world);
                } else {
                   this.markMeshed(var3.chunk);
                }

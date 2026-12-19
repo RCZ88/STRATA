@@ -24,6 +24,10 @@ public abstract class BoxmodelMob extends Mob {
    private String eventClip = "";
    private int eventCursor;
    private float eventLastLoopT = -1.0F;
+   /** W1 OBSERVE (Law 7): forced clip for the deterministic scene runner.
+    * Null in every ordinary run; pose() consults it behind a single
+    * Observe.ENABLED branch, so it costs nothing when observe is off. */
+   public volatile String observeForcedClip;
    /** STRATA 1.0 PHASE 6: live sub-part state (vine plates, coolant pipes,
     * dorsal capacitors, mirror petals); null on mobs without a part table. */
    public BossSubPart.PartState[] subparts;
@@ -33,7 +37,7 @@ public abstract class BoxmodelMob extends Mob {
    public static final float LOOK_YAW_LIMIT = (float)Math.toRadians(55.0);
    public static final float LOOK_PITCH_LIMIT = (float)Math.toRadians(30.0);
 
-   protected BoxmodelMob(Kind var1, double var2, double var4, double var6, Rng var8) {
+   protected BoxmodelMob(Mob.Kind var1, double var2, double var4, double var6, Rng var8) {
       super(var1, var2, var4, var6, var8);
    }
 
@@ -147,6 +151,12 @@ public abstract class BoxmodelMob extends Mob {
       while (this.eventCursor < clip.events.size()
          && (double)tEff >= clip.events.get(this.eventCursor).t) {
          DesignBridge.ClipEvent e = clip.events.get(this.eventCursor++);
+         // W1 OBSERVE HOOK B: the ONE recordClipEvent call site. Records every
+         // crossed event (cosmetic AND gameplay types) into the preallocated
+         // observe ring - one predictable branch, off by default, zero alloc.
+         // Without this record a capture can never tell "no events authored"
+         // apart from "dispatcher unwired".
+         bf.debug.Observe.recordClipEvent(System.identityHashCode(this), e.name, this.age);
          if ("sfx".equals(e.type)) {
             this.queueCue(e.paramS("sfx", e.name), 1.0F);
          } else if ("camera".equals(e.type)) {
@@ -168,6 +178,12 @@ public abstract class BoxmodelMob extends Mob {
       }
 
       String var7 = this.primaryClip();
+      // W1 OBSERVE (hook D support): the deterministic scene runner forces a
+      // known clip here - single branch, never taken when observe is off.
+      if (bf.debug.Observe.ENABLED && this.observeForcedClip != null) {
+         var7 = this.observeForcedClip;
+      }
+
       if (!var7.equals(this.activeClip)) {
          this.activeClip = var7;
          this.clipTime = 0.0F;

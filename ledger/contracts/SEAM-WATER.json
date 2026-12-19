@@ -1,0 +1,35 @@
+{
+  "format": "strata.contract.v1",
+  "id": "SEAM-WATER",
+  "title": "bf.water place-layer + A7 water HUD - the C1 traversal capability contract",
+  "producer": "STRATA-ENGINE (bf.water.WaterRuntime, Main sim lane)",
+  "consumer": "A4 (movement verbs), A7 (bf.ui.a7 HUD), Observe captures, HeadlessTest W3WaterChecks",
+  "state": "FROZEN",
+  "body": {
+    "capability_bitmask_v1": {
+      "CAP_WADE": 1,
+      "CAP_SURFACE_SWIM": 2,
+      "CAP_DIVE_3D_SWIM": 4,
+      "CAP_TIER1_VIABLE": 8,
+      "CAP_CROSS_CURRENT": 16,
+      "CAP_MAG_BOOT_ANCHOR": 32,
+      "CAP_MAG_BOOT_EQUIPPED": 64,
+      "CAP_ABYSSAL_LENS_PING": 128,
+      "CAP_PRESSURE_BUFFERED": 256,
+      "CAP_TIER2_VIABLE": 512,
+      "CAP_CURRENT_RESIST": 1024,
+      "CAP_SUFFOCATING": 2048,
+      "CAP_UNDERTOW_ACTIVE": 4096,
+      "CAP_PRESSURE_WARNING": 8192,
+      "CAP_RECLAIMED_AUDIO": 16384
+    },
+    "query_site": "WaterOxygenAndTraversal.queryTraversalCapabilities(...) called ONCE per 20 TPS tick by WaterRuntime.tick (bound as WaterRuntime.active() at Main boot)",
+    "o2_authority": "Player.air (breath, armor-independent, 1/tick head-under, R18/W5 pin) + Player.rig (SPEC-01 armor multipliers) are THE stores; A1 OxygenResult is a projection (1 unit = 5 air ticks; 4.0 units/s = the engine's measured 10 s breath canon - ENGINE WINS over A1's 20 s JSON default); damage stays in Player.damage()",
+    "currents": "HydroField owns the 0.20 m/s ambient floor + quadratic drag (g7.4 pins); WaterPhysics.computeCurrentField owns region curl + undertow + Hydro-Traction (vanguard_sluice 4pc -40%) + Mag-Boot anchor zeroing (blocks 180/188), fed a ZERO ambient base",
+    "pressure": "WaterPhysics.computePressure multiplies the rig drain below 20 m (tier2BaseDrainMult + slope*excess) - identity shallower; heavy-water cell buffer state live, item pending",
+    "water_lunge": "Q in water + CAP_DIVE_3D_SWIM -> PlayerActions.tryWaterLunge (stamina 18 = A4 canon; 400 ms / 1.5x impulse / pitch-vertical / no i-frames = named PROPOSALS); bare rigs keep the dash-stroke dodge on Q",
+    "audio_duck": "single owner: A7 immersion raises consumeAudioDuckRequest; Main polls per sim tick; AudioBus.duck executes (A7 never calls audio directly)",
+    "hud_lane": "Main populates HudSnapshot per frame (camera basis from look yaw: forward=(sin,-cos), right=(cos,-sin)); HudA7Controller.updateAndBuildFrame builds the zero-alloc ring; HudRingUi2D rasterizes through Ui2D inside Hud.render"
+  },
+  "evidence": "evidence/STRATA-ENGINE/WO3-WATER/R19_WATER_OCEAN_EVIDENCE.md"
+}

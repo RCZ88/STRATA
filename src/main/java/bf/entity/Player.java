@@ -44,7 +44,7 @@ public final class Player extends Entity {
    public int breakY;
    public int breakZ;
    public boolean breaking;
-   public Mode mode = Mode.SURVIVAL;
+   public Player.Mode mode = Player.Mode.SURVIVAL;
    public volatile boolean lanternOn;
    public boolean magBoots;
    public boolean magBootStepped;
@@ -64,6 +64,22 @@ public final class Player extends Entity {
    public int staggerTicks;
    public int iframes;
    public int dodgeTicks;
+   /** WO2 §3 pin (measure-before-tune, baseline E3): the dodge i-frame
+    * window is now the MS-EXACT canon sub-window [100,300) of the 400 ms
+    * dodge (CombatClock constants). The old path assigned 6 whole ticks
+    * from t=0, so the capture measured the tail at ~350 ms and the start
+    * at ~0 ms - front-loaded invulnerability the canon does not grant.
+    * dodgeAgeMs advances on the 20 TPS sim clock; iframes MIRRORS the ms
+    * gate (0/1) so observe captures and the damage gate agree. */
+   public double dodgeAgeMs;
+   /** WO2 §4 (W3.3 jump row: +0.05 trauma): a Runnable hook in the
+    * onPoiseBreak style - Player owns the moment, Main binds the channel. */
+   public Runnable onJump;
+   /** WO2 §4 (W3.3 dash/roll rows: +0.10/+0.14 trauma, +7.0 FOV): fired by
+    * PlayerActions.tryDodge right after the executor succeeds - ONE site for
+    * the live input path and any programmatic dodge. Boolean arg =
+    * wasBackstep. Player never touches GameState; Main binds it. */
+   public java.util.function.Consumer<Boolean> onDodge;
    public double dodgeVx;
    public double dodgeVz;
    private boolean sprintLock;
@@ -92,7 +108,7 @@ public final class Player extends Entity {
    public int healCharges = 3;
    /** v5.9.1 PHASE 3: the 4-slot equipment panel (armor.json driven). */
    public final bf.item.Equipment equipment = new bf.item.Equipment();
-   public final HazardSystem hazards = new HazardSystem();
+   public final bf.entity.HazardSystem hazards = new bf.entity.HazardSystem();
    public int healChannelTicks = -1;
    public int parryTicks;
    public boolean blocking;
@@ -155,26 +171,26 @@ public final class Player extends Entity {
    }
 
    public boolean isCreative() {
-      return this.mode == Mode.CREATIVE;
+      return this.mode == Player.Mode.CREATIVE;
    }
 
    public boolean isSurvival() {
-      return this.mode == Mode.SURVIVAL;
+      return this.mode == Player.Mode.SURVIVAL;
    }
 
-   public String setMode(Mode var1) {
+   public String setMode(Player.Mode var1) {
       if (var1 == this.mode) {
          return "already in " + var1;
       } else {
          this.mode = var1;
          this.breaking = false;
          this.breakProgress = 0.0;
-         if (var1 == Mode.SURVIVAL) {
+         if (var1 == Player.Mode.SURVIVAL) {
             this.flying = false;
             this.vy = 0.0;
          }
 
-         return var1 == Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
+         return var1 == Player.Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
       }
    }
 
@@ -203,12 +219,73 @@ public final class Player extends Entity {
 
          this.dodgeVx = var1 / var5 * 0.5;
          this.dodgeVz = var3 / var5 * 0.5;
-         // v5.9.1 PHASE 2: dodge timing comes from the canon CombatClock
-         // (400 ms dodge, 100-300 ms i-frames) instead of hand-tuned ints.
+         // v5.9.1 PHASE 2 + WO2 §3: dodge timing comes from the canon
+         // CombatClock domain (400 ms dodge, i-frames ONLY inside the ms-exact
+         // 100..300 ms sub-window - see dodgeIframesActive). No front-loaded
+         // tick counter anymore; the baseline capture measured the old tail
+         // at ~350 ms vs canon 300.
          this.dodgeTicks = bf.CombatClock.dodgeTicks();
-         this.iframes = bf.CombatClock.dodgeIframeTicks() + bf.CombatClock.ticksOf(bf.CombatClock.DODGE_IFRAME_START_MS);
+         this.dodgeAgeMs = 0.0;
+         this.iframes = 0;
          this.vx = this.vx + this.dodgeVx * 0.6;
          this.vz = this.vz + this.dodgeVz * 0.6;
+         return true;
+      }
+   }
+
+   /** WO2 §3: the canon i-frame gate - ms-exact against the sim-domain
+    * dodge age, the CombatClock constants the whole engine already uses
+    * (CombatClock.java:21-22). Never a rounded tick count. */
+   public boolean dodgeIframesActive() {
+      return this.dodgeTicks > 0
+         && this.dodgeAgeMs >= bf.CombatClock.DODGE_IFRAME_START_MS
+         && this.dodgeAgeMs < bf.CombatClock.DODGE_IFRAME_END_MS;
+   }
+
+   // ── R19 W3: the WATER LUNGE (the fifth movement verb, §4 C1) ────────────
+   // Stamina 18 is A4's canon number. Every other constant is a PROPOSAL,
+   // named and tunable (§4 protocol): 400 ms action (8 ticks), 1.5x the
+   // dodge impulse, a vertical component that follows the look pitch
+   // (bathysphere 4pc = full 3D swim + lunge), and NO i-frames — it is
+   // mobility, not a dodge.
+   public static final float WATER_LUNGE_STAMINA = 18.0F;
+   public static final double WATER_LUNGE_SPEED = 0.75;
+   public static final int WATER_LUNGE_TICKS = 8;
+
+   public int lungeTicks;
+   public double lungeVx;
+   public double lungeVz;
+
+   /** Dive-capable rigs only (C1: CAP_DIVE_3D_SWIM — bathysphere 4pc or a
+    * rig O2 cell). A bare rig keeps the established dash-stroke dodge on Q
+    * (A4's ruling: Q's behaviour is preserved, never silently rebound). */
+   public boolean waterLunge(double var1, double var3) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.lungeTicks > 0 || !this.inWater()) {
+         return false;
+      }
+      bf.water.WaterRuntime var5 = bf.water.WaterRuntime.active();
+      if (var5 == null || (var5.caps & bf.water.WaterOxygenAndTraversal.CAP_DIVE_3D_SWIM) == 0) {
+         return false;
+      } else if (this.stamina < WATER_LUNGE_STAMINA) {
+         return false;
+      } else {
+         this.stamina -= WATER_LUNGE_STAMINA;
+         this.staminaDelay = 12;
+         double var7 = Math.sqrt(var1 * var1 + var3 * var3);
+         if (var7 < 1.0E-4) {
+            var1 = Math.sin((double)this.yaw);
+            var3 = -Math.cos((double)this.yaw);
+            var7 = 1.0;
+         }
+
+         this.lungeVx = var1 / var7 * WATER_LUNGE_SPEED;
+         this.lungeVz = var3 / var7 * WATER_LUNGE_SPEED;
+         // PROPOSAL: the 3D component follows the look pitch (positive pitch
+         // looks down - the renderer convention), clamped to the swim envelope.
+         this.vy = Math.max(-0.28, Math.min(0.2, -Math.sin((double)this.pitch) * WATER_LUNGE_SPEED));
+         this.lungeTicks = WATER_LUNGE_TICKS;
+         this.vx = this.vx + this.lungeVx * 0.6;
+         this.vz = this.vz + this.lungeVz * 0.6;
          return true;
       }
    }
@@ -354,7 +431,7 @@ public final class Player extends Entity {
          return false;
       } else if (var1 <= 0 || this.noDamageCd > 0) {
          return false;
-      } else if (this.iframes > 0) {
+      } else if (this.iframes > 0 || this.dodgeIframesActive()) {
          return false;
       } else {
          this.healChannelTicks = -1;
@@ -458,7 +535,17 @@ public final class Player extends Entity {
                this.damage(2, "Drowned");
             }
 
+            // R18 W5: the ARMOR-AWARE O2 economy applies to the RIG drain
+            // (SPEC-01: the full bathysphere set halves 2.0 -> 1.0/s; 2
+            // pieces x0.75). R19 W3: in Tier 2 (> 20 m) the region pressure
+            // multiplier (A1 computePressure: 2.0 base step + slope per m of
+            // excess depth) multiplies the rig drain as well — a pure
+            // addition; identity (1.0x) everywhere shallower.
             float o2Mult = this.o2DrainMult();
+            bf.water.WaterRuntime varWr = bf.water.WaterRuntime.active();
+            if (varWr != null) {
+               o2Mult *= varWr.pressure.o2DrainMult;
+            }
             this.rig = Math.max(0.0F, this.rig - 0.1F * o2Mult);
             if (this.rig <= 0.0F && this.drownCd-- <= 0) {
                this.drownCd = 4;
@@ -519,6 +606,10 @@ public final class Player extends Entity {
 
          if (this.dodgeTicks > 0) {
             this.dodgeTicks--;
+            // WO2 §3: advance the ms-exact dodge age; iframes mirrors the
+            // canon [100,300) gate for the observe capture + damage checks.
+            this.dodgeAgeMs += bf.CombatClock.TICK_MS;
+            this.iframes = this.dodgeIframesActive() ? 1 : 0;
          }
 
          if (this.parryTicks > 0) {
@@ -726,11 +817,35 @@ public final class Player extends Entity {
             this.vx = this.vx + (var6 * var13 - this.vx) * 0.2;
             this.vz = this.vz + (var8 * var13 - this.vz) * 0.2;
             this.swimVerticalControl();
+            // R19 W3 (C1): the region current couples as a bounded velocity
+            // blend in FREE SWIM — the curl gyre drives the drift target and
+            // the undertow term fights the auto-level, so a diver in a
+            // draining column must actively swim up. Mag-Boot anchored rigs
+            // get a zeroed field (WaterRuntime feeds the anchor state).
+            bf.water.WaterRuntime varWr = bf.water.WaterRuntime.active();
+            if (varWr != null && !varWr.current.zeroedByMagBoot) {
+               double varCurX = (double)(varWr.current.velX * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+               double varCurZ = (double)(varWr.current.velZ * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+               this.vx = this.vx + (varCurX - this.vx) * bf.water.WaterRuntime.CURRENT_HORIZONTAL_BLEND;
+               this.vz = this.vz + (varCurZ - this.vz) * bf.water.WaterRuntime.CURRENT_HORIZONTAL_BLEND;
+               if (varWr.current.undertowActive) {
+                  double varCurY = (double)(varWr.current.velY * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+                  this.vy = this.vy + (varCurY - this.vy) * bf.water.WaterRuntime.CURRENT_VERTICAL_BLEND;
+               }
+            }
          }
 
          if (this.world != null) {
             HydroField.Sample var33 = HydroField.sample(this.world, this.x, this.y, this.z, this.world.dayTime);
-            float[] var16 = HydroField.dragImpulse(var33, this.vx, this.vz, 1.0, 0.9F);
+            // R19 W3: HYDRO-TRACTION — vanguard_sluice 4pc cuts the hydro
+            // drag gain 40% (canon, A1 contract; partial sets grant nothing).
+            float varDg = 0.9F;
+            bf.water.WaterRuntime varWr2 = bf.water.WaterRuntime.active();
+            if (varWr2 != null && varWr2.vanguardSluicePieces >= 4) {
+               varDg = 0.54F;
+            }
+
+            float[] var16 = HydroField.dragImpulse(var33, this.vx, this.vz, 1.0, varDg);
             this.vx = this.vx + (double)var16[0];
             this.vz = this.vz + (double)var16[1];
             this.vy = this.vy + Math.clamp((double)var33.vy * 0.25, -0.01, 0.01);
@@ -774,12 +889,30 @@ public final class Player extends Entity {
                this.vx += var6 * 0.18;
                this.vz += var8 * 0.18;
             }
+
+            // WO2 §4 (W3.3 jump row): Main binds the camera moment (+0.05
+            // trauma) through the hook - Player never touches GameState.
+            if (this.onJump != null) {
+               this.onJump.run();
+            }
          }
       }
 
       if (this.dodgeTicks > 0 && !this.flying) {
          this.vx = this.dodgeVx;
          this.vz = this.dodgeVz;
+      }
+
+      // R19 W3: the WATER LUNGE velocity override (the dodge override's
+      // sibling; releases if the lunge carries the diver out of the water).
+      if (this.lungeTicks > 0 && !this.flying) {
+         this.lungeTicks--;
+         if (this.inWater()) {
+            this.vx = this.lungeVx;
+            this.vz = this.lungeVz;
+         } else {
+            this.lungeTicks = 0;
+         }
       }
 
       double var36 = this.y;

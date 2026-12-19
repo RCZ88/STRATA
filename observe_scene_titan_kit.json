@@ -1,0 +1,8 @@
+{
+  "name": "titan_kit_fields",
+  "seed": 1337,
+  "ticks": 150,
+  "frames": 420,
+  "thirdPerson": false,
+  "label": "ENG-T1/T4 in-game observe evidence: the kit lanes' per-frame accounting (kitStaticsDrawn/kitDynamicsDrawn/kitDropped) + the sway lane (floraSwayAmplitude, driver, structureWindPhase) at the spawn cedar grove"
+}

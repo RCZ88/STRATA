@@ -90,8 +90,8 @@ public final class SpatialProbe {
       java.nio.file.Files.createDirectories(var2);
       DesignBridge var3 = new DesignBridge();
       var3.loadAll();
-      List<String> var4 = var3.modelKeys();
-      List<JsonObject> var5 = new java.util.ArrayList<>();
+      java.util.List<String> var4 = var3.modelKeys();
+      java.util.List<JsonObject> var5 = new java.util.ArrayList<>();
 
       for (String var7 : var4) {
          DesignBridge.Model var6 = var3.model(var7);
@@ -172,8 +172,8 @@ public final class SpatialProbe {
       var10.add("models", var1.toJsonTree(var5));
       java.nio.file.Files.writeString(var2.resolve("boxmodels.json"), var1.toJson(var10));
       StructureLoader var30 = new StructureLoader(null, null);
-      List<StructureLoader.Landmark> var32 = var30.all();
-      List<JsonObject> var33 = new java.util.ArrayList<>();
+      java.util.List<StructureLoader.Landmark> var32 = var30.all();
+      java.util.List<JsonObject> var33 = new java.util.ArrayList<>();
 
       for (StructureLoader.Landmark var14 : var32) {
          JsonObject var15 = new JsonObject();

@@ -388,6 +388,7 @@ public final class Ui2D {
          GL45C.glBindBuffer(34962, this.vbo);
          GL45C.glBufferData(34962, this.buf, 35040);
          GL45C.glDrawArrays(4, 0, this.quads);
+         bf.debug.Observe.countDraw();
          GL45C.glBindBuffer(34962, 0);
          this.quads = 0;
          this.buf.clear();

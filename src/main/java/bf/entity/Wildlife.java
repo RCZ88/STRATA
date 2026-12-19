@@ -19,7 +19,7 @@ public final class Wildlife extends BoxmodelMob {
    }
 
    public Wildlife(String var1, double var2, double var4, double var6, Rng var8) {
-      super(Kind.WILDLIFE_CINDER_BEETLE, var2, var4, var6, var8);
+      super(Mob.Kind.WILDLIFE_CINDER_BEETLE, var2, var4, var6, var8);
       this.modelKey = var1;
    }
 

@@ -6,7 +6,7 @@ import java.util.ArrayList;
 
 public final class Journal {
    private final World world;
-   private final ArrayDeque<Rec> recs = new ArrayDeque<>();
+   private final ArrayDeque<Journal.Rec> recs = new ArrayDeque<>();
    private static final int MAX_TICKS = 12000;
    public long tick;
 
@@ -26,9 +26,9 @@ public final class Journal {
       int var5 = this.world.getBlock(var1, var2, var3);
       if (var5 != -1 && var5 != var4) {
          this.world.setBlock(var1, var2, var3, var4, true);
-         Rec var6 = this.recs.peekLast();
+         Journal.Rec var6 = this.recs.peekLast();
          if (var6 == null || var6.tick != this.tick) {
-            var6 = new Rec(this.tick);
+            var6 = new Journal.Rec(this.tick);
             this.recs.addLast(var6);
          }
 
@@ -44,7 +44,7 @@ public final class Journal {
       int var3 = 0;
 
       while (!this.recs.isEmpty() && this.recs.peekLast().tick >= var1 && this.tick >= var1) {
-         Rec var4 = this.recs.pollLast();
+         Journal.Rec var4 = this.recs.pollLast();
 
          for (int var5 = var4.changes.size() - 1; var5 >= 0; var5--) {
             int[] var6 = var4.changes.get(var5);

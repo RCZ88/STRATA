@@ -53,6 +53,10 @@ public final class Hud {
    private static final float[] NEUTRAL = new float[]{0.62F, 0.66F, 0.72F};
    private static final float[] BAR_LIGHT = new float[]{0.9F, 0.92F, 0.95F};
    private final Renderer rendererRef;
+   /** R19 W3: the A7 water-HUD ring consumer - rasterizes the zero-alloc
+    *  command ring Main's HUD lane builds each frame (see render, just
+    *  before the final ui.end()). */
+   private final bf.ui.a7.HudRingUi2D a7Ring = bf.ui.a7.HudRingUi2D.INSTANCE;
    private static final String[] LETTERS = new String[]{
       ".XXX.|X...X|X...X|XXXXX|X...X|X...X|X...X",
       "XXXX.|X...X|X...X|XXXX.|X...X|X...X|XXXX.",
@@ -323,7 +327,7 @@ public final class Hud {
     * range is tagged (model key + spawn id) so artists can identify any
     * JSON-model spawn from a glance. */
    public void renderNameTags(
-      GameState var1, Matrix4f var2, int var3, int var4, Player var5, List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
+      GameState var1, Matrix4f var2, int var3, int var4, Player var5, java.util.List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
    ) {
       if (var5 == null) {
          return;
@@ -1206,6 +1210,13 @@ public final class Hud {
             float varSS = this.ui.textWidth(this.saveStatus, 0.7F * var18);
             this.ui.text((float)var1 - varSS - 8.0F, 8.0F, this.saveStatus, 0.62F, 0.68F, 0.72F, 0.85F, 0.7F * var18);
          }
+         // R19 W3: the A7 water HUD cluster — consume the command ring the
+         // Main HUD lane built this frame (zero-alloc Ui2D consumer; the
+         // ring carries the O2 arc, depth tabular, current compass, pressure
+         // bezel, immersion effects, status glyphs and the light indicator).
+         if (var9.hudA7 != null && var9.hudA7.commandRing.count > 0) {
+            this.a7Ring.render(this.ui, var9.hudA7.commandRing, var1, var2);
+         }
          this.ui.end();
       }
    }
@@ -1875,9 +1886,9 @@ public final class Hud {
       this.ui.text(var8 + var6 - 12.0F - this.ui.textWidth("C / H / ESC - CLOSE", var5 * 0.7F), var9 + 9.0F, "C / H / ESC - CLOSE", 0.55F, 0.58F, 0.64F, 0.9F, var5 * 0.7F);
       int var10 = this.iconLayerSword();
       int var11 = this.iconLayerPick();
-      int var12 = BlockRegistry.get().def(103).layerSide;
-      int var13 = BlockRegistry.get().def(22).layerTop;
-      int var14 = BlockRegistry.get().def(168).layerSide;
+      int var12 = bf.game.BlockRegistry.get().def(103).layerSide;
+      int var13 = bf.game.BlockRegistry.get().def(22).layerTop;
+      int var14 = bf.game.BlockRegistry.get().def(168).layerSide;
       float var15 = var9 + 30.0F;
       float var16 = var8 + 12.0F;
       float var17 = var6 / 2.0F - 20.0F;
@@ -1920,8 +1931,8 @@ public final class Hud {
    }
 
    private int iconLayerSword() {
-      for (Tools.Def var1 : Tools.all()) {
-         if (var1.kind == Tools.Kind.SWORD) {
+      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
+         if (var1.kind == bf.game.Tools.Kind.SWORD) {
             return var1.layer;
          }
       }
@@ -1930,8 +1941,8 @@ public final class Hud {
    }
 
    private int iconLayerPick() {
-      for (Tools.Def var1 : Tools.all()) {
-         if (var1.kind == Tools.Kind.PICKAXE) {
+      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
+         if (var1.kind == bf.game.Tools.Kind.PICKAXE) {
             return var1.layer;
          }
       }

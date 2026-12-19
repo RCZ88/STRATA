@@ -15,6 +15,12 @@ import bf.world.World;
  * zero hot-loop cost (hover/proximity only).
  */
 public final class GenProvenance {
+   /** W5d (A3/T1) latch: the dead flora band 48..63 tags the generic
+    * "flora_prop" fallback - loud for the first THREE hits, quiet after
+    * (hover/proximity path; the DRAW-path latch lives in Renderer.appendKit
+    * with the carrier position). */
+   private static int FLORA_TAG_FALLBACK_WARNED = 0;
+
    private GenProvenance() {
    }
 
@@ -59,6 +65,18 @@ public final class GenProvenance {
          return DesignBridge.FLORA_PROP_MODELS[var4];
       } else {
          String var5 = DesignBridge.floraMeshKeyForVariant(var4);
+         // W5d (A3/T1): band 48..63 resolves NO species in either table - the
+         // tag falls back to the generic flora_prop (and the draw path renders
+         // nothing). LATCH-3 WARN so the head-room band is never silent again;
+         // resolution semantics unchanged (HeadlessTest pins hold).
+         if (var5 == null && FLORA_TAG_FALLBACK_WARNED < 3) {
+            FLORA_TAG_FALLBACK_WARNED++;
+            System.err.println("[provenance] WARN (" + FLORA_TAG_FALLBACK_WARNED + "/3) flora_prop carrier at ("
+               + var1 + "," + var2 + "," + var3 + ") variant " + var4
+               + " resolves NO species (boxmodel table 0..43, mesh band 44..47, band 48..63 = head-room)"
+               + " - falling back to the generic 'flora_prop' tag (no geometry - INVISIBLE PLANT risk).");
+         }
+
          return var5 != null ? var5 : "flora_prop";
       }
    }

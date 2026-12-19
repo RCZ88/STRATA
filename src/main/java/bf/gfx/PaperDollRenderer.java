@@ -47,6 +47,21 @@ public final class PaperDollRenderer {
    /** The base mannequin rig shipped on disk. */
    public static final String BASE_RIG = "char_lineman";
 
+   /** W1 (vanguard batch 2026-12-17): the studio's second-generation player
+    * base rig - 14 bones (body/chest/head, arm|forearm|hand x L/R, leg|shin
+    * x L/R), 14 clips (idle/walk/run/dodge/parry/4 weapon attacks/shoot_
+    * seam/quickdraw_swap/hit_react/stagger/death) with canon clip events,
+    * and authored sockets grip_r/grip_l (hand bones), muzzle_r, cam_fp/cam_tp.
+    * Arms/legs locomotion directions are studio-authored, so the TP body
+    * swings them correctly by construction.
+    * PREFERRED for the third-person body; BASE_RIG remains the fallback. */
+   public static final String PLAYER_TP_RIG = "vanguard_base_rig";
+   /** char_lineman's frame is 28 vox tall; the vanguard rig is 34 vox.
+    * Rendering the vanguard at 28/34 keeps (a) the player silhouette at the
+    * authored 1.75 m frame and (b) the 12+ armor attachment overlays - all
+    * authored in the 28-vox frame - aligned with the body. */
+   public static final float PLAYER_TP_RIG_SCALE = 28.0F / 34.0F;
+
    /** Canonical attach anchors on the base rig per equipment slot. */
    public static final Map<String, String> SLOT_ANCHORS = Map.of(
       "head", "head", "chest", "chest", "legs", "pelvis", "boots", "foot_l"
@@ -77,8 +92,8 @@ public final class PaperDollRenderer {
    /** Full attachment set for an Equipment: 4 slots -> model + anchor.
     * (Headless regression + the third-person body path keep this API; the
     * doll viewport itself uses the zero-alloc 4-slot cache below.) */
-   public static Map<Integer, Attach> attachmentsFor(bf.item.Equipment var0) {
-      Map<Integer, Attach> var1 = new HashMap<>();
+   public static Map<Integer, PaperDollRenderer.Attach> attachmentsFor(bf.item.Equipment var0) {
+      Map<Integer, PaperDollRenderer.Attach> var1 = new HashMap<>();
 
       for (int var2 = 0; var2 < bf.item.Equipment.SLOTS; var2++) {
          int var3 = var0.slot(var2);
@@ -87,7 +102,7 @@ public final class PaperDollRenderer {
             if (var4 != null) {
                ArmorRegistry.Piece var5 = ArmorRegistry.pieceFor(var3);
                String var6 = SLOT_ANCHORS.get(var5.slot);
-               var1.put(var2, new Attach(var4, var6 != null ? var6 : "chest"));
+               var1.put(var2, new PaperDollRenderer.Attach(var4, var6 != null ? var6 : "chest"));
             }
          }
       }
@@ -107,7 +122,7 @@ public final class PaperDollRenderer {
          var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var7);
       }
 
-      for (Attach var9 : attachmentsFor(var5).values()) {
+      for (PaperDollRenderer.Attach var9 : attachmentsFor(var5).values()) {
          DesignBridge.Model var10 = var0.modelAny(var9.modelKey);
          if (var10 != null) {
             var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var10);
@@ -274,6 +289,7 @@ public final class PaperDollRenderer {
          GL45C.glBindBuffer(34962, dollVbo);
          GL45C.glBufferData(34962, dollMesh, 35040);
          GL45C.glDrawArrays(4, 0, dollVerts); // GL_TRIANGLES
+         bf.debug.Observe.countDraw();
          GL45C.glBindBuffer(34962, 0);
          GL45C.glBindVertexArray(0);
       } finally {

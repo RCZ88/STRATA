@@ -103,6 +103,7 @@ capacitor_bank
 catenary_power_pylon
 cedar_canopy_plate
 char_lineman
+vanguard_base_rig
 charter_crate
 charter_lamp
 cinder_scavenger

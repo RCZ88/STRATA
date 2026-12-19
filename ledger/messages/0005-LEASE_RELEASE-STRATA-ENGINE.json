@@ -1,0 +1,14 @@
+{
+  "id": "0005",
+  "from": "STRATA-ENGINE",
+  "to": "ORCH",
+  "type": "LEASE_RELEASE",
+  "wave": "WO2",
+  "subject": "seam-file discipline for this wave (single-agent session, edits still serialized)",
+  "blocking": false,
+  "payload": {
+    "seam_files_touched_this_wave": ["src/main/java/bf/game/InputController.java", "src/main/java/bf/gfx/Renderer.java", "src/main/java/bf/entity/Player.java (iframe pin, owned by the entity path)", "src/main/java/bf/Main.java (audio register call only if needed)"],
+    "order": "edits applied strictly serially: InputController -> Renderer -> Player -> resources; no overlapping writes; determinism re-checked by the full HeadlessTest battery after the batch",
+    "untouched_per_rulings": ["MobManager.java (damage authority)", "DesignBridge.java data tables (SEAM-A ingestion already shipped)", "StructureLoader.java (R6)", "BoxmodelMob.fireClipCosmeticEvents (the ONE mob dispatcher, untouched)"]
+  }
+}

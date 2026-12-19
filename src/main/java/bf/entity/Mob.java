@@ -8,7 +8,7 @@ import bf.util.Rng;
 import bf.world.World;
 
 public class Mob extends Entity {
-   public final Kind kind;
+   public final Mob.Kind kind;
    public float yaw;
    public long arenaKey = -1L;
    public boolean lootDropped;
@@ -97,11 +97,11 @@ public class Mob extends Entity {
    /** cooldown until this mob may request another plan (MobManager grants) */
    public int repathCd;
 
-   public Mob(Kind var1, double var2, double var4, double var6) {
+   public Mob(Mob.Kind var1, double var2, double var4, double var6) {
       this(var1, var2, var4, var6, new Rng((long)(19723 ^ Double.hashCode(var2) ^ Double.hashCode(var6))));
    }
 
-   public Mob(Kind var1, double var2, double var4, double var6, Rng var8) {
+   public Mob(Mob.Kind var1, double var2, double var4, double var6, Rng var8) {
       this.kind = var1;
       this.rng = var8;
       this.x = this.px = var2;
@@ -463,7 +463,7 @@ public class Mob extends Entity {
       }
 
       this.health = this.maxHealth;
-      if (var1 == Kind.GLOOM_LURKER || var1 == Kind.GLOOM_STALKER) {
+      if (var1 == Mob.Kind.GLOOM_LURKER || var1 == Mob.Kind.GLOOM_STALKER) {
          LightLaw.tag(this);
       }
 
@@ -710,7 +710,7 @@ public class Mob extends Entity {
    }
 
    public boolean stealthyBoss() {
-      return this.boss && this.kind == Kind.IRON_COLOSSUS;
+      return this.boss && this.kind == Mob.Kind.IRON_COLOSSUS;
    }
 
    public void hurt(double var1, double var3, double var5) {

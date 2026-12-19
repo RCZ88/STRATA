@@ -1,0 +1,171 @@
+{
+  "name": "water_stage",
+  "seed": 1337,
+  "ticks": 120,
+  "frames": 400,
+  "thirdPerson": false,
+  "held": "cutter_blade",
+  "stage": [
+    {
+      "block": "water",
+      "at": [
+        -2,
+        78,
+        -3
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -2,
+        78,
+        -4
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -2,
+        78,
+        -5
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -1,
+        78,
+        -3
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -1,
+        78,
+        -4
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -1,
+        78,
+        -5
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        0,
+        78,
+        -3
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        0,
+        78,
+        -4
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        0,
+        78,
+        -5
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        1,
+        78,
+        -3
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        1,
+        78,
+        -4
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        1,
+        78,
+        -5
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        2,
+        78,
+        -3
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        2,
+        78,
+        -4
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        2,
+        78,
+        -5
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -2,
+        79,
+        -6
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        -1,
+        79,
+        -6
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        0,
+        79,
+        -6
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        1,
+        79,
+        -6
+      ]
+    },
+    {
+      "block": "water",
+      "at": [
+        2,
+        79,
+        -6
+      ]
+    }
+  ],
+  "label": "A3/T2 water binding gate: a 3x2 pool + raised source row ON THE PLAYER'S PLATFORM (atPlayer = surface-relative), same build twice (uWaterTex=1 vs BF_WATER_TEX_OFF=1), pixel RMS diff of the center tiles"
+}

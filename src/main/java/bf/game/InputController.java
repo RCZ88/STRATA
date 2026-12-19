@@ -46,7 +46,7 @@ public final class InputController {
    private final Quests quests;
    private final EntityManager entities;
    public final InputBuffer buffer = new InputBuffer();
-   private final Host host;
+   private final InputController.Host host;
    private Player player;
    private Menu menu;
    public boolean grabbed = true;
@@ -115,7 +115,7 @@ public final class InputController {
       Journal var11,
       Quests var12,
       EntityManager var13,
-      Host var14
+      InputController.Host var14
    ) {
       this.window = var1;
       this.state = var3;
@@ -511,7 +511,7 @@ public final class InputController {
                         if (var3 == GLFW.GLFW_KEY_F10 && var4 == 1) {
                            int varGi = (this.renderer.rtx.gi + 1) % 3;
                            this.renderer.rtx.gi = varGi;
-                           Settings.get().setBool("rtgi", varGi > 0);
+                           bf.gfx.Settings.get().setBool("rtgi", varGi > 0);
                            this.state.toast("RTX GLOBAL ILLUM: " + (varGi == 0 ? "OFF" : (varGi == 1 ? "LOW" : "HIGH")));
                            if (varGi > 0 && this.renderer.softwareGL) {
                               this.state.toast("WARNING: SOFTWARE GL (llvmpipe) DETECTED - RTX WILL RUN VERY SLOWLY");
@@ -1022,14 +1022,31 @@ public final class InputController {
             // legacy Player.dodge remains the executor (cost, i-frames,
             // curve unchanged), the machine adds cancel-gate commitment
             // and the neutral-input BACKSTEP.
-            if (this.player.actions.tryDodge(this.player, var12, var14)) {
+            // R19 W3 (§4 C1): in water, a DIVE-CAPABLE rig (bathysphere
+            // 4pc / rig O2 cell -> CAP_DIVE_3D_SWIM) promotes Q into the
+            // 3D WATER LUNGE first; a bare rig keeps the established
+            // dash-stroke dodge — Q's behaviour is preserved, never rebound
+            // (A4's open mapping question, ruled).
+            boolean varLunge = this.player.inWater()
+               && this.player.actions.tryWaterLunge(this.player, var12, var14);
+            if (varLunge || this.player.actions.tryDodge(this.player, var12, var14)) {
                this.buffer.consume(InputBuffer.Action.DODGE);
+               // WO2 §4 (W3.3 dash/roll rows): the CAMERA MOMENT fires from the
+               // EXECUTOR hook (Player.onDodge, bound in Main) so the live
+               // input path AND any programmatic dodge path share ONE site
+               // (the earlier InputController-local wiring was moved there
+               // - a capture firing PlayerActions.tryDodge directly must
+               // see the same channel). The W3.3 'kick m' column has no
+               // live channel (CombatFx has trauma/fovKick/land only) -
+               // RECONCILE engine-wins, recorded in the ledger.
                // R18 W5: the DASH-STROKE — a water dodge is a bubble burst
                // + stroke cue (the same CombatClock i-frames as the land
                // roll; only the read differs). Bubbles trail the dash line.
+               // R19 W3: the lunge shares the same burst (3 particles) with
+               // a stronger stroke; a bespoke lunge cue is an A2 follow-up.
                if (this.player.inWater()) {
-                  this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, 0.95F);
-                  this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, 2);
+                  this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, varLunge ? 1.0F : 0.95F);
+                  this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, varLunge ? 3 : 2);
                }
             }
          }
@@ -1130,7 +1147,7 @@ public final class InputController {
             // expires) - responsiveness without cancel abuse.
             String varR15k = this.meleeFamilyKey(var24);
             this.player.cancelMining();
-            AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
+            bf.game.AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
             if (varR15d != null) {
                this.buffer.consume(InputBuffer.Action.ATTACK);
             }
@@ -1552,16 +1569,46 @@ public final class InputController {
    /** exactly-once bookkeeping: actionId:mobIdentity keys spent per attack instance */
    private final java.util.HashSet<String> r15Applied = new java.util.HashSet<>();
    private long r15AppliedActionId = -1L;
+   /** WO2 (SEAM-W): one loud latch per (weapon key, rig) for the measured
+    * capsule; the values feed the evidence report. */
+   private static final java.util.HashSet<String> r15RigLatch = new java.util.HashSet<>();
+   private final double[] r15CapsuleScratch = new double[2];
 
    /** the weapons.json key of a held MELEE-FAMILY weapon, or null.
     * Ranged weapons (projectile primaries), tools and non-weapons return
     * null and keep their exact legacy paths. */
    private String meleeFamilyKey(int var0) {
-      if (!AttackDefs.loaded()) {
+      if (!bf.game.AttackDefs.loaded()) {
          return null;
       } else {
          String var1 = ItemRegistry.get().key(var0);
-         return var1 != null && AttackDefs.familyOf(var1) != null ? var1 : null;
+         return var1 != null && bf.game.AttackDefs.familyOf(var1) != null ? var1 : null;
+      }
+   }
+
+   /** WO2 (SEAM-W): measure the EXPORTED held-rig geometry (the document
+    * the TP body actually draws) and validate the def's authored sweep
+    * against it. Runs once per active-window open; the loud one-per-pair
+    * latch prints the measured blade forward/lateral extents vs the
+    * authored family reach (blade + arm arc + lunge compose the attack
+    * reach). NEVER a code-side reach constant - see contracts/SEAM-W. */
+   private void measureHeldRigCapsule(bf.game.AttackDefs.Def var0, String var1) {
+      int var2 = this.state.inventory.heldId(this.state.slot);
+      String var3 = ItemRegistry.get().key(var2);
+      String var4 = var3 != null
+         ? bf.item.WeaponLoadout.headModelFor(ItemRegistry.get().resolve(var3), 1) : null;
+      if (var4 == null) {
+         var4 = bf.item.WeaponLoadout.familyWeaponModel(var3, 1);
+      }
+      if (var4 != null
+         && this.renderer.designBridge != null
+         && this.renderer.designBridge.bladeExtentInto(var4, this.r15CapsuleScratch)
+         && r15RigLatch.add(var1 + ":" + var4)) {
+         System.out.println("[wo2/seam-w] " + var1 + " sweep capsule from exported rig '" + var4
+            + "': blade fwd " + String.format(java.util.Locale.ROOT, "%.2f", this.r15CapsuleScratch[0])
+            + " m, lateral " + String.format(java.util.Locale.ROOT, "%.2f", this.r15CapsuleScratch[1])
+            + " m; authored family reach " + String.format(java.util.Locale.ROOT, "%.2f", var0.reach)
+            + " m (attack reach = blade + arm arc + lunge) - recorded");
       }
    }
 
@@ -1570,9 +1617,18 @@ public final class InputController {
    private void bindR15Actions() {
       this.player.actions.bindConsumer(new bf.entity.PlayerActions.ActiveSample() {
          @Override
-         public void onActiveStart(AttackDefs.Def var0, String var1, double var2) {
+         public void onActiveStart(bf.game.AttackDefs.Def var0, String var1, double var2) {
             if (var0.swingCue != null) {
                InputController.this.state.audio.play(InputController.this.world, var0.swingCue, InputController.this.player.x, InputController.this.player.y + 1.4, InputController.this.player.z, 0.9F);
+            }
+
+            // WO2 (SEAM-W): when the def demands it, measure the exported
+            // held-rig geometry and VALIDATE the authored sweep against it
+            // - once per (weapon, rig), loud, never silent (the sweep capsule
+            // is derived from the document the player sees; the code carries
+            // no reach constant).
+            if (var0.sweepFromHeldRig) {
+               InputController.this.measureHeldRigCapsule(var0, var1);
             }
 
             long var4 = InputController.this.player.actions.actionId();
@@ -1583,7 +1639,7 @@ public final class InputController {
          }
 
          @Override
-         public void onActiveTick(AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
+         public void onActiveTick(bf.game.AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
             InputController.this.r15Sweep(var0, var1, var2);
          }
       });
@@ -1597,12 +1653,12 @@ public final class InputController {
     * HIT ITSELF resolves through the same canonical applyMeleeHit as the
     * legacy raycast, so crits, weakpoints, sub-part routing, element
     * riders, riposte, XP and durability behave identically. */
-   private void r15Sweep(AttackDefs.Def var0, String var1, double var2) {
+   private void r15Sweep(bf.game.AttackDefs.Def var0, String var1, double var2) {
       ItemRegistry.Weapon var3 = ItemRegistry.weapon(ItemRegistry.get().resolve(var1));
       ItemStack var4 = this.state.inventory.held(this.state.slot);
       int var5 = this.state.inventory.heldId(this.state.slot);
       boolean var6 = this.player.isSurvival();
-      double var7 = AttackDefs.reachScale(var0, var1);
+      double var7 = bf.game.AttackDefs.reachScale(var0, var1);
       java.util.Map<String, Double> var9 = new java.util.HashMap<>();
 
       for (java.util.Map.Entry<String, Double> var10 : var0.dims.entrySet()) {
@@ -1992,7 +2048,7 @@ public final class InputController {
          bf.world.DropPodBlockEntity.PodDef var6 = var5.def();
          if (this.entities != null) {
             for (String[] var7 : var6.drops) {
-               int var8 = ItemRegistry.get().resolve(var7[0]);
+               int var8 = bf.game.ItemRegistry.get().resolve(var7[0]);
                if (var8 > 0) {
                   this.entities
                      .spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, var8, Integer.parseInt(var7[1]));

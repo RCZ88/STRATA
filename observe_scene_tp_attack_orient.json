@@ -1,0 +1,12 @@
+{
+  "name": "tp_attack_orient",
+  "seed": 1337,
+  "ticks": 120,
+  "frames": 400,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "playerClip": "attack",
+  "label": "A2 orientation gate: held cutter_blade on the vanguard grip_r socket, player clip forced to 'attack' (-> attack_cutter_light via TP_CLIP_ALIASES) so the arm_r keyframes swing; heldOrientationSource must read bone_matrix and the held tip must trace an arc"
+}

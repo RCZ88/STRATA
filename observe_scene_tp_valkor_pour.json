@@ -1,0 +1,11 @@
+{
+  "name": "tp_valkor_pour",
+  "seed": 1337,
+  "ticks": 90,
+  "frames": 400,
+  "entity": "valkor_iron_colossus",
+  "clip": "crucible_sweep",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "label": "mob-lane anchor capture: the LIVE Valkor is the v5.7 valkor_boss 20-bone rig (modelKey 'valkor_boss', superseding valkor_iron_colossus.json) - it authors NO ladle_pour clip; the closest authored crucible-gantry action is crucible_sweep (4 events). The original spec's ladle_pour request was captured first and honestly recorded the unresolvable-clip state (eventsAuthored=-1)."
+}

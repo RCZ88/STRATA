@@ -98,7 +98,7 @@ public final class MachineEntity {
    }
 
    public boolean isCanon() {
-      return this.blockId >= Blocks.MACH_ROTARY_DRILL && this.blockId <= Blocks.MACH_RESEARCH_TERMINAL;
+      return this.blockId >= bf.game.Blocks.MACH_ROTARY_DRILL && this.blockId <= bf.game.Blocks.MACH_RESEARCH_TERMINAL;
    }
 
    public String telemetryLine() {

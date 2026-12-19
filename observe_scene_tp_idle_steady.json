@@ -1,0 +1,9 @@
+{
+  "name": "tp_idle_steady",
+  "seed": 1337,
+  "ticks": 600,
+  "frames": 900,
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "label": "the first real cost number: 600 ticks steady-state, no entity, no forced clip - analysis DISCARDS the first 200 frames and reports the median draws+tris over the tail"
+}

@@ -17,7 +17,7 @@ import java.util.Map;
 public final class RuinGenerator {
    private final WorldGen gen;
    private final World world;
-   private final List<Template> templates = new ArrayList<>();
+   private final List<RuinGenerator.Template> templates = new ArrayList<>();
    private long stampCount;
    private long crumbledCells;
    private long foundationCells;
@@ -37,7 +37,7 @@ public final class RuinGenerator {
       for (String var6 : var1) {
          try (InputStream var7 = RuinGenerator.class.getResourceAsStream("/ruins/" + var6 + ".json")) {
             if (var7 != null) {
-               this.templates.add((Template)var2.fromJson(new String(var7.readAllBytes(), StandardCharsets.UTF_8), Template.class));
+               this.templates.add((RuinGenerator.Template)var2.fromJson(new String(var7.readAllBytes(), StandardCharsets.UTF_8), RuinGenerator.Template.class));
             } else {
                System.err.println("[ruins] missing template " + var6);
             }
@@ -49,7 +49,7 @@ public final class RuinGenerator {
       System.out.println("[ruins] " + this.templates.size() + " templates loaded");
    }
 
-   public List<Template> all() {
+   public List<RuinGenerator.Template> all() {
       return this.templates;
    }
 
@@ -65,8 +65,8 @@ public final class RuinGenerator {
       return this.foundationCells;
    }
 
-   public Template template(String var1) {
-      for (Template var3 : this.templates) {
+   public RuinGenerator.Template template(String var1) {
+      for (RuinGenerator.Template var3 : this.templates) {
          if (var3.id.equals(var1)) {
             return var3;
          }
@@ -79,7 +79,7 @@ public final class RuinGenerator {
       int var3 = var1.cx * 16;
       int var4 = var1.cz * 16;
 
-      for (Template var6 : this.templates) {
+      for (RuinGenerator.Template var6 : this.templates) {
          if (!(var2.nextFloat() >= var6.chance)) {
             int var7 = var1.biomeAt(8, 8);
             if (this.biomeAllowed(var6, WorldGen.name(var7))) {
@@ -93,7 +93,7 @@ public final class RuinGenerator {
    }
 
    public String spawnAt(String var1, int var2, int var3, int var4) {
-      Template var5 = this.template(var1);
+      RuinGenerator.Template var5 = this.template(var1);
       if (var5 == null) {
          return "unknown ruin id (try /ruin list)";
       } else {
@@ -108,7 +108,7 @@ public final class RuinGenerator {
       }
    }
 
-   private boolean biomeAllowed(Template var1, String var2) {
+   private boolean biomeAllowed(RuinGenerator.Template var1, String var2) {
       for (String var6 : var1.biomes) {
          if (var6.equalsIgnoreCase(var2)) {
             return true;
@@ -118,7 +118,7 @@ public final class RuinGenerator {
       return false;
    }
 
-   private void stampIntersection(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampIntersection(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       this.stampCount++;
       int var7 = var2.cx * 16;
       int var8 = var2.cz * 16;
@@ -191,13 +191,13 @@ public final class RuinGenerator {
       }
    }
 
-   private int pal(Template var1, String var2, int var3) {
+   private int pal(RuinGenerator.Template var1, String var2, int var3) {
       String var4 = var1.palette.getOrDefault(var2, "");
       int var5 = var4.isEmpty() ? var3 : Blocks.idOf(var4);
       return var5 > 0 ? var5 : var3;
    }
 
-   private void lootCache(Template var1, Chunk var2, int var3, int var4, int var5) {
+   private void lootCache(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5) {
       if (var3 >= 0 && var3 < 16 && var5 >= 0 && var5 < 16 && var4 > 0 && var4 < 256) {
          var2.setBlockRaw(var3, var4, var5, 68);
       }
@@ -206,7 +206,7 @@ public final class RuinGenerator {
       int var7 = var2.cx * 16 + var3;
       int var8 = var2.cz * 16 + var5;
 
-      for (Template.Loot var10 : var1.loot) {
+      for (RuinGenerator.Template.Loot var10 : var1.loot) {
          int var11 = var6.resolve(var10.item);
          if (var11 > 0) {
             this.world.pendingLoot.add(new long[]{(long)var7, (long)var4, (long)var8, (long)var11, (long)Math.max(1, var10.count), 0L});
@@ -228,7 +228,7 @@ public final class RuinGenerator {
       }
    }
 
-   private void stampPod(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampPod(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "wall", 39);
       int var8 = this.pal(var1, "glass", 10);
       int var9 = this.pal(var1, "floor", 91);
@@ -275,7 +275,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + var11 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + var12 / 2 - var2.cz * 16, 16));
    }
 
-   private void stampPylon(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampPylon(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "frame", 39);
       int var8 = this.pal(var1, "tip", 22);
       int var9 = this.pal(var1, "floor", 91);
@@ -313,7 +313,7 @@ public final class RuinGenerator {
       }
    }
 
-   private void stampAqueduct(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampAqueduct(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "wall", 35);
       int var8 = this.pal(var1, "deck", 91);
       int var9 = this.pal(var1, "pillar", 28);
@@ -367,7 +367,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + var11 / 2 - var2.cx * 16, 16), var13 + 3, Math.floorMod(var5 + var12 / 2 - var2.cz * 16, 16));
    }
 
-   private void stampSmelter(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampSmelter(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "wall", 35);
       int var8 = this.pal(var1, "arch", 25);
       int var9 = this.pal(var1, "pillar", 39);
@@ -412,7 +412,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + var13 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
    }
 
-   private void stampMonolith(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampMonolith(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "plate", 109);
       int var8 = this.pal(var1, "pillar", 35);
       int var9 = this.pal(var1, "accent", 37);
@@ -450,7 +450,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
    }
 
-   private void stampFoundry(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampFoundry(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "plate", 109);
       int var8 = this.pal(var1, "pillar", 35);
       int var9 = this.pal(var1, "accent", 37);
@@ -537,7 +537,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + 2 - var2.cz * 16, 16));
    }
 
-   private void rubbleSkirt(Template var1, Chunk var2, int var3, int var4, int var5, int var6, Rng var7) {
+   private void rubbleSkirt(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, int var6, Rng var7) {
       if (var1.skirt) {
          int var8 = var2.cx * 16;
          int var9 = var2.cz * 16;
@@ -571,7 +571,7 @@ public final class RuinGenerator {
       }
    }
 
-   private void stampGenericShell(Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
+   private void stampGenericShell(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5, Rng var6) {
       int var7 = this.pal(var1, "wall", 35);
       int var8 = this.pal(var1, "floor", 91);
       int var9 = var1.size[0];
@@ -596,7 +596,7 @@ public final class RuinGenerator {
       this.lootCache(var1, var2, Math.floorMod(var3 + var9 / 2 - var2.cx * 16, 16), var4 + 1, Math.floorMod(var5 + var10 / 2 - var2.cz * 16, 16));
    }
 
-   private void preBakeValidation(Template var1, Chunk var2, int var3, int var4, int var5) {
+   private void preBakeValidation(RuinGenerator.Template var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var2.cx * 16 + 8;
       int var7 = var2.cz * 16 + 8;
       this.world.structural.validateNow(var6, var4 + var1.size[1] / 2, var7);
@@ -643,7 +643,7 @@ public final class RuinGenerator {
       public int[] size;
       public Map<String, String> palette = new HashMap<>();
       public String lore = "";
-      public List<Loot> loot = new ArrayList<>();
+      public List<RuinGenerator.Template.Loot> loot = new ArrayList<>();
       public float damage = 0.3F;
       public boolean skirt;
 

@@ -1,0 +1,13 @@
+{
+  "name": "tp_player_dash",
+  "seed": 1337,
+  "ticks": 120,
+  "frames": 400,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": true,
+  "held": "cutter_blade",
+  "playerAction": "dodge",
+  "playerActionAtTick": 2,
+  "label": "SEAM-5 gate (TP): real Player.dodge through CombatClock - clip events fire on the AnimRuntime player lane, i-frames live ONLY 100-300ms of the 400ms dodge, camera channels move through any hitstop"
+}
