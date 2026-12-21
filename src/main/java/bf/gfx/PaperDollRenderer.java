@@ -92,8 +92,8 @@ public final class PaperDollRenderer {
    /** Full attachment set for an Equipment: 4 slots -> model + anchor.
     * (Headless regression + the third-person body path keep this API; the
     * doll viewport itself uses the zero-alloc 4-slot cache below.) */
-   public static Map<Integer, PaperDollRenderer.Attach> attachmentsFor(bf.item.Equipment var0) {
-      Map<Integer, PaperDollRenderer.Attach> var1 = new HashMap<>();
+   public static Map<Integer, Attach> attachmentsFor(bf.item.Equipment var0) {
+      Map<Integer, Attach> var1 = new HashMap<>();
 
       for (int var2 = 0; var2 < bf.item.Equipment.SLOTS; var2++) {
          int var3 = var0.slot(var2);
@@ -102,7 +102,7 @@ public final class PaperDollRenderer {
             if (var4 != null) {
                ArmorRegistry.Piece var5 = ArmorRegistry.pieceFor(var3);
                String var6 = SLOT_ANCHORS.get(var5.slot);
-               var1.put(var2, new PaperDollRenderer.Attach(var4, var6 != null ? var6 : "chest"));
+               var1.put(var2, new Attach(var4, var6 != null ? var6 : "chest"));
             }
          }
       }
@@ -122,7 +122,7 @@ public final class PaperDollRenderer {
          var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var7);
       }
 
-      for (PaperDollRenderer.Attach var9 : attachmentsFor(var5).values()) {
+      for (Attach var9 : attachmentsFor(var5).values()) {
          DesignBridge.Model var10 = var0.modelAny(var9.modelKey);
          if (var10 != null) {
             var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var10);

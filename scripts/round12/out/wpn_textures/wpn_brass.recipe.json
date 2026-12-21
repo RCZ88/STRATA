@@ -1,0 +1,38 @@
+{
+  "name": "wpn_brass",
+  "size": 16,
+  "metallic": 0.85,
+  "roughness": 0.3,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#c79a4b"
+    },
+    {
+      "kind": "noise",
+      "dark": "#b58a42",
+      "light": "#d7ae67",
+      "scale": 8,
+      "octaves": 2,
+      "amount": 0.3
+    },
+    {
+      "kind": "stripes",
+      "a": "#cfa756",
+      "b": "#bd9244",
+      "size": 4,
+      "dir": "h"
+    },
+    {
+      "kind": "bevel",
+      "light": "#e9c97e30",
+      "dark": "#8a6a3040",
+      "width": 1
+    },
+    {
+      "kind": "outline",
+      "color": "#8a6a30",
+      "width": 1
+    }
+  ]
+}

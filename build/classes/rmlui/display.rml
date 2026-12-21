@@ -1,0 +1,74 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Display Settings</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div class="panel-elevated" style="width: 720px; padding: 22px 26px;">
+                <div class="h1">DISPLAY</div>
+                <div class="tab-strip">
+                    <div class="tab">GRAPHICS</div>
+                    <div class="tab tab-selected">DISPLAY</div>
+                    <div class="tab">AUDIO</div>
+                </div>
+
+                <div class="section-head">WINDOW</div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Resolution</div>
+                    <div style="width: 220px;">
+                        <select id="sel-resolution" onchange="UiProto:resolution">
+                            <option>1280x720</option>
+                            <option selected="true">1920x1080</option>
+                            <option>2560x1440</option>
+                        </select>
+                    </div>
+                    <div class="row-help">Confirm within 12s or the previous mode is restored automatically.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Window mode</div>
+                    <div style="width: 220px;">
+                        <select id="sel-window" onchange="UiProto:windowMode">
+                            <option>Fullscreen</option>
+                            <option selected="true">Windowed</option>
+                            <option>Borderless</option>
+                        </select>
+                    </div>
+                    <div class="row-help">Borderless keeps the taskbar visible and alt-tab instant.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">VSync</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-vsync"/></div>
+                    <div class="row-help">Applies live. Prefer the frame cap if you want sub-refresh latency.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Frame rate cap</div>
+                    <div style="width: 220px; display: flex; align-items: center;">
+                        <input type="range" min="30" max="240" step="10" value="60" onchange="UiProto:frameCap"/>
+                        <span class="row-value" style="margin-left: 10px; width: 70px;">60 FPS</span>
+                    </div>
+                    <div class="row-help">0 = uncapped. Cap adds stability on hybrid laptops.</div>
+                </div>
+
+                <div class="section-head">SCALING</div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">UI scale</div>
+                    <div style="width: 220px;">
+                        <select id="sel-uiscale" onchange="UiProto:uiScale">
+                            <option>100%</option>
+                            <option selected="true">125%</option>
+                            <option>150%</option>
+                            <option>175%</option>
+                        </select>
+                    </div>
+                    <div class="row-help">High-DPI laptops: keep 125% or larger for readable text.</div>
+                </div>
+                <div class="spacer-v"/>
+                <div style="display: flex; justify-content: flex-end; gap: 6px;">
+                    <button class="btn" onclick="UiProto:cancelDisplay">CANCEL</button>
+                    <button class="btn btn-primary" onclick="UiProto:applyDisplay">APPLY</button>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

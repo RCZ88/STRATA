@@ -51,6 +51,8 @@ public final class KitDocument {
         public void set(String path, Object v) { values.put(path, v); revision++; }
         /** cheap mutation detection for the per-frame bind pass. */
         public int revision() { return revision; }
+        /** R22: read-only iteration for the RmlUi presentation host (no copy). */
+        public Iterable<Map.Entry<String, Object>> entries() { return values.entrySet(); }
     }
 
     public static final Model MODEL = new Model();

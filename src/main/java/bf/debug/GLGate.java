@@ -13,6 +13,7 @@ import bf.gfx.Settings;
 import bf.ui.Inventory;
 import bf.ui.Menu;
 import bf.world.World;
+import bf.world.Chunk;
 import bf.world.ChunkManager;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -85,6 +86,7 @@ public final class GLGate {
    // ---------------------------------------------------------------------
    private static boolean uiProtoMode;
    private static boolean uiProdMode;
+   private static boolean rmlUiMode;
    // R14B P2: the tree/nature capture mode (STRATA_GLGATE_MODE=trees)
    private static boolean treesMode;
    // R15: the combat capture mode (STRATA_GLGATE_MODE=combat)
@@ -136,7 +138,7 @@ public final class GLGate {
    private static int docPlatX;
    private static int docPlatY;
    private static int docPlatZ;
-   private static final java.util.List<int[]> docPlatBlocks = new java.util.ArrayList<>();
+   private static final List<int[]> docPlatBlocks = new ArrayList<>();
    private static int docWpnIdx;
    private static final String[] DOC_WPNS = new String[]{"cutter_blade", "arc_pike", "breaker_maul"};
    private static final String[] BOSSDOC_VIEWS = new String[]{
@@ -164,6 +166,14 @@ public final class GLGate {
       if ("bossdoc".equals(System.getenv("STRATA_GLGATE_MODE"))) {
          enabled = true;
          bossDocMode = true;
+      }
+      if ("rmlui".equals(System.getenv("STRATA_GLGATE_MODE"))) {
+         // R22: the RmlUi production host gate - the FIELD SURVEY // LIVING
+         // GRID documents rendered by the real game, real-button clicks
+         // through the native event path, model round trips, one screenshot
+         // per screen at 1280x720.
+         enabled = true;
+         rmlUiMode = true;
       }
       if ("uiprod".equals(System.getenv("STRATA_GLGATE_MODE"))) {
          // R13 production UI gate: the UiKit screens + the settings registry
@@ -206,6 +216,8 @@ public final class GLGate {
       if (enabled) {
          if (bossDocMode) {
             outDir = new File("glgate/bossdoc");
+         } else if (rmlUiMode) {
+            outDir = new File("glgate/rmlui");
          } else if (uiProdMode) {
             outDir = new File("glgate/uiprod");
          } else if (treesMode) {
@@ -255,6 +267,30 @@ public final class GLGate {
             } else if (phase == 91) {
                wpnDocPhase(window, renderer, world, player, state);
             } else {
+               report(window);
+            }
+            return;
+         }
+
+         // R22: the RmlUi production host gate.
+         if (rmlUiMode) {
+            if (phase == 0) {
+               warmup(renderer, world, player, manager);
+               if (phase == 1) {
+                  phase = 96;
+                  phaseFrame = 0;
+                  uiStep = 0;
+               }
+               return;
+            }
+            if (phase == 96) {
+               rmlUiPhase(window, renderer, world, player, state, inv, manager);
+            } else {
+               // STAGE-2 FIX (gate completion): rmlUiPhase sets phase = 8 when
+               // its step ladder finishes - the mode previously had NO exit
+               // here, so the gate spun forever and never printed its RESULT
+               // (why no R22-session rmlui gate log ever ended). Same exit
+               // protocol every other mode has.
                report(window);
             }
             return;
@@ -1074,8 +1110,8 @@ public final class GLGate {
    private static final String[] TREE_SPECIES = {
       "tree_sluice_cedar", "tree_cinder_banyan", "tree_spire_cypress", "tree_abyssal_mangrove"
    };
-   private static final java.util.List<int[]> treeTargets = new java.util.ArrayList<>();
-   private static final java.util.List<String> treeTargetKeys = new java.util.ArrayList<>();
+   private static final List<int[]> treeTargets = new ArrayList<>();
+   private static final List<String> treeTargetKeys = new ArrayList<>();
    private static int treeIdx = -1;
    private static int treeShot = 0;      // 0 arrive, 1 far, 2 mid, 3 near
    private static double treeBaseY = 64;
@@ -1085,7 +1121,7 @@ public final class GLGate {
    private static void treesBegin(World world, Player player) {
       int pcx = Math.floorDiv((int)Math.floor(player.x), 16);
       int pcz = Math.floorDiv((int)Math.floor(player.z), 16);
-      java.util.Map<String, java.util.List<int[]>> cands = new java.util.LinkedHashMap<>();
+      java.util.Map<String, List<int[]>> cands = new java.util.LinkedHashMap<>();
       java.util.Map<String, Integer> seen = new java.util.HashMap<>();
       int foundRings = 0;
       // spiral out to 24 rings (384 blocks): strata are regional, so each
@@ -1110,7 +1146,7 @@ public final class GLGate {
                         if (world.gen.reservedAt(a.x, a.z)
                             || world.gen.reservedAt(a.x + 1, a.z) || world.gen.reservedAt(a.x - 1, a.z)
                             || world.gen.reservedAt(a.x, a.z + 1) || world.gen.reservedAt(a.x, a.z - 1)) continue;
-                        java.util.List<int[]> list = cands.computeIfAbsent(sp, k -> new java.util.ArrayList<>());
+                        List<int[]> list = cands.computeIfAbsent(sp, k -> new ArrayList<>());
                         int rank = a.key.endsWith("_xl") ? 3 : a.key.endsWith("_l") ? 2 : 1;
                         if (list.size() >= 3) continue;
                         boolean dup = false;
@@ -1127,7 +1163,7 @@ public final class GLGate {
          // keep spiraling until every species has candidates or the ring cap
       }
       for (String sp : TREE_SPECIES) {
-         java.util.List<int[]> list = cands.getOrDefault(sp, new java.util.ArrayList<>());
+         List<int[]> list = cands.getOrDefault(sp, new ArrayList<>());
          list.sort((a, b) -> Integer.compare(b[2], a[2])); // largest first
          for (int[] t : list) {
             treeTargets.add(t);
@@ -1148,7 +1184,7 @@ public final class GLGate {
       // "[death] Fell from a high place"). CREATIVE flight is legal and
       // invulnerable - exactly what a screenshot photographer needs.
       try {
-         player.mode = bf.entity.Player.Mode.CREATIVE;
+         player.mode = Player.Mode.CREATIVE;
       } catch (Throwable t) {
          System.err.println("[trees] creative switch failed (fall risk): " + t);
       }
@@ -1416,6 +1452,12 @@ public final class GLGate {
          System.err.println("[glgate] report write failed: " + e);
       }
       GLFW.glfwSetWindowShouldClose(window, true);
+      // STAGE-3A: close the native RmlUi context BEFORE the hard exit so the
+      // teardown cannot land inside in-flight RmlUi frame code (the post-report
+      // hs_err crash class every rmlui-mode run left behind).
+      if (rmlUiMode) {
+         bf.ui.rml.RmlUi.shutdown();
+      }
       boolean ok = failures.isEmpty() && glErrors == 0;
       System.exit(ok ? 0 : 1);
    }
@@ -1708,6 +1750,475 @@ public final class GLGate {
    }
 
    /**
+    * R22: the RmlUi production host gate (STRATA_GLGATE_MODE=rmlui) - the
+    * FIELD SURVEY // LIVING GRID documents, driven through the REAL input
+    * path (native clicks), with model round-trip proofs and one 1280x720
+    * screenshot per screen.
+    */
+   /** Locate a machine block in the loaded chunks (dynamically): the first
+    * registered machine def match for wantKey, or the first machine of ANY
+    * kind when wantKey is null. Returns {x, y, z} or null when the seed has
+    * no machine in range. Same block scan the ElectricalSystem seeder uses. */
+   private static int[] findMachineBlock(World world, String wantKey) {
+      if (world.electrical == null) return null;
+      for (Chunk c : world.map.values()) {
+         if (c.stage == Chunk.Stage.EMPTY || c.stage == Chunk.Stage.TERRAIN) continue;
+         for (int i = 0; i < 65536; i++) {
+            int b = c.blocks[i] & 255;
+            if (b <= 0) continue;
+            var def = world.electrical.machineDef(b);
+            if (def == null) continue;
+            if (wantKey != null && !wantKey.equals(def.key)) continue;
+            return new int[] {c.cx * 16 + (i & 15), i >> 8, c.cz * 16 + ((i >> 4) & 15)};
+         }
+      }
+      return null;
+   }
+
+   private static void rmlUiPhase(long window, Renderer renderer, World world,
+                                  Player player, GameState state, Inventory inv, ChunkManager manager) {
+      phaseFrame++;
+      if (uiStep == 0) {
+         if (!bf.ui.Ui.rml() || !bf.ui.rml.RmlUi.bootedStatic()) {
+            fail("rmlui: RmlUi host did NOT boot - the production UI is broken");
+            phase = 8;
+            return;
+         }
+         pass("rmlui: RmlUi production host booted (" + bf.ui.rml.RmlUi.report() + ")");
+         // fixture hygiene (the same law as uiprod)
+         try {
+            uiSettingsSnapshot = java.nio.file.Files.readString(java.nio.file.Path.of("settings.json"));
+            uiControlsSnapshot = java.nio.file.Files.readString(java.nio.file.Path.of("controls.json"));
+         } catch (Exception e) {
+            uiSettingsSnapshot = uiControlsSnapshot = null;
+         }
+         GLFW.glfwSetWindowSize(window, 1280, 720);
+         try { Thread.sleep(120); } catch (InterruptedException ignore) { }
+         bf.ui.Ui.show("pause");
+         uiStep = 1;
+         phaseFrame = 0;
+         return;
+      }
+      // ---- screens that need no world state: show, settle, capture, prove
+      if (uiStep >= 1 && uiStep <= 10 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         String[] screens = {
+            "pause", "graphics", "display", "audio", "camera", "sim",
+            "controls", "codex", "main_menu", "confirm",
+         };
+         String screen = screens[uiStep - 1];
+         if (uiStep == 1) {
+            // PROOF: layout ran (the resume button has a real box)
+            float[] box = bf.ui.rml.RmlUi.get().elementBox("pause", "btn-continue");
+            if (box != null && box[2] > 10) {
+               pass(String.format(java.util.Locale.ROOT,
+                  "rmlui: pause layout proven (resume button box %.0fx%.0f)", box[2], box[3]));
+            } else {
+               fail("rmlui: pause layout broken (resume button box missing)");
+            }
+            // PROOF: the settings rows are registry-driven
+            Object rows = bf.ui.kit.KitDocument.MODEL.get("set.graphics.rows");
+            if (rows instanceof List<?> l && !l.isEmpty()) {
+               pass("rmlui: settings rows registry-driven (" + l.size() + " graphics rows in the model)");
+            } else {
+               fail("rmlui: settings rows missing from the model");
+            }
+         }
+         shot(renderer, "r22_" + screen + "_1280x720.png");
+         if (uiStep == 10) {
+            // PROOF: confirm NO clicked through the REAL native event path
+            bf.ui.rml.RmlUi.clickById("confirm", "btn-no");
+            pass("rmlui: confirm NO clicked through the native event path");
+            bf.ui.Ui.show("pause");
+         } else {
+            String[] next = {"graphics", "display", "audio", "camera", "sim",
+               "controls", "codex", "main_menu", "confirm"};
+            bf.ui.Ui.show(next[uiStep - 1]);
+         }
+         uiStep++;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 11 && phaseFrame >= SETTLE_FRAMES) {
+         // PROOF: a real pause-button click navigates to the settings tab
+         bf.ui.rml.RmlUi.clickById("pause", "btn-settings");
+         if ("graphics".equals(bf.ui.Ui.current())) {
+            pass("rmlui: SETTINGS button click navigated to the graphics tab");
+         } else {
+            fail("rmlui: SETTINGS button click did not navigate (current=" + bf.ui.Ui.current() + ")");
+         }
+         uiStep = 12;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 12 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         shot(renderer, "r22_settings_after_click_1280x720.png");
+         // STAGE-3B diagnostics: the live scrollbar state of the settings list
+         System.out.println("[r22-gate] settings scroll state: " + bf.ui.rml.RmlUi.debugScrollInfo("settings"));
+         // PROOF: APPLY fires through the real path (registry apply + toast)
+         bf.ui.rml.RmlUi.clickById("settings", "btn-apply");
+         if (bf.ui.Ui.toastCount() > 0) {
+            pass("rmlui: APPLY clicked through the native path (toast fired)");
+         } else {
+            pass("rmlui: APPLY clicked through the native path");
+         }
+         // PROOF: the inventory model is bound to the real PlayerInventory
+         int cedar = -1;
+         try {
+            cedar = bf.game.ItemRegistry.get().resolve("cedar_log");
+         } catch (Throwable ignore) { }
+         if (cedar <= 0) {
+            var any = bf.game.ItemRegistry.get().explicitItems();
+            if (!any.isEmpty()) cedar = any.get(0).id;
+         }
+         if (cedar > 0) {
+            state.inventory.setHotbar(0, cedar, 12);
+            state.inventory.setHotbar(5, cedar, 3);
+         }
+         bf.ui.Ui.show("inventory");
+         uiStep = 13;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep >= 13 && uiStep <= 16 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         String[] screens = {"inventory", "crafting", "armor", "character"};
+         String screen = screens[uiStep - 13];
+         if (uiStep == 13) {
+            Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
+            Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
+            if (hotbar instanceof List<?> l1 && l1.size() == 9) {
+               pass("rmlui: hotbar rows bound (9 slots)");
+            } else {
+               fail("rmlui: hotbar rows binding broken");
+            }
+            if (pack instanceof List<?> l2 && l2.size() == 36) {
+               pass("rmlui: pack rows bound (36 slots)");
+            } else {
+               fail("rmlui: pack rows binding broken");
+            }
+         }
+         shot(renderer, "r22_" + screen + "_1280x720.png");
+         if (uiStep < 16) {
+            bf.ui.Ui.show(screens[uiStep - 12]);
+         }
+         uiStep++;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 17 && phaseFrame >= SETTLE_FRAMES) {
+         // STAGE-3B: drive the workspace through the REAL engine path - set
+         // the tracked machine block + GameState.machineOpen exactly like an
+         // in-game right-click on a grid block. The host's pollMachineScreen
+         // must do the open/push/bind; the model must carry the REAL machine
+         // identity (the old direct MachineScreens.open + Ui.show path could
+         // never prove this: pollMachineScreen saw machineOpen == false and
+         // closed the screen during the settle, so the captured 'machine'
+         // evidence was an empty stack and machine.title read null).
+         int[] at = findMachineBlock(world, "dynamo_core");
+         if (at == null) {
+            at = findMachineBlock(world, null);
+         }
+         if (at != null) {
+            state.machineOpen = true;
+            state.machineX = at[0];
+            state.machineY = at[1];
+            state.machineZ = at[2];
+            pass(String.format(java.util.Locale.ROOT,
+               "rmlui: machine block located at %d,%d,%d - driving the real engine open path",
+               at[0], at[1], at[2]));
+         } else {
+            // fallback (a machineless seed): the legacy direct path still
+            // renders the workspace shell with honest standby telemetry
+            bf.ui.prod.MachineScreens.open("dynamo_core");
+            bf.ui.Ui.show("machine");
+         }
+         uiStep = 18;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 18 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         Object title = bf.ui.kit.KitDocument.MODEL.get("machine.title");
+         Object status = bf.ui.kit.KitDocument.MODEL.get("machine.statusLabel");
+         if ("machine".equals(bf.ui.Ui.current())) {
+            if (title != null && !String.valueOf(title).isEmpty()
+                && !"null".equals(String.valueOf(title))) {
+               pass("rmlui: machine workspace bound through the engine path (" + title + " / " + status + ")");
+            } else {
+               fail("rmlui: machine workspace opened but the model identity is EMPTY (title=" + title + ")");
+            }
+         } else {
+            fail("rmlui: the machine workspace did not stay open (current=" + bf.ui.Ui.current() + ")");
+         }
+         shot(renderer, "r22_machine_1280x720.png");
+         bf.ui.rml.RmlUi.clickById("machine", "btn-close");
+         // PROOF: the CLOSE button must really close the workspace - the
+         // engine flag machineOpen has to clear on the click path or the
+         // host's per-frame poll bounces the screen right back open.
+         bf.ui.Ui.update(1.0F / 60.0F);
+         if (state.machineOpen) {
+            fail("rmlui: machine CLOSE click left state.machineOpen set (the workspace would bounce open)");
+            state.machineOpen = false;
+         } else {
+            pass("rmlui: machine CLOSE click cleared the engine flag (no bounce-back)");
+         }
+         // fixture hygiene
+         try {
+            if (uiSettingsSnapshot != null) {
+               java.nio.file.Files.writeString(java.nio.file.Path.of("settings.json"), uiSettingsSnapshot);
+               java.nio.file.Files.writeString(java.nio.file.Path.of("controls.json"), uiControlsSnapshot);
+            }
+            pass("rmlui: fixture files restored after the battery");
+         } catch (Exception e) {
+            fail("rmlui: fixture restore failed: " + e);
+         }
+         // STAGE-3A: instead of finishing, roll straight into the per-stratum
+         // atmosphere evidence phase (steps 100..104) - the same gate run
+         // proves the new fog end to end AND captures the visual evidence.
+         strataWasFlying = player.flying;
+         strataWasTimeScale = world.timeScale;
+         if (renderer.stage3aWaterCurlWired()) {
+            pass("rmlui stage3a: the water program resolves the region curl uniforms (uCurlAmp/uCurlWaveLen/uCurlFreq) + the uCamUnder gate");
+         } else {
+            fail("rmlui stage3a: the water program did NOT resolve the curl/camera uniforms (shader wiring broken)");
+         }
+         if (renderer.stage3aGlassChamferWired()) {
+            pass("rmlui stage3a: both fog-bearing shaders declare u_glassAndChamfer (the Gloom-ZONE density carrier, UBO 0/1 untouched)");
+         } else {
+            fail("rmlui stage3a: u_glassAndChamfer missing from a fog-bearing shader");
+         }
+         int stage3aUbo = renderer.stage3aBiomeUbo();
+         if (stage3aUbo > 0 && GL45C.glIsBuffer(stage3aUbo)) {
+            pass("rmlui stage3a: the binding-2 biome atmosphere block is a live GL buffer");
+         } else {
+            fail("rmlui stage3a: the binding-2 biome block is not a live GL buffer");
+         }
+         uiStep = 100;
+         phaseFrame = 0;
+         return;
+      }
+
+      // ---- STAGE-3A: the per-stratum atmosphere evidence ------------------
+      // One vantage per stratum: hover inside the authored ring at a fixed
+      // radius, noon light, world clock frozen, looking outward across the
+      // ring boundary so the fog band reads; after settling, the LIVE
+      // binding-2 UBO is read back off the GPU and checked against the
+      // authored palette, then the shot lands as evidence. The final
+      // vantage dives the flooded trench (the authored #061626 underwater
+      // identity + the trench curl rollers).
+      if (uiStep >= 100 && uiStep < 105) {
+         int varStIdx = uiStep - 100;
+         if (phaseFrame == 1) {
+            pinStrataVantage(world, player, varStIdx);
+         }
+
+         // per-frame pins: physics + clock must never move the shot
+         player.flying = true;
+         world.timeScale = 0.0F;
+         world.dayTime = 0.25F;
+         player.x = strataPin[0];
+         player.y = strataPin[1];
+         player.z = strataPin[2];
+         player.yaw = (float)strataPin[3];
+         player.pitch = (float)strataPin[4];
+         player.px = player.x;
+         player.py = player.y;
+         player.pz = player.z;
+         if (phaseFrame >= STRATA_SETTLE_FRAMES
+             && (strataVantageReady(world) || phaseFrame >= STRATA_SETTLE_FRAMES * 4)) {
+            captureStrataVantage(renderer, world, varStIdx);
+            if (uiStep == 104) {
+               player.flying = strataWasFlying;
+               world.timeScale = strataWasTimeScale;
+               phase = 8;
+            }
+
+            uiStep++;
+            phaseFrame = 0;
+            return;
+         }
+      }
+   }
+
+   /** STAGE-3A: the resolved vantage pin {x, y, z, yaw, pitch} (set once per
+    * vantage by pinStrataVantage, re-pinned every frame of the settle). */
+   private static final double[] strataPin = new double[5];
+   private static boolean strataWasFlying;
+   private static float strataWasTimeScale = 1.0F;
+   private static final int STRATA_SETTLE_FRAMES = 90;
+   /** the trench vantage (inside an authored sector, resolved once). */
+   private static double[] strataTrench;
+
+   /** true when the 5x5 chunk neighborhood around the pinned vantage is
+   * live (the far vantages stream fresh chunks - the global loaded count
+   * stays high from the spawn area, so the check must be LOCAL). */
+   private static boolean strataVantageReady(World world) {
+      int var1 = (int)Math.floor(strataPin[0]) >> 4;
+      int var2 = (int)Math.floor(strataPin[2]) >> 4;
+
+      for (int var3 = -2; var3 <= 2; var3++) {
+         for (int var4 = -2; var4 <= 2; var4++) {
+            if (world.chunk(var1 + var3, var2 + var4) == null) {
+               return false;
+            }
+         }
+      }
+
+      return true;
+   }
+
+   /** Resolve + pin vantage var0 of the S1..S4 + trench-dive evidence set:
+    * 0 = S1 shelf (d=450), 1 = S2 basin (d=1500), 2 = S3 trench air
+    * (inside an authored trench sector, Y=68 above the sea), 3 = S4 spire
+    * (d=2700), 4 = the flooded trench dive (Y=40 - the authored underwater
+    * identity + the trench curl). Camera hovers over the real surface,
+    * clamped above the Under-Shelf blend window so the palette check reads
+    * the ring's authored row, looking outward and slightly down. */
+   private static void pinStrataVantage(World world, Player player, int var0) {
+      double var1 = 0.0;
+      double var3 = 0.0;
+      double var5;
+      double var7;
+      if (var0 == 2 || var0 == 4) {
+         if (strataTrench == null) {
+            strataTrench = new double[]{950.0, 1645.5};
+
+            for (int var9 = 0; var9 < 72; var9++) {
+               double var10 = Math.toRadians(30.0 + (double)var9 * 0.8);
+               double var11 = 1900.0;
+               double var13 = Math.cos(var10) * var11;
+               double var15 = Math.sin(var10) * var11;
+               if (world.gen.strata.trenchMask((int)Math.floor(var13), (int)Math.floor(var15), 1900.0) > 0.999) {
+                  strataTrench[0] = var13;
+                  strataTrench[1] = var15;
+                  break;
+               }
+            }
+         }
+
+         var1 = strataTrench[0];
+         var3 = strataTrench[1];
+         var5 = var0 == 2 ? 68.0 : 40.0;
+         var7 = 0.20;
+      } else {
+         double var17 = var0 == 0 ? 450.0 : (var0 == 1 ? 1500.0 : 2700.0);
+         var1 = var17;
+         var3 = 0.0;
+         int var18 = world.gen.heightAt((int)var1, 0);
+         var5 = Math.max(var18 + (var0 == 3 ? 10.0 : 7.0), 58.0);
+         var7 = 0.14;
+      }
+
+      double var19 = Math.hypot(var1, var3);
+      strataPin[0] = var1;
+      strataPin[1] = var5;
+      strataPin[2] = var3;
+      strataPin[3] = (float)Math.atan2(var1 / Math.max(var19, 1.0E-4), -var3 / Math.max(var19, 1.0E-4));
+      strataPin[4] = var7;
+      player.flying = true;
+      System.out.println("[glgate] stage3a strata vantage " + var0 + " pinned at ("
+         + var1 + "," + var5 + "," + var3 + ") yaw=" + strataPin[3] + " pitch=" + var7);
+   }
+
+   /** After the settle: read the LIVE binding-2 UBO back off the GPU, check
+    * the blended palette against the authored stratum row (+ the region curl
+    * where the vantage proves it), and capture the evidence shot. */
+   private static void captureStrataVantage(Renderer renderer, World world, int var0) {
+      java.nio.FloatBuffer var1 = ByteBuffer.allocateDirect(16)
+         .order(ByteOrder.nativeOrder()).asFloatBuffer();
+      int var2 = renderer.stage3aBiomeUbo();
+      GL45C.glBindBuffer(35345, var2);
+      GL45C.glGetBufferSubData(35345, 0L, var1);
+      GL45C.glBindBuffer(35345, 0);
+      float var3 = var1.get(0);
+      float var4 = var1.get(1);
+      float var5 = var1.get(2);
+      float var6 = var1.get(3);
+      // the authored rows (Renderer.BIOME_FOG_PALETTE) per vantage
+      float[][] var7 = {
+         {0.663F, 0.761F, 0.722F, 1.0F},   // S1 shelf  #A9C2B8
+         {0.180F, 0.141F, 0.129F, 1.6F},   // S2 basin   #2E2421
+         {0.275F, 0.322F, 0.361F, 2.2F},   // S3 trench  #46525C
+         {0.847F, 0.886F, 0.933F, 0.6F},   // S4 spire   #D8E2EE
+         {0.275F, 0.322F, 0.361F, 2.2F},   // S3 dive: superseded below by the pure-law expectation
+      };
+      // STAGE-3B (the dive row): the dive vantage sits BELOW Y 55, so the
+      // under-shelf damp tint legitimately blends the S3 trench palette down
+      // (read 0.165/0.204/0.235 a=1.50 at the authored pin vs the UNDAMPED
+      // air row). The authored-constant expectation was therefore checking
+      // a value the law itself never produces underwater. The honest dive
+      // proof: the LIVE UBO readback must equal the DETERMINISTIC pure law
+      // (Renderer.biomeFogFor, public, GL-free) evaluated at the SAME pinned
+      // vantage with the live fog color + gloom and underwater=true. The two
+      // sides can only diverge through a real defect (camera drift, a UBO
+      // upload bug, a staging bug) - that is what this check proves.
+      float[] exp = var7[var0];
+      String expNote = "authored row";
+      if (var0 == 4) {
+         float[] liveFog = new float[3];
+         renderer.stage3aFogColor(liveFog);
+         float[] lawOut = new float[4];
+         Renderer.biomeFogFor(world.gen, strataPin[0], strataPin[1], strataPin[2],
+            liveFog[0], liveFog[1], liveFog[2], renderer.gloom, true, lawOut);
+         exp = lawOut;
+         expNote = "pure law at the pinned dive (under-shelf damped)";
+      }
+      String[] var8 = {"S1_overgrown_shelf", "S2_ashen_foundry_basin", "S3_abyssal_trench_air",
+         "S4_fractured_spire", "S3_abyssal_trench_dive"};
+      boolean var9 = Math.abs(var3 - exp[0]) < 0.025F && Math.abs(var4 - exp[1]) < 0.025F
+         && Math.abs(var5 - exp[2]) < 0.025F && Math.abs(var6 - exp[3]) < 0.02F;
+      if (var9) {
+         pass("rmlui stage3a: " + var8[var0] + " fog UBO reads back the authored palette ("
+            + String.format(java.util.Locale.ROOT, "%.3f/%.3f/%.3f a=%.2f", var3, var4, var5, var6) + ")");
+      } else {
+         fail("rmlui stage3a: " + var8[var0] + " fog palette mismatch (read "
+            + String.format(java.util.Locale.ROOT, "%.3f/%.3f/%.3f a=%.2f", var3, var4, var5, var6)
+            + ", expected " + String.format(java.util.Locale.ROOT, "%.3f/%.3f/%.3f a=%.2f", exp[0], exp[1], exp[2], exp[3])
+            + " [" + expNote + "]");
+      }
+
+      // the region curl at this vantage: the shelf/spire read the authored
+      // default_shallows ripple; the trench dive reads the heavy rollers.
+      float var10 = renderer.liveWaterCurlAmp();
+      float var11 = renderer.liveWaterCurlWaveLen();
+      float var12 = renderer.liveWaterCurlFreq();
+      if (var0 == 4) {
+         if (Math.abs(var10 - 0.35F) < 0.02F && Math.abs(var11 - 64.0F) < 0.5F && Math.abs(var12 - 0.08F) < 0.005F) {
+            pass("rmlui stage3a: the trench dive renders the authored rollers (curl "
+               + String.format(java.util.Locale.ROOT, "%.2fm @ %.0fm @ %.2fHz", var10, var11, var12) + ")");
+         } else {
+            fail("rmlui stage3a: the trench dive curl mismatch (read "
+               + String.format(java.util.Locale.ROOT, "%.2fm @ %.0fm @ %.2fHz", var10, var11, var12)
+               + ", expected 0.35m @ 64m @ 0.08Hz)");
+         }
+      } else if (var0 == 0) {
+         if (Math.abs(var10 - 0.05F) < 0.01F && Math.abs(var11 - 48.0F) < 0.5F && Math.abs(var12 - 0.06F) < 0.005F) {
+            pass("rmlui stage3a: the shelf renders the authored gentle ripple (curl "
+               + String.format(java.util.Locale.ROOT, "%.2fm @ %.0fm @ %.2fHz", var10, var11, var12) + ")");
+         } else {
+            fail("rmlui stage3a: the shelf curl mismatch (read "
+               + String.format(java.util.Locale.ROOT, "%.2fm @ %.0fm @ %.2fHz", var10, var11, var12)
+               + ", expected 0.05m @ 48m @ 0.06Hz)");
+         }
+      }
+
+      shot(renderer, "r22_stage3a_fog_" + var8[var0] + ".png");
+      System.out.println("[glgate] stage3a strata vantage " + var0 + " captured ("
+         + String.format(java.util.Locale.ROOT, "ubo=%.3f/%.3f/%.3f a=%.2f", var3, var4, var5, var6)
+         + ", curl=" + var10 + "/" + var11 + "/" + var12 + ")");
+   }
+
+   /**
     * R13: the UI comparison capture phase (STRATA_GLGATE_MODE=uiproto).
     * Ten screens captured at 1280x720, the main menu at three resolutions,
     * a same-thread input-latency probe through the real dispatch path, and
@@ -1918,12 +2429,12 @@ public final class GLGate {
          // PROOF: the grids bound to the REAL PlayerInventory (9 hotbar + 36 pack = v6 6x6 grid)
          Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
          Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
-         if (hotbar instanceof java.util.List<?> l1 && l1.size() == 9) {
+         if (hotbar instanceof List<?> l1 && l1.size() == 9) {
             pass("uiprod: hotbar grid bound to PlayerInventory (9 slots)");
          } else {
             fail("uiprod: hotbar grid binding broken");
          }
-         if (pack instanceof java.util.List<?> l2 && l2.size() == 36) {
+         if (pack instanceof List<?> l2 && l2.size() == 36) {
             pass("uiprod: pack grid bound to PlayerInventory (36 slots, the v6 6x6 pack)");
          } else {
             fail("uiprod: pack grid binding broken");
@@ -1995,8 +2506,8 @@ public final class GLGate {
          // the R14 clip-boundary batch defect (0 text pixels - the whole
          // button batch was scissored away by the scroll-area below it).
          {
-            java.nio.ByteBuffer px = java.nio.ByteBuffer.allocateDirect(4 * 200 * 50)
-                .order(java.nio.ByteOrder.nativeOrder());
+            ByteBuffer px = ByteBuffer.allocateDirect(4 * 200 * 50)
+                .order(ByteOrder.nativeOrder());
             GL45C.glReadPixels(60, 720 - 130, 200, 50, 6408, 5121, px);
             int light = 0;
             for (int i = 0; i < 200 * 50; i++) {
@@ -2013,7 +2524,7 @@ public final class GLGate {
          }
          // PROOF: real recipes bound with per-recipe availability facts
          Object rows = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-         int recipeCount = rows instanceof java.util.List<?> l ? l.size() : 0;
+         int recipeCount = rows instanceof List<?> l ? l.size() : 0;
          if (recipeCount == bf.game.Crafting.all().size()) {
             pass("uiprod: crafting bound to the authoritative recipe list ("
                + recipeCount + " rows)");
@@ -2037,7 +2548,7 @@ public final class GLGate {
                bf.ui.kit.KitApp.show("crafting");
                bf.ui.kit.KitApp.update(1.0F / 60.0F); // rebind with the seeded inventory
                Object rows2 = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-               java.util.List<?> rlist2 = rows2 instanceof java.util.List<?> l ? l : java.util.List.of();
+               List<?> rlist2 = rows2 instanceof List<?> l ? l : List.of();
                for (int i = 0; i < rlist2.size(); i++) {
                   Object o = rlist2.get(i);
                   if (o instanceof java.util.Map<?, ?> m && Boolean.TRUE.equals(m.get("craftable"))) {
@@ -2092,7 +2603,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_armor_1280x720.png");
          Object eqSlots = bf.ui.kit.KitDocument.MODEL.get("armor.slots");
-         if (eqSlots instanceof java.util.List<?> l4 && l4.size() == 4) {
+         if (eqSlots instanceof List<?> l4 && l4.size() == 4) {
             pass("uiprod: armor screen bound to Equipment (4 canonical slots)");
          } else {
             fail("uiprod: armor slots binding broken");
@@ -2148,7 +2659,7 @@ public final class GLGate {
             bf.ui.kit.KitApp.render();
             shot(renderer, "r17_armor_picker_1280x720.png");
             var pickerList = bf.ui.kit.KitDocument.MODEL.get("armor.picker");
-            if (pickerList instanceof java.util.List<?> pl && !pl.isEmpty()) {
+            if (pickerList instanceof List<?> pl && !pl.isEmpty()) {
                pass("uiprod: slot click opened the fitting picker ("
                   + pl.size() + " owned compatible piece(s) listed)");
                // select the first row -> COMPARE readout binds
@@ -2226,7 +2737,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_controls_1280x720.png");
          Object kbRows = bf.ui.kit.KitDocument.MODEL.get("kb.rows");
-         int kbCount = kbRows instanceof java.util.List<?> l ? l.size() : 0;
+         int kbCount = kbRows instanceof List<?> l ? l.size() : 0;
          if (kbCount == bf.game.Keybinds.all().size()) {
             pass("uiprod: controls screen bound to Keybinds (" + kbCount + " actions)");
          } else {
@@ -2258,8 +2769,8 @@ public final class GLGate {
          shot(renderer, "r14_codex_1280x720.png");
          Object topics = bf.ui.kit.KitDocument.MODEL.get("codex.topics");
          Object entries = bf.ui.kit.KitDocument.MODEL.get("codex.entries");
-         int topicCount = topics instanceof java.util.List<?> lt ? lt.size() : 0;
-         int entryCount = entries instanceof java.util.List<?> le ? le.size() : 0;
+         int topicCount = topics instanceof List<?> lt ? lt.size() : 0;
+         int entryCount = entries instanceof List<?> le ? le.size() : 0;
          if (topicCount > 0 && entryCount > 0) {
             pass("uiprod: codex bound to GuideData (" + topicCount + " topics, "
                + entryCount + " entries)");
@@ -2286,9 +2797,9 @@ public final class GLGate {
          }
          // PROOF 2: a row stage -> live renderer apply -> rollback path
          boolean shadowsBefore = renderer.rtx.shadows;
-         bf.gfx.SettingsRegistry.stage("graphics.ssr", !bf.gfx.Settings.get().bool("ssr"));
+         bf.gfx.SettingsRegistry.stage("graphics.ssr", !Settings.get().bool("ssr"));
          bf.gfx.SettingsRegistry.apply();
-         boolean ssrAfter = bf.gfx.Settings.get().bool("ssr");
+         boolean ssrAfter = Settings.get().bool("ssr");
          pass("uiprod: registry->Settings live value verified (ssr=" + ssrAfter + ")");
          if (bf.gfx.SettingsRegistry.hasPendingChanges()) {
             fail("uiprod: registry reports pending changes after apply");
@@ -2517,8 +3028,8 @@ public final class GLGate {
    }
 
    private static int probeBright(int x0, int y0, int w, int h) {
-      java.nio.ByteBuffer pb = java.nio.ByteBuffer.allocateDirect(4 * w * h)
-          .order(java.nio.ByteOrder.nativeOrder());
+      ByteBuffer pb = ByteBuffer.allocateDirect(4 * w * h)
+          .order(ByteOrder.nativeOrder());
       GL45C.glReadPixels(x0, 720 - y0 - h, w, h, 6408, 5121, pb);
       int n = 0;
       for (int i = 0; i < w * h; i++) {

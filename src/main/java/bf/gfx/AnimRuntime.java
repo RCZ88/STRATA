@@ -166,6 +166,12 @@ public final class AnimRuntime {
          }
 
          this.presTimeSec += var0 * (double)this.rate;
+         // R23 W6 (A6 feel probe, BUILD ONLY): pose site - the presentation
+         // lane's active clip + cursor (hit-stop freezes read zero dt here).
+         if (bf.debug.FeelProbe.ENABLED) {
+            bf.debug.FeelProbe.notePose(System.nanoTime(),
+               bf.debug.FeelProbe.slot(this.clipName), (float) (this.presTimeSec * 1000.0));
+         }
          DesignBridge.Clip var2 = this.clipRef();
          if (var2 == null) {
             return;
@@ -314,6 +320,77 @@ public final class AnimRuntime {
 
          return new double[]{var6, var8, var10};
       }
+   }
+
+   /** R2-e (T3 hot-path ruling): the CALLER-OWNED root-motion variant.
+    * Same walk, same math, same segment accumulation as rootMotion()
+    * above - but the deltas land in the caller's float[>=3] and NOTHING
+    * is allocated (Law 7). Callers on any per-frame/per-tick path MUST
+    * use this one; the allocating rootMotion() stays for tests and
+    * one-shot authoring queries only. */
+   public static void rootMotionInto(float[] var0, DesignBridge.Clip var1, double var2, double var4) {
+      if (var0 != null && var0.length >= 3) {
+         var0[0] = 0.0F;
+         var0[1] = 0.0F;
+         var0[2] = 0.0F;
+      }
+
+      if (var0 != null && var0.length >= 3 && var1 != null) {
+         DesignBridge.Track var6 = var1.tracks.get("root_motion");
+         if (var6 == null) {
+            var6 = var1.tracks.get("root");
+         }
+
+         if (var6 != null && var6.ts.length > 0) {
+            for (int var8 = 0; var8 < var6.ts.length - 1; var8++) {
+               float var9 = var6.ts[var8];
+               float var10 = var6.ts[var8 + 1];
+               if ((double)var9 <= var4 && (double)var10 >= var2) {
+                  double var11 = Math.max(var2, (double)var9);
+                  double var13 = Math.min(var4, (double)var10);
+                  if (var13 > var11) {
+                     float var15 = var10 > var9 + 1.0E-6F ? (float)((var13 - var11) / (double)(var10 - var9)) : 0.0F;
+
+                     for (int var16 = 0; var16 < 3; var16++) {
+                        double var17 = var6.pos[var8][var16] + (var6.pos[var8 + 1][var16] - var6.pos[var8][var16]) * (double)var15;
+                        double var19 = var6.pos[var8][var16];
+                        var0[var16] += (float)(var17 - var19);
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   /** R2-e test seam (never called by the game): the Clip/Track constructors
+    * are package-private, so the battery's synthetic root_motion clip is
+    * built in-package here. Runs BOTH the allocating rootMotion() and the
+    * caller-owned rootMotionInto() over the same window and returns
+    * [0..2] alloc deltas (0.25..0.75 s), [3..5] the into deltas for the
+    * same window, [6..8] the into deltas for a twice-reused buffer
+    * (0..0.5 s), [9..11] the into deltas for a rootless clip. */
+   public static double[] rootMotionAgreementForTest() {
+      DesignBridge.Clip clip = new DesignBridge.Clip("r2root", false, 1.0F);
+      DesignBridge.Track track = new DesignBridge.Track("root_motion",
+         new float[]{0.0F, 1.0F},
+         new float[][]{{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}},
+         new float[][]{{0.0F, 0.0F, 0.0F}, {3.0F, 1.0F, -2.0F}});
+      clip.tracks.put("root_motion", track);
+      double[] alloc = rootMotion(clip, 0.25, 0.75);
+      float[] into = new float[3];
+      rootMotionInto(into, clip, 0.25, 0.75);
+      double a0 = into[0];
+      double a1 = into[1];
+      double a2 = into[2];
+      rootMotionInto(into, clip, 0.0, 0.5);
+      rootMotionInto(into, clip, 0.0, 0.5);
+      double r0 = into[0];
+      double r1 = into[1];
+      double r2 = into[2];
+      DesignBridge.Clip empty = new DesignBridge.Clip("r2empty", false, 1.0F);
+      rootMotionInto(into, empty, 0.0, 1.0);
+      return new double[]{alloc[0], alloc[1], alloc[2], a0, a1, a2, r0, r1, r2, into[0], into[1], into[2]};
    }
 
    /** S6/S5 consumers: the DEFAULT runtime sink - real audio, real

@@ -1,0 +1,38 @@
+WO2 §2 FEEL BASELINE - MEASURED BEFORE ANY FEEL CHANGE (iron law: §2 before §3-§10)
+Host: Linux sandbox, JDK 21.0.13, Xvfb + llvmpipe (LLVM 19.1.7). simRealtimeRatio 0.08-0.16 (host caveat: absolute perf not provable here).
+
+[E1] ease linear fallback (WO2 §0 item 1) - AFTER prior-session §13-1, re-verified this session:
+     [designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=204, out=64, in=6, in_back=19, out_back=8}; latched-unknown (clip:token) count 0
+     -> 301 keys on the canon vocabulary, ZERO silent linear fallbacks. CLOSED by measurement.
+
+[E2] canon heads have NO FSM family (WO2 §0 item 2):
+     src/main/resources/attacks.json field families: CUTTER=[crucible_vacuum_forge, hydraulic_anvil_clamp], PIKE=[heliostat_prism_loom, harmonic_gyro_vane], MAUL=[ballast_winch_pendulum, fold_axis_singularity, induction_arc_bola] - ZERO canon heads.
+     InputController.meleeFamilyKey(held cutter_blade) == null -> a held canon head attacks through the LEGACY instant raycast (InputController.java:1137-1155), PlayerActions never enters LIGHT_ATTACK, tpClipFor returns walk/idle - the TP body never plays an attack clip on a live swing. CONFIRMED.
+
+[E3] i-frame drift 350 vs canon 300 ms (WO2 §0 item 4):
+     Player.java:209 iframes = dodgeIframeTicks()+ticksOf(100) = 4+2 = 6 TICKS from dodge START.
+     capture observe_captures_w2/tp_player_dash/observe.json frames[1..4].playerIframes = 5,3,1,0 (playerDodgeTicks = 7,5,3,1):
+     i-frames observable until dodgeTicks hits 0 => i-frame tail reaches ~350 ms of the 400 ms dodge; the window also STARTS at ~0 ms (front-loaded) instead of the canon 100 ms.
+     Canon (CombatClock constants + W2.2): i-frames ONLY 100..300 ms. DRIFT CONFIRMED, pin = §3.
+
+[E4] player action camera channel ~0 (WO2 §0 item 5):
+     same capture, frames[*].cameraTrauma = 0.0 for ALL 62 frames; dodge fires NO camera trauma/FOV/roll.
+     Player.dodge()/tryDodge adds nothing to state.fx. CombatFx (R18 W4: trauma^2, kickFov, land spring, roll) EXISTS but no player action wires it except Player.damage->onDamaged. CONFIRMED channel ~0.
+
+[E5] hitstop on connect (context, engine-wins R1/R10):
+     observe_captures_w2 attack_connect: boundary hitStopMs 150.0 (crit 3 ticks) + observed tail 100 ms; frame-crash 0 (the Particles item-id AIOOBE was fixed in W2 §6.1). Light/heavy hit hitstop stays engine-value (2/3 ticks = 100/150 ms) per R10.
+
+[E6] kit buffer oversubscription (WO2 §0 item 6, Order 1 §3):
+     STRATA_NATURE_RENDER_ROOT_CAUSE.md: one 524,288-float per-frame buffer, real forest oversubscribes 57.8x, ~98% canopy cells dropped silently (now loud via W2 latch-3). NOT fixed in this wave - BLOCKED message 0004.
+
+[E7] sway/drop zeros (WO2 §0 items 8/9):
+     capture fields floraSwayAmplitude=0.0, floraSwayDriver="none", structureWindPhase=0.0 across all frames - honest zeros, SEAM-3 unstarted (blocked on the buffer fix for visible effect).
+
+[E8] head rig geometry, MEASURED this session (SEAM-W sweep authority; units: 1 voxel = 0.0625 m):
+     raw-JSON first estimate: wpn_rim_caster_mk1 0.65 m / wpn_seam_pinner_mk1 0.78 m / wpn_anvil_clamp_mk1_copy 0.97 m forward.
+     CORRECTION (the parser is authoritative - bone pivots compose + centering shift): wpn_rim_caster_mk1 fwd 0.1125 m lat 0.8125 m / wpn_seam_pinner_mk1 fwd 0.275 m lat 0.7431 m / wpn_anvil_clamp_mk1_copy fwd 0.46875 m lat 0.8063 m.
+     canon sweep reaches 2.2/3.2/2.4 m are the ATTACK reaches: blade capsule + arm arc + lunge. Authored family geometry + measured blade validation = the SEAM-W compromise; blade-anchored live volume BLOCKED, see contract.
+
+[E9] var20 over budget (WO2 §0 item 12): 635/530/604 ms vs 600 budget on this host (W2 series). R9: PERF FINDING, budget NEVER adjusted.
+
+[E10] SFX bank delivery (DESIGNBRIDGE 20-assets_head_mapped): 6 banks compile (swing_slash, thrust_whoosh, maul_thud, parry_clang, shot_crack, dodge_whoosh); 7 VFX docs skipped studio-side (death_thud no-compile; cutter_trail/pike_spark/maul_dust/muzzle_flash/parry_flash/dodge_puff VfxDoc.parts missing) - noted as the counterparty's backlog, NOT a game-side rejection.

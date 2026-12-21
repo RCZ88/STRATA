@@ -1,0 +1,17 @@
+{
+  "id": "stone_aqueduct",
+  "name": "Vaulted Stone Aqueduct",
+  "tier": "meso",
+  "chance": 0.05,
+  "biomes": ["RIVER", "OCEAN", "BEACH", "PLAINS", "FOREST", "SWAMP", "STONY_SHORE"],
+  "size": [5, 14, 16],
+  "palette": {
+    "wall": "stone_bricks", "deck": "smooth_stone", "pillar": "sandstone",
+    "channel": "water", "arch": "granite", "rubble": "rubble"
+  },
+  "lore": "AQUEDUCT LINE 3 - THE VAULTS STILL CARRY WATER FROM THE HIGHLANDS. WHOEVER KEPT THE SLUICE GATES LEFT QUIETLY.",
+  "loot": [
+    { "item": "archive_tablet", "count": 1 }
+  ],
+  "damage": 0.25
+}

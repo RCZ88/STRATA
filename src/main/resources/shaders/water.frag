@@ -33,6 +33,24 @@ uniform float uFogDensity;
 uniform int uSSR;
 uniform float uShadow;
 uniform int uCheap;         // 1 = software renderer: skip noise-heavy paths
+// ---- STAGE-3A: the per-stratum biome atmosphere (UBO binding 2; the same
+// block chunk.frag reads) + the material scalars vec4 carrying the
+// Gloom-ZONE density on .w. The surface fog below gates the biome composite
+// to the ABOVE-water camera (uCamUnder == 0) so flooded trench dives keep
+// the authored #061626 @ region-mult identity untouched.
+layout(std140, binding = 2) uniform BiomeAtmosphereUBO {
+    vec4 u_biomeFogColorDensity;   // rgb = blended stratum fog palette, a = density mult
+};
+uniform vec4 u_glassAndChamfer;   // x = glass flag, yz reserved, w = Gloom-ZONE density
+uniform int uCamUnder;            // 1 = the camera is underwater: stock dive fog
+// ---- STAGE-3A (region water identity): the authored region curl
+// (WaterRegionRegistry curlAmpMs / curlWaveLenM / curlFreqHz at the camera,
+// pushed by Renderer). The SAME three uniforms drive the vertex swell in
+// water.vert (the displacement) and the analytic slope fold below (the
+// shading), replacing the single hardcoded analytical wave.
+uniform float uCurlAmp;      // metres (default_shallows 0.05 / abyssal trench 0.35)
+uniform float uCurlWaveLen;  // metres (48 / 64)
+uniform float uCurlFreq;    // Hz (0.06 / 0.08)
 // ---- W2 (A3/T2): the spillway water UV binding. D0.4 proved the three
 // spillway PNGs are baked into the atlas but sampled by NOTHING (water
 // rendered fully procedural). This block binds them into the water pass,
@@ -221,6 +239,20 @@ void main() {
                 N = normalize(vec3(h0 - hx, 0.11, h0 - hz));
             }
         }
+        // STAGE-3A (region water identity): fold the authored region curl's
+        // analytic slope into the normal so lighting + specular read the
+        // SAME swell the vertex displacement renders (water.vert drives its
+        // displacement from these three uniforms - identical wavelength,
+        // frequency and octave-1 direction 0.894/0.447, so shading and
+        // geometry stay coherent). Only the horizontal-plane faces take
+        // the swell slope; waterfall curtains keep their curtain normal.
+        if (!verticalFace) {
+            float curlK = 6.2831853 / uCurlWaveLen;
+            float curlPh = dot(vPos.xz, vec2(0.894, 0.447)) * curlK
+                         + u_time * 6.2831853 * uCurlFreq;
+            float curlSlope = cos(curlPh) * uCurlAmp * curlK * 0.55;
+            N = normalize(N + vec3(0.894, 0.0, 0.447) * curlSlope);
+        }
     }
     vec3 V = normalize(uCamPos - vPos);
     float NdotV = max(dot(N, V), 1e-3);
@@ -357,7 +389,27 @@ void main() {
 
     float dist = length(uCamPos - vPos);
     float fogF = 1.0 - exp(-dist * dist * uFogDensity);
-    col = mix(col, uFogColor, clamp(fogF, 0.0, 0.95));
+    if (uCamUnder == 1) {
+        // STAGE-3A: underwater camera - the authored dive fog identity
+        // (#061626 @ the region density mult) is EXACTLY preserved: the
+        // CPU's uFogColor/uFogDensity pair carries it, the biome palette
+        // stays out of the water column.
+        col = mix(col, uFogColor, clamp(fogF, 0.0, 0.95));
+    } else {
+        // STAGE-3A: above water the surface fog is the PER-STRATUM
+        // atmosphere - the same composite chunk.frag's air branch renders
+        // (palette x tod-luma, Gloom-ZONE lerp through u_glassAndChamfer.w,
+        // Beer-Lambert scaled by the palette's authored density multiplier)
+        // so a shelf pool and a spire pool read differently in the same
+        // weather.
+        float todLuma = dot(uFogColor, vec3(0.299, 0.587, 0.114));
+        float todScale = clamp(todLuma * 2.2, 0.12, 1.3);
+        vec3 biomeFog = u_biomeFogColorDensity.rgb * todScale;
+        float gk = 0.72 * u_glassAndChamfer.w;
+        biomeFog = mix(biomeFog, vec3(0.048, 0.062, 0.075), gk);
+        float biomeFogF = 1.0 - exp(-dist * dist * uFogDensity * u_biomeFogColorDensity.a);
+        col = mix(col, biomeFog, clamp(biomeFogF, 0.0, 0.95));
+    }
 
     // G1.2: NaN/Inf firewall on the water composite (SSR + refraction paths)
     if (any(isnan(col)) || any(isinf(col))) { col = uFogColor; alpha = 0.5; }

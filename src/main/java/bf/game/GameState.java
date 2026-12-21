@@ -22,6 +22,11 @@ public final class GameState {
    public int slot = 0;
    public final PlayerInventory inventory = new PlayerInventory();
    public final CombatFx fx = new CombatFx();
+   /** R2-a/T1 (A3 camera): the channel-math half of the feel stack.
+    * GameState.fx remains the single trauma AUTHORITY - fx.addTrauma
+    * forwards into this instance; the Renderer consumes its out[9] on
+    * the render clock. ONE trauma accumulator, no second owner. */
+   public final bf.gfx.CameraFeedback camera = new bf.gfx.CameraFeedback();
    /** R19 W3: the A1 water place-layer runtime (regions / currents /
     * pressure / O2 projection / C1 traversal caps). Bound as the active
     * WaterRuntime by Main at boot; Player/HUD/Observe read it. */

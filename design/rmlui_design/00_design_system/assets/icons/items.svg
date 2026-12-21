@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<!-- STRATA item icons — voxel-style, colors from items.json (paintBase/paintAccent). Represents CUBE/WEAPON/GLYPH IconDraw kinds. -->
+
+  <symbol id="it-stick" viewBox="0 0 24 24">
+    <path d="M4 20L15 9M14 4l6 6-3 3-6-6 3-3z" fill="#6D5130" stroke="#3D2D1B" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M15 9l4 4" stroke="#9a744a" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-coal" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#171719"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#343439"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#212124"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A1A1C"/>
+    <path d="M12 12l8-4.5" stroke="#4a4a52" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#4a4a52" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-strata_core" viewBox="0 0 24 24">
+    <path d="M12 2l7 7-7 13-7-13 7-7z" fill="#F2AB41" stroke="#FFFF6E" stroke-width="1"/>
+    <path d="M12 2v20M5 9h14" stroke="#FFFD60" stroke-width="0.7" opacity="0.7"/>
+    <path d="M12 2l7 7-7 3-7-3 7-7z" fill="#FFFF75" opacity="0.85"/>
+  </symbol>
+
+  <symbol id="it-archive_tablet" viewBox="0 0 24 24">
+    <rect x="5" y="3.5" width="14" height="17" fill="#303643" stroke="#1B1F26" stroke-width="1"/>
+    <path d="M8 7h8M8 10h6M8 13h8M8 16h5" stroke="#7ce0ff" stroke-width="1.2" opacity="0.9"/>
+    <path d="M5 3.5h14" stroke="#454E60" stroke-width="1.2"/>
+  </symbol>
+
+  <symbol id="it-crushed_ferric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#7C5F4D" stroke="#45352B" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#b08a76" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#674F40"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#604A3C"/>
+  </symbol>
+
+  <symbol id="it-crushed_cupric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#6D5840" stroke="#3D3124" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#c8885a" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#5B4936"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#554432"/>
+  </symbol>
+
+  <symbol id="it-ferric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#BEBEC5" stroke="#6E6E72" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFFFFF" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#9a9aa8" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-cupric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#CD986A" stroke="#76583D" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFD897" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#a87048" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-copper_pickaxe" viewBox="0 0 24 24">
+    <path d="M4 21L14 10M14 10c-2.5-3-2.5-5.5 0-7 2.5 1 5 3.5 6 6.5-2.5 1.5-4.5 1.5-6 0.5z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1M12 12l2 2" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_axe" viewBox="0 0 24 24">
+    <path d="M4 21L14 11M14 11l-2.5-3.5c2-3 5-4 8.5-3.5.5 3.5-.5 6.5-3.5 8.5L14 11z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_shovel" viewBox="0 0 24 24">
+    <path d="M4 20L13 11M13 11l4-4c2 2 2 4 0 6l-4-2zM20 4l-3 3M11 13l-1.5-1.5" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-wooden_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-stone_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-iron_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-diamond_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-potion_lesser" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#AA5A44" stroke="#6E3A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FF8F6C"/>
+  </symbol>
+
+  <symbol id="it-potion_standard" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#B77344" stroke="#764A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFB76C"/>
+  </symbol>
+
+  <symbol id="it-potion_enhanced" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#CC9536" stroke="#846023" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFED56"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C79A4B" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-cutter_blade" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8FA0AA" stroke="#4E585D" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D6F0FF" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-arc_pike" viewBox="0 0 24 24">
+    <path d="M3 21L15 9M15 9l4-6 2 2-6 4M13 7l4 4" fill="#AE723C" stroke="#654223" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M14 10l3 3" stroke="#7ce0ff" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-breaker_maul" viewBox="0 0 24 24">
+    <path d="M6 8h8v10H6zM6 8L3 6v14l3-2M14 8l5-2v14l-5-2" fill="#676772" stroke="#3B3B42" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M10 8v10" stroke="#c8b070" stroke-width="0.9"/>
+  </symbol>
+
+  <symbol id="it-thermal_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#C96C2B" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFC04C" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-arc_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#329EBB" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#59FFFF" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-lumen_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#D89E39" stroke="#846023" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#846023" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFFF66" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-wardens_lamp" viewBox="0 0 24 24">
+    <path d="M8 4h8v4a4 4 0 0 1-2 3.4V19h1v2H9v-2h1v-7.6A4 4 0 0 1 8 8V4z" fill="#BE984C" stroke="#6E582C" stroke-width="0.9"/>
+    <path d="M10 6h4v2a2 2 0 0 1-4 0V6z" fill="#FFEEB0"/>
+  </symbol>
+
+  <symbol id="it-dynamo_core_relic" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8" fill="#5F677A" stroke="#9CAAC9" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3" fill="none" stroke="#B3C3E6" stroke-width="1.4"/>
+    <path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="#A8B7D8" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-abyssal_lens" viewBox="0 0 24 24">
+    <path d="M12 3a9 9 0 0 1 0 18c-4-3-6-6-6-9s2-6 6-9z" fill="#1C587C" stroke="#287DB0" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3.4" fill="none" stroke="#0F3043" stroke-width="1.1"/>
+  </symbol>
+
+  <symbol id="it-resonance_keystone" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#311F43"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#704898"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#482E61"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#37234B"/>
+    <path d="M12 12l8-4.5" stroke="#e8c8ff" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#e8c8ff" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-reshape_chisel" viewBox="0 0 24 24">
+    <path d="M3 21l8-8M11 13l7-7 3 3-7 7-3-3zM11 13l-1 1" fill="#BD9247" stroke="#6D5429" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-aqueduct_blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="14" fill="#519390" stroke="#7DE5E0" stroke-width="1"/>
+    <path d="M7 14c3-6 7-6 10 0M7 14l-1-1M17 14l1-1" stroke="#90FFFF" stroke-width="1.3" fill="none"/>
+    <path d="M9 8h6" stroke="#87F6F0" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-armor_helm" viewBox="0 0 24 24">
+    <path d="M5 14a7 7 0 0 1 14 0v4h-4l-1-3h-4l-1 3H5v-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_chest" viewBox="0 0 24 24">
+    <path d="M8 4h8l1 4 3 2-2 5-4-1v8H8v-8l-4 1-2-5 3-2 1-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_legs" viewBox="0 0 24 24">
+    <path d="M7 4h10l1 16h-4l-2-10-2 10H6L7 4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-machine_block" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#1E2B35"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#2C3E4C"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#243440"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A2731"/>
+    <circle cx="12" cy="7.5" r="1.1" fill="#FFB454"/>
+    <path d="M8 14.5l2 1.2M14 15.7l2-1.2" stroke="#C9A35A" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-fuel" viewBox="0 0 24 24">
+    <path d="M6 18l2-6 4 2 3-5 3 4v5H6z" fill="#2A2A2E" stroke="#1A1A1E" stroke-width="0.9"/>
+    <path d="M9 13.5l1.5.8M13 12l1 1.4" stroke="#4A4A52" stroke-width="0.9"/>
+    <circle cx="12" cy="17" r="1.2" fill="#6A4A28" opacity="0.8"/>
+  </symbol>
+
+  <symbol id="it-mag_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#8C8982" stroke="#5C5A55" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M12 8h4M12 11h5" stroke="#39D3C5" stroke-width="1.2"/>
+    <circle cx="15" cy="17" r="1.4" fill="#39D3C5"/>
+  </symbol>
+  <symbol id="it-blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="15" fill="#0E1F22" stroke="#5AA4A0" stroke-width="1"/>
+    <path d="M7 14c2.5-5 6-5 8.5 0" stroke="#5AA4A0" stroke-width="1.3" fill="none"/>
+    <path d="M8 8h8" stroke="#C9A35A" stroke-width="1.2"/>
+    <circle cx="7" cy="14" r="1.3" fill="#5AA4A0"/>
+    <circle cx="17" cy="14" r="1.3" fill="#5AA4A0"/>
+  </symbol>
+</svg>

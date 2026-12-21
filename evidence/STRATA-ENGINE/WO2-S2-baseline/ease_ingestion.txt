@@ -1,0 +1,1 @@
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=204, out=64, in=6, in_back=19, out_back=8}; latched-unknown (clip:token) count 0

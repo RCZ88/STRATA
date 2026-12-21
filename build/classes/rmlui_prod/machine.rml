@@ -1,0 +1,105 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>MACHINE</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - MACHINE WORKSPACE (design/rmlui_design/15_machines)
+             One read-only workspace document for every machine: the controller
+             (bf.ui.prod.MachineScreens) resolves the machine key against the
+             REAL engine state (machines.json defs, the live MachineState
+             buffers, the canonical BlockEntity, the grid telemetry) and
+             publishes the machine.* model paths this document binds.
+
+             HONESTY LAW: the engine state is read/auto-driven. There is no
+             live power toggle, recipe dropdown, overclock slider, port cycler
+             or custom-name persistence behind this workspace, so NONE are
+             rendered. The I/O PORTS and HARDWARE drawers show their honest
+             STANDBY; status is never color-only (LED + text); the per-machine
+             motif canvas stays empty until the engine renders one.          -->
+        <!-- ================================================================ -->
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 1200px; height: 640px; display: flex; flex-direction: column;">
+            <!-- header: kicker / machine title / live status + draw pills / close -->
+            <div class="st-topbar st-mach-header">
+                <span class="st-topbar-kicker">FIELD SURVEY // WORKSPACE</span>
+                <span class="st-mach-title" data-view-on="value: machine_title">{{machine_title}}</span>
+                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div style="flex-grow: 1;"/>
+                <!-- status pill: LED + text, class driven by the machine's
+                     live cell power (never color-only) -->
+                <div class="st-pill" data-class-st-pill--ok="machine_hasPower == 1" data-class-st-pill--crit="machine_hasPower == 0">
+                    <span class="led" data-class-led--ok="machine_hasPower == 1" data-class-led--crit="machine_hasPower == 0"/>
+                    <span data-view-on="value: machine_statusLabel">{{machine_statusLabel}}</span>
+                </div>
+                <!-- draw/output watts pill -->
+                <div class="st-pill st-pill--teal">
+                    <span class="led led--teal"/>
+                    <span data-view-on="value: machine_wattsLabel">{{machine_wattsLabel}}</span>
+                </div>
+                <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close-top">CLOSE [E]</button>
+            </div>
+            <!-- middle: process canvas (left) + standby drawer (right) -->
+            <div style="flex-grow: 1; display: flex; column-gap: 16px; padding: 16px; overflow: hidden;">
+                <!-- process canvas: metric instruments ONLY (the design's
+                     tanks/slots/controls are not live engine systems and are
+                     deliberately absent) -->
+                <div class="mach-canvas" id="mach-canvas" style="display: flex; flex-direction: column; flex-grow: 1; padding: 16px; row-gap: 14px;">
+                    <!-- live instruments from the machine.metrics row list -->
+                    <div data-for="r : machine_metrics" class="u-row" style="flex-wrap: wrap; column-gap: 12px; row-gap: 12px;">
+                        <div class="st-metric" style="flex-grow: 1; min-width: 148px;">
+                            <span class="microlabel">{{r.s0}}</span>
+                            <span class="st-metric-value">{{r.s1}}</span>
+                        </div>
+                    </div>
+                    <!-- cycle progress of the active program -->
+                    <div class="st-progress" data-visible="machine_progress01 >= 0">
+                        <div class="fill" data-style-width="(machine_progress01 * 100) + '%'"/>
+                    </div>
+                    <!-- the active program line -->
+                    <div class="u-row" style="column-gap: 10px;">
+                        <span class="microlabel">PROGRAM</span>
+                        <span class="mono" style="font-size: 13px; color: #ECE4D3;" data-view-on="value: machine_recipe">{{machine_recipe}}</span>
+                    </div>
+                    <!-- reserved: the per-machine process motif (the engine
+                         may render it here later - stays EMPTY today) -->
+                    <div id="mach-canvas-motif" style="width: 100%; flex-grow: 1;"/>
+                </div>
+                <!-- right drawer: the standby systems + field notes -->
+                <div class="st-panel--inset u-col" style="width: 280px; flex-shrink: 0; padding: 16px; row-gap: 12px;">
+                    <span class="microlabel">DRAWER // PORTS + HARDWARE</span>
+                    <!-- I/O ports: honest standby - no interactive port system
+                         is live in the engine (machine.readOnly is always 1) -->
+                    <div class="st-empty" data-visible="machine_readOnly == 1" style="padding: 18px;">
+                        <span class="micro">I/O PORTS - STANDBY</span>
+                        <span class="microlabel" style="text-align: center;">NO INTERACTIVE PORT SYSTEM IS LIVE</span>
+                    </div>
+                    <!-- hardware modules: honest standby - the 3 BlockEntity
+                         hw slots have no live module system behind them -->
+                    <div class="st-empty" data-visible="machine_readOnly == 1" style="padding: 18px;">
+                        <span class="micro">HARDWARE (3) - STANDBY</span>
+                        <span class="microlabel" style="text-align: center;">NO INTERACTIVE HARDWARE SYSTEM IS LIVE</span>
+                    </div>
+                    <!-- the machine's night-debt contribution, when bound -->
+                    <div class="u-row" data-visible="machine_nightDebtLabel != ''" style="column-gap: 8px;">
+                        <span class="microlabel">NIGHT DEBT</span>
+                        <span class="micro micro--amber" data-view-on="value: machine_nightDebtLabel">{{machine_nightDebtLabel}}</span>
+                    </div>
+                    <!-- the def's hint / TODO text -->
+                    <div class="u-col" data-visible="machine_notes != ''" style="row-gap: 4px;">
+                        <span class="microlabel">NOTES</span>
+                        <div class="mono" style="font-size: 11px; color: #93A6B0; line-height: 1.6; white-space: pre-line;" data-view-on="value: machine_notes">{{machine_notes}}</div>
+                    </div>
+                    <div style="flex-grow: 1;"/>
+                </div>
+            </div>
+            <!-- footer: workspace key + honesty stamp + close -->
+            <div class="st-footer">
+                <span class="micro" data-view-on="value: machine_key">{{machine_key}}</span>
+                <div style="flex-grow: 1;"/>
+                <span class="st-version">READ-ONLY TELEMETRY</span>
+                <button class="st-btn" data-action="nav.close" id="btn-close">CLOSE</button>
+            </div>
+        </div>
+    </body>
+</rml>

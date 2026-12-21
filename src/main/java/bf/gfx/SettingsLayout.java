@@ -73,12 +73,12 @@ public final class SettingsLayout {
       return this.footerY;
    }
 
-   public static List<SettingsLayout.RowLayout> layoutRows(SettingsLayout var0, List<SettingsLayout.Row> var1, float var2) {
-      ArrayList<SettingsLayout.RowLayout> var3 = new ArrayList<>(var1.size());
+   public static List<RowLayout> layoutRows(SettingsLayout var0, List<Row> var1, float var2) {
+      ArrayList<RowLayout> var3 = new ArrayList<>(var1.size());
       float var4 = 0.0F;
       float var5 = 10.0F * var2;
 
-      for (SettingsLayout.Row var7 : var1) {
+      for (Row var7 : var1) {
          String[] var8 = wrap(var7.desc, var0.leftColW, 0.66F * var2);
          float var9 = var5 + (float)var8.length * 10.0F * var2;
          float var10 = Math.max(28.0F * var2, var9) + 10.0F * var2;
@@ -106,7 +106,7 @@ public final class SettingsLayout {
          float var32 = 0.0F;
          float var33 = 0.0F;
          float var34 = 0.0F;
-         switch (SettingsLayout.Kind.valueOf(var7.kind)) {
+         switch (Kind.valueOf(var7.kind)) {
             case SEGMENT:
                int var37 = var7.options.length;
                var13 = (var0.rightColW - (float)(var37 - 1) * 8.0F * var2) / (float)var37;
@@ -157,7 +157,7 @@ public final class SettingsLayout {
          }
 
          var3.add(
-            new SettingsLayout.RowLayout(
+            new RowLayout(
                var7,
                var4,
                var10,
@@ -193,10 +193,10 @@ public final class SettingsLayout {
       return var3;
    }
 
-   public static float contentHeight(List<SettingsLayout.RowLayout> var0) {
+   public static float contentHeight(List<RowLayout> var0) {
       float var1 = 0.0F;
 
-      for (SettingsLayout.RowLayout var3 : var0) {
+      for (RowLayout var3 : var0) {
          var1 += var3.h;
       }
 
@@ -246,16 +246,16 @@ public final class SettingsLayout {
       }
    }
 
-   public static String validate(SettingsLayout var0, float var1, List<SettingsLayout.RowLayout>... var2) {
+   public static String validate(SettingsLayout var0, float var1, List<RowLayout>... var2) {
       if (var0.panelX < 0.0F || var0.panelY < 0.0F || var0.panelX + var0.panelW > var0.vw + 0.5F || var0.panelY + var0.panelH > var0.vh + 0.5F) {
          return "panel " + (int)var0.panelW + "x" + (int)var0.panelH + " off-screen at " + (int)var0.vw + "x" + (int)var0.vh;
       } else if (var0.scissorH <= 0.0F) {
          return "scissor height " + var0.scissorH + " <= 0";
       } else if (!(var0.scissorY < -0.5F) && !(var0.scissorY + var0.scissorH > var0.vh + 0.5F)) {
-         for (List<SettingsLayout.RowLayout> var6 : var2) {
+         for (List<RowLayout> var6 : var2) {
             float var7 = 0.0F;
 
-            for (SettingsLayout.RowLayout var9 : var6) {
+            for (RowLayout var9 : var6) {
                String var10 = validateRow(var0, var9, var7, var1);
                if (var10 != null) {
                   return var10;
@@ -271,7 +271,7 @@ public final class SettingsLayout {
       }
    }
 
-   private static String validateRow(SettingsLayout var0, SettingsLayout.RowLayout var1, float var2, float var3) {
+   private static String validateRow(SettingsLayout var0, RowLayout var1, float var2, float var3) {
       String var4 = var1.row.title;
 
       for (String var8 : var1.descLines) {
@@ -285,7 +285,7 @@ public final class SettingsLayout {
       } else if (var1.top + 0.5F < var2) {
          return var4 + ": overlaps previous row";
       } else {
-         switch (SettingsLayout.Kind.valueOf(var1.row.kind)) {
+         switch (Kind.valueOf(var1.row.kind)) {
             case SEGMENT:
                for (int var9 = 0; var9 < var1.segX.length; var9++) {
                   if (var1.segX[var9] < var0.rightColX - 0.5F || var1.segX[var9] + var1.segW > var0.contentRight + 0.5F) {
@@ -340,7 +340,7 @@ public final class SettingsLayout {
                }
             case INFO:
          }
-         float var11 = switch (SettingsLayout.Kind.valueOf(var1.row.kind)) {
+         float var11 = switch (Kind.valueOf(var1.row.kind)) {
             case SEGMENT -> var1.segY;
             case TOGGLE -> var1.pillY;
             case SLIDER -> var1.trackY;
@@ -388,33 +388,33 @@ public final class SettingsLayout {
          this.text = var11;
       }
 
-      public static SettingsLayout.Row segment(String var0, String var1, String[] var2, int var3) {
-         return new SettingsLayout.Row(var0, var1, "SEGMENT", var2, var3, false, 0.0F, 0.0F, 0.0F, "", "");
+      public static Row segment(String var0, String var1, String[] var2, int var3) {
+         return new Row(var0, var1, "SEGMENT", var2, var3, false, 0.0F, 0.0F, 0.0F, "", "");
       }
 
-      public static SettingsLayout.Row toggle(String var0, String var1, boolean var2) {
-         return new SettingsLayout.Row(var0, var1, "TOGGLE", null, 0, var2, 0.0F, 0.0F, 0.0F, "", "");
+      public static Row toggle(String var0, String var1, boolean var2) {
+         return new Row(var0, var1, "TOGGLE", null, 0, var2, 0.0F, 0.0F, 0.0F, "", "");
       }
 
-      public static SettingsLayout.Row slider(String var0, String var1, float var2, float var3, float var4, String var5) {
-         return new SettingsLayout.Row(var0, var1, "SLIDER", null, 0, false, var2, var3, var4, var5, "");
+      public static Row slider(String var0, String var1, float var2, float var3, float var4, String var5) {
+         return new Row(var0, var1, "SLIDER", null, 0, false, var2, var3, var4, var5, "");
       }
 
-      public static SettingsLayout.Row textApply(String var0, String var1, String var2) {
-         return new SettingsLayout.Row(var0, var1, "TEXT_APPLY", null, 0, false, 0.0F, 0.0F, 0.0F, "", var2);
+      public static Row textApply(String var0, String var1, String var2) {
+         return new Row(var0, var1, "TEXT_APPLY", null, 0, false, 0.0F, 0.0F, 0.0F, "", var2);
       }
 
-      public static SettingsLayout.Row action(String var0, String var1) {
-         return new SettingsLayout.Row(var0, var1, "ACTION", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
+      public static Row action(String var0, String var1) {
+         return new Row(var0, var1, "ACTION", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
       }
 
-      public static SettingsLayout.Row info(String var0, String var1) {
-         return new SettingsLayout.Row(var0, var1, "INFO", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
+      public static Row info(String var0, String var1) {
+         return new Row(var0, var1, "INFO", null, 0, false, 0.0F, 0.0F, 0.0F, "", "");
       }
    }
 
    public static final class RowLayout {
-      public final SettingsLayout.Row row;
+      public final Row row;
       public final float top;
       public final float h;
       public final String[] descLines;
@@ -443,7 +443,7 @@ public final class SettingsLayout {
       public final float applyH;
 
       RowLayout(
-         SettingsLayout.Row var1,
+         Row var1,
          float var2,
          float var3,
          String[] var4,

@@ -1,0 +1,65 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>PAUSE</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - PAUSE (design/rmlui_design/03_pause)
+             Left command column + right status card over the live world.
+             All actions are the REAL pause.* / nav.* family; every status
+             value binds the authoritative pause.* model paths.               -->
+        <!-- ================================================================ -->
+        <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+            <div class="u-row u-gap9" style="width: 880px; align-items: stretch;">
+                <!-- left: command column -->
+                <div class="st-panel u-col" style="width: 420px; gap: 18px;">
+                    <div class="u-col" style="gap: 6px;">
+                        <div class="st-topbar-kicker">FIELD SURVEY</div>
+                        <h1>PAUSED</h1>
+                        <div class="st-band"/>
+                    </div>
+                    <button class="st-menu-btn" data-action="nav.continue" id="btn-continue">RESUME</button>
+                    <button class="st-menu-btn" data-action="pause_new" id="btn-new">NEW WORLD</button>
+                    <button class="st-menu-btn" data-action="pause_save" id="btn-save">SAVE</button>
+                    <button class="st-menu-btn" data-action="nav.graphics" id="btn-settings">SETTINGS</button>
+                    <button class="st-menu-btn" data-action="nav.controls" id="btn-controls">CONTROLS</button>
+                    <button class="st-menu-btn" data-action="nav.codex" id="btn-codex">CODEX</button>
+                    <button class="st-menu-btn" data-action="pause_diagnostics" id="btn-diag">DIAGNOSTICS</button>
+                    <div style="flex-grow: 1;"/>
+                    <button class="st-menu-btn" data-action="nav.mainMenu" id="btn-mainmenu">MAIN MENU</button>
+                    <button class="st-menu-btn" data-action="pause_quit" id="btn-quit" style="color: #FF5F52;">QUIT</button>
+                </div>
+                <!-- right: status card -->
+                <div class="st-panel--glass st-panel u-col" style="flex-grow: 1; gap: 14px;">
+                    <div class="u-col" style="gap: 4px;">
+                        <div class="st-topbar-kicker">OPERATION</div>
+                        <h2>EXPEDITION STATUS</h2>
+                    </div>
+                    <div class="st-metric">
+                        <span class="microlabel">SAVE STATE</span>
+                        <span class="st-metric-value st-metric-value--teal" data-view-on="value: pause_saveStatus">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
+                    </div>
+                    <div class="u-row" style="gap: 12px;">
+                        <div class="st-metric" style="flex-grow: 1;">
+                            <span class="microlabel">MODE</span>
+                            <span class="st-metric-value" style="font-size: 14px;">{{pause_mode}}</span>
+                        </div>
+                        <div class="st-metric" style="flex-grow: 1;">
+                            <span class="microlabel">INPUT</span>
+                            <span class="st-metric-value" style="font-size: 14px;">{{pause_gamepad}}</span>
+                        </div>
+                    </div>
+                    <div class="st-panel--inset" style="padding: 12px;">
+                        <span class="microlabel">BUILD</span>
+                        <div class="mono" style="font-size: 13px; margin-top: 4px;">{{pause_version}}</div>
+                    </div>
+                    <div class="u-row" style="gap: 8px;">
+                        <span class="led led--amber"/>
+                        <span class="micro">WORLD PAUSED - TELEMETRY LIVE</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

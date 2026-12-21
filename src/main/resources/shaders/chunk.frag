@@ -31,6 +31,27 @@ layout(std140, binding = 1) uniform DynamicLightsUBO {
     int  u_lightCount;
 };
 
+// STAGE-3A: the per-stratum biome atmosphere block (UBO binding 2).
+// VERIFIED COLLISION-FREE at authoring time: bindings 0 (GameplayStateUBO)
+// and 1 (DynamicLightsUBO) are frozen and untouched; Renderer.runEyeAdaptation
+// binds its SSBOs through the SEPARATE GL_SHADER_STORAGE_BUFFER namespace
+// (binding points 0/1, std430 buffer blocks in eye_histogram.comp /
+// eye_adapt.comp) - no other shader in the tree declares a uniform block at
+// binding = 2 and no other code path calls glBindBufferBase(GL_UNIFORM_BUFFER, 2).
+// u_biomeFogColorDensity: rgb = the camera's BLENDED stratum fog palette
+// (ring palettes smoothstep-blended across ringBlend, the S3 trench sector
+// mask blended in, the Under-Shelf tint below Y 55), a = the authored density
+// multiplier (S1 1.0 / S2 1.6 / S3 2.2 / S4 0.6 / under-shelf 1.5).
+layout(std140, binding = 2) uniform BiomeAtmosphereUBO {
+    vec4 u_biomeFogColorDensity;
+};
+
+// STAGE-3A material scalars: x = the glass-pass flag (mirrors uGlass),
+// y/z = reserved for the post-3A glass/chamfer material channel, w = the
+// Gloom-ZONE density (Main.gloomAt, 0..1) - carried on this vec4 so the
+// per-stratum fog gets its gloom tint WITHOUT growing UBO binding 0/1.
+uniform vec4 u_glassAndChamfer;
+
 uniform sampler2DArray uAlbedo;   // rgb + a (alpha / cutout)
 uniform sampler2DArray uMat;      // rg = tangent normal.xy, b = metallic, a = roughness
 uniform sampler2D uRT;            // rgb = bounced GI light (denoised), a = sun visibility
@@ -389,7 +410,23 @@ void main() {
     } else if (uUnder == 2) {
         color = mix(color, vec3(0.42, 0.1, 0.02), clamp(uUnderDepth * 0.5, 0.0, 0.95));
     } else {
-        color = mix(color, uFogColor, clamp(fogF, 0.0, 0.95));
+        // STAGE-3A: the AIR branch renders the PER-STRATUM atmosphere off UBO
+        // binding 2. Composite = (blended stratum palette) x (uFogColor's
+        // tod-luma, clamped to the authored window) - the exact mirror of the
+        // CPU's biomeSkyFog the sky pass renders - then the Gloom-ZONE tint
+        // lerp (the same 0.72 x gloom shift toward the gloom tint computeSky
+        // bakes into the ambient path, now carried by u_glassAndChamfer.w so
+        // UBO bindings 0/1 stay untouched). The Beer-Lambert density scales
+        // by the palette's authored multiplier (.a); for the NEUTRAL
+        // post-1.0 strata the CPU uploads fogColor with both transforms
+        // undone, so this composite reproduces the stock fog bit-exactly.
+        float todLuma = dot(uFogColor, vec3(0.299, 0.587, 0.114));
+        float todScale = clamp(todLuma * 2.2, 0.12, 1.3);
+        vec3 biomeFog = u_biomeFogColorDensity.rgb * todScale;
+        float gk = 0.72 * u_glassAndChamfer.w;
+        biomeFog = mix(biomeFog, vec3(0.048, 0.062, 0.075), gk);
+        float biomeFogF = 1.0 - exp(-dist * dist * uFogDensity * u_biomeFogColorDensity.a);
+        color = mix(color, biomeFog, clamp(biomeFogF, 0.0, 0.95));
     }
 
     if (uDebug == 1) color = albedo;

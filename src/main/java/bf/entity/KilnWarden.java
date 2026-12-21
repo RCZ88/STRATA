@@ -11,7 +11,7 @@ public final class KilnWarden extends BoxmodelMob {
    public long forgeKey = -1L;
    public static final String WEAKPOINT_SOCKET = "weakpoint_drum";
    public static final double WEAKPOINT_RADIUS = 0.65;
-   public static final float WEAKPOINT_MULT = bf.entity.Combat.MULT_DRUM;
+   public static final float WEAKPOINT_MULT = Combat.MULT_DRUM;
    public int heaviesSinceVent;
    public int ventTicks;
    public static final float RENDER_SCALE = 0.9F;
@@ -20,7 +20,7 @@ public final class KilnWarden extends BoxmodelMob {
    public boolean slammedThisTick;
 
    public KilnWarden(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.KILN_WARDEN, var1, var3, var5, var7);
+      super(Kind.KILN_WARDEN, var1, var3, var5, var7);
    }
 
    @Override

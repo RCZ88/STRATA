@@ -1,0 +1,50 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "wpn_seam_pinner_mk4b_piledriver",
+ "note": "ROUND 12 dedicated weapon textures: bind by vertex colour; every face of this colour uses its weapon-material tile (16 px = 1 m, one tile per cuboid face through the shared R8 planar projection). Compiled from scripts/round12/assets/textures/*.tex.",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#171B20",
+   "texture": "wpn_gunmetal_deep",
+   "textureAsset": "wpn_gunmetal_deep",
+   "target": "weapon"
+  },
+  {
+   "color": "#292F34",
+   "texture": "wpn_gunmetal_blue",
+   "textureAsset": "wpn_gunmetal_blue",
+   "target": "weapon"
+  },
+  {
+   "color": "#4E7D70",
+   "texture": "wpn_copper_ox",
+   "textureAsset": "wpn_copper_ox",
+   "target": "weapon"
+  },
+  {
+   "color": "#3A3F45",
+   "texture": "wpn_gunmetal",
+   "textureAsset": "wpn_gunmetal",
+   "target": "weapon"
+  },
+  {
+   "color": "#5F6462",
+   "texture": "wpn_iron_dark",
+   "textureAsset": "wpn_iron_dark",
+   "target": "weapon"
+  },
+  {
+   "color": "#FFAE42",
+   "texture": "wpn_glow_amber",
+   "textureAsset": "wpn_glow_amber",
+   "target": "weapon"
+  },
+  {
+   "color": "#B89B5E",
+   "texture": "wpn_brass_aged",
+   "textureAsset": "wpn_brass_aged",
+   "target": "weapon"
+  }
+ ]
+}

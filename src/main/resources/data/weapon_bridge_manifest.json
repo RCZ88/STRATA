@@ -1,0 +1,209 @@
+{
+ "format": "strata.weapon_bridge_manifest.v1",
+ "comment": [
+  "R23 W5 (WB-01): the weapon-bridge manifest for the seven 1.0 melee",
+  "and three ranged FSM families. The battery cross-checks every model",
+  "key through the LIVE WeaponLoadout resolvers + DesignBridge, so the",
+  "manifest can never silently drift from the engine. cavitation_implosion_",
+  "bell carries NO boxmodel yet: reported here (fallback-declared), never",
+  "silently claimed (WB-05)."
+ ],
+ "families": [
+  {
+   "key": "ballast_winch_pendulum",
+   "name": "Ballast Winch-Pendulum",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_ballast_pendulum_mk1_copy",
+    "mk2": "wpn_ballast_pendulum_mk2_flukes_copy",
+    "mk3": "wpn_ballast_pendulum_mk3_hydrojets_copy"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "cavitation_implosion_bell",
+   "name": "Cavitation Implosion Bell",
+   "tier": "RANGED",
+   "release": "post1.0",
+   "projectile": "cavitation_pulse",
+   "resolver": "NONE",
+   "models": {},
+   "modelStatus": "fallback-declared",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "crucible_vacuum_forge",
+   "name": "Crucible Vacuum-Forge",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_vacuum_forge_mk1",
+    "mk2": "wpn_vacuum_forge_mk2_crucible",
+    "mk3": "wpn_vacuum_forge_mk3_thrusters"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "fold_axis_singularity",
+   "name": "Fold-Axis Singularity Frame",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_fold_frame_mk1_copy",
+    "mk2": "wpn_fold_frame_mk2_gimbal_copy",
+    "mk3": "wpn_fold_frame_mk3_crown_copy"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "harmonic_gyro_vane",
+   "name": "Harmonic Gyro-Vane",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_gyro_vane_mk1_copy",
+    "mk2": "wpn_gyro_vane_mk2_halo_copy",
+    "mk3": "wpn_gyro_vane_mk3_chimes_copy"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "heliostat_prism_loom",
+   "name": "Heliostat Prism-Loom",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_prism_loom_mk1",
+    "mk2": "wpn_prism_loom_mk2_carousel",
+    "mk3": "wpn_prism_loom_mk3_petals"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "hydraulic_anvil_clamp",
+   "name": "Hydraulic Anvil-Clamp",
+   "tier": "MELEE",
+   "release": "1.0",
+   "projectile": "",
+   "resolver": "headModelFor",
+   "models": {
+    "mk1": "wpn_anvil_clamp_mk1_copy",
+    "mk2": "wpn_anvil_clamp_mk2_rams_copy",
+    "mk3": "wpn_anvil_clamp_mk3_core_copy"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "attack_maul_heavy",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "induction_arc_bola",
+   "name": "Induction Arc-Bola",
+   "tier": "MELEE",
+   "release": "post1.0",
+   "projectile": "",
+   "resolver": "familyWeaponModel",
+   "models": {
+    "mk1": "wpn_arc_bola_mk1_copy",
+    "mk2": "wpn_arc_bola_mk2_forks_copy",
+    "mk3": "wpn_arc_bola_mk3_cage_copy"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "kinetic_rim_caster",
+   "name": "Kinetic Rim-Caster",
+   "tier": "RANGED",
+   "release": "1.0",
+   "projectile": "rim_disc",
+   "resolver": "headModelFor",
+   "models": {
+    "mk1": "wpn_rim_caster_mk1",
+    "mk2": "wpn_rim_caster_mk2_gyro",
+    "mk3": "wpn_rim_caster_mk3_arch"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "attack_cutter_light",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "seam_pinner",
+   "name": "Seam-Pinner",
+   "tier": "RANGED",
+   "release": "1.0",
+   "projectile": "seam_pin",
+   "resolver": "headModelFor",
+   "models": {
+    "mk1": "wpn_seam_pinner_mk1",
+    "mk2": "wpn_seam_pinner_mk2_cap",
+    "mk3": "wpn_seam_pinner_mk3_collar"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "attack_pike_thrust",
+   "declaredClipFallback": {
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  }
+ ]
+}

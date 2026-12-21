@@ -262,3 +262,7 @@ armor_charter_shift_mk1_chest
 armor_charter_shift_mk2_chest
 armor_charter_shift_mk2_head
 armor_vanguard_sluice_mk1_chest
+flora_grove_duskcap_fern
+flora_ashen_bloomthorn_shrub
+flora_cap_shelf_mosslet
+flora_cedar_refinery_stand

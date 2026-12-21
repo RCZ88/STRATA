@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map.Entry;
 
 public final class CampaignStateMachine {
-   private final List<CampaignStateMachine.Milestone> milestones = new ArrayList<>();
+   private final List<Milestone> milestones = new ArrayList<>();
 
    private CampaignStateMachine() {
    }
@@ -28,7 +28,7 @@ public final class CampaignStateMachine {
 
          for (JsonElement var4 : var2.getAsJsonArray("milestones")) {
             JsonObject var5 = var4.getAsJsonObject();
-            CampaignStateMachine.Milestone var6 = new CampaignStateMachine.Milestone();
+            Milestone var6 = new Milestone();
             var6.id = var5.get("id").getAsString();
             var6.name = var5.has("name") ? var5.get("name").getAsString() : var6.id;
             var6.act = var5.has("act") ? var5.get("act").getAsInt() : 1;
@@ -62,12 +62,12 @@ public final class CampaignStateMachine {
       return this.milestones.size();
    }
 
-   public List<CampaignStateMachine.Milestone> all() {
+   public List<Milestone> all() {
       return this.milestones;
    }
 
-   public CampaignStateMachine.Milestone milestone(String var1) {
-      for (CampaignStateMachine.Milestone var3 : this.milestones) {
+   public Milestone milestone(String var1) {
+      for (Milestone var3 : this.milestones) {
          if (var3.id.equals(var1)) {
             return var3;
          }
@@ -76,19 +76,19 @@ public final class CampaignStateMachine {
       return null;
    }
 
-   public CampaignStateMachine.Milestone milestone(int var1) {
+   public Milestone milestone(int var1) {
       return this.milestones.get(Math.clamp((long)var1, 0, this.milestones.size() - 1));
    }
 
-   public static String completionKey(CampaignStateMachine.Milestone var0) {
+   public static String completionKey(Milestone var0) {
       return "campaign.milestone." + var0.id;
    }
 
-   public boolean fired(CampaignStateMachine.Milestone var1, WorldStateLedger var2) {
+   public boolean fired(Milestone var1, WorldStateLedger var2) {
       return var2.getBool(completionKey(var1));
    }
 
-   public boolean triggerSatisfied(CampaignStateMachine.Milestone var1, WorldStateLedger var2) {
+   public boolean triggerSatisfied(Milestone var1, WorldStateLedger var2) {
       String var3 = var1.triggerKind;
       switch (var3) {
          case "ledger_bool":
@@ -103,7 +103,7 @@ public final class CampaignStateMachine {
    public int evaluate(WorldStateLedger var1) {
       int var2 = 0;
 
-      for (CampaignStateMachine.Milestone var4 : this.milestones) {
+      for (Milestone var4 : this.milestones) {
          if (!this.fired(var4, var1) && this.triggerSatisfied(var4, var1)) {
             this.fire(var4, var1);
             var2++;
@@ -113,7 +113,7 @@ public final class CampaignStateMachine {
       return var2;
    }
 
-   public void fire(CampaignStateMachine.Milestone var1, WorldStateLedger var2) {
+   public void fire(Milestone var1, WorldStateLedger var2) {
       if (!this.fired(var1, var2)) {
          for (String[] var4 : var1.sets) {
             String var5 = var4[0];

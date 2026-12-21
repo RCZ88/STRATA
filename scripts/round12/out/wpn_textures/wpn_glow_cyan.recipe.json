@@ -1,0 +1,32 @@
+{
+  "name": "wpn_glow_cyan",
+  "size": 16,
+  "metallic": 0.15,
+  "roughness": 0.15,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#1ce8ff"
+    },
+    {
+      "kind": "veins",
+      "color": "#a8f4ff",
+      "scale": 3,
+      "amount": 0.2
+    },
+    {
+      "kind": "noise",
+      "dark": "#0fb8d6",
+      "light": "#7ceeff",
+      "scale": 4,
+      "octaves": 2,
+      "amount": 0.3
+    },
+    {
+      "kind": "bevel",
+      "light": "#d8fbff30",
+      "dark": "#0890a840",
+      "width": 1
+    }
+  ]
+}

@@ -27,7 +27,7 @@ public final class SurfaceNets {
       Mesher.Buf var5 = new Mesher.Buf(9);
       SurfaceNets var6 = new SurfaceNets(var0, var1, var2, var3);
       var6.emit(var2);
-      SurfaceNets.MesherExtras.addCutoutCubesAndLiquids(var0, var1, var2, var3, var4, var5);
+      MesherExtras.addCutoutCubesAndLiquids(var0, var1, var2, var3, var4, var5);
       return new Mesher.Buf[]{var2, var3, var4, var5};
    }
 

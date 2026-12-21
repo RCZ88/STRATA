@@ -1,0 +1,44 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "litho_siphon_glass_chimney_3",
+  "note": "ROUND 11 newly-authored ground-stage prop (the ROUND 7B audit found no authoring source for this FLORA_PROP_MODELS entry; this is a NEW asset in the established grammar, not a restored original). Colours bind to the base species' textures so the juvenile reads as the same lifeform as its landmark.",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#182026",
+      "texture": "abyssal_chitin",
+      "textureAsset": "abyssal_chitin",
+      "target": "block"
+    },
+    {
+      "color": "#527c85",
+      "texture": "cinder_glass",
+      "textureAsset": "cinder_glass",
+      "target": "block"
+    },
+    {
+      "color": "#a8e6f0",
+      "texture": "cinder_glass",
+      "textureAsset": "cinder_glass",
+      "target": "block"
+    },
+    {
+      "color": "#2b383e",
+      "texture": "shadow_steel",
+      "textureAsset": "shadow_steel",
+      "target": "block"
+    },
+    {
+      "color": "#8e6b30",
+      "texture": "brushed_brass",
+      "textureAsset": "brushed_brass",
+      "target": "block"
+    },
+    {
+      "color": "#4cf2ff",
+      "texture": "arc_conduit_core",
+      "textureAsset": "arc_conduit_core",
+      "target": "block"
+    }
+  ]
+}

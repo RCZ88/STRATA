@@ -10,7 +10,7 @@ public class SlagHound extends BoxmodelMob {
    public boolean packRush;
 
    public SlagHound(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.SLAG_HOUND, var1, var3, var5, var7);
+      super(Kind.SLAG_HOUND, var1, var3, var5, var7);
    }
 
    @Override

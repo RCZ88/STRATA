@@ -1,0 +1,37 @@
+{
+  "name": "wpn_gunmetal_teal",
+  "size": 16,
+  "metallic": 0.8,
+  "roughness": 0.45,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#2b383e"
+    },
+    {
+      "kind": "noise",
+      "dark": "#232e33",
+      "light": "#35454c",
+      "scale": 5,
+      "octaves": 3,
+      "amount": 0.3
+    },
+    {
+      "kind": "scatter",
+      "color": "#1d262a",
+      "amount": 0.1,
+      "size": 1
+    },
+    {
+      "kind": "bevel",
+      "light": "#44545c25",
+      "dark": "#161d21",
+      "width": 1
+    },
+    {
+      "kind": "outline",
+      "color": "#14191c",
+      "width": 1
+    }
+  ]
+}

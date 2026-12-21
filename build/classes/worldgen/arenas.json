@@ -1,0 +1,32 @@
+{
+  "format": "strata.arenas.v1",
+  "comment": "STRATA 1.0 Phase 6 arena locks. Each boss arena seals with a resonance-locked barrier ring (unbreakable plating, block 109) when its boss engages, and reopens on the boss's defeat or the player's death (full reset - the boss re-spawns on the next approach until beaten). Arena centers come from the world's registered boss arenas; this table carries the rules.",
+  "barrierBlock": 109,
+  "lockWallHeight": 3,
+  "arenas": [
+    {
+      "bossId": "bramble_sentinel",
+      "radius": 13,
+      "unlockOn": ["boss_defeated", "player_death"],
+      "toast": "THE SPILLWAY SEALS - THE SENTINEL MUST FALL"
+    },
+    {
+      "bossId": "valkor_iron_colossus",
+      "radius": 15,
+      "unlockOn": ["boss_defeated", "player_death"],
+      "toast": "THE RING CRUCIBLE SEALS - VALKOR MUST FALL"
+    },
+    {
+      "bossId": "ophir",
+      "radius": 15,
+      "unlockOn": ["boss_defeated", "player_death"],
+      "toast": "THE CATHEDRAL NAVE SEALS - THE LEVIATHAN MUST FALL"
+    },
+    {
+      "bossId": "solis_zero",
+      "radius": 14,
+      "unlockOn": ["boss_defeated", "player_death"],
+      "toast": "THE SUMMIT MIRROR HALL SEALS - SOLIS ZERO MUST ANSWER"
+    }
+  ]
+}

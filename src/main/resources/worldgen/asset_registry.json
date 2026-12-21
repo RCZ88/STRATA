@@ -346,7 +346,7 @@
   },
   {
    "role": "stratum1.flora.cedar.landmark",
-   "bible": "Sluice Cedar (S1) - landmark",
+   "bible": "Sluice Cedar (S1) - titan 24x28x24 / 772 cells (2026.12.19-2 block-form correction)",
    "file": "structures/tree_sluice_cedar_xl.json",
    "status": "shipped"
   },
@@ -400,7 +400,7 @@
   },
   {
    "role": "stratum4.flora.mangrove.landmark",
-   "bible": "Abyssal Mangrove (S4) - landmark",
+   "bible": "Abyssal Mangrove (S2) - titan 28x26x28 / 1074 cells, open-water waterline=8 (2026.12.19-2)",
    "file": "structures/tree_abyssal_mangrove_xl.json",
    "status": "shipped"
   },
@@ -418,7 +418,7 @@
   },
   {
    "role": "stratum5.flora.helix.landmark",
-   "bible": "Rift Helix-Banyan (S5, post-1.0) - landmark",
+   "bible": "Rift Helix-Banyan (S4, POST-1.0 gated - showcase only) - titan 31x31x31 / 2179 cells (2026.12.19-2)",
    "file": "structures/tree_rift_helix_banyan_xl.json",
    "status": "shipped"
   },
@@ -474,6 +474,12 @@
    "role": "stratum4.anomaly.prism_arbor",
    "bible": "Prism Lattice Arbor",
    "file": "structures/anomaly_prism_lattice_arbor.json",
+   "status": "shipped"
+  },
+  {
+   "role": "stratum2.flora.strangler.landmark",
+   "bible": "Conduit Strangler (S3) - titan 26x30x26 / 1571 cells, hollow court + 4 sap conduits (2026.12.19-2 swap, seed 3307)",
+   "file": "structures/tree_conduit_strangler_xl.json",
    "status": "shipped"
   }
  ],

@@ -1,0 +1,188 @@
+{
+  "format": "strata.spawns.v1",
+  "comment": "STRATA 1.0 canon spawn tables (Content Bible Part 1). Every mob resolves its rig through DesignBridge.mobModel(): own key if the artist shipped it, else the canon fallback below - swapping in a finished rig later needs zero code change. release:1.0 spawns now; release:deferred mobs are catalog-only until their bible asset lands (Rule 1: never block on art).",
+  "mobs": [
+    {
+      "id": "moss_stalker",
+      "kind": "MOSS_STALKER",
+      "model": "moss_stalker_d7f2",
+      "fallback": "moss_stalker",
+      "hp": 60, "poise": 30, "damage": 4, "speed": 0.20,
+      "hostile": true, "role": "base", "release": "1.0"
+    },
+    {
+      "id": "weld_hound",
+      "kind": "WELD_HOUND",
+      "model": "weld_hound",
+      "fallback": "slag_hound",
+      "hp": 55, "poise": 28, "damage": 4, "speed": 0.22,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["pack"]
+    },
+    {
+      "id": "gloom_lurker",
+      "kind": "GLOOM_LURKER",
+      "model": "gloom_lurker_299f",
+      "fallback": "gloom_lurker",
+      "hp": 45, "poise": 20, "damage": 5, "speed": 0.17,
+      "hostile": true, "role": "dark", "release": "1.0",
+      "flags": ["light_shy"]
+    },
+    {
+      "id": "slag_hound",
+      "kind": "SLAG_HOUND",
+      "model": "slag_hound",
+      "fallback": "slag_hound",
+      "hp": 70, "poise": 35, "damage": 3, "speed": 0.24,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["pack", "industrial"]
+    },
+    {
+      "id": "rusted_scuttler",
+      "kind": "RUSTED_SCUTTLER",
+      "model": "rusted_scuttler",
+      "fallback": "untitled_45a1",
+      "hp": 25, "poise": 5, "damage": 3, "speed": 0.24,
+      "hostile": true, "role": "special", "release": "1.0",
+      "flags": ["cable_gnawer"]
+    },
+    {
+      "id": "conduit_eel",
+      "kind": "CONDUIT_EEL",
+      "model": "conduit_eel",
+      "fallback": "slag_hound",
+      "hp": 90, "poise": 40, "damage": 5, "speed": 0.20,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["swimmer", "arc_discharge"]
+    },
+    {
+      "id": "pressure_crab",
+      "kind": "PRESSURE_CRAB",
+      "model": "pressure_crab",
+      "fallback": "slag_hound",
+      "hp": 180, "poise": 90, "damage": 6, "speed": 0.14,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["frontal_resist"]
+    },
+    {
+      "id": "loom_knight",
+      "kind": "LOOM_KNIGHT",
+      "model": "loom_knight",
+      "fallback": "gloom_lurker",
+      "hp": 320, "poise": 140, "damage": 7, "speed": 0.13,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["parry_duelist"]
+    },
+    {
+      "id": "prism_wraith",
+      "kind": "PRISM_WRAITH",
+      "model": "prism_wraith",
+      "fallback": "gloom_lurker",
+      "hp": 70, "poise": 20, "damage": 5, "speed": 0.19,
+      "hostile": true, "role": "base", "release": "1.0",
+      "flags": ["phase_dr"]
+    },
+    {
+      "id": "wildlife_cinder_beetle",
+      "kind": "WILDLIFE_CINDER_BEETLE",
+      "model": "wildlife_cinder_beetle",
+      "fallback": "wildlife_cinder_beetle",
+      "hp": 20, "poise": 8, "damage": 2, "speed": 0.15,
+      "hostile": false, "role": "wildlife", "release": "1.0",
+      "flags": ["shy"]
+    },
+    {
+      "id": "moss_stag",
+      "kind": "MOSS_STAG",
+      "model": "moss_stag",
+      "fallback": "moss_stalker",
+      "hp": 40, "poise": 12, "damage": 0, "speed": 0.26,
+      "hostile": false, "role": "wildlife", "release": "1.0",
+      "flags": ["shy", "flee_tide_early"]
+    },
+    {
+      "id": "lantern_ray",
+      "kind": "LANTERN_RAY",
+      "model": "lantern_ray",
+      "fallback": "wildlife_cinder_beetle",
+      "hp": 35, "poise": 10, "damage": 0, "speed": 0.16,
+      "hostile": false, "role": "wildlife", "release": "1.0",
+      "flags": ["shy", "light_aura"],
+      "lightEmit": 6
+    },
+    {
+      "id": "cloud_glider",
+      "kind": "CLOUD_GLIDER",
+      "model": "cloud_glider",
+      "fallback": "wildlife_cinder_beetle",
+      "hp": 30, "poise": 8, "damage": 0, "speed": 0.30,
+      "hostile": false, "role": "wildlife", "release": "1.0",
+      "flags": ["shy", "glide"]
+    },
+    {
+      "id": "critter_45a1",
+      "kind": "CRITTER_45A1",
+      "model": "untitled_45a1",
+      "fallback": "untitled_45a1",
+      "hp": 6, "poise": 4, "damage": 0, "speed": 0.12,
+      "hostile": false, "role": "wildlife", "release": "deferred"
+    },
+    {
+      "id": "slag_lobber",
+      "kind": "SLAG_HOUND",
+      "model": "slag_lobber",
+      "fallback": "slag_hound",
+      "hp": 120, "poise": 60, "damage": 6, "speed": 0.10,
+      "hostile": true, "role": "special", "release": "deferred"
+    },
+    {
+      "id": "cinder_scavenger",
+      "kind": "WELD_HOUND",
+      "model": "cinder_scavenger",
+      "fallback": "weld_hound",
+      "hp": 85, "poise": 35, "damage": 5, "speed": 0.21,
+      "hostile": true, "role": "special", "release": "deferred"
+    },
+    {
+      "id": "crusher_juggernaut",
+      "kind": "PRESSURE_CRAB",
+      "model": "crusher_juggernaut",
+      "fallback": "slag_hound",
+      "hp": 380, "poise": 160, "damage": 9, "speed": 0.09,
+      "hostile": true, "role": "special", "release": "deferred"
+    }
+  ],
+  "strata": {
+    "1": {
+      "base": ["moss_stalker", "weld_hound"],
+      "wildlife": ["wildlife_cinder_beetle", "moss_stag"],
+      "dark": ["gloom_lurker"],
+      "special": []
+    },
+    "2": {
+      "base": ["slag_hound"],
+      "wildlife": ["wildlife_cinder_beetle"],
+      "dark": ["gloom_lurker"],
+      "special": ["rusted_scuttler"]
+    },
+    "3": {
+      "base": ["conduit_eel", "pressure_crab"],
+      "wildlife": ["lantern_ray"],
+      "dark": ["gloom_lurker"],
+      "special": []
+    },
+    "4": {
+      "base": ["loom_knight", "prism_wraith"],
+      "wildlife": ["cloud_glider"],
+      "dark": ["gloom_lurker"],
+      "special": []
+    }
+  },
+  "caps": {
+    "basePerKind": 3,
+    "wildlife": 5,
+    "darkWeight": 2.0,
+    "weldHoundPack": 2,
+    "scuttler": 2
+  }
+}

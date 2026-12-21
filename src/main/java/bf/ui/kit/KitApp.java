@@ -1581,37 +1581,28 @@ public final class KitApp {
     }
 
     // ---- drag & drop state (exposed for the inventory controller) ---------------
+    // R22: the cursor-held stack lives in the bf.ui.Ui facade so BOTH hosts
+    // (Kit legacy + RmlUi production) share ONE held state; the KitApp-local
+    // field is dead. The public surface is kept for the existing callers.
     public static bf.game.ItemStack heldStack() {
-        return held;
+        return bf.ui.Ui.heldStack();
     }
 
     public static void setHeld(bf.game.ItemStack stack, int fromSlot) {
-        held = stack;
-        heldFromSlot = fromSlot;
+        bf.ui.Ui.setHeld(stack, fromSlot);
     }
 
     public static int heldFromSlot() {
-        return heldFromSlot;
+        return bf.ui.Ui.heldFromSlot();
     }
 
-    /** never lose a stack when a screen closes mid-drag. */
+    /** never lose a stack when a screen closes mid-drag (facade-owned state). */
     private static void returnHeldToInventory() {
-        if (held == null || held.isEmpty()) return;
-        if (svc != null) {
-            int remainder = svc.inventory().add(held.itemId, held.count);
-            if (remainder > 0) {
-                bf.game.ItemStack drop = new bf.game.ItemStack(held.itemId, remainder);
-                drop.maxDurability = held.maxDurability;
-                drop.durability = held.durability;
-                svc.dropStack(drop);
-            }
-        }
-        held = null;
-        heldFromSlot = -1;
+        bf.ui.Ui.returnHeldToInventory();
     }
 
     public static void updateHeld(java.util.function.UnaryOperator<bf.game.ItemStack> op) {
-        held = op.apply(held);
+        bf.ui.Ui.updateHeld(op);
     }
 
     // ---- display confirm (B1) -----------------------------------------------------

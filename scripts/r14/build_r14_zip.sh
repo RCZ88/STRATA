@@ -6,8 +6,8 @@
 # three resolutions). Layout mirrors the R6A/R8/R10-R13 playable zips.
 set -euo pipefail
 ROOT="/home/z/my-project"
-STAGE="$ROOT/work/round14_zip/STRATA_1_0_PLAYABLE"
-OUT="$ROOT/download/STRATA_1_0_PLAYABLE_LATEST.zip"
+STAGE="$ROOT/work/round14_zip/STRATA_R14_PLAYABLE"
+OUT="$ROOT/download/STRATA_R14_PLAYABLE_LATEST.zip"
 rm -rf "$ROOT/work/round14_zip"
 mkdir -p "$STAGE"
 
@@ -48,23 +48,12 @@ cp "$ROOT/scripts/build_blockforge.sh" "$STAGE/scripts/"
 # R14 visual + bench evidence: the uiprod captures (3 resolutions, 9 screens)
 # and the eight llvmpipe-directional bench rows
 mkdir -p "$STAGE/docs/r14_evidence/uiprod"
-# R15: the uiprod capture source may be gone after a recycle - the R14B
-# captures ship in backup_r14/STRATA_R14_PART4_VISUAL_EVIDENCE.zip, so
-# restore them from there when the live folder is empty
-if ls "$ROOT"/work/r14_test/uiprod_run/glgate/uiprod/*.png >/dev/null 2>&1; then
 for f in "$ROOT"/work/r14_test/uiprod_run/glgate/uiprod/*.png; do
   case "$f" in
     *probe_button_band*|*fontpage_*) ;;   # defect-hunt scaffolding, not evidence
     *) cp "$f" "$STAGE/docs/r14_evidence/uiprod/" ;;
   esac
 done
-fi
-# fallback: restore the R14B visual evidence from the tracked parts
-if ! ls "$STAGE"/docs/r14_evidence/uiprod/*.png >/dev/null 2>&1; then
-  mkdir -p /tmp/r14b_ev && unzip -qo "$ROOT/backup_r14/STRATA_R14_PART4_VISUAL_EVIDENCE.zip" -d /tmp/r14b_ev 2>/dev/null || true
-  find /tmp/r14b_ev -name '*.png' -path '*uiprod*' -exec cp {} "$STAGE/docs/r14_evidence/uiprod/" \; 2>/dev/null || true
-  rm -rf /tmp/r14b_ev
-fi
 cp "$ROOT"/work/r14_test/uiprod_run/glgate/uiprod/report.txt "$STAGE/docs/r14_evidence/uiprod/" 2>/dev/null || true
 # R14B: the tree evidence set - far/mid/near captures + the trees report
 mkdir -p "$STAGE/docs/r14_evidence/trees"
@@ -79,7 +68,7 @@ cp "$ROOT"/blockforge/bench_*.csv "$STAGE/docs/r14_evidence/bench/" 2>/dev/null 
 echo "== building zip =="
 cd "$ROOT/work/round14_zip"
 rm -f "$OUT"
-zip -qr "$OUT" STRATA_1_0_PLAYABLE -x "*.db" -x "*.db-wal" -x "*.db-shm" -x "*/saves/*" -x "*.jar.sha256"
+zip -qr "$OUT" STRATA_R14_PLAYABLE -x "*.db" -x "*.db-wal" -x "*.db-shm" -x "*/saves/*" -x "*.jar.sha256"
 echo "== verifying =="
 unzip -t "$OUT" > "$ROOT/work/round14_zip/unzip_test.txt"
 tail -1 "$ROOT/work/round14_zip/unzip_test.txt"
@@ -96,7 +85,7 @@ import sys
 zip_path, sums, entries, sha = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 lines = open(sums).read().splitlines()
 name = zip_path.split("/")[-1]
-lines = [l for l in lines if name not in l] + [f"{sha}  {name}  # STRATA 1.0 playable ({entries} entries)"]
+lines = [l for l in lines if name not in l] + [f"{sha}  {name}  # R14 playable ({entries} entries)"]
 open(sums, "w").write("\n".join(lines) + "\n")
 print("SHA256SUMS updated")
 PYEOF

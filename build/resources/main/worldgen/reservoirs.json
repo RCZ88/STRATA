@@ -1,0 +1,13 @@
+{
+  "format": "strata.reservoir.v1",
+  "comment": "Stage D1 (v5.2 s3.5): the named deterministic RESERVOIRS - the drawdown is authored, never simulated. Each reservoir owns an explicit AABB footprint and authored stage heights; the cellular-automaton FluidSystem is disabled strictly inside an ACTIVE reservoir footprint; layers are removed by budgeted scripted chunk edits per tick; the stage persists as reservoir.<id>.stage in the WorldStateLedger. The west trench reservoir carries the M8 staged drawdown 62 -> 50 -> 39 -> 28 around the Abyssal Sump-Cathedral / Valve-Station trench (center 875,1516). Ophir's 2-stage arena drain reuses the same object (D-2).",
+  "reservoirs": [
+    {
+      "id": "trench_west",
+      "sector": "S3_VALVE_WEST",
+      "footprint": { "minX": 700, "maxX": 1050, "minZ": 1341, "maxZ": 1691 },
+      "stageHeights": [62, 50, 39, 28],
+      "comment": "The West Valve trench: powering the Valve-Station pump writes reservoir.trench_west.stage; each stage reveals a stratum of the trench (the last one reveals the last-shift tableau at Y=28). ~350x350 columns; 62->50 sinks ~1 layer every 28 ticks under the default 4096-block budget - no stage runs over ~30 s."
+    }
+  ]
+}

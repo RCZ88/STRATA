@@ -1,0 +1,214 @@
+{
+ "format": "strata.flora.v1",
+ "name": "cedar_refinery_stand",
+ "size_px": [
+  28,
+  40,
+  28
+ ],
+ "size_m": [
+  1.75,
+  2.5,
+  1.75
+ ],
+ "px_per_m": 16.0,
+ "seed": 7,
+ "triangles": 3528,
+ "materials": {
+  "bark": {
+   "texture": "buttress_cedar_log",
+   "color": "#6b4a2a"
+  },
+  "leaf": {
+   "texture": "lush_moss_turf",
+   "color": "#3f6b2f"
+  },
+  "moss": {
+   "texture": "overgrown_moss",
+   "color": "#4a7a4a"
+  }
+ },
+ "parts": [
+  {
+   "kind": "trunk",
+   "id": "main",
+   "params": {
+    "path": [
+     [
+      14.0,
+      0.0,
+      14.0
+     ],
+     [
+      13.5,
+      10.0,
+      14.0
+     ],
+     [
+      12.0,
+      20.0,
+      13.5
+     ],
+     [
+      13.0,
+      30.0,
+      13.0
+     ]
+    ],
+    "radius": 2.4,
+    "taper": 0.42,
+    "lobes": 4,
+    "wobble": 0.7,
+    "bend": "smooth",
+    "steps": 6,
+    "segments": 10
+   }
+  },
+  {
+   "kind": "root",
+   "id": "flare_roots",
+   "params": {
+    "on": "main",
+    "at": 0.05,
+    "count": 5,
+    "reach": 5.5,
+    "drop": 3.2,
+    "embed": 1.4,
+    "style": "buttress",
+    "thickening": 2.0,
+    "radius": 0.9,
+    "material": "bark"
+   }
+  },
+  {
+   "kind": "branch",
+   "id": "b_low",
+   "params": {
+    "on": "main",
+    "at": 0.5,
+    "direction": [
+     0.65,
+     0.35,
+     0.4
+    ],
+    "length": 9,
+    "radius": 1.05,
+    "taper": 0.5,
+    "curve": 1.6,
+    "sub": 2,
+    "material": "bark"
+   }
+  },
+  {
+   "kind": "branch",
+   "id": "b_high",
+   "params": {
+    "on": "main",
+    "at": 0.72,
+    "direction": [
+     -0.5,
+     0.45,
+     -0.6
+    ],
+    "length": 8,
+    "radius": 0.95,
+    "taper": 0.5,
+    "curve": 1.4,
+    "sub": 2,
+    "material": "bark"
+   }
+  },
+  {
+   "kind": "canopy",
+   "id": "crown",
+   "params": {
+    "on": "main",
+    "at2": 0.82,
+    "offset": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "lobe": [
+     {
+      "r": [
+       7.0,
+       4.5,
+       7.0
+      ],
+      "at": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "density": 0.85,
+      "noise": 1.5
+     },
+     {
+      "r": [
+       4.5,
+       3.0,
+       4.5
+      ],
+      "at": [
+       -4.0,
+       -1.0,
+       2.5
+      ],
+      "density": 0.7,
+      "noise": 1.6
+     },
+     {
+      "r": [
+       4.0,
+       3.0,
+       4.0
+      ],
+      "at": [
+       3.5,
+       -0.5,
+       -3.0
+      ],
+      "density": 0.75,
+      "noise": 1.4
+     }
+    ],
+    "material": "leaf"
+   }
+  },
+  {
+   "kind": "moss",
+   "id": "carpet",
+   "params": {
+    "on": "main",
+    "at": 0.3,
+    "coverage": 0.55,
+    "r": 1.2,
+    "material": "moss"
+   }
+  },
+  {
+   "kind": "vine",
+   "id": "hang",
+   "params": {
+    "on": "b_low",
+    "at": 0.75,
+    "length": 5.5,
+    "sway": 1.4,
+    "r": 0.35,
+    "material": "leaf"
+   }
+  }
+ ],
+ "floats": {},
+ "notes": [
+  "refinery stand: the ROUND 11 end-to-end reference document",
+  "asymmetric crown: lobe offsets deliberately non-flat"
+ ],
+ "verdicts": {
+  "syntax": "PASS",
+  "geometry": "PASS",
+  "visual": "review",
+  "geometry_reasons": []
+ }
+}

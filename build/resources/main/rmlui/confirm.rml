@@ -1,0 +1,20 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Confirm</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div class="panel-elevated" style="width: 460px; padding: 24px 28px;">
+                <div class="h1">DISCARD CHANGES?</div>
+                <div class="spacer-v"/>
+                <div class="body">Unapplied graphics settings will be lost. The live renderer keeps its current state.</div>
+                <div class="spacer-v"/>
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button class="btn" id="confirm-cancel" onclick="UiProto:confirmCancel">KEEP EDITING</button>
+                    <button class="btn btn-danger" id="confirm-discard" onclick="UiProto:confirmDiscard">DISCARD</button>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

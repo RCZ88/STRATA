@@ -35,7 +35,7 @@ public final class BrambleSentinel extends BoxmodelMob {
    }
 
    public BrambleSentinel(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.BRAMBLE_SENTINEL, var1, var3, var5, var7);
+      super(Kind.BRAMBLE_SENTINEL, var1, var3, var5, var7);
       // STRATA 1.0 PHASE 6: 5 vine plates + the lamp-eye weakpoint
       BossSubPart.attach(this, "bramble_sentinel");
    }

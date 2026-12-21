@@ -1,0 +1,38 @@
+{
+  "name": "wpn_titanium_frost",
+  "size": 16,
+  "metallic": 0.95,
+  "roughness": 0.2,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#c9d1d9"
+    },
+    {
+      "kind": "noise",
+      "dark": "#b6bec6",
+      "light": "#dde4ea",
+      "scale": 7,
+      "octaves": 2,
+      "amount": 0.25
+    },
+    {
+      "kind": "stripes",
+      "a": "#ccd4dc",
+      "b": "#c0c8d0",
+      "size": 3,
+      "dir": "h"
+    },
+    {
+      "kind": "dither",
+      "color": "#a8d4e8",
+      "amount": 0.22
+    },
+    {
+      "kind": "bevel",
+      "light": "#eef2f630",
+      "dark": "#8d959e",
+      "width": 1
+    }
+  ]
+}

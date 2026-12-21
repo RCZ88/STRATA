@@ -37,6 +37,10 @@ import org.lwjgl.opengl.GL45C;
 public final class Hud {
    public boolean showControls = false;
    public boolean trackerCollapsed = false;
+   /** R2/T3 (A4): the stamina-refusal flash (Main bumps it on every verb
+    * refusal; the render pass consumes it ~45 frames - the visible
+    * exhaustion tick). */
+   public int staminaRefusalTicks;
    public String stratumBadge = "";
    public StallWatchdog watchdog;
    public final ProfilerOverlay profiler = new ProfilerOverlay();
@@ -327,7 +331,7 @@ public final class Hud {
     * range is tagged (model key + spawn id) so artists can identify any
     * JSON-model spawn from a glance. */
    public void renderNameTags(
-      GameState var1, Matrix4f var2, int var3, int var4, Player var5, java.util.List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
+      GameState var1, Matrix4f var2, int var3, int var4, Player var5, List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
    ) {
       if (var5 == null) {
          return;
@@ -411,6 +415,23 @@ public final class Hud {
       float x = viewW / 2.0F - barW / 2.0F;
       float y = viewH - slot - 8.0F;
       return new float[]{ slot, barW, x, y };
+   }
+
+   /** R21 HUD OVERLAP FIX - THE BOSS BAND LAW. Measured from the hotbar
+    * panel it must never touch: the direction chip's panel bottom gets 6px
+    * of clearance above the hotbar panel top (hotbarLayout().y - 6), the
+    * health/poise banner sits 6px above the chip, and the banner's internal
+    * geometry is unchanged (panel spans anchor-14 .. anchor+16).
+    * Returns {bannerAnchorY, chipPanelTopY, bandTopY} where bandTopY is the
+    * top of the whole reserved cluster (the form-lock warning and any other
+    * transient banner stacks ABOVE it, never through it). */
+   public static float[] bossBandLayout(float viewW, float viewH) {
+      float[] hb = hotbarLayout(viewW, viewH);
+      float hotbarPanelTop = hb[3] - 6.0F;            // panelTac(hotbar) top edge
+      float chipPanelTop = hotbarPanelTop - 6.0F - 26.0F;
+      float bannerAnchor = chipPanelTop - 6.0F - 16.0F;
+      float bandTop = bannerAnchor - 14.0F;
+      return new float[]{ bannerAnchor, chipPanelTop, bandTop };
    }
 
    public void render(
@@ -618,8 +639,16 @@ public final class Hud {
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "VITALS", 0.55F, 0.62F, 0.75F, 0.9F, var18 * 0.62F);
          this.ui.text(var37 + var36 - 34.0F, var38 + var39 + 2.0F, var89 + "/20", 1.0F, 0.9F, 0.9F, 0.95F, var18 * 0.62F);
          var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
-         this.statBar(var37, var38, var36, var39, var3.stamina / 100.0F, BAR_LIGHT, NEUTRAL, var91);
-         this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "STAMINA", 0.55F, 0.62F, 0.75F, 0.9F * var91, var18 * 0.62F);
+         // R2/T3 (A4): the EXHAUSTION state - the bar goes urgent while a
+         // refusal flash is live or stamina is fully spent, and the label
+         // says so (a visible state, never a silent refusal).
+         if (this.staminaRefusalTicks > 0) {
+            this.staminaRefusalTicks--;
+         }
+
+         boolean r2Exhausted = this.staminaRefusalTicks > 0 || var3.exhausted();
+         this.statBar(var37, var38, var36, var39, var3.stamina / 100.0F, r2Exhausted ? RED : BAR_LIGHT, NEUTRAL, var91);
+         this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, r2Exhausted ? "EXHAUSTED" : "STAMINA", r2Exhausted ? 1.0F : 0.55F, r2Exhausted ? 0.55F : 0.62F, r2Exhausted ? 0.15F : 0.75F, 0.9F * var91, var18 * 0.62F);
          var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
          this.statBar(var37, var38, var36, var39, var3.poise / 100.0F, BAR_LIGHT, NEUTRAL, var91);
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "POISE", 0.55F, 0.62F, 0.75F, 0.9F * var91, var18 * 0.62F);
@@ -813,11 +842,16 @@ public final class Hud {
          // HUD telemetry - while a production KitApp screen is up it sits UNDER
          // the dim veil and bleeds through the modal (same law as the save
          // status chip below: hidden while bf.ui.kit.KitApp.active()).
+         // R21: the whole cluster now lives in the MEASURED boss band
+         // (bossBandLayout) - the direction chip used to overlap the hotbar
+         // panel top at 1080p, covering the inventory trim.
          if (var17 != null && !var17.dead && bossHudGate(var3, var17)
              && !bf.ui.kit.KitApp.active()) {
             float var110 = (float)var1 * 0.46F;
             float var120 = (float)var1 / 2.0F - var110 / 2.0F;
-            float var130 = var79 - 30.0F * Math.max(1.0F, (float)var2 / 620.0F);
+            float[] varBand = bossBandLayout((float)var1, (float)var2);
+            float var130 = varBand[0];
+            float var58 = varBand[1] + 10.0F;   // chip panel top (+ the original internal offsets)
             String var137 = var17.kind.name();
 
             String var143 = switch (var137) {
@@ -844,7 +878,6 @@ public final class Hud {
             int var55 = (int)Math.round(Math.sqrt(var159 * var159 + var165 * var165));
             float var56 = Bearing.relative((double)var3.yaw, var159, var165);
             float var57 = (float)var1 / 2.0F;
-            float var58 = var130 + 30.0F;
             this.panelTac(var57 - 64.0F * var18 * 0.8F, var58 - 10.0F, 128.0F * var18 * 0.8F, 26.0F, NEUTRAL, 0.57600003F);
             float var59 = 0.72F + 0.28F * (float)Math.sin(var19 * 4.2);
             float var60 = 10.0F * var18 * 0.9F;
@@ -908,11 +941,16 @@ public final class Hud {
          if (var9.formLockWarnTicks > 0) {
             var9.formLockWarnTicks--;
             float var112 = Math.min(1.0F, (float)var9.formLockWarnTicks / 20.0F);
-            this.ui.hazardStripes((float)var1 / 2.0F - 160.0F * var18, (float)var2 - var76 - 44.0F * var18, 320.0F * var18, 12.0F * var18);
+            // R21: the transient form-lock warning stacks ABOVE the reserved
+            // boss band (bandTop) - it used to sit between the boss banner and
+            // the hotbar, colliding with both at 1080p.
+            float[] varBand2 = bossBandLayout((float)var1, (float)var2);
+            float varLockY = varBand2[2] - 12.0F * var18 - 12.0F;
+            this.ui.hazardStripes((float)var1 / 2.0F - 160.0F * var18, varLockY, 320.0F * var18, 12.0F * var18);
             this.ui
                .textC(
                   (float)var1 / 2.0F,
-                  (float)var2 - var76 - 42.0F * var18 + 14.0F,
+                  varLockY + 14.0F,
                   var9.formLockWarn,
                   Ui2D.HAZARD[0],
                   Ui2D.HAZARD[1],
@@ -926,7 +964,9 @@ public final class Hud {
             this.drawLatheOverlay(var1, var2, var9, var3, var18);
          }
 
-         if (var9.machineOpen) {
+         if (var9.machineOpen && !bf.ui.Ui.rml()) {
+            // R22: the RmlUi production host owns the machine workspace;
+            // the legacy JSON panel draws only in --legacy-kit rollback
             this.drawMachinePanel(var1, var2, var9, var8, var18);
          }
 
@@ -948,6 +988,22 @@ public final class Hud {
          // stacked duplicate overlays, no HUD collision).
          boolean var158 = var6 && this.profiler.page == ProfilerOverlay.PAGE_OFF;
          boolean var168 = this.profiler.page == ProfilerOverlay.PAGE_STATS;
+         // R20.2: the NATURE SHOWCASE telemetry panel - always visible while
+         // the showcase is active (mode, targets, draw/VFX/SFX telemetry).
+         if (bf.debug.NatureShowcase.active()) {
+            List<String> r20lines = bf.debug.NatureShowcase.hudLines();
+            float r20w = 0.0F;
+            for (String r20l : r20lines) {
+               r20w = Math.max(r20w, (float)this.ui.textWidth(r20l, var18));
+            }
+            float r20panelH = (float)(r20lines.size() * 9 + 2) * var18 + 10.0F;
+            this.panelTac(4.0F, (float)var2 - r20panelH - 4.0F, r20w + 12.0F, r20panelH, NEUTRAL, 0.66F);
+            float r20ty = (float)var2 - r20panelH + 4.0F;
+            for (String r20l : r20lines) {
+               this.ui.text(10.0F, r20ty, r20l, 0.9F, 0.97F, 0.85F, 1.0F, var18);
+               r20ty += 9.0F * var18;
+            }
+         }
          if (var158) {
             int var114 = (int)Math.floor(var3.x);
             int var123 = (int)Math.floor(var3.y);
@@ -1886,9 +1942,9 @@ public final class Hud {
       this.ui.text(var8 + var6 - 12.0F - this.ui.textWidth("C / H / ESC - CLOSE", var5 * 0.7F), var9 + 9.0F, "C / H / ESC - CLOSE", 0.55F, 0.58F, 0.64F, 0.9F, var5 * 0.7F);
       int var10 = this.iconLayerSword();
       int var11 = this.iconLayerPick();
-      int var12 = bf.game.BlockRegistry.get().def(103).layerSide;
-      int var13 = bf.game.BlockRegistry.get().def(22).layerTop;
-      int var14 = bf.game.BlockRegistry.get().def(168).layerSide;
+      int var12 = BlockRegistry.get().def(103).layerSide;
+      int var13 = BlockRegistry.get().def(22).layerTop;
+      int var14 = BlockRegistry.get().def(168).layerSide;
       float var15 = var9 + 30.0F;
       float var16 = var8 + 12.0F;
       float var17 = var6 / 2.0F - 20.0F;
@@ -1931,8 +1987,8 @@ public final class Hud {
    }
 
    private int iconLayerSword() {
-      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
-         if (var1.kind == bf.game.Tools.Kind.SWORD) {
+      for (Tools.Def var1 : Tools.all()) {
+         if (var1.kind == Tools.Kind.SWORD) {
             return var1.layer;
          }
       }
@@ -1941,8 +1997,8 @@ public final class Hud {
    }
 
    private int iconLayerPick() {
-      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
-         if (var1.kind == bf.game.Tools.Kind.PICKAXE) {
+      for (Tools.Def var1 : Tools.all()) {
+         if (var1.kind == Tools.Kind.PICKAXE) {
             return var1.layer;
          }
       }

@@ -228,8 +228,8 @@ public final class EnemyBrain {
          // ORDER LAW: brain validation references attacks.json - the attack
          // registry MUST be loaded first (idempotent, so this is safe
          // wherever the brain first ticks)
-         if (!bf.game.AttackDefs.loaded()) {
-            bf.game.AttackDefs.load();
+         if (!AttackDefs.loaded()) {
+            AttackDefs.load();
          }
 
          lastLoadErrors.clear();
@@ -250,7 +250,7 @@ public final class EnemyBrain {
             for (Map.Entry<String, JsonElement> var2 : var0.getAsJsonObject("mobs").entrySet()) {
                BrainDef var3 = new BrainDef(var2.getKey(), var2.getValue().getAsJsonObject());
                for (AttackRef var5 : var3.attacks) {
-                  if (bf.game.AttackDefs.byId(var5.id) == null) {
+                  if (AttackDefs.byId(var5.id) == null) {
                      lastLoadErrors.add(var3.kind + ": attack '" + var5.id + "' missing from attacks.json");
                   } else if (AttackDefs.byId(var5.id).telegraphMs <= 0.0 && !AttackDefs.byId(var5.id).actor.endsWith(var3.kind)) {
                      lastLoadErrors.add(var3.kind + ": attack '" + var5.id + "' is not authored for this kind");

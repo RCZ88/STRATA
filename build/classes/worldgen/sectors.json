@@ -1,0 +1,20 @@
+{
+  "format": "strata.sectors.v1",
+  "comment": "Module 3: RegionSectorState. Named tactical sectors - the persistence substrate for world reclamation. Each Stratum ring is divided into angular sectors; a position resolves to its sector by (stratum, theta). Runtime state (powered / reclaimed / waterLevelOverride / bossDefeated) lives in the WorldStateLedger under sector.<ID>.<field>, persisted inside the same SQLite transaction as chunks. waterLevelDefault is the worldgen water plane for the sector; waterLevelOverride (nullable int, animated drawdown when a Valve-Station pump is powered) is read by the fluid fill pass. thetaDeg ranges are half-open [min, max) around World Origin; the first sector of a stratum also covers wraparound.",
+  "sectors": [
+    { "id": "S1_VALLEY_DAM",     "name": "Dam Valley",          "stratum": 1, "thetaDeg": [0, 72],   "waterLevelDefault": 62 },
+    { "id": "S1_RELAY_NORTH",    "name": "North Relay Flats",    "stratum": 1, "thetaDeg": [72, 144], "waterLevelDefault": 62 },
+    { "id": "S1_TERRACE_EAST",   "name": "East Terraces",        "stratum": 1, "thetaDeg": [144, 216], "waterLevelDefault": 62 },
+    { "id": "S1_SPILLWAY_SOUTH", "name": "South Spillways",      "stratum": 1, "thetaDeg": [216, 288], "waterLevelDefault": 62 },
+    { "id": "S1_STAIR_WEST",     "name": "West Stair Country",   "stratum": 1, "thetaDeg": [288, 360], "waterLevelDefault": 62 },
+    { "id": "S2_FOUNDRY_RING",   "name": "Foundry Ring",         "stratum": 2, "thetaDeg": [0, 90],   "waterLevelDefault": 62 },
+    { "id": "S2_KILN_BASIN",     "name": "Kiln Basin",          "stratum": 2, "thetaDeg": [90, 180], "waterLevelDefault": 62 },
+    { "id": "S2_SLAG_FIELDS",    "name": "Slag Fields",          "stratum": 2, "thetaDeg": [180, 270], "waterLevelDefault": 62 },
+    { "id": "S2_GARRISON_PASS",  "name": "Garrison Pass",        "stratum": 2, "thetaDeg": [270, 360], "waterLevelDefault": 62 },
+    { "id": "S3_VALVE_WEST",      "name": "West Valve Trench",    "stratum": 3, "thetaDeg": [30, 90],  "waterLevelDefault": 62, "drainTarget": 28 },
+    { "id": "S3_VALVE_SOUTH",    "name": "South Sump Trench",     "stratum": 3, "thetaDeg": [210, 270], "waterLevelDefault": 62, "drainTarget": 28 },
+    { "id": "S4_CROWN_APPROACH", "name": "Crown Approach",        "stratum": 4, "thetaDeg": [0, 180],  "waterLevelDefault": 62 },
+    { "id": "S4_MIRROR_EAST",    "name": "Split Mirror Hall",     "stratum": 4, "thetaDeg": [180, 360], "waterLevelDefault": 62 },
+    { "id": "S5_RIFT",            "name": "Rift Strata",          "stratum": 5, "thetaDeg": [0, 360],  "waterLevelDefault": 62 }
+  ]
+}

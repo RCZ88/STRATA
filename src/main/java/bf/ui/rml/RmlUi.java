@@ -1,0 +1,1371 @@
+package bf.ui.rml;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import bf.ui.Ui;
+import bf.ui.kit.KitDocument;
+
+/**
+ * R22 PRODUCTION UI HOST - RmlUi 6 documents rendered in the live game.
+ *
+ * The FIELD SURVEY // LIVING GRID design package (design/rmlui_design/) is
+ * the visual source of truth; its tokens, fonts, textures and component
+ * grammar are ported to RCSS under src/main/resources/rmlui_prod/. This host
+ * is PRESENTATION ONLY:
+ *
+ *   - {@link bf.ui.prod.Screens} stays the single controller: it writes the
+ *     shared view-model (KitDocument.MODEL) and receives every action through
+ *     the same onAction router the Kit host used.
+ *   - This host reads the model each frame (revision-gated, change-detected)
+ *     and pushes the diff over the JNI data-model bridge (text/num slots +
+ *     packed row lists).
+ *   - Clicks / changes / text input arrive from the native bridge through
+ *     {@link #onUiEvent} and are routed into the Screens action layer -
+ *     real-input only, no id-based shortcuts.
+ *
+ * The R13 comparison harness (bf.ui.prototype.RmlHost) is untouched and keeps
+ * working through the same .so.
+ */
+public final class RmlUi implements Ui.Host {
+    public static final String NAME = "rmlui";
+
+    /** Documents this host loads at boot (settings tabs share one document). */
+    public static final String[] DOCS = {
+        "pause", "main_menu", "settings", "controls", "inventory", "crafting",
+        "armor", "character", "codex", "confirm", "machine", "toasts", "ghost", "boot",
+    };
+
+    /** Kit-compatible screen ids (the stack vocabulary). */
+    private static final List<String> SETTINGS_TABS =
+        Arrays.asList("graphics", "display", "audio", "camera", "sim");
+
+    // ------------------------------------------------------------------------
+    // STAGE-3A: the data-model boot schema.
+    //
+    // The Stage-1 boot gap: nBindTexts/nBindNums/nBindRows were never called,
+    // so every document's data-view/data-for attach ran against a data model
+    // with ZERO of the production variables - each attach logged "Could not
+    // find variable name" (the 286x warning flood) and the binding stayed
+    // dead for the whole session (native lazy-bind in nSet cannot repair a
+    // failed attach). The schema below is the FULL production vocabulary,
+    // bound ONCE at boot before any document loads.
+    //
+    // The three lists hold the JAVA-side (dotted) push paths; the native
+    // bridge translates them to legal RmlUi variable names (dots ->
+    // underscores, e.g. "set.graphics.rows" -> "set_graphics_rows") - the
+    // exact transform the .rml documents' data expressions expect.
+    //
+    // TYPE LAW: a slot's type must match how Screens/MachineScreens push it
+    // (pushModel routes Number/Boolean -> num, everything else -> text,
+    // List -> rows). A wrong guess would fork one path into two variables
+    // (the second Bind fails as a duplicate), so this list mirrors the push
+    // sites, not the documents.
+    // ------------------------------------------------------------------------
+
+    /** Row-list slots: every packed list the packers in this host emit. */
+    private static final String[] ROW_PATHS = {
+        // settings tabs (registry-driven; seeded by Screens.bindModel)
+        "set.graphics.rows", "set.display.rows", "set.audio.rows",
+        "set.camera.rows", "set.sim.rows",
+        "kb.rows",                                    // controls screen
+        "codex.topics", "codex.entries",              // codex guide
+        "craft.recipes", "craft.ingredients",        // crafting
+        "inv.catalog", "inv.hotbar", "inv.pack",     // inventory
+        "char.hotbar",                                // character strip
+        "armor.slots", "armor.picker", "armor.sockets", // armor screen
+        "machine.metrics",                            // machine workspace
+        "ui.toasts",                                  // toast overlay
+    };
+
+    /** Text slots (String pushes). */
+    private static final String[] TEXT_PATHS = {
+        // pause + main menu
+        "pause.mode", "pause.gamepad", "pause.version", "pause.saveStatus",
+        // settings chrome
+        "settings.tab", "set.dirty", "set.search",
+        "set.graphics.note", "set.display.note", "set.audio.note",
+        "set.camera.note", "set.sim.note",
+        // character
+        "char.hp", "char.stamina", "char.poise", "char.dr", "char.defense",
+        "char.set", "char.mode", "char.describe", "char.heldName",
+        // controls
+        "kb.rebindHint", "kb.conflicts", "kb.gamepad", "kb.imeGuard",
+        // inventory
+        "inv.actionNote", "inv.selFacts", "inv.selTierType", "inv.selName",
+        "inv.matchCount", "inv.held", "inv.selCat",
+        // codex guide
+        "codex.title",
+        // crafting
+        "craft.bench", "craft.era", "craft.detailName", "craft.detailDesc",
+        "craft.detailEra", "craft.detailStation", "craft.detailState",
+        // armor
+        "armor.held", "armor.hp", "armor.defense", "armor.dr", "armor.poise",
+        "armor.set", "armor.setPieces", "armor.hazGloom", "armor.hazThermal",
+        "armor.hazPressure", "armor.hazThinAir", "armor.gridLoad",
+        "armor.cmpName", "armor.cmpSet", "armor.cmpMk", "armor.cmpDef",
+        "armor.cmpDr", "armor.cmpPoise", "armor.cmpHazGloom", "armor.cmpHazPressure",
+        "armor.cmpHazThermal", "armor.cmpHazThinAir", "armor.cmpCur",
+        "armor.pickerTitle", "armor.pickerEmpty",
+        // display settings readouts
+        "disp.current", "disp.phase", "disp.gpuActive", "disp.gpuDetected",
+        "disp.gpuDriver", "disp.gpuSaved", "disp.monitors",
+        // crafting: the selected recipe's icon as a staged texture path
+        // (derived from the numeric craft.detailIcon item id by pushModel)
+        "craft.detailIconPath",
+        // audio settings readouts
+        "audio.masterLive", "audio.sfxLive", "audio.ambientLive",
+        "audio.uiLive", "audio.lastDispatch",
+        // machine workspace
+        "machine.title", "machine.key", "machine.statusLabel", "machine.wattsLabel",
+        "machine.nightDebtLabel", "machine.recipe", "machine.notes",
+        "machine.slotIn", "machine.slotOut", "machine.tempLabel",
+        // confirm dialog
+        "confirm.title", "confirm.body",
+        // held ghost + boot overlay
+        "ui.heldIcon", "ui.heldName", "ui.heldCount", "boot.stage",
+    };
+
+    /** Numeric slots (Number/Boolean pushes; compared with == in data-visible). */
+    private static final String[] NUM_PATHS = {
+        "machine.readOnly", "machine.hasPower", "machine.progress01",
+        "machine.gridRatio", "machine.heat01",
+        "armor.pickerOpen", "armor.pickerClosed",
+        "confirm.isGeneric", "confirm.isDisplay",
+        "inv.creative", "inv.selIcon", "inv.selIsArmor", "inv.canCalibrate",
+        "inv.canSalvage", "inv.catEmpty", "inv.catIsAll", "inv.catIsResources",
+        "inv.catIsTools", "inv.catIsCircuitry", "inv.catIsSchematics",
+        "inv.catNotAll", "inv.catNotResources", "inv.catNotTools",
+        "inv.catNotCircuitry", "inv.catNotSchematics",
+        "craft.canCraft", "craft.detailIcon",
+        "disp.gpuRestartPending",
+        "boot.progress01", "ui.heldVisible",
+    };
+
+    private static RmlUi instance;
+
+    /** Numeric item-id slots whose document consumers need the resolved
+     * staged texture path (the Kit host consumes the numeric id, the RmlUi
+     * documents bind <img data-attr-src> against the derived *Path text
+     * slot; iconPath returns "" for unknown ids so an unresolvable icon
+     * issues no texture request at all). */
+    private static final Map<String, String> ICON_ID_SLOTS = Map.of(
+        "craft.detailIcon", "craft.detailIconPath"
+    );
+
+    /** Slots the R13 PROTOTYPE host owns natively (its nInit binds these to
+     * its own g_live fields on the same "ui" model). The shared Java
+     * KitDocument.MODEL still carries legacy writes for some of them; pushing
+     * them through THIS host would attempt duplicate data-model binds. */
+    private static final java.util.Set<String> PROTOTYPE_OWNED = java.util.Set.of(
+        "preset", "renderScale", "shadows", "masterVolume", "fpsLabel", "animValue");
+
+    private boolean booted;
+    private String failure = "";
+    private Path stageDir;
+    private int fbW = 1280, fbH = 720;
+    private float dpiRatio = 1.0f;
+
+    private final List<String> stack = new ArrayList<>();
+    private boolean displayConfirmVisible;
+
+    // ---- measurement ------------------------------------------------------------
+    public long initNanos;
+    public long lastRenderNanos;
+    public double emaRenderNanos = Double.NaN;
+    public long lastPushNanos;
+    public int lastPushCount;
+
+    // ---- row registries (the Java-side view of packed lists, for actions) ------
+    private final Map<String, List<Map<String, Object>>> rowSnapshot = new HashMap<>();
+    private final Map<String, String> pushedText = new HashMap<>();
+    private final Map<String, Double> pushedNum = new HashMap<>();
+    private int lastModelRevision = -1;
+
+    // ---- held ghost --------------------------------------------------------------
+    private int ghostX = -1, ghostY = -1;
+    private boolean ghostShown;
+
+    // ---- icon resolution (numeric itemId -> staged texture path) ---------------
+    private final Map<Integer, String> iconPathByItemId = new HashMap<>();
+
+    private RmlUi() {
+    }
+
+    // ============================================================================
+    // boot
+    // ============================================================================
+    public static synchronized RmlUi boot(int width, int height, float dpiRatio) {
+        if (instance != null) {
+            return instance;
+        }
+        RmlUi ui = new RmlUi();
+        ui.bootInternal(width, height, dpiRatio);
+        // STAGE-2 FIX: only a SUCCESSFUL boot publishes the singleton. A
+        // refused/failed boot (e.g. the headless guard below) must leave
+        // get() == null so it can never poison later attempts and no code
+        // path can ever hold a half-initialized host.
+        if (ui.booted) {
+            instance = ui;
+            Ui.select(ui);
+        }
+        return ui;
+    }
+
+    public static RmlUi get() {
+        return instance;
+    }
+
+    /**
+     * STAGE-2 FIX (the HeadlessTest SIGSEGV gate): true only when a live
+     * OpenGL context is current on THIS thread. In the windowed game
+     * (and the GLGate llvmpipe runs) Main makes the context current and
+     * calls GL.createCapabilities() long before Ui.boot(), so this is the
+     * precise, honest signal. In a headless process (HeadlessTest, BootProbe,
+     * Observe, the asset/bench probes) there is no context: LWJGL throws
+     * IllegalStateException from getCapabilities(), or the GL classes are
+     * not even loadable - both mean "do not touch the native RmlUi host".
+     * This one gate makes it impossible for libstrata_rml.so to load or
+     * tick in a process that cannot present a UI.
+     */
+    static boolean glContextLive() {
+        try {
+            return org.lwjgl.opengl.GL.getCapabilities() != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void bootInternal(int width, int height, float dpiRatio) {
+        this.fbW = width;
+        this.fbH = height;
+        this.dpiRatio = dpiRatio;
+        long t0 = System.nanoTime();
+        try {
+            // STAGE-2 FIX: headless guard - the native host needs the real GL
+            // context; without one the bridge half-initializes and any later
+            // tick walks freed RmlUi elements (the hs_err Rml::Element::
+            // GetAddress crash). Refuse BEFORE the .so ever loads.
+            if (!glContextLive()) {
+                throw new IllegalStateException(
+                    "headless guard: no live GL context - the RmlUi production host "
+                    + "is disabled in headless processes (windowed gameplay is unaffected)");
+            }
+            Path libPath = Path.of("lib/native/libstrata_rml.so");
+            if (Files.exists(libPath)) {
+                System.load(libPath.toAbsolutePath().toString());
+            } else {
+                Path tmp = Files.createTempFile("libstrata_rml", ".so");
+                try (InputStream in = RmlUi.class.getResourceAsStream("/native/libstrata_rml.so")) {
+                    if (in == null) {
+                        throw new IllegalStateException("libstrata_rml.so not found");
+                    }
+                    Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                System.load(tmp.toAbsolutePath().toString());
+            }
+
+            stageDir = Files.createTempDirectory("strata_rml_prod");
+            stageTree("rmlui_prod");
+            stageTree("fonts");
+
+            long r = nInit(width, height, dpiRatio, stageDir.toString());
+            if (r <= 0) {
+                throw new IllegalStateException("rml init failed code " + r);
+            }
+
+            loadFonts();
+            buildIconIndex();
+
+            // STAGE-3A (the Stage-1 data-model boot gap closed):
+            // 1) seed the shared Java view-model EXACTLY like the Kit host
+            //    does at its boot (KitApp.boot -> Screens.bindModel) - this
+            //    is what fills the registry-driven set.<tab>.rows lists the
+            //    gate proves are in the model;
+            // 2) bind the full slot schema on the native data model BEFORE
+            //    any document loads, so every data-view/data-for attach finds
+            //    its variable (no "Could not find variable name" flood, no
+            //    dead bindings). Values are pushed by the first update().
+            bf.ui.prod.Screens.bindModel();
+            if (!nBindTexts(TEXT_PATHS)) {
+                throw new IllegalStateException("rml text slot schema bind failed");
+            }
+            if (!nBindNums(NUM_PATHS)) {
+                throw new IllegalStateException("rml num slot schema bind failed");
+            }
+            if (!nBindRows(ROW_PATHS)) {
+                throw new IllegalStateException("rml row slot schema bind failed");
+            }
+
+            for (String doc : DOCS) {
+                long dr = nLoadDocument(doc, stageDir + "/rmlui_prod/" + doc + ".rml");
+                if (dr <= 0) {
+                    throw new IllegalStateException("rml document load failed: " + doc);
+                }
+            }
+            // overlays start hidden
+            nHide("toasts");
+            nHide("ghost");
+            nHide("boot");
+
+            booted = true;
+            System.out.println(String.format(Locale.ROOT,
+                "[r22] RmlUi production host booted (init=%.1fms docs=%d icons=%d)",
+                initNanos / 1e6, DOCS.length, iconPathByItemId.size()));
+        } catch (Throwable t) {
+            booted = false;
+            failure = String.valueOf(t);
+            System.err.println("[r22] RmlUi BOOT FAILED: " + t);
+            t.printStackTrace();
+        } finally {
+            initNanos = System.nanoTime() - t0;
+        }
+    }
+
+    private void stageResource(String rel) throws IOException {
+        Path target = stageDir.resolve(rel);
+        if (target.getParent() != null) {
+            Files.createDirectories(target.getParent());
+        }
+        try (InputStream in = RmlUi.class.getResourceAsStream("/" + rel)) {
+            if (in == null) {
+                throw new IOException("missing resource " + rel);
+            }
+            Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private void stageIfNeeded(String rel) throws IOException {
+        Path target = stageDir.resolve(rel);
+        if (!Files.exists(target)) {
+            stageResource(rel);
+        }
+    }
+
+    /**
+     * Stage a full classpath directory tree. In the dev tree the classpath
+     * maps to src/main/resources (walked directly); in packaged builds the
+     * rmlui_prod/MANIFEST.txt lists every staged file.
+     */
+    private void stageTree(String root) throws IOException {
+        String cpRoot = System.getProperty("strata.rml.cp", "src/main/resources");
+        Path srcDir = Path.of(cpRoot, root);
+        if (Files.isDirectory(srcDir)) {
+            try (var walk = Files.walk(srcDir)) {
+                for (Path p : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                    String rel = root + "/" + srcDir.relativize(p).toString().replace('\\', '/');
+                    stageResource(rel);
+                }
+            }
+            return;
+        }
+        try (InputStream in = RmlUi.class.getResourceAsStream("/" + root + "/MANIFEST.txt")) {
+            if (in == null) {
+                throw new IOException("staging manifest missing for " + root);
+            }
+            String txt = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            for (String line : txt.split("\n")) {
+                String rel = line.trim();
+                if (!rel.isEmpty() && !rel.startsWith("#")) {
+                    stageResource(rel);
+                }
+            }
+        }
+    }
+
+    // ---- fonts -------------------------------------------------------------------
+    // RmlUi resolves font-family by exact string match on the registered
+    // family name; single-word names are the proven form (the R13 prototype
+    // registered "Strata" the same way).
+    private static final String[][] FONTS = {
+        {"ChakraPetch-Regular.ttf", "ChakraPetch", "400"},
+        {"ChakraPetch-Medium.ttf", "ChakraPetch", "500"},
+        {"ChakraPetch-SemiBold.ttf", "ChakraPetch", "600"},
+        {"ChakraPetch-Bold.ttf", "ChakraPetch", "700"},
+        {"Barlow-Regular.ttf", "Barlow", "400"},
+        {"Barlow-Medium.ttf", "Barlow", "500"},
+        {"Barlow-SemiBold.ttf", "Barlow", "600"},
+        {"Barlow-Bold.ttf", "Barlow", "700"},
+        {"IBMPlexMono-Regular.ttf", "IBMPlexMono", "400"},
+        {"IBMPlexMono-Medium.ttf", "IBMPlexMono", "500"},
+        {"IBMPlexMono-SemiBold.ttf", "IBMPlexMono", "600"},
+        {"DejaVuSans.ttf", "Strata", "400"},
+        {"DejaVuSans-Bold.ttf", "Strata", "700"},
+    };
+
+    private void loadFonts() {
+        for (String[] f : FONTS) {
+            try {
+                stageIfNeeded("fonts/" + f[0]);
+            } catch (IOException e) {
+                System.err.println("[r22] font staging failed: " + f[0]);
+                continue;
+            }
+            String path = stageDir + "/fonts/" + f[0];
+            // The Strata (DejaVu) faces register as GLOBAL per-glyph fallbacks
+            // too: the design faces have thin glyph coverage and RmlUi has no
+            // per-element family lists (the whole font-family value is one
+            // family-map key), so a global fallback is the only mechanism that
+            // can fill the gaps.
+            boolean fallback = "Strata".equals(f[1]);
+            if (!nLoadFont(path, f[1], 0, Integer.parseInt(f[2]), fallback)) {
+                System.err.println("[r22] font load failed: " + f[0] + " (family " + f[1] + " " + f[2] + ")");
+            }
+        }
+    }
+
+    /**
+     * Numeric itemId -> staged icon texture path. The icons are the REAL
+     * captured 3D-model renders (scripts/r22 capture+slice pipeline), keyed
+     * by the authoritative registry keys.
+     */
+    private void buildIconIndex() {
+        int found = 0;
+        for (int id = 0; id < 60000; id++) {
+            var def = bf.game.ItemRegistry.get().def(id);
+            if (def == null) continue;
+            String key = def.key == null ? "" : def.key;
+            if (key.isEmpty()) continue;
+            if (iconFileExists(key)) {
+                iconPathByItemId.put(id, "tex/items/" + key + ".png");
+                found++;
+            }
+        }
+        System.out.println("[r22] icon index: " + found + " item ids resolved to captured icons");
+    }
+
+    private boolean iconFileExists(String key) {
+        try {
+            stageIfNeeded("rmlui_prod/tex/items/" + key + ".png");
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Icon path for an item id ("" when unknown). */
+    public static String iconPath(int itemId) {
+        RmlUi ui = instance;
+        if (ui == null) return "";
+        String p = ui.iconPathByItemId.get(itemId);
+        return p == null ? "" : p;
+    }
+
+    // ============================================================================
+    // stack semantics (KitApp-compatible)
+    // ============================================================================
+    @Override
+    public boolean booted() {
+        return booted;
+    }
+
+    @Override
+    public boolean failed() {
+        return !booted && !failure.isEmpty();
+    }
+
+    @Override
+    public String failure() {
+        return failure;
+    }
+
+    @Override
+    public boolean active() {
+        return booted && !stack.isEmpty();
+    }
+
+    @Override
+    public String current() {
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+    }
+
+    @Override
+    public int stackDepth() {
+        return stack.size();
+    }
+
+    @Override
+    public void show(String screen) {
+        if (!booted) return;
+        stack.clear();
+        push(screen);
+    }
+
+    @Override
+    public void push(String screen) {
+        if (!booted || screen == null) return;
+        stack.add(screen);
+        openScreen(screen);
+    }
+
+    /** Show the document for a Kit screen id (settings tabs share one doc). */
+    private void openScreen(String kitScreen) {
+        String doc = SETTINGS_TABS.contains(kitScreen) ? "settings" : kitScreen;
+        if (SETTINGS_TABS.contains(kitScreen)) {
+            pushText("settings.tab", kitScreen);
+        }
+        nShow(doc, 0b11); // exclusive show + focus
+        bf.ui.prod.Screens.onOpen(kitScreen);
+        syncScreenBindings(kitScreen);
+    }
+
+    @Override
+    public void pop() {
+        if (!booted || stack.isEmpty()) return;
+        Ui.returnHeldToInventory();
+        String popped = stack.remove(stack.size() - 1);
+        if (!stack.isEmpty()) {
+            openScreen(current());
+        } else {
+            nHide(SETTINGS_TABS.contains(popped) ? "settings" : popped);
+        }
+    }
+
+    @Override
+    public void close() {
+        if (!booted) return;
+        Ui.returnHeldToInventory();
+        for (String s : stack) {
+            nHide(SETTINGS_TABS.contains(s) ? "settings" : s);
+        }
+        stack.clear();
+    }
+
+    @Override
+    public void escape() {
+        if ("machine".equals(current()) && !displayConfirmVisible) {
+            closeMachineFromUi();
+            return;
+        }
+        if (displayConfirmVisible) {
+            bf.ui.kit.DisplayService.get().restore();
+            displayConfirmVisible = false;
+            pop();
+            return;
+        }
+        if (stack.size() > 1) {
+            pop();
+        } else {
+            close();
+        }
+    }
+
+    @Override
+    public void openPauseOrClose() {
+        if (active()) {
+            escape();
+        } else {
+            show("pause");
+        }
+    }
+
+    @Override
+    public void clearTransientPointer() {
+        // STAGE-2 FIX: never tick the native context from a host that is not
+        // fully booted (the pre-boot call path through InputController).
+        if (!booted) return;
+        nMouseLeave();
+    }
+
+    // ============================================================================
+    // per-frame: model refresh -> diff push -> native update
+    // ============================================================================
+    @Override
+    public void update(float dt) {
+        if (!booted) return;
+        Ui.ageToasts(dt);
+        if (!stack.isEmpty()) {
+            String kitScreen = current();
+            if (SETTINGS_TABS.contains(kitScreen)) {
+                String tab = pushedText.getOrDefault("settings.tab", "graphics");
+                try {
+                    bf.ui.prod.Screens.bindFrame(tab);
+                } catch (Throwable t) {
+                    oncePerSecondError("bindFrame", t);
+                }
+            } else if (!"toasts".equals(kitScreen) && !"ghost".equals(kitScreen)) {
+                try {
+                    bf.ui.prod.Screens.bindFrame(kitScreen);
+                } catch (Throwable t) {
+                    oncePerSecondError("bindFrame", t);
+                }
+            }
+        }
+        pollMachineScreen();
+        pushModel();
+        updateHeldGhost();
+        nUpdate(dt);
+    }
+
+    /**
+     * The machine workspace is opened by the ENGINE (right-click on a grid
+     * block sets GameState.machineOpen); the host mirrors that state into the
+     * screen stack and binds the REAL machine telemetry every frame. E/ESC
+     * close through the same state so the legacy input path and this host can
+     * never disagree.
+     */
+    private void pollMachineScreen() {
+        var svc = Ui.services();
+        if (svc == null || svc.state() == null) return;
+        var st = svc.state();
+        if (st.machineOpen) {
+            String key = machineKeyAt(st);
+            if (key == null) return;
+            if (!"machine".equals(current())) {
+                bf.ui.prod.MachineScreens.open(key);
+                push("machine");
+            }
+            bf.ui.prod.MachineScreens.bind(key);
+        } else if ("machine".equals(current())) {
+            bf.ui.prod.MachineScreens.close();
+            pop();
+        }
+    }
+
+    /** The machine def key at the tracked position (null when unresolvable). */
+    private String machineKeyAt(bf.game.GameState st) {
+        try {
+            var p = Ui.services().player();
+            if (p == null) return null;
+            var w = p.world();
+            if (w == null || w.electrical == null) return null;
+            int block = w.getBlock(st.machineX, st.machineY, st.machineZ);
+            if (block <= 0) return null;
+            var def = w.electrical.machineDef(block);
+            return def == null ? null : def.key;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private long lastErrNanos;
+    private String lastErrKey;
+
+    private void oncePerSecondError(String key, Throwable t) {
+        long now = System.nanoTime();
+        if (key.equals(lastErrKey) && now - lastErrNanos < 1_000_000_000L) return;
+        lastErrKey = key;
+        lastErrNanos = now;
+        System.err.println("[r22] " + key + " error: " + t);
+    }
+
+    /** Model diff -> native slots (revision-gated, change-detected). */
+    private void pushModel() {
+        long t0 = System.nanoTime();
+        pushToasts();
+        KitDocument.Model model = KitDocument.MODEL;
+        if (model.revision() != lastModelRevision) {
+            lastModelRevision = model.revision();
+            lastPushCount = 0;
+            for (Map.Entry<String, Object> e : model.entries()) {
+                String path = e.getKey();
+                Object v = e.getValue();
+                if (v == null) continue;
+                if (PROTOTYPE_OWNED.contains(path)) continue; // the R13 host binds these natively
+                if (v instanceof List<?> list) {
+                    if (isSettingsRows(path)) {
+                        pushSettingRows(path, list);
+                    } else if ("codex.entries".equals(path)) {
+                        pushCodexRows(path, list);
+                    } else {
+                        pushRowsGeneric(path, list);
+                    }
+                } else if (v instanceof Boolean b) {
+                    pushNum(path, b ? 1.0 : 0.0);
+                } else if (v instanceof Number n) {
+                    double val = n.doubleValue();
+                    pushNum(path, val);
+                    String iconSlot = ICON_ID_SLOTS.get(path);
+                    if (iconSlot != null) {
+                        pushText(iconSlot, iconPath((int) val));
+                    }
+                } else {
+                    pushText(path, String.valueOf(v));
+                }
+                lastPushCount++;
+            }
+        }
+        updateHeldGhost();
+        lastPushNanos = System.nanoTime() - t0;
+    }
+
+    private static boolean isSettingsRows(String path) {
+        return path.endsWith(".rows") && path.startsWith("set.");
+    }
+
+    private void pushText(String path, String value) {
+        String prev = pushedText.get(path);
+        if (value.equals(prev)) return;
+        pushedText.put(path, value);
+        nSet(path, value);
+    }
+
+    private void pushNum(String path, double value) {
+        Double prev = pushedNum.get(path);
+        if (prev != null && prev == value) return;
+        pushedNum.put(path, value);
+        nSetNum(path, value);
+    }
+
+    // ---- row packing -------------------------------------------------------------
+    // units \u001F, fields \u001E, options \u001D (matches the native protocol)
+    private static final char UNIT = '\u001F';
+    private static final char FIELD = '\u001E';
+    private static final char OPT = '\u001D';
+
+    private static String clean(String s) {
+        if (s == null) return "";
+        if (s.indexOf(UNIT) >= 0 || s.indexOf(FIELD) >= 0 || s.indexOf(OPT) >= 0) {
+            return s.replace(UNIT, ' ').replace(FIELD, ' ').replace(OPT, ' ');
+        }
+        return s;
+    }
+
+    private void pushRowsGeneric(String path, List<?> rows) {
+        StringBuilder sb = new StringBuilder(Math.max(64, rows.size() * 64));
+        List<Map<String, Object>> snap = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            Object o = rows.get(i);
+            if (!(o instanceof Map)) continue;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (sb.length() > 0) sb.append(UNIT);
+            String iconFile = "";
+            Object icon = m.get("icon");
+            if (icon instanceof Number nId) {
+                iconFile = iconPath(nId.intValue());
+            }
+            sb.append(clean(str(m.get("name"), m.get("label"), m.get("title"), m.get("action")))).append(FIELD);
+            sb.append(clean(str(m.get("count"), m.get("short"), m.get("qty"), m.get("key"), m.get("label")))).append(FIELD);
+            sb.append(clean(str(m.get("desc"), m.get("body"), m.get("help"), m.get("key"), m.get("state")))).append(FIELD);
+            sb.append(iconFile.isEmpty() ? clean(str(m.get("iconFile"), m.get("path"))) : iconFile).append(FIELD);
+            sb.append(clean(str(m.get("tierLine"), m.get("era"), m.get("station"), m.get("typeLine")))).append(FIELD);
+            sb.append(clean(str(m.get("specLine"), m.get("mk"), m.get("set"), m.get("badge"))));
+            sb.append(FIELD).append(num(d(m.get("progress"), m.get("value"), m.get("dur"))));
+            sb.append(FIELD).append(num(d(m.get("min"), m.get("have"))));
+            sb.append(FIELD).append(num(d(m.get("max"), m.get("need"))));
+            sb.append(FIELD).append(num(d(m.get("step"))));
+            sb.append(FIELD).append(lng(d(m.get("slotIndex"), m.get("itemIndex"), m.get("index"),
+                m.get("sel"), m.get("empty"), m.get("rowConflict"))));
+            sb.append(FIELD).append(lng(d(m.get("selected"), m.get("selIndex"), m.get("optSel"),
+                m.get("sel"), m.get("rebinding"))));
+            snap.add(m);
+        }
+        pushRows(path, sb.toString(), snap);
+    }
+
+    /**
+     * Codex entries: the guide renderer grammar (headers / paragraphs /
+     * keybind cards / item-machine cards / mob cards / gaps). The entry KIND
+     * lands in i0: 0 header, 1 para, 2 keys, 3 card, 4 mob, 5 gap.
+     */
+    private void pushCodexRows(String path, List<?> rows) {
+        StringBuilder sb = new StringBuilder(Math.max(64, rows.size() * 64));
+        List<Map<String, Object>> snap = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            Object o = rows.get(i);
+            if (!(o instanceof Map)) continue;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (sb.length() > 0) sb.append(UNIT);
+            int kind = 1;
+            if (bool(m.get("isHeader"))) kind = 0;
+            else if (bool(m.get("isKeys"))) kind = 2;
+            else if (bool(m.get("isMob"))) kind = 4;
+            else if (bool(m.get("isGap"))) kind = 5;
+            else if (bool(m.get("isCard"))) kind = 3;
+            String iconFile = "";
+            Object icon = m.get("icon");
+            if (icon instanceof Number nId) {
+                iconFile = iconPath(nId.intValue());
+            }
+            sb.append(clean(str(m.get("title"), m.get("name"), m.get("label")))).append(FIELD);
+            sb.append("").append(FIELD);
+            sb.append(clean(str(m.get("text"), m.get("desc")))).append(FIELD);
+            sb.append(iconFile).append(FIELD);
+            sb.append("").append(FIELD);
+            sb.append(clean(str(m.get("badge"))));
+            sb.append(FIELD).append("0").append(FIELD).append("0").append(FIELD).append("0").append(FIELD).append("0");
+            sb.append(FIELD).append(kind);
+            sb.append(FIELD).append(bool(m.get("hasBadge")) ? 1 : 0);
+            snap.add(m);
+        }
+        pushRows(path, sb.toString(), snap);
+    }
+
+    private static boolean bool(Object o) {
+        return Boolean.TRUE.equals(o);
+    }
+
+    /** Settings rows carry the option list; dedicated field order. */
+    private void pushSettingRows(String path, List<?> rows) {
+        StringBuilder sb = new StringBuilder(Math.max(64, rows.size() * 128));
+        List<Map<String, Object>> snap = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            Object o = rows.get(i);
+            if (!(o instanceof Map)) continue;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (sb.length() > 0) sb.append(UNIT);
+            sb.append(clean(str(m.get("id")))).append(FIELD);
+            sb.append(clean(str(m.get("label")))).append(FIELD);
+            sb.append(clean(str(m.get("help")))).append(FIELD);
+            sb.append(clean(str(m.get("type")))).append(FIELD);
+            sb.append(clean(str(m.get("valueText")))).append(FIELD);
+            sb.append(clean(str(m.get("extra"), m.get("restart"))).equals("true") ? "RESTART" : clean(str(m.get("extra"))));
+            sb.append(FIELD).append(num(d(m.get("value"))));
+            sb.append(FIELD).append(num(d(m.get("min"))));
+            sb.append(FIELD).append(num(d(m.get("max"))));
+            sb.append(FIELD).append(num(d(m.get("step"))));
+            sb.append(FIELD).append(lng(d(m.get("index"))));
+            sb.append(FIELD).append(lng(d(m.get("selected"))));
+            Object opts = m.get("options");
+            if (opts instanceof List<?> list && !list.isEmpty()) {
+                sb.append(FIELD);
+                for (int k = 0; k < list.size(); k++) {
+                    if (k > 0) sb.append(OPT);
+                    sb.append(clean(String.valueOf(list.get(k))));
+                }
+            }
+            snap.add(m);
+        }
+        pushRows(path, sb.toString(), snap);
+    }
+
+    private void pushRows(String path, String packed, List<Map<String, Object>> snap) {
+        String prev = pushedText.get("#rows:" + path);
+        if (packed.equals(prev)) return;
+        pushedText.put("#rows:" + path, packed);
+        if (snap != null) {
+            rowSnapshot.put(path, snap);
+        }
+        nSetRows(path, packed);
+    }
+
+    private static String num(double d) {
+        if (Double.isNaN(d)) return "0";
+        if (d == Math.rint(d) && Math.abs(d) < 1e9) {
+            return String.valueOf((long) d);
+        }
+        return String.format(Locale.ROOT, "%.3f", d);
+    }
+
+    private static String lng(double d) {
+        return Double.isNaN(d) ? "-1" : String.valueOf((long) d);
+    }
+
+    private static String str(Object... candidates) {
+        for (Object c : candidates) {
+            if (c instanceof Boolean) {
+                continue; // booleans feed the int channels only - never text
+            }
+            if (c != null) {
+                String s = String.valueOf(c);
+                if (!s.isEmpty()) return s;
+            }
+        }
+        return "";
+    }
+
+    private static double d(Object... candidates) {
+        for (Object c : candidates) {
+            if (c instanceof Number n) return n.doubleValue();
+            if (c instanceof Boolean b) return b ? 1 : 0;
+        }
+        return Double.NaN;
+    }
+
+    // ============================================================================
+    // event routing (native -> Screens)
+    // ============================================================================
+    public static final int FWD_CLICK = 0;
+    public static final int FWD_CHANGE = 1;
+    public static final int FWD_TEXTINPUT = 2;
+    public static final int FWD_SUBMIT = 3;
+
+    /**
+     * STAGE-3A: the documents carry underscore action ids
+     * (data-action="inv_cat.all", "set_apply", "set_row.toggle"), while
+     * the Screens action router speaks the dotted family
+     * ("inv.cat.all", "set.apply", "set.row.toggle") - the two spellings
+     * existed side by side since Stage 1 and nothing ever bridged them
+     * (invisible because click forwarding itself was dead). The namespace
+     * separator is the FIRST underscore before the first dot.
+     */
+    private static String normalizeAction(String a) {
+        if (a == null) return null;
+        int u = a.indexOf('_');
+        if (u <= 0) return a;               // no underscore / leading underscore
+        int d = a.indexOf('.');
+        if (d >= 0 && d < u) return a;       // already dotted ("nav.continue")
+        return a.substring(0, u) + '.' + a.substring(u + 1);
+    }
+
+    /**
+     * Called by the native bridge (render thread). JNI contract:
+     * (doc, id, action, value, index, type, button)V - the native forwarder
+     * passes the mouse button in the last slot.
+     */
+    public static void onUiEvent(String doc, String id, String action, String value,
+                                 int index, int type, int button) {
+        RmlUi ui = instance;
+        if (ui == null || !ui.booted) return;
+        ui.handleUiEvent(doc, id, action == null ? null : normalizeAction(action),
+            value, index, type, button);
+    }
+
+    private void handleUiEvent(String doc, String id, String action, String value,
+                               int index, int type, int button) {
+        switch (action == null ? "" : action) {
+            case "set.row.toggle" -> bf.ui.prod.Screens.onSettingValue(id, Boolean.class, null);
+            case "set.row.option" -> bf.ui.prod.Screens.onSettingValue(id, String.class, value);
+            case "set.row.slider" -> {
+                double v;
+                try {
+                    v = Double.parseDouble(value);
+                } catch (NumberFormatException e) {
+                    return;
+                }
+                bf.ui.prod.Screens.onSettingValue(id, Double.class, v);
+            }
+            case "ui.search" -> {
+                String elValue = nGetAttribute(doc, id, "value");
+                String q = elValue == null ? "" : elValue;
+                if ("search-inv".equals(id)) {
+                    bf.ui.prod.Screens.setInvSearch(q);
+                } else if ("search-craft".equals(id)) {
+                    bf.ui.prod.Screens.setCraftSearch(q);
+                } else if ("search-set".equals(id)) {
+                    KitDocument.MODEL.set("set.search", q);
+                }
+            }
+            case "confirm.keep" -> {
+                if (displayConfirmVisible) {
+                    finishDisplayConfirm(true);
+                } else {
+                    bf.ui.prod.Screens.onAction("confirm.keep", null, -1, button, 0);
+                }
+            }
+            case "confirm.revert" -> {
+                if (displayConfirmVisible) {
+                    finishDisplayConfirm(false);
+                } else {
+                    bf.ui.prod.Screens.onAction("confirm.revert", null, -1, button, 0);
+                }
+            }
+            default -> {
+                // the real action router: nav.*, pause.*, inv.*, craft.*,
+                // armor.*, codex.*, kb.* - exactly the Kit contract
+                try {
+                    bf.ui.prod.Screens.onAction(action, null, index, button, 0);
+                } catch (Throwable t) {
+                    oncePerSecondError("onAction", t);
+                }
+            }
+        }
+    }
+
+    // ============================================================================
+    // input
+    // ============================================================================
+    @Override
+    public void mouseMove(float x, float y) {
+        if (!booted) return; // STAGE-2: no native ticks unless fully booted
+        ghostX = (int) x;
+        ghostY = (int) y;
+        nMouseMoved((int) x, (int) y);
+    }
+
+    @Override
+    public void mouseDown(int button, int mods) {
+        if (!booted) return;
+        nMouseButtonDown(button);
+    }
+
+    @Override
+    public void mouseUp(int button) {
+        if (!booted) return;
+        nMouseButtonUp(button);
+    }
+
+    @Override
+    public boolean key(int glfwKey, int mods) {
+        if (!booted) return false;
+        if ("machine".equals(current()) && glfwKey == 69 /* GLFW_KEY_E */) {
+            closeMachineFromUi();
+            return true;
+        }
+        return nKeyDown(glfwKey, mods);
+    }
+
+    /** E/ESC on the machine workspace: one close path for both hosts. */
+    private void closeMachineFromUi() {
+        var svc = Ui.services();
+        if (svc != null && svc.state() != null) {
+            svc.state().machineOpen = false;
+        }
+        bf.ui.prod.MachineScreens.close();
+        pop();
+    }
+
+    @Override
+    public void text(int codepoint) {
+        if (!booted) return;
+        nTextInput(new String(Character.toChars(codepoint)));
+    }
+
+    @Override
+    public void scroll(int delta) {
+        if (!booted) return;
+        nScroll(delta);
+    }
+
+    @Override
+    public void gamepadFocus(int dirKey) {
+        if (!booted) return;
+        nKeyDown(dirKey, 0);
+    }
+
+    @Override
+    public void gamepadActivate() {
+        if (!booted) return;
+        nKeyDown(257 /* GLFW_KEY_ENTER */, 0);
+    }
+
+    @Override
+    public void gamepadCancel() {
+        if (!booted) return;
+        nKeyDown(256 /* GLFW_KEY_ESCAPE */, 0);
+    }
+
+    @Override
+    public void gamepadTab(boolean forward) {
+        if (!booted) return;
+        nKeyDown(258 /* GLFW_KEY_TAB */, forward ? 0 : 1 /* GLFW_MOD_SHIFT */);
+    }
+
+    @Override
+    public void gamepadTabGroup(int dir) {
+        if (!booted) return;
+        nKeyDown(dir < 0 ? 263 : 262, 0);
+    }
+
+    @Override
+    public void gamepadScroll(float dy) {
+        if (!booted) return;
+        if (dy != 0) {
+            nScroll((int) Math.signum(dy));
+        }
+    }
+
+    @Override
+    public void onGamepad(boolean connected, String name) {
+        pushText("pause.gamepad", connected ? "PAD: " + name : "PAD: -");
+    }
+
+    // ============================================================================
+    // render
+    // ============================================================================
+    @Override
+    public void render() {
+        if (!booted || stack.isEmpty()) return;
+        long t0 = System.nanoTime();
+        nRender();
+        lastRenderNanos = System.nanoTime() - t0;
+        if (Double.isNaN(emaRenderNanos)) {
+            emaRenderNanos = lastRenderNanos;
+        } else {
+            emaRenderNanos = emaRenderNanos * 0.992 + lastRenderNanos * 0.008;
+        }
+    }
+
+    @Override
+    public void renderVeil() {
+        if (!booted || stack.isEmpty()) return;
+        try {
+            if (veil2d == null) {
+                veil2d = new bf.gfx.Ui2D(new bf.gfx.Shader("hud"));
+            }
+            float[] tint = bf.ui.UiTheme.rgba("veilTint");
+            String c = current();
+            boolean liveWorkspace = "inventory".equals(c) || "armor".equals(c)
+                || "crafting".equals(c) || "character".equals(c) || "codex".equals(c)
+                || "machine".equals(c);
+            float alpha = liveWorkspace ? 0.62F : 0.84F;
+            veil2d.begin(fbW, fbH);
+            veil2d.rect(0.0F, 0.0F, fbW, fbH, tint[0], tint[1], tint[2], alpha);
+            veil2d.end();
+        } catch (Throwable t) {
+            System.err.println("[r22] veil failed: " + t);
+        }
+    }
+
+    private bf.gfx.Ui2D veil2d;
+
+    // ---- toasts --------------------------------------------------------------------
+    private void pushToasts() {
+        var toasts = Ui.toastSnapshot();
+        StringBuilder sb = new StringBuilder();
+        for (var t : toasts) {
+            if (sb.length() > 0) sb.append(UNIT);
+            sb.append(clean(t.title)).append(FIELD).append(clean(t.body));
+        }
+        pushRows("ui.toasts", sb.toString(), null);
+        if (toasts.isEmpty() && wasToastsVisible) {
+            nHide("toasts");
+            wasToastsVisible = false;
+        } else if (!toasts.isEmpty() && !wasToastsVisible) {
+            nShow("toasts", 0b00);
+            wasToastsVisible = true;
+        }
+    }
+
+    private boolean wasToastsVisible;
+
+    // ---- held ghost ---------------------------------------------------------------
+    private void updateHeldGhost() {
+        var h = Ui.heldStack();
+        boolean held = h != null && !h.isEmpty();
+        // STAGE-3A: the ghost document gates its content on ui_heldVisible
+        // (data-visible="ui_heldVisible == 1") - push the real state, not
+        // just the nShow/nHide of the overlay document.
+        pushNum("ui.heldVisible", held ? 1.0 : 0.0);
+        if (!held) {
+            if (ghostShown) {
+                nHide("ghost");
+                ghostShown = false;
+            }
+            return;
+        }
+        if (!ghostShown) {
+            nShow("ghost", 0b00);
+            ghostShown = true;
+        }
+        pushText("ui.heldIcon", iconPath(h.itemId));
+        pushText("ui.heldName", heldName(h));
+        pushText("ui.heldCount", h.count > 1 ? String.valueOf(h.count) : "");
+        if (ghostX >= 0) {
+            nSetAttribute("ghost", "ghost", "style",
+                "position: absolute; left: " + (ghostX - 24) + "px; top: " + (ghostY - 24) + "px;");
+        }
+    }
+
+    private static String heldName(bf.game.ItemStack h) {
+        return bf.ui.prod.Screens.itemName(h.itemId) + " x" + h.count;
+    }
+
+    // ============================================================================
+    // display confirm transaction
+    // ============================================================================
+    @Override
+    public void beginDisplayConfirm() {
+        if (bf.ui.kit.DisplayService.get().applyCandidate()) {
+            displayConfirmVisible = true;
+            push("confirm");
+        } else {
+            Ui.notify("DISPLAY", "MODE REJECTED: " + bf.ui.kit.DisplayService.get().lastError());
+        }
+    }
+
+    @Override
+    public void finishDisplayConfirm(boolean keep) {
+        if (keep) {
+            bf.ui.kit.DisplayService.get().confirm();
+            Ui.notify("DISPLAY", "MODE KEPT: " + bf.ui.kit.DisplayService.get().candidateLabel());
+        } else {
+            bf.ui.kit.DisplayService.get().restore();
+            Ui.notify("DISPLAY", "PREVIOUS MODE RESTORED");
+        }
+        displayConfirmVisible = false;
+        if ("confirm".equals(current())) {
+            pop();
+        }
+    }
+
+    public boolean displayConfirmVisible() {
+        return displayConfirmVisible;
+    }
+
+    // ============================================================================
+    // misc facade surface
+    // ============================================================================
+    @Override
+    public void resize(int w, int h) {
+        fbW = w;
+        fbH = h;
+        if (!booted) return;
+        nResize(w, h);
+    }
+
+    @Override
+    public void setDpiRatio(float r) {
+        dpiRatio = r;
+        if (!booted) return;
+        nSetDensity(r);
+    }
+
+    @Override
+    public float[] elementBox(String doc, String id) {
+        if (!booted) return null;
+        float[] out = new float[4];
+        return nGetElementBox(doc, id, out) ? out : null;
+    }
+
+    @Override
+    public void forceRelayout() {
+        if (!booted) return;
+        nResize(fbW, fbH);
+    }
+
+    public static int fbW() {
+        return instance != null ? instance.fbW : 1280;
+    }
+
+    public static int fbH() {
+        return instance != null ? instance.fbH : 720;
+    }
+
+    // ---- harness helpers -----------------------------------------------------------
+    public static void clickById(String doc, String id) {
+        if (instance != null && instance.booted) {
+            nClickElementById(doc, id);
+        }
+    }
+
+    public static void setControlValue(String doc, String id, String value) {
+        if (instance != null && instance.booted) {
+            nSetControlValue(doc, id, value);
+        }
+    }
+
+    public static String getElementAttribute(String doc, String id, String attr) {
+        if (instance == null || !instance.booted) return null;
+        return nGetAttribute(doc, id, attr);
+    }
+
+    /** The row snapshot a path was last packed from (action-handling context). */
+    public static List<Map<String, Object>> rows(String path) {
+        RmlUi ui = instance;
+        return ui == null ? null : ui.rowSnapshot.get(path);
+    }
+
+    private void syncScreenBindings(String kitScreen) {
+        if (SETTINGS_TABS.contains(kitScreen)) {
+            Object q = KitDocument.MODEL.get("set.search");
+            nSetControlValue("settings", "search-set", q == null ? "" : String.valueOf(q));
+        }
+    }
+
+    public static String report() {
+        RmlUi ui = instance;
+        if (ui == null) return "rmlui: not booted";
+        return String.format(Locale.ROOT,
+            "rmlui: init=%.1fms render-ema=%.3fms push=%.2fms keys=%d fb=%dx%d dpi=%.2f stack=%d",
+            ui.initNanos / 1e6, ui.emaRenderNanos / 1e6, ui.lastPushNanos / 1e6, ui.lastPushCount,
+            ui.fbW, ui.fbH, ui.dpiRatio, ui.stack.size());
+    }
+
+    public static boolean bootedStatic() {
+        return instance != null && instance.booted;
+    }
+
+    /**
+     * Clean native teardown (documents closed, context released) so an abrupt
+     * process exit right after a gate report cannot land inside in-flight RmlUi
+     * frame code. Safe to call twice; headless/no-op when never booted.
+     */
+    public static void shutdown() {
+        RmlUi ui = instance;
+        if (ui == null || !ui.booted) return;
+        try {
+            nShutdown();
+        } catch (Throwable t) {
+            System.err.println("[r22] shutdown: " + t);
+        }
+        ui.booted = false;
+        instance = null;
+    }
+
+    // ============================================================================
+    // natives (see native/rmlui_bridge.cpp, class bf.ui.rml.RmlUi)
+    // ============================================================================
+    private static native long nInit(int width, int height, float dpiRatio, String dataDir);
+
+    private static native boolean nLoadFont(String path, String family, int style, int weight, boolean fallback);
+
+    private static native boolean nBindTexts(String[] paths);
+
+    private static native boolean nBindNums(String[] paths);
+
+    private static native boolean nBindRows(String[] paths);
+
+    private static native boolean nSet(String path, String value);
+
+    private static native boolean nSetNum(String path, double value);
+
+    private static native boolean nSetRows(String path, String packed);
+
+    private static native long nLoadDocument(String name, String path);
+
+    private static native void nShow(String name, int flags);
+
+    private static native void nHide(String name);
+
+    private static native void nFocusDocument(String name);
+
+    private static native boolean nSetControlValue(String doc, String id, String value);
+
+    private static native boolean nSetClass(String doc, String id, String cls, boolean on);
+
+    private static native boolean nSetAttribute(String doc, String id, String attr, String value);
+
+    private static native String nGetAttribute(String doc, String id, String attr);
+
+    private static native boolean nGetElementBox(String doc, String id, float[] out);
+
+    private static native void nClickElementById(String doc, String id);
+
+    private static native void nMouseMoved(int x, int y);
+
+    private static native void nMouseButtonDown(int button);
+
+    private static native void nMouseButtonUp(int button);
+
+    private static native void nMouseLeave();
+
+    private static native void nScroll(int delta);
+
+    private static native boolean nKeyDown(int glfwKey, int mods);
+
+    private static native void nTextInput(String text);
+
+    /** STAGE-3B diagnostics: live scrollbar state dump for one document. */
+    public static String debugScrollInfo(String doc) {
+        var ui = get();
+        return ui != null && ui.booted ? ui.nDebugScrollInfo(doc) : "<host down>";
+    }
+
+    private static native String nDebugScrollInfo(String doc);
+
+    private static native void nUpdate(float dt);
+
+    private static native void nRender();
+
+    private static native void nResize(int w, int h);
+
+    private static native void nSetDensity(float dpi);
+
+    private static native void nHideAll();
+
+    private static native boolean nIsPointOverUi(int x, int y);
+
+    private static native void nShutdown();
+}

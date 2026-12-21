@@ -1,0 +1,44 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "wpn_anvil_clamp_mk4a_shears_copy",
+ "note": "ROUND 12 dedicated weapon textures: bind by vertex colour; every face of this colour uses its weapon-material tile (16 px = 1 m, one tile per cuboid face through the shared R8 planar projection). Compiled from scripts/round12/assets/textures/*.tex.",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#262124",
+   "texture": "wpn_gunmetal_blue",
+   "textureAsset": "wpn_gunmetal_blue",
+   "target": "weapon"
+  },
+  {
+   "color": "#3A3F45",
+   "texture": "wpn_gunmetal",
+   "textureAsset": "wpn_gunmetal",
+   "target": "weapon"
+  },
+  {
+   "color": "#171B20",
+   "texture": "wpn_gunmetal_deep",
+   "textureAsset": "wpn_gunmetal_deep",
+   "target": "weapon"
+  },
+  {
+   "color": "#777C7A",
+   "texture": "wpn_iron",
+   "textureAsset": "wpn_iron",
+   "target": "weapon"
+  },
+  {
+   "color": "#C79A4B",
+   "texture": "wpn_brass",
+   "textureAsset": "wpn_brass",
+   "target": "weapon"
+  },
+  {
+   "color": "#B89B5E",
+   "texture": "wpn_brass_aged",
+   "textureAsset": "wpn_brass_aged",
+   "target": "weapon"
+  }
+ ]
+}

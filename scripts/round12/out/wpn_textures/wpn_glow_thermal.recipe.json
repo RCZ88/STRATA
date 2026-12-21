@@ -1,0 +1,32 @@
+{
+  "name": "wpn_glow_thermal",
+  "size": 16,
+  "metallic": 0.2,
+  "roughness": 0.25,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#ff4500"
+    },
+    {
+      "kind": "noise",
+      "dark": "#c22e00",
+      "light": "#ff8a3c",
+      "scale": 4,
+      "octaves": 3,
+      "amount": 0.45
+    },
+    {
+      "kind": "veins",
+      "color": "#ffd890",
+      "scale": 3,
+      "amount": 0.12
+    },
+    {
+      "kind": "bevel",
+      "light": "#ffb06040",
+      "dark": "#801c00",
+      "width": 1
+    }
+  ]
+}

@@ -189,7 +189,7 @@ public final class SaveManager {
       }
    }
 
-   public void saveMachines(long var1, List<SaveManager.MachineRow> var3) {
+   public void saveMachines(long var1, List<MachineRow> var3) {
       if (this.available() && var3 != null) {
          try {
             try (PreparedStatement var4 = this.db.prepareStatement("DELETE FROM machines WHERE seed = ?")) {
@@ -199,7 +199,7 @@ public final class SaveManager {
 
             try (PreparedStatement var12 = this.db
                   .prepareStatement("INSERT INTO machines(seed, x, y, z, in_key, in_count, out_key, out_count, progress) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-               for (SaveManager.MachineRow var6 : var3) {
+               for (MachineRow var6 : var3) {
                   var12.setLong(1, var1);
                   var12.setInt(2, var6.x);
                   var12.setInt(3, var6.y);
@@ -221,7 +221,7 @@ public final class SaveManager {
       }
    }
 
-   public List<SaveManager.MachineRow> readMachines(long var1) {
+   public List<MachineRow> readMachines(long var1) {
       ArrayList var3 = new ArrayList();
       if (!this.available()) {
          return var3;
@@ -232,7 +232,7 @@ public final class SaveManager {
             try (ResultSet var5 = var4.executeQuery()) {
                while (var5.next()) {
                   var3.add(
-                     new SaveManager.MachineRow(
+                     new MachineRow(
                         var5.getInt(1), var5.getInt(2), var5.getInt(3), var5.getString(4), var5.getInt(5), var5.getString(6), var5.getInt(7), var5.getInt(8)
                      )
                   );
@@ -346,7 +346,7 @@ public final class SaveManager {
             if (var3 != null) {
                // S6: SIZE 45 - old saves get "-" (empty) for the new slots
                // through the getOrDefault read path (additive-safe).
-               for (int var5 = 0; var5 < bf.game.PlayerInventory.SIZE; var5++) {
+               for (int var5 = 0; var5 < PlayerInventory.SIZE; var5++) {
                   ItemStack var6 = var3.get(var5);
                   this.putMeta("inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
                }
@@ -371,7 +371,7 @@ public final class SaveManager {
       } else {
          ArrayList var2 = new ArrayList();
 
-         for (int var3 = 0; var3 < bf.game.PlayerInventory.SIZE; var3++) {
+         for (int var3 = 0; var3 < PlayerInventory.SIZE; var3++) {
             String var4 = var1.getOrDefault("inv_" + var3, "-");
             if (var4 != null && !var4.equals("-")) {
                try {
@@ -577,7 +577,7 @@ public final class SaveManager {
       }
    }
 
-   public Map<Long, SaveManager.ChunkExtras> loadExtras(long var1) {
+   public Map<Long, ChunkExtras> loadExtras(long var1) {
       HashMap var3 = new HashMap();
       if (!this.available()) {
          return var3;
@@ -598,7 +598,7 @@ public final class SaveManager {
                   short[] var14 = shapesFromBytes(var10);
                   byte[] var15 = heightsFromBytes(var11);
                   if (var12 != null || var13 != null || var14 != null || var15 != null) {
-                     var3.put(Chunk.key(var6, var7), new SaveManager.ChunkExtras(var12, var13, var14, var15));
+                     var3.put(Chunk.key(var6, var7), new ChunkExtras(var12, var13, var14, var15));
                   }
                }
             }
@@ -695,6 +695,66 @@ public final class SaveManager {
       return this.saveAll(var1, var2, var3, var4, null);
    }
 
+   /** R21 FRAME-DROP FIX (the periodic random freeze): when the async batch
+    * writer is unavailable (sqlite-jdbc failure, WAL lock, classpath), the
+    * old fallback wrote EVERY modified chunk in ONE call on the render thread
+    * - a multi-hundred-ms hitch every autosave. The budgeted fallback
+    * writes at most maxChunks images per call; the caller retries 2 s later
+    * while edited chunks remain, so the same work spreads over a few frames
+    * instead of one. Player/machine/ledger metadata still commits in FULL
+    * every call (cheap, single rows). Returns chunks written this call
+    * (negative on failure, as saveAll), and leaves var1 chunks modified until
+    * they are actually persisted. */
+   public int saveAllBudgeted(World var1, Player var2, PlayerInventory var3, int var4,
+                              WorldStateLedger var5, int maxChunks) {
+      if (!this.available()) {
+         return -1;
+      }
+      if (this.writer != null) {
+         // the async writer is live - the enqueue path is already hitch-free
+         return this.saveAll(var1, var2, var3, var4, var5);
+      }
+      int written = 0;
+      try {
+         this.db.setAutoCommit(false);
+
+         for (Chunk var8 : var1.map.values()) {
+            if (written >= maxChunks) {
+               break;
+            }
+
+            if (var8.modified) {
+               this.saveChunk(var8);
+               written++;
+            }
+         }
+
+         this.savePlayer(var1, var2, var3, var4);
+         if (var1.electrical != null) {
+            this.saveMachines(var1.seed, var1.electrical.machineRows());
+         }
+
+         if (var5 != null) {
+            var5.write(this.db, var1.seed);
+         }
+
+         this.db.commit();
+         this.db.setAutoCommit(true);
+         return written;
+      } catch (Exception var10) {
+         this.lastError = var10.getMessage();
+
+         try {
+            this.db.rollback();
+            this.db.setAutoCommit(true);
+         } catch (Exception var9) {
+         }
+
+         System.err.println("[save] budgeted saveAll failed: " + var10);
+         return -1;
+      }
+   }
+
    public int saveAll(World var1, Player var2, PlayerInventory var3, int var4, WorldStateLedger var5) {
       if (!this.available()) {
          return -1;
@@ -742,7 +802,7 @@ public final class SaveManager {
       if (var1 == null || !var1.modified || !this.available()) {
          return false;
       } else if (this.writer != null) {
-         this.enqueueImages(new SaveManager.ChunkImage[]{capture(var1)});
+         this.enqueueImages(new ChunkImage[]{capture(var1)});
          return true;
       } else {
          this.saveChunk(var1);
@@ -783,12 +843,12 @@ public final class SaveManager {
       return this.writerBusy.get();
    }
 
-   private static SaveManager.ChunkImage capture(Chunk var0) {
+   private static ChunkImage capture(Chunk var0) {
       byte[] var1 = new byte[131328];
       System.arraycopy(var0.blocks, 0, var1, 0, 65536);
       System.arraycopy(var0.flow, 0, var1, 65536, 65536);
       System.arraycopy(var0.biome, 0, var1, 131072, 256);
-      return new SaveManager.ChunkImage(
+      return new ChunkImage(
          var0.worldSeed,
          var0.cx,
          var0.cz,
@@ -840,16 +900,16 @@ public final class SaveManager {
    private void writeBatch(
       Connection var1,
       long var2,
-      List<SaveManager.ChunkImage> var4,
+      List<ChunkImage> var4,
       Map<String, String> var5,
-      List<SaveManager.MachineRow> var6,
+      List<MachineRow> var6,
       Map<String, String[]> var7,
       WorldStateLedger var8
    ) throws Exception {
       var1.setAutoCommit(false);
 
       try {
-         for (SaveManager.ChunkImage var10 : var4) {
+         for (ChunkImage var10 : var4) {
             writeChunkImage(var1, var10);
          }
 
@@ -866,7 +926,7 @@ public final class SaveManager {
 
          var1.commit();
 
-         for (SaveManager.ChunkImage var17 : var4) {
+         for (ChunkImage var17 : var4) {
             if (var17.live != null && var17.live.editVersion == var17.version) {
                var17.live.modified = false;
             }
@@ -876,7 +936,7 @@ public final class SaveManager {
       }
    }
 
-   private static void writeChunkImage(Connection var0, SaveManager.ChunkImage var1) throws Exception {
+   private static void writeChunkImage(Connection var0, ChunkImage var1) throws Exception {
       ByteArrayOutputStream var2 = new ByteArrayOutputStream(var1.raw.length / 4);
 
       try (DeflaterOutputStream var3 = new DeflaterOutputStream(var2, new Deflater(4))) {
@@ -908,7 +968,7 @@ public final class SaveManager {
       }
    }
 
-   private static void saveMachinesOn(Connection var0, long var1, List<SaveManager.MachineRow> var3) throws Exception {
+   private static void saveMachinesOn(Connection var0, long var1, List<MachineRow> var3) throws Exception {
       if (var3 != null) {
          try (PreparedStatement var4 = var0.prepareStatement("DELETE FROM machines WHERE seed = ?")) {
             var4.setLong(1, var1);
@@ -919,7 +979,7 @@ public final class SaveManager {
             try (PreparedStatement var11 = var0.prepareStatement(
                   "INSERT INTO machines(seed, x, y, z, in_key, in_count, out_key, out_count, progress) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)"
                )) {
-               for (SaveManager.MachineRow var6 : var3) {
+               for (MachineRow var6 : var3) {
                   var11.setLong(1, var1);
                   var11.setInt(2, var6.x);
                   var11.setInt(3, var6.y);
@@ -970,7 +1030,7 @@ public final class SaveManager {
          var4.put("equipped", var1.equipment.encoded());
       }
       if (var2 != null) {
-         for (int var5 = 0; var5 < bf.game.PlayerInventory.SIZE; var5++) {
+         for (int var5 = 0; var5 < PlayerInventory.SIZE; var5++) {
             ItemStack var6 = var2.get(var5);
             var4.put("inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
          }
@@ -980,7 +1040,7 @@ public final class SaveManager {
       return var4;
    }
 
-   private void enqueueImages(SaveManager.ChunkImage[] var1) {
+   private void enqueueImages(ChunkImage[] var1) {
       if (this.writer != null && var1 != null && var1.length > 0) {
          this.writer.submit(() -> {
             try {

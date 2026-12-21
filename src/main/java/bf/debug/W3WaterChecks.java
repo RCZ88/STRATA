@@ -398,8 +398,8 @@ public final class W3WaterChecks {
       check("r19/w3: a bare rig cannot water-lunge (the request falls through)", !bareLunge);
       bare.stamina = 100.0F;
       boolean dodgeKept = bare.actions.tryDodge(bare, 0.0, -1.0);
-      check("r19/w3: Q stays the dash-stroke dodge for a bare rig (Q preserved)",
-            dodgeKept && bare.actions.state() == PlayerActions.State.ROLL);
+      check("r19/w3: Q stays the dash-stroke dodge for a bare rig (Q preserved; R2/T3: directional dodge = DASH state)",
+            dodgeKept && bare.actions.state() == PlayerActions.State.DASH);
 
       // -- 4-piece bathysphere through the LIVE armor registry (R18 pattern)
       Player diver = new Player(w);

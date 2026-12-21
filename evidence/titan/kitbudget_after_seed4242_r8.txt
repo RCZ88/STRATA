@@ -1,0 +1,80 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[designbridge] ROUND 9 contract: 277 models loaded, 0 rejected; units declared 16 / undeclared 261 (vox/16 assumed per contract); sockets objects loaded 158, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=351, out=134, in=22, out_back=13, in_back=18}; latched-unknown (clip:token) count 0
+[designbridge] 75 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 4 strata.flora.v1 assets loaded
+[kitbudget] seed=4242 radius=8 accumCapacityFloats=524288 (= 40329 verts, 2048 KB)
+[kitbudget] designbridge models=277 floraMeshes=4
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 32/33 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 1359 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] 33 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[machines] starter worksite stamped at -18,64,-24 (2x hydro_turbine 12-head sources + crusher/smelter/brazier/floodlight/capacitor from machines.json)
+[kitbudget] chunksGenerated+decorated=225
+
+[kitbudget] ==== LOADED-WORLD KIT POPULATION ====
+[kitbudget] total kit cells (all loaded chunks, no frustum cull) = 15083
+[kitbudget] total float need = 26770068 floats = 51.1x the buffer (524288)
+[kitbudget]   arc_brazier (id 132 -> arc_brazier)                        cells=     1 floats=    16848 (  3.2% of buffer)
+[kitbudget]   bramble_vine (id 170 -> bramble_vine)                      cells=   969 floats=  3174444 (605.5% of buffer)
+[kitbudget]   capacitor_bank (id 134 -> capacitor_bank)                  cells=     1 floats=    20124 (  3.8% of buffer)
+[kitbudget]   cedar_canopy_plate (id 169 -> cedar_canopy_plate)          cells= 13422 floats=  6281496 (1198.1% of buffer)
+[kitbudget]   floodlight_tower (id 131 -> floodlight_tower)              cells=     1 floats=    18720 (  3.6% of buffer)
+[kitbudget]   flora_prop (id 241 -> calciform_commuter_grove_2)          cells=    43 floats=   321984 ( 61.4% of buffer)
+[kitbudget]   flora_prop (id 241 -> calciform_commuter_grove_3)          cells=    62 floats=   464256 ( 88.5% of buffer)
+[kitbudget]   flora_prop (id 241 -> flora_capacitor_bracket_shelf_2)     cells=    58 floats=   298584 ( 57.0% of buffer)
+[kitbudget]   flora_prop (id 241 -> flora_capacitor_bracket_shelf_3)     cells=    51 floats=   262548 ( 50.1% of buffer)
+[kitbudget]   flora_prop (id 241 -> flora_grove_duskcap_fern)            cells=   108 floats= 13250952 (2527.4% of buffer)
+[kitbudget]   flora_prop (id 241 -> flora_sluice_siphon_reed_2)          cells=    72 floats=   572832 (109.3% of buffer)
+[kitbudget]   flora_prop (id 241 -> flora_sluice_siphon_reed_3)          cells=    80 floats=   636480 (121.4% of buffer)
+[kitbudget]   flora_prop (id 241 -> tree_sluice_cedar_s)                 cells=    59 floats=   552240 (105.3% of buffer)
+[kitbudget]   hydro_turbine (id 118 -> hydro_turbine)                    cells=     2 floats=    44928 (  8.6% of buffer)
+[kitbudget]   mag_rail_plate (id 188 -> mag_rail_plate)                  cells=   126 floats=   353808 ( 67.5% of buffer)
+[kitbudget]   ore_crusher (id 120 -> ore_crusher)                        cells=     1 floats=    15912 (  3.0% of buffer)
+[kitbudget]   relay_pylon (id 119 -> relay_pylon)                        cells=    26 floats=   462384 ( 88.2% of buffer)
+[kitbudget]   thermal_smelter (id 121 -> thermal_smelter)                cells=     1 floats=    21528 (  4.1% of buffer)
+[kitbudget] (machines pre-spend the first 138060 floats = 26.3% of the buffer before ANY nature draws)
+
+[kitbudget] ==== SIMULATED PER-FRAME SPEND - BEFORE (R15 semantics: every kit cell competes) ====
+[kitbudget] drawn=124 cells (0.8% of population)  dropped=14972 cells (99.3%)
+[kitbudget] dropped breakdown: canopy-plate cells=14285  flora_prop carriers=421  flora mesh species=107  other kit=159
+[kitbudget]   DROPPED arc_brazier                              1 cells
+[kitbudget]   DROPPED bramble_vine                             965 cells
+[kitbudget]   DROPPED capacitor_bank                           1 cells
+[kitbudget]   DROPPED cedar_canopy_plate                       13320 cells
+[kitbudget]   DROPPED floodlight_tower                         1 cells
+[kitbudget]   DROPPED flora_prop                               528 cells
+[kitbudget]   DROPPED hydro_turbine                            2 cells
+[kitbudget]   DROPPED mag_rail_plate                           126 cells
+[kitbudget]   DROPPED ore_crusher                              1 cells
+[kitbudget]   DROPPED relay_pylon                              26 cells
+[kitbudget]   DROPPED thermal_smelter                          1 cells
+
+[kitbudget] ==== AFTER (ENG-T1 KIT OPTION A: statics baked per chunk) ====
+[kitbudget] baked-static cells=15078 (100.0% of population)  floats=26676936 = 101.76 MB VRAM = 1768.68 floats per loaded cell
+[kitbudget] dynamic-remainder cells=5  floats=93132 (needs FITS of the 524,288-float accum; machines pre-spend 138060 first)
+[kitbudget] drawn=15083 cells (100.0% of population)  dropped=0 cells (0.000%)
+[kitbudget] VRAM: baked statics 101.76 MB + per-frame accum 2.0 MB (unchanged) = 103.76 MB total @ r8
+
+[kitbudget] ==== TREE MATERIAL -> BLOCK RESOLUTION (StructureLoader) ====
+[kitbudget]   tree_sluice_cedar_m: mat1=buttress_cedar_log(id 168, rt0) mat2=buttress_cedar_log(id 168, rt0) mat3=cedar_canopy_plate(id 169, rt3) mat4=cedar_canopy_plate(id 169, rt3) mat5=bramble_vine(id 170, rt3) mat6=mag_rail_plate(id 188, rt3) mat7=conduit_trim(id 140, rt0) mat8=cast_concrete_brut(id 231, rt0) 
+[kitbudget]   tree_sluice_cedar_l: mat1=buttress_cedar_log(id 168, rt0) mat2=buttress_cedar_log(id 168, rt0) mat3=cedar_canopy_plate(id 169, rt3) mat4=cedar_canopy_plate(id 169, rt3) mat5=bramble_vine(id 170, rt3) mat6=mag_rail_plate(id 188, rt3) mat7=conduit_trim(id 140, rt0) mat8=cast_concrete_brut(id 231, rt0) 
+[kitbudget]   tree_sluice_cedar_xl: mat1=buttress_cedar_log(id 168, rt0) mat2=buttress_cedar_log(id 168, rt0) mat3=cedar_canopy_plate(id 169, rt3) mat4=cedar_canopy_plate(id 169, rt3) mat5=bramble_vine(id 170, rt3) mat6=mag_rail_plate(id 188, rt3) mat7=conduit_trim(id 140, rt0) mat8=cast_concrete_brut(id 231, rt0) 
+[kitbudget]   tree_cinder_banyan_l: mat1=ash_soil(id 172, rt0) mat2=iron_pine_trunk(id 215, rt0) mat3=iron_pine_trunk(id 215, rt0) mat4=cooled_ingot(id 176, rt3) mat5=cooled_ingot(id 176, rt3) mat6=mag_rail_plate(id 188, rt3) mat7=arc_conduit_core(id 155, rt0) 
+[kitbudget]   tree_cinder_banyan_xl: mat1=ash_soil(id 172, rt0) mat2=iron_pine_trunk(id 215, rt0) mat3=iron_pine_trunk(id 215, rt0) mat4=cooled_ingot(id 176, rt3) mat5=cooled_ingot(id 176, rt3) mat6=mag_rail_plate(id 188, rt3) mat7=arc_conduit_core(id 155, rt0) 
+[kitbudget]   tree_spire_cypress_l: mat1=cast_concrete_brut(id 231, rt0) mat2=cast_concrete_brut(id 231, rt0) mat3=brushed_brass(id 123, rt0) mat4=mag_rail_plate(id 188, rt3) mat5=cloud_moss(id 187, rt3) mat6=cloud_moss(id 187, rt3) 
+[kitbudget]   tree_spire_cypress_xl: mat1=cast_concrete_brut(id 231, rt0) mat2=cast_concrete_brut(id 231, rt0) mat3=brushed_brass(id 123, rt0) mat4=mag_rail_plate(id 188, rt3) mat5=cloud_moss(id 187, rt3) mat6=cloud_moss(id 187, rt3) 
+[kitbudget]   tree_abyssal_mangrove_l: mat1=abyssal_chitin(id 117, rt0) mat2=coolant_pipe(id 177, rt3) mat3=brushed_brass(id 123, rt0) mat4=abyssal_kelp(id 182, rt3) mat5=abyssal_kelp(id 182, rt3) 
+[kitbudget]   tree_abyssal_mangrove_xl: mat1=abyssal_chitin(id 117, rt0) mat2=coolant_pipe(id 177, rt3) mat3=brushed_brass(id 123, rt0) mat4=abyssal_kelp(id 182, rt3) mat5=abyssal_kelp(id 182, rt3) 
+[kitbudget]   tree_conduit_strangler_l: mat1=coolant_pipe(id 177, rt3) mat2=conduit_trim(id 140, rt0) mat3=bracket_shelf_fungus(id 235, rt0) mat4=cast_concrete_brut(id 231, rt0) mat5=arc_conduit_core(id 155, rt0) 
+
+[kitbudget] ==== VERDICT (ENG-T1 gate evidence) ====
+[kitbudget] BEFORE: the R15 per-frame walk drew 124/15083 cells (0.8%), dropped 14972 (99.3%) - machines first, nature last, silent break at capacity.
+[kitbudget] AFTER (KIT OPTION A): the whole loaded static population is baked per chunk and drawn; the per-frame accum walks only 5 dynamic cells.
+[kitbudget] ENG-T1 target 'zero dropped for the visible set': statics drawn=ALL(15078), dynamics drawn=5 dropped=0 - PASS

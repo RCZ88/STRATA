@@ -28,9 +28,9 @@ final class R14Checks {
 
     static bf.ui.kit.KitApp.Services services() {
         return new bf.ui.kit.KitApp.Services() {
-            @Override public bf.game.GameState state() { return state; }
-            @Override public bf.entity.Player player() { return null; }
-            @Override public bf.game.PlayerInventory inventory() { return inv; }
+            @Override public GameState state() { return state; }
+            @Override public Player player() { return null; }
+            @Override public PlayerInventory inventory() { return inv; }
             @Override public bf.item.Equipment equipment() { return equipment; }
             @Override public bf.item.WeaponLoadout loadout() { return new bf.item.WeaponLoadout(); }
             @Override public boolean creativeMode() { return false; }
@@ -39,7 +39,7 @@ final class R14Checks {
             @Override public void regenerate(long seed) { }
             @Override public int saveNow() { return 0; }
             @Override public void quit() { }
-            @Override public void dropStack(bf.game.ItemStack stack) {
+            @Override public void dropStack(ItemStack stack) {
                 if (stack != null && !stack.isEmpty()) dropped += stack.count;
             }
             @Override public boolean equipPiece(int itemId) {
@@ -81,7 +81,7 @@ final class R14Checks {
         for (ItemStack st : inv.slots) {
             if (!st.isEmpty()) n += st.count;
         }
-        bf.game.ItemStack held = bf.ui.kit.KitApp.heldStack();
+        ItemStack held = bf.ui.kit.KitApp.heldStack();
         if (held != null && !held.isEmpty()) n += held.count;
         for (int i = 0; i < 4; i++) {
             if (equipment.slot(i) > 0) n += 1;
@@ -204,7 +204,9 @@ final class R14Checks {
             }
             check("r14 registry: schema r13.2 carries " + all.size() + " settings ("
                 + g + " graphics + " + d + " display + " + a + " audio + " + sim + " sim + " + cam + " camera)",
-                g == 13 && d == 8 && a == 5 && sim == 3 && cam == 20 && all.size() == 49);
+                // R21 added graphics.waterWaves + graphics.textureQuality (+2)
+                // and display.renderDistance (+1): 15 + 9 + 5 + 3 + 20 = 52.
+                g == 15 && d == 9 && a == 5 && sim == 3 && cam == 20 && all.size() == 52);
             // STRATA-1.0.1: the tiered quality rows exist with real consumers
             check("r14 registry: shadow/GI/bloom QUALITY tier rows registered",
                 bf.gfx.SettingsRegistry.byId("graphics.shadowQuality") != null
@@ -364,7 +366,7 @@ final class R14Checks {
             bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             int heldNow = bf.ui.kit.KitApp.heldStack() == null || bf.ui.kit.KitApp.heldStack().isEmpty()
                 ? 0 : bf.ui.kit.KitApp.heldStack().count;
-            bf.game.ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
+            ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
             if (heldSt != null && !heldSt.isEmpty()) {
                 bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             }
@@ -898,7 +900,7 @@ final class R14Checks {
                 Math.abs(p2.z - 8.0) > 3.0);
 
             // ---- P7: projectile trajectory is a drag-damped parabola ------------
-            bf.entity.ProjectileSpec spec = new bf.entity.ProjectileSpec();
+            ProjectileSpec spec = new ProjectileSpec();
             spec.id = "r14_audit";
             spec.gravityScale = 0.5F;
             spec.drag = 0.99F;
@@ -1005,11 +1007,11 @@ final class R14Checks {
             c.stage = bf.world.Chunk.Stage.TERRAIN;
             c.modified = true;
             w.map.put(bf.world.Chunk.key(2, -3), c);
-            bf.entity.Player p = new bf.entity.Player(w);
+            Player p = new Player(w);
             p.setPosition(4.5, 22.2, 4.5);
             p.health = 11;
             p.xp = 5;
-            bf.game.PlayerInventory pi = new bf.game.PlayerInventory();
+            PlayerInventory pi = new PlayerInventory();
             bf.world.save.WorldStateLedger ledger = new bf.world.save.WorldStateLedger();
             sm.enableAsyncWriter();
             check("r14b autosave: async writer live", sm.asyncWriterLive());

@@ -1,0 +1,27 @@
+{
+  "name": "wpn_lens_glass",
+  "size": 16,
+  "metallic": 0.1,
+  "roughness": 0.1,
+  "layers": [
+    {
+      "kind": "gradient",
+      "from": "#a8e6f0",
+      "to": "#c8f0f8",
+      "dir": "v"
+    },
+    {
+      "kind": "stripes",
+      "a": "#b4e8f2",
+      "b": "#a0dcea",
+      "size": 3,
+      "dir": "h"
+    },
+    {
+      "kind": "bevel",
+      "light": "#eafcff",
+      "width": 1,
+      "dark": "#6fa8b830"
+    }
+  ]
+}

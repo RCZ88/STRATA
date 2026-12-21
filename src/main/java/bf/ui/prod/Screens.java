@@ -4,6 +4,7 @@ import bf.game.Crafting;
 import bf.game.ItemStack;
 import bf.game.PlayerInventory;
 import bf.ui.kit.KitApp;
+import bf.ui.Ui;
 import bf.ui.kit.KitDocument;
 import bf.ui.kit.KitElement;
 import bf.ui.kit.KitStyle;
@@ -104,7 +105,7 @@ public final class Screens {
     public static void bindFrame() {
         KitApp.Services s = svcRef;
         if (s == null) return;
-        bindFrame(KitApp.current() == null ? "" : KitApp.current());
+        bindFrame(Ui.current() == null ? "" : Ui.current());
     }
 
     /** per-screen bind pass; the screen name is a parameter so the headless
@@ -145,7 +146,7 @@ public final class Screens {
             sb.append(st.isEmpty() ? 0 : st.itemId).append('x')
                 .append(st.count).append(':').append(st.durability).append(';');
         }
-        ItemStack h = KitApp.heldStack();
+        ItemStack h = Ui.heldStack();
         sb.append(h == null || h.isEmpty() ? '-' : h.itemId + "x" + h.count);
         return sb.toString();
     }
@@ -514,7 +515,7 @@ public final class Screens {
     private static String craftSig = "";
 
     private static String heldLabel() {
-        ItemStack h = KitApp.heldStack();
+        ItemStack h = Ui.heldStack();
         if (h == null || h.isEmpty()) return "";
         return nameOf(h.itemId) + (h.count > 1 ? " x" + h.count : "");
     }
@@ -525,6 +526,8 @@ public final class Screens {
         m.put("icon", st.isEmpty() ? 0 : st.itemId);
         m.put("count", st.isEmpty() || st.count <= 1 ? "" : String.valueOf(st.count));
         m.put("name", st.isEmpty() ? "" : nameOf(st.itemId));
+        // R22: the selection channel for the RmlUi host (i1 in the packed row)
+        m.put("sel", invSelected == slotIndex);
         // S3: the extended per-item tooltip fields (title/body/facts)
         m.put("desc", itemDescriptor(st));
         m.put("tierLine", itemTierLine(st));
@@ -629,7 +632,7 @@ public final class Screens {
             }
             s.toast("CALIBRATED +" + res.level
                 + (st.enhLevel % 4 == 0 ? "  SUBSTAT SLOT UNLOCKED" : ""));
-            KitApp.notify("LATHE", "CALIBRATED +" + res.level);
+            Ui.notify("LATHE", "CALIBRATED +" + res.level);
         } else {
             s.toast(res.reason);
         }
@@ -673,7 +676,7 @@ public final class Screens {
             comps.append(e.getValue()).append("x ").append(nameOf(e.getKey()));
         }
         s.toast("SALVAGED x" + count + " -> " + comps);
-        KitApp.notify("SALVAGE", "x" + count + " " + itemName);
+        Ui.notify("SALVAGE", "x" + count + " " + itemName);
     }
 
     /** legacy-parity click semantics, extended with full identity preservation.
@@ -681,7 +684,7 @@ public final class Screens {
     private static void clickInvSlot(int slotIndex, int button, int mods) {
         PlayerInventory inv = svcRef.inventory();
         ItemStack slot = inv.get(slotIndex);
-        ItemStack held = KitApp.heldStack();
+        ItemStack held = Ui.heldStack();
         boolean shift = (mods & 1) != 0;
 
         if (shift && (held == null || held.isEmpty()) && !slot.isEmpty()) {
@@ -692,36 +695,36 @@ public final class Screens {
             if (!slot.isEmpty()) {
                 if (button == 2) {
                     ItemStack half = inv.splitHalf(slotIndex); // authoritative split
-                    if (half != null) KitApp.setHeld(half, slotIndex);
+                    if (half != null) Ui.setHeld(half, slotIndex);
                 } else {
                     ItemStack picked = copyStack(slot);
                     inv.clearSlot(slotIndex);
-                    KitApp.setHeld(picked, slotIndex);
+                    Ui.setHeld(picked, slotIndex);
                 }
             }
             return;
         }
         if (button == 2) {
             inv.placeOne(slotIndex, held); // authoritative single-place
-            if (held.count <= 0) KitApp.setHeld(null, -1);
+            if (held.count <= 0) Ui.setHeld(null, -1);
             return;
         }
         if (slot.isEmpty()) {
             writeStack(slot, held);
-            KitApp.setHeld(null, -1);
+            Ui.setHeld(null, -1);
             invSelected = slotIndex;
             return;
         }
         if (slot.itemId == held.itemId && slot.maxStack() > 1) {
             int remainder = slot.add(held.count);
             held.count = remainder;
-            if (remainder <= 0) KitApp.setHeld(null, -1);
+            if (remainder <= 0) Ui.setHeld(null, -1);
             return;
         }
         ItemStack swapIn = copyStack(held);
         ItemStack swapOut = copyStack(slot);
         writeStack(slot, swapIn);
-        KitApp.setHeld(swapOut, slotIndex);
+        Ui.setHeld(swapOut, slotIndex);
     }
 
     // ===================================================== CRAFTING
@@ -904,7 +907,7 @@ public final class Screens {
 
         // owned compatible pieces, deduped by id, sorted mk-desc
         Map<Integer, Integer> owned = new LinkedHashMap<>();
-        for (int i = 0; i < bf.game.PlayerInventory.SIZE; i++) {
+        for (int i = 0; i < PlayerInventory.SIZE; i++) {
             var st = s.inventory().get(i);
             if (st.isEmpty()) continue;
             var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
@@ -1095,6 +1098,20 @@ public final class Screens {
                     case bf.ui.GuideData.Entry.KEYS -> {
                         m.put("isKeys", true);
                         m.put("text", e.text);
+                        // R22: the KEYS card reads the LIVE keybinds (label +
+                        // resolved action keys) so the RmlUi codex can render
+                        // real keycaps - the same resolver the legacy path used.
+                        m.put("label", e.label == null ? "" : e.label);
+                        if (e.actions != null && e.text == null) {
+                            StringBuilder kb = new StringBuilder();
+                            for (String a : e.actions) {
+                                Integer kc = bf.game.Keybinds.all().get(a);
+                                if (kc == null) continue;
+                                if (kb.length() > 0) kb.append("  +  ");
+                                kb.append(bf.game.Keybinds.keyName(kc));
+                            }
+                            m.put("text", kb.toString());
+                        }
                     }
                     case bf.ui.GuideData.Entry.CARD -> {
                         m.put("isCard", true);
@@ -1155,6 +1172,7 @@ public final class Screens {
     private static void syncSettingsRows() {
         String q = settingsSearch.toLowerCase(Locale.ROOT).trim();
         for (String screen : new String[]{"graphics", "display", "audio", "sim", "camera"}) {
+            pushSettingRowsToModel(screen);
             KitDocument d = KitApp.document(screen);
             if (d == null) continue;
             KitElement rows = KitApp.findByRawId(d.root, screen + ".rows");
@@ -1255,9 +1273,11 @@ public final class Screens {
     }
 
     private static void bindSettings(KitApp.Services s) {
-        String screen = KitApp.current();
+        String screen = Ui.current();
         KitDocument d = KitApp.document(screen);
-        if (d == null) return;
+        // R22: the search filter + MODEL writes are host-agnostic (the RmlUi
+        // host has no KitDocument); only the KitElement control sync below
+        // needs the Kit tree, and it is inert when d == null.
         // R14B P1: the settings search box drives row filtering
         Object sv = KitDocument.MODEL.get("set.search");
         String q = sv == null ? "" : String.valueOf(sv);
@@ -1265,8 +1285,12 @@ public final class Screens {
             settingsSearch = q;
             syncSettingsRows();
         }
-        KitElement rows = KitApp.findByRawId(d.root, screen + ".rows");
-        if (rows != null) {
+        // R22: the registry-driven row lists for the RmlUi settings tabs
+        for (String tab : new String[]{"graphics", "display", "audio", "sim", "camera"}) {
+            pushSettingRowsToModel(tab);
+        }
+        KitElement rows = d == null ? null : KitApp.findByRawId(d.root, screen + ".rows");
+        if (d != null && rows != null) {
             for (KitElement row : rows.children) {
                 String sid = row.id != null && row.id.startsWith("row-") ? row.id.substring(4) : null;
                 if (sid == null) continue;
@@ -1301,7 +1325,7 @@ public final class Screens {
                 ? rt.gpuName.toUpperCase() + " (VENDOR " + rt.glVendor.toUpperCase() + ")"
                 : "GL CONTEXT NOT UP YET";
             setIfChanged("disp.gpuActive", "ACTIVE NOW: " + active);
-            java.util.List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
+            List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
             setIfChanged("disp.gpuDetected", "DETECTED ADAPTERS: "
                 + (adapters.isEmpty() ? "ENUMERATION UNAVAILABLE ON THIS PLATFORM" : String.join(" | ", adapters)));
             setIfChanged("disp.gpuSaved", bf.gfx.GpuPrefs.savedModeLabel());
@@ -1329,7 +1353,7 @@ public final class Screens {
     // ===================================================== CONFIRM
     private static void bindConfirm() {
         bf.ui.kit.DisplayService ds = bf.ui.kit.DisplayService.get();
-        if (KitApp.displayConfirmVisible()) {
+        if (Ui.displayConfirmVisible()) {
             setIfChanged("confirm.title", "KEEP THIS DISPLAY MODE?");
             setIfChanged("confirm.body", ds.candidateLabel() + "  -  REVERTING IN "
                 + String.format(Locale.ROOT, "%.0f", ds.secondsLeft()) + "S");
@@ -1349,29 +1373,46 @@ public final class Screens {
         }
         switch (action) {
             // ---- navigation
-            case "nav.close" -> KitApp.pop();
-            case "nav.pause" -> KitApp.show("pause");
-            case "nav.continue" -> KitApp.close();
-            case "nav.inventory" -> KitApp.show("inventory");
-            case "nav.crafting" -> KitApp.show("crafting");
-            case "nav.armor" -> KitApp.show("armor");
-            case "nav.character" -> KitApp.show("character");
-            case "nav.controls" -> KitApp.show("controls");
-            case "nav.codex" -> KitApp.show("codex");
-            case "nav.graphics" -> KitApp.show("graphics");
-            case "nav.display" -> KitApp.show("display");
-            case "nav.camera" -> KitApp.show("camera");
-            case "nav.audio" -> KitApp.show("audio");
-            case "nav.sim" -> KitApp.show("sim");
-            // UI INTEGRATION HANDOFF section 5: MAIN MENU is reachable from
-            // pause. Zero data loss: the live world is saved BEFORE the hub
-            // opens (the hub's SAVE AND QUIT stays the only path to exit).
-            case "nav.mainMenu" -> {
-                int n = s.saveNow();
-                if (n > 0) {
-                    s.toast("WORLD SAVED (" + n + " CHUNKS)");
+            // STAGE-3B (the un-closable machine workspace): the engine opens
+            // the workspace through GameState.machineOpen and BOTH hosts
+            // mirror that flag every frame (the machine doc re-pushes itself
+            // while it stays set). The on-screen CLOSE button and every
+            // cross-nav away from the machine screen must clear the ENGINE
+            // flag, or the workspace bounces right back open the next frame
+            // (E/ESC already cleared it on the input path; the click path
+            // never did).
+            case "nav.close", "nav.pause", "nav.continue", "nav.inventory",
+                 "nav.crafting", "nav.armor", "nav.character", "nav.controls",
+                 "nav.codex", "nav.graphics", "nav.display", "nav.camera",
+                 "nav.audio", "nav.sim", "nav.mainMenu" -> {
+                if ("machine".equals(Ui.current())
+                    && s.state() != null && s.state().machineOpen) {
+                    s.state().machineOpen = false;
+                    MachineScreens.close();
                 }
-                KitApp.show("main_menu");
+                switch (action) {
+                    case "nav.close" -> Ui.pop();
+                    case "nav.pause" -> Ui.show("pause");
+                    case "nav.continue" -> Ui.close();
+                    case "nav.inventory" -> Ui.show("inventory");
+                    case "nav.crafting" -> Ui.show("crafting");
+                    case "nav.armor" -> Ui.show("armor");
+                    case "nav.character" -> Ui.show("character");
+                    case "nav.controls" -> Ui.show("controls");
+                    case "nav.codex" -> Ui.show("codex");
+                    case "nav.graphics" -> Ui.show("graphics");
+                    case "nav.display" -> Ui.show("display");
+                    case "nav.camera" -> Ui.show("camera");
+                    case "nav.audio" -> Ui.show("audio");
+                    case "nav.sim" -> Ui.show("sim");
+                    default -> {
+                        int n = s.saveNow();
+                        if (n > 0) {
+                            s.toast("WORLD SAVED (" + n + " CHUNKS)");
+                        }
+                        Ui.show("main_menu");
+                    }
+                }
             }
 
             // ---- pause
@@ -1384,23 +1425,23 @@ public final class Screens {
                         + "- NOTHING IS OVERWRITTEN SILENTLY.");
                 KitDocument.MODEL.set("confirm.isGeneric", true);
                 pendingConfirm = CONFIRM_NEW_WORLD;
-                KitApp.push("confirm");
+                Ui.push("confirm");
             }
             case "pause.save" -> {
                 int n = s.saveNow();
                 s.toast(n > 0 ? "WORLD SAVED (" + n + " CHUNKS)" : "SAVE UNAVAILABLE");
-                KitApp.notify("SAVE", n > 0 ? n + " CHUNKS STORED" : "UNAVAILABLE");
+                Ui.notify("SAVE", n > 0 ? n + " CHUNKS STORED" : "UNAVAILABLE");
             }
             case "pause.savequit" -> {
                 int n = s.saveNow();
-                KitApp.notify("SAVE", n > 0 ? "SAVED" : "UNAVAILABLE");
+                Ui.notify("SAVE", n > 0 ? "SAVED" : "UNAVAILABLE");
                 s.quit();
             }
             case "pause.diagnostics" -> {
                 // W3: the F4 graph page reachable through the UI too - opens the
                 // STATS page and closes the menu so the graphs are in view.
                 if (s.openDiagnostics()) {
-                    KitApp.close();
+                    Ui.close();
                 }
             }
             case "pause.quit" -> s.quit();
@@ -1434,8 +1475,8 @@ public final class Screens {
                         if (id != null) {
                             ItemStack give = new ItemStack(id.intValue(),
                                 Math.max(1, bf.game.ItemRegistry.maxStack(id.intValue())));
-                            if (KitApp.heldStack() == null || KitApp.heldStack().isEmpty()) {
-                                KitApp.setHeld(give, -1);
+                            if (Ui.heldStack() == null || Ui.heldStack().isEmpty()) {
+                                Ui.setHeld(give, -1);
                             } else {
                                 int rem = s.inventory().add(give.itemId, give.count);
                                 if (rem > 0) s.toast("INVENTORY FULL");
@@ -1455,7 +1496,7 @@ public final class Screens {
                 // previously worn piece returns to the pack). The held path
                 // also stops discarding the whole stack: exactly ONE piece is
                 // consumed from the cursor stack.
-                ItemStack held = KitApp.heldStack();
+                ItemStack held = Ui.heldStack();
                 if (held != null && !held.isEmpty()) {
                     // STRATA-1.0.1 (lossless swap): free the target slot FIRST
                     // (the previously worn piece returns to the pack) - a bare
@@ -1467,7 +1508,7 @@ public final class Screens {
                         && (s.equipment().slot(slotIdx) == 0 || s.unequipPiece(slotIdx) > 0);
                     if (slotFree && s.equipPiece(held.itemId)) {
                         held.count--;
-                        if (held.count <= 0) KitApp.setHeld(null, -1);
+                        if (held.count <= 0) Ui.setHeld(null, -1);
                         s.toast("ARMOR EQUIPPED");
                     } else if (!slotFree) {
                         s.toast("CARGO PACK FULL - CLEAR A SLOT TO SWAP");
@@ -1490,10 +1531,10 @@ public final class Screens {
                 }
             }
             case "inv.dropHeld" -> {
-                ItemStack held = KitApp.heldStack();
+                ItemStack held = Ui.heldStack();
                 if (held != null && !held.isEmpty()) {
                     s.dropStack(held);
-                    KitApp.setHeld(null, -1);
+                    Ui.setHeld(null, -1);
                 }
             }
             // ---- S3: CALIBRATE AT LATHE - the same authoritative
@@ -1526,13 +1567,13 @@ public final class Screens {
                     String locked = Crafting.lockedReason(s.inventory(), r, s.benchNear());
                     if (locked != null) {
                         s.toast(locked + "  (" + nameOf(r.outId) + ")");
-                        KitApp.notify("CRAFT", locked);
+                        Ui.notify("CRAFT", locked);
                     } else if (Crafting.craft(s.inventory(), r)) {
                         s.toast("CRAFTED " + nameOf(r.outId) + (r.outCount > 1 ? " x" + r.outCount : ""));
-                        KitApp.notify("CRAFTED", nameOf(r.outId));
+                        Ui.notify("CRAFTED", nameOf(r.outId));
                     } else {
                         s.toast("INVENTORY FULL - CLEAR SPACE TO CRAFT");
-                        KitApp.notify("CRAFT", "INVENTORY FULL");
+                        Ui.notify("CRAFT", "INVENTORY FULL");
                     }
                 }
             }
@@ -1605,7 +1646,7 @@ public final class Screens {
                 // - consume exactly ONE piece from the cursor stack (the old
                 // path threw the whole stack away after equipping) and point
                 // empty-cursor clicks at the FITTING picker (the slot flow).
-                ItemStack held = KitApp.heldStack();
+                ItemStack held = Ui.heldStack();
                 if (held != null && !held.isEmpty()) {
                     // STRATA-1.0.1 (lossless swap, mirrors inv.equipHeld): free
                     // the target slot FIRST, then consume exactly ONE piece
@@ -1617,7 +1658,7 @@ public final class Screens {
                         && (s.equipment().slot(slotIdx) == 0 || s.unequipPiece(slotIdx) > 0);
                     if (slotFree && s.equipPiece(held.itemId)) {
                         held.count--;
-                        if (held.count <= 0) KitApp.setHeld(null, -1);
+                        if (held.count <= 0) Ui.setHeld(null, -1);
                         s.toast("ARMOR EQUIPPED");
                     } else if (!slotFree) {
                         s.toast("CARGO PACK FULL - CLEAR A SLOT TO SWAP");
@@ -1659,22 +1700,22 @@ public final class Screens {
 
             // ---- settings apply/revert/reset
             case "set.apply" -> {
-                java.util.List<String> failures = bf.gfx.SettingsRegistry.apply();
+                List<String> failures = bf.gfx.SettingsRegistry.apply();
                 if (failures.isEmpty()) {
                     s.toast("SETTINGS APPLIED");
-                    KitApp.notify("SETTINGS", "APPLIED");
+                    Ui.notify("SETTINGS", "APPLIED");
                 } else {
                     s.toast("APPLY FAILED: " + failures.get(0) + " (ROLLED BACK)");
-                    KitApp.notify("SETTINGS", "FAILED: " + failures.get(0));
+                    Ui.notify("SETTINGS", "FAILED: " + failures.get(0));
                 }
             }
-            case "set.applyDisplay" -> KitApp.beginDisplayConfirm();
+            case "set.applyDisplay" -> Ui.beginDisplayConfirm();
             case "gpu.restartNow" -> {
                 // R14B P0: relaunch with the GPU-mode environment injected -
                 // gpuRestart() saves the world first, so nothing is lost.
                 if (!s.gpuRestart()) {
                     s.toast("RESTART FAILED - CLOSE AND RELAUNCH MANUALLY");
-                    KitApp.notify("GPU", "RESTART FAILED");
+                    Ui.notify("GPU", "RESTART FAILED");
                 }
             }
             case "set.revert" -> {
@@ -1682,7 +1723,7 @@ public final class Screens {
                 s.toast("STAGED CHANGES DISCARDED");
             }
             case "set.reset" -> {
-                bf.gfx.SettingsRegistry.resetCategory(KitApp.current() + ".");
+                bf.gfx.SettingsRegistry.resetCategory(Ui.current() + ".");
                 s.toast("CATEGORY RESET TO DEFAULTS - APPLY TO KEEP");
             }
 
@@ -1694,7 +1735,7 @@ public final class Screens {
                     bus.play(p.world(), "ui_click", p.x, p.y, p.z, 1.0F);
                     bus.play(p.world(), "block_place", p.x, p.y, p.z, 1.0F);
                     bus.setWeatherAmbient(0.8F, 0.0F);
-                    KitApp.notify("AUDIO TEST", "UI + SFX + AMBIENT DISPATCHED");
+                    Ui.notify("AUDIO TEST", "UI + SFX + AMBIENT DISPATCHED");
                     s.toast("AUDIO TEST: 3 KNOWN EVENTS DISPATCHED");
                 }
             }
@@ -1711,15 +1752,15 @@ public final class Screens {
             }
 
             // ---- display confirm modal
-            case "confirm.keep" -> KitApp.finishDisplayConfirm(true);
-            case "confirm.revert" -> KitApp.finishDisplayConfirm(false);
+            case "confirm.keep" -> Ui.finishDisplayConfirm(true);
+            case "confirm.revert" -> Ui.finishDisplayConfirm(false);
             // ---- generic confirm (handoff section 5 + 6: destructive
             //      actions need confirm + data safety)
             case "confirm.yes" -> {
                 int kind = pendingConfirm;
                 pendingConfirm = CONFIRM_NONE;
                 KitDocument.MODEL.set("confirm.isGeneric", false);
-                KitApp.pop(); // close the dialog BEFORE the world swap
+                Ui.pop(); // close the dialog BEFORE the world swap
                 if (kind == CONFIRM_NEW_WORLD) {
                     // HARD REQUIREMENT: save before any destructive action
                     int n = s.saveNow();
@@ -1727,13 +1768,13 @@ public final class Screens {
                         s.toast("WORLD SAVED (" + n + " CHUNKS) - GENERATING NEW SEED");
                     }
                     s.regenerate(System.currentTimeMillis());
-                    KitApp.notify("NEW WORLD", "OLD SEED ARCHIVED IN THE SAVE DATABASE");
+                    Ui.notify("NEW WORLD", "OLD SEED ARCHIVED IN THE SAVE DATABASE");
                 }
             }
             case "confirm.no" -> {
                 pendingConfirm = CONFIRM_NONE;
                 KitDocument.MODEL.set("confirm.isGeneric", false);
-                KitApp.pop();
+                Ui.pop();
             }
 
             default -> {
@@ -1743,22 +1784,86 @@ public final class Screens {
 
     /** staged slider/option/toggle rows: stage + live-safe apply (B4).
      *  Display mode/resolution/monitor rows NEVER live-apply (confirm flow). */
-    private static void onSettingAction(String settingId, KitElement el) {
+    // ===================================================== R22 RMLUI ADAPTERS
+    /** The registry-driven settings rows for one tab, as MODEL list maps (the
+     *  RmlUi host packs these into its row lists; the Kit host keeps its own
+     *  KitElement rows built from the same SettingsRegistry truth). */
+    private static void pushSettingRowsToModel(String tab) {
+        String q = settingsSearch.toLowerCase(Locale.ROOT).trim();
+        String prefix = tab + ".";
+        List<Map<String, Object>> out = new ArrayList<>();
+        int total = 0;
+        for (bf.gfx.SettingsRegistry.Setting st : bf.gfx.SettingsRegistry.all()) {
+            if (!st.id.startsWith(prefix)) continue;
+            total++;
+            if (!settingMatchesSearch(st, q)) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", st.id);
+            m.put("label", st.label + (st.restartRequired ? " *" : ""));
+            m.put("help", st.help == null ? "" : st.help);
+            m.put("type", st.type.name());
+            m.put("valueText", st.type == bf.gfx.SettingsRegistry.Type.NUMBER
+                ? fmtNum(((Number) st.pending).doubleValue()) : String.valueOf(st.pending));
+            m.put("restart", st.restartRequired);
+            double pendingNum = 0;
+            if (st.pending instanceof Number nV) {
+                pendingNum = nV.doubleValue();
+            } else if (Boolean.TRUE.equals(st.pending)) {
+                pendingNum = 1;
+            }
+            m.put("value", st.type == bf.gfx.SettingsRegistry.Type.BOOL
+                ? (Boolean.TRUE.equals(st.pending) ? 1 : 0)
+                : pendingNum);
+            m.put("min", st.min instanceof Number nMin ? nMin.doubleValue() : 0);
+            m.put("max", st.max instanceof Number nMax ? nMax.doubleValue() : 0);
+            m.put("step", 1);
+            m.put("selected", st.type == bf.gfx.SettingsRegistry.Type.OPTION
+                ? Math.max(0, st.options.indexOf(String.valueOf(st.pending))) : -1);
+            if (st.options != null && !st.options.isEmpty()) {
+                m.put("options", new ArrayList<>(st.options));
+            }
+            out.add(m);
+        }
+        KitDocument.MODEL.set("set." + tab + ".rows", out);
+        KitDocument.MODEL.set("set." + tab + ".note", q.isEmpty()
+            ? out.size() + " REGISTERED SETTINGS (SCHEMA " + bf.gfx.SettingsRegistry.SCHEMA_VERSION + ")"
+            : out.size() + "/" + total + " SETTINGS MATCH \"" + settingsSearch.toUpperCase(Locale.ROOT) + "\"");
+    }
+
+    /** Public item-name resolver (the RmlUi held-ghost label). */
+    public static String itemName(int itemId) {
+        return nameOf(itemId);
+    }
+
+    /**
+     * R22: the explicit-value settings action - the same staging law as
+     * onSettingAction, but the new control value comes from the RmlUi event
+     * (toggle flip / option label / slider value) instead of a KitElement.
+     * ONE source of truth for the staging side effects.
+     */
+    public static void onSettingValue(String settingId, Class<?> type, Object rawValue) {
         bf.gfx.SettingsRegistry.Setting st = bf.gfx.SettingsRegistry.byId(settingId);
         if (st == null) return;
         Object v = switch (st.type) {
             case BOOL -> Boolean.TRUE.equals(st.pending) ? Boolean.FALSE : Boolean.TRUE;
-            case NUMBER -> (double) Math.round(el.value);
-            case OPTION -> el.options.get(Math.max(0, el.selected));
+            case NUMBER -> {
+                double d = rawValue instanceof Number n ? n.doubleValue() : 0;
+                // registry values are quantized to their step (same as KitApp round-trip)
+                yield (double) Math.round(d);
+            }
+            case OPTION -> rawValue == null ? null : String.valueOf(rawValue);
             default -> null;
         };
         if (v == null) return;
+        stageSetting(settingId, v);
+    }
+
+    /** the shared staging tail of onSettingAction / onSettingValue. */
+    private static void stageSetting(String settingId, Object v) {
         // STRATA-1.0.1: picking LOW/MEDIUM/HIGH/ULTRA stages the WHOLE coherent
-        // preset (every owned row flips immediately); picking CUSTOM stages
-        // nothing (it is a display state, not an action).
+        // preset; picking CUSTOM stages nothing (it is a display state).
         if ("graphics.qualityTier".equals(settingId)) {
             if ("custom".equals(v)) {
-                // re-stage the current truth so the row does not stick on custom
                 bf.gfx.SettingsRegistry.stage("graphics.qualityTier",
                     bf.gfx.SettingsRegistry.detectStagedPreset());
                 return;
@@ -1768,8 +1873,6 @@ public final class Screens {
             return;
         }
         if (bf.gfx.SettingsRegistry.stage(settingId, v)) {
-            // STRATA-1.0.1: hand-editing any graphics row re-detects the profile
-            // (LOW..ULTRA when it happens to match one, else CUSTOM).
             if (settingId.startsWith("graphics.")) {
                 bf.gfx.SettingsRegistry.stage("graphics.qualityTier",
                     bf.gfx.SettingsRegistry.detectStagedPreset());
@@ -1782,8 +1885,21 @@ public final class Screens {
                 bf.gfx.SettingsRegistry.apply(); // live-safe: rolls back on failure
             }
         } else if (svcRef != null) {
-            svcRef.toast("INVALID VALUE: " + st.lastError);
+            svcRef.toast("INVALID VALUE: " + bf.gfx.SettingsRegistry.byId(settingId).lastError);
         }
+    }
+
+    private static void onSettingAction(String settingId, KitElement el) {
+        bf.gfx.SettingsRegistry.Setting st = bf.gfx.SettingsRegistry.byId(settingId);
+        if (st == null) return;
+        Object v = switch (st.type) {
+            case BOOL -> Boolean.TRUE.equals(st.pending) ? Boolean.FALSE : Boolean.TRUE;
+            case NUMBER -> (double) Math.round(el.value);
+            case OPTION -> el.options.get(Math.max(0, el.selected));
+            default -> null;
+        };
+        if (v == null) return;
+        stageSetting(settingId, v);
     }
 
     // ---- search state (textinput release path writes here) --------------------

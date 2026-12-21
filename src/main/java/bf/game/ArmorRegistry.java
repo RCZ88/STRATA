@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 
 public final class ArmorRegistry {
    public static final int ARMOR_BASE = 3000;
-   private static final List<ArmorRegistry.Piece> PIECES = new ArrayList<>();
+   private static final List<Piece> PIECES = new ArrayList<>();
    private static boolean registered;
    private static final String[] SHIPPED = new String[]{
       "armor_bathysphere_mk1_boots",
@@ -188,7 +188,7 @@ public final class ArmorRegistry {
                   )
                );
                if (var10) {
-                  PIECES.add(new ArmorRegistry.Piece(var3, var9, var5, var6, var7, var7));
+                  PIECES.add(new Piece(var3, var9, var5, var6, var7, var7));
                }
             }
          }
@@ -236,8 +236,8 @@ public final class ArmorRegistry {
       return var0;
    }
 
-   public static ArmorRegistry.Piece pieceFor(int var0) {
-      for (ArmorRegistry.Piece var2 : PIECES) {
+   public static Piece pieceFor(int var0) {
+      for (Piece var2 : PIECES) {
          if (var2.itemId == var0) {
             return var2;
          }
@@ -246,7 +246,7 @@ public final class ArmorRegistry {
       return null;
    }
 
-   public static List<ArmorRegistry.Piece> all() {
+   public static List<Piece> all() {
       return PIECES;
    }
 

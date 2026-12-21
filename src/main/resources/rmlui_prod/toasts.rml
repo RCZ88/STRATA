@@ -1,0 +1,19 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>TOASTS</title>
+    </head>
+    <body data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+        <!-- The notification feed: deduped per feed, stack max 5, TTL 4s
+             (host law). Cards anchor top-right below the save chip zone. -->
+        <div style="flex-shrink: 0; position: absolute; top: 56px; right: 24px; width: 336px;" data-for="t : ui_toasts">
+            <div class="st-toast">
+                <span class="led led--amber"/>
+                <div class="u-col" style="gap: 2px;">
+                    <span class="toast-title">{{t.s0}}</span>
+                    <span class="toast-body">{{t.s1}}</span>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

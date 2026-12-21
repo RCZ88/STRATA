@@ -16,9 +16,9 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 public final class Crafting {
-   private static List<Crafting.Recipe> recipes = new ArrayList<>();
+   private static List<Recipe> recipes = new ArrayList<>();
    private static int unlockedEra = 0;
-   private static volatile Crafting.EraListener eraListener;
+   private static volatile EraListener eraListener;
 
    public static void load() {
       ArrayList var0 = new ArrayList();
@@ -49,12 +49,12 @@ public final class Crafting {
             } else {
                int var10 = var7.has("count") ? var7.get("count").getAsInt() : 1;
                String var11 = var7.has("tag") ? var7.get("tag").getAsString() : "basics";
-               Crafting.Station var12 = var7.has("station") && "workbench".equalsIgnoreCase(var7.get("station").getAsString())
-                  ? Crafting.Station.WORKBENCH
-                  : Crafting.Station.DRAWER;
+               Station var12 = var7.has("station") && "workbench".equalsIgnoreCase(var7.get("station").getAsString())
+                  ? Station.WORKBENCH
+                  : Station.DRAWER;
                int var13 = var7.has("era") ? var7.get("era").getAsInt() : 0;
                String var14 = var7.has("desc") ? var7.get("desc").getAsString() : "";
-               Crafting.Recipe var15 = new Crafting.Recipe(var8, var9, var10, var11, var12, var13, var14);
+               Recipe var15 = new Recipe(var8, var9, var10, var11, var12, var13, var14);
                boolean var16 = true;
                JsonObject var17 = var7.getAsJsonObject("in");
                Iterator var18 = var17.entrySet().iterator();
@@ -86,7 +86,7 @@ public final class Crafting {
       recipes = var0;
    }
 
-   public static List<Crafting.Recipe> all() {
+   public static List<Recipe> all() {
       return recipes;
    }
 
@@ -97,7 +97,7 @@ public final class Crafting {
    public static void setUnlockedEra(int var0) {
       if (var0 > unlockedEra) {
          unlockedEra = Math.min(3, var0);
-         Crafting.EraListener var1 = eraListener;
+         EraListener var1 = eraListener;
          if (var1 != null) {
             var1.onEraUnlocked(unlockedEra);
          }
@@ -108,7 +108,7 @@ public final class Crafting {
       return unlockedEra;
    }
 
-   public static void setEraListener(Crafting.EraListener var0) {
+   public static void setEraListener(EraListener var0) {
       eraListener = var0;
    }
 
@@ -124,11 +124,11 @@ public final class Crafting {
       }
    }
 
-   public static boolean eraUnlocked(Crafting.Recipe var0) {
+   public static boolean eraUnlocked(Recipe var0) {
       return var0.era <= 0 || var0.era <= unlockedEra;
    }
 
-   public static String eraLabel(Crafting.Recipe var0) {
+   public static String eraLabel(Recipe var0) {
       return switch (var0.era) {
          case 1 -> "ERA 1 - POWER THE SUBSTATION SHRINE";
          case 2 -> "ERA 2 - RESTORE THE TURBINE HALL";
@@ -138,7 +138,7 @@ public final class Crafting {
       };
    }
 
-   public static boolean canCraft(PlayerInventory var0, Crafting.Recipe var1) {
+   public static boolean canCraft(PlayerInventory var0, Recipe var1) {
       for (Entry var3 : var1.inputs.entrySet()) {
          if (var0.countOf((Integer)var3.getKey()) < (Integer)var3.getValue()) {
             return false;
@@ -148,25 +148,25 @@ public final class Crafting {
       return true;
    }
 
-   public static boolean canCraftAt(PlayerInventory var0, Crafting.Recipe var1, boolean var2) {
+   public static boolean canCraftAt(PlayerInventory var0, Recipe var1, boolean var2) {
       if (!eraUnlocked(var1)) {
          return false;
       } else {
-         return var1.station == Crafting.Station.WORKBENCH && !var2 ? false : canCraft(var0, var1);
+         return var1.station == Station.WORKBENCH && !var2 ? false : canCraft(var0, var1);
       }
    }
 
-   public static String lockedReason(PlayerInventory var0, Crafting.Recipe var1, boolean var2) {
+   public static String lockedReason(PlayerInventory var0, Recipe var1, boolean var2) {
       if (!eraUnlocked(var1)) {
          return "LOCKED - " + eraLabel(var1);
-      } else if (var1.station == Crafting.Station.WORKBENCH && !var2) {
+      } else if (var1.station == Station.WORKBENCH && !var2) {
          return "NEEDS A WORKBENCH NEARBY";
       } else {
          return !canCraft(var0, var1) ? "MISSING INGREDIENTS" : null;
       }
    }
 
-   public static boolean craft(PlayerInventory var0, Crafting.Recipe var1) {
+   public static boolean craft(PlayerInventory var0, Recipe var1) {
       if (!canCraft(var0, var1)) {
          return false;
       } else {
@@ -196,11 +196,11 @@ public final class Crafting {
       public final Map<Integer, Integer> inputs = new LinkedHashMap<>();
       public final String outKey;
       public final String tag;
-      public final Crafting.Station station;
+      public final Station station;
       public final int era;
       public final String desc;
 
-      Recipe(String var1, int var2, int var3, String var4, Crafting.Station var5, int var6, String var7) {
+      Recipe(String var1, int var2, int var3, String var4, Station var5, int var6, String var7) {
          this.outKey = var1;
          this.outId = var2;
          this.outCount = var3;

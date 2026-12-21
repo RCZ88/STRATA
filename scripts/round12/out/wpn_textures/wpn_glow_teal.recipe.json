@@ -1,0 +1,33 @@
+{
+  "name": "wpn_glow_teal",
+  "size": 16,
+  "metallic": 0.15,
+  "roughness": 0.15,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#1ed4b8"
+    },
+    {
+      "kind": "stripes",
+      "a": "#2ee0c4",
+      "b": "#18c0a6",
+      "size": 2,
+      "dir": "h"
+    },
+    {
+      "kind": "noise",
+      "dark": "#15a88f",
+      "light": "#5ce8d0",
+      "scale": 4,
+      "octaves": 2,
+      "amount": 0.25
+    },
+    {
+      "kind": "bevel",
+      "light": "#b0fff030",
+      "dark": "#0d786440",
+      "width": 1
+    }
+  ]
+}

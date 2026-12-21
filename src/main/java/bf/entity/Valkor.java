@@ -24,7 +24,7 @@ public class Valkor extends Mob {
    public long slamSeq;
    public boolean lootDropped;
    public long foundryKey = -1L;
-   public Valkor.Phase phase = Valkor.Phase.IDLE;
+   public Phase phase = Phase.IDLE;
    private int actionState = 0;
    private int actionTimer;
    private int chargeCd = 80;
@@ -40,7 +40,7 @@ public class Valkor extends Mob {
    private float clipTime;
 
    public Valkor(double var1, double var3, double var5) {
-      super(Mob.Kind.VALKOR, var1, var3, var5);
+      super(Kind.VALKOR, var1, var3, var5);
       this.bossRng = new Rng(3120914157L ^ (long)Double.hashCode(var1) ^ (long)Double.hashCode(var5));
    }
 
@@ -71,19 +71,19 @@ public class Valkor extends Mob {
 
       this.slammedThisTick = false;
       if (this.dead) {
-         this.phase = Valkor.Phase.DEAD;
+         this.phase = Phase.DEAD;
          this.stunned = false;
          this.alive = false;
       } else {
          double var9 = var2 - this.x;
          double var11 = var6 - this.z;
          double var13 = var9 * var9 + var11 * var11;
-         if (this.phase == Valkor.Phase.IDLE && this.playerVulnerable && var13 < 1600.0) {
-            this.phase = Valkor.Phase.PHASE_1;
+         if (this.phase == Phase.IDLE && this.playerVulnerable && var13 < 1600.0) {
+            this.phase = Phase.PHASE_1;
          }
 
-         if (this.phase == Valkor.Phase.PHASE_1 && this.health <= this.maxHealth * 0.5F) {
-            this.phase = Valkor.Phase.PHASE_2;
+         if (this.phase == Phase.PHASE_1 && this.health <= this.maxHealth * 0.5F) {
+            this.phase = Phase.PHASE_2;
             this.shuttersOpen = true;
          }
 
@@ -92,7 +92,7 @@ public class Valkor extends Mob {
             this.stunned = this.stunTicks > 0;
          } else {
             this.stunned = false;
-            if (this.phase == Valkor.Phase.PHASE_2 && this.feetInWater(var1)) {
+            if (this.phase == Phase.PHASE_2 && this.feetInWater(var1)) {
                this.stunTicks = 120;
                this.stunned = true;
                this.actionState = 0;
@@ -102,8 +102,8 @@ public class Valkor extends Mob {
          double var15 = 0.0;
          this.telegraph = false;
          this.charging = false;
-         if (this.stunTicks <= 0 && (this.phase == Valkor.Phase.PHASE_1 || this.phase == Valkor.Phase.PHASE_2)) {
-            boolean var17 = this.phase == Valkor.Phase.PHASE_2;
+         if (this.stunTicks <= 0 && (this.phase == Phase.PHASE_1 || this.phase == Phase.PHASE_2)) {
+            boolean var17 = this.phase == Phase.PHASE_2;
             switch (this.actionState) {
                case 1:
                   this.telegraph = true;
@@ -222,7 +222,7 @@ public class Valkor extends Mob {
    }
 
    public int slamDamage() {
-      return this.phase == Valkor.Phase.PHASE_2 ? (int)Math.round(15.600000000000001) : 12;
+      return this.phase == Phase.PHASE_2 ? (int)Math.round(15.600000000000001) : 12;
    }
 
    private void damagePillars(World var1) {
@@ -303,7 +303,7 @@ public class Valkor extends Mob {
          : (
             this.actionState == 1
                ? "slam_telegraph"
-               : (!var2 && this.phase != Valkor.Phase.PHASE_1 && this.phase != Valkor.Phase.PHASE_2 ? "prowl_stride" : "prowl_stride")
+               : (!var2 && this.phase != Phase.PHASE_1 && this.phase != Phase.PHASE_2 ? "prowl_stride" : "prowl_stride")
          );
       if (!var3.equals(this.activeClip)) {
          this.activeClip = var3;
@@ -325,7 +325,7 @@ public class Valkor extends Mob {
          DesignBridge.evalClip(var13, this.clipTime, this.primaryPose);
       }
 
-      boolean var14 = this.phase == Valkor.Phase.PHASE_2 && !this.stunned && this.actionState != 1;
+      boolean var14 = this.phase == Phase.PHASE_2 && !this.stunned && this.actionState != 1;
       if (var14) {
          DesignBridge.Clip var6 = boundClips.get("phase2_overdrive");
          if (var6 != null) {
@@ -368,7 +368,7 @@ public class Valkor extends Mob {
       } else if (this.telegraph) {
          return 1.1F;
       } else {
-         return this.phase == Valkor.Phase.PHASE_2 ? 2.6F : 0.45F;
+         return this.phase == Phase.PHASE_2 ? 2.6F : 0.45F;
       }
    }
 

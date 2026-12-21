@@ -20,6 +20,12 @@ public final class CombatClock {
    public static final double DODGE_DURATION_MS = 400.0;
    public static final double DODGE_IFRAME_START_MS = 100.0;
    public static final double DODGE_IFRAME_END_MS = 300.0;
+   // R2/T3 (A4, ruling R2-d): the Q-hold ROLL - its OWN 500 ms executor with
+   // the ms-exact [120,360) i-frame window (distinct from the dash's
+   // 400 ms / [100,300) canon above).
+   public static final double ROLL_DURATION_MS = 500.0;
+   public static final double ROLL_IFRAME_START_MS = 120.0;
+   public static final double ROLL_IFRAME_END_MS = 360.0;
 
    // v5.9.1 PHASE 2: tick-domain converters - the live 20 TPS loops read the
    // canon millisecond windows through THESE so the sim and the spec can never
@@ -34,6 +40,11 @@ public final class CombatClock {
 
    public static int dodgeTicks() {
       return ticksOf(DODGE_DURATION_MS);
+   }
+
+   /** R2/T3: the roll's own 500 ms window in ticks (10 at 20 TPS). */
+   public static int rollTicks() {
+      return ticksOf(ROLL_DURATION_MS);
    }
 
    public static int dodgeIframeTicks() {
@@ -71,6 +82,10 @@ public final class CombatClock {
    private long currentTick = 0L;
    private double hitstopRemainingMs = 0.0;
    private final ArrayDeque<TimestampedInput> inputQueue = new ArrayDeque<>(16);
+   /** R2/T3 (G-A4.3): the monotonic BUFFER CONSUMPTION COUNTER - every
+    * consumeBuffered() hit increments it so the battery can prove a
+    * buffered input actually fed an action (counter > 0). */
+   private long consumedCount = 0L;
 
    public void recordInput(Action var1, double var2) {
       double var3 = Math.max(0.0, Math.min(0.999999, var2));
@@ -92,6 +107,10 @@ public final class CombatClock {
 
    public void triggerHitstop(double var1) {
       this.hitstopRemainingMs = Math.max(this.hitstopRemainingMs, var1);
+      // R23 W6 (A6 feel probe, BUILD ONLY): hitstop arm site.
+      if (bf.debug.FeelProbe.ENABLED) {
+         bf.debug.FeelProbe.noteHitstop(System.nanoTime(), (float) var1);
+      }
    }
 
    public boolean isInHitstop() {
@@ -108,6 +127,12 @@ public final class CombatClock {
       return var4 >= DODGE_IFRAME_START_MS && var4 < DODGE_IFRAME_END_MS;
    }
 
+   /** R2/T3: the roll's ms-exact i-frame gate (the [120,360) window). */
+   public static boolean isRollInvulnerableAt(double var0, double var2) {
+      double var4 = var2 - var0;
+      return var4 >= ROLL_IFRAME_START_MS && var4 < ROLL_IFRAME_END_MS;
+   }
+
    public static boolean isCoyoteEligible(double var0, double var2) {
       double var4 = var2 - var0;
       return var4 >= 0.0 && var4 <= COYOTE_MS;
@@ -122,12 +147,18 @@ public final class CombatClock {
             double var5 = var2 - var4.eventTimeMs;
             if (var5 >= 0.0 && var5 <= INPUT_BUFFER_MS) {
                var4.consumed = true;
+               this.consumedCount++;
                return var4;
             }
          }
       }
 
       return null;
+   }
+
+   /** R2/T3 (G-A4.3): how many buffered inputs have fed actions. */
+   public long consumedCount() {
+      return this.consumedCount;
    }
 
    public double tickEndMs() {
@@ -146,6 +177,7 @@ public final class CombatClock {
    public void resetForTest() {
       this.currentTick = 0L;
       this.hitstopRemainingMs = 0.0;
+      this.consumedCount = 0L;
       this.inputQueue.clear();
    }
 }

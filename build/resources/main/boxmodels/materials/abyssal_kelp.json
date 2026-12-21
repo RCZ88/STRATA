@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "abyssal_kelp",
+  "note": "ENG-T2 repoint: this canopy kit block owns the dedicated texture 'abyssal_kelp_surface' in blocks.json (bound for the chunk-mesher channel); the kit path resolves through this sidecar first, so the sidecar now binds the SAME texture the block contract names - cedar needles, not a timber deck. Old binding: abyssal_chitin (the R15 nature diagnostic's 'every canopy plate is a TIMBER DECK' defect).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#2E3A42",
+      "texture": "abyssal_kelp_surface",
+      "textureAsset": "abyssal_kelp_surface",
+      "target": "block"
+    }
+  ]
+}

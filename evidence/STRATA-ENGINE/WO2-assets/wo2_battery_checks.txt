@@ -1,0 +1,21 @@
+PASS  wo2/gc1: the three canon heads resolve FSM families
+PASS  wo2/gc1: cutter head canon window 0-171-270-450 ms, cancel 315
+PASS  wo2/gc1: pike head canon window 0-209-330-550 ms, cancel 385
+PASS  wo2/gc1: maul head canon window 0-285-450-750 ms, cancel 525, poise 2.0x
+PASS  wo2/gc1: every head family also authors a CHARGED attack (FSM hold path)
+PASS  wo2/gc1: head defs carry their TP anim clip (the FSM drives the body)
+FAIL  wo2/gc1: authored family reach pins scale 1.0 (referenceReach anchored to the item stat)
+PASS  wo2/gc1: every family weapon maps its held rig (all mk tiers)
+PASS  wo2/seam-w: bladeExtentInto measures the exported head rigs
+PASS  wo2/seam-w: the measured blade is contained by the authored sweep reach
+PASS  wo2/feedback: trauma + fovKick channels take the dodge moment values
+PASS  wo2/feedback: channels decay exponentially (1.55/s trauma, exp(-dt*9) kick)
+PASS  wo2/feedback: the poise-break moment values fit the channels
+PASS  wo2/feedback: the FOV suck-punch (poise break) drives the channel down by 9
+PASS  wo2/sfx: the six designed bank voices render natively
+PASS  wo2/sfx: swing_slash renders the bank def duration (0.18 s @ 22050 Hz)
+PASS  wo2/sfx: the rig's short voices route to the designed cases
+PASS  wo2/assets: the head-mapped v6 rig is the active TP body (24 clips, pack bone, 9 sockets)
+PASS  wo2/assets: v6 covers the W3.4 layer states (jump/fall/land/backstep/guard/climb/swim/use_item/smash/parry_riposte)
+PASS  wo2/assets: v6 is a SUPERSET of the shipped W1 clips (no clip regression)
+PASS  wo2/assets: the delivered sidecar binds (2 slots as delivered) + all 6 textures bake

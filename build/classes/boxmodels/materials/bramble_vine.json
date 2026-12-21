@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "bramble_vine",
+  "note": "ENG-T2 repoint: this canopy kit block owns the dedicated texture 'bramble_vine_surface' in blocks.json (bound for the chunk-mesher channel); the kit path resolves through this sidecar first, so the sidecar now binds the SAME texture the block contract names - cedar needles, not a timber deck. Old binding: oxidized_fiber (the R15 nature diagnostic's 'every canopy plate is a TIMBER DECK' defect).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#4E7D70",
+      "texture": "bramble_vine_surface",
+      "textureAsset": "bramble_vine_surface",
+      "target": "block"
+    }
+  ]
+}

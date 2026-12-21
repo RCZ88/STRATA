@@ -10,13 +10,13 @@ public final class FallingBlockEntity extends Entity {
    public static final double SHATTER_FALL_BLOCKS = 9.0;
    public final int blockId;
    private final World world;
-   private FallingBlockEntity.ImpactHandler impactHandler;
+   private ImpactHandler impactHandler;
    private double startY;
    private int settleTicks;
    private boolean landed;
    public boolean placedByPlayer;
 
-   public FallingBlockEntity(World var1, int var2, double var3, double var5, double var7, FallingBlockEntity.ImpactHandler var9) {
+   public FallingBlockEntity(World var1, int var2, double var3, double var5, double var7, ImpactHandler var9) {
       this.world = var1;
       this.blockId = var2;
       this.x = this.px = var3;

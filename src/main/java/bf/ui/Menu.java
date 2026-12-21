@@ -20,10 +20,10 @@ import org.lwjgl.opengl.GL45C;
 
 public final class Menu {
    public boolean open;
-   private Menu.Page page = Menu.Page.MAIN;
+   private Page page = Page.MAIN;
    private final Hud hud;
    private final Renderer renderer;
-   private final Menu.Host host;
+   private final Host host;
    private double mx;
    private double my;
    private int w;
@@ -41,7 +41,7 @@ public final class Menu {
    private int sliderDragIdx = -1;
    private SettingsLayout lastLayout;
    private List<SettingsLayout.RowLayout> lastRowLayouts;
-   private List<Menu.Entry> lastEntries;
+   private List<Entry> lastEntries;
    private float lastSc = 1.0F;
    private float lastMaxScroll = 0.0F;
    private FlexNode tree;
@@ -66,10 +66,10 @@ public final class Menu {
    public String rebindAction = null;
 
    public boolean settingsPanelOpen() {
-      return this.open && (this.page == Menu.Page.SETTINGS || this.page == Menu.Page.GRAPHICS);
+      return this.open && (this.page == Page.SETTINGS || this.page == Page.GRAPHICS);
    }
 
-   public Menu(Hud var1, Renderer var2, Menu.Host var3, Runnable var4) {
+   public Menu(Hud var1, Renderer var2, Host var3, Runnable var4) {
       this.hud = var1;
       this.renderer = var2;
       this.host = var3;
@@ -78,7 +78,7 @@ public final class Menu {
 
    public void toggle() {
       this.open = !this.open;
-      this.page = Menu.Page.MAIN;
+      this.page = Page.MAIN;
       this.seedFocus = false;
       if (!this.open) {
          this.onClose.run();
@@ -91,11 +91,11 @@ public final class Menu {
       this.onClose.run();
    }
 
-   public Menu.Page page() {
+   public Page page() {
       return this.page;
    }
 
-   public void gotoPage(Menu.Page var1) {
+   public void gotoPage(Page var1) {
       this.page = var1;
    }
 
@@ -144,7 +144,7 @@ public final class Menu {
       this.h = var6;
       this.mx = var1;
       this.my = var3;
-      if (this.page == Menu.Page.MAIN) {
+      if (this.page == Page.MAIN) {
          FlexNode var7 = this.hitTestFlex((float)var1, (float)var3);
          if (var7 == null) {
             return;
@@ -156,39 +156,39 @@ public final class Menu {
                this.close();
                break;
             case "main.settings":
-               this.page = Menu.Page.SETTINGS;
+               this.page = Page.SETTINGS;
                this.settingsTab = 0;
                this.settingsScroll = 0;
                break;
             case "main.graphics":
-               this.page = Menu.Page.SETTINGS;
+               this.page = Page.SETTINGS;
                this.settingsTab = 0;
                this.settingsScroll = 0;
                break;
             case "main.controls":
-               this.page = Menu.Page.CONTROLS;
+               this.page = Page.CONTROLS;
                break;
             case "main.guide":
-               this.page = Menu.Page.GUIDE;
+               this.page = Page.GUIDE;
                this.codexScroll = 0;
                break;
             case "main.quit":
                this.host.quit();
          }
-      } else if (this.page == Menu.Page.CONTROLS) {
+      } else if (this.page == Page.CONTROLS) {
          FlexNode var11 = this.hitTestFlex((float)var1, (float)var3);
          if (var11 == null) {
             return;
          }
 
          if ("controls.rebind".equals(var11.id)) {
-            this.page = Menu.Page.REBIND;
+            this.page = Page.REBIND;
          } else if ("controls.back".equals(var11.id)) {
-            this.page = Menu.Page.MAIN;
+            this.page = Page.MAIN;
          }
-      } else if (this.page == Menu.Page.GUIDE) {
+      } else if (this.page == Page.GUIDE) {
          this.clickGuide((float)var1, (float)var3);
-      } else if (this.page == Menu.Page.REBIND) {
+      } else if (this.page == Page.REBIND) {
          FlexNode var13 = this.hitTestFlex((float)var1, (float)var3);
          if (var13 == null) {
             return;
@@ -209,10 +209,10 @@ public final class Menu {
             Keybinds.resetDefaults();
             this.host.toastMsg("CONTROLS RESET TO DEFAULTS");
          } else if ("rebind.back".equals(var13.id)) {
-            this.page = Menu.Page.CONTROLS;
+            this.page = Page.CONTROLS;
          }
-      } else if (this.page == Menu.Page.GRAPHICS) {
-         this.page = Menu.Page.SETTINGS;
+      } else if (this.page == Page.GRAPHICS) {
+         this.page = Page.SETTINGS;
          this.settingsTab = 0;
          this.settingsScroll = 0;
       } else {
@@ -249,7 +249,7 @@ public final class Menu {
       }
    }
 
-   public FlexNode layoutPage(Menu.Page var1, int var2, int var3) {
+   public FlexNode layoutPage(Page var1, int var2, int var3) {
       this.w = var2;
       this.h = var3;
       this.tree = this.buildTree(var2, var3, var1);
@@ -261,15 +261,15 @@ public final class Menu {
       return Math.max(1.2F, (float)this.h / 620.0F);
    }
 
-   FlexNode buildTree(int var1, int var2, Menu.Page var3) {
+   FlexNode buildTree(int var1, int var2, Page var3) {
       this.w = var1;
       this.h = var2;
-      if (var3 == Menu.Page.MAIN) {
+      if (var3 == Page.MAIN) {
          return this.buildMain();
-      } else if (var3 == Menu.Page.CONTROLS) {
+      } else if (var3 == Page.CONTROLS) {
          return this.buildControls();
       } else {
-         return var3 == Menu.Page.REBIND ? this.buildRebind() : FlexNode.column("settings");
+         return var3 == Page.REBIND ? this.buildRebind() : FlexNode.column("settings");
       }
    }
 
@@ -411,21 +411,21 @@ public final class Menu {
       return Math.min((float)this.w * 0.96F / GUIDE_W, (float)this.h * 0.94F / GUIDE_H);
    }
 
-   private java.util.List<GuideData.Topic> guideTopics() {
+   private List<GuideData.Topic> guideTopics() {
       return GuideData.topics();
    }
 
    /** The active guide topic with the LIVE region paragraphs merged in. */
-   public java.util.List<GuideData.Entry> guideEntries() {
-      java.util.List<GuideData.Topic> var1 = this.guideTopics();
+   public List<GuideData.Entry> guideEntries() {
+      List<GuideData.Topic> var1 = this.guideTopics();
       if (var1.isEmpty()) {
          return java.util.Collections.emptyList();
       } else {
          int var2 = Math.floorMod(this.guideTopic, var1.size());
          GuideData.Topic var3 = var1.get(var2);
-         java.util.List<GuideData.Entry> var4 = var3.entries;
+         List<GuideData.Entry> var4 = var3.entries;
          if ("region".equals(var3.id) && Menu.liveRegionBody != null) {
-            java.util.List<GuideData.Entry> var5 = new java.util.ArrayList<>();
+            List<GuideData.Entry> var5 = new ArrayList<>();
             GuideData.Entry var6 = new GuideData.Entry(GuideData.Entry.HEADER);
             var6.text = "WHERE YOU ARE STANDING";
             var5.add(var6);
@@ -453,7 +453,7 @@ public final class Menu {
       var3.plate(var5, var6, GUIDE_W * var4, GUIDE_H * var4, 10.0F * var4);
       var3.text(var5 + 18.0F * var4, var6 + 14.0F * var4, "STRATA CODEX", this.guideAmber[0], this.guideAmber[1], this.guideAmber[2], 1.0F, 1.35F * var4);
       var3.text(var5 + 18.0F * var4, var6 + 34.0F * var4, "FIELD MANUAL / BESTIARY / GRID DOSSIER", this.guideDim[0], this.guideDim[1], this.guideDim[2], 0.9F, 0.62F * var4);
-      java.util.List<GuideData.Topic> var7 = this.guideTopics();
+      List<GuideData.Topic> var7 = this.guideTopics();
       int var8 = var7.size();
       String var9 = "ICON EDITION / " + var8 + " TOPICS";
       var3.text(
@@ -516,7 +516,7 @@ public final class Menu {
       float var25 = var20 - 32.0F * var4;
       float var26 = var23 - (float)this.codexScroll * var4;
       this.guideContentH = 0;
-      java.util.List<GuideData.Entry> var27 = this.guideEntries();
+      List<GuideData.Entry> var27 = this.guideEntries();
 
       for (GuideData.Entry var28 : var27) {
          var26 = this.drawGuideEntry(var28, var3, var24, var26, var25, var4);
@@ -708,7 +708,7 @@ public final class Menu {
       float var3 = this.guideScale();
       float var4 = ((float)this.w - GUIDE_W * var3) / 2.0F;
       float var5 = ((float)this.h - GUIDE_H * var3) / 2.0F;
-      java.util.List<GuideData.Topic> var6 = this.guideTopics();
+      List<GuideData.Topic> var6 = this.guideTopics();
       int var7 = var6.size();
       int var8 = Math.max(1, (var7 + 1) / 2);
 
@@ -728,7 +728,7 @@ public final class Menu {
 
       float var12 = var5 + (GUIDE_H - 56.0F) * var3;
       if (var1 > var4 + GUIDE_SIDE_X * var3 && var1 < var4 + GUIDE_SIDE_W * var3 && var2 > var12 && var2 < var12 + 40.0F * var3) {
-         this.page = Menu.Page.MAIN;
+         this.page = Page.MAIN;
       }
    }
 
@@ -894,7 +894,7 @@ public final class Menu {
       }
 
       // v6.0: PageUp / PageDown turn guide pages (560 guide-px per turn)
-      if (this.page == Menu.Page.GUIDE) {
+      if (this.page == Page.GUIDE) {
          if (var1 == 266) {
             this.guidePage(-1);
          } else if (var1 == 267) {
@@ -910,13 +910,13 @@ public final class Menu {
       var3.ui.begin(var1, var2);
       float var4 = this.uiScale();
       var3.ui.rect(0.0F, 0.0F, (float)var1, (float)var2, 0.02F, 0.03F, 0.06F, 0.62F);
-      if (this.page == Menu.Page.GUIDE) {
+      if (this.page == Page.GUIDE) {
          this.renderGuide(var4);
-      } else if (this.page == Menu.Page.REBIND || this.page == Menu.Page.CONTROLS || this.page == Menu.Page.MAIN) {
+      } else if (this.page == Page.REBIND || this.page == Page.CONTROLS || this.page == Page.MAIN) {
          this.tree = this.buildTree(var1, var2, this.page);
          FlexLayout.layout(this.tree, (float)var1, (float)var2);
          this.drawNode(this.tree, var3, var4);
-      } else if (this.page == Menu.Page.GRAPHICS) {
+      } else if (this.page == Page.GRAPHICS) {
          this.renderSettingsPanel(var4);
       } else {
          this.renderSettingsPanel(var4);
@@ -1041,7 +1041,7 @@ public final class Menu {
    }
 
    private float scrollOffset(FlexNode var1) {
-      return this.page == Menu.Page.REBIND && "rebind.list".equals(var1.id) ? (float)(-this.rebindScroll) : (float)(-this.codexScroll);
+      return this.page == Page.REBIND && "rebind.list".equals(var1.id) ? (float)(-this.rebindScroll) : (float)(-this.codexScroll);
    }
 
    private void drawScrolled(FlexNode var1, Hud var2, float var3) {
@@ -1055,13 +1055,13 @@ public final class Menu {
       }
    }
 
-   private List<Menu.Entry> settingsEntries() {
+   private List<Entry> settingsEntries() {
       Renderer.Rtx var1 = this.renderer != null ? this.renderer.rtx : new Renderer.Rtx();
       ArrayList var2 = new ArrayList();
       switch (this.settingsTab) {
          case 0:
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.info(
                      "ACTIVE GPU",
                      this.renderer != null
@@ -1079,7 +1079,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.info(
                      "PREFERRED GPU (WINDOWS)",
                      "Windows hybrid systems only. On LINUX FEDORA / hybrid laptops use the LINUX GPU MODE toggle below (DRI_PRIME=1 or the NVIDIA PRIME offload - applied on restart)."
@@ -1090,7 +1090,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "PREFERRED GPU",
                      "Windows hybrid systems: which adapter the game gets on the NEXT launch. High Performance = the discrete RTX/AMD part.",
@@ -1108,7 +1108,7 @@ public final class Menu {
             // process (see Main.gpuRestart); the ACTIVE GPU row above shows
             // which adapter the driver actually picked.
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "LINUX GPU MODE",
                      "Linux/hybrid laptops: which GPU the game gets on the NEXT launch. NVIDIA OFFLOAD relaunches with __NV_PRIME_RENDER_OFFLOAD=1 + __GLX_VENDOR_LIBRARY_NAME=nvidia (the RTX part); DRI_PRIME 1 uses the Mesa hybrid default. Applied by APPLY GPU PREFERENCE below."
@@ -1126,7 +1126,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.action("APPLY GPU PREFERENCE", "Saves the preference (Windows registry pref / Linux GPU mode) and relaunches the game with it (the session saves first)."), null, () -> {
                      if (!this.host.gpuRestart()) {
                         this.host.toastMsg("GPU PREFERENCE SAVED - RESTART THE GAME TO APPLY");
@@ -1135,7 +1135,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "QUALITY PRESET",
                      "Overall graphics tier. Stepping down sheds RTGI, POM and SSR before resolution and distance. Your manual choice is never auto-lowered.",
@@ -1167,7 +1167,7 @@ public final class Menu {
 
             int var10 = var8 < 0 ? 0 : var8;
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "WINDOW ASPECT", "Monitor-native, or letter the window to a fixed ratio (16:9, 16:10, 21:9 ultrawide, 4:3 retro).", ASPECTS, var4
                   ),
@@ -1177,7 +1177,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "RESOLUTION",
                      "Window size in pixels (at least Full HD 1920x1080 when the monitor allows it). Applies immediately + persists.",
@@ -1194,7 +1194,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "RENDER SCALE",
                      "Internal resolution, FSR1-upscaled to the window. 77% is the sweet spot on weak GPUs.",
@@ -1212,7 +1212,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "GLOBAL ILLUM (RTX)",
                      "One-bounce voxel global illumination (indirect light) plus its edge-aware denoiser. Needs OpenGL 4.5+ (Mesa RADV/Intel or the NVIDIA driver); auto-OFF on software GL.",
@@ -1229,7 +1229,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("RT SHADOWS", "Ray-traced soft sun shadows (voxel DDA rays through the cascades).", var1.shadows),
                   null,
                   () -> {
@@ -1240,7 +1240,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("SSR", "Screen-space reflections on water and glass.", var1.ssr), null, () -> {
                      var1.ssr = !var1.ssr;
                      Settings.get().setBool("ssr", var1.ssr);
@@ -1248,7 +1248,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("DENOISER", "Edge-aware spatial filter smoothing the GI; costs a post pass.", var1.denoise),
                   null,
                   () -> {
@@ -1259,7 +1259,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("SHARPEN", "Contrast-adaptive sharpening after the upscale.", var1.sharpen),
                   null,
                   () -> {
@@ -1270,7 +1270,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle(
                      "TAA", "Temporal anti-aliasing (sub-pixel jitter + history blend). Turn OFF if the image swims or you prefer raw pixels.", var1.taa
                   ),
@@ -1283,7 +1283,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("AMBIENT OCCLUSION", "Screen-space AO pass. Subtle contact shadows in corners.", var1.gtao),
                   null,
                   () -> {
@@ -1294,7 +1294,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "BLOOM",
                      "Glow around emissive and strongly lit surfaces. OFF / LOW / HIGH glow strength.",
@@ -1312,7 +1312,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("FOG", "Distance and underwater fog.", var1.fog),
                   null,
                   () -> {
@@ -1324,7 +1324,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("VIGNETTE", "Subtle screen edge darkening.", var1.vignette),
                   null,
                   () -> {
@@ -1335,7 +1335,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("DARK-OUT BLIND", "Accessibility: the blind flash dims the screen instead of a white flash.", var1.darkOut),
                   null,
                   () -> {
@@ -1348,7 +1348,7 @@ public final class Menu {
             // v5.9.1: RTX / GPU help, readable IN GAME (the user asked for Linux
             // Fedora instructions directly in the settings screen).
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.info(
                      "RTX + GPU HELP - WHAT RTX MEANS HERE",
                      "RTX/RTGI = voxel-DDA ray traced GLOBAL ILLUM in a compute shader. No NVIDIA-only hardware needed: any GPU with OpenGL 4.5+ works (AMD/Intel via Mesa, NVIDIA via the proprietary driver)."
@@ -1359,7 +1359,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.info(
                      "RTX + GPU HELP - LINUX FEDORA: PICK THE DISCRETE GPU",
                      "AMD/Intel hybrid: launch with DRI_PRIME=1 (add it in front of the launch command, e.g. DRI_PRIME=1 ./play-linux-mac.sh). NVIDIA hybrid: __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia ./play-linux-mac.sh. Desktop icon: copy the launcher and prefix the command line."
@@ -1370,7 +1370,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.info(
                      "RTX + GPU HELP - IF GI STAYS OFF",
                      "If the ACTIVE GPU row shows llvmpipe/softpipe/swiftshader the game is on SOFTWARE GL: GI/SSR auto-disable and fps is low. Install mesa-vulkan-drivers + the discrete driver (dnf install akmod-nvidia xorg-x11-drv-nvidia), then check ACTIVE GPU again. Toggling GLOBAL ILLUM above to LOW/HIGH turns RTX on for the next frame."
@@ -1381,7 +1381,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("VSYNC", "Cap frames to the monitor refresh (latency rises, power drops).", Settings.get().bool("vsync")),
                   null,
                   () -> this.host.setVsync(!Settings.get().bool("vsync")),
@@ -1389,7 +1389,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "FIELD OF VIEW", "Camera FOV in degrees. 55 is narrow/tele, 110 is wide/fisheye.", 55.0F, 110.0F, (float)var1.fov, var1.fov + " DEG"
                   ),
@@ -1399,7 +1399,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "EXPOSURE",
                      "HDR exposure before tone mapping. Raise for gloomy depths.",
@@ -1416,7 +1416,7 @@ public final class Menu {
             break;
          case 1:
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "MASTER VOLUME",
                      "Bus gain applied to every spatial sound event. 0 mutes the world.",
@@ -1431,7 +1431,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("AUDIO DEBUG", "Print the ambient audio mix + listener state lines to the console.", this.audioBus().debug),
                   null,
                   () -> this.audioBus().debug = !this.audioBus().debug,
@@ -1441,7 +1441,7 @@ public final class Menu {
             break;
          case 2:
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "MOUSE SENSITIVITY",
                      "Look speed multiplier. 0.25 is precise, 3.0 is twitch.",
@@ -1456,13 +1456,13 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(SettingsLayout.Row.toggle("INVERT Y", "Flip the vertical look axis (flight-sim style).", this.host.invertY()), null, () -> {
+               new Entry(SettingsLayout.Row.toggle("INVERT Y", "Flip the vertical look axis (flight-sim style).", this.host.invertY()), null, () -> {
                   this.host.setInvertY(!this.host.invertY());
                   GameSettings.setAndApply("invertY", this.host.invertY());
                }, null)
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.toggle("STEP ASSIST", "Climb 1/8-block terrain steps smoothly (the O key toggles this in game).", this.host.stepAssist()),
                   null,
                   () -> {
@@ -1473,7 +1473,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "FIELD OF VIEW", "Camera FOV in degrees (same slider as the GRAPHICS tab).", 55.0F, 110.0F, (float)var1.fov, var1.fov + " DEG"
                   ),
@@ -1483,9 +1483,9 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.action("REBIND KEYS", "Opens the full rebind page: click a badge, press a new key, ESC cancels."), null, () -> {
-                     this.page = Menu.Page.REBIND;
+                     this.page = Page.REBIND;
                      this.rebindScroll = 0;
                   }, null
                )
@@ -1493,7 +1493,7 @@ public final class Menu {
             break;
          default:
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "GAME MODE",
                      "Survival: hearts, timed mining, no flight. Creative: fly (F or double-tap SPACE) and instant break.",
@@ -1509,7 +1509,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.slider(
                      "VIEW DISTANCE",
                      "Chunk radius kept generated around the player. Each step costs mesh + VRAM.",
@@ -1524,7 +1524,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "TIME OF DAY",
                      "Sun position: drives light angle, color and the night spawns.",
@@ -1541,7 +1541,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.segment(
                      "AUTOSAVE",
                      "How often edited chunks + your position snapshot to the background save thread.",
@@ -1557,7 +1557,7 @@ public final class Menu {
                )
             );
             var2.add(
-               new Menu.Entry(
+               new Entry(
                   SettingsLayout.Row.textApply("WORLD SEED", "Type a seed then APPLY: empty means a random one. APPLY regenerates the world.", this.seedInput),
                   null,
                   null,
@@ -1612,11 +1612,11 @@ public final class Menu {
       SettingsLayout var2 = SettingsLayout.of((float)this.w, (float)this.h);
       this.lastLayout = var2;
       this.lastSc = var1;
-      List<Menu.Entry> var3 = this.settingsEntries();
+      List<Entry> var3 = this.settingsEntries();
       this.lastEntries = var3;
       ArrayList var4 = new ArrayList(var3.size());
 
-      for (Menu.Entry var6 : var3) {
+      for (Entry var6 : var3) {
          var4.add(var6.row);
       }
 
@@ -1671,7 +1671,7 @@ public final class Menu {
                   break;
                }
 
-               this.drawRow(var2, var18, var19, (Menu.Entry)var3.get(var17), var1);
+               this.drawRow(var2, var18, var19, (Entry)var3.get(var17), var1);
             }
          }
 
@@ -1690,7 +1690,7 @@ public final class Menu {
       }
    }
 
-   private void drawRow(SettingsLayout var1, SettingsLayout.RowLayout var2, float var3, Menu.Entry var4, float var5) {
+   private void drawRow(SettingsLayout var1, SettingsLayout.RowLayout var2, float var3, Entry var4, float var5) {
       float var6 = var3 - var2.top;
       this.hud.ui.text(var1.contentLeft, var3 + 2.0F, var4.row.title, 0.92F, 0.94F, 1.0F, 1.0F, 0.78F * var5);
       float var7 = var3 + 2.0F + 10.0F * var5;
@@ -1845,7 +1845,7 @@ public final class Menu {
          } else if (this.in(var8, var10, var17, var18)) {
             this.resetTab();
          } else if (this.in(var9, var10, var17, var18)) {
-            this.page = Menu.Page.MAIN;
+            this.page = Page.MAIN;
             this.seedFocus = false;
          } else {
             if (this.lastMaxScroll > 0.0F) {
@@ -1863,7 +1863,7 @@ public final class Menu {
 
                for (int var13 = 0; var13 < this.lastRowLayouts.size(); var13++) {
                   SettingsLayout.RowLayout var14 = this.lastRowLayouts.get(var13);
-                  Menu.Entry var15 = this.lastEntries.get(var13);
+                  Entry var15 = this.lastEntries.get(var13);
                   if (!(var12 < var14.top) && !(var12 > var14.top + var14.h)) {
                      switch (SettingsLayout.Kind.valueOf(var15.row.kind)) {
                         case SEGMENT:
@@ -1938,7 +1938,7 @@ public final class Menu {
       }
       int idx = -1;
       for (int i = 0; i < this.lastEntries.size(); i++) {
-         Menu.Entry e = this.lastEntries.get(i);
+         Entry e = this.lastEntries.get(i);
          if (e != null && e.row != null && "FIELD OF VIEW".equals(e.row.title)) {
             idx = i;
             break;
@@ -1947,7 +1947,7 @@ public final class Menu {
       if (idx < 0) {
          return false;
       }
-      Menu.Entry entry = this.lastEntries.get(idx);
+      Entry entry = this.lastEntries.get(idx);
       SettingsLayout.RowLayout row = this.lastRowLayouts.get(idx);
       if (entry.slider == null || row == null) {
          return false;
@@ -1976,7 +1976,7 @@ public final class Menu {
       SettingsLayout var3 = this.lastLayout;
       if (var3 != null) {
          SettingsLayout.RowLayout var4 = this.lastRowLayouts.get(var1);
-         Menu.Entry var5 = this.lastEntries.get(var1);
+         Entry var5 = this.lastEntries.get(var1);
          if (var5.slider != null) {
             float var6 = Math.clamp((var2 - var4.trackX) / Math.max(1.0F, var4.trackW), 0.0F, 1.0F);
             var5.slider.accept((double)(var5.row.sliderMin + var6 * (var5.row.sliderMax - var5.row.sliderMin)));
@@ -2049,10 +2049,10 @@ public final class Menu {
    }
 
    public void scroll(int var1) {
-      if (this.page == Menu.Page.GUIDE) {
+      if (this.page == Page.GUIDE) {
          int var2 = Math.max(0, this.guideContentH - (int)GUIDE_PANE_H);
          this.codexScroll = Math.min(var2, Math.max(0, this.codexScroll - var1 * 26));
-      } else if (this.page == Menu.Page.REBIND) {
+      } else if (this.page == Page.REBIND) {
          this.rebindScroll = Math.max(0, this.rebindScroll - var1 * 12);
       }
    }

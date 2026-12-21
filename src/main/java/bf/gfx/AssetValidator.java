@@ -47,7 +47,7 @@ public final class AssetValidator {
       "sea_lantern", "coral", "lava", "grass_blades", "seagrass", "flower", "vine", "lily_pad",
       "cactus_top", "cactus_side", "sugar_cane", "wheat", "pumpkin_top", "pumpkin_side",
       "melon_top", "melon_side", "hay_top", "hay_side", "kelp", "dead_bush", "fern", "mushroom",
-      "torch", "monolith", "rubble", "weathered", "hazard", "machine_glow", "layers", "png"
+      "torch", "monolith", "rubble", "weathered", "hazard", "machine_glow", "layers", "png", "cross"
    };
 
    /** Composite layer kinds inside a "layers"-recipe face (Atlas.paintLayers switch). */
@@ -71,7 +71,7 @@ public final class AssetValidator {
       }
    }
 
-   private final List<AssetValidator.Finding> findings = new ArrayList<>();
+   private final List<Finding> findings = new ArrayList<>();
    /** v6.0 EGGS: entity-model existence oracle, wired by Main at boot. A key
     * resolves when the RENDER path can produce a model for it (boxmodel,
     * fallback chain, or procedural rig - Main knows the full vocabulary);
@@ -90,14 +90,14 @@ public final class AssetValidator {
       entityModelResolver = resolver;
    }
 
-   public List<AssetValidator.Finding> findings() {
+   public List<Finding> findings() {
       return this.findings;
    }
 
    public int errorCount() {
       int var1 = 0;
 
-      for (AssetValidator.Finding var2 : this.findings) {
+      for (Finding var2 : this.findings) {
          if (var2.severity.equals("ERROR")) {
             var1++;
          }
@@ -109,7 +109,7 @@ public final class AssetValidator {
    public int warningCount() {
       int var1 = 0;
 
-      for (AssetValidator.Finding var2 : this.findings) {
+      for (Finding var2 : this.findings) {
          if (var2.severity.equals("WARN")) {
             var1++;
          }
@@ -119,15 +119,15 @@ public final class AssetValidator {
    }
 
    private void err(String var1, String var2) {
-      this.findings.add(new AssetValidator.Finding("ERROR", var1, var2));
+      this.findings.add(new Finding("ERROR", var1, var2));
    }
 
    private void warn(String var1, String var2) {
-      this.findings.add(new AssetValidator.Finding("WARN", var1, var2));
+      this.findings.add(new Finding("WARN", var1, var2));
    }
 
    private void info(String var1, String var2) {
-      this.findings.add(new AssetValidator.Finding("INFO", var1, var2));
+      this.findings.add(new Finding("INFO", var1, var2));
    }
 
    /** Validate every boxmodel the DesignBridge loaded. */
@@ -339,7 +339,7 @@ public final class AssetValidator {
       var1.append("],\n  \"findings\": [\n");
       int var4 = 0;
 
-      for (AssetValidator.Finding var5 : this.findings) {
+      for (Finding var5 : this.findings) {
          var1.append(var4++ == 0 ? "" : ",\n");
          var1.append("    {\"severity\": \"").append(var5.severity).append("\", \"file\": \"").append(var5.file)
             .append("\", \"message\": \"").append(var5.message.replace("\\", "\\\\").replace("\"", "\\\"")).append("\"}");

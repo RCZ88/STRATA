@@ -179,8 +179,8 @@ public final class KitHost {
         switch (el.type) {
             case "text" -> {
                 // multi-line aware: the layout pass wraps into el.lines
-                java.util.List<String> linesOut = el.lines.isEmpty()
-                    ? java.util.List.of(textOf(el)) : el.lines;
+                List<String> linesOut = el.lines.isEmpty()
+                    ? List.of(textOf(el)) : el.lines;
                 float fs = s.fontSize * uiScale;
                 float lineH = font.lineHeight(fs);
                 float blockH = linesOut.size() * lineH;

@@ -8,25 +8,71 @@
    "identity": "mossy reclaimed valley - 4-size sluice cedar cohorts dominate the plates, commuter-grove calciforms colonize the loam, siphon reeds line the cobble rivers and capacitor bracket-shelves clamp the old conduit runs",
    "density": 1.5,
    "canopy": [
-    {"key": "tree_sluice_cedar_s", "weight": 45},
-    {"key": "tree_sluice_cedar_m", "weight": 35},
-    {"key": "tree_sluice_cedar_l", "weight": 15},
-    {"key": "tree_sluice_cedar_xl", "weight": 5}
+    {
+     "key": "tree_sluice_cedar_s",
+     "weight": 45
+    },
+    {
+     "key": "tree_sluice_cedar_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_sluice_cedar_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_sluice_cedar_xl",
+     "weight": 5
+    }
    ],
    "groundcover": [
-    {"key": "flora_sluice_siphon_reed", "weight": 5},
-    {"key": "flora_capacitor_bracket_shelf", "weight": 3},
-    {"key": "calciform_commuter_grove", "weight": 3},
-    {"key": "flora_grove_duskcap_fern", "weight": 3}
+    {
+     "key": "flora_sluice_siphon_reed",
+     "weight": 5
+    },
+    {
+     "key": "flora_capacitor_bracket_shelf",
+     "weight": 3
+    },
+    {
+     "key": "calciform_commuter_grove",
+     "weight": 3
+    },
+    {
+     "key": "flora_grove_duskcap_fern",
+     "weight": 3
+    }
    ],
    "groundcoverDensity": 4.0,
    "underShelf": [
-    {"key": "tree_conduit_strangler_s", "weight": 30},
-    {"key": "tree_conduit_strangler_m", "weight": 35},
-    {"key": "tree_conduit_strangler_l", "weight": 15},
-    {"key": "flora_conduit_mycelium_column", "weight": 10},
-    {"key": "flora_substation_arc_fern", "weight": 5},
-    {"key": "calciform_wall_graft_listener", "weight": 5}
+    {
+     "key": "tree_conduit_strangler_s",
+     "weight": 30
+    },
+    {
+     "key": "tree_conduit_strangler_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_conduit_strangler_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_conduit_strangler_xl",
+     "weight": 5
+    },
+    {
+     "key": "flora_conduit_mycelium_column",
+     "weight": 10
+    },
+    {
+     "key": "flora_substation_arc_fern",
+     "weight": 5
+    },
+    {
+     "key": "calciform_wall_graft_listener",
+     "weight": 5
+    }
    ],
    "underShelfY": 55
   },
@@ -36,29 +82,78 @@
    "identity": "industrial ash basin - 20-degree katabatic-sheared cinder banyans root in the hex benches, cinder-choir calciforms hum on the slag crust, slag dendrite spires and bellows vent-reeds breathe with the kilns",
    "density": 0.9,
    "canopy": [
-    {"key": "tree_cinder_banyan_s", "weight": 45},
-    {"key": "tree_cinder_banyan_m", "weight": 35},
-    {"key": "tree_cinder_banyan_l", "weight": 15},
-    {"key": "tree_cinder_banyan_xl", "weight": 5}
+    {
+     "key": "tree_cinder_banyan_s",
+     "weight": 45
+    },
+    {
+     "key": "tree_cinder_banyan_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_cinder_banyan_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_cinder_banyan_xl",
+     "weight": 5
+    }
    ],
    "groundcover": [
-    {"key": "calciform_cinder_choir_pillar", "weight": 4},
-    {"key": "litho_bellows_vent_reed", "weight": 4},
-    {"key": "flora_ashen_bloomthorn_shrub", "weight": 3},
-    {"key": "flora_cedar_refinery_stand", "weight": 2}
+    {
+     "key": "calciform_cinder_choir_pillar",
+     "weight": 4
+    },
+    {
+     "key": "litho_bellows_vent_reed",
+     "weight": 4
+    },
+    {
+     "key": "flora_ashen_bloomthorn_shrub",
+     "weight": 3
+    },
+    {
+     "key": "flora_cedar_refinery_stand",
+     "weight": 2
+    }
    ],
    "groundcoverDensity": 3.0,
    "litho": [
-    {"key": "litho_slag_dendrite_spire", "weight": 1}
+    {
+     "key": "litho_slag_dendrite_spire",
+     "weight": 1
+    }
    ],
-   "lithoChance": 0.10,
+   "lithoChance": 0.1,
    "underShelf": [
-    {"key": "tree_conduit_strangler_s", "weight": 30},
-    {"key": "tree_conduit_strangler_m", "weight": 35},
-    {"key": "tree_conduit_strangler_l", "weight": 15},
-    {"key": "flora_conduit_mycelium_column", "weight": 10},
-    {"key": "flora_substation_arc_fern", "weight": 5},
-    {"key": "calciform_wall_graft_listener", "weight": 5}
+    {
+     "key": "tree_conduit_strangler_s",
+     "weight": 30
+    },
+    {
+     "key": "tree_conduit_strangler_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_conduit_strangler_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_conduit_strangler_xl",
+     "weight": 5
+    },
+    {
+     "key": "flora_conduit_mycelium_column",
+     "weight": 10
+    },
+    {
+     "key": "flora_substation_arc_fern",
+     "weight": 5
+    },
+    {
+     "key": "calciform_wall_graft_listener",
+     "weight": 5
+    }
    ],
    "underShelfY": 55
   },
@@ -68,20 +163,47 @@
    "identity": "flooded trench - 4-size abyssal mangrove cohorts stand on the silt shelves, pressure-bloom divers rise from the muck, glass chimneys vent the fault line and cable-kelp forests drift between",
    "density": 0.8,
    "canopy": [
-    {"key": "tree_abyssal_mangrove_s", "weight": 45},
-    {"key": "tree_abyssal_mangrove_m", "weight": 35},
-    {"key": "tree_abyssal_mangrove_l", "weight": 15},
-    {"key": "tree_abyssal_mangrove_xl", "weight": 5},
-    {"key": "special:kelp_cluster", "weight": 25}
+    {
+     "key": "tree_abyssal_mangrove_s",
+     "weight": 45
+    },
+    {
+     "key": "tree_abyssal_mangrove_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_abyssal_mangrove_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_abyssal_mangrove_xl",
+     "weight": 5
+    },
+    {
+     "key": "special:kelp_cluster",
+     "weight": 25
+    }
    ],
    "groundcover": [
-    {"key": "flora_cable_kelp_stalk", "weight": 5},
-    {"key": "flora_pipe_coral_lattice_fan", "weight": 4},
-    {"key": "calciform_pressure_bloom_diver", "weight": 3}
+    {
+     "key": "flora_cable_kelp_stalk",
+     "weight": 5
+    },
+    {
+     "key": "flora_pipe_coral_lattice_fan",
+     "weight": 4
+    },
+    {
+     "key": "calciform_pressure_bloom_diver",
+     "weight": 3
+    }
    ],
    "groundcoverDensity": 3.0,
    "litho": [
-    {"key": "litho_siphon_glass_chimney", "weight": 1}
+    {
+     "key": "litho_siphon_glass_chimney",
+     "weight": 1
+    }
    ],
    "lithoChance": 0.06
   },
@@ -91,20 +213,47 @@
    "identity": "high shattered plateau - sparse 4-size cypress sentinels on the ceramic ledges, refracted-chorus steles sing in the wind, prism lattice arbors mark the anomaly crossings and cloud-moss brambles drape the fractures",
    "density": 0.45,
    "canopy": [
-    {"key": "tree_spire_cypress_s", "weight": 45},
-    {"key": "tree_spire_cypress_m", "weight": 35},
-    {"key": "tree_spire_cypress_l", "weight": 15},
-    {"key": "tree_spire_cypress_xl", "weight": 5}
+    {
+     "key": "tree_spire_cypress_s",
+     "weight": 45
+    },
+    {
+     "key": "tree_spire_cypress_m",
+     "weight": 35
+    },
+    {
+     "key": "tree_spire_cypress_l",
+     "weight": 15
+    },
+    {
+     "key": "tree_spire_cypress_xl",
+     "weight": 5
+    }
    ],
    "groundcover": [
-    {"key": "anomaly_cloud_moss_bramble", "weight": 4},
-    {"key": "calciform_refracted_chorus_stele", "weight": 3},
-    {"key": "flora_cap_shelf_mosslet", "weight": 3}
+    {
+     "key": "anomaly_cloud_moss_bramble",
+     "weight": 4
+    },
+    {
+     "key": "calciform_refracted_chorus_stele",
+     "weight": 3
+    },
+    {
+     "key": "flora_cap_shelf_mosslet",
+     "weight": 3
+    }
    ],
    "groundcoverDensity": 2.0,
    "litho": [
-    {"key": "litho_resonant_tuning_spire", "weight": 3},
-    {"key": "anomaly_prism_lattice_arbor", "weight": 1}
+    {
+     "key": "litho_resonant_tuning_spire",
+     "weight": 3
+    },
+    {
+     "key": "anomaly_prism_lattice_arbor",
+     "weight": 1
+    }
    ],
    "lithoChance": 0.06
   },
@@ -115,13 +264,28 @@
    "density": 1.0,
    "postRelease": true,
    "canopy": [
-    {"key": "tree_rift_helix_banyan_m", "weight": 4},
-    {"key": "tree_rift_helix_banyan_l", "weight": 3},
-    {"key": "tree_rift_helix_banyan_xl", "weight": 1}
+    {
+     "key": "tree_rift_helix_banyan_m",
+     "weight": 4
+    },
+    {
+     "key": "tree_rift_helix_banyan_l",
+     "weight": 3
+    },
+    {
+     "key": "tree_rift_helix_banyan_xl",
+     "weight": 1
+    }
    ],
    "groundcover": [
-    {"key": "calciform_unspooled_architect", "weight": 3},
-    {"key": "litho_shear_obsidian_lotus", "weight": 3}
+    {
+     "key": "calciform_unspooled_architect",
+     "weight": 3
+    },
+    {
+     "key": "litho_shear_obsidian_lotus",
+     "weight": 3
+    }
    ],
    "groundcoverDensity": 2.0
   }
@@ -145,9 +309,21 @@
   }
  ],
  "postReleaseSpecies": [
-  {"key": "tree_rift_helix_banyan_s", "note": "TODO(bible): Post-1.0 Rift sapling - gated"},
-  {"key": "calciform_unspooled_architect", "note": "TODO(bible): Post-1.0 Rift calciform - gated"},
-  {"key": "litho_shear_obsidian_lotus", "note": "TODO(bible): Post-1.0 Rift litho - gated"},
-  {"key": "anomaly_inverted_memory_spire", "note": "TODO(bible): Post-1.0 Rift anomaly - NO asset on disk (neither structure nor boxmodel)"}
+  {
+   "key": "tree_rift_helix_banyan_s",
+   "note": "TODO(bible): Post-1.0 Rift sapling - gated"
+  },
+  {
+   "key": "calciform_unspooled_architect",
+   "note": "TODO(bible): Post-1.0 Rift calciform - gated"
+  },
+  {
+   "key": "litho_shear_obsidian_lotus",
+   "note": "TODO(bible): Post-1.0 Rift litho - gated"
+  },
+  {
+   "key": "anomaly_inverted_memory_spire",
+   "note": "TODO(bible): Post-1.0 Rift anomaly - NO asset on disk (neither structure nor boxmodel)"
+  }
  ]
 }

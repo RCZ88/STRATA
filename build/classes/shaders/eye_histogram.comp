@@ -1,0 +1,46 @@
+#version 450 core
+// STRATA Phase 7: GPU eye adaptation, stage 1 - 64-bin log-luminance histogram
+// over the final HDR image (log2(L) in [-8, +4]). Center-weighted metering
+// (3x weight inside the middle of vision, like a human eye). Samples every
+// 2nd pixel per axis. Shared-memory accumulation, then atomics to the SSBO.
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, binding = 0) buffer HistBuffer {
+    uint bins[64];
+};
+uniform sampler2D uHDR;
+
+shared uint sHist[64];
+
+const float MIN_LOG_LUM = -8.0;
+const float INV_LOG_RANGE = 1.0 / 12.0;   // [-8 .. +4]
+
+void main() {
+    uint localIdx = gl_LocalInvocationIndex;
+    if (localIdx < 64u) sHist[localIdx] = 0u;
+    barrier();
+
+    ivec2 sz = textureSize(uHDR, 0);
+    ivec2 pix = ivec2(gl_GlobalInvocationID.xy) * 2;
+    if (pix.x < sz.x && pix.y < sz.y) {
+        vec2 uv = (vec2(pix) + 0.5) / vec2(sz);
+        vec3 c = texture(uHDR, uv).rgb;
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+
+        // center-weighted metering
+        vec2 d = uv * 2.0 - 1.0;
+        uint weight = (dot(d, d) < 0.35) ? 3u : 1u;
+
+        uint bin = 0u;
+        if (lum > 1e-4) {
+            float norm = clamp((log2(lum) - MIN_LOG_LUM) * INV_LOG_RANGE, 0.0, 1.0);
+            bin = uint(clamp(norm * 62.0 + 1.0, 1.0, 63.0));
+        }
+        atomicAdd(sHist[bin], weight);
+    }
+    barrier();
+
+    if (localIdx < 64u && sHist[localIdx] > 0u) {
+        atomicAdd(bins[localIdx], sHist[localIdx]);
+    }
+}

@@ -1,0 +1,399 @@
+{
+  "name": "armor_solis_loom_mk3_legs",
+  "format": "designbridge.boxmodel.v1",
+  "bones": [
+    {
+      "name": "pelvis_anchor",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "waist_gimbal",
+      "parent": "pelvis_anchor",
+      "pivot": [
+        0.0,
+        13.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            12.0,
+            -3.5
+          ],
+          "size": [
+            12.0,
+            3.0,
+            7.0
+          ],
+          "color": "#20262b"
+        },
+        {
+          "origin": [
+            -5.0,
+            12.5,
+            -5.0
+          ],
+          "size": [
+            10.0,
+            2.5,
+            2.5
+          ],
+          "color": "#c79a4b"
+        }
+      ]
+    },
+    {
+      "name": "skirt_l",
+      "parent": "waist_gimbal",
+      "pivot": [
+        3.5,
+        13.0,
+        -3.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            4.0,
+            -5.0
+          ],
+          "size": [
+            5.0,
+            10.0,
+            2.5
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            1.5,
+            5.0,
+            -5.75
+          ],
+          "size": [
+            4.0,
+            8.0,
+            2.0
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            4.5,
+            5.0,
+            -6.0
+          ],
+          "size": [
+            2.0,
+            8.0,
+            2.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            5.25,
+            6.0,
+            -5.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            1.5
+          ],
+          "color": "#dfffff"
+        }
+      ]
+    },
+    {
+      "name": "skirt_r",
+      "parent": "waist_gimbal",
+      "pivot": [
+        -3.5,
+        13.0,
+        -3.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            4.0,
+            -5.0
+          ],
+          "size": [
+            5.0,
+            10.0,
+            2.5
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -5.5,
+            5.0,
+            -5.75
+          ],
+          "size": [
+            4.0,
+            8.0,
+            2.0
+          ],
+          "color": "#e6e4dc"
+        },
+        {
+          "origin": [
+            -6.5,
+            5.0,
+            -6.0
+          ],
+          "size": [
+            2.0,
+            8.0,
+            2.0
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -6.75,
+            6.0,
+            -5.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            1.5
+          ],
+          "color": "#dfffff"
+        }
+      ]
+    },
+    {
+      "name": "leg_l_anchor",
+      "parent": "pelvis_anchor",
+      "pivot": [
+        3.0,
+        10.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            5.0,
+            -3.5
+          ],
+          "size": [
+            4.0,
+            8.0,
+            7.0
+          ],
+          "color": "#20262b"
+        },
+        {
+          "origin": [
+            0.75,
+            6.0,
+            -4.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            1.5
+          ],
+          "color": "#171b20"
+        }
+      ]
+    },
+    {
+      "name": "thigh_plate_l",
+      "parent": "leg_l_anchor",
+      "pivot": [
+        3.5,
+        10.0,
+        -2.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            7.0,
+            -4.75
+          ],
+          "size": [
+            4.5,
+            6.0,
+            1.5
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            1.5,
+            8.0,
+            -5.25
+          ],
+          "size": [
+            3.5,
+            4.0,
+            1.0
+          ],
+          "color": "#e6e4dc"
+        }
+      ]
+    },
+    {
+      "name": "leg_r_anchor",
+      "parent": "pelvis_anchor",
+      "pivot": [
+        -3.0,
+        10.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            5.0,
+            -3.5
+          ],
+          "size": [
+            4.0,
+            8.0,
+            7.0
+          ],
+          "color": "#20262b"
+        },
+        {
+          "origin": [
+            -2.25,
+            6.0,
+            -4.5
+          ],
+          "size": [
+            1.5,
+            6.0,
+            1.5
+          ],
+          "color": "#171b20"
+        }
+      ]
+    },
+    {
+      "name": "thigh_plate_r",
+      "parent": "leg_r_anchor",
+      "pivot": [
+        -3.5,
+        10.0,
+        -2.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.5,
+            7.0,
+            -4.75
+          ],
+          "size": [
+            4.5,
+            6.0,
+            1.5
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -5.0,
+            8.0,
+            -5.25
+          ],
+          "size": [
+            3.5,
+            4.0,
+            1.0
+          ],
+          "color": "#e6e4dc"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "Sprint_Trail": {
+      "loop": false,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "skirt_l",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.33,
+          "bone": "skirt_l",
+          "rot": [
+            -20.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.67,
+          "bone": "skirt_l",
+          "rot": [
+            -20.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "skirt_r",
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.33,
+          "bone": "skirt_r",
+          "rot": [
+            -20.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "t": 0.67,
+          "bone": "skirt_r",
+          "rot": [
+            -20.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "fps": 30.0
+    }
+  },
+  "sockets": {
+    "hip_l": {
+      "bone": "leg_l_anchor",
+      "offset": [
+        3.0,
+        1.0,
+        0.0
+      ]
+    }
+  }
+}

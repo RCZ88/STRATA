@@ -1,0 +1,363 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "style": {
+   "justify": "center"
+  },
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-riveted"
+    ],
+    "style": {
+     "w": 940,
+     "pad": [
+      16,
+      20
+     ],
+     "gap": 8
+    },
+    "children": [
+     {
+      "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 8,
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "SYSTEM SETTINGS // DISPLAY",
+        "classes": [
+         "h1"
+        ],
+        "style": {
+         "fontSize": 16,
+         "letterSpacing": 1
+        }
+       },
+       {
+        "type": "textinput",
+        "id": "display.searchField",
+        "placeholder": "SEARCH SETTINGS...",
+        "style": {
+         "w": 130,
+         "h": 28,
+         "fontWeight": "bold",
+         "letterSpacing": 1
+        },
+        "bind": {
+         "text": "set.search"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "w": 100,
+         "fontSize": 8,
+         "color": "powerArc"
+        },
+        "bind": {
+         "text": "set.dirty"
+        }
+       },
+       {
+        "type": "button",
+        "text": "APPLY",
+        "action": "set.apply",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "REVERT",
+        "action": "set.revert",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "RESET",
+        "action": "set.reset",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.pause",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       }
+      ]
+     },
+     {
+      "type": "tabs",
+      "children": [
+       {
+        "type": "tab",
+        "text": "CONTROLS",
+        "action": "nav.controls",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "GRAPHICS",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "DISPLAY",
+        "action": "nav.display",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "CAMERA",
+        "action": "nav.camera",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "AUDIO",
+        "action": "nav.audio",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "SIMULATION",
+        "action": "nav.sim",
+        "classes": [
+         "tab"
+        ]
+       }
+      ],
+      "style": {
+       "shrink": 0
+      }
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 14,
+       "alignCross": "center",
+       "dir": "row",
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "CURRENT:",
+        "classes": [
+         "small"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "disp.current"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "disp.monitors"
+        }
+       },
+       {
+        "type": "button",
+        "text": "TRY CANDIDATE MODE",
+        "action": "set.applyDisplay",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "h": 28,
+         "fontSize": 11
+        }
+       }
+      ]
+     },
+     {
+      "type": "scroll-area",
+      "id": "display.rows",
+      "style": {
+       "w": 880,
+       "h": 330,
+       "grow": 1,
+       "shrink": 1
+      }
+     },
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "small"
+      ],
+      "id": "display.note",
+      "style": {
+       "shrink": 0
+      }
+     },
+     {
+      "type": "column",
+      "style": {
+       "gap": 4,
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "divider",
+        "style": {
+         "h": 1,
+         "shrink": 0
+        }
+       },
+       {
+        "type": "text",
+        "text": "GPU ADAPTER",
+        "classes": [
+         "section-head"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "bind": {
+         "text": "disp.gpuActive"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10
+        },
+        "bind": {
+         "text": "disp.gpuDetected"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "color": "poiseBrass"
+        },
+        "bind": {
+         "text": "disp.gpuSaved"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10,
+         "color": "critJammed"
+        },
+        "bind": {
+         "text": "disp.gpuDriver"
+        }
+       },
+       {
+        "type": "button",
+        "text": "APPLY & RESTART (SAVES WORLD FIRST)",
+        "action": "gpu.restartNow",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "h": 30,
+         "w": 320
+        },
+        "bind": {
+         "visible": "disp.gpuRestartPending"
+        }
+       },
+       {
+        "type": "text",
+        "text": "FOUR FACTS, NEVER CONFLATED - SAVED PREFERENCE / DRIVER AVAILABILITY / DETECTED ADAPTERS / ACTIVE RENDERER. THE DRIVER IS CHOSEN BEFORE THE GAME STARTS: THE RESTART INJECTS THE MODE INTO THE NEW PROCESS AND THE GAME VERIFIES GL_RENDERER AFTER IT",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 9
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

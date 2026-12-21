@@ -6,9 +6,9 @@ import java.util.List;
 public final class FlexNode {
    public final String id;
    public final boolean text;
-   public FlexNode.Dir dir = FlexNode.Dir.COLUMN;
-   public FlexNode.Justify justify = FlexNode.Justify.START;
-   public FlexNode.Align align = FlexNode.Align.START;
+   public Dir dir = Dir.COLUMN;
+   public Justify justify = Justify.START;
+   public Align align = Align.START;
    public float grow;
    public float basis = -1.0F;
    public float crossSize = -1.0F;
@@ -40,13 +40,13 @@ public final class FlexNode {
 
    public static FlexNode column(String var0) {
       FlexNode var1 = new FlexNode(var0, false);
-      var1.dir = FlexNode.Dir.COLUMN;
+      var1.dir = Dir.COLUMN;
       return var1;
    }
 
    public static FlexNode row(String var0) {
       FlexNode var1 = new FlexNode(var0, false);
-      var1.dir = FlexNode.Dir.ROW;
+      var1.dir = Dir.ROW;
       return var1;
    }
 
@@ -101,8 +101,8 @@ public final class FlexNode {
    }
 
    public FlexNode center() {
-      this.justify = FlexNode.Justify.CENTER;
-      this.align = FlexNode.Align.CENTER;
+      this.justify = Justify.CENTER;
+      this.align = Align.CENTER;
       return this;
    }
 

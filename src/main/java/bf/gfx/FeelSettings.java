@@ -13,6 +13,10 @@ package bf.gfx;
  * flat keys) at boot, APPLY and test time. Defaults = 1.0 (canon feel).
  */
 public final class FeelSettings {
+   /** R2-a (A3): the MASTER feel clamp (0..1.5) - scales every camera
+    * channel's gain (the camera applies it inside addTrauma; the six
+    * per-channel clamps below stay independent). */
+   public static volatile float masterIntensity = 1.0F;
    /** translational shake amplitude scale (0..1.5). 0 = motion sickness off. */
    public static volatile float shakeScale = 1.0F;
    /** camera roll amplitude scale (0..1.5) */
@@ -36,6 +40,7 @@ public final class FeelSettings {
    public static void syncFromSettings() {
       try {
          Settings s = Settings.get();
+         masterIntensity = (float) s.num("feelMasterIntensity", 1.0);
          shakeScale = (float) s.num("feelShakeScale", 1.0);
          rollScale = (float) s.num("feelRollScale", 1.0);
          fovKickScale = (float) s.num("feelFovKickScale", 1.0);
@@ -56,6 +61,11 @@ public final class FeelSettings {
       rollScale = roll;
       fovKickScale = fovKick;
       flashClamp = flash;
+   }
+
+   /** R2 test override for the master clamp (restores canon on 1). */
+   public static void overrideMasterForTest(float master) {
+      masterIntensity = master;
    }
 
    private FeelSettings() {

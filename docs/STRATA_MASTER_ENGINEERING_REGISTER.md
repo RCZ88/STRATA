@@ -919,24 +919,3 @@ NOT_IMPLEMENTED / BLOCKED / INTENTIONALLY_DESIGNED / REGRESSION / UNKNOWN.
 - **Remaining:** bisect the seed-conditioned strata/water interaction: run the p8 + sB batteries across a seed sweep, then trace the mass-gain path (suspect: fractional-height cells interacting with the CA pressure rule on specific strata shapes)
 
 
-
-
-## R15 STRATA COMBAT ENGINEERING PROGRAM (this round)
-
-Full evidence in `blockforge/docs/ROUND15_COMBAT_IMPLEMENTATION_REPORT.md`; the rows below mirror the CSV/JSON.
-
-| id | round | system | status | directive (abridged) |
-|---|---|---|---|---|
-| r15-action-state-machine | R15 | combat | fixed_verified | S1: an explicit player action state machine with entry conditions, costs, startup/active/recovery, cancel windows, inter... |
-| r15-attack-definitions | R15 | combat | fixed_verified | S3: the authoritative data-driven attack system with unique ids, actors, windows, damage/element/statuses, reach, hitbox... |
-| r15-weapon-movesets | R15 | combat | implemented_not_visually_verified | S4: attack state + combo handling for the shipped roster - Cutter responsive chains, Pike thrusts with tip collision, Ma... |
-| r15-animation-runtime | R15 | animation | fixed_verified | S5: parse+validate events (9 canon types), event timing on CombatClock or a defined timeline, easing, scale/visibility/c... |
-| r15-hit-reactions-sfx-vfx | R15 | combat | fixed_verified | S6: the reaction system (light flinch..death, 12 classes) with direction/strength/mass/region intensity; presentation hi... |
-| r15-enemy-brain | R15 | combat | fixed_verified | S7: a data-driven enemy combat controller with explicit states (idle/patrol, detect, approach, position, telegraph, atta... |
-| r15-danger-volumes | R15 | combat | fixed_verified | S9: the common danger-volume architecture (circles, cones, lines, sweeps, rings, sectors, tracking, projectiles, persist... |
-| r15-boss-encounter-runtime | R15 | bosses | fixed_verified | S8: the framework for the four anchors + three elites + Kiln Warden with phases, attack selection by fight state, weakpo... |
-| r15-boss-poise-conflict | R15 | bosses | open_conflict | DISCOVERED: the S8 directive text states Valkor 600 poise and Solis-Zero 800 poise; worldgen/bosses.json (the D2-canon f... |
-| r15-progression-unlocks | R15 | progression | fixed_verified | S10: connect relics + campaign milestones to new capabilities; preserve the five canon relics; unlock infrastructure for... |
-| r15-combat-battery-captures | R15 | testing | fixed_verified | S11+S12: deterministic tests for the twenty listed combat areas + a GLGate combat scenario with visible player, weapon, ... |
-
-Statuses: fixed_verified = implemented + proven by the R15 battery (1759/0) and/or live GLGate captures. The boss-poise conflict (r15-boss-poise-conflict) is deliberately open: in-repo bosses.json canon (Valkor 160 / Solis-Zero 140) stays authoritative per the D2 ruling until the STRATA_COMBAT_DESIGN package owner rules; the directive's 600/800 text is preserved verbatim in the row. Gaps registered as continuation: the renderer decal pass, weapon trails on the tip sockets, secondary-motion consumption, root_motion live use, and the Ophir 2-2-1 lure verification (the canonical lure document is not in this repo - flagged, not guessed).

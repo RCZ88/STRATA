@@ -8,7 +8,7 @@ public final class FeralAutomaton extends BoxmodelMob {
    public static final float RENDER_SCALE = 1.0F;
 
    public FeralAutomaton(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.FERAL_AUTOMATON, var1, var3, var5, var7);
+      super(Kind.FERAL_AUTOMATON, var1, var3, var5, var7);
    }
 
    @Override

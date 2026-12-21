@@ -1,0 +1,104 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>INVENTORY</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - INVENTORY (design/rmlui_design/11_inventory)
+             CARGO MANIFEST: hotbar + 6x6 pack over the live world, with the
+             ITEM ANALYSIS panel. Every chip, slot and button is a REAL
+             inv.* / ui.search / nav.* action; every value binds the
+             authoritative inv.* model paths the engine publishes.
+             Slot clicks carry the FILTERED list position in data-index
+             (the engine resolves the real slot). CALIBRATE / SALVAGE render
+             their honest state: each de-emphasizes to the ghost button style
+             when the model reports the action unavailable, with the engine's
+             reason always spelled in inv.actionNote.                                -->
+        <!-- ================================================================ -->
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+            <!-- topbar: kicker, title, search, live match count -->
+            <div class="st-topbar">
+                <span class="st-topbar-kicker">FIELD SURVEY</span>
+                <span class="st-topbar-title">CARGO MANIFEST</span>
+                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div style="flex-grow: 1;"/>
+                <input type="text" id="search-inv" data-action="ui_search" style="width: 200px;" placeholder="SEARCH MANIFEST"/>
+                <div class="st-pill st-pill--teal">
+                    <span class="led led--teal"/>
+                    <span data-view-on="value: inv_matchCount">{{inv_matchCount}}</span>
+                </div>
+            </div>
+            <!-- category chips: REAL actions; the active chip is driven by
+                 the engine's inv.catIs<Capital> booleans -->
+            <div class="u-row" style="column-gap: 8px; min-height: 44px; padding: 6px 20px; background-color: rgba(14, 21, 27, 0.92); border-bottom: 1px #C9A35A38;">
+                <button class="st-chip" data-action="inv_cat.all" id="chip-all" data-class-sel="inv_catIsAll == 1">ALL</button>
+                <button class="st-chip" data-action="inv_cat.resources" id="chip-resources" data-class-sel="inv_catIsResources == 1">RESOURCES</button>
+                <button class="st-chip" data-action="inv_cat.tools" id="chip-tools" data-class-sel="inv_catIsTools == 1">TOOLS &amp; GEAR</button>
+                <button class="st-chip" data-action="inv_cat.circuitry" id="chip-circuitry" data-class-sel="inv_catIsCircuitry == 1">CIRCUITRY &amp; PARTS</button>
+                <button class="st-chip" data-action="inv_cat.schematics" id="chip-schematics" data-class-sel="inv_catIsSchematics == 1">SCHEMATICS</button>
+                <div style="flex-grow: 1;"/>
+            </div>
+            <!-- creative catalog (creative mode only): scrollable strip,
+                 click hands the player a full stack (inv.slotCatalog) -->
+            <div class="u-row" data-visible="inv_creative == 1" style="column-gap: 12px; padding: 8px 20px; background-color: rgba(10, 15, 20, 0.85); border-bottom: 1px #C9A35A38;">
+                <span class="microlabel" style="flex-shrink: 0;">CREATIVE CATALOG — CLICK FOR A FULL STACK</span>
+                <div class="st-scroll" style="flex-grow: 1; display: flex; flex-wrap: nowrap; column-gap: 8px; overflow-x: auto;">
+                    <div data-for="r : inv_catalog">
+                        <div class="st-slot" data-action="inv_slotCatalog" data-attr-data-index="it_index" data-class-sel="it_index == r.i1" data-class-st-slot--sel="it_index == r.i1">
+                            <img class="slot-icon" data-attr-src="r.s3"/>
+                            <span class="slot-count">{{r.s1}}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- content: left slots column + right analysis panel -->
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16px; padding: 14px 0; overflow: hidden;">
+                <!-- left: hotbar + 6x6 pack grid -->
+                <div class="u-col" style="width: 568px;">
+                    <span class="microlabel" style="margin-bottom: 8px;">HOTBAR // QUICK ACCESS</span>
+                    <div data-for="r : inv_hotbar" style="display: flex; column-gap: 8px;">
+                        <div class="st-slot" data-action="inv_hotbarSlot" data-attr-data-index="it_index" data-class-sel="it_index == r.i1" data-class-st-slot--sel="it_index == r.i1">
+                            <img class="slot-icon" data-attr-src="r.s3"/>
+                            <span class="slot-count">{{r.s1}}</span>
+                        </div>
+                    </div>
+                    <span class="microlabel" style="margin: 14px 0 8px 0;">PACK // 6x6 CARGO GRID</span>
+                    <div data-for="r : inv_pack" style="display: flex; flex-wrap: wrap; width: 376px; column-gap: 8px; row-gap: 8px;">
+                        <div class="st-slot" data-action="inv_packSlot" data-attr-data-index="it_index" data-class-sel="it_index == r.i1" data-class-st-slot--sel="it_index == r.i1">
+                            <img class="slot-icon" data-attr-src="r.s3"/>
+                            <span class="slot-count">{{r.s1}}</span>
+                        </div>
+                    </div>
+                    <!-- empty state: the engine delivers the category's
+                         empty-state text in inv.catEmpty -->
+                    <div class="st-empty" data-if="inv_catEmpty == 1" style="width: 376px; padding: 18px; margin-top: 14px;">
+                        <span class="micro micro--amber">CATEGORY EMPTY</span>
+                    </div>
+                </div>
+                <!-- right: ITEM ANALYSIS -->
+                <div class="st-panel st-panel--glass u-col" style="width: 336px; padding: 16px;">
+                    <span class="microlabel" style="margin-bottom: 10px;">ANALYSIS</span>
+                    <div class="st-metric">
+                        <span class="st-metric-value" data-view-on="value: inv_selName">{{inv_selName == '' ? '—' : inv_selName}}</span>
+                        <span class="micro micro--amber" data-view-on="value: inv_selTierType">{{inv_selTierType}}</span>
+                    </div>
+                    <div style="flex-grow: 1; margin-top: 10px; font-size: 13px; color: #93A6B0; line-height: 1.55; white-space: pre-line;" data-view-on="value: inv_selFacts">{{inv_selFacts}}</div>
+                    <div class="st-panel--inset" style="margin-top: 10px; padding: 8px 10px; min-height: 34px;">
+                        <span class="mono" style="font-size: 11px; color: #FFB454;" data-view-on="value: inv_actionNote">{{inv_actionNote}}</span>
+                    </div>
+                    <button class="st-btn st-btn--block" data-action="inv_equipHeld" id="btn-equip" data-visible="inv_selIsArmor == 1" style="margin-top: 8px;">EQUIP TO RIG</button>
+                    <button class="st-btn st-btn--block" data-action="inv_calibrate" id="btn-calibrate" data-class-st-btn--ghost="inv_canCalibrate == 0" style="margin-top: 8px;">CALIBRATE AT LATHE</button>
+                    <button class="st-btn st-btn--block" data-action="inv_salvage" id="btn-salvage" data-class-st-btn--ghost="inv_canSalvage == 0" style="margin-top: 8px;">SALVAGE FOR SCRAP</button>
+                    <button class="st-btn st-btn--quiet st-btn--block" data-action="inv_dropHeld" id="btn-drop" style="margin-top: 8px;">DROP STACK (Q)</button>
+                </div>
+            </div>
+            <!-- footer: real input cheatsheet + close -->
+            <div class="st-footer">
+                <span class="micro">LMB MOVE · RMB SPLIT / PLACE ONE · SHIFT-CLICK QUICK-MOVE · Q DROP</span>
+                <div style="flex-grow: 1;"/>
+                <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close">CLOSE</button>
+            </div>
+        </div>
+    </body>
+</rml>

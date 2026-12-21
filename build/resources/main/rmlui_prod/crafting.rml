@@ -1,0 +1,115 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>CRAFTING</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - CRAFTING (design/rmlui_design/12_crafting)
+             CALIBRATION + SCHEMATICS: tag-filtered recipe browser on the
+             left, the selected recipe's workbench review on the right.
+             Every chip, row and button is a REAL craft.* / ui.search /
+             nav.* action; every value binds the authoritative craft.*
+             model paths the engine publishes. Recipe rows carry the FILTERED
+             list position in data-index (the engine resolves the recipe).
+             The CRAFT button never fakes an enable: craft.canCraft == 0
+             de-emphasizes it and the engine's exact reason is spelled from
+             craft.detailState, never color-only.                          -->
+        <!-- ================================================================ -->
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+            <!-- topbar: kicker, title, bench + era pills -->
+            <div class="st-topbar">
+                <span class="st-topbar-kicker">FIELD SURVEY</span>
+                <span class="st-topbar-title">CALIBRATION + SCHEMATICS</span>
+                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div style="flex-grow: 1;"/>
+                <div class="st-pill">
+                    <span class="led"/>
+                    <span>{{craft_bench}}</span>
+                </div>
+                <div class="st-pill st-pill--teal">
+                    <span class="led led--teal"/>
+                    <span>{{craft_era}}</span>
+                </div>
+            </div>
+            <!-- tag chips: REAL actions; + the schematic search -->
+            <div class="u-row" style="column-gap: 8px; min-height: 44px; padding: 6px 20px; background-color: rgba(14, 21, 27, 0.92); border-bottom: 1px #C9A35A38;">
+                <button class="st-chip" data-action="craft_tag.all" id="tag-all">ALL</button>
+                <button class="st-chip" data-action="craft_tag.basics" id="tag-basics">BASICS</button>
+                <button class="st-chip" data-action="craft_tag.tools" id="tag-tools">TOOLS</button>
+                <button class="st-chip" data-action="craft_tag.light" id="tag-light">LIGHT</button>
+                <button class="st-chip" data-action="craft_tag.grid" id="tag-grid">GRID</button>
+                <div style="flex-grow: 1;"/>
+                <span class="microlabel" style="margin-right: 6px;">SEARCH</span>
+                <input type="text" id="search-craft" data-action="ui_search" style="width: 220px;" placeholder="SEARCH SCHEMATICS"/>
+            </div>
+            <!-- content: recipe browser + workbench details -->
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16px; padding: 14px 0; overflow: hidden;">
+                <!-- left: the recipe list -->
+                <div class="u-col" style="width: 490px;">
+                    <span class="microlabel" style="margin-bottom: 8px;">FIELD DRAWER RECIPES</span>
+                    <div class="st-scroll" style="flex-grow: 1; overflow-y: auto;">
+                        <div data-for="r : craft_recipes" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
+                            <div class="st-row" data-action="craft_select" data-attr-data-index="it_index">
+                                <div style="width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
+                                    <img class="slot-icon" style="margin: 0; width: 32px; height: 32px;" data-attr-src="r.s3"/>
+                                </div>
+                                <div class="u-col" style="flex-grow: 1; row-gap: 2px;">
+                                    <span style="font-family: ChakraPetch; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;">{{r.s0}}</span>
+                                    <span class="micro" data-class-teal="r.s5 == 'READY'" data-class-micro--teal="r.s5 == 'READY'">{{r.s5}}</span>
+                                </div>
+                                <span class="micro">{{r.s4}}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="micro" style="margin-top: 8px; align-self: center;">SELECT A RECIPE · REVIEW ITS REQUIREMENTS · CRAFT</span>
+                </div>
+                <!-- right: the selected recipe's details -->
+                <div class="st-panel st-panel--glass u-col" style="width: 400px; padding: 16px; row-gap: 10px; overflow: hidden;">
+                    <div class="u-row" style="column-gap: 12px;">
+                        <div style="width: 56px; height: 56px; flex-shrink: 0; background-color: rgba(10, 15, 20, 0.72); border: 1px #39D3C58C;">
+                            <!-- craft.detailIcon is the numeric item id (Kit-host
+                                 contract); the RmlUi host derives the staged
+                                 texture path into craft.detailIconPath -->
+                            <img class="slot-icon" data-attr-src="craft_detailIconPath"/>
+                        </div>
+                        <div class="u-col" style="flex-grow: 1; row-gap: 4px;">
+                            <span class="display" style="font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #ECE4D3;">{{craft_detailName}}</span>
+                            <span class="micro micro--teal">{{craft_detailEra}}</span>
+                            <span class="micro">{{craft_detailStation}}</span>
+                        </div>
+                    </div>
+                    <div class="st-pill" data-class-st-pill--crit="craft_canCraft == 0" style="align-self: flex-start;">
+                        <span class="led" data-class-led--ok="craft_canCraft == 1" data-class-led--crit="craft_canCraft == 0"/>
+                        <span>{{craft_detailState}}</span>
+                    </div>
+                    <div style="font-size: 13px; color: #93A6B0; line-height: 1.5;">{{craft_detailDesc}}</div>
+                    <span class="microlabel">INGREDIENTS — HAVE / NEED</span>
+                    <div class="st-scroll" style="max-height: 176px; overflow-y: auto;">
+                        <div data-for="r : craft_ingredients" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
+                            <div class="st-row" style="min-height: 40px; padding: 4px 12px;">
+                                <div style="width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
+                                    <img class="slot-icon" style="margin: 0; width: 24px; height: 24px;" data-attr-src="r.s3"/>
+                                </div>
+                                <span style="flex-grow: 1; font-size: 13px; color: #ECE4D3;">{{r.s0}}</span>
+                                <span class="keycap keycap--sm" data-class-crit="r.i0 == 1" data-class-keycap--crit="r.i0 == 1">{{r.s1}}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex-grow: 1;"/>
+                    <!-- honest enable state: the engine's reason, never faked -->
+                    <div class="u-row" data-if="craft_canCraft == 0" style="column-gap: 8px;">
+                        <span class="led led--amber"/>
+                        <span class="micro micro--amber">{{craft_detailState}}</span>
+                    </div>
+                    <button class="st-btn st-btn--primary st-btn--block" data-action="craft_make" id="btn-craft" data-class-ghost="craft_canCraft == 0" data-class-st-btn--ghost="craft_canCraft == 0">CRAFT</button>
+                </div>
+            </div>
+            <!-- footer: close -->
+            <div class="st-footer">
+                <div style="flex-grow: 1;"/>
+                <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close">CLOSE</button>
+            </div>
+        </div>
+    </body>
+</rml>

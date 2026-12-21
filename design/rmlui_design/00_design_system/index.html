@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>STRATA // Design System — Field Survey Living Grid</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="strata.css">
+<style>
+  @font-face { font-family:'Chakra Petch'; src:url('assets/fonts/ChakraPetch-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Chakra Petch'; src:url('assets/fonts/ChakraPetch-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'Chakra Petch'; src:url('assets/fonts/ChakraPetch-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'Chakra Petch'; src:url('assets/fonts/ChakraPetch-Bold.ttf'); font-weight:700; }
+  @font-face { font-family:'Barlow'; src:url('assets/fonts/Barlow-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Barlow'; src:url('assets/fonts/Barlow-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'Barlow'; src:url('assets/fonts/Barlow-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'Barlow'; src:url('assets/fonts/Barlow-Bold.ttf'); font-weight:700; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('assets/fonts/IBMPlexMono-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('assets/fonts/IBMPlexMono-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('assets/fonts/IBMPlexMono-SemiBold.ttf'); font-weight:600; }
+
+  body { overflow-y: auto; background: var(--deep); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 48px 80px; }
+  .hero { display:flex; align-items:flex-end; gap:28px; margin-bottom:12px; }
+  .hero h1 { font-family:var(--font-display); font-size:44px; font-weight:700; letter-spacing:0.34em; line-height:1; color:var(--ink); }
+  .hero .bands { color: var(--brass-hi); }
+  .hero .tag { font-family:var(--font-mono); font-size:11px; letter-spacing:0.42em; color:var(--amber); margin-bottom:10px; }
+  .lede { color: var(--ink-dim); font-size:14px; line-height:1.6; max-width:640px; margin: 16px 0 40px; }
+  section { margin-bottom: 56px; }
+  h2.sec { font-family:var(--font-display); font-size:20px; font-weight:600; letter-spacing:0.18em; color:var(--ink); margin-bottom:6px; text-transform:uppercase; }
+  .sec-note { font-family:var(--font-mono); font-size:10px; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; margin-bottom:20px; display:flex; align-items:center; gap:12px;}
+  .sec-note::after { content:''; flex:1; height:1px; background: var(--hair); }
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns:repeat(2,1fr); } .g3 { grid-template-columns:repeat(3,1fr); } .g4 { grid-template-columns:repeat(4,1fr); } .g6 { grid-template-columns:repeat(6,1fr); }
+  .swatch { border:1px solid rgba(201,163,90,0.28); border-radius:4px; overflow:hidden; }
+  .swatch .chip { height:52px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+  .swatch .meta { padding:8px 10px; background:rgba(6,9,12,0.8); font-family:var(--font-mono); font-size:9px; letter-spacing:0.06em; color:var(--ink-dim); }
+  .swatch .meta b { color:var(--ink); display:block; font-size:10px; margin-bottom:2px; }
+  .type-row { display:flex; align-items:baseline; gap:24px; padding:14px 0; border-bottom:1px solid rgba(201,163,90,0.1); }
+  .type-row .spec { font-family:var(--font-mono); font-size:10px; color:var(--ink-faint); min-width:210px; letter-spacing:0.04em; }
+  .icon-cell { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 4px; border:1px solid rgba(201,163,90,0.1); border-radius:4px; color:var(--ink); }
+  .icon-cell span { font-family:var(--font-mono); font-size:8px; letter-spacing:0.06em; color:var(--ink-faint); }
+  .demo { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .demo-block { background:rgba(6,9,12,0.6); border:1px solid rgba(201,163,90,0.12); border-radius:6px; padding:24px; }
+  .label { font-family:var(--font-mono); font-size:9px; letter-spacing:0.2em; color:var(--ink-faint); text-transform:uppercase; margin:26px 0 10px; }
+  .gallery-row { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  .statecard { padding:14px; border:1px dashed rgba(51,69,79,0.6); border-radius:6px; position:relative; min-height:96px; display:flex; align-items:center; justify-content:center; }
+  .statecard::after { content:attr(data-state); position:absolute; top:5px; left:8px; font-family:var(--font-mono); font-size:8px; letter-spacing:0.18em; color:var(--teal); text-transform:uppercase; }
+</style>
+</head>
+<body>
+
+<div class="world-backdrop" style="background-image:url('assets/textures/world_day.png'); opacity:.35; filter:saturate(.6) brightness(.5);"></div>
+<div class="atmo-grain"></div>
+<div style="position:relative;">
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <div class="tag">FIELD SURVEY // LIVING GRID</div>
+      <h1>STRATA</h1>
+    </div>
+    <svg class="bands" width="92" height="17" style="margin-bottom:6px"><use href="assets/icons/icons.svg#i-strata-bands-w"/></svg>
+  </div>
+  <p class="lede">Ruinedsolarpunk industrial field instrumentation. Glass-and-ink panels over a live voxel world; brass hairlines, machined chamfers, survey brackets, tabular telemetry. Three faces: <b style="color:var(--ink)">Chakra Petch</b> (display), <b style="color:var(--ink)">Barlow</b> (body), <b style="color:var(--ink)">IBM Plex Mono</b> (telemetry).</p>
+
+  <section>
+    <h2 class="sec">Surfaces &amp; Accents</h2>
+    <div class="sec-note">TOKENS.CSS — NAMES PRESERVE ui_theme.json VOCABULARY</div>
+    <div class="grid g6">
+      <div class="swatch"><div class="chip" style="background:#06090C"></div><div class="meta"><b>void</b>#06090C</div></div>
+      <div class="swatch"><div class="chip" style="background:#0A0F14"></div><div class="meta"><b>deep</b>#0A0F14</div></div>
+      <div class="swatch"><div class="chip" style="background:#0E151B"></div><div class="meta"><b>base</b>#0E151B</div></div>
+      <div class="swatch"><div class="chip" style="background:#131D25"></div><div class="meta"><b>surf</b>#131D25</div></div>
+      <div class="swatch"><div class="chip" style="background:#1A2731"></div><div class="meta"><b>raise</b>#1A2731</div></div>
+      <div class="swatch"><div class="chip" style="background:linear-gradient(90deg,#0A0F14D1,#131D25)"></div><div class="meta"><b>glass</b>0.82 alpha</div></div>
+    </div>
+    <div class="grid g6" style="margin-top:12px">
+      <div class="swatch"><div class="chip" style="background:#FFB454"></div><div class="meta"><b>amber — powerArc</b>#FFB454</div></div>
+      <div class="swatch"><div class="chip" style="background:#39D3C5"></div><div class="meta"><b>teal — abyssalCryo</b>#39D3C5</div></div>
+      <div class="swatch"><div class="chip" style="background:#FF6A1A"></div><div class="meta"><b>thermalHeat</b>#FF6A1A</div></div>
+      <div class="swatch"><div class="chip" style="background:#C9A35A"></div><div class="meta"><b>brass-hi</b>#C9A35A</div></div>
+      <div class="swatch"><div class="chip" style="background:#3F7D6F"></div><div class="meta"><b>verdigris</b>#3F7D6F</div></div>
+      <div class="swatch"><div class="chip" style="background:#6A249E"></div><div class="meta"><b>gloomViolet</b>#6A249E</div></div>
+    </div>
+    <div class="grid g6" style="margin-top:12px">
+      <div class="swatch"><div class="chip" style="background:#9FE063"></div><div class="meta"><b>runningOk</b>#9FE063</div></div>
+      <div class="swatch"><div class="chip" style="background:#FFB454"></div><div class="meta"><b>warnFull</b>#FFB454</div></div>
+      <div class="swatch"><div class="chip" style="background:#FF5F52"></div><div class="meta"><b>critJammed</b>#FF5F52</div></div>
+      <div class="swatch"><div class="chip" style="background:#ECE4D3"></div><div class="meta"><b>ink</b>#ECE4D3</div></div>
+      <div class="swatch"><div class="chip" style="background:#93A6B0"></div><div class="meta"><b>ink-dim</b>#93A6B0</div></div>
+      <div class="swatch"><div class="chip" style="background:#5B6F7C"></div><div class="meta"><b>ink-faint</b>#5B6F7C</div></div>
+    </div>
+    <div class="label">RARITY LADDER G0..G4</div>
+    <div class="grid g6">
+      <div class="swatch"><div class="chip" style="background:#8FA3AD"></div><div class="meta"><b>g0 common</b>#8FA3AD</div></div>
+      <div class="swatch"><div class="chip" style="background:#39D3C5"></div><div class="meta"><b>g1 uncommon</b>#39D3C5</div></div>
+      <div class="swatch"><div class="chip" style="background:#5AA9FF"></div><div class="meta"><b>g2 rare</b>#5AA9FF</div></div>
+      <div class="swatch"><div class="chip" style="background:#E06BD8"></div><div class="meta"><b>g3 epic</b>#E06BD8</div></div>
+      <div class="swatch"><div class="chip" style="background:#FFB454"></div><div class="meta"><b>g4 relic</b>#FFB454</div></div>
+      <div class="swatch"><div class="chip" style="background:repeating-linear-gradient(45deg,#FFB454 0 8px,#0A0F14 8px 16px)"></div><div class="meta"><b>hazard</b>tile pattern</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">Typography</h2>
+    <div class="sec-note">1.25 MODULAR RATIO — CHAKRA PETCH / BARLOW / IBM PLEX MONO — TABULAR NUMERALS</div>
+    <div class="type-row"><span class="spec">display-xl 56/700 · chakra petch</span><span style="font-family:var(--font-display);font-size:56px;font-weight:700;letter-spacing:.06em">STRATA</span></div>
+    <div class="type-row"><span class="spec">display-l 40/700 · chakra petch</span><span style="font-family:var(--font-display);font-size:40px;font-weight:700;letter-spacing:.06em">PAUSED</span></div>
+    <div class="type-row"><span class="spec">h1 28/600 · chakra petch</span><span style="font-family:var(--font-display);font-size:28px;font-weight:600;letter-spacing:.1em">CARGO MANIFEST</span></div>
+    <div class="type-row"><span class="spec">h2 20/600 · chakra petch</span><span style="font-family:var(--font-display);font-size:20px;font-weight:600;letter-spacing:.12em">SYSTEM SETTINGS</span></div>
+    <div class="type-row"><span class="spec">h3 16/600 · chakra petch</span><span style="font-family:var(--font-display);font-size:16px;font-weight:600">ITEM ANALYSIS</span></div>
+    <div class="type-row"><span class="spec">body-l 16/400 · barlow</span><span style="font-size:16px">Fire lets you see. Current keeps you safe. Every watt you draw is borrowed from the dark.</span></div>
+    <div class="type-row"><span class="spec">body 14/400 · barlow</span><span style="font-size:14px;color:var(--ink-dim)">Renders the 3D scene at this fraction and upscales. Lower it for stable frame time.</span></div>
+    <div class="type-row"><span class="spec">micro 11/500 mono · tracked caps</span><span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--ink-faint)">HOTBAR // QUICK ACCESS</span></div>
+    <div class="type-row"><span class="spec">mono-readout 18/600 tabular</span><span style="font-family:var(--font-mono);font-size:18px;font-weight:600;color:var(--amber-hi)">DRAW 180 W · GRID 0.74×</span></div>
+    <div class="type-row"><span class="spec">mono-micro 11 telemetry</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--teal)">O2 8.4s · DEPTH 23.6m · CURR 0.4</span></div>
+  </section>
+
+  <section>
+    <h2 class="sec">Iconography</h2>
+    <div class="sec-note">24PX GRID · 2PX STROKE · CURRENTCOLOR · TINTABLE · ICONS.SVG ATLAS</div>
+    <div class="grid g6" id="iconGrid"></div>
+    <div class="label">ITEM ICON SAMPLES (CUBE / WEAPON / GLYPH KINDS — COLORS FROM items.json)</div>
+    <div class="grid g6" id="itemGrid"></div>
+  </section>
+
+  <section>
+    <h2 class="sec">Buttons &amp; States</h2>
+    <div class="sec-note">EVERY INTERACTIVE ELEMENT: DEFAULT / HOVER / FOCUS / PRESSED / DISABLED / SELECTED</div>
+    <div class="demo">
+      <button class="st-btn st-btn--primary">BEGIN SURVEY</button>
+      <button class="st-btn">REVERT</button>
+      <button class="st-btn st-btn--danger">DELETE</button>
+      <button class="st-btn st-btn--ghost">GHOST</button>
+      <button class="st-btn st-btn--quiet">QUIET</button>
+      <button class="st-btn" disabled>DISABLED</button>
+      <button class="st-iconbtn"><svg class="ic ic--md"><use href="assets/icons/icons.svg#i-close"/></svg></button>
+      <button class="st-iconbtn is-active"><svg class="ic ic--md"><use href="assets/icons/icons.svg#i-power"/></svg></button>
+      <button class="st-iconbtn" disabled><svg class="ic ic--md"><use href="assets/icons/icons.svg#i-lock"/></svg></button>
+    </div>
+    <div class="gallery-row" style="margin-top:22px">
+      <div class="statecard" data-state="default"><button class="st-btn">ACTION</button></div>
+      <div class="statecard" data-state="hover" style="background:rgba(26,39,49,.5)"><button class="st-btn" style="background:var(--raise);border-color:rgba(201,163,90,.45);color:var(--amber-hi)">ACTION</button></div>
+      <div class="statecard" data-state="focus"><button class="st-btn" style="box-shadow:0 0 0 2px var(--focus-ring), 0 0 0 5px var(--focus-glow)">ACTION</button></div>
+      <div class="statecard" data-state="pressed"><button class="st-btn" style="transform:translateY(1px);background:var(--press-shade)">ACTION</button></div>
+      <div class="statecard" data-state="disabled"><button class="st-btn" disabled>ACTION</button></div>
+    </div>
+    <div class="label">MENU-LIST BUTTONS (MAIN/PAUSE)</div>
+    <div class="demo" style="max-width:420px;flex-direction:column;align-items:stretch">
+      <button class="st-menu-btn is-primary"><span class="st-menu-btn__label">CONTINUE</span><span class="st-menu-btn__hint">ESC</span></button>
+      <button class="st-menu-btn"><span class="st-menu-btn__label">SETTINGS</span><span class="st-menu-btn__hint">▸</span></button>
+      <button class="st-menu-btn"><span class="st-menu-btn__label">SAVE AND QUIT</span></button>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">Form Controls</h2>
+    <div class="sec-note">TOGGLE · SLIDER (TICKS + DEFAULT MARK + READOUT) · SEGMENTED · DROPDOWN · INPUT</div>
+    <div class="grid g2">
+      <div class="demo-block">
+        <div class="label" style="margin-top:0">TOGGLE</div>
+        <div class="demo">
+          <label class="st-toggle"><input type="checkbox" checked><span class="st-toggle__track"><span class="st-toggle__thumb"></span></span><span class="st-toggle__state">ON</span></label>
+          <label class="st-toggle"><input type="checkbox"><span class="st-toggle__track"><span class="st-toggle__thumb"></span></span><span class="st-toggle__state">OFF</span></label>
+          <label class="st-toggle is-disabled"><input type="checkbox" checked disabled><span class="st-toggle__track"><span class="st-toggle__thumb"></span></span><span class="st-toggle__state">ON</span></label>
+        </div>
+        <div class="label">SEGMENTED OPTION</div>
+        <div class="st-seg"><button class="st-seg__opt">OFF</button><button class="st-seg__opt is-active">STANDARD</button><button class="st-seg__opt">HIGH</button></div>
+        <div class="label">KEY CAPS</div>
+        <div class="demo">
+          <span class="keycap">W</span><span class="keycap">L-SHIFT</span><span class="keycap">F5</span>
+          <span class="keycap is-mouse"><svg class="ic ic--sm"><use href="assets/icons/icons.svg#i-mouse-l"/></svg></span>
+          <span class="keycap">ENTER</span><span class="keycap">ESC</span>
+        </div>
+      </div>
+      <div class="demo-block">
+        <div class="label" style="margin-top:0">SLIDER — RENDER SCALE (50–100%, DEFAULT 100)</div>
+        <div class="st-slider">
+          <div class="st-slider__body">
+            <div class="st-slider__track"></div>
+            <div class="st-slider__fill" style="width:72%"></div>
+            <div class="st-slider__tick-default" style="left:100%"></div>
+            <div class="st-slider__thumb" style="left:72%"></div>
+          </div>
+          <div class="st-slider__readout">86%</div>
+        </div>
+        <div class="st-slider__endpoints" style="margin-top:4px"><span>50</span><span>100</span></div>
+        <div class="label">INPUT / SEARCH</div>
+        <label class="st-input"><svg class="ic ic--sm" style="color:var(--ink-faint)"><use href="assets/icons/icons.svg#i-search"/></svg><input placeholder="SEARCH SETTINGS…"></label>
+        <div class="label">DROPDOWN (OPEN)</div>
+        <div class="st-dd" style="display:block">
+          <button class="st-dd__btn is-open"><span class="st-dd__val">1920 × 1080</span><svg class="ic ic--sm"><use href="assets/icons/icons.svg#i-chev-up"/></svg></button>
+          <div class="st-dd__menu">
+            <div class="st-dd__item">2560 × 1440</div>
+            <div class="st-dd__item is-selected">1920 × 1080</div>
+            <div class="st-dd__item">1600 × 900</div>
+            <div class="st-dd__item">1280 × 720</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">Data Instruments</h2>
+    <div class="sec-note">STATUS PILLS (ICON+LABEL) · METRICS · PROGRESS · HEAT · TANK · RADIAL</div>
+    <div class="grid g4">
+      <div class="demo-block u-col" style="gap:10px">
+        <span class="st-pill st-pill--ok"><span class="led"></span>RUNNING</span>
+        <span class="st-pill st-pill--idle"><span class="led"></span>IDLE</span>
+        <span class="st-pill st-pill--warn"><span class="led"></span>BROWNOUT</span>
+        <span class="st-pill st-pill--crit"><span class="led"></span>NO POWER</span>
+      </div>
+      <div class="demo-block u-col" style="gap:14px">
+        <div class="st-metric"><span class="st-metric__label">DRAW</span><span class="st-metric__value">180<span class="st-metric__unit">W</span></span></div>
+        <div class="st-metric"><span class="st-metric__label">GRID LOAD</span><span class="st-metric__value" style="color:var(--amber)">0.74<span class="st-metric__unit">×</span></span></div>
+        <div class="st-metric"><span class="st-metric__label">FLOW RATE</span><span class="st-metric__value" style="color:var(--teal)">12.4<span class="st-metric__unit">L/s</span></span></div>
+      </div>
+      <div class="demo-block u-col" style="gap:14px">
+        <div><div class="microlabel st-microlabel" style="margin-bottom:6px">CYCLE PROGRESS</div><div class="st-progress"><div class="st-progress__fill" style="width:64%"></div></div></div>
+        <div><div class="microlabel st-microlabel" style="margin-bottom:6px">THERMAL · WARN 0.8</div><div class="st-heat is-warn"><div class="st-heat__fill" style="width:86%"></div></div></div>
+        <div class="mono" style="font-size:10px;color:var(--red)">▲ OVERHEAT</div>
+      </div>
+      <div class="demo-block" style="display:flex;gap:16px;align-items:flex-end;justify-content:center">
+        <div class="st-tank"><div class="st-tank__fill" style="height:62%"><div class="st-tank__surface"></div></div><div class="st-tank__scale"></div><div class="st-tank__label">IN</div></div>
+        <div class="st-radial">
+          <svg width="96" height="96"><circle class="st-radial__track" cx="48" cy="48" r="40"/><circle class="st-radial__arc" cx="48" cy="48" r="40" stroke-dasharray="251" stroke-dashoffset="70"/></svg>
+          <div class="st-radial__value"><span style="font-size:17px;font-weight:600;color:var(--amber)">74%</span><span style="font-size:8px;letter-spacing:.2em;color:var(--ink-faint)">CHARGE</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">Panels, Slots &amp; Overlays</h2>
+    <div class="sec-note">GLASS OVER WORLD · FRAMED (SURVEY BRACKETS) · SLOTS WITH RARITY / DURABILITY / COUNT</div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="st-panel st-panel--framed st-brackets">
+        <div class="microlabel st-microlabel">FRAMED PANEL + BRACKETS</div>
+        <p style="margin-top:12px;color:var(--ink-dim);font-size:13px;line-height:1.55">Glass-and-ink panel floating over the dimmed live world. Brass hairline frame, corner survey brackets, chamfered 10px corners, subtle grain.</p>
+        <div class="demo" style="margin-top:14px">
+          <span class="st-pill st-pill--teal"><span class="led"></span>LIT ≥ 12</span>
+          <span class="st-mono-badge">+2.4 kW DEBT</span>
+        </div>
+      </div>
+      <div class="st-panel">
+        <div class="microlabel st-microlabel">ITEM SLOTS · G0–G4 · COUNT · DURABILITY · ENH +N</div>
+        <div class="demo" style="margin-top:12px">
+          <div class="st-slot r-g1"><svg class="ic ic--lg" style="color:#8a6a56"><use href="assets/icons/items.svg#it-crushed_ferric"/></svg><span class="st-slot__count">16</span></div>
+          <div class="st-slot r-g0"><svg class="ic ic--lg"><use href="assets/icons/items.svg#it-coal"/></svg><span class="st-slot__count">64</span></div>
+          <div class="st-slot r-g2"><svg class="ic ic--lg"><use href="assets/icons/items.svg#it-ferric_billet"/></svg><span class="st-slot__count">12</span></div>
+          <div class="st-slot r-g3"><svg class="ic ic--lg"><use href="assets/icons/items.svg#it-abyssal_lens"/></svg></div>
+          <div class="st-slot r-g4"><svg class="ic ic--lg" style="color:#ffb545"><use href="assets/icons/items.svg#it-strata_core"/></svg></div>
+          <div class="st-slot is-selected r-g0"><svg class="ic ic--lg"><use href="assets/icons/items.svg#it-copper_pickaxe"/></svg><span class="st-slot__enh">+2</span><div class="st-dura"><div class="st-dura__fill" style="width:68%"></div></div></div>
+          <div class="st-slot r-g0"><svg class="ic ic--lg" style="color:#c8a050"><use href="assets/icons/items.svg#it-armor_helm"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="demo-block">
+        <div class="label" style="margin-top:0">TOOLTIP (HOVER + FOCUS)</div>
+        <div class="st-tooltip" style="position:relative;max-width:280px">
+          <div class="st-tooltip__title">Brass-Arc Seam Pick</div>
+          <div class="st-tooltip__body">Brass-arc tool. Digs iron cleanly.</div>
+          <dl class="st-tooltip__facts"><dt>TIER</dt><dd>PICKAXE COPPER</dd><dt>DURABILITY</dt><dd>84 / 130</dd><dt>SPEED</dt><dd>1.0×</dd></dl>
+        </div>
+      </div>
+      <div class="demo-block">
+        <div class="label" style="margin-top:0">NOTIFICATION STACK (TTL 4.0s · MAX 5)</div>
+        <div class="st-toast st-toast--success"><svg class="ic ic--md" style="color:var(--ok);margin-top:2px"><use href="assets/icons/icons.svg#i-apply"/></svg><div><div class="st-toast__title">SAVE</div><div class="st-toast__body">48 CHUNKS STORED</div></div></div>
+        <div class="st-toast st-toast--error" style="margin-top:8px"><svg class="ic ic--md" style="color:var(--red);margin-top:2px"><use href="assets/icons/icons.svg#i-danger"/></svg><div><div class="st-toast__title">CRAFT</div><div class="st-toast__body">INVENTORY FULL</div></div></div>
+      </div>
+      <div class="demo-block">
+        <div class="label" style="margin-top:0">CONFIRM MODAL (SERVICE HATCH)</div>
+        <div class="st-modal" style="width:100%">
+          <div class="st-microlabel" style="margin-top:0">CONFIRM // NEW WORLD</div>
+          <div class="st-modal__title">START A NEW WORLD?</div>
+          <div class="st-modal__body">The current world is saved first, then a fresh seed is generated.</div>
+          <div class="st-modal__actions"><button class="st-btn st-btn--primary">CONFIRM</button><button class="st-btn">CANCEL</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="label">SETTINGS ROW (LABEL + HELP + CONTROL · DIRTY · RESTART BADGE)</div>
+    <div class="st-panel st-panel--inset" style="max-width:760px">
+      <div class="st-row is-dirty">
+        <div><div class="st-row__label">Render scale</div><div class="st-row__help">Renders the 3D scene at this fraction and upscales. Lower it for stable frame time.</div></div>
+        <div class="st-row__control"><div class="st-slider" style="width:100%"><div class="st-slider__body"><div class="st-slider__track"></div><div class="st-slider__fill" style="width:72%"></div><div class="st-slider__thumb" style="left:72%"></div></div><div class="st-slider__readout">86%</div></div></div>
+      </div>
+      <div class="st-row">
+        <div><div class="st-row__label">Parallax (POM) <span class="st-restart-badge">▸ RELOAD WORLD</span></div><div class="st-row__help">Depth on 16×16 tiles. Requires a world reload to rebuild tile depth maps.</div></div>
+        <div class="st-row__control"><label class="st-toggle"><input type="checkbox"><span class="st-toggle__track"><span class="st-toggle__thumb"></span></span><span class="st-toggle__state">OFF</span></label></div>
+      </div>
+    </div>
+    <div class="label">EMPTY &amp; LOADING STATES</div>
+    <div class="grid g2" style="max-width:760px">
+      <div class="st-panel st-panel--inset"><div class="st-empty"><svg class="ic"><use href="assets/icons/icons.svg#i-search"/></svg><div class="st-empty__title">NO MATCHES</div><div class="st-empty__body">No settings match “raytracing”. Clear the search to see all rows.</div></div></div>
+      <div class="st-panel st-panel--inset"><div class="st-empty"><div class="u-col" style="gap:8px;width:100%"><div class="st-skel" style="height:14px;width:70%"></div><div class="st-skel" style="height:14px;width:92%"></div><div class="st-skel" style="height:14px;width:48%"></div></div></div></div>
+    </div>
+  </section>
+</div>
+</div>
+<script>
+const iconIds = ['i-close','i-back','i-chev-down','i-plus','i-minus','i-check','i-gear','i-search','i-filter','i-sort','i-reset','i-apply','i-revert','i-info','i-warning','i-danger','i-lock','i-edit','i-eye','i-drag','i-save','i-keyboard','i-book','i-compass','i-map','i-layers','i-power','i-bolt','i-flame','i-cryo','i-droplet','i-gauge','i-grid-net','i-battery','i-clock','i-heart','i-stamina','i-poise','i-anvil','i-helm','i-chestplate','i-leggings','i-boots','i-crown','i-skull','i-sun','i-target','i-play','i-pause','i-plug-off','i-ban','i-waveform','i-pulse','i-scope','i-conveyor','i-flask','i-wrench','i-list','i-ports','i-speaker','i-mute','i-controller','i-camera','i-aperture','i-turbine','i-pylon','i-transformer','i-solar','i-drill','i-radar','i-relay','i-stake','i-vault','i-core','i-ingot','i-world','i-boss','i-quest','i-tablet','i-terminal','i-monitor','i-flag','i-blueprint'];
+const iconGrid = document.getElementById('iconGrid');
+iconIds.forEach(id => {
+  const cell = document.createElement('div'); cell.className = 'icon-cell';
+  cell.innerHTML = `<svg class="ic" style="color:var(--amber-hi)"><use href="assets/icons/icons.svg#${id}"/></svg><span>${id.slice(2)}</span>`;
+  iconGrid.appendChild(cell);
+});
+const itemIds = ['it-crushed_ferric','it-crushed_cupric','it-coal','it-ferric_billet','it-cupric_billet','it-stick','it-strata_core','it-archive_tablet','it-copper_pickaxe','it-copper_axe','it-copper_shovel','it-stone_sword','it-copper_sword','it-iron_sword','it-diamond_sword','it-cutter_blade','it-arc_pike','it-breaker_maul','it-thermal_cell','it-arc_cell','it-lumen_cell','it-wardens_lamp','it-dynamo_core_relic','it-abyssal_lens','it-reshape_chisel','it-aqueduct_blueprint','it-potion_standard','it-potion_enhanced','it-mag_boots','it-armor_helm','it-armor_chest','it-armor_legs','it-armor_boots','it-machine_block','it-fuel'];
+const itemGrid = document.getElementById('itemGrid');
+itemIds.forEach(id => {
+  const cell = document.createElement('div'); cell.className = 'icon-cell';
+  cell.innerHTML = `<svg width="32" height="32"><use href="assets/icons/items.svg#${id}"/></svg><span>${id.slice(3)}</span>`;
+  itemGrid.appendChild(cell);
+});
+</script>
+</body>
+</html>

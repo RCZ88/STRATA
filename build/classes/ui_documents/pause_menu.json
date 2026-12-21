@@ -1,0 +1,118 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "shrink": 0,
+     "w": 420
+    },
+    "children": [
+     {
+      "type": "text",
+      "classes": [
+       "h1"
+      ],
+      "text": "PAUSED"
+     },
+     {
+      "type": "text",
+      "classes": [
+       "small"
+      ],
+      "text": "SECTOR 4 \u00b7 SLAG FLATS \u00b7 DAY 12"
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "w": 12
+      }
+     },
+     {
+      "type": "button",
+      "classes": [
+       "menu-btn"
+      ],
+      "id": "btn-resume",
+      "text": "RESUME"
+     },
+     {
+      "type": "button",
+      "classes": [
+       "menu-btn"
+      ],
+      "id": "btn-psettings",
+      "text": "SETTINGS"
+     },
+     {
+      "type": "button",
+      "classes": [
+       "menu-btn"
+      ],
+      "id": "btn-keybinds",
+      "text": "CONTROLS"
+     },
+     {
+      "type": "button",
+      "classes": [
+       "menu-btn"
+      ],
+      "id": "btn-codex",
+      "text": "CODEX"
+     },
+     {
+      "type": "button",
+      "classes": [
+       "menu-btn"
+      ],
+      "id": "btn-savequit",
+      "text": "SAVE AND QUIT"
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "w": 10
+      }
+     },
+     {
+      "type": "row",
+      "classes": [
+       "row-panel"
+      ],
+      "children": [
+       {
+        "type": "text",
+        "classes": [
+         "hud-chip"
+        ],
+        "text": "HP 18/20"
+       },
+       {
+        "type": "text",
+        "classes": [
+         "hud-chip"
+        ],
+        "text": "ARM 7"
+       },
+       {
+        "type": "text",
+        "classes": [
+         "hud-chip"
+        ],
+        "text": "GRID 312J"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -18,7 +18,7 @@ public final class ValkorIronColossus extends BoxmodelMob {
    public boolean attackLanded;
 
    public ValkorIronColossus(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.VALKOR_IRON_COLOSSUS, var1, var3, var5, var7);
+      super(Kind.VALKOR_IRON_COLOSSUS, var1, var3, var5, var7);
       // STRATA 1.0 PHASE 6: 8 coolant pipes (drum weakpoints)
       BossSubPart.attach(this, "valkor_iron_colossus");
    }

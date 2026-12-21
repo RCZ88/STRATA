@@ -1,0 +1,20 @@
+{
+  "id": "cold_forge_foundry",
+  "name": "The Cold Forge Foundry",
+  "tier": "macro",
+  "chance": 0.004,
+  "biomes": ["MOUNTAINS", "STONY_SHORE", "PLAINS", "SNOWY_PLAINS", "BADLANDS"],
+  "size": [15, 12, 15],
+  "skirt": true,
+  "palette": {
+    "plate": "monolith_plating", "pillar": "stone_bricks", "deck": "smooth_stone",
+    "accent": "amethyst", "wall": "monolith_plating", "rubble": "rubble",
+    "light": "sea_lantern", "tank": "hazard_enamel"
+  },
+  "lore": "THE COLD FORGE FOUNDRY - VALKOR'S HALL. FOUR COOLANT TANKS STILL STAND PRESSURIZED ON THE WALLS. BREAK ONE AND THE FLOOR FLOODS; A QUENCHED CORE IS A DEAD CORE. THE PLATING WILL NOT YIELD. WHAT SLEEPS BENEATH THE PAD WILL.",
+  "loot": [
+    { "item": "archive_tablet", "count": 1 },
+    { "item": "lantern", "count": 1 }
+  ],
+  "damage": 0.08
+}

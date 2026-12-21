@@ -1,0 +1,114 @@
+{
+ "timberAvgRGB": [
+  88,
+  77,
+  63
+ ],
+ "needleAvgRGB": [
+  46,
+  74,
+  52
+ ],
+ "trees": {
+  "r14b_tree_tree_sluice_cedar_l_flat_mid": {
+   "before_mid": {
+    "timber": 94496,
+    "needle": 90246,
+    "other": 160858
+   },
+   "after_mid": {
+    "timber": 103627,
+    "needle": 86578,
+    "other": 155395
+   },
+   "needleGainPx": -3668,
+   "timberLossPx": -9131
+  },
+  "r14b_tree_tree_sluice_cedar_l_flat_swayA": {
+   "before_swayAB": {
+    "diffPx": 341898,
+    "total": 345600,
+    "pct": 98.929,
+    "band": {
+     "diffPx": 171026,
+     "total": 172800,
+     "pct": 98.973
+    }
+   },
+   "after_swayAB": {
+    "diffPx": 341905,
+    "total": 345600,
+    "pct": 98.931,
+    "band": {
+     "diffPx": 171027,
+     "total": 172800,
+     "pct": 98.974
+    }
+   }
+  },
+  "r14b_tree_tree_sluice_cedar_m_flat_mid": {
+   "before_mid": {
+    "timber": 96859,
+    "needle": 122293,
+    "other": 126448
+   },
+   "after_mid": {
+    "timber": 102308,
+    "needle": 124877,
+    "other": 118415
+   },
+   "needleGainPx": 2584,
+   "timberLossPx": -5449
+  },
+  "r14b_tree_tree_sluice_cedar_m_flat_swayA": {
+   "before_swayAB": {
+    "diffPx": 343312,
+    "total": 345600,
+    "pct": 99.338,
+    "band": {
+     "diffPx": 172470,
+     "total": 172800,
+     "pct": 99.809
+    }
+   },
+   "after_swayAB": {
+    "diffPx": 343256,
+    "total": 345600,
+    "pct": 99.322,
+    "band": {
+     "diffPx": 172469,
+     "total": 172800,
+     "pct": 99.808
+    }
+   }
+  },
+  "r14b_tree_tree_sluice_cedar_m_slope_mid": {
+   "before_mid": {
+    "timber": 27142,
+    "needle": 191937,
+    "other": 126521
+   },
+   "after_mid": {
+    "timber": 27142,
+    "needle": 191937,
+    "other": 126521
+   },
+   "needleGainPx": 0,
+   "timberLossPx": 0
+  },
+  "r14b_tree_tree_sluice_cedar_m_uneven_mid": {
+   "before_mid": {
+    "timber": 4483,
+    "needle": 35042,
+    "other": 306075
+   },
+   "after_mid": {
+    "timber": 4483,
+    "needle": 35042,
+    "other": 306075
+   },
+   "needleGainPx": 0,
+   "timberLossPx": 0
+  }
+ }
+}

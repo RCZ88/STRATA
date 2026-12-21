@@ -1,0 +1,31 @@
+{
+  "name": "wpn_copper_ox",
+  "size": 16,
+  "metallic": 0.5,
+  "roughness": 0.6,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#4e7d70"
+    },
+    {
+      "kind": "veins",
+      "color": "#6fa292",
+      "scale": 4,
+      "amount": 0.16
+    },
+    {
+      "kind": "noise",
+      "dark": "#41685d",
+      "light": "#5b8f80",
+      "scale": 5,
+      "octaves": 3,
+      "amount": 0.3
+    },
+    {
+      "kind": "outline",
+      "color": "#385a50",
+      "width": 1
+    }
+  ]
+}

@@ -44,7 +44,7 @@ public final class Player extends Entity {
    public int breakY;
    public int breakZ;
    public boolean breaking;
-   public Player.Mode mode = Player.Mode.SURVIVAL;
+   public Mode mode = Mode.SURVIVAL;
    public volatile boolean lanternOn;
    public boolean magBoots;
    public boolean magBootStepped;
@@ -80,6 +80,13 @@ public final class Player extends Entity {
     * the live input path and any programmatic dodge. Boolean arg =
     * wasBackstep. Player never touches GameState; Main binds it. */
    public java.util.function.Consumer<Boolean> onDodge;
+   /** R2/T3 (A4, R2-d): the five-verb event lane. Player owns the EVENTS
+    * (fired by the PlayerActions executors on accept), Main binds the
+    * camera/audio/HUD consumers - Player never touches GameState. */
+   public java.util.function.IntConsumer onRoll;
+   public Runnable onAirDash;
+   public Runnable onLunge;
+   public java.util.function.IntConsumer onSlide;
    public double dodgeVx;
    public double dodgeVz;
    private boolean sprintLock;
@@ -108,7 +115,7 @@ public final class Player extends Entity {
    public int healCharges = 3;
    /** v5.9.1 PHASE 3: the 4-slot equipment panel (armor.json driven). */
    public final bf.item.Equipment equipment = new bf.item.Equipment();
-   public final bf.entity.HazardSystem hazards = new bf.entity.HazardSystem();
+   public final HazardSystem hazards = new HazardSystem();
    public int healChannelTicks = -1;
    public int parryTicks;
    public boolean blocking;
@@ -146,13 +153,20 @@ public final class Player extends Entity {
    public boolean traceOn;
    public int traceTicks;
    public int visorMode;
-   private int coyote;
+   // W3 (engine round 2026-12): the coyote window is ms-exact - the
+   // fractional 80 ms path. The old path granted CombatClock.coyoteTicks()
+   // (= Math.round(80/50) = 2 ticks = 100 ms): the rounding silently widened
+   // the canon 80 ms window by 25%. The window now advances on the SAME
+   // 20 TPS sim clock as the dodge age (dodgeAgeMs) and is judged against
+   // COYOTE_MS directly; `coyote` remains as a tick mirror for
+   // observability only (never the eligibility source again).
+   private double coyoteAgeMs = -1.0; // < 0 = no coyote window
+   private int coyote; // tick mirror (ceil of the remaining eligible ms)
    private int jumpBuffer;
    private boolean jumpPrev;
    private int mx;
    private int my;
    private int mz;
-   private static final int COYOTE = 6;
    private static final int JUMP_BUF = 7;
    private static final double WALK = 0.19;
    private static final double SPRINT = 0.285;
@@ -171,26 +185,26 @@ public final class Player extends Entity {
    }
 
    public boolean isCreative() {
-      return this.mode == Player.Mode.CREATIVE;
+      return this.mode == Mode.CREATIVE;
    }
 
    public boolean isSurvival() {
-      return this.mode == Player.Mode.SURVIVAL;
+      return this.mode == Mode.SURVIVAL;
    }
 
-   public String setMode(Player.Mode var1) {
+   public String setMode(Mode var1) {
       if (var1 == this.mode) {
          return "already in " + var1;
       } else {
          this.mode = var1;
          this.breaking = false;
          this.breakProgress = 0.0;
-         if (var1 == Player.Mode.SURVIVAL) {
+         if (var1 == Mode.SURVIVAL) {
             this.flying = false;
             this.vy = 0.0;
          }
 
-         return var1 == Player.Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
+         return var1 == Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
       }
    }
 
@@ -203,13 +217,24 @@ public final class Player extends Entity {
    }
 
    public boolean dodge(double var1, double var3) {
-      if (this.staggerTicks > 0 || this.dodgeTicks > 0) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.rollTicks > 0) {
          return false;
-      } else if (this.stamina < 20.0F) {
+      } else if (this.isSurvival() && this.stamina < DASH_STAMINA) {
+         this.refuse(VERB_DASH);
+         // R23 W6 (A6 feel probe, BUILD ONLY): stamina refusal site (dash).
+         if (bf.debug.FeelProbe.ENABLED) {
+            bf.debug.FeelProbe.noteStamina(System.nanoTime(), this.stamina, -1.0F);
+         }
          return false;
       } else {
-         this.stamina -= 20.0F;
-         this.staminaDelay = 12;
+         if (this.isSurvival()) {
+            this.stamina -= DASH_STAMINA;
+            this.staminaDelay = STAMINA_DELAY_TICKS;
+            // R23 W6 (A6 feel probe, BUILD ONLY): stamina spend site (dash).
+            if (bf.debug.FeelProbe.ENABLED) {
+               bf.debug.FeelProbe.noteStamina(System.nanoTime(), this.stamina, DASH_STAMINA);
+            }
+         }
          double var5 = Math.sqrt(var1 * var1 + var3 * var3);
          if (var5 < 1.0E-4) {
             var1 = Math.sin((double)this.yaw);
@@ -242,6 +267,29 @@ public final class Player extends Entity {
          && this.dodgeAgeMs < bf.CombatClock.DODGE_IFRAME_END_MS;
    }
 
+   /** W3 (engine round 2026-12): the coyote eligibility gate - ms-exact
+    * against the sim-domain coyote age (the fractional 80 ms path, same
+    * grammar as CombatClock.isCoyoteEligible). Replaces every read of the
+    * rounded coyoteTicks() count; the old Math.round(80/50)=2-tick grant
+    * silently widened the canon window to 100 ms. */
+   public boolean coyoteActive() {
+      return this.coyoteAgeMs >= 0.0 && this.coyoteAgeMs <= bf.CombatClock.COYOTE_MS;
+   }
+
+   /** W3: open a fresh ms-exact coyote window (the ledge was lost or the
+    * ground was just regained). `coyote` mirrors the remaining eligible
+    * ticks for observability; eligibility itself reads coyoteActive(). */
+   private void grantCoyote() {
+      this.coyoteAgeMs = 0.0;
+      this.coyote = (int)Math.ceil(bf.CombatClock.COYOTE_MS / bf.CombatClock.TICK_MS);
+   }
+
+   /** W3: consume the coyote window (a jump fired through it). */
+   private void consumeCoyote() {
+      this.coyoteAgeMs = -1.0;
+      this.coyote = 0;
+   }
+
    // ── R19 W3: the WATER LUNGE (the fifth movement verb, §4 C1) ────────────
    // Stamina 18 is A4's canon number. Every other constant is a PROPOSAL,
    // named and tunable (§4 protocol): 400 ms action (8 ticks), 1.5x the
@@ -258,19 +306,23 @@ public final class Player extends Entity {
 
    /** Dive-capable rigs only (C1: CAP_DIVE_3D_SWIM — bathysphere 4pc or a
     * rig O2 cell). A bare rig keeps the established dash-stroke dodge on Q
-    * (A4's ruling: Q's behaviour is preserved, never silently rebound). */
+    * (A4's ruling: Q's behaviour is preserved, never silently rebound).
+    * R2/T3: the stamina refusal now fires the exhaustion event lane. */
    public boolean waterLunge(double var1, double var3) {
-      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.lungeTicks > 0 || !this.inWater()) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.rollTicks > 0 || this.lungeTicks > 0 || !this.inWater()) {
          return false;
       }
       bf.water.WaterRuntime var5 = bf.water.WaterRuntime.active();
       if (var5 == null || (var5.caps & bf.water.WaterOxygenAndTraversal.CAP_DIVE_3D_SWIM) == 0) {
          return false;
-      } else if (this.stamina < WATER_LUNGE_STAMINA) {
+      } else if (this.isSurvival() && this.stamina < WATER_LUNGE_STAMINA) {
+         this.refuse(VERB_LUNGE);
          return false;
       } else {
-         this.stamina -= WATER_LUNGE_STAMINA;
-         this.staminaDelay = 12;
+         if (this.isSurvival()) {
+            this.stamina -= WATER_LUNGE_STAMINA;
+            this.staminaDelay = STAMINA_DELAY_TICKS;
+         }
          double var7 = Math.sqrt(var1 * var1 + var3 * var3);
          if (var7 < 1.0E-4) {
             var1 = Math.sin((double)this.yaw);
@@ -293,6 +345,164 @@ public final class Player extends Entity {
    public void onMeleeSwing(float var1) {
       this.stamina = Math.max(0.0F, this.stamina - var1);
       this.staminaDelay = 35;
+   }
+
+   // ── R2/T3 (A4, ruling R2-d): the five-verb traversal economy ────────────
+   // Q tap on ground = DASH (this dodge executor, retuned: 22 stamina,
+   // 400 ms, i-frames [100,300)); Q hold 350 ms = ROLL (own 500 ms
+   // executor, i-frames [120,360), 26 stamina); Q in air = AIR-DASH
+   // (1 charge, refills on landing, 30 stamina); Q submerged tier>=1 =
+   // WATER LUNGE (existing, 18 stamina); sprint+crouch = SLIDE
+   // (12 stamina per second). Regeneration: 18/s, 24/s with lit
+   // Hydro-Traction, after a 600 ms post-spend delay (12 ticks).
+   public static final float DASH_STAMINA = 22.0F;
+   public static final float ROLL_STAMINA = 26.0F;
+   public static final float AIR_DASH_STAMINA = 30.0F;
+   public static final float WATER_LUNGE_STAMINA_R2 = 18.0F;
+   public static final float SLIDE_STAMINA_PER_S = 12.0F;
+   public static final double SLIDE_FRICTION_PER_TICK = 0.985;
+   public static final int SLIDE_MAX_TICKS = 40;
+   public static final float STAMINA_REGEN_PER_S_R2 = 18.0F;
+   public static final float STAMINA_REGEN_LIT_PER_S_R2 = 24.0F;
+   public static final int AIR_DASH_MAX_CHARGES = 1;
+   // refusal verb ids (the exhaustion event lane)
+   public static final int VERB_DASH = 0;
+   public static final int VERB_ROLL = 1;
+   public static final int VERB_AIR_DASH = 2;
+   public static final int VERB_SLIDE = 3;
+   public static final int VERB_LUNGE = 4;
+
+   /** R2/T3: the roll's own 500 ms executor state (mirrors the dodge
+    * grammar: tick countdown + ms-exact age for the [120,360) i-frame
+    * window; iframes MIRRORS the combined gate). */
+   public int rollTicks;
+   public double rollAgeMs;
+   public double rollVx;
+   public double rollVz;
+   /** R2/T3: the air-dash charge (max 1, refills on landing). */
+   public int airDashCharges = AIR_DASH_MAX_CHARGES;
+   /** R2/T3: the slide's committed glide (ticks remaining). */
+   public int slideTicks;
+   /** R2/T3: exhaustion observability - a monotonically rising counter
+    * every stamina refusal bumps (HUD + audio ride the Main-bound hook). */
+   public long refusalSeq;
+   public int lastRefusalVerb = -1;
+   public java.util.function.IntConsumer onVerbRefused;
+
+   public boolean rollIframesActive() {
+      return this.rollTicks > 0
+         && this.rollAgeMs >= bf.CombatClock.ROLL_IFRAME_START_MS
+         && this.rollAgeMs < bf.CombatClock.ROLL_IFRAME_END_MS;
+   }
+
+   private void refuse(int var1) {
+      this.refusalSeq++;
+      this.lastRefusalVerb = var1;
+      if (this.onVerbRefused != null) {
+         this.onVerbRefused.accept(var1);
+      }
+   }
+
+   /** the visible exhaustion state (the HUD reads this each frame). */
+   public boolean exhausted() {
+      return this.isSurvival() && this.stamina <= 0.01F;
+   }
+
+   /** ROLL: the Q-hold verb - its OWN 500 ms executor (CombatClock canon),
+    * i-frames exactly [120,360) ms, committed (no steering inside the
+    * roll; the velocity override + Physics.move stay authoritative).
+    * Neutral input rolls BACKWARD (the backstep grammar). */
+   public boolean roll(double var1, double var3) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.rollTicks > 0
+         || this.slideTicks > 0 || !this.onGround || this.flying || this.inWater()) {
+         return false;
+      } else if (this.isSurvival() && this.stamina < ROLL_STAMINA) {
+         this.refuse(VERB_ROLL);
+         return false;
+      } else {
+         if (this.isSurvival()) {
+            this.stamina -= ROLL_STAMINA;
+            this.staminaDelay = STAMINA_DELAY_TICKS;
+         }
+
+         double var5 = Math.sqrt(var1 * var1 + var3 * var3);
+         if (var5 < 1.0E-4) {
+            // neutral roll = backward (the established backstep read)
+            var1 = -Math.sin((double)this.yaw);
+            var3 = Math.cos((double)this.yaw);
+            var5 = 1.0;
+         }
+
+         this.rollVx = var1 / var5 * 0.42;
+         this.rollVz = var3 / var5 * 0.42;
+         this.rollTicks = bf.CombatClock.rollTicks();
+         this.rollAgeMs = 0.0;
+         this.iframes = 0;
+         this.vx = this.vx + this.rollVx * 0.6;
+         this.vz = this.vz + this.rollVz * 0.6;
+         return true;
+      }
+   }
+
+   /** AIR-DASH: Q in the air - one charge, refills on landing; the body
+    * reuses the canon 400 ms dodge executor (same clock, same [100,300)
+    * i-frames - "dash keeps 400 ms / 100-300 ms"), the CHARGE is what
+    * makes it a distinct verb economically. */
+   public boolean airDash(double var1, double var3) {
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.rollTicks > 0
+         || this.onGround || this.flying || this.inWater()) {
+         return false;
+      } else if (this.airDashCharges < 1) {
+         this.refuse(VERB_AIR_DASH);
+         return false;
+      } else if (this.isSurvival() && this.stamina < AIR_DASH_STAMINA) {
+         this.refuse(VERB_AIR_DASH);
+         return false;
+      } else {
+         this.airDashCharges--;
+         if (this.isSurvival()) {
+            this.stamina -= AIR_DASH_STAMINA;
+            this.staminaDelay = STAMINA_DELAY_TICKS;
+         }
+
+         double var5 = Math.sqrt(var1 * var1 + var3 * var3);
+         if (var5 < 1.0E-4) {
+            var1 = Math.sin((double)this.yaw);
+            var3 = -Math.cos((double)this.yaw);
+            var5 = 1.0;
+         }
+
+         this.dodgeVx = var1 / var5 * 0.5;
+         this.dodgeVz = var3 / var5 * 0.5;
+         this.dodgeTicks = bf.CombatClock.dodgeTicks();
+         this.dodgeAgeMs = 0.0;
+         this.iframes = 0;
+         this.vx = this.vx + this.dodgeVx * 0.6;
+         this.vz = this.vz + this.dodgeVz * 0.6;
+         return true;
+      }
+   }
+
+   /** SLIDE: sprint+crouch - a committed low glide (no input accel inside
+    * the slide, gentle friction, 12 stamina per second, sprint speed
+    * carried in). The gate reads the raw SPRINT KEY (not sprinting(),
+    * which the crouch leg intentionally breaks) + real motion. */
+   public boolean tryStartSlide() {
+      if (this.staggerTicks > 0 || this.slideTicks > 0 || this.dodgeTicks > 0
+         || this.rollTicks > 0 || !this.onGround || this.flying || this.inWater()
+         || !this.sprint || Math.abs(this.vx) + Math.abs(this.vz) < 0.05) {
+         return false;
+      } else if (this.isSurvival() && this.stamina < 1.0F) {
+         this.refuse(VERB_SLIDE);
+         return false;
+      } else {
+         this.slideTicks = SLIDE_MAX_TICKS;
+         return true;
+      }
+   }
+
+   public boolean sliding() {
+      return this.slideTicks > 0;
    }
 
    public boolean sprintBlocked() {
@@ -431,7 +641,7 @@ public final class Player extends Entity {
          return false;
       } else if (var1 <= 0 || this.noDamageCd > 0) {
          return false;
-      } else if (this.iframes > 0 || this.dodgeIframesActive()) {
+      } else if (this.iframes > 0 || this.dodgeIframesActive() || this.rollIframesActive()) {
          return false;
       } else {
          this.healChannelTicks = -1;
@@ -492,6 +702,10 @@ public final class Player extends Entity {
          if (this.poise <= 0.0F) {
             this.poise = 40.0F;
             this.staggerTicks = 45;
+            // R23 W6 (A6 feel probe, BUILD ONLY): poise site - the break.
+            if (bf.debug.FeelProbe.ENABLED) {
+               bf.debug.FeelProbe.notePoise(System.nanoTime(), this.poise, 100.0F);
+            }
             this.iframes = Math.max(this.iframes, 6);
             if (this.onPoiseBreak != null) {
                this.onPoiseBreak.run();
@@ -612,6 +826,15 @@ public final class Player extends Entity {
             this.iframes = this.dodgeIframesActive() ? 1 : 0;
          }
 
+         // R2/T3: the roll's own 500 ms executor advances on the same 20 TPS
+         // clock; iframes mirrors the combined ms gate ([120,360) roll,
+         // [100,300) dash - the verbs are mutually exclusive by entry gate).
+         if (this.rollTicks > 0) {
+            this.rollTicks--;
+            this.rollAgeMs += bf.CombatClock.TICK_MS;
+            this.iframes = this.rollIframesActive() ? 1 : 0;
+         }
+
          if (this.parryTicks > 0) {
             this.parryTicks--;
          }
@@ -619,7 +842,16 @@ public final class Player extends Entity {
          if (this.staminaDelay > 0) {
             this.staminaDelay--;
          } else {
-            this.stamina = Math.min(100.0F, this.stamina + 1.25F);
+            // R2/T3 (A4): the canon regen is 18/s; a lit Hydro-Traction set
+            // (vanguard_sluice 4pc - the WaterRuntime's own Hydro-Traction
+            // state, the same read the hydro drag lane uses) regens 24/s.
+            float r2regen = STAMINA_REGEN_PER_S_R2 / 20.0F;
+            bf.water.WaterRuntime varWrR2 = bf.water.WaterRuntime.active();
+            if (varWrR2 != null && varWrR2.vanguardSluicePieces >= 4) {
+               r2regen = STAMINA_REGEN_LIT_PER_S_R2 / 20.0F;
+            }
+
+            this.stamina = Math.min(100.0F, this.stamina + r2regen);
          }
 
          if (this.stamina <= 0.01F) {
@@ -777,8 +1009,18 @@ public final class Player extends Entity {
          this.jumpBuffer--;
       }
 
-      if (this.coyote > 0) {
-         this.coyote--;
+      if (this.coyoteAgeMs >= 0.0) {
+         // W3: advance the ms-exact coyote age on the 20 TPS sim clock
+         // (mirrors the dodge age advance below) and expire once older
+         // than the canon 80 ms - the fractional path, not the rounded
+         // coyoteTicks() count.
+         this.coyoteAgeMs += bf.CombatClock.TICK_MS;
+         if (this.coyoteAgeMs > bf.CombatClock.COYOTE_MS) {
+            this.coyoteAgeMs = -1.0;
+            this.coyote = 0;
+         } else {
+            this.coyote = (int)Math.ceil((bf.CombatClock.COYOTE_MS - this.coyoteAgeMs) / bf.CombatClock.TICK_MS);
+         }
       }
 
       if (this.flying) {
@@ -794,10 +1036,10 @@ public final class Player extends Entity {
             this.vx = this.vx + (var6 * var32 - this.vx) * var17;
             this.vz = this.vz + (var8 * var32 - this.vz) * var17;
             this.vy = Math.max(this.vy - 0.10800000000000001, -3.6);
-            if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyote > 0)) {
+            if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyoteActive())) {
                this.vy = 0.42;
                this.jumpBuffer = 0;
-               this.coyote = 0;
+               this.consumeCoyote();
                this.onGround = false;
                if (this.isSurvival()) {
                   this.stamina = Math.max(0.0F, this.stamina - 6.0F);
@@ -822,10 +1064,23 @@ public final class Player extends Entity {
             // the undertow term fights the auto-level, so a diver in a
             // draining column must actively swim up. Mag-Boot anchored rigs
             // get a zeroed field (WaterRuntime feeds the anchor state).
+            // R21: the target now ALSO carries the local CA flow
+            // (caFlowXMs/caFlowZMs) — the same neighbour gradient the water
+            // mesh bakes into its visible outflow — so a river that LOOKS
+            // like it is racing down a channel now PUSHES the swimmer
+            // downstream. Combined magnitude clamps at 2.5 m/s.
             bf.water.WaterRuntime varWr = bf.water.WaterRuntime.active();
             if (varWr != null && !varWr.current.zeroedByMagBoot) {
-               double varCurX = (double)(varWr.current.velX * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
-               double varCurZ = (double)(varWr.current.velZ * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+               double varCurX = (double)(varWr.current.velX * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK)
+                              + (double)(varWr.caFlowXMs * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+               double varCurZ = (double)(varWr.current.velZ * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK)
+                              + (double)(varWr.caFlowZMs * bf.water.WaterRuntime.MPS_TO_BLOCKS_PER_TICK);
+               double varCurMag = Math.sqrt(varCurX * varCurX + varCurZ * varCurZ);
+               if (varCurMag > 0.125) {
+                  varCurX = varCurX / varCurMag * 0.125;
+                  varCurZ = varCurZ / varCurMag * 0.125;
+               }
+
                this.vx = this.vx + (varCurX - this.vx) * bf.water.WaterRuntime.CURRENT_HORIZONTAL_BLEND;
                this.vz = this.vz + (varCurZ - this.vz) * bf.water.WaterRuntime.CURRENT_HORIZONTAL_BLEND;
                if (varWr.current.undertowActive) {
@@ -870,15 +1125,35 @@ public final class Player extends Entity {
          }
 
          this.onGround = false;
+      } else if (this.slideTicks > 0 && this.onGround && !this.flying && !var1) {
+         // R2/T3: SLIDE - the committed low glide. No input acceleration
+         // inside the slide: gentle friction only, 12 stamina per second,
+         // ends on release (sprint/crouch lifted), on leaving the ground,
+         // or at zero stamina (the sprint lock also ends it).
+         this.slideTicks--;
+         if (this.isSurvival()) {
+            this.stamina = Math.max(0.0F, this.stamina - SLIDE_STAMINA_PER_S / 20.0F);
+            this.staminaDelay = Math.max(this.staminaDelay, STAMINA_DELAY_TICKS);
+         }
+
+         this.vy = Math.max(this.vy - 0.08, -3.6);
+         if (this.slideTicks <= 0 || !this.sprint || !this.sneak || this.stamina <= 0.0F) {
+            this.slideTicks = 0;
+            this.vx += (var6 * var13 - this.vx) * 0.35;
+            this.vz += (var8 * var13 - this.vz) * 0.35;
+         } else {
+            this.vx *= SLIDE_FRICTION_PER_TICK;
+            this.vz *= SLIDE_FRICTION_PER_TICK;
+         }
       } else {
          double var35 = this.onGround ? 0.55 : 0.085;
          this.vx = this.vx + (var6 * var13 - this.vx) * var35;
          this.vz = this.vz + (var8 * var13 - this.vz) * var35;
          this.vy = Math.max(this.vy - 0.08, -3.6);
-         if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyote > 0)) {
+         if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyoteActive())) {
             this.vy = 0.42;
             this.jumpBuffer = 0;
-            this.coyote = 0;
+            this.consumeCoyote();
             this.onGround = false;
             if (this.isSurvival()) {
                this.stamina = Math.max(0.0F, this.stamina - 6.0F);
@@ -903,6 +1178,13 @@ public final class Player extends Entity {
          this.vz = this.dodgeVz;
       }
 
+      // R2/T3: the roll's committed velocity override (same authority as
+      // the dodge override - Physics.move stays the collision truth).
+      if (this.rollTicks > 0 && !this.flying) {
+         this.vx = this.rollVx;
+         this.vz = this.rollVz;
+      }
+
       // R19 W3: the WATER LUNGE velocity override (the dodge override's
       // sibling; releases if the lunge carries the diver out of the water).
       if (this.lungeTicks > 0 && !this.flying) {
@@ -916,7 +1198,7 @@ public final class Player extends Entity {
       }
 
       double var36 = this.y;
-      boolean var37 = this.jumpBuffer > 0 && (this.onGround || this.coyote > 0) && !this.flying;
+      boolean var37 = this.jumpBuffer > 0 && (this.onGround || this.coyoteActive()) && !this.flying;
       Physics.MoveResult var18 = Physics.move(
          this.world, this.aabb(), this.vx, this.vy, this.vz, false, this.onGround && !this.sneak && !this.flying && this.stepAssist
       );
@@ -941,7 +1223,7 @@ public final class Player extends Entity {
 
       if (var18.hitY) {
          if (this.vy < 0.0) {
-            this.coyote = bf.CombatClock.coyoteTicks();
+            this.grantCoyote();
          }
 
          this.vy = 0.0;
@@ -971,14 +1253,16 @@ public final class Player extends Entity {
       }
 
       if (!var25 && this.onGround) {
-         this.coyote = bf.CombatClock.coyoteTicks();
+         this.grantCoyote();
       }
 
-      if (var25 && !this.onGround && this.vy <= 0.0 && !this.flying && !this.inWater() && this.coyote <= 0) {
-         this.coyote = bf.CombatClock.coyoteTicks();
+      if (var25 && !this.onGround && this.vy <= 0.0 && !this.flying && !this.inWater() && !this.coyoteActive()) {
+         this.grantCoyote();
       }
 
       if (!var25 && this.onGround && !this.flying) {
+         // R2/T3: landing refills the air-dash charge (ruling R2-d).
+         this.airDashCharges = AIR_DASH_MAX_CHARGES;
          double var38 = Math.max(0.0, this.fallVy * this.fallVy / 0.16);
          if (var38 > 3.5 && this.fallVy < -0.4) {
             int var28 = (int)Math.floor(var38 - 3.0);

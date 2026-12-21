@@ -1,0 +1,64 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>CONTROLS</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - CONTROLS (design/rmlui_design/10_controls)
+             The keybinds screen bound to the REAL Keybinds registry: one
+             packed row per action (kb.rows: s0 = action name, s1 = key
+             name, i0 = conflict flag, i1 = capture flag). Clicking a row
+             enters the REAL rebind capture (kb.rebind + data-index) and
+             while the capture is open ALL keys route to the engine capture
+             (kbCaptureKey, ESC cancels) - this document only presents the
+             live state through the authoritative kb.* model paths.       -->
+        <!-- ================================================================ -->
+        <div style="display: flex; flex-direction: column; width: 960px; height: 640px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+            <!-- header (search-less) -->
+            <div class="st-topbar">
+                <div class="st-topbar-kicker">FIELD SURVEY</div>
+                <div class="st-topbar-title">CONTROLS</div>
+                <div class="st-band" style="width: 80px; height: 6px;"/>
+                <div style="flex-grow: 1;"/>
+                <div class="st-pill st-pill--warn">
+                    <span class="led led--warn"/>
+                    <span class="microlabel">CONFLICTS</span>
+                    <span>{{kb_conflicts}}</span>
+                </div>
+                <div class="st-pill">
+                    <span class="led"/>
+                    <span>{{kb_gamepad}}</span>
+                </div>
+            </div>
+            <!-- rebind capture state: live hint + the engine's capture note -->
+            <div class="st-panel--inset u-row" style="margin: 14px 20px 0 20px; gap: 12px; padding: 10px 16px;" data-if="kb_rebindHint != ''">
+                <span class="microlabel">REBIND</span>
+                <span class="micro micro--amber">{{kb_rebindHint}}</span>
+                <div style="flex-grow: 1;"/>
+                <span class="microlabel" data-if="kb_rebindHint != ''">PRESS ANY KEY - ESC CANCELS</span>
+            </div>
+            <!-- IME guard status line -->
+            <div class="u-row" style="margin: 8px 20px 0 20px;">
+                <span class="microlabel">{{kb_imeGuard}}</span>
+            </div>
+            <!-- the keybind rows (registry-driven, scrolling) -->
+            <div class="st-scroll u-col" style="flex-grow: 1; margin: 12px 20px 14px 20px; gap: 6px; overflow-y: auto;">
+                <div data-for="r : kb_rows" style="flex-shrink: 0;">
+                    <div class="st-row" data-action="kb_rebind" data-attr-data-index="it_index" data-class-st-row--crit="r.i0 == 1" data-class-st-row--sel="r.i1 == 1">
+                        <span class="mono" style="flex-grow: 1; font-size: 13px;">{{r.s0}}</span>
+                        <span class="keycap" data-class-keycap--crit="r.i0 == 1" data-class-keycap--amber="r.i1 == 1">{{r.s1}}</span>
+                    </div>
+                </div>
+            </div>
+            <!-- pinned footer: reset / IME fix / close -->
+            <div class="st-footer">
+                <span class="micro">F10 STAYS RESERVED FOR THE RTX VOXEL-GI HOTKEY</span>
+                <div style="flex-grow: 1;"/>
+                <button class="st-btn st-btn--danger" data-action="kb_reset" id="btn-kb-reset">RESET DEFAULTS</button>
+                <button class="st-btn st-btn--ghost" data-action="kb_imefix" id="btn-imefix">IME FIX</button>
+                <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-kb-close">CLOSE</button>
+            </div>
+        </div>
+    </body>
+</rml>

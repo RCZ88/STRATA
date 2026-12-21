@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AudioBus {
-   private final Map<String, AudioBus.SoundKind> kinds = new HashMap<>();
-   private AudioBus.Backend backend = new AudioBus.SilentBackend();
+   private final Map<String, SoundKind> kinds = new HashMap<>();
+   private Backend backend = new SilentBackend();
    public boolean debug;
    public volatile float masterGain = 1.0F;
    /** R14 B3: per-category faders, consumed by play()/setWeatherAmbient().
@@ -32,13 +32,13 @@ public final class AudioBus {
    public boolean underwaterListener;
    public float[] ambientMix = new float[4];
 
-   public void setBackend(AudioBus.Backend var1) {
+   public void setBackend(Backend var1) {
       if (var1 != null) {
          this.backend = var1;
       }
    }
 
-   public AudioBus.Backend backend() {
+   public Backend backend() {
       return this.backend;
    }
 
@@ -86,16 +86,53 @@ public final class AudioBus {
    }
 
    public void register(String var1, String... var2) {
-      this.kinds.put(var1, new AudioBus.SoundKind(var2));
+      this.kinds.put(var1, new SoundKind(var2));
    }
 
    public void play(World var1, String var2, double var3, double var5, double var7) {
       this.play(var1, var2, var3, var5, var7, 1.0F);
    }
 
+   // R20.2 (strata.sfx.v2 telemetry): a rolling 1-second VOICE WINDOW -
+   // plays dispatched inside the window (the audible voice load) with the
+   // peak, so the showcase HUD + the battery can read the voice budget.
+   private long r20voiceWindowStart;
+   private int r20voicesThisWindow;
+   public int r20voicesPeak;
+
+   public int voices() {
+      return this.r20voicesThisWindow;
+   }
+
+   public int voicesPeak() {
+      return this.r20voicesPeak;
+   }
+
+   private void r20CountVoice(String clip) {
+      long now = System.currentTimeMillis();
+      if (now - this.r20voiceWindowStart >= 1000L) {
+         this.r20voiceWindowStart = now;
+         this.r20voicesPeak = Math.max(this.r20voicesPeak, this.r20voicesThisWindow);
+         this.r20voicesThisWindow = 0;
+      }
+
+      this.r20voicesThisWindow++;
+      SfxV2.ensureLoaded();
+      if (SfxV2.recipe(clip) != null) {
+         SfxV2.voicesUsed = this.r20voicesThisWindow;
+         SfxV2.peakVoices = Math.max(SfxV2.peakVoices, this.r20voicesThisWindow);
+      }
+   }
+
    public void play(World var1, String var2, double var3, double var5, double var7, float var9) {
+      // R23 W6 (A6 feel probe, BUILD ONLY): audio site - a gameplay cue
+      // dispatched (pre gate; the water-gate below is part of the feel).
+      if (bf.debug.FeelProbe.ENABLED) {
+         bf.debug.FeelProbe.noteAudio(System.nanoTime(),
+            bf.debug.FeelProbe.slot(var2), var9);
+      }
       if (!isWaterEvent(var2) || this.waterSfxAllowed(var2, var3, var5, var7)) {
-         AudioBus.SoundKind var10 = this.kinds.get(var2);
+         SoundKind var10 = this.kinds.get(var2);
          String var11 = var2;
          if (var10 != null && var10.clips.length > 0) {
             if (var10.clips.length > 1 && var10.clips[var10.next % var10.clips.length].equals(var10.last)) {
@@ -123,6 +160,7 @@ public final class AudioBus {
          Double var17 = var12.directBlocked ? var12.centroidY : null;
          Double var18 = var12.directBlocked ? var12.centroidZ : null;
          this.dispatched++;
+         this.r20CountVoice(var11);
          this.backend.play(var11, var3, var5, var7, var14, var15, var12.directOcclusion, var12.slot, var16, var17, var18, var13);
       }
    }
@@ -250,7 +288,7 @@ public final class AudioBus {
       }
    }
 
-   public static final class SilentBackend implements AudioBus.Backend {
+   public static final class SilentBackend implements Backend {
       public int played;
 
       @Override

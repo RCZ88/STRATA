@@ -193,11 +193,11 @@ public final class HitReactions {
          }
          case POISE_BREAK:
             if (var1 != null) {
-               // R18 W4 (F3): a poise break is a MOMENT — the stagger window
-               // opens with weight: trauma + FOV punch + hit-stop + the
-               // break cue (riposte vulnerability reads instantly).
-               var1.fx.addTrauma(0.30F);
-               var1.fx.kickFov(5.0F);
+               // R2/T1 (A3 connect): a poise break is a MOMENT - the named
+               // camera event (trauma 0.62, FOV -9, 150 ms hit-stop, flash)
+               // opens the riposte window with weight; the stagger cue +
+               // hit-stop tick stay on their own lanes.
+               var1.camera.poiseBreak();
                var1.hitstopTicks = Math.max(var1.hitstopTicks, 4);
                var1.audio.play(var0, "stagger_break", var2.x, var2.y + 1.0, var2.z, 1.15F);
             }

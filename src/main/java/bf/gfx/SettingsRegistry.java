@@ -71,6 +71,15 @@ public final class SettingsRegistry {
     /** R14 B3: the live AudioBus (Main attaches; consumers write faders). */
     private static volatile bf.audio.AudioBus audioBus;
 
+    /** R21: the live render-distance consumer (Main attaches the
+     * ChunkManager setRadius at boot). The registry can then live-apply the
+     * display.renderDistance row without reaching across packages. */
+    private static volatile java.util.function.IntConsumer chunkRadiusConsumer;
+
+    public static void attachChunkRadius(java.util.function.IntConsumer c) {
+        chunkRadiusConsumer = c;
+    }
+
     public static void attachAudioBus(bf.audio.AudioBus bus) {
         audioBus = bus;
         pushAudioToBus();
@@ -140,6 +149,22 @@ public final class SettingsRegistry {
         reg("graphics.fog", "Volumetric fog", Type.BOOL, Boolean.TRUE,
             "Atmospheric depth and weather haze.",
             "fog", false);
+
+        // ---- R21: the owner-mandated rows ----
+        // WATER WAVES: the three-octave living surface (water.vert). The
+        // consumer is the uWaveAmp uniform the water pass reads every frame;
+        // BF_WATER_WAVES_OFF=1 remains the probe kill-switch.
+        reg("graphics.waterWaves", "Water waves", Type.BOOL, Boolean.TRUE,
+            "Moving swells and chop on every water surface. OFF = the flat legacy water.",
+            "waterWaves", false);
+        // TEXTURE QUALITY: the sampling tier of the baked atlas arrays
+        // (16x16 tiles). CRISP = retro nearest, TRILINEAR = the v5.6 default,
+        // ULTRA ANISO = maximum anisotropic filtering for grazing angles.
+        reg("graphics.textureQuality", "Texture quality", Type.OPTION, "TRILINEAR",
+            List.of("CRISP", "TRILINEAR", "ULTRA ANISO"),
+            "How the atlas is sampled: CRISP nearest-neighbour, TRILINEAR mipmapped, "
+                + "ULTRA ANISO adds maximum anisotropy for distant surfaces.",
+            "textureQualityIdx", false);
         reg("graphics.vignette", "Vignette", Type.BOOL, Boolean.TRUE,
             "Subtle screen-edge darkening.",
             "vignette", false);
@@ -210,6 +235,12 @@ public final class SettingsRegistry {
             List.of("100%", "125%", "150%", "175%", "200%"),
             "High-DPI laptops: keep 125% or larger for readable text. 200% for TV.",
             "uiScale", false);
+        // R21: render distance as a FIRST-CLASS row (4..24 chunks, default 12).
+        // The consumer is the live ChunkManager radius (Main.manager), the
+        // same object the in-game menu row drives; this row persists.
+        reg("display.renderDistance", "Render distance", Type.NUMBER, 12.0, 4.0, 24.0,
+            "Chunk radius kept loaded and meshed. Higher = farther view, more VRAM.",
+            "renderDistance", false);
         reg("display.frameCap", "Frame rate cap", Type.NUMBER, 60.0, 30.0, 240.0,
             "0 = uncapped. A cap adds stability on hybrid laptops.",
             "frameCap", false);
@@ -244,7 +275,7 @@ public final class SettingsRegistry {
         // registry default so the row always shows the truth; applying writes
         // gpu_prefs.json and the restart injects the driver env into the child
         // process (the only moment the GL adapter can be re-picked).
-        List<String> gpuOptions = bf.gfx.GpuPrefs.isWindows()
+        List<String> gpuOptions = GpuPrefs.isWindows()
             ? List.of("system default", "power saving (integrated)", "high performance (discrete)")
             : List.of("auto", "integrated (dri prime)", "nvidia (prime offload)");
         reg("display.gpuMode", "Preferred GPU", Type.OPTION,
@@ -330,7 +361,7 @@ public final class SettingsRegistry {
     // ---- display discovery helpers (headless-safe: GLFW may be uninit) ----
     private static List<String> displayResolutions() {
         try {
-            java.util.List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
+            List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
             return r.isEmpty() ? List.of("1280x720") : r;
         } catch (Throwable t) {
             return List.of("1280x720");
@@ -339,7 +370,7 @@ public final class SettingsRegistry {
 
     private static List<String> displayRefresh() {
         try {
-            java.util.List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
+            List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
             return r.isEmpty() ? List.of("60 Hz") : r;
         } catch (Throwable t) {
             return List.of("60 Hz");
@@ -349,7 +380,7 @@ public final class SettingsRegistry {
     private static List<String> displayMonitors() {
         try {
             int n = bf.ui.kit.DisplayService.get().monitorCount();
-            java.util.List<String> out = new ArrayList<>();
+            List<String> out = new ArrayList<>();
             for (int i = 0; i < Math.max(1, n); i++) out.add("DISPLAY " + (i + 1));
             return out;
         } catch (Throwable t) {
@@ -677,15 +708,15 @@ public final class SettingsRegistry {
                 (int) Math.round(((Number) st.pending).doubleValue()));
             case "display.gpuMode" -> {
                 String opt = String.valueOf(st.pending).toLowerCase();
-                if (bf.gfx.GpuPrefs.isWindows()) {
-                    bf.gfx.GpuPrefs.Pref pref = opt.contains("power") ? bf.gfx.GpuPrefs.Pref.POWER_SAVING
-                        : opt.contains("high") ? bf.gfx.GpuPrefs.Pref.HIGH_PERFORMANCE
-                        : bf.gfx.GpuPrefs.Pref.SYSTEM_DEFAULT;
-                    bf.gfx.GpuPrefs.save(pref);
+                if (GpuPrefs.isWindows()) {
+                    GpuPrefs.Pref pref = opt.contains("power") ? GpuPrefs.Pref.POWER_SAVING
+                        : opt.contains("high") ? GpuPrefs.Pref.HIGH_PERFORMANCE
+                        : GpuPrefs.Pref.SYSTEM_DEFAULT;
+                    GpuPrefs.save(pref);
                 } else {
-                    bf.gfx.GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? bf.gfx.GpuPrefs.LinuxGpu.DRI_PRIME_1
-                        : opt.startsWith("nvidia") ? bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        : bf.gfx.GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
+                    GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? GpuPrefs.LinuxGpu.DRI_PRIME_1
+                        : opt.startsWith("nvidia") ? GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        : GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
                     // HANDOFF SECTION 3 PRECONDITION: NVIDIA PRIME offload is
                     // only offerable when the proprietary driver actually runs
                     // (nvidia-smi exit 0). A missing/broken driver (akmod not
@@ -693,16 +724,30 @@ public final class SettingsRegistry {
                     // Auto - the rollback path below reverts the staged value
                     // and reports the reason - instead of offering a restart
                     // that silently boots on the iGPU again.
-                    if (m == bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        && !bf.gfx.GpuPrefs.nvidiaDriverAvailable()) {
+                    if (m == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        && !GpuPrefs.nvidiaDriverAvailable()) {
                         throw new IllegalStateException(
                             "NVIDIA driver not available (nvidia-smi failed) - keeping AUTO");
                     }
-                    bf.gfx.GpuPrefs.saveLinux(m);
+                    GpuPrefs.saveLinux(m);
                 }
             }
             case "display.vsync" -> s.setBool("vsync", (Boolean)st.pending);
             case "display.frameCap" -> s.setNum("frameCap", (Double)st.pending);
+            // ---- R21 rows ----
+            case "display.renderDistance" -> {
+                int rd = (int) Math.max(4.0, Math.min(24.0, ((Number)st.pending).doubleValue()));
+                s.setNum("renderDistance", (double) rd);
+                java.util.function.IntConsumer rc = chunkRadiusConsumer;
+                if (rc != null) {
+                    rc.accept(rd);
+                }
+            }
+            case "graphics.textureQuality" -> {
+                int idx = st.options.indexOf(String.valueOf(st.pending));
+                s.setNum("textureQualityIdx", (double) idx);
+                Atlas.applyTextureQualityLive(idx);
+            }
             case "display.uiScale" -> s.setNum("uiScale", uiScaleValue((String)st.pending));
             default -> {
                 if (st.id.startsWith("graphics.")) {
@@ -719,14 +764,14 @@ public final class SettingsRegistry {
     /** R14B P0: the saved gpu_prefs.json mode as the registry option string,
      *  so the Preferred GPU row opens on the persisted truth. */
     private static String savedGpuModeOption() {
-        if (bf.gfx.GpuPrefs.isWindows()) {
-            return switch (bf.gfx.GpuPrefs.load()) {
+        if (GpuPrefs.isWindows()) {
+            return switch (GpuPrefs.load()) {
                 case POWER_SAVING -> "power saving (integrated)";
                 case HIGH_PERFORMANCE -> "high performance (discrete)";
                 default -> "system default";
             };
         } else {
-            return switch (bf.gfx.GpuPrefs.loadLinux()) {
+            return switch (GpuPrefs.loadLinux()) {
                 case DRI_PRIME_1 -> "integrated (dri prime)";
                 case NVIDIA_OFFLOAD -> "nvidia (prime offload)";
                 default -> "auto";

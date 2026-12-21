@@ -1,0 +1,30 @@
+{
+  "name": "wpn_iron_dark",
+  "size": 16,
+  "metallic": 0.4,
+  "roughness": 0.75,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#555044"
+    },
+    {
+      "kind": "noise",
+      "dark": "#49453a",
+      "light": "#615c4f",
+      "scale": 4,
+      "octaves": 3,
+      "amount": 0.38
+    },
+    {
+      "kind": "dither",
+      "color": "#3c382f",
+      "amount": 0.2
+    },
+    {
+      "kind": "outline",
+      "color": "#36322a",
+      "width": 1
+    }
+  ]
+}

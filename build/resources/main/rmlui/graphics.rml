@@ -1,0 +1,81 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Graphics Settings</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div class="panel-elevated" style="width: 720px; padding: 22px 26px;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <div class="h1">GRAPHICS</div>
+                    <div class="small">quality tier: <span class="accent"><span data="preset"/></span></div>
+                </div>
+                <div class="tab-strip">
+                    <div class="tab tab-selected">GRAPHICS</div>
+                    <div class="tab">DISPLAY</div>
+                    <div class="tab">AUDIO</div>
+                </div>
+
+                <div class="section-head">QUALITY TIER</div>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn" id="tier-low" onclick="UiProto:setTierLow">LOW</button>
+                    <button class="btn btn-primary" id="tier-medium" onclick="UiProto:setTierMedium">MEDIUM</button>
+                    <button class="btn" id="tier-high" onclick="UiProto:setTierHigh">HIGH</button>
+                    <button class="btn" id="tier-ultra" onclick="UiProto:setTierUltra">ULTRA</button>
+                    <button class="btn" id="tier-custom" onclick="UiProto:setTierCustom">CUSTOM</button>
+                </div>
+
+                <div class="section-head">LIGHT AND SURFACE</div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Shadow cascades</div>
+                    <div style="width: 220px; display: flex; align-items: center;">
+                        <input type="range" id="slider-scale" min="50" max="100" step="5" value="100" onchange="UiProto:renderScale"/>
+                        <span class="row-value" style="margin-left: 10px; width: 70px;"><span data="renderScale"/>%</span>
+                    </div>
+                    <div class="row-help">Render scale. 100% is native; lower it for stable frame time, it is not "quality".</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Shadows</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-shadows" onchange="UiProto:shadows"/></div>
+                    <div class="row-help">Cascaded shadow maps. Costs one shadow pass per frame.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Screen-space reflections</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-ssr" checked="true"/></div>
+                    <div class="row-help">Water and metal reflect the scene. Heavy at ULTRA.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Ambient occlusion</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-gtao" checked="true"/></div>
+                    <div class="row-help">Contact shadowing in corners and under props.</div>
+                </div>
+
+                <div class="section-head">POST PROCESSING</div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Bloom</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-bloom" checked="true"/></div>
+                    <div class="row-help">Emissive glow. Keep OFF if the scene reads washed out.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">TAA + Sharpen</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-taa" checked="true"/></div>
+                    <div class="row-help">Smooths voxel edges. Test OFF if pixel art blurs.</div>
+                </div>
+                <div class="row" style="display: flex; align-items: center;">
+                    <div class="row-label">Parallax (POM)</div>
+                    <div style="width: 220px;"><input type="checkbox" id="chk-pom"/></div>
+                    <div class="row-help">Depth on 16x16 tiles. Changing this needs a world reload.</div>
+                </div>
+
+                <div class="spacer-v"/>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span class="small">restart needed for: render distance, POM, texture atlas size</span>
+                    <span style="display: inline-flex; gap: 6px;">
+                        <button class="btn" onclick="UiProto:resetDefaults">RESET DEFAULTS</button>
+                        <button class="btn btn-primary" id="apply-graphics" onclick="UiProto:applyGraphics">APPLY</button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

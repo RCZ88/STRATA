@@ -1,0 +1,153 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 520,
+     "shrink": 0,
+     "pad": [
+      34,
+      48
+     ]
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "STRATA",
+      "classes": [
+       "display"
+      ],
+      "style": {
+       "letterSpacing": 12,
+       "fontSize": 44
+      }
+     },
+     {
+      "type": "strata-bands",
+      "style": {
+       "w": 46,
+       "h": 17,
+       "shrink": 0
+      }
+     },
+     {
+      "type": "text",
+      "text": "THE LIVING GRID",
+      "classes": [
+       "small"
+      ],
+      "style": {
+       "letterSpacing": 6
+      }
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 24
+      }
+     },
+     {
+      "type": "button",
+      "text": "CONTINUE",
+      "action": "nav.continue",
+      "classes": [
+       "menu-btn"
+      ],
+      "style": {}
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 6
+      }
+     },
+     {
+      "type": "button",
+      "text": "NEW WORLD",
+      "action": "pause.new",
+      "classes": [
+       "menu-btn"
+      ],
+      "style": {}
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 6
+      }
+     },
+     {
+      "type": "button",
+      "text": "CODEX",
+      "action": "nav.codex",
+      "classes": [
+       "menu-btn"
+      ],
+      "style": {}
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 6
+      }
+     },
+     {
+      "type": "button",
+      "text": "CONTROLS",
+      "action": "nav.controls",
+      "classes": [
+       "menu-btn"
+      ],
+      "style": {}
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 6
+      }
+     },
+     {
+      "type": "button",
+      "text": "SETTINGS",
+      "action": "nav.graphics",
+      "classes": [
+       "menu-btn"
+      ],
+      "style": {}
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 6
+      }
+     },
+     {
+      "type": "button",
+      "text": "SAVE AND QUIT",
+      "action": "pause.savequit",
+      "classes": [
+       "menu-btn",
+       "btn-primary"
+      ],
+      "style": {
+       "h": 40,
+       "fontSize": 13
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "wpn_glow_amber",
+  "size": 16,
+  "metallic": 0.15,
+  "roughness": 0.15,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#ffb830"
+    },
+    {
+      "kind": "veins",
+      "color": "#ffe8a8",
+      "scale": 3,
+      "amount": 0.18
+    },
+    {
+      "kind": "noise",
+      "dark": "#e09a20",
+      "light": "#ffd070",
+      "scale": 4,
+      "octaves": 2,
+      "amount": 0.28
+    },
+    {
+      "kind": "bevel",
+      "light": "#fff0c030",
+      "dark": "#b8781840",
+      "width": 1
+    }
+  ]
+}

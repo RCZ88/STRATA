@@ -41,10 +41,10 @@ public final class CommandDispatcher {
    private final ChunkManager manager;
    private final MobManager mobs;
    private final Console console;
-   private final CommandDispatcher.Host host;
+   private final Host host;
 
    public CommandDispatcher(
-      GameState var1, World var2, Player var3, Renderer var4, ChunkManager var5, MobManager var6, Console var7, CommandDispatcher.Host var8
+      GameState var1, World var2, Player var3, Renderer var4, ChunkManager var5, MobManager var6, Console var7, Host var8
    ) {
       this.state = var1;
       this.world = var2;
@@ -524,6 +524,41 @@ public final class CommandDispatcher {
                      }
                   }
                   break;
+               case "errors":
+                  // R20.2 (2026.12.19-4): the ERROR LEDGER - SYSTEM and ASSET
+                  // errors are reported SEPARATELY so a load log can never
+                  // hide a broken engine behind art problems (or vice versa).
+                  this.console.say("[errors] " + bf.debug.ErrorLedger.summary());
+                  for (bf.debug.ErrorLedger.Entry r20e : bf.debug.ErrorLedger.system()) {
+                     this.console.say("SYSTEM/" + r20e.channel + " " + r20e.key + ": " + r20e.reason);
+                  }
+                  for (bf.debug.ErrorLedger.Entry r20e : bf.debug.ErrorLedger.asset()) {
+                     this.console.say("ASSET  /" + r20e.channel + " " + r20e.key + ": " + r20e.reason);
+                  }
+                  this.console.say("vfx: " + bf.gfx.NatureFx.telemetryLine());
+                  this.console.say("sfx: " + bf.audio.SfxV2.telemetryLine());
+                  break;
+               case "nature":
+                  // R20.2: the NATURE SHOWCASE entry point (2026.12.19-2
+                  // titans + converted props + FX telemetry). No args = build
+                  // + enter; "mode N" switches the display mode.
+                  if (var2.length >= 2 && var2[1].equalsIgnoreCase("mode") && var2.length >= 3) {
+                     int r20mode;
+                     try {
+                        r20mode = Integer.parseInt(var2[2]);
+                     } catch (NumberFormatException r20ex) {
+                        r20mode = -1;
+                     }
+                     String r20modeMsg = bf.debug.NatureShowcase.setMode(r20mode);
+                     this.console.say(r20modeMsg);
+                  } else {
+                     String r20sc = bf.debug.NatureShowcase.enter(this.world, this.player);
+                     this.console.say(r20sc);
+                     if (this.renderer != null) {
+                        this.renderer.cullEnabled = true;
+                     }
+                  }
+                  break;
                case "locate":
                   StructureLoader var130 = this.world.gen.landmarks;
                   if (var130 == null) {
@@ -774,7 +809,7 @@ public final class CommandDispatcher {
                   break;
                case "creative":
                   this.console.say("STRATA CREATIVE CATALOG  (mode: " + this.player.mode + ")");
-                  this.console.say("blocks: " + bf.game.Blocks.COUNT + " registered");
+                  this.console.say("blocks: " + Blocks.COUNT + " registered");
                   this.console
                      .say(
                         "structures: /stamp "

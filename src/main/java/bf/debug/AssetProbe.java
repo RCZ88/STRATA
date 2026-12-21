@@ -808,7 +808,7 @@ public final class AssetProbe {
       sb.append("  \"verdicts\": [");
       int applied = 0;
       int nonApplied = 0;
-      java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+      Map<String, Integer> counts = new java.util.TreeMap<>();
       for (int i = 0; i < assets.length; i++) {
          Asset a = assets[i];
          a.verdict = verdictFor(a);
@@ -841,7 +841,7 @@ public final class AssetProbe {
       // atlas layers, and the resolved texture name. NEVER silently prefer
       // either - the report IS the proof of what the engine preferred.
       sb.append("  \"materialPrecedence\": [");
-      java.util.List<String> manifestKeys = renderer.designBridge.materialManifestKeys();
+      List<String> manifestKeys = renderer.designBridge.materialManifestKeys();
       int mRows = 0;
       int sidecarWins = 0, blockWins = 0, fallbacks = 0;
       for (String mk : manifestKeys) {

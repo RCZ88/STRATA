@@ -12,10 +12,32 @@ public final class ShaderUniformManager {
    public static final int BINDING_LIGHTS = 1;
    public static final int BLOCK_SIZE_LIGHTS = 784;
    public static final int MAX_LIGHTS = 16;
+   /**
+    * STAGE-3A: UBO Binding 2 - the per-stratum biome atmosphere block
+    * (u_biomeFogColorDensity: rgb = the stratum fog palette color, a = the
+    * density multiplier). VERIFIED COLLISION-FREE against every other
+    * indexed buffer bind in the engine:
+    *   - Bindings 0 (GameplayStateUBO) and 1 (DynamicLightsUBO) are FROZEN
+    *     and untouched (see the constructor - identical code paths).
+    *   - Renderer.runEyeAdaptation's SSBO binds (Renderer.java:5045-5055) use
+    *     GL_SHADER_STORAGE_BUFFER (37074) at indices 0/1 - a SEPARATE GL
+    *     binding namespace from GL_UNIFORM_BUFFER (35345); their shaders
+    *     (eye_histogram.comp / eye_adapt.comp) declare std430 buffer blocks
+    *     at those indices, not uniform blocks at 2.
+    *   - No other code path calls glBindBufferBase(35345, 2, ...) and no
+    *     shader declares a uniform block with binding = 2.
+    */
+   public static final int BINDING_BIOME = 2;
+   public static final int BLOCK_SIZE_BIOME = 16;
    private final int ubo;
    private final int lightsUbo;
+   private final int biomeUbo;
    private final FloatBuffer data = ByteBuffer.allocateDirect(80).order(ByteOrder.nativeOrder()).asFloatBuffer();
    private final FloatBuffer lightData = ByteBuffer.allocateDirect(784).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   private final FloatBuffer biomeData = ByteBuffer.allocateDirect(BLOCK_SIZE_BIOME).order(ByteOrder.nativeOrder()).asFloatBuffer();
+   /** The per-stratum fog palette written by Renderer.updateBiomeAtmosphere:
+    * [0..2] = rgb fog color, [3] = density multiplier. */
+   public final float[] biomeFogColorDensity = new float[4];
    public float time;
    public float gloomDensity;
    public final Vector3f sunDir = new Vector3f(0.4F, 0.8F, 0.2F);
@@ -35,6 +57,11 @@ public final class ShaderUniformManager {
       GL45C.glBindBuffer(35345, this.lightsUbo);
       GL45C.glBufferData(35345, 784L, 35048);
       GL45C.glBindBufferBase(35345, 1, this.lightsUbo);
+      GL45C.glBindBuffer(35345, 0);
+      this.biomeUbo = GL45C.glGenBuffers();
+      GL45C.glBindBuffer(35345, this.biomeUbo);
+      GL45C.glBufferData(35345, BLOCK_SIZE_BIOME, 35048);
+      GL45C.glBindBufferBase(35345, BINDING_BIOME, this.biomeUbo);
       GL45C.glBindBuffer(35345, 0);
    }
 
@@ -59,6 +86,27 @@ public final class ShaderUniformManager {
       GL45C.glBindBuffer(35345, this.ubo);
       GL45C.glBufferSubData(35345, 0L, this.data.position(0).limit(20));
       GL45C.glBindBuffer(35345, 0);
+   }
+
+   /** Upload the biome atmosphere block (binding 2) from
+    * {@link #biomeFogColorDensity}. Called once per frame after the
+    * Renderer resolves the camera's blended stratum palette. */
+   public void updateBiome() {
+      this.biomeData.clear();
+      this.biomeData.put(0, this.biomeFogColorDensity[0]);
+      this.biomeData.put(1, this.biomeFogColorDensity[1]);
+      this.biomeData.put(2, this.biomeFogColorDensity[2]);
+      this.biomeData.put(3, this.biomeFogColorDensity[3]);
+      GL45C.glBindBuffer(35345, this.biomeUbo);
+      GL45C.glBufferSubData(35345, 0L, this.biomeData.position(0).limit(4));
+      GL45C.glBindBuffer(35345, 0);
+   }
+
+   /** STAGE-3A gate probe: the GL name of the binding-2 biome block, so the
+    * windowed gate can read the LIVE uploaded palette back off the GPU and
+    * verify it matches the stratum the camera stands in. */
+   public int biomeUboId() {
+      return this.biomeUbo;
    }
 
    public void updateLights(DynamicLights var1) {
@@ -90,5 +138,6 @@ public final class ShaderUniformManager {
    public void shutdown() {
       GL45C.glDeleteBuffers(this.ubo);
       GL45C.glDeleteBuffers(this.lightsUbo);
+      GL45C.glDeleteBuffers(this.biomeUbo);
    }
 }

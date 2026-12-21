@@ -13,8 +13,14 @@ public final class Synth {
 
    /** true iff the cue renders as a REAL authored case (not the blip fallback).
     * Probes the switch DIRECTLY (cache-bypass) so a cached blip can never
-    * masquerade as an authored cue on a second call. */
+    * masquerade as an authored cue on a second call. R20.2: a strata.sfx.v2
+    * recipe name is NOT a v1 clip (synthesize consults the v2 table first),
+    * so the probe answers false for v2 recipes - the routing law's proof. */
    public static boolean rendersNatively(String cue) {
+      SfxV2.ensureLoaded();
+      if (SfxV2.recipe(cue) != null) {
+         return false; // a v2 recipe, not a v1 clip
+      }
       lastFallback = null;
       short[] s = synthesize(cue);
       if (s == null || s.length == 0) {
@@ -47,6 +53,15 @@ public final class Synth {
    }
 
    private static short[] synthesize(String var0) {
+      // R20.2 (strata.sfx.v2): the v2 recipe table is consulted FIRST - a v2
+      // cue never reaches the v1 switch, and the loader already refuses any
+      // recipe name that would shadow a live v1 clip (SYSTEM error). v1
+      // playback below this line is bit-identical to before.
+      SfxV2.ensureLoaded();
+      SfxV2.Recipe r20r = SfxV2.recipe(var0);
+      if (r20r != null) {
+         return SfxV2.render(r20r);
+      }
       Random var1 = new Random((long)hash(var0));
       switch (var0) {
          case "footstep_stone":
@@ -497,6 +512,46 @@ public final class Synth {
       }
 
       return (int)(var1 & 2147483647L);
+   }
+
+   // ====================================================================
+   // R20.2 (strata.sfx.v2) PUBLIC ACCESSORS - thin delegates so the v2 recipe
+   // synthesizer renders through the SAME primitives as v1 (one synthesis
+   // law, no second engine). Zero behavior change for every v1 caller.
+   // ====================================================================
+   public static int clipHash(String var0) {
+      return hash(var0);
+   }
+
+   public static short[] mixPublic(short[] var0, short[] var1) {
+      return mix(var0, var1);
+   }
+
+   public static short[] sweepPublic(Random var0, double var1, double var3, double var5, double var7) {
+      return sweep(var0, var1, var3, var5, var7);
+   }
+
+   public static short[] clangPublic(Random var0, double var1, double var3) {
+      // v2 layer form: dur + gain (the v1 clang takes dur only; the gain is
+      // applied by the v2 master envelope, so the delegate scales samples).
+      short[] var5 = clang(var0, var1);
+      if (var3 == 1.0D) {
+         return var5;
+      } else {
+         for (int var6 = 0; var6 < var5.length; var6++) {
+            var5[var6] = (short)((int)((double)var5[var6] * var3));
+         }
+
+         return var5;
+      }
+   }
+
+   public static short[] tickPublic(double var0, double var2, double var4) {
+      return tick(var0, var2, var4);
+   }
+
+   public static short[] noiseBurstPublic(Random var0, double var1, double var3, double var5, double var7) {
+      return noiseBurst(var0, var1, var3, var5, var7);
    }
 
    private static int n(double var0) {

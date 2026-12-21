@@ -9,17 +9,17 @@ public final class Enhancement {
    public static final double SURGE_MULT = 2.5;
    public static final int SURGE_TICKS = 60;
 
-   public static Enhancement.LatheTier tierFor(float var0) {
+   public static LatheTier tierFor(float var0) {
       if (var0 < 150.0F) {
-         return Enhancement.LatheTier.LOCKED;
+         return LatheTier.LOCKED;
       } else if (var0 < 450.0F) {
-         return Enhancement.LatheTier.LOW;
+         return LatheTier.LOW;
       } else {
-         return var0 < 1200.0F ? Enhancement.LatheTier.MEDIUM : Enhancement.LatheTier.HIGH;
+         return var0 < 1200.0F ? LatheTier.MEDIUM : LatheTier.HIGH;
       }
    }
 
-   public static int enhanceCap(Enhancement.LatheTier var0) {
+   public static int enhanceCap(LatheTier var0) {
       return switch (var0) {
          case LOCKED -> 0;
          case LOW -> 8;
@@ -28,7 +28,7 @@ public final class Enhancement {
       };
    }
 
-   public static int pinCap(Enhancement.LatheTier var0) {
+   public static int pinCap(LatheTier var0) {
       return switch (var0) {
          case LOCKED, LOW -> 0;
          case MEDIUM -> 1;
@@ -67,7 +67,7 @@ public final class Enhancement {
       }
    }
 
-   public static float substatValue(ItemStack var0, Enhancement.Stat var1) {
+   public static float substatValue(ItemStack var0, Stat var1) {
       if (var0 == null) {
          return 0.0F;
       } else {
@@ -87,21 +87,21 @@ public final class Enhancement {
       return var0 != null && var1 >= 0 && var1 < 4 && (var0.pins & 1 << var1) != 0;
    }
 
-   public static Enhancement.OpResult enhance(ItemStack var0, Enhancement.LatheTier var1, boolean var2, RandomGenerator var3) {
+   public static OpResult enhance(ItemStack var0, LatheTier var1, boolean var2, RandomGenerator var3) {
       if (var0 == null || var0.itemId <= 0) {
-         return new Enhancement.OpResult(false, "NO WEAPON", 0);
-      } else if (var1 == Enhancement.LatheTier.LOCKED) {
-         return new Enhancement.OpResult(false, "NO GRID CURRENT - WIRE TO GENERATOR", var0.enhLevel);
+         return new OpResult(false, "NO WEAPON", 0);
+      } else if (var1 == LatheTier.LOCKED) {
+         return new OpResult(false, "NO GRID CURRENT - WIRE TO GENERATOR", var0.enhLevel);
       } else {
          int var4 = enhanceCap(var1);
          if (var0.enhLevel >= var4) {
             return var0.enhLevel >= 20
-               ? new Enhancement.OpResult(false, "MAX +20 CALIBRATION", 20)
-               : new Enhancement.OpResult(
+               ? new OpResult(false, "MAX +20 CALIBRATION", 20)
+               : new OpResult(
                   false, "GRID TOO WEAK FOR +" + (var0.enhLevel + 1) + " (NEEDS " + (var0.enhLevel >= 12 ? 1200.0F : 450.0F) + " W GRID)", var0.enhLevel
                );
          } else if (!var2) {
-            return new Enhancement.OpResult(false, "NEEDS CATALYST: " + catalystFor(var0.enhLevel).toUpperCase(), var0.enhLevel);
+            return new OpResult(false, "NEEDS CATALYST: " + catalystFor(var0.enhLevel).toUpperCase(), var0.enhLevel);
          } else {
             var0.enhLevel++;
             int var5 = slotsAt(var0.enhLevel);
@@ -112,15 +112,15 @@ public final class Enhancement {
                }
             }
 
-            return new Enhancement.OpResult(true, null, var0.enhLevel);
+            return new OpResult(true, null, var0.enhLevel);
          }
       }
    }
 
    static void rollSlot(ItemStack var0, int var1, float var2, Integer var3, RandomGenerator var4) {
-      Enhancement.Stat var6 = var3 != null ? Enhancement.Stat.values()[Math.min(var3, 7)] : null;
+      Stat var6 = var3 != null ? Stat.values()[Math.min(var3, 7)] : null;
       if (var6 == null) {
-         boolean[] var7 = new boolean[Enhancement.Stat.values().length];
+         boolean[] var7 = new boolean[Stat.values().length];
 
          for (int var8 = 0; var8 < 4; var8++) {
             if (var0.subKind[var8] > 0) {
@@ -131,7 +131,7 @@ public final class Enhancement {
          int var11 = 0;
 
          do {
-            var6 = Enhancement.Stat.values()[var4.nextInt(Enhancement.Stat.values().length)];
+            var6 = Stat.values()[var4.nextInt(Stat.values().length)];
          } while (var7[var6.ordinal()] && ++var11 < 32);
       }
 
@@ -149,7 +149,7 @@ public final class Enhancement {
       var0.subVal[var1] = var6.min + (var6.max - var6.min) * (float)var9;
    }
 
-   public static ItemStack reforge(ItemStack var0, Enhancement.LatheTier var1, Integer var2, float var3, RandomGenerator var4) {
+   public static ItemStack reforge(ItemStack var0, LatheTier var1, Integer var2, float var3, RandomGenerator var4) {
       if (var0 != null && var0.itemId > 0) {
          ItemStack var5 = var0.copyGear();
          int var6 = Math.min(slotsAt(var0.enhLevel), 4);
@@ -158,9 +158,9 @@ public final class Enhancement {
          for (int var8 = 0; var8 < var6; var8++) {
             if (!pinned(var0, var8)) {
                if (var7) {
-                  Enhancement.Stat var9 = var2 != null
-                     ? Enhancement.Stat.values()[Math.min(var2, 7)]
-                     : Enhancement.Stat.values()[var0.subKind[var8] > 0 ? var0.subKind[var8] - 1 : var4.nextInt(8)];
+                  Stat var9 = var2 != null
+                     ? Stat.values()[Math.min(var2, 7)]
+                     : Stat.values()[var0.subKind[var8] > 0 ? var0.subKind[var8] - 1 : var4.nextInt(8)];
                   var0.subKind[var8] = var9.ordinal() + 1;
                   var0.subVal[var8] = var9.max;
                } else {
@@ -198,7 +198,7 @@ public final class Enhancement {
       return var0 == null || var0.requestSurge(LATHE_FORGE_SURGE_W);
    }
 
-   public static boolean surge(float var0, float var1, Enhancement.GridTrip var2) {
+   public static boolean surge(float var0, float var1, GridTrip var2) {
       float var3 = (float)((double)var0 * 2.5);
       if (var1 < var3) {
          if (var2 != null) {

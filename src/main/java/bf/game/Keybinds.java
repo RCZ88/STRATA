@@ -44,12 +44,12 @@ public final class Keybinds {
       GLFW_CODES.put(var0, Integer.valueOf(var1));
    }
 
-   private static void setDefault(Keybinds.InputAction var0) {
+   private static void setDefault(InputAction var0) {
       int var1 = glfwKeyCode(var0.defaultKeyName);
       BINDS.putIfAbsent(var0.name(), var1 != -1 ? var1 : -1);
    }
 
-   public static int key(Keybinds.InputAction var0) {
+   public static int key(InputAction var0) {
       return BINDS.getOrDefault(var0.name(), -1);
    }
 
@@ -58,7 +58,7 @@ public final class Keybinds {
       return BINDS.getOrDefault(var1, -1);
    }
 
-   public static boolean held(long var0, Keybinds.InputAction var2) {
+   public static boolean held(long var0, InputAction var2) {
       int var3 = key(var2);
       if (var3 == -1) {
          return false;
@@ -67,20 +67,20 @@ public final class Keybinds {
       }
    }
 
-   public static boolean is(Keybinds.InputAction var0, int var1) {
+   public static boolean is(InputAction var0, int var1) {
       return key(var0) == var1;
    }
 
    public static boolean sprintHeld(long var0) {
-      return held(var0, Keybinds.InputAction.SPRINT) || held(var0, Keybinds.InputAction.SPRINT_ALT);
+      return held(var0, InputAction.SPRINT) || held(var0, InputAction.SPRINT_ALT);
    }
 
    public static boolean jumpHeld(long var0) {
-      return held(var0, Keybinds.InputAction.JUMP);
+      return held(var0, InputAction.JUMP);
    }
 
    public static boolean sneakHeld(long var0) {
-      return held(var0, Keybinds.InputAction.SNEAK);
+      return held(var0, InputAction.SNEAK);
    }
 
    public static boolean remap(String var0, String var1) {
@@ -99,7 +99,7 @@ public final class Keybinds {
       }
    }
 
-   public static boolean remap(Keybinds.InputAction var0, int var1) {
+   public static boolean remap(InputAction var0, int var1) {
       BINDS.put(var0.name(), var1);
       save();
       return true;
@@ -108,7 +108,7 @@ public final class Keybinds {
    public static void resetDefaults() {
       BINDS.clear();
 
-      for (Keybinds.InputAction var3 : Keybinds.InputAction.values()) {
+      for (InputAction var3 : InputAction.values()) {
          BINDS.put(var3.name(), glfwKeyCode(var3.defaultKeyName));
       }
 
@@ -119,18 +119,18 @@ public final class Keybinds {
       return BINDS;
    }
 
-   public static List<Keybinds.InputAction> conflicts() {
-      ArrayList<Keybinds.InputAction> var0 = new ArrayList<>();
+   public static List<InputAction> conflicts() {
+      ArrayList<InputAction> var0 = new ArrayList<>();
       HashMap<Integer, Integer> var1 = new HashMap<>();
 
-      for (Keybinds.InputAction var5 : Keybinds.InputAction.values()) {
+      for (InputAction var5 : InputAction.values()) {
          int var6 = key(var5);
          if (var6 != -1) {
             var1.merge(var6, 1, Integer::sum);
          }
       }
 
-      for (Keybinds.InputAction var10 : Keybinds.InputAction.values()) {
+      for (InputAction var10 : InputAction.values()) {
          int var11 = key(var10);
          if (var11 != -1 && var1.getOrDefault(var11, 0) > 1) {
             var0.add(var10);
@@ -308,7 +308,7 @@ public final class Keybinds {
       FILE = Path.of("controls.json");
       LEGACY_FILE = Path.of("keybinds.json");
 
-      for (Keybinds.InputAction var3 : Keybinds.InputAction.values()) {
+      for (InputAction var3 : InputAction.values()) {
          setDefault(var3);
       }
 

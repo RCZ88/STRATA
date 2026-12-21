@@ -154,7 +154,7 @@ public final class ObserveScene {
                stageBlockRel = new boolean[st.size()];
 
                for (int si = 0; si < st.size(); si++) {
-                  com.google.gson.JsonObject so = st.get(si).getAsJsonObject();
+                  JsonObject so = st.get(si).getAsJsonObject();
                   stageBlockKeys[si] = so.has("block") ? so.get("block").getAsString() : null;
                   if (so.has("atPlayer") && so.get("atPlayer").isJsonArray() && so.get("atPlayer").getAsJsonArray().size() == 3) {
                      // player-relative staging: x/z offset from the live spawn,

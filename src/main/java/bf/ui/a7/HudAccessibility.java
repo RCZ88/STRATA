@@ -45,6 +45,60 @@ public final class HudAccessibility {
         }
     };
 
+    /**
+     * R2/T2 (A7 checklist): the bridge that carries the repo's EXISTING CVD
+     * remap - bf.ui.UiTheme's ok/warn pair swap (ui_theme.json
+     * colorblind.protanopia.okReplace/warnReplace, live for every mode) -
+     * into the A7 color lane through setColorRemapper. No second CVD
+     * matrix exists here: the bridge reads the theme's own remapped pair
+     * (UiTheme.argb("runningOk"/"warnFull") already honors the active
+     * ColorblindMode) and swaps ONLY the A7 semantic anchors:
+     *   COL_NOMINAL_TEAL   -> theme "runningOk"  (the ok signal)
+     *   COL_CAUTION_AMBER
+     *   COL_CRITICAL_ORANGE -> theme "warnFull"  (the warn signals)
+     * COL_URGENT_RED stays untouched (the damage arc keeps its distinct
+     * urgent read - the never-color-only pairing rule carries the shape).
+     * The UiTheme mode is re-read per call so a live settings APPLY takes
+     * effect without re-binding.
+     */
+    public static final HudColorRemapper THEME_CVD_REMAPPER = new HudColorRemapper() {
+        private int lastSeenModeOrdinal = -1;
+        private int cachedOk = 0xFF66F0FF;
+        private int cachedWarn = 0xFFFFB830;
+
+        @Override
+        public int remapArgb(int argb, int cvdMode) {
+            bf.ui.UiTheme.ColorblindMode mode = bf.ui.UiTheme.colorblindMode();
+            if (mode.ordinal() != lastSeenModeOrdinal) {
+                lastSeenModeOrdinal = mode.ordinal();
+                cachedOk = bf.ui.UiTheme.argb("runningOk");
+                cachedWarn = bf.ui.UiTheme.argb("warnFull");
+            }
+            if (mode == bf.ui.UiTheme.ColorblindMode.OFF) {
+                return argb;
+            }
+            int rgbOnly = argb & 0x00FFFFFF;
+            if (rgbOnly == (HudA7Controller.COL_NOMINAL_TEAL & 0x00FFFFFF)) {
+                return (argb & 0xFF000000) | (cachedOk & 0x00FFFFFF);
+            }
+            if (rgbOnly == (HudA7Controller.COL_CAUTION_AMBER & 0x00FFFFFF)
+                    || rgbOnly == (HudA7Controller.COL_CRITICAL_ORANGE & 0x00FFFFFF)) {
+                return (argb & 0xFF000000) | (cachedWarn & 0x00FFFFFF);
+            }
+            return argb;
+        }
+    };
+
+    /** R2/T2: the UiTheme mode -> the A7 cvdMode index (for setCvdMode). */
+    public static int cvdModeOfTheme() {
+        switch (bf.ui.UiTheme.colorblindMode()) {
+            case PROTANOPIA: return CVD_PROTAN;
+            case DEUTERANOPIA: return CVD_DEUTAN;
+            case TRITANOPIA: return CVD_TRITAN;
+            default: return CVD_NONE;
+        }
+    }
+
     private long effectFlags = DEFAULT_ALL_ENABLED;
     private boolean reduceMotion;
     private boolean greyscalePreview;

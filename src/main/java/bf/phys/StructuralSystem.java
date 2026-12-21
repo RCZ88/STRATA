@@ -30,7 +30,7 @@ public final class StructuralSystem {
    private static final int MAX_SEEDS_PER_TICK = 8;
    public static final float RECOVERY_RATIO = 0.9F;
    private final World world;
-   private StructuralSystem.Listener listener;
+   private Listener listener;
    public volatile boolean autoCollapse = true;
    private final Deque<long[]> dirtyQ = new ArrayDeque<>();
    private final Set<Long> dirtySet = new HashSet<>();
@@ -48,10 +48,10 @@ public final class StructuralSystem {
    public long currentTick;
    private byte[] idsBox;
    private byte[] solidBox;
-   private final StructuralSystem.LongIntMap hDist = new StructuralSystem.LongIntMap();
-   private final StructuralSystem.LongFloatMap carried = new StructuralSystem.LongFloatMap();
-   private StructuralSystem.LongFifo bfsCur = new StructuralSystem.LongFifo(256);
-   private StructuralSystem.LongFifo bfsNext = new StructuralSystem.LongFifo(256);
+   private final LongIntMap hDist = new LongIntMap();
+   private final LongFloatMap carried = new LongFloatMap();
+   private LongFifo bfsCur = new LongFifo(256);
+   private LongFifo bfsNext = new LongFifo(256);
    private long[] cellKeys;
    private long[] sortScratch;
    private int[] cellIdx;
@@ -92,7 +92,7 @@ public final class StructuralSystem {
       }
    }
 
-   public void setListener(StructuralSystem.Listener var1) {
+   public void setListener(Listener var1) {
       this.listener = var1;
    }
 
@@ -382,7 +382,7 @@ public final class StructuralSystem {
          } else {
             while (!this.bfsCur.isEmpty() || !this.bfsNext.isEmpty()) {
                if (this.bfsCur.isEmpty()) {
-                  StructuralSystem.LongFifo var42 = this.bfsCur;
+                  LongFifo var42 = this.bfsCur;
                   this.bfsCur = this.bfsNext;
                   this.bfsNext = var42;
                } else {
@@ -666,7 +666,7 @@ public final class StructuralSystem {
       float get(long var1) {
          int var3 = this.keys.length - 1;
 
-         for (int var4 = (int)(StructuralSystem.LongIntMap.mix(var1) & (long)var3); this.used[var4]; var4 = var4 + 1 & var3) {
+         for (int var4 = (int)(LongIntMap.mix(var1) & (long)var3); this.used[var4]; var4 = var4 + 1 & var3) {
             if (this.keys[var4] == var1) {
                return this.vals[var4];
             }
@@ -679,7 +679,7 @@ public final class StructuralSystem {
          int var4 = this.keys.length - 1;
 
          int var5;
-         for (var5 = (int)(StructuralSystem.LongIntMap.mix(var1) & (long)var4); this.used[var5]; var5 = var5 + 1 & var4) {
+         for (var5 = (int)(LongIntMap.mix(var1) & (long)var4); this.used[var5]; var5 = var5 + 1 & var4) {
             if (this.keys[var5] == var1) {
                this.vals[var5] = var3;
                return;
@@ -706,7 +706,7 @@ public final class StructuralSystem {
          for (int var5 = 0; var5 < var1.length; var5++) {
             if (var3[var5]) {
                int var6 = var4 - 1;
-               int var7 = (int)(StructuralSystem.LongIntMap.mix(var1[var5]) & (long)var6);
+               int var7 = (int)(LongIntMap.mix(var1[var5]) & (long)var6);
 
                while (this.used[var7]) {
                   var7 = var7 + 1 & var6;

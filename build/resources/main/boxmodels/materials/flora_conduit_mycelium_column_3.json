@@ -1,0 +1,38 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "flora_conduit_mycelium_column_3",
+  "note": "ROUND 11 newly-authored ground-stage prop (the ROUND 7B audit found no authoring source for this FLORA_PROP_MODELS entry; this is a NEW asset in the established grammar, not a restored original). Colours bind to the base species' textures so the juvenile reads as the same lifeform as its landmark.",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#6a6d6b",
+      "texture": "cast_concrete_brut",
+      "textureAsset": "cast_concrete_brut",
+      "target": "block"
+    },
+    {
+      "color": "#22252a",
+      "texture": "cast_iron_plate",
+      "textureAsset": "cast_iron_plate",
+      "target": "block"
+    },
+    {
+      "color": "#b54a26",
+      "texture": "conduit_trim",
+      "textureAsset": "conduit_trim",
+      "target": "block"
+    },
+    {
+      "color": "#eae6df",
+      "texture": "cut_timber",
+      "textureAsset": "cut_timber",
+      "target": "block"
+    },
+    {
+      "color": "#4cf2ff",
+      "texture": "arc_conduit_core",
+      "textureAsset": "arc_conduit_core",
+      "target": "block"
+    }
+  ]
+}

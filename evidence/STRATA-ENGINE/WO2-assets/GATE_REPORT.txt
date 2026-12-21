@@ -1,0 +1,14 @@
+GATE: WO2-assets (DESIGNBRIDGE delivery 20-assets_head_mapped_20261219-002602) + §5 SFX bank
+STATE: PASS (with the counterparty's partial deliveries recorded honestly)
+DELIVERY INGESTED (all under my tree):
+  1. vanguard_base_rig v6 (head-mapped) REPLACED boxmodels/vanguard_base_rig.json: 24 clips (was 14), 14 bones (adds 'pack'), 9 sockets (adds impact_ground/core/foot_l/foot_r), 14 fx recipes (adds land_dust/smash_ring/smash_debris/jump_puff/core_flare/guard_spark/swim_wake)
+     - clip SUPERSET of the W1 set (all 14 old clips present by name - no clip regression, pinned)
+     - new W3.4 coverage: jump/fall/land/backstep/guard/climb/swim/use_item/smash/parry_riposte (exact-name-first resolution upgrades the states that previously aliased onto dodge/parry - CLIP-ALIAS contract)
+  2. materials sidecar -> boxmodels/materials/vanguard_base_rig.json + MANIFEST_STEMS entry (a shipped sidecar with no stem NEVER binds - the exact silent-mispaint class from §0; now loud by construction)
+     - AS DELIVERED it binds 2 of 6 textures (visor #8C8982, brass #C79A4B); shell/plate/core/mech PNGs ship but have no slot rows - COUNTERPARTY FOLLOW-UP, not authored game-side (their rig colors 22252a/2f3338/32e6ff/ffb830 stay flat-colored until the rows arrive)
+  3. all 6 vanguard_*.png -> textures/ + materials.txt atlas list (34 -> 40 stems; the battery pin updated with the additive change)
+  4. SFX banks (6): swing_slash / thrust_whoosh / maul_thud / parry_clang / shot_crack / dodge_whoosh
+     - each sfx.json def authored as a REAL Synth case from the delivered recipe (voice/wave/freq/freq2/dur/gain/attack/decay/noise) - the engine audio stays procedural (zero sample payload); the delivered WAVs are the verification reference
+     - CueBank repointed: the rig's cue names stay the same; the underlying clips upgrade to the designed cases; 3 rig voices that previously had NO kind at all (clang/thud/crack - blip fallback class) now resolve; the 5 NEW v6 voices (item_blip/jump_push/land_thump/smash_boom/swim_stroke) mapped so r18/w2 parity keeps ZERO blips
+BATTERY EVIDENCE: wo2_battery_checks.txt (21 PASS lines: rig/superset/sidecar/texture-bake/SFX native renders/duration routing)
+COUNTERPARTY BACKLOG (recorded, not blocking): 7 VFX docs skipped studio-side (death_thud no-compile; cutter_trail/pike_spark/maul_dust/muzzle_flash/parry_flash/dodge_puff - 'VfxDoc' object has no attribute 'parts'); the 4 unbound vanguard textures above.

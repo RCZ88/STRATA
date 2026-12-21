@@ -1,0 +1,50 @@
+{
+  "format": "strata.dialogue.v1",
+  "comment": "Dialogue lines per NPC. Lines play through the radio-subtitle channel (Barks.pushRadio) in order and loop; sol_remnant's final interaction offers the endgame philosophy choice (writes night.philosophy = rekindle|harvest, which the night-debt system already reads).",
+  "npcs": {
+    "npc_kaelen": [
+      "You're the one the floor gave back. Good. The grid doesn't repair itself.",
+      "Keep the conduits buried and the lamps lit. Night debt is a ledger, not a curse - we pay it in watts.",
+      "When the tide comes, stand near light. Anything darker than a candle belongs to the Gloom.",
+      "The foundry wakes if you walk its floor uninvited. Bring a maul. Bring a plan."
+    ],
+    "npc_unit_07": [
+      "UNIT-07. RELAY MIND. PARTIAL. The Aqueduct Relay held for one hundred and twelve years. Then the Bramble came.",
+      "The Sentinel is felled. This shell is yours to escort home. I will keep the hub's clocks.",
+      "Hub routine: substation debrief at dawn, foundry watch at dusk, anchor vigil at dead of night."
+    ],
+    "npc_okafor": [
+      "The Leviathan is down. The sump breathes again. I kept the sluice gates through all of it - alone.",
+      "The names of the drowned are cut into the gate stems. I read them each tide so the sump remembers.",
+      "Take what you need from the deep cache. Just... leave the lamp burning at the west stem."
+    ],
+    "npc_sol_remnant": [
+      "I am what Solis-Zero left when your mirror answered her. A warmth. A permission.",
+      "The night's debt can be paid two ways from here. That choice was never mine - it is yours.",
+      "REKINDLE: dawn comes sooner, the debt is lighter, the world stays small and warm.",
+      "HARVEST: the night runs deep and dark, and deep night is rich in salvage and in Gloom.",
+      "Press USE to REKINDLE. SNEAK + USE to HARVEST. Choose once - the ledger does not forget."
+    ],
+    "npc_sluice_keeper": [
+      "Deep-sump keeper, third shift, always. Mind the pressure doors - the cathedral floods on a schedule.",
+      "The eels school through the drowned nave. Hit them dry, never wet. Water carries their arc.",
+      "If you hear the choir-pillars humming, the tide is close. Count the notes and start walking."
+    ],
+    "npc_relay_surveyor": [
+      "Vess. I map conduits, not conversation. What do you need?",
+      "Every buried conduit you lay makes the backbone chew-immune. The scuttlers hate that.",
+      "S3 trench charts are on the console. The Gloom holds the dark shelves - light them or lose them."
+    ],
+    "npc_unit_1740": [
+      "UNIT-1740. SWITCHBOARD CHOIR. WE REMEMBER ALL CALLS. EVEN THE UNANSWERED ONES.",
+      "The mirror hall above us is Solis-Zero's grave now. Align the panels. Let her light answer itself.",
+      "A LANTERN RAY PASSED THROUGH AT THIRD BELL. IT WAS WARM. WE LOGGED IT AS HOPE."
+    ]
+  },
+  "choice": {
+    "prompt": "THE REMNANT WAITS: [USE] REKINDLE (lighter nights) / [SNEAK+USE] HARVEST (deep dark, rich salvage)",
+    "rekindle": "REKINDLE ACCEPTED. Dawn will come sooner. Keep the lamps fed, warden of the morning.",
+    "harvest": "HARVEST ACCEPTED. The night is yours to strip. Carry your own light, and do not drop it.",
+    "already": "THE CHOICE IS WRITTEN. THE LEDGER DOES NOT FORGET."
+  }
+}

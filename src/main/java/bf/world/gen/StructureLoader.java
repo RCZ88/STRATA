@@ -48,6 +48,7 @@ public final class StructureLoader {
       "tree_abyssal_mangrove_xl",
       "tree_conduit_strangler_m",
       "tree_conduit_strangler_l",
+      "tree_conduit_strangler_xl",
       "tree_rift_helix_banyan_m",
       "tree_rift_helix_banyan_l",
       "tree_rift_helix_banyan_xl",
@@ -60,9 +61,97 @@ public final class StructureLoader {
       "anomaly_prism_lattice_arbor"
    };
    static final int MAX_SLOPE_DELTA = 22;
+   // ------------------------------------------------------------------------
+   // STAGE-3A: the per-stratum landmark scope. regionPlacement used to roll
+   // from the FLAT global landmark list (any landmark could land in any
+   // stratum); each key now declares the strata that own it - the SAME canon
+   // region_flora.json drives per-stratum species (S1 cedar / S2 banyan +
+   // slag / S3 mangrove + siphon / S4 cypress + tuning spires / S5 helix),
+   // the campSockets structures declare the built set (S1: habitat /
+   // watchtower / raider outpost / workshop; S2: kiln foundry / gatehouse
+   // bunker / gloom vault), and the Under-Shelf band (surface Y+1 < 55, the
+   // exact activePool() law of RegionFlora) owns the conduit strangler /
+   // mycelium column cohort - plus blast_hall_04, which the Stage-3A brief
+   // pins to the Under-Shelf as the deep boss arena.
+   //
+   // Scope grammar per value: "1".."5" = a surface stratum id;
+   // "under" = the Under-Shelf band of S1/S2 (placement median Y+1 < 55) -
+   // Under-Shelf keys never roll on shelf/surface/basin/spire ground, and
+   // surface keys never roll under the shelf.
+   // ------------------------------------------------------------------------
+   private static final Map<String, String> STRATUM_SCOPE = Map.ofEntries(
+      Map.entry("habitat_theta_7", "1"),
+      Map.entry("perimeter_watchtower", "1"),
+      Map.entry("raider_camp_outpost", "1"),
+      Map.entry("outpost_field_workshop", "1"),
+      Map.entry("industrial_kiln_foundry", "2"),
+      Map.entry("security_gatehouse_bunker", "2"),
+      Map.entry("ruined_gloom_vault", "2"),
+      Map.entry("blast_hall_04", "under"),
+      Map.entry("tree_sluice_cedar_m", "1"),
+      Map.entry("tree_sluice_cedar_l", "1"),
+      Map.entry("tree_sluice_cedar_xl", "1"),
+      Map.entry("tree_cinder_banyan_m", "2"),
+      Map.entry("tree_cinder_banyan_l", "2"),
+      Map.entry("tree_cinder_banyan_xl", "2"),
+      Map.entry("tree_abyssal_mangrove_m", "3"),
+      Map.entry("tree_abyssal_mangrove_l", "3"),
+      Map.entry("tree_abyssal_mangrove_xl", "3"),
+      Map.entry("tree_spire_cypress_m", "4"),
+      Map.entry("tree_spire_cypress_l", "4"),
+      Map.entry("tree_spire_cypress_xl", "4"),
+      Map.entry("tree_rift_helix_banyan_m", "5"),
+      Map.entry("tree_rift_helix_banyan_l", "5"),
+      Map.entry("tree_rift_helix_banyan_xl", "5"),
+      Map.entry("tree_conduit_strangler_m", "under"),
+      Map.entry("tree_conduit_strangler_l", "under"),
+      Map.entry("tree_conduit_strangler_xl", "under"),
+      Map.entry("flora_conduit_mycelium_column", "under"),
+      Map.entry("flora_rebar_weeping_cedar", "2"),
+      Map.entry("flora_wind_iron_pine", "3"),
+      Map.entry("litho_resonant_tuning_spire", "4"),
+      Map.entry("litho_siphon_glass_chimney", "3"),
+      Map.entry("litho_slag_dendrite_spire", "2"),
+      Map.entry("anomaly_prism_lattice_arbor", "4")
+   );
+   /** STAGE-3A: the Under-Shelf band law - the exact RegionFlora.activePool
+   * window (surface + 1 < underShelfY 55). */
+   public static final int UNDER_SHELF_Y = 55;
+
+   /** STAGE-3A: is this landmark legal at (stratum, medianSurfaceY)? A null
+   * scope (a custom ./structures import with no authored row) stays legal
+   * everywhere - the legacy fallback, never a hard refusal. */
+   public static boolean landmarkAllowedIn(String key, int stratum, int medianY) {
+      String scope = STRATUM_SCOPE.get(key);
+      if (scope == null) {
+         return true;
+      }
+      if ("under".equals(scope)) {
+         return (stratum == 1 || stratum == 2) && medianY + 1 < UNDER_SHELF_Y;
+      }
+      return scope.equals(Integer.toString(stratum));
+   }
+
+   /** STAGE-3A gate/debug accessor: the authored scope row of a key (null =
+   * unscoped custom import). */
+   public static String stratumScopeOf(String key) {
+      return STRATUM_SCOPE.get(key);
+   }
+   /** R20.2 (2026.12.19-2 routing law): the retired 19-1 FLORA-track XL titans
+   * (13,884..20,638 tris) must NEVER import or register under landmark names.
+   * This is the intake blacklist for BOTH tracks: a structure template or a
+   * flora manifest stem matching one of these keys that arrives as the WRONG
+   * TRACK (a smooth flora doc wearing a landmark name) is refused loudly
+   * (SYSTEM error, never a silent skip). The keys themselves stay legitimate
+   * as BLOCK-FORM structures - the guard fires on the flora side (FloraMesh
+   * manifest) and on the structure side only for flora-format payloads. */
+   public static final java.util.Set<String> RETIRED_FLORA_TITANS = java.util.Set.of(
+      "tree_sluice_cedar_xl", "tree_cinder_banyan_xl", "tree_abyssal_mangrove_xl",
+      "tree_spire_cypress_xl", "tree_conduit_strangler_xl", "tree_rift_helix_banyan_xl"
+   );
    private final WorldGen gen;
    private final World world;
-   private final List<StructureLoader.Landmark> landmarks = new ArrayList<>();
+   private final List<Landmark> landmarks = new ArrayList<>();
    private long stampCount;
    private long foundationCells;
    private long carvedCells;
@@ -150,15 +239,26 @@ public final class StructureLoader {
          StringBuilder r9err = new StringBuilder();
 
          try {
-            StructureLoader.Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class), r9err);
+            Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class), r9err);
             if (var23 != null && var23.count > 0) {
                this.landmarks.add(var23);
             } else if (r9err.length() > 0) {
                r9rejected++;
+               // R20.2 error taxonomy (2026.12.19-4): an unresolved material is
+               // an ASSET error (the art side names a texture stem that maps to
+               // no block id - the engine boots WITHOUT the template); anything
+               // else is a corrupt stamp / loader-level SYSTEM error.
+               String r20reason = r9err.toString();
+               boolean r20asset = r20reason.contains("resolves to no canonical block");
+               bf.debug.ErrorLedger.report(
+                  r20asset ? bf.debug.ErrorLedger.Kind.ASSET : bf.debug.ErrorLedger.Kind.SYSTEM,
+                  "structures", "template", r20reason);
                System.err.println("[structures] REJECTED template: " + r9err);
             }
          } catch (Exception var10) {
             r9rejected++;
+            bf.debug.ErrorLedger.report(bf.debug.ErrorLedger.Kind.SYSTEM, "structures", "template",
+               "loader crash while parsing a template: " + var10);
             System.err.println("[structures] REJECTED template (exception): " + var10);
          }
       }
@@ -173,7 +273,7 @@ public final class StructureLoader {
       // documented fallback behaviour, but the count is reported at load.
       int r9authored = 0;
 
-      for (StructureLoader.Landmark r9lm : this.landmarks) {
+      for (Landmark r9lm : this.landmarks) {
          if (r9lm.hasAuthoredPlacement()) {
             r9authored++;
          }
@@ -196,7 +296,7 @@ public final class StructureLoader {
       // ROUND 10 report's limitations).
       int r10litCells = 0;
 
-      for (StructureLoader.Landmark r10lm : this.landmarks) {
+      for (Landmark r10lm : this.landmarks) {
          for (int r10i = 0; r10i < r10lm.count; r10i++) {
             if (r10lm.cellLight[r10i] > 0) {
                r10litCells++;
@@ -208,9 +308,35 @@ public final class StructureLoader {
          System.out.println("[structures] authored light channel: " + r10litCells + " cells carry light 1-15 (extracted; /spatial shows the per-structure count)");
       }
 
+      // R23 W8 (STUDIO-EXPORT INTAKE, read-only): per-titan provenance report.
+      // Every tree_*_xl landmark prints its authored seed + cell count +
+      // provenance verdict so the Round-4 drop-in swap is VERIFIABLE: the
+      // studio blockform exports (seeds 11/21/4711) replace the engine
+      // stand-ins (1104/3304/3307/6604 - R20.2 spec; 2204/4404 - mesh-species
+      // conversion) under the SAME key, and this line flips to STUDIO EXPORT.
+      for (Landmark w8lm : this.landmarks) {
+         if (!w8lm.key.startsWith("tree_") || !w8lm.key.endsWith("_xl")) {
+            continue;
+         }
+         String w8prov;
+         if (!w8lm.hasSeed) {
+            w8prov = "UNKNOWN SEED (authoring gap)";
+         } else if (w8lm.seed == 1104L || w8lm.seed == 3304L || w8lm.seed == 3307L
+             || w8lm.seed == 6604L) {
+            w8prov = "ENGINE STAND-IN (R20.2 2026.12.19-2 spec)";
+         } else if (w8lm.seed == 2204L || w8lm.seed == 4404L) {
+            w8prov = "ENGINE STAND-IN (mesh-species conversion)";
+         } else {
+            w8prov = "STUDIO EXPORT (drop-in swap in effect)";
+         }
+         System.out.println("[structures] W8 provenance: " + w8lm.key + " seed="
+            + (w8lm.hasSeed ? String.valueOf(w8lm.seed) : "?") + " cells=" + w8lm.count
+            + " provenance=" + w8prov);
+      }
+
       ArrayList var19 = new ArrayList();
 
-      for (StructureLoader.Landmark var24 : this.landmarks) {
+      for (Landmark var24 : this.landmarks) {
          var19.add(var24.key);
       }
 
@@ -257,7 +383,7 @@ public final class StructureLoader {
     *    the structure key, the material id, the alias and the texture in the
     *    reason, plus the fix (Rule 19: never default, never block-35).
     * Returns null with a reason in varErr on any violation. */
-   public StructureLoader.Landmark parse(JsonObject var1, StringBuilder varErr) {
+   public Landmark parse(JsonObject var1, StringBuilder varErr) {
       String varFmt = var1.has("format") && var1.get("format").isJsonPrimitive() && !var1.get("format").isJsonNull()
          ? var1.get("format").getAsString() : null;
       if (!"strata.structure.v1".equals(varFmt)) {
@@ -269,10 +395,22 @@ public final class StructureLoader {
          return null;
       }
 
-      StructureLoader.Landmark var2 = new StructureLoader.Landmark();
+      Landmark var2 = new Landmark();
       var2.key = var1.has("name") ? var1.get("name").getAsString() : "structure";
       var2.name = var2.key;
       var2.schemaVersion = varFmt;
+      // R23 W8 (studio-export intake, read-only): the authored seed is part of
+      // the titan provenance contract (studio exports carry seeds 11/21/4711;
+      // engine stand-ins carry 1104/3304/3307/6604/2204/4404). Captured at parse
+      // so the boot provenance report can verify the Round-4 drop-in swap.
+      if (var1.has("seed") && var1.get("seed").isJsonPrimitive() && !var1.get("seed").isJsonNull()) {
+         try {
+            var2.seed = var1.get("seed").getAsLong();
+            var2.hasSeed = true;
+         } catch (NumberFormatException varSeedNf) {
+            var2.hasSeed = false;
+         }
+      }
       if (!var1.has("size") || !var1.get("size").isJsonArray()) {
          varErr.append(var2.key).append(": missing or malformed \"size\" array");
          return null;
@@ -544,6 +682,25 @@ public final class StructureLoader {
             var2.hasGroundPlane = true;
          }
 
+         // R20.2 (S2 open-water anchoring, 2026.12.19-2): the authored
+         // waterline plane - the LOCAL Y that must sit at the world water
+         // surface. Validated against the asset's height like groundPlaneY;
+         // absent = legacy dry-ground placement, bit-identical to before.
+         if (r9pl.has("waterline")) {
+            int r20wl = strictInt(r9pl.get("waterline"), "placement.waterline", varErr, var2.key);
+            if (r20wl == Integer.MIN_VALUE) {
+               return null;
+            }
+
+            if (r20wl < 1 || r20wl >= var2.h) {
+               varErr.append(var2.key).append(": placement.waterline ").append(r20wl).append(" outside 1..").append(var2.h - 1);
+               return null;
+            }
+
+            var2.waterline = r20wl;
+            var2.hasWaterline = true;
+         }
+
          if (r9pl.has("contact")) {
             if (!r9pl.get("contact").isJsonArray()) {
                varErr.append(var2.key).append(": placement.contact must be an array of [x,z] columns");
@@ -617,12 +774,12 @@ public final class StructureLoader {
       return var2;
    }
 
-   public List<StructureLoader.Landmark> all() {
+   public List<Landmark> all() {
       return this.landmarks;
    }
 
-   public StructureLoader.Landmark get(String var1) {
-      for (StructureLoader.Landmark var3 : this.landmarks) {
+   public Landmark get(String var1) {
+      for (Landmark var3 : this.landmarks) {
          if (var3.key.equals(var1)) {
             return var3;
          }
@@ -632,12 +789,12 @@ public final class StructureLoader {
    }
 
    public int[] locateNear(String var1, int var2, int var3) {
-      StructureLoader.Placement var4 = this.regionPlacement(var2, var3);
+      Placement var4 = this.regionPlacement(var2, var3);
       return var4 != null && var4.landmark.key.equals(var1) ? new int[]{var4.ax, var4.ay, var4.az} : null;
    }
 
    public int[] spawnAnchor() {
-      StructureLoader.Placement var1 = this.regionPlacement(0, 0);
+      Placement var1 = this.regionPlacement(0, 0);
       return var1 == null ? null : new int[]{var1.ax, var1.ay, var1.az, var1.landmark != null ? 1 : 0};
    }
 
@@ -656,8 +813,8 @@ public final class StructureLoader {
    /** v5.9.1: public provenance accessor - the placement for a region (primary
    * landmark, falling back to the secondary waypost), used by the debug hover
    * tags (GenProvenance). */
-   public StructureLoader.Placement placementForRegion(int var1, int var2) {
-      StructureLoader.Placement var3 = this.regionPlacement(var1, var2);
+   public Placement placementForRegion(int var1, int var2) {
+      Placement var3 = this.regionPlacement(var1, var2);
       return var3 != null ? var3 : this.regionPlacementSecondary(var1, var2);
    }
 
@@ -671,7 +828,7 @@ public final class StructureLoader {
 
       for (int var6 = -1; var6 <= 1; var6++) {
          for (int var7 = -1; var7 <= 1; var7++) {
-            StructureLoader.Placement var8 = this.regionPlacement(var4 + var6, var5 + var7);
+            Placement var8 = this.regionPlacement(var4 + var6, var5 + var7);
             if (var8 == null) {
                var8 = this.regionPlacementSecondary(var4 + var6, var5 + var7);
             }
@@ -685,7 +842,7 @@ public final class StructureLoader {
       return null;
    }
 
-   private boolean placementCovers(StructureLoader.Placement var1, int var2, int var3, int var4) {
+   private boolean placementCovers(Placement var1, int var2, int var3, int var4) {
       return var2 >= var1.ax
          && var2 < var1.ax + var1.landmark.w
          && var4 >= var1.az
@@ -694,7 +851,7 @@ public final class StructureLoader {
          && var3 <= var1.ay + var1.landmark.h + 2;
    }
 
-   private StructureLoader.Placement regionPlacement(int var1, int var2) {
+   private Placement regionPlacement(int var1, int var2) {
       Rng var3 = Rng.seed2(this.world.seed, 22471, var1, var2);
       boolean var4 = var1 == 0 && var2 == 0;
       // v5.8: 0.85 -> 0.95 - every 176 m region now almost always gets its
@@ -702,7 +859,7 @@ public final class StructureLoader {
       if (!var4 && !var3.chance(0.95)) {
          return null;
       } else {
-         StructureLoader.Landmark var5 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
+         Landmark var5 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
          if (var4) {
             int var6 = Math.floorMod(var3.nextInt(), this.landmarks.size());
             var5 = this.landmarks.get(var6);
@@ -754,11 +911,65 @@ public final class StructureLoader {
             return null;
          } else {
             int var24 = var22 / var23.length;
+            // ------------------------------------------------------------
+            // STAGE-3A: the stratum-scoped pick. The first roll keeps the
+            // legacy rng stream; if (and only if) that landmark is OUT OF
+            // SCOPE at the anchor (wrong stratum, or an Under-Shelf key on
+            // surface ground / a surface key under the shelf), the pick is
+            // re-rolled from the SCOPED pool for this anchor - the flat
+            // 34-landmark global list no longer decides what spawns where.
+            // blast_hall_04 is pinned to the Under-Shelf band (median+1 < 55)
+            // by its scope row, so the deep boss arena never surfaces.
+            // ------------------------------------------------------------
+            int varSt = this.gen.getStratumAt(var7 + var5.w / 2, var8 + var5.d / 2);
+            if (!landmarkAllowedIn(var5.key, varSt, var24)) {
+               ArrayList<Landmark> varScoped = new ArrayList<>();
+
+               for (Landmark varLm : this.landmarks) {
+                  if (landmarkAllowedIn(varLm.key, varSt, var24)) {
+                     varScoped.add(varLm);
+                  }
+               }
+
+               if (varScoped.isEmpty()) {
+                  return null;
+               }
+
+               var5 = varScoped.get(Math.floorMod(var3.nextInt(), varScoped.size()));
+               // the re-picked footprint re-validates against the SAME
+               // ground: corners, slope, and the scope law at the FINAL
+               // footprint's own center + median (a boundary-straddling
+               // re-pick is refused, never guessed).
+               var20 = Integer.MAX_VALUE;
+               var21 = Integer.MIN_VALUE;
+               var22 = 0;
+               var23 = new int[][]{
+                  {var7, var8}, {var7 + var5.w - 1, var8}, {var7, var8 + var5.d - 1}, {var7 + var5.w - 1, var8 + var5.d - 1}, {var7 + var5.w / 2, var8 + var5.d / 2}
+               };
+
+               for (int[] var16 : var23) {
+                  int var17 = this.gen.heightAt(var16[0], var16[1]);
+                  var20 = Math.min(var20, var17);
+                  var21 = Math.max(var21, var17);
+                  var22 += var17;
+               }
+
+               if (var21 - var20 > 22) {
+                  return null;
+               }
+
+               var24 = var22 / var23.length;
+               varSt = this.gen.getStratumAt(var7 + var5.w / 2, var8 + var5.d / 2);
+               if (!landmarkAllowedIn(var5.key, varSt, var24)) {
+                  return null;
+               }
+            }
+
             int var25 = Math.max(64, Math.min(256 - var5.h - 2, var24 + 1));
             if (var25 + var5.h + 2 >= 256) {
                return null;
             } else {
-               StructureLoader.Placement var26 = new StructureLoader.Placement();
+               Placement var26 = new Placement();
                var26.landmark = var5;
                var26.ax = var7;
                var26.ay = var25;
@@ -778,7 +989,7 @@ public final class StructureLoader {
 
       for (int var7 = -1; var7 <= 1; var7++) {
          for (int var8 = -1; var8 <= 1; var8++) {
-            StructureLoader.Placement var9 = this.regionPlacement(var5 + var7, var6 + var8);
+            Placement var9 = this.regionPlacement(var5 + var7, var6 + var8);
             if (var9 != null && this.intersectsChunk(var9, var3, var4)) {
                this.stampIntersection(var9, var1);
             }
@@ -787,62 +998,95 @@ public final class StructureLoader {
             // (footprint <= 24) at an independent offset - the world felt empty
             // with exactly one landmark per 176 m region ("there's so little
             // landmark").
-            StructureLoader.Placement var10 = this.regionPlacementSecondary(var5 + var7, var6 + var8);
-            if (var10 != null && this.intersectsChunk(var10, var3, var4) && !this.intersectsChunk(var9, var3, var4)) {
+            // R20.2 FIX (a real bug the stratum-3 sweep exposed): in the ~5 %
+            // of regions whose PRIMARY roll is null, this condition dereferenced
+            // the null primary placement (intersectsChunk(var9)) and NPE'd the
+            // whole decorate() pass - any chunk decorating inside such a region
+            // crashed. Null primary = nothing stamped = no overlap with it, so
+            // the secondary waypost is allowed through unchanged.
+            Placement var10 = this.regionPlacementSecondary(var5 + var7, var6 + var8);
+            if (var10 != null && this.intersectsChunk(var10, var3, var4) && (var9 == null || !this.intersectsChunk(var9, var3, var4))) {
                this.stampIntersection(var10, var1);
             }
          }
       }
    }
 
-   private StructureLoader.Placement regionPlacementSecondary(int var1, int var2) {
+   private Placement regionPlacementSecondary(int var1, int var2) {
       Rng var3 = Rng.seed2(this.world.seed, 22473, var1, var2);
       if (var3.chance(0.4)) {
-         StructureLoader.Landmark var4 = null;
-
-         for (int var5 = 0; var5 < 6; var5++) {
-            StructureLoader.Landmark var6 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
-            if (var6.w <= 24 && var6.d <= 24) {
-               var4 = var6;
-               break;
-            }
-         }
-
-         if (var4 == null) {
+         // STAGE-3A: the waypost anchor is rolled FIRST (fixed <= 24 spread,
+         // the waypost size law), then the pick comes from the SCOPED pool
+         // for that anchor - small landmarks obey the same stratum law as
+         // the primaries, they just keep their own footprint cap.
+         int var7 = var1 * 11 * 16 + 16 + var3.nextInt(160 - 24);
+         int var8 = var2 * 11 * 16 + 16 + var3.nextInt(160 - 24);
+         if (this.gen.macroSites != null && this.gen.macroSites.reservedNear(var7, var8, 24)) {
             return null;
          } else {
-            int var7 = var1 * 11 * 16 + 16 + var3.nextInt(160 - var4.w);
-            int var8 = var2 * 11 * 16 + 16 + var3.nextInt(160 - var4.d);
-            if (this.gen.macroSites != null && this.gen.macroSites.reservedNear(var7, var8, Math.max(var4.w, var4.d))) {
+            int var9 = Integer.MAX_VALUE;
+            int var10 = Integer.MIN_VALUE;
+            int var11 = 0;
+            int[][] var12 = new int[][]{{var7, var8}, {var7 + 23, var8}, {var7, var8 + 23}, {var7 + 23, var8 + 23}, {var7 + 12, var8 + 12}};
+
+            for (int[] var13 : var12) {
+               int var14 = this.gen.heightAt(var13[0], var13[1]);
+               var9 = Math.min(var9, var14);
+               var10 = Math.max(var10, var14);
+               var11 += var14;
+            }
+
+            if (var10 - var9 > 22) {
                return null;
             } else {
-               int var9 = Integer.MAX_VALUE;
-               int var10 = Integer.MIN_VALUE;
-               int var11 = 0;
-               int[][] var12 = new int[][]{{var7, var8}, {var7 + var4.w - 1, var8 + var4.d - 1}, {var7 + var4.w / 2, var8 + var4.d / 2}};
+               int var15 = var11 / var12.length;
+               int varSt = this.gen.getStratumAt(var7 + 12, var8 + 12);
+               ArrayList<Landmark> varScoped = new ArrayList<>();
 
-               for (int[] var13 : var12) {
-                  int var14 = this.gen.heightAt(var13[0], var13[1]);
-                  var9 = Math.min(var9, var14);
-                  var10 = Math.max(var10, var14);
-                  var11 += var14;
+               for (Landmark varLm : this.landmarks) {
+                  if (varLm.w <= 24 && varLm.d <= 24 && landmarkAllowedIn(varLm.key, varSt, var15)) {
+                     varScoped.add(varLm);
+                  }
                }
 
-               if (var10 - var9 > 22) {
+               if (varScoped.isEmpty()) {
                   return null;
                } else {
-                  int var15 = var11 / var12.length;
-                  int var16 = Math.max(64, Math.min(256 - var4.h - 2, var15 + 1));
-                  if (var16 + var4.h + 2 >= 256) {
+                  Landmark var4 = varScoped.get(Math.floorMod(var3.nextInt(), varScoped.size()));
+                  // the final waypost re-grounds on its own footprint
+                  var9 = Integer.MAX_VALUE;
+                  var10 = Integer.MIN_VALUE;
+                  var11 = 0;
+                  var12 = new int[][]{{var7, var8}, {var7 + var4.w - 1, var8 + var4.d - 1}, {var7 + var4.w / 2, var8 + var4.d / 2}};
+
+                  for (int[] var13 : var12) {
+                     int var14 = this.gen.heightAt(var13[0], var13[1]);
+                     var9 = Math.min(var9, var14);
+                     var10 = Math.max(var10, var14);
+                     var11 += var14;
+                  }
+
+                  if (var10 - var9 > 22) {
                      return null;
                   } else {
-                     StructureLoader.Placement var17 = new StructureLoader.Placement();
-                     var17.landmark = var4;
-                     var17.ax = var7;
-                     var17.ay = var16;
-                     var17.az = var8;
-                     var17.medianY = var15;
-                     return var17;
+                     var15 = var11 / var12.length;
+                     varSt = this.gen.getStratumAt(var7 + var4.w / 2, var8 + var4.d / 2);
+                     if (!landmarkAllowedIn(var4.key, varSt, var15)) {
+                        return null;
+                     } else {
+                        int var16 = Math.max(64, Math.min(256 - var4.h - 2, var15 + 1));
+                        if (var16 + var4.h + 2 >= 256) {
+                           return null;
+                        } else {
+                           Placement var17 = new Placement();
+                           var17.landmark = var4;
+                           var17.ax = var7;
+                           var17.ay = var16;
+                           var17.az = var8;
+                           var17.medianY = var15;
+                           return var17;
+                        }
+                     }
                   }
                }
             }
@@ -857,9 +1101,9 @@ public final class StructureLoader {
    * the chunk are skipped - call this once per chunk the footprint touches.
    * Rides the full structure path (volume clear + foundation pillars + terrain
    * fusing) so region flora never floats. */
-   public boolean stampFlora(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   public boolean stampFlora(Landmark var1, Chunk var2, int var3, int var4, int var5) {
       if (var1 != null && var2 != null) {
-         StructureLoader.Placement var6 = new StructureLoader.Placement();
+         Placement var6 = new Placement();
          var6.landmark = var1;
          var6.ax = var3;
          var6.ay = var4;
@@ -872,12 +1116,12 @@ public final class StructureLoader {
       }
    }
 
-   private boolean intersectsChunk(StructureLoader.Placement var1, int var2, int var3) {
+   private boolean intersectsChunk(Placement var1, int var2, int var3) {
       return var1.ax < var2 + 16 && var1.ax + var1.landmark.w > var2 && var1.az < var3 + 16 && var1.az + var1.landmark.d > var3;
    }
 
    public String spawnAt(String var1, int var2, int var3, int var4) {
-      StructureLoader.Landmark var5 = this.get(var1);
+      Landmark var5 = this.get(var1);
       if (var5 == null) {
          return "unknown structure (try /stamp list)";
       } else {
@@ -889,7 +1133,7 @@ public final class StructureLoader {
             for (int var10 = Math.floorDiv(var7, 16); var10 <= Math.floorDiv(var7 + var5.d - 1, 16); var10++) {
                Chunk var11 = this.world.chunk(var9, var10);
                if (var11 != null) {
-                  StructureLoader.Placement var12 = new StructureLoader.Placement();
+                  Placement var12 = new Placement();
                   var12.landmark = var5;
                   var12.ax = var6;
                   var12.ay = var3;
@@ -905,7 +1149,44 @@ public final class StructureLoader {
       }
    }
 
-   private void stampIntersection(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   /** R20.2 (Nature Showcase): stamp a landmark by its AUTHORED anchor - the
+    * trunk lands exactly at (anchorX, anchorZ) at the given world Y - the
+    * same authored-anchor math RegionFlora.stampOne uses. The showcase's S2
+    * mangrove stamps here with an explicit waterline-derived Y. */
+   public String spawnAtAnchored(String var1, int var2, int var3, int var4) {
+      Landmark var5 = this.get(var1);
+      if (var5 == null) {
+         return "unknown structure: " + var1;
+      } else {
+         int var6 = var2 - (var5.hasAnchor ? var5.anchorX : var5.w / 2);
+         int var7 = var4 - (var5.hasAnchor ? var5.anchorZ : var5.d / 2);
+         int var8 = 0;
+
+         for (int var9 = Math.floorDiv(var6, 16); var9 <= Math.floorDiv(var6 + var5.w - 1, 16); var9++) {
+            for (int var10 = Math.floorDiv(var7, 16); var10 <= Math.floorDiv(var7 + var5.d - 1, 16); var10++) {
+               Chunk var11 = this.world.chunk(var9, var10);
+               if (var11 != null) {
+                  Placement var12 = new Placement();
+                  var12.landmark = var5;
+                  var12.ax = var6;
+                  var12.ay = var3;
+                  var12.az = var7;
+                  var12.medianY = var3 - 1;
+                  // TREES stamp as FLORA: no building support columns (the
+                  // v5.9.1 terrain law + the R8 contact rooting own them),
+                  // exactly like RegionFlora.stampFlora - a waterline-anchored
+                  // stilt must reach into water, never 91-fill under itself.
+                  this.stampIntersection(var12, var11, true);
+                  var8++;
+               }
+            }
+         }
+
+         return var8 == 0 ? "chunk not loaded" : "stamped " + var5.name + " anchored at " + var2 + "," + var3 + "," + var4 + " (" + var8 + " chunks)";
+      }
+   }
+
+   private void stampIntersection(Landmark var1, Chunk var2, int var3, int var4, int var5) {
       boolean var6 = false;
 
       for (int[] var8 : this.world.landmarkBoxes) {
@@ -919,7 +1200,7 @@ public final class StructureLoader {
          this.world.landmarkBoxes.add(new int[]{var3 - 6, var5 - 6, var3 + var1.w + 6, var5 + var1.d + 6});
       }
 
-      StructureLoader.Placement var9 = new StructureLoader.Placement();
+      Placement var9 = new Placement();
       var9.landmark = var1;
       var9.ax = var3;
       var9.ay = var4;
@@ -928,8 +1209,18 @@ public final class StructureLoader {
       this.stampIntersection(var9, var2);
    }
 
-   private void stampIntersection(StructureLoader.Placement var1, Chunk var2) {
+   private void stampIntersection(Placement var1, Chunk var2) {
       this.stampIntersection(var1, var2, false);
+   }
+
+   /** STAGE-3A (CampSpawner honoring campSockets.structures): stamp the
+    * socket's chosen building where it intersects this chunk - the SAME
+    * building-mode path regionPlacement landmarks ride (the template's own
+    * support columns adapt down, the terrain is never modified) - and return
+    * how many template cells THIS chunk actually wrote (0 = no intersection
+    * here), for the headless battery's full-footprint accounting. */
+   public long stampCampSocket(Placement var1, Chunk var2) {
+      return this.stampIntersection(var1, var2, false);
    }
 
    /** v5.9.1 TERRAIN LAW INVERSION: structures ADAPT to the ground - the ground
@@ -940,13 +1231,16 @@ public final class StructureLoader {
     *  - the smooth-stone foundation pillars under TREES (floraMode),
     *  - the surface frac-height pin that rewrote the natural ground block.
     * Buildings still extend their OWN support columns down to the first solid
-    * block (the structure adapting down, not the terrain changing). */
-   private void stampIntersection(StructureLoader.Placement var1, Chunk var2, boolean floraMode) {
-      StructureLoader.Landmark var3 = var1.landmark;
+    * block (the structure adapting down, not the terrain changing).
+    * STAGE-3A: returns the number of template cells this chunk wrote (0
+    * when the footprint misses the chunk) - void callers ignore it. */
+   private long stampIntersection(Placement var1, Chunk var2, boolean floraMode) {
+      Landmark var3 = var1.landmark;
       int var4 = var1.ax;
       int var5 = var1.ay;
       int var6 = var1.az;
       this.stampCount++;
+      long varWritten = 0L;
       int var7 = var2.cx * 16;
       int var8 = var2.cz * 16;
       int var9 = Math.max(var4, var7);
@@ -1014,6 +1308,7 @@ public final class StructureLoader {
 
                   if (var48 != 0) {
                      var2.setBlockRaw(var45, var39, var46, var48);
+                     varWritten++;
                      int var49 = var3.cellForm[var30] & 63;
                      if (var49 > 0 && var49 <= 12 && var48 != 110) {
                         int var24 = var3.cellOrient[var30] & 63;
@@ -1121,9 +1416,11 @@ public final class StructureLoader {
 
          this.preBakeValidation(var3, var2, var4, var5, var6);
       }
+
+      return varWritten;
    }
 
-   private void placeFixtures(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void placeFixtures(Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var1.w;
       int var7 = var1.d;
       String var8 = var1.key;
@@ -1188,7 +1485,7 @@ public final class StructureLoader {
       this.placeArchitecturalLighting(var1, var2, var3, var4, var5);
    }
 
-   private void placeArchitecturalLighting(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void placeArchitecturalLighting(Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var1.w;
       int var7 = var1.d;
       this.stampCellIfAir(var2, var3 + var6 / 2, var4 + 1, var5 + 1, 103);
@@ -1277,8 +1574,8 @@ public final class StructureLoader {
       return var0 + "," + var2 + "," + var4;
    }
 
-   private StructureLoader.Landmark buildHydroSubstation() {
-      StructureLoader.Landmark var1 = new StructureLoader.Landmark();
+   private Landmark buildHydroSubstation() {
+      Landmark var1 = new Landmark();
       var1.key = "hydro_substation";
       var1.name = "Hydro Substation";
       var1.w = 13;
@@ -1398,7 +1695,7 @@ public final class StructureLoader {
       this.registerBossArena(var1, "bramble_sentinel", var2 + 6, var3 + 1, var4 + 6);
    }
 
-   private void preBakeValidation(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void preBakeValidation(Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var2.cx * 16 + 8;
       int var7 = var2.cz * 16 + 8;
       this.world.structural.validateNow(var6, var4 + var1.h / 2, var7);
@@ -1461,6 +1758,14 @@ public final class StructureLoader {
       public boolean hasAnchor;
       public int groundPlaneY;
       public boolean hasGroundPlane;
+      // R20.2 (S2 open-water contract): authored waterline plane - the local Y
+      // that must sit AT the water surface (mangrove stilt arches over water,
+      // never flat on dry ground). Absent = legacy dry-ground placement.
+      public int waterline;
+      public boolean hasWaterline;
+      // R23 W8: authored seed (provenance contract, see parse).
+      public long seed;
+      public boolean hasSeed;
       public int[] contactXZ;
       public boolean hasContact;
 
@@ -1516,11 +1821,14 @@ public final class StructureLoader {
       }
    }
 
-   static final class Placement {
-      StructureLoader.Landmark landmark;
-      int ax;
-      int ay;
-      int az;
-      int medianY;
+   /** The resolved region placement (public since Stage-3A: the headless
+   * battery walks placementForRegion's results across strata, and a public
+   * method returning a package-private type was a latent API bug anyway). */
+   public static final class Placement {
+      public Landmark landmark;
+      public int ax;
+      public int ay;
+      public int az;
+      public int medianY;
    }
 }

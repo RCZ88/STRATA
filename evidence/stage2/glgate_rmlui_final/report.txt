@@ -1,0 +1,15 @@
+GLGATE REPORT
+PASS world boots and renders (chunks=587)
+PASS FOV choke point live (fov 55 -> 95 -> restored)
+PASS rmlui: RmlUi production host booted (rmlui: init=328.1ms render-ema=NaNms push=0.01ms keys=5 fb=1280x1080 dpi=1.00 stack=0)
+PASS rmlui: pause layout proven (resume button box 292x44)
+PASS rmlui: confirm NO clicked through the native event path
+PASS rmlui: APPLY clicked through the native path
+PASS rmlui: hotbar rows bound (9 slots)
+PASS rmlui: pack rows bound (36 slots)
+PASS rmlui: machine workspace bound (null / null)
+PASS rmlui: fixture files restored after the battery
+FAIL rmlui: settings rows missing from the model
+FAIL rmlui: SETTINGS button click did not navigate (current=pause)
+GL debug errors: 1
+RESULT: FAIL

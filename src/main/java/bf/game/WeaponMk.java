@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class WeaponMk {
-   private static final List<WeaponMk.Def> DEFS = new ArrayList<>();
-   private static final Map<String, WeaponMk.Def> BY_KEY = new HashMap<>();
+   private static final List<Def> DEFS = new ArrayList<>();
+   private static final Map<String, Def> BY_KEY = new HashMap<>();
    private static boolean loaded;
    public static final String[] MK_LABELS = new String[]{
       "MK I - SALVAGED CORE", "MK II - MECHANICAL RIG", "MK III - STRATUM OVERDRIVE", "MK IV - LATHE REFORGE SPLIT"
@@ -30,7 +30,7 @@ public final class WeaponMk {
 
                   for (JsonElement var3 : var1.getAsJsonArray("weapons")) {
                      JsonObject var4 = var3.getAsJsonObject();
-                     WeaponMk.Def var5 = new WeaponMk.Def();
+                     Def var5 = new Def();
                      var5.key = var4.get("key").getAsString();
                      var5.name = var4.has("name") ? var4.get("name").getAsString() : var5.key;
                      var5.stratum = var4.has("stratum") ? var4.get("stratum").getAsString() : "";
@@ -87,16 +87,16 @@ public final class WeaponMk {
       }
    }
 
-   public static List<WeaponMk.Def> all() {
+   public static List<Def> all() {
       ensureLoaded();
       return DEFS;
    }
 
    /** v5.9.1: only the 3 canon 1.0 head families (CUTTER/PIKE/MAUL at MK I-III). */
-   public static List<WeaponMk.Def> released10() {
+   public static List<Def> released10() {
       ensureLoaded();
-        ArrayList<WeaponMk.Def> var0 = new ArrayList<>();
-        for (WeaponMk.Def var1 : DEFS) {
+        ArrayList<Def> var0 = new ArrayList<>();
+        for (Def var1 : DEFS) {
             if (var1.release10) {
                 var0.add(var1);
             }
@@ -104,7 +104,7 @@ public final class WeaponMk {
         return var0;
    }
 
-   public static WeaponMk.Def forKey(String var0) {
+   public static Def forKey(String var0) {
       ensureLoaded();
       return BY_KEY.get(var0.toLowerCase());
    }
@@ -114,7 +114,7 @@ public final class WeaponMk {
       return DEFS.size();
    }
 
-   public static WeaponMk.Def forItem(int var0) {
+   public static Def forItem(int var0) {
       ensureLoaded();
       if (var0 > 0 && !BY_KEY.isEmpty()) {
          String var1 = ItemRegistry.get().key(var0);
@@ -128,7 +128,7 @@ public final class WeaponMk {
       return MK_MULT[Math.clamp((long)var0, 0, 3)];
    }
 
-   public static String nextUnlock(WeaponMk.Def var0, int var1) {
+   public static String nextUnlock(Def var0, int var1) {
       if (var0 == null) {
          return null;
       } else {

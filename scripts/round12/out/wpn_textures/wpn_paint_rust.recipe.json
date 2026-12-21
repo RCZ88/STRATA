@@ -1,0 +1,44 @@
+{
+  "name": "wpn_paint_rust",
+  "size": 16,
+  "metallic": 0.25,
+  "roughness": 0.55,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#b54a26"
+    },
+    {
+      "kind": "noise",
+      "dark": "#a03f1f",
+      "light": "#c55a32",
+      "scale": 5,
+      "octaves": 2,
+      "amount": 0.25
+    },
+    {
+      "kind": "dither",
+      "color": "#6b3a22",
+      "amount": 0.14
+    },
+    {
+      "kind": "scatter",
+      "color": "#d9713f",
+      "amount": 0.08,
+      "size": 1
+    },
+    {
+      "kind": "stripes",
+      "a": "#bd4f2a",
+      "b": "#ab4522",
+      "size": 2,
+      "dir": "v"
+    },
+    {
+      "kind": "bevel",
+      "light": "#d9663630",
+      "dark": "#5c2f1a50",
+      "width": 1
+    }
+  ]
+}

@@ -1,0 +1,365 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "style": {
+   "justify": "center"
+  },
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-riveted"
+    ],
+    "style": {
+     "w": 940,
+     "pad": [
+      16,
+      20
+     ],
+     "gap": 8
+    },
+    "children": [
+     {
+      "type": "row",
+      "style": {
+       "justify": "between",
+       "alignCross": "center",
+       "dir": "row",
+       "gap": 8,
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "SYSTEM SETTINGS // AUDIO",
+        "classes": [
+         "h1"
+        ],
+        "style": {
+         "fontSize": 16,
+         "letterSpacing": 1
+        }
+       },
+       {
+        "type": "textinput",
+        "id": "audio.searchField",
+        "placeholder": "SEARCH SETTINGS...",
+        "style": {
+         "w": 130,
+         "h": 28,
+         "fontWeight": "bold",
+         "letterSpacing": 1
+        },
+        "bind": {
+         "text": "set.search"
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "w": 100,
+         "fontSize": 8,
+         "color": "powerArc"
+        },
+        "bind": {
+         "text": "set.dirty"
+        }
+       },
+       {
+        "type": "button",
+        "text": "APPLY",
+        "action": "set.apply",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "REVERT",
+        "action": "set.revert",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "RESET",
+        "action": "set.reset",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       },
+       {
+        "type": "button",
+        "text": "CLOSE",
+        "action": "nav.pause",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 70,
+         "h": 28,
+         "fontSize": 9.5
+        }
+       }
+      ]
+     },
+     {
+      "type": "tabs",
+      "children": [
+       {
+        "type": "tab",
+        "text": "CONTROLS",
+        "action": "nav.controls",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "GRAPHICS",
+        "action": "nav.graphics",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "DISPLAY",
+        "action": "nav.display",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "CAMERA",
+        "action": "nav.camera",
+        "classes": [
+         "tab"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "AUDIO",
+        "action": "nav.audio",
+        "classes": [
+         "tab",
+         "tab-selected"
+        ]
+       },
+       {
+        "type": "tab",
+        "text": "SIMULATION",
+        "action": "nav.sim",
+        "classes": [
+         "tab"
+        ]
+       }
+      ],
+      "style": {
+       "shrink": 0
+      }
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 8,
+       "alignCross": "center",
+       "dir": "row",
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "LIVE FADERS:",
+        "classes": [
+         "small"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "MASTER",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "audio.masterLive"
+        }
+       },
+       {
+        "type": "text",
+        "text": "SFX",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "audio.sfxLive"
+        }
+       },
+       {
+        "type": "text",
+        "text": "AMBIENT",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "audio.ambientLive"
+        }
+       },
+       {
+        "type": "text",
+        "text": "UI",
+        "classes": [
+         "small"
+        ],
+        "style": {
+         "fontSize": 10
+        }
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "audio.uiLive"
+        }
+       }
+      ]
+     },
+     {
+      "type": "row",
+      "style": {
+       "gap": 10,
+       "alignCross": "center",
+       "dir": "row",
+       "shrink": 0
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "LAST DISPATCH:",
+        "classes": [
+         "small"
+        ]
+       },
+       {
+        "type": "text",
+        "text": "",
+        "classes": [
+         "mono"
+        ],
+        "bind": {
+         "text": "audio.lastDispatch"
+        }
+       },
+       {
+        "type": "button",
+        "text": "AUDIO TEST",
+        "action": "audio.test",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "h": 28,
+         "fontSize": 11,
+         "w": 110
+        }
+       },
+       {
+        "type": "button",
+        "text": "MUTE ALL",
+        "action": "audio.mute",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "h": 28,
+         "fontSize": 11,
+         "w": 110
+        }
+       }
+      ]
+     },
+     {
+      "type": "scroll-area",
+      "id": "audio.rows",
+      "style": {
+       "w": 880,
+       "h": 330,
+       "grow": 1,
+       "shrink": 1
+      }
+     },
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "small"
+      ],
+      "id": "audio.note",
+      "style": {
+       "shrink": 0
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "format": "strata.flora.v1",
+ "name": "flora_grove_duskcap_fern",
+ "size_px": [
+  20,
+  19,
+  20
+ ],
+ "size_m": [
+  1.25,
+  1.188,
+  1.25
+ ],
+ "px_per_m": 16.0,
+ "seed": 11,
+ "triangles": 3146,
+ "materials": {
+  "stem": {
+   "texture": "buttress_cedar_log",
+   "color": "#5f7a4e"
+  },
+  "cap": {
+   "texture": "lush_moss_turf",
+   "color": "#3f6b2f"
+  },
+  "moss": {
+   "texture": "overgrown_moss",
+   "color": "#4a7a4a"
+  }
+ },
+ "parts": [
+  {
+   "kind": "trunk",
+   "id": "stub",
+   "params": {
+    "material": "stem",
+    "path": [
+     [
+      10.0,
+      0.0,
+      10.0
+     ],
+     [
+      9.6,
+      5.0,
+      10.3
+     ],
+     [
+      10.2,
+      9.0,
+      10.0
+     ]
+    ],
+    "radius": 0.9,
+    "taper": 0.55,
+    "lobes": 3,
+    "wobble": 0.35
+   }
+  },
+  {
+   "kind": "root",
+   "id": "hold",
+   "params": {
+    "material": "stem",
+    "on": "stub",
+    "at": 0.04,
+    "count": 4,
+    "reach": 3.2,
+    "drop": 1.8,
+    "embed": 1.1,
+    "style": "flare",
+    "thickening": 1.6,
+    "radius": 0.55
+   }
+  },
+  {
+   "kind": "frond",
+   "id": "ring_up",
+   "params": {
+    "material": "cap",
+    "on": "stub",
+    "at": 0.75,
+    "count": 6,
+    "length": 7
+   }
+  },
+  {
+   "kind": "frond",
+   "id": "ring_low",
+   "params": {
+    "material": "cap",
+    "on": "stub",
+    "at": 0.35,
+    "count": 5,
+    "length": 5.5
+   }
+  },
+  {
+   "kind": "moss",
+   "id": "collar",
+   "params": {
+    "material": "moss",
+    "on": "stub",
+    "at": 0.12,
+    "coverage": 0.7,
+    "r": 1.1
+   }
+  }
+ ],
+ "floats": {},
+ "notes": [
+  "duskcap fern: S1 shelf groundcover, organic mesh species"
+ ],
+ "verdicts": {
+  "syntax": "PASS",
+  "geometry": "PASS",
+  "visual": "review",
+  "geometry_reasons": []
+ }
+}

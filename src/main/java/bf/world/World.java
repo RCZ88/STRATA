@@ -108,7 +108,7 @@ public final class World implements BlockView {
    // v6 GC pass: light BFS scratch, one per thread (initLight runs on gen
    // threads, relightChannel on the tick thread). Rings retain their capacity
    // so steady-state light propagation allocates nothing.
-   private static final ThreadLocal<World.LightScratch> LIGHT_SCRATCH = ThreadLocal.withInitial(World.LightScratch::new);
+   private static final ThreadLocal<LightScratch> LIGHT_SCRATCH = ThreadLocal.withInitial(LightScratch::new);
 
    static final class LightScratch {
       final LongRing seeds = new LongRing();
@@ -431,7 +431,7 @@ public final class World implements BlockView {
 
             for (int var7 = 0; var7 < 65536 && !var6; var7++) {
                int var8 = var1.blocks[var7] & 255;
-               if (var8 != 0 && (World.isLog(var8) || World.isLeaf(var8) || var8 == bf.game.Blocks.FLORA_PROP)) {
+               if (var8 != 0 && (World.isLog(var8) || World.isLeaf(var8) || var8 == Blocks.FLORA_PROP)) {
                   var6 = true;
                }
             }
@@ -521,7 +521,7 @@ public final class World implements BlockView {
       }
 
       // v6 GC pass: seed lists are unboxed rings drained in place by bfsSpread.
-      World.LightScratch var10s = LIGHT_SCRATCH.get();
+      LightScratch var10s = LIGHT_SCRATCH.get();
       LongRing var10 = var10s.seeds;
       var10.clear();
 
@@ -689,7 +689,7 @@ public final class World implements BlockView {
          if (var11 != var8) {
             // v6 GC pass: unlight BFS carries (pos, oldLevel) in two parallel
             // rings; the spread BFS carries packed positions in one ring.
-            World.LightScratch lsc = LIGHT_SCRATCH.get();
+            LightScratch lsc = LIGHT_SCRATCH.get();
             LongRing var36 = lsc.unPos;
             LongRing unLvl = lsc.unLvl;
             LongRing var13 = lsc.spread;
@@ -858,7 +858,7 @@ public final class World implements BlockView {
    // the Aabb instances filled in place (was a fresh Aabb[] + Aabb per call).
    // Audit: every caller consumes a result before calling cellBoxes again; a
    // 4-deep rotation per result-length covers any short nesting as well.
-   private static final ThreadLocal<World.CellBoxScratch> CELL_SCRATCH = ThreadLocal.withInitial(World.CellBoxScratch::new);
+   private static final ThreadLocal<CellBoxScratch> CELL_SCRATCH = ThreadLocal.withInitial(CellBoxScratch::new);
 
    static final class CellBoxScratch {
       private static final int COPIES = 4;
@@ -898,7 +898,7 @@ public final class World implements BlockView {
          int var5 = this.shapeAt(var1, var2, var3);
          if (var5 != 0) {
             List<Aabb> var8 = ShapeMesher.worldBoxes(var1, var2, var3, var5);
-            World.CellBoxScratch var9 = CELL_SCRATCH.get();
+            CellBoxScratch var9 = CELL_SCRATCH.get();
             Aabb[] var10 = var9.lease(var8.size());
             if (var10 == null) {
                return var8.toArray(new Aabb[0]);

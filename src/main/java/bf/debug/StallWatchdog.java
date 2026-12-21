@@ -21,7 +21,7 @@ public final class StallWatchdog {
    private long lastHeartbeatSeen;
    private long hitchReportedAt;
    private long lastFreezeReportNs;
-   private volatile StallWatchdog.QueueDepths depths;
+   private volatile QueueDepths depths;
 
    public StallWatchdog(PerfLogger var1, PerfTrace var2) {
       this.log = var1;
@@ -29,7 +29,7 @@ public final class StallWatchdog {
       this.mainThreadId = Thread.currentThread().getId();
    }
 
-   public void setQueueDepths(StallWatchdog.QueueDepths var1) {
+   public void setQueueDepths(QueueDepths var1) {
       this.depths = var1;
    }
 
@@ -156,7 +156,7 @@ public final class StallWatchdog {
       var8.append(
          String.format(Locale.ROOT, "%n[heap] used=%dMB max=%dMB [gc] collections=%d time=%dms", var9.getUsed() >> 20, var9.getMax() >> 20, var11, var13)
       );
-      StallWatchdog.QueueDepths var24 = this.depths;
+      QueueDepths var24 = this.depths;
       if (var24 != null) {
          var8.append(String.format(Locale.ROOT, " [q] mesher=%d upload=%d dirty=%d", var24.mesher(), var24.upload(), var24.dirty()));
       }

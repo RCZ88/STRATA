@@ -1,0 +1,68 @@
+#version 450 core
+// STRATA Phase 7: GPU eye adaptation, stage 2 - trimmed-mean average luminance
+// from the histogram, asymmetric temporal response (fast bright ~0.4 s, slow
+// dark ~1.3 s per the physically-motivated pupil response), clamped by the
+// authored TimeOfDayPresets min/max exposure band. Also RESETS the histogram
+// bins for the next frame (one buffer, zero clears on the CPU side).
+layout(local_size_x = 1, local_size_y = 1) in;
+
+layout(std430, binding = 0) buffer HistBuffer {
+    uint bins[64];
+};
+layout(r32f, binding = 0) uniform image2D uExposureTex;
+layout(std430, binding = 1) buffer ExpoBuffer {
+    float expoOut;   // CPU telemetry mirror (avoids glGetTexImage on Mesa)
+};
+
+uniform float uDt;            // clamped frame dt
+uniform float uMinExposure;   // from TimeOfDayPresets
+uniform float uMaxExposure;   // from TimeOfDayPresets
+uniform float uKeyValue;      // target middle gray (0.26 pairs cleanly with AgX)
+
+const float MIN_LOG_LUM = -8.0;
+const float LOG_RANGE   = 12.0;
+
+void main() {
+    uint total = 0u;
+    for (int i = 0; i < 64; i++) total += bins[i];
+
+    // trimmed mean: discard the bottom 45% (dark corners bias) + top 5% (sun
+    // discs / lava spikes - exactly how a camera meters, not an average)
+    uint lowCut  = uint(float(total) * 0.45);
+    uint highCut = uint(float(total) * 0.95);
+
+    uint accum = 0u;
+    float weightedLogSum = 0.0;
+    float counted = 0.0;
+
+    for (int i = 0; i < 64; i++) {
+        uint c = bins[i];
+        bins[i] = 0u;   // reset for the next frame
+
+        uint nextAccum = accum + c;
+        uint start = max(accum, lowCut);
+        uint end   = min(nextAccum, highCut);
+        if (end > start && i > 0) {
+            float keep = float(end - start);
+            float binLogLum = MIN_LOG_LUM + ((float(i) - 0.5) / 63.0) * LOG_RANGE;
+            weightedLogSum += binLogLum * keep;
+            counted += keep;
+        }
+        accum = nextAccum;
+    }
+
+    float avgLum = (counted > 1.0) ? exp2(weightedLogSum / counted) : 0.18;
+    float targetExp = clamp(uKeyValue / max(avgLum, 0.02), uMinExposure, uMaxExposure);
+
+    float prevExp = imageLoad(uExposureTex, ivec2(0, 0)).r;
+    if (prevExp <= 0.001 || isnan(prevExp)) prevExp = targetExp;
+
+    // asymmetric eye response: stepping into daylight adapts FAST, walking
+    // into a cave opens the pupils slowly (the "flash then settle" feel)
+    float speed = (targetExp < prevExp) ? 2.6 : 0.75;
+    float adapted = prevExp + (targetExp - prevExp) * (1.0 - exp(-uDt * speed));
+
+    adapted = clamp(adapted, 0.05, 8.0);
+    imageStore(uExposureTex, ivec2(0, 0), vec4(adapted, 0.0, 0.0, 0.0));
+    expoOut = adapted;
+}

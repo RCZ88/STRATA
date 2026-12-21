@@ -1,0 +1,21 @@
+G-A7.1 dryArcs=0 wetArcs=2 tabChars=10 pressureBezels=1 bands=ffffb830/ffff6a1a/ffe63946
+G-A7.2 thirdPerson=false anglesRad=0.0,1.5707963,3.1415927,-1.5707965
+G-A7.2 thirdPerson=true anglesRad=0.0,1.5707963,3.1415927,-1.5707965
+G-A7.3 ambientAllZero=true damageArcsRetained=1
+G-A7.4 pair=Wet/Burning IoU=0.57391304
+G-A7.4 pair=Wet/Shocked IoU=0.44798303
+G-A7.4 pair=Wet/Staggered IoU=0.17973857
+G-A7.4 pair=Wet/Gloomed IoU=0.17701149
+G-A7.4 pair=Wet/Dimmed IoU=0.39419088
+G-A7.4 pair=Burning/Shocked IoU=0.290146
+G-A7.4 pair=Burning/Staggered IoU=0.09051095
+G-A7.4 pair=Burning/Gloomed IoU=0.29666254
+G-A7.4 pair=Burning/Dimmed IoU=0.2292769
+G-A7.4 pair=Shocked/Staggered IoU=0.06504065
+G-A7.4 pair=Shocked/Gloomed IoU=0.1284153
+G-A7.4 pair=Shocked/Dimmed IoU=0.27419356
+G-A7.4 pair=Staggered/Gloomed IoU=0.12176166
+G-A7.4 pair=Staggered/Dimmed IoU=0.1816092
+G-A7.4 pair=Gloomed/Dimmed IoU=0.088
+G-A7.4 maxPairwiseIoU=0.57391304 fill0=440
+G-A7.6 focusGuardOk=true

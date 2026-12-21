@@ -1,0 +1,38 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "wpn_prism_loom_mk2_carousel",
+ "note": "ROUND 12 dedicated weapon textures: bind by vertex colour; every face of this colour uses its weapon-material tile (16 px = 1 m, one tile per cuboid face through the shared R8 planar projection). Compiled from scripts/round12/assets/textures/*.tex.",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#20262B",
+   "texture": "wpn_gunmetal_blue",
+   "textureAsset": "wpn_gunmetal_blue",
+   "target": "weapon"
+  },
+  {
+   "color": "#C79A4B",
+   "texture": "wpn_brass",
+   "textureAsset": "wpn_brass",
+   "target": "weapon"
+  },
+  {
+   "color": "#C9D1D9",
+   "texture": "wpn_titanium_frost",
+   "textureAsset": "wpn_titanium_frost",
+   "target": "weapon"
+  },
+  {
+   "color": "#EAE6DF",
+   "texture": "wpn_ceramic",
+   "textureAsset": "wpn_ceramic",
+   "target": "weapon"
+  },
+  {
+   "color": "#F4F8FF",
+   "texture": "wpn_glow_optic",
+   "textureAsset": "wpn_glow_optic",
+   "target": "weapon"
+  }
+ ]
+}

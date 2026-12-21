@@ -18,8 +18,8 @@ public final class ItemRegistry {
    public static final int ITEM_BASE = 1100;
    private static volatile ItemRegistry instance;
    private final Map<String, Integer> idsByKey = new HashMap<>();
-   private final Map<Integer, ItemRegistry.ItemDef> defs = new HashMap<>();
-   private final List<ItemRegistry.ItemDef> explicit = new ArrayList<>();
+   private final Map<Integer, ItemDef> defs = new HashMap<>();
+   private final List<ItemDef> explicit = new ArrayList<>();
    private final Map<String, Integer> toolDurability = new HashMap<>();
 
    public static ItemRegistry get() {
@@ -104,9 +104,9 @@ public final class ItemRegistry {
                var1++;
             }
 
-            ItemRegistry.Weapon var5 = new ItemRegistry.Weapon(var3.damage, var3.poiseDamage, var3.staminaCost, var3.reach, var3.critRate, var3.critDmg);
-            ItemRegistry.ItemDef var6 = new ItemRegistry.ItemDef(
-               var1, var3.key, var3.name, ItemRegistry.Category.WEAPON, 1, var3.maxDurability, var5, null, null, null, var3.paintBase, var3.paintAccent
+            Weapon var5 = new Weapon(var3.damage, var3.poiseDamage, var3.staminaCost, var3.reach, var3.critRate, var3.critDmg);
+            ItemDef var6 = new ItemDef(
+               var1, var3.key, var3.name, Category.WEAPON, 1, var3.maxDurability, var5, null, null, null, var3.paintBase, var3.paintAccent
             );
             this.defs.put(var6.id, var6);
             this.idsByKey.put(var6.key, var6.id);
@@ -126,13 +126,13 @@ public final class ItemRegistry {
          JsonObject var7 = var6.getAsJsonObject();
          String var8 = var7.get("key").getAsString();
          String var9 = var7.has("name") ? var7.get("name").getAsString() : var8;
-         ItemRegistry.Category var10 = ItemRegistry.Category.valueOf(var7.has("category") ? var7.get("category").getAsString() : "MATERIAL");
-         int var11 = var7.has("stack") ? var7.get("stack").getAsInt() : (var10 != ItemRegistry.Category.TOOL && var10 != ItemRegistry.Category.WEAPON ? 64 : 1);
+         Category var10 = Category.valueOf(var7.has("category") ? var7.get("category").getAsString() : "MATERIAL");
+         int var11 = var7.has("stack") ? var7.get("stack").getAsInt() : (var10 != Category.TOOL && var10 != Category.WEAPON ? 64 : 1);
          int var12 = var7.has("maxDurability") ? var7.get("maxDurability").getAsInt() : 0;
-         ItemRegistry.Weapon var13 = null;
+         Weapon var13 = null;
          if (var7.has("weapon") && var7.get("weapon").isJsonObject()) {
             JsonObject var14 = var7.getAsJsonObject("weapon");
-            var13 = new ItemRegistry.Weapon(
+            var13 = new Weapon(
                var14.get("damage").getAsFloat(),
                var14.get("poiseDamage").getAsFloat(),
                var14.get("staminaCost").getAsFloat(),
@@ -142,10 +142,10 @@ public final class ItemRegistry {
             );
          }
 
-         ItemRegistry.Potion var22 = null;
+         Potion var22 = null;
          if (var7.has("potion") && var7.get("potion").isJsonObject()) {
             JsonObject var15 = var7.getAsJsonObject("potion");
-            var22 = new ItemRegistry.Potion(
+            var22 = new Potion(
                var15.get("heal").getAsFloat(),
                var15.has("stamina") ? var15.get("stamina").getAsFloat() : 0.0F,
                var15.get("potency").getAsFloat(),
@@ -153,10 +153,10 @@ public final class ItemRegistry {
             );
          }
 
-         ItemRegistry.Capacitor var23 = null;
+         Capacitor var23 = null;
          if (var7.has("capacitor") && var7.get("capacitor").isJsonObject()) {
             JsonObject var16 = var7.getAsJsonObject("capacitor");
-            var23 = new ItemRegistry.Capacitor(
+            var23 = new Capacitor(
                Combat.Element.valueOf(var16.get("element").getAsString().toUpperCase()), var16.has("share") ? var16.get("share").getAsFloat() : 0.3F
             );
          }
@@ -178,7 +178,7 @@ public final class ItemRegistry {
             this.toolDurability.put(var8, var12);
          }
 
-         ItemRegistry.ItemDef var27 = new ItemRegistry.ItemDef(var26, var8, var9, var10, var11, var12, var13, var22, var23, var24, var17, var18);
+         ItemDef var27 = new ItemDef(var26, var8, var9, var10, var11, var12, var13, var22, var23, var24, var17, var18);
          this.defs.put(var26, var27);
          this.idsByKey.put(var8, var26);
          if (var25 <= 0) {
@@ -187,7 +187,7 @@ public final class ItemRegistry {
       }
    }
 
-   public boolean registerRuntime(ItemRegistry.ItemDef var1) {
+   public boolean registerRuntime(ItemDef var1) {
       if (this.idsByKey.containsKey(var1.key)) {
          return false;
       } else {
@@ -213,7 +213,7 @@ public final class ItemRegistry {
       if (var1 <= 0) {
          return "";
       } else {
-         ItemRegistry.ItemDef var2 = this.defs.get(var1);
+         ItemDef var2 = this.defs.get(var1);
          if (var2 != null) {
             return var2.key;
          } else if (var1 >= 1000) {
@@ -229,30 +229,30 @@ public final class ItemRegistry {
       if (var1 <= 0) {
          return "Hand";
       } else if (var1 >= 1000) {
-         ItemRegistry.ItemDef var2 = this.defs.get(var1);
+         ItemDef var2 = this.defs.get(var1);
          return var2 != null ? var2.name : Tools.name(var1);
       } else {
          return Blocks.name(var1);
       }
    }
 
-   public ItemRegistry.Category category(int var1) {
+   public Category category(int var1) {
       if (var1 <= 0) {
-         return ItemRegistry.Category.BLOCK;
+         return Category.BLOCK;
       } else if (var1 >= 1000) {
-         ItemRegistry.ItemDef var2 = this.defs.get(var1);
+         ItemDef var2 = this.defs.get(var1);
          if (var2 != null) {
             return var2.category;
          } else {
             Tools.Def var3 = Tools.def(var1);
             if (var3 != null) {
-               return var3.kind == Tools.Kind.SWORD ? ItemRegistry.Category.WEAPON : ItemRegistry.Category.TOOL;
+               return var3.kind == Tools.Kind.SWORD ? Category.WEAPON : Category.TOOL;
             } else {
-               return ItemRegistry.Category.MATERIAL;
+               return Category.MATERIAL;
             }
          }
       } else {
-         return ItemRegistry.Category.BLOCK;
+         return Category.BLOCK;
       }
    }
 
@@ -260,7 +260,7 @@ public final class ItemRegistry {
       if (var0 <= 0) {
          return 0;
       } else if (var0 >= 1000) {
-         ItemRegistry.ItemDef var1 = get().defs.get(var0);
+         ItemDef var1 = get().defs.get(var0);
          return var1 != null ? var1.maxStack : 1;
       } else {
          return 64;
@@ -271,7 +271,7 @@ public final class ItemRegistry {
       if (var0 < 1000) {
          return 0;
       } else {
-         ItemRegistry.ItemDef var1 = get().defs.get(var0);
+         ItemDef var1 = get().defs.get(var0);
          if (var1 != null && var1.maxDurability > 0) {
             return var1.maxDurability;
          } else {
@@ -296,8 +296,8 @@ public final class ItemRegistry {
       }
    }
 
-   public static ItemRegistry.Weapon weapon(int var0) {
-      ItemRegistry.ItemDef var1 = get().defs.get(var0);
+   public static Weapon weapon(int var0) {
+      ItemDef var1 = get().defs.get(var0);
       if (var1 != null && var1.weapon != null) {
          return var1.weapon;
       } else {
@@ -305,7 +305,7 @@ public final class ItemRegistry {
             Tools.Def var2 = Tools.def(var0);
             if (var2 != null && var2.kind == Tools.Kind.SWORD) {
                float var3 = (float)(3 + var2.attack);
-               return new ItemRegistry.Weapon(var3, var3 * 2.2F, 10.0F, 3.4F, 0.05F, 0.5F);
+               return new Weapon(var3, var3 * 2.2F, 10.0F, 3.4F, 0.05F, 0.5F);
             }
          }
 
@@ -313,18 +313,18 @@ public final class ItemRegistry {
       }
    }
 
-   public static ItemRegistry.Capacitor capacitor(int var0) {
-      ItemRegistry.ItemDef var1 = get().defs.get(var0);
+   public static Capacitor capacitor(int var0) {
+      ItemDef var1 = get().defs.get(var0);
       return var1 != null ? var1.capacitor : null;
    }
 
    public static String relic(int var0) {
-      ItemRegistry.ItemDef var1 = get().defs.get(var0);
+      ItemDef var1 = get().defs.get(var0);
       return var1 != null ? var1.relic : null;
    }
 
    public static float meleeDamage(int var0) {
-      ItemRegistry.Weapon var1 = weapon(var0);
+      Weapon var1 = weapon(var0);
       if (var1 != null) {
          return var1.damage;
       } else {
@@ -334,15 +334,15 @@ public final class ItemRegistry {
    }
 
    public static float poiseDamage(int var0) {
-      ItemRegistry.Weapon var1 = weapon(var0);
+      Weapon var1 = weapon(var0);
       return var1 != null ? var1.poiseDamage : meleeDamage(var0) * 1.2F;
    }
 
-   public List<ItemRegistry.ItemDef> explicitItems() {
+   public List<ItemDef> explicitItems() {
       return this.explicit;
    }
 
-   public ItemRegistry.ItemDef def(int var1) {
+   public ItemDef def(int var1) {
       return this.defs.get(var1);
    }
 
@@ -357,7 +357,7 @@ public final class ItemRegistry {
          var1.add(var3.id);
       }
 
-      for (ItemRegistry.ItemDef var6 : this.explicit) {
+      for (ItemDef var6 : this.explicit) {
          var1.add(var6.id);
       }
 
@@ -388,12 +388,12 @@ public final class ItemRegistry {
       public final int id;
       public final String key;
       public final String name;
-      public final ItemRegistry.Category category;
+      public final Category category;
       public final int maxStack;
       public final int maxDurability;
-      public final ItemRegistry.Weapon weapon;
-      public final ItemRegistry.Potion potion;
-      public final ItemRegistry.Capacitor capacitor;
+      public final Weapon weapon;
+      public final Potion potion;
+      public final Capacitor capacitor;
       public final String relic;
       public final String paintBase;
       public final String paintAccent;
@@ -403,12 +403,12 @@ public final class ItemRegistry {
          int var1,
          String var2,
          String var3,
-         ItemRegistry.Category var4,
+         Category var4,
          int var5,
          int var6,
-         ItemRegistry.Weapon var7,
-         ItemRegistry.Potion var8,
-         ItemRegistry.Capacitor var9,
+         Weapon var7,
+         Potion var8,
+         Capacitor var9,
          String var10,
          String var11,
          String var12

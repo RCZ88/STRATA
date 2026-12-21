@@ -55,7 +55,10 @@ public final class PlayerActions {
       FALLING,
       LANDING,
       BACKSTEP,
+      DASH,
+      AIR_DASH,
       ROLL,
+      SLIDE,
       WATER_LUNGE,
       GUARD,
       PARRY,
@@ -315,7 +318,9 @@ public final class PlayerActions {
    }
 
    /** roll/backstep request routed THROUGH the legacy Player.dodge (the
-    * canon cost/i-frames/curve); neutral input becomes a backstep. */
+    * R2-d dash executor: cost 22, 400 ms, i-frames [100,300)); neutral
+    * input becomes a backstep. R2/T3: the DIRECTIONAL state is DASH now -
+    * ROLL is the Q-hold verb's own 500 ms executor (see tryRoll). */
    public boolean tryDodge(Player var0, double var1, double var3) {
       if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
          return false;
@@ -349,13 +354,82 @@ public final class PlayerActions {
                }
 
                this.endOwnedAttack("dodge-cancel");
-               this.state = State.ROLL;
+               this.state = State.DASH;
                this.ageMs = 0.0;
                return true;
             } else {
                return false;
             }
          }
+      }
+   }
+
+   /** R2/T3 (ruling R2-d): the Q-hold ROLL - its OWN 500 ms executor
+    * (Player.roll: 26 stamina, i-frames [120,360)). The same commitment
+    * gates as the dash (stagger/death/attack cancel-window); the executor
+    * itself refuses airborne/water/in-slide. Camera moment via the
+    * Main-bound onRoll hook. */
+   public boolean tryRoll(Player var0, double var1, double var3) {
+      if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
+         return false;
+      } else if (this.inOwnedAttackState() && !this.canCancelInto(State.ROLL) && !this.canCancelInto(State.BACKSTEP)) {
+         return false;
+      } else if (var0.roll(var1, var3)) {
+         double var7 = Math.sqrt(var1 * var1 + var3 * var3);
+         int dir = var7 < 1.0E-4 ? -1 : 1;
+         if (var0.onRoll != null) {
+            var0.onRoll.accept(dir);
+         }
+
+         this.endOwnedAttack("roll-cancel");
+         this.state = State.ROLL;
+         this.ageMs = 0.0;
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   /** R2/T3 (ruling R2-d): the Q-in-air AIR-DASH - one charge, refills on
+    * landing (Player.airDash). The charge + the airborne gate are what
+    * make it a distinct verb; the body keeps the canon 400 ms dodge
+    * executor. Camera moment via the Main-bound onAirDash hook. */
+   public boolean tryAirDash(Player var0, double var1, double var3) {
+      if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
+         return false;
+      } else if (this.inOwnedAttackState() && !this.canCancelInto(State.ROLL) && !this.canCancelInto(State.BACKSTEP)) {
+         return false;
+      } else if (var0.airDash(var1, var3)) {
+         if (var0.onAirDash != null) {
+            var0.onAirDash.run();
+         }
+
+         this.endOwnedAttack("air-dash-cancel");
+         this.state = State.AIR_DASH;
+         this.ageMs = 0.0;
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   /** R2/T3 (ruling R2-d): sprint+crouch SLIDE - committed glide, 12
+    * stamina per second. NOT cancelable out of an owned attack (the
+    * cancel matrix: slide is locomotion, it waits for the swing). */
+   public boolean trySlide(Player var0) {
+      if (var0.staggerTicks > 0 || var0.deathTick >= 0 || this.inOwnedAttackState()) {
+         return false;
+      } else if (var0.tryStartSlide()) {
+         int dir = (var0.forward ? 1 : 0) - (var0.back ? 1 : 0);
+         if (var0.onSlide != null) {
+            var0.onSlide.accept(dir != 0 ? dir : 1);
+         }
+
+         this.state = State.SLIDE;
+         this.ageMs = 0.0;
+         return true;
+      } else {
+         return false;
       }
    }
 
@@ -372,6 +446,10 @@ public final class PlayerActions {
          if (this.inOwnedAttackState() && !this.canCancelInto(State.ROLL) && !this.canCancelInto(State.BACKSTEP)) {
             return false;
          } else if (var0.waterLunge(var1, var3)) {
+            if (var0.onLunge != null) {
+               var0.onLunge.run();
+            }
+
             this.endOwnedAttack("water-lunge-cancel");
             this.state = State.WATER_LUNGE;
             this.ageMs = 0.0;
@@ -444,6 +522,12 @@ public final class PlayerActions {
             default -> State.LIGHT_ATTACK;
          };
          this.trace.add("begin " + var1.id + " @" + var5);
+         // R23 W6 (A6 feel probe, BUILD ONLY): action-start site - the FSM
+         // action was ACCEPTED and its age resets to 0 here.
+         if (bf.debug.FeelProbe.ENABLED) {
+            bf.debug.FeelProbe.noteActionStart((long) var5, this.state.ordinal(),
+               bf.debug.FeelProbe.slot(var1.id));
+         }
          if (var1.movement != null && var1.movement != AttackDefs.MovementType.NONE && var1.moveDistance > 0.0 && var1.moveDuringMs > 0.0) {
             double var9 = Math.sin(var0.yaw);
             double var11 = -Math.cos(var0.yaw);
@@ -554,6 +638,12 @@ public final class PlayerActions {
 
          if (!this.activeWindowOpened && this.ageMs >= var3.startupMs) {
             this.activeWindowOpened = true;
+            // R23 W6 (A6 feel probe, BUILD ONLY): active-frame site - the
+            // def's active window opened (swing visual fires here).
+            if (bf.debug.FeelProbe.ENABLED) {
+               bf.debug.FeelProbe.noteActiveFrame((long) this.simNowMs,
+                  bf.debug.FeelProbe.slot(var3.id), (float) this.ageMs);
+            }
             if (!this.swingFired) {
                this.swingFired = true;
                var0.startSwing();
@@ -579,8 +669,9 @@ public final class PlayerActions {
          }
       } else {
          this.ageMs += TICK_MS;
-         if (this.state == State.BACKSTEP || this.state == State.ROLL || this.state == State.WATER_LUNGE) {
-            if (var0.dodgeTicks <= 0 && var0.lungeTicks <= 0) {
+         if (this.state == State.BACKSTEP || this.state == State.DASH || this.state == State.AIR_DASH
+            || this.state == State.ROLL || this.state == State.WATER_LUNGE || this.state == State.SLIDE) {
+            if (var0.dodgeTicks <= 0 && var0.lungeTicks <= 0 && var0.rollTicks <= 0 && var0.slideTicks <= 0) {
                this.lastDodgeEndMs = this.simNowMs;
                this.state = State.IDLE;
             }
@@ -613,8 +704,12 @@ public final class PlayerActions {
             this.state = State.PARRY;
          } else if (var0.lungeTicks > 0) {
             this.state = State.WATER_LUNGE;
+         } else if (var0.slideTicks > 0) {
+            this.state = State.SLIDE;
+         } else if (var0.rollTicks > 0) {
+            this.state = State.ROLL;
          } else if (var0.dodgeTicks > 0) {
-            this.state = this.lastDodgeWasBackstep ? State.BACKSTEP : State.ROLL;
+            this.state = this.lastDodgeWasBackstep ? State.BACKSTEP : State.DASH;
          } else if (var0.blocking) {
             this.state = State.GUARD;
          } else if (var0.hurtFlash > 0 && this.state != State.HIT_REACTION) {

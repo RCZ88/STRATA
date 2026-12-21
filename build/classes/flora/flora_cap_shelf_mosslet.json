@@ -1,0 +1,109 @@
+{
+ "format": "strata.flora.v1",
+ "name": "flora_cap_shelf_mosslet",
+ "size_px": [
+  14,
+  15,
+  14
+ ],
+ "size_m": [
+  0.875,
+  0.938,
+  0.875
+ ],
+ "px_per_m": 16.0,
+ "seed": 5,
+ "triangles": 1956,
+ "materials": {
+  "stem": {
+   "texture": "buttress_cedar_log",
+   "color": "#6b5436"
+  },
+  "shelf": {
+   "texture": "lush_moss_turf",
+   "color": "#b57a54"
+  },
+  "moss": {
+   "texture": "overgrown_moss",
+   "color": "#4a7a4a"
+  }
+ },
+ "parts": [
+  {
+   "kind": "trunk",
+   "id": "knuckle",
+   "params": {
+    "material": "stem",
+    "path": [
+     [
+      7.0,
+      0.0,
+      7.0
+     ],
+     [
+      6.7,
+      4.0,
+      7.4
+     ],
+     [
+      7.3,
+      8.0,
+      7.0
+     ]
+    ],
+    "radius": 1.1,
+    "taper": 0.6,
+    "lobes": 3,
+    "wobble": 0.5
+   }
+  },
+  {
+   "kind": "root",
+   "id": "grip",
+   "params": {
+    "material": "stem",
+    "on": "knuckle",
+    "at": 0.05,
+    "count": 4,
+    "reach": 2.8,
+    "drop": 1.6,
+    "embed": 1.0,
+    "style": "flare",
+    "thickening": 1.5,
+    "radius": 0.6
+   }
+  },
+  {
+   "kind": "shelf",
+   "id": "brackets",
+   "params": {
+    "material": "shelf",
+    "on": "knuckle",
+    "at": 0.55,
+    "stack": 3,
+    "r": 1.6
+   }
+  },
+  {
+   "kind": "moss",
+   "id": "cap_moist",
+   "params": {
+    "material": "moss",
+    "on": "knuckle",
+    "at": 0.85,
+    "coverage": 0.65,
+    "r": 0.9
+   }
+  }
+ ],
+ "floats": {},
+ "notes": [
+  "cap shelf mosslet: S4 spire groundcover, smallest organic species"
+ ],
+ "verdicts": {
+  "syntax": "PASS",
+  "geometry": "PASS",
+  "visual": "review",
+  "geometry_reasons": []
+ }
+}

@@ -20,7 +20,7 @@ public final class BallisticProjectile extends Projectile {
    private final Set<Mob> hitList = new HashSet<>();
    public boolean stuck;
    private World world;
-   static final BallisticProjectile.Pool POOL = new BallisticProjectile.Pool();
+   static final Pool POOL = new Pool();
 
    public BallisticProjectile() {
       super(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);

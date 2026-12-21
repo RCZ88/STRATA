@@ -8,8 +8,8 @@ public final class HydroField {
    private HydroField() {
    }
 
-   public static HydroField.Sample sample(World var0, double var1, double var3, double var5, double var7) {
-      HydroField.Sample var9 = new HydroField.Sample();
+   public static Sample sample(World var0, double var1, double var3, double var5, double var7) {
+      Sample var9 = new Sample();
       int var10 = (int)Math.floor(var1);
       int var11 = (int)Math.floor(var3);
       int var12 = (int)Math.floor(var5);
@@ -65,7 +65,7 @@ public final class HydroField {
       return var9;
    }
 
-   public static float[] dragImpulse(HydroField.Sample var0, double var1, double var3, double var5, float var7) {
+   public static float[] dragImpulse(Sample var0, double var1, double var3, double var5, float var7) {
       double var8 = var1 - (double)var0.vx;
       double var10 = var3 - (double)var0.vz;
       double var12 = Math.sqrt(var8 * var8 + var10 * var10);

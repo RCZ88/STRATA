@@ -30,15 +30,15 @@ ROOT = "/home/z/my-project"
 BK = os.path.join(ROOT, "backup_r14")
 WORK = os.path.join(ROOT, "work", "r14b_chunk_rebuild")
 RECON = os.path.join(WORK, "recon")
-TREE = os.path.join(RECON, "STRATA_1_0_PLAYABLE")
+TREE = os.path.join(RECON, "STRATA_R14_PLAYABLE")
 DL = os.path.join(ROOT, "download")
-ZIPNAME = "STRATA_1_0_PLAYABLE_LATEST.zip"
+ZIPNAME = "STRATA_R14_PLAYABLE_LATEST.zip"
 CHUNK = 2_450_000
 PARTS = [
-    "STRATA_1_0_PART1_LIBS_AND_LAUNCHERS",
-    "STRATA_1_0_PART2_GAME_CODE_AND_CONTENT",
-    "STRATA_1_0_PART3_DOCS_AND_TOOLING",
-    "STRATA_1_0_PART4_VISUAL_EVIDENCE",
+    "STRATA_R14_PART1_LIBS_AND_LAUNCHERS",
+    "STRATA_R14_PART2_GAME_CODE_AND_CONTENT",
+    "STRATA_R14_PART3_DOCS_AND_TOOLING",
+    "STRATA_R14_PART4_VISUAL_EVIDENCE",
 ]
 
 
@@ -95,7 +95,7 @@ for p in PARTS:
         for i in z.infolist():
             if i.is_dir():
                 continue
-            rel = i.filename.split("STRATA_1_0_PLAYABLE/", 1)[1]
+            rel = i.filename.split("STRATA_R14_PLAYABLE/", 1)[1]
             h = hashlib.sha256(z.read(i)).hexdigest()
             if rel in part_union:
                 if part_union[rel] != (h, i.file_size):
@@ -120,7 +120,7 @@ print(f"[1/7] tree reconstructed + PROVEN against the four parts: {nfiles} files
 single = os.path.join(WORK, ZIPNAME)
 if os.path.exists(single):
     os.remove(single)
-subprocess.run(["zip", "-qr9", single, "STRATA_1_0_PLAYABLE"], cwd=RECON, check=True)
+subprocess.run(["zip", "-qr9", single, "STRATA_R14_PLAYABLE"], cwd=RECON, check=True)
 r = subprocess.run(["unzip", "-t", single], capture_output=True, text=True)
 if r.returncode != 0:
     die("single zip fails unzip -t")
@@ -172,7 +172,7 @@ def tree_map(base):
     return out
 
 
-orig, got = tree_map(TREE), tree_map(os.path.join(vdir, "STRATA_1_0_PLAYABLE"))
+orig, got = tree_map(TREE), tree_map(os.path.join(vdir, "STRATA_R14_PLAYABLE"))
 if orig != got:
     diffs = sorted(set(orig) ^ set(got))[:5]
     die(f"tree diff after join+extract: {len(set(orig) ^ set(got))} path diffs, e.g. {diffs}")
@@ -200,7 +200,7 @@ bat = [
     "if errorlevel 1 goto noextract",
     "echo.",
     "echo EXTRACTED. Run the game with:",
-    r"echo   STRATA_1_0_PLAYABLE\PLAY_WINDOWS.bat    - needs Java 21+",
+    r"echo   STRATA_R14_PLAYABLE\PLAY_WINDOWS.bat    - needs Java 21+",
     "echo or, if it does not start, install Java from adoptium.net",
     "pause",
     "exit /b 0",
@@ -213,13 +213,13 @@ bat = [
     "pause",
     "exit /b 1",
 ]
-with open(os.path.join(WORK, "STRATA_1_0_JOIN_WINDOWS.bat"), "wb") as f:
+with open(os.path.join(WORK, "STRATA_R14_JOIN_WINDOWS.bat"), "wb") as f:
     f.write("\r\n".join(bat).encode() + b"\r\n")
 
 sh = "\n".join([
     "#!/bin/sh",
     "# STRATA R14B chunk joiner. Put ALL .NNN chunk files in the same",
-    "# folder as this script, then run:  sh STRATA_1_0_JOIN_LINUX_MAC.sh",
+    "# folder as this script, then run:  sh STRATA_R14_JOIN_LINUX_MAC.sh",
     'cd "$(dirname "$0")" || exit 1',
     f"ZIPNAME={ZIPNAME}",
     "echo \"Joining chunks into $ZIPNAME ...\"",
@@ -231,12 +231,12 @@ sh = "\n".join([
     f"echo \"expected sha256: {zhash}\"",
     "if command -v unzip >/dev/null 2>&1; then unzip -q \"$ZIPNAME\"",
     "else python3 -m zipfile -e \"$ZIPNAME\" .; fi",
-    "echo Done. Run the game:  ./STRATA_1_0_PLAYABLE/play-linux-mac.sh   - needs Java 21+",
+    "echo Done. Run the game:  ./STRATA_R14_PLAYABLE/play-linux-mac.sh   - needs Java 21+",
 ])
-with open(os.path.join(WORK, "STRATA_1_0_JOIN_LINUX_MAC.sh"), "wb") as f:
+with open(os.path.join(WORK, "STRATA_R14_JOIN_LINUX_MAC.sh"), "wb") as f:
     f.write(sh.encode() + b"\n")
-os.chmod(os.path.join(WORK, "STRATA_1_0_JOIN_LINUX_MAC.sh"), 0o755)
-print(f"[5/7] joiners written: STRATA_1_0_JOIN_WINDOWS.bat + STRATA_1_0_JOIN_LINUX_MAC.sh")
+os.chmod(os.path.join(WORK, "STRATA_R14_JOIN_LINUX_MAC.sh"), 0o755)
+print(f"[5/7] joiners written: STRATA_R14_JOIN_WINDOWS.bat + STRATA_R14_JOIN_LINUX_MAC.sh")
 
 # ---------------------------------------------------------------- 6. publish to download/
 copied = []
@@ -248,7 +248,7 @@ for p in PARTS:
     copied.append(dst)
 for n in names:
     shutil.copy2(os.path.join(WORK, n), os.path.join(DL, n))
-for j in ("STRATA_1_0_JOIN_WINDOWS.bat", "STRATA_1_0_JOIN_LINUX_MAC.sh"):
+for j in ("STRATA_R14_JOIN_WINDOWS.bat", "STRATA_R14_JOIN_LINUX_MAC.sh"):
     shutil.copy2(os.path.join(WORK, j), os.path.join(DL, j))
 print(f"[6/7] published to download/: 4 parts + {len(chunks)} chunks + 2 joiners")
 
@@ -271,10 +271,10 @@ OPTION A - FOUR PARTS (recommended: only 4 downloads)
   1. Download all four PART zips into one empty folder:
 {part_lines}
   2. Extract every part INTO THE SAME folder (all four share the
-     STRATA_1_0_PLAYABLE/ top-level folder and merge cleanly).
+     STRATA_R14_PLAYABLE/ top-level folder and merge cleanly).
   3. Run the game:
-       Windows:      STRATA_1_0_PLAYABLE\\PLAY_WINDOWS.bat
-       Linux/macOS:  ./STRATA_1_0_PLAYABLE/play-linux-mac.sh
+       Windows:      STRATA_R14_PLAYABLE\\PLAY_WINDOWS.bat
+       Linux/macOS:  ./STRATA_R14_PLAYABLE/play-linux-mac.sh
   Requirements: Java 21+ (adoptium.net).
 
 OPTION B - {len(chunks)} CHUNKS + JOINER (bulletproof fallback)
@@ -283,8 +283,8 @@ OPTION B - {len(chunks)} CHUNKS + JOINER (bulletproof fallback)
        {ZIPNAME}.001 ... {ZIPNAME}.{len(chunks):03d}
      into one empty folder (each chunk is only {mb(CHUNK)}).
   2. Download the joiner for your system into the SAME folder:
-       Windows:      STRATA_1_0_JOIN_WINDOWS.bat   (double-click)
-       Linux/macOS:  sh STRATA_1_0_JOIN_LINUX_MAC.sh
+       Windows:      STRATA_R14_JOIN_WINDOWS.bat   (double-click)
+       Linux/macOS:  sh STRATA_R14_JOIN_LINUX_MAC.sh
   3. The joiner rebuilds {ZIPNAME}, prints its sha256 and size
      for you to compare, extracts it, and tells you how to start.
 
@@ -294,13 +294,13 @@ VERIFY (optional)
   the identical release tree (byte-for-byte, proven during this build:
   {len(orig)} files compared).
 """
-with open(os.path.join(DL, "README_STRATA_1_0_PARTS.txt"), "w") as f:
+with open(os.path.join(DL, "README_R14_PARTS.txt"), "w") as f:
     f.write(readme)
 
 sums_path = os.path.join(DL, "SHA256SUMS.txt")
 keep = []
 for line in open(sums_path).read().splitlines():
-    if "STRATA_1_0_PLAYABLE_LATEST" in line or "STRATA_1_0_PART" in line:
+    if "STRATA_R14_PLAYABLE_LATEST" in line or "STRATA_R14_PART" in line:
         continue
     keep.append(line)
 new = [
@@ -314,7 +314,7 @@ new += [f"{part_meta[p][1]}  {p}.zip  # R14B part: {mb(part_meta[p][0])}, {part_
         for p in PARTS]
 with open(sums_path, "w") as f:
     f.write("\n".join(keep + new) + "\n")
-print("[7/7] README_STRATA_1_0_PARTS.txt rewritten + SHA256SUMS.txt updated")
+print("[7/7] README_R14_PARTS.txt rewritten + SHA256SUMS.txt updated")
 
 print("\n== DELIVERY SUMMARY ==")
 for p in PARTS:

@@ -1,0 +1,19 @@
+GATE: WO2-S3-pins (i-frame drift 350 -> canon 300, ms-exact) + WO2-S4-feedback (player action camera channel ~0 -> wired)
+STATE: PASS
+COMMAND: scripts/run_gl.sh --observe-scene=observe_scene_tp_player_dash.json --observe-out=observe_captures_wo2/tp_player_dash
+BEFORE (tp_player_dash_before.json, W2 capture):
+  playerIframes 5,3,1,0 (dodgeTicks 7,5,3,1) - i-frames FRONT-LOADED from ~0 ms, tail at ~350 ms (6 whole ticks from t=0)
+  cameraTrauma 0.0 for ALL 62 frames - the dodge action drove NO camera channel
+AFTER (tp_player_dash_after.json, this wave):
+  playerIframes 0,1,1,0 (dodgeTicks 7,5,3,1) - i-frames ONLY the ms-exact canon [100,300) sub-window: the 0-100 ms windup is vulnerable (commitment is real), the window closes at exactly 300 ms (no 350 ms drift)
+  cameraTrauma 0.14 + cameraFovDeg 7.0 ON the dodge frame (the W3.3 directional-roll row), decaying exp(-dt*9): 7.0 -> 0.70 -> 0.07 -> 0.007 -> ...
+  the scene fires a DIRECTIONAL roll (log: playerAction 'dodge' at tick 2 -> roll), so the row values are the roll's (+0.14/+7.0); the backstep row (+0.10/+7.0) is wired at the same executor hook (Player.onDodge, Main-bound)
+WIRING (one site per moment, all Main-bound hooks - Player/PlayerActions never touch GameState):
+  dodge/roll/backstep: PlayerActions.tryDodge -> Player.onDodge(backstep) -> addTrauma(0.10|0.14) + kickFov(7.0)
+  poise break: Player.onPoiseBreak -> applyStun(1.0) + addTrauma(0.62) + kickFov(-9.0) + hitstop 3 ticks
+  jump: Player.onJump -> addTrauma(0.05)
+  parry (pre-existing R18 W4, cited not changed): playerHit deflect -> +0.25 trauma, +4.0 FOV, hitstop 3, parry cue
+  land (pre-existing R18 W4, cited not changed): Main landing site -> fx.onLand spring + heavy-fall trauma
+RECONCILE (engine-wins, recorded): the W3.3 'Kick m' column has no live channel (CombatFx carries trauma/fovKick/land/roll only) - no new channel invented this wave.
+DETERMINISM: same seed 1337, same tick/dodgeTicks series before vs after (7,5,3,1 - the dodge sim is unchanged); only the i-frame GATE and the camera channels changed, exactly as mandated.
+BATTERY: "dodge executes (canon cost 20, no front-loaded i-frames)", "dodge windup (0-100 ms) is vulnerable", "i-frames ACTIVE inside the canon 100-300 ms window (ms-exact)", "dodge i-frames absorb a hit inside the canon window", "i-frames expire at the canon 300 ms end (no 350 ms drift)" + the two p2 combat ms-exact pins - ALL PASS.

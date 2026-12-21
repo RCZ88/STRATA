@@ -1,0 +1,36 @@
+{
+  "name": "wpn_brass_aged",
+  "size": 16,
+  "metallic": 0.7,
+  "roughness": 0.5,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#b89b5e"
+    },
+    {
+      "kind": "noise",
+      "dark": "#9a7f48",
+      "light": "#c9ad72",
+      "scale": 5,
+      "octaves": 3,
+      "amount": 0.35
+    },
+    {
+      "kind": "scatter",
+      "color": "#8f7544",
+      "amount": 0.1,
+      "size": 1
+    },
+    {
+      "kind": "dither",
+      "color": "#d3b87c",
+      "amount": 0.18
+    },
+    {
+      "kind": "outline",
+      "color": "#83683a",
+      "width": 1
+    }
+  ]
+}

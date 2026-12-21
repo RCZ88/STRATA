@@ -1,0 +1,7 @@
+# strata.flora.v1 organic mesh species (ROUND 11; R20.2 budget law)
+# R20.2 (2026.12.19-4): the four shipped species measured 1956..3904 tris
+# against the 400-tri / 15,600-float hard cap and were CONVERTED to
+# boxmodel props (variants 44..47 unchanged). The organic band is EMPTY
+# until an under-cap organic species ships; FloraMesh.loadAll refuses
+# any manifest stem over the cap (ASSET error) and any retired-19-1
+# landmark name (SYSTEM error).

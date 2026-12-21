@@ -1,0 +1,19 @@
+{
+  "id": "vanguard_stasis_pod",
+  "name": "Crashed Vanguard Stasis Pod",
+  "tier": "micro",
+  "chance": 0.045,
+  "biomes": ["FOREST", "PLAINS", "SNOWY_PLAINS", "MOUNTAINS", "BEACH", "TAIGA", "CHERRY_GROVE"],
+  "size": [7, 6, 9],
+  "palette": {
+    "wall": "iron_block", "frame": "iron_block", "floor": "smooth_stone",
+    "glass": "glass", "core": "monolith_plating", "trim": "copper_block", "rubble": "rubble"
+  },
+  "lore": "VANGUARD POD 7K - STASIS RELEASED 214 YEARS LATE. SUIT RESERVES CRITICAL. LAST RELAY PING UNANSWERED. THE SURFACE IS NOT AS CHARTED.",
+  "loot": [
+    { "item": "lantern", "count": 1 },
+    { "item": "archive_tablet", "count": 1 },
+    { "item": "stick", "count": 3 }
+  ],
+  "damage": 0.35
+}

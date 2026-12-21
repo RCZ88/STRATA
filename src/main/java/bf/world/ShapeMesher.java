@@ -8,187 +8,187 @@ import java.util.List;
 
 public final class ShapeMesher {
    private static final int[][] FACE_N = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-   private static final ShapeMesher.FormDef[] FORM_DEFS = buildFormDefs();
+   private static final FormDef[] FORM_DEFS = buildFormDefs();
    public static final int FORMS = 20;
 
-   private static ShapeMesher.Box e(int var0, int var1, int var2, int var3, int var4, int var5) {
-      return new ShapeMesher.Box((double)var0 / 8.0, (double)var1 / 8.0, (double)var2 / 8.0, (double)var3 / 8.0, (double)var4 / 8.0, (double)var5 / 8.0);
+   private static Box e(int var0, int var1, int var2, int var3, int var4, int var5) {
+      return new Box((double)var0 / 8.0, (double)var1 / 8.0, (double)var2 / 8.0, (double)var3 / 8.0, (double)var4 / 8.0, (double)var5 / 8.0);
    }
 
-   private static ShapeMesher.FormDef[] buildFormDefs() {
-      ArrayList<ShapeMesher.FormDef> var0 = new ArrayList<>(20);
+   private static FormDef[] buildFormDefs() {
+      ArrayList<FormDef> var0 = new ArrayList<>(20);
       var0.add(null);
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.25, 1.0)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new ShapeMesher.Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new ShapeMesher.Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0), new Box(0.0, 0.5, 0.5, 1.0, 1.0, 1.0)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
-               new ShapeMesher.Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
-               new ShapeMesher.Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
-               new ShapeMesher.Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
+               new Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
+               new Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
+               new Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
             },
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
-               new ShapeMesher.Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
-               new ShapeMesher.Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
-               new ShapeMesher.Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
-            },
-            true
-         )
-      );
-      var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
-               new ShapeMesher.Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
-               new ShapeMesher.Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
-               new ShapeMesher.Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
-               new ShapeMesher.Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
-               new ShapeMesher.Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
-            },
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
-               new ShapeMesher.Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
-               new ShapeMesher.Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
-               new ShapeMesher.Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
-               new ShapeMesher.Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
-               new ShapeMesher.Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.25, 0.25),
+               new Box(0.0, 0.0, 0.25, 1.0, 0.5, 0.5),
+               new Box(0.0, 0.0, 0.5, 1.0, 0.75, 0.75),
+               new Box(0.0, 0.0, 0.75, 1.0, 1.0, 1.0)
             },
             true
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new ShapeMesher.Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new ShapeMesher.Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
-            false
-         )
-      );
-      var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
-            false
-         )
-      );
-      var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
-            false
-         )
-      );
-      var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
-               new ShapeMesher.Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
-               new ShapeMesher.Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
+               new Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
+               new Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
+               new Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
+               new Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
             },
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
-               new ShapeMesher.Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
-               new ShapeMesher.Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 0.5, 0.25, 0.5),
+               new Box(0.25, 0.0, 0.25, 0.75, 0.5, 0.75),
+               new Box(0.5, 0.0, 0.5, 1.0, 0.75, 1.0),
+               new Box(0.5, 0.0, 0.5, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.0, 0.5, 0.5, 0.5, 1.0),
+               new Box(0.5, 0.0, 0.0, 1.0, 0.5, 0.5)
+            },
+            true
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.75, 1.0), new Box(0.0, 0.75, 0.0, 1.0, 1.0, 0.5)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
+            new Box[]{new Box(0.25, 0.0, 0.25, 0.75, 1.0, 0.75)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{new Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
+            new Box[]{new Box(0.0, 0.375, 0.375, 1.0, 0.625, 0.625)},
+            false
+         )
+      );
+      var0.add(
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
+               new Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
+            },
+            new Box[]{
+               new Box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0),
+               new Box(0.0, 0.25, 0.0, 0.25, 0.5, 1.0),
+               new Box(0.75, 0.25, 0.0, 1.0, 0.5, 1.0)
             },
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
-               new ShapeMesher.Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
-               new ShapeMesher.Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
-               new ShapeMesher.Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
+         new FormDef(
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
+               new Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
+               new Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
+               new Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
             },
-            new ShapeMesher.Box[]{
-               new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
-               new ShapeMesher.Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
-               new ShapeMesher.Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
-               new ShapeMesher.Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
+            new Box[]{
+               new Box(0.0, 0.0, 0.0, 1.0, 0.5, 0.25),
+               new Box(0.0, 0.0, 0.75, 1.0, 0.5, 1.0),
+               new Box(0.0, 0.0, 0.25, 0.25, 0.5, 0.75),
+               new Box(0.75, 0.0, 0.25, 1.0, 0.5, 0.75)
             },
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new ShapeMesher.Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new ShapeMesher.Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
+         new FormDef(
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 0.125, 1.0), new Box(0.0, 0.0, 0.0, 0.125, 0.5, 1.0)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(0, 1, 1, 8, 4, 3), e(0, 1, 5, 8, 4, 7), e(0, 0, 0, 1, 5, 8), e(7, 0, 0, 8, 5, 8), e(3, 4, 3, 5, 6, 5)},
-            new ShapeMesher.Box[]{e(0, 0, 0, 8, 5, 8)},
+         new FormDef(
+            new Box[]{e(0, 1, 1, 8, 4, 3), e(0, 1, 5, 8, 4, 7), e(0, 0, 0, 1, 5, 8), e(7, 0, 0, 8, 5, 8), e(3, 4, 3, 5, 6, 5)},
+            new Box[]{e(0, 0, 0, 8, 5, 8)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, new ShapeMesher.Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, false
+         new FormDef(
+            new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, new Box[]{e(1, 0, 0, 7, 4, 8), e(2, 4, 1, 6, 6, 7)}, false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(0, 0, 1, 8, 8, 7), e(0, 0, 0, 1, 8, 8), e(3, 0, 0, 5, 8, 8), e(7, 0, 0, 8, 8, 8)},
-            new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)},
+         new FormDef(
+            new Box[]{e(0, 0, 1, 8, 8, 7), e(0, 0, 0, 1, 8, 8), e(3, 0, 0, 5, 8, 8), e(7, 0, 0, 8, 8, 8)},
+            new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, new ShapeMesher.Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, false
+         new FormDef(
+            new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, new Box[]{e(1, 0, 1, 7, 2, 7), e(2, 2, 2, 6, 3, 6)}, false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
-            new ShapeMesher.Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
+         new FormDef(
+            new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
+            new Box[]{e(2, 0, 2, 6, 2, 6), e(2, 2, 2, 6, 5, 6), e(3, 5, 3, 5, 6, 5)},
             false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(0, 0, 1, 8, 8, 8), e(0, 0, 0, 8, 7, 1)}, new ShapeMesher.Box[]{new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)}, false
+         new FormDef(
+            new Box[]{e(0, 0, 1, 8, 8, 8), e(0, 0, 0, 8, 7, 1)}, new Box[]{new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)}, false
          )
       );
       var0.add(
-         new ShapeMesher.FormDef(
-            new ShapeMesher.Box[]{e(0, 0, 0, 8, 8, 1), e(1, 0, 1, 2, 8, 2), e(6, 0, 1, 7, 8, 2)}, new ShapeMesher.Box[]{e(0, 0, 0, 8, 8, 2)}, false
+         new FormDef(
+            new Box[]{e(0, 0, 0, 8, 8, 1), e(1, 0, 1, 2, 8, 2), e(6, 0, 1, 7, 8, 2)}, new Box[]{e(0, 0, 0, 8, 8, 2)}, false
          )
       );
-      var0.add(new ShapeMesher.FormDef(new ShapeMesher.Box[]{e(0, 0, 0, 8, 1, 8)}, new ShapeMesher.Box[]{e(0, 0, 0, 8, 1, 8)}, false));
-      return var0.toArray(new ShapeMesher.FormDef[0]);
+      var0.add(new FormDef(new Box[]{e(0, 0, 0, 8, 1, 8)}, new Box[]{e(0, 0, 0, 8, 1, 8)}, false));
+      return var0.toArray(new FormDef[0]);
    }
 
-   private static void baseBoxes(int var0, List<ShapeMesher.Box> var1) {
+   private static void baseBoxes(int var0, List<Box> var1) {
       if (var0 > 0 && var0 < FORM_DEFS.length) {
-         for (ShapeMesher.Box var5 : FORM_DEFS[var0].collide) {
+         for (Box var5 : FORM_DEFS[var0].collide) {
             var1.add(var5);
          }
       } else {
-         var1.add(new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
+         var1.add(new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
       }
    }
 
@@ -201,14 +201,14 @@ public final class ShapeMesher {
       };
    }
 
-   private static List<ShapeMesher.Box> applyOrientation(List<ShapeMesher.Box> var0, int var1, int var2) {
+   private static List<Box> applyOrientation(List<Box> var0, int var1, int var2) {
       int var3 = var2 & 3;
       boolean var4 = (var2 & 4) != 0;
       boolean var5 = (var2 & 8) != 0;
       if (var1 != 0 && (var3 != 0 || var4 || var5)) {
          ArrayList var6 = new ArrayList(var0.size());
 
-         for (ShapeMesher.Box var8 : var0) {
+         for (Box var8 : var0) {
             double var9 = var8.x0;
             double var11 = var8.x1;
             double var13 = var8.z0;
@@ -235,7 +235,7 @@ public final class ShapeMesher {
                var31 = var33;
             }
 
-            var6.add(new ShapeMesher.Box(var21, var29, var25, var23, var31, var27));
+            var6.add(new Box(var21, var29, var25, var23, var31, var27));
          }
 
          return var6;
@@ -244,30 +244,30 @@ public final class ShapeMesher {
       }
    }
 
-   public static List<ShapeMesher.Box> boxes(int var0) {
+   public static List<Box> boxes(int var0) {
       int var1 = var0 & 63;
       int var2 = var0 >> 6 & 63;
       return boxes(var1, var2);
    }
 
-   public static List<ShapeMesher.Box> boxes(int var0, int var1) {
+   public static List<Box> boxes(int var0, int var1) {
       ArrayList var2 = new ArrayList(6);
       baseBoxes(var0, var2);
       return applyOrientation(var2, var0, var1);
    }
 
-   public static List<ShapeMesher.Box> renderBoxes(int var0, int var1) {
+   public static List<Box> renderBoxes(int var0, int var1) {
       if (var0 > 0 && var0 < FORM_DEFS.length) {
          ArrayList var7 = new ArrayList(FORM_DEFS[var0].render.length);
 
-         for (ShapeMesher.Box var6 : FORM_DEFS[var0].render) {
+         for (Box var6 : FORM_DEFS[var0].render) {
             var7.add(var6);
          }
 
          return applyOrientation(var7, var0, var1);
       } else {
          ArrayList var2 = new ArrayList(1);
-         var2.add(new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
+         var2.add(new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
          return var2;
       }
    }
@@ -325,14 +325,14 @@ public final class ShapeMesher {
       }
 
       for (int var19 = 0; var19 < var9.size(); var19++) {
-         ShapeMesher.Box var20 = (ShapeMesher.Box)var9.get(var19);
+         Box var20 = (Box)var9.get(var19);
 
          for (int var21 = 0; var21 < 6; var21++) {
             if (faceVisible(var0, var2, var3, var4, var20, var21, var9, var19, var10)) {
                int var22 = var21 == 2 ? var12 : (var21 == 3 ? var13 : var11);
-               ShapeMesher.Box var26f = var20;
+               Box var26f = var20;
                if (var23f > 0.0 && var20.y0 <= 1.0E-4) {
-                  var26f = new ShapeMesher.Box(var20.x0, var20.y0 - var23f, var20.z0, var20.x1, var20.y1, var20.z1);
+                  var26f = new Box(var20.x0, var20.y0 - var23f, var20.z0, var20.x1, var20.y1, var20.z1);
                }
 
                emitBoxFace(var1, var2, var3, var4, var26f, var21, var22, var17, var18, var14);
@@ -346,7 +346,7 @@ public final class ShapeMesher {
    }
 
    private static boolean faceVisible(
-      BlockView var0, int var1, int var2, int var3, ShapeMesher.Box var4, int var5, List<ShapeMesher.Box> var6, int var7, boolean var8
+           BlockView var0, int var1, int var2, int var3, Box var4, int var5, List<Box> var6, int var7, boolean var8
    ) {
       if (!var4.flush(var5)) {
          return true;
@@ -363,7 +363,7 @@ public final class ShapeMesher {
          } else {
             for (int var14 = 0; var14 < var6.size(); var14++) {
                if (var14 != var7) {
-                  ShapeMesher.Box var15 = (ShapeMesher.Box)var6.get(var14);
+                  Box var15 = (Box)var6.get(var14);
                   switch (var5) {
                      case 0:
                         if (var4.x1 >= 1.0 && var15.x0 >= var4.x1 - 1.0E-6 && var15.x1 > var4.x1 && coversY(var15, var4) && coversZ(var15, var4)) {
@@ -403,19 +403,19 @@ public final class ShapeMesher {
       }
    }
 
-   private static boolean coversX(ShapeMesher.Box var0, ShapeMesher.Box var1) {
+   private static boolean coversX(Box var0, Box var1) {
       return var0.x0 <= var1.x0 + 1.0E-6 && var0.x1 >= var1.x1 - 1.0E-6;
    }
 
-   private static boolean coversY(ShapeMesher.Box var0, ShapeMesher.Box var1) {
+   private static boolean coversY(Box var0, Box var1) {
       return var0.y0 <= var1.y0 + 1.0E-6 && var0.y1 >= var1.y1 - 1.0E-6;
    }
 
-   private static boolean coversZ(ShapeMesher.Box var0, ShapeMesher.Box var1) {
+   private static boolean coversZ(Box var0, Box var1) {
       return var0.z0 <= var1.z0 + 1.0E-6 && var0.z1 >= var1.z1 - 1.0E-6;
    }
 
-   private static void emitBoxFace(Mesher.Buf var0, int var1, int var2, int var3, ShapeMesher.Box var4, int var5, int var6, float var7, float var8, float var9) {
+   private static void emitBoxFace(Mesher.Buf var0, int var1, int var2, int var3, Box var4, int var5, int var6, float var7, float var8, float var9) {
       double var10 = (double)var1 + var4.x0;
       double var12 = (double)var1 + var4.x1;
       double var14 = (double)var2 + var4.y0;
@@ -573,10 +573,10 @@ public final class ShapeMesher {
    }
 
    public static List<Aabb> worldBoxes(int var0, int var1, int var2, int var3) {
-      List<ShapeMesher.Box> var4 = boxes(var3);
+      List<Box> var4 = boxes(var3);
       ArrayList var5 = new ArrayList(var4.size());
 
-      for (ShapeMesher.Box var7 : var4) {
+      for (Box var7 : var4) {
          var5.add(
             new Aabb(
                (double)var0 + var7.x0, (double)var1 + var7.y0, (double)var2 + var7.z0, (double)var0 + var7.x1, (double)var1 + var7.y1, (double)var2 + var7.z1
@@ -641,6 +641,6 @@ public final class ShapeMesher {
       }
    }
 
-   private static record FormDef(ShapeMesher.Box[] render, ShapeMesher.Box[] collide, boolean wedge) {
+   private static record FormDef(Box[] render, Box[] collide, boolean wedge) {
    }
 }

@@ -1,0 +1,771 @@
+/* GENERATED from strata.src.rcss by scripts/r22/gen_design.py - var(--x) tokens flattened from the design tokens.css. DO NOT EDIT. */
+/* ============================================================================
+   STRATA - FIELD SURVEY // LIVING GRID - RmlUi component kit (source form)
+   ----------------------------------------------------------------------------
+   This file uses inherit token syntax from the delivered design package
+   (00_design_system/tokens.css); scripts/r22/gen_design.py flattens it to
+   strata.rcss (RCSS has no custom properties). The component vocabulary and
+   states mirror the delivered strata.css 1:1 in class naming and law.
+
+   RmlUi adaptation notes (documented divergences, no silent drift):
+   - Chamfered panels: ninepatch decorators over generated textures (the
+     delivered CSS clip-path approach has no RCSS equivalent; the design's
+     own qc/RMLUI_MAPPING.md prescribes exactly this ninepatch fallback).
+   - Elevation: border brightness + glass alpha + inner highlight (the
+     design's dark-theme law, kept verbatim - RmlUi box-shadow used ONLY for
+     the occlusion shadow token).
+   - z-index: RCSS supports it; DOM order is also honoured.
+   ========================================================================== */
+
+@spritesheet kit {
+    src: tex/kit.png;
+    resolution: 1x;
+    /* ninepatch cells, 40px, chamfer 10 => inner rect at (10,10,30,30) */
+    panel: 0px 0px 40px 40px;  panel-inner: 10px 10px 30px 30px;
+    panel-glass: 40px 0px 40px 40px;  panel-glass-inner: 50px 10px 30px 30px;
+    panel-hot: 80px 0px 40px 40px;  panel-hot-inner: 90px 10px 30px 30px;
+    panel-inset: 120px 0px 40px 40px;  panel-inset-inner: 130px 10px 30px 30px;
+    focus-brk: 160px 0px 40px 40px;
+    survey-brk: 200px 0px 40px 40px;
+    slot: 240px 0px 40px 40px;  slot-inner: 250px 10px 30px 30px;
+    slot-sel: 280px 0px 40px 40px;  slot-sel-inner: 290px 10px 30px 30px;
+    tog-on: 320px 0px 40px 40px;
+    tog-off: 360px 0px 40px 40px;
+    slider-track: 400px 0px 40px 40px;
+    keycap: 440px 0px 40px 40px;
+    /* row 2: the atmosphere tiles (gen_design.py lays them out at y=40) */
+    strata-band: 350px 40px 120px 10px;
+    grain: 480px 40px 128px 128px;
+}
+
+/* ------------------------------------------------------------------ base */
+body {
+    font-family: Barlow;
+    color: #ECE4D3;
+    font-size: 14px;
+    line-height: 1.5;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.mono { font-family: IBMPlexMono; }
+.display { font-family: ChakraPetch; }
+
+h1, h2, h3 { font-family: ChakraPetch; font-weight: 600; color: #ECE4D3; margin: 0; }
+h1 { font-size: 28px; letter-spacing: 0.18em; text-transform: uppercase; }
+h2 { font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; }
+h3 { font-size: 16px; letter-spacing: 0.08em; }
+
+/* micro-labels: the engraved telemetry voice */
+.micro {
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #93A6B0;
+}
+.micro--teal { color: #39D3C5; }
+.micro--amber { color: #FFB454; }
+.microlabel {
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #5B6F7C;
+}
+
+/* ------------------------------------------------------------------ layout utils */
+.u-row { display: flex; flex-direction: row; align-items: center; }
+.u-col { display: flex; flex-direction: column; }
+.u-center { display: flex; align-items: center; justify-content: center; }
+.u-right { display: flex; align-items: center; justify-content: flex-end; }
+.u-grow { flex-grow: 1; }
+.u-hide { display: none; }
+.u-gap2 { column-gap: 8px; }
+.u-gap3 { column-gap: 12px; }
+.u-gap4 { column-gap: 16px; }
+.u-gap5 { column-gap: 20px; }
+
+/* ------------------------------------------------------------------ panels */
+.st-panel {
+    display: block;
+    decorator: ninepatch(panel, panel-inner, 1.0) border-box;
+    padding: 20px;
+    z-index: 20;
+}
+.st-panel--glass {
+    decorator: ninepatch(panel-glass, panel-glass-inner, 1.0) border-box;
+}
+.st-panel--elevated {
+    decorator: ninepatch(panel-hot, panel-hot-inner, 1.0) border-box;
+}
+.st-panel--inset {
+    decorator: ninepatch(panel-inset, panel-inset-inner, 1.0) border-box;
+}
+.st-panel--framed {
+    decorator: ninepatch(panel, panel-inner, 1.0), image(survey-brk) border-box;
+    padding: 24px;
+}
+
+/* survey corner brackets as a standalone overlay element */
+.st-brackets {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    decorator: image(focus-brk) border-box;
+}
+
+/* ------------------------------------------------------------------ buttons */
+.st-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    font-family: ChakraPetch;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ECE4D3;
+    background-color: #131D25;
+    border: 1px #C9A35A38;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 25;
+    transition: background-color 0.09s cubic-out;
+}
+.st-btn:hover {
+    background-color: #1A2731;
+    border-color: rgba(201, 163, 90, 0.38);
+    color: #FFD9A0;
+}
+.st-btn:active {
+    background-color: rgba(5, 7, 10, 0.8);
+    color: #FFB454;
+}
+.st-btn:focus {
+    border-color: #FFB454;
+    color: #FFD9A0;
+}
+.st-btn[disabled] {
+    color: #4A5A64;
+    border-color: #26343E;
+    background-color: rgba(10, 15, 20, 0.55);
+    cursor: default;
+}
+
+.st-btn--primary {
+    background-color: rgba(255, 180, 84, 0.12);
+    border-color: rgba(255, 180, 84, 0.55);
+    color: #FFB454;
+}
+.st-btn--primary:hover {
+    background-color: rgba(255, 180, 84, 0.2);
+    border-color: #FFB454;
+    color: #FFD9A0;
+}
+.st-btn--danger {
+    background-color: rgba(255, 95, 82, 0.12);
+    border-color: rgba(255, 95, 82, 0.55);
+    color: #FF5F52;
+}
+.st-btn--danger:hover {
+    background-color: rgba(255, 95, 82, 0.22);
+    border-color: #FF5F52;
+    color: #FF8F85;
+}
+.st-btn--ghost {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(201, 163, 90, 0.16);
+    color: #93A6B0;
+}
+.st-btn--ghost:hover {
+    border-color: rgba(201, 163, 90, 0.38);
+    color: #ECE4D3;
+}
+.st-btn--quiet {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 11px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: #93A6B0;
+}
+.st-btn--quiet:hover { color: #FFB454; }
+.st-btn--sm {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 11px;
+}
+.st-btn--block { display: flex; width: 100%; }
+
+/* icon-only button */
+.st-iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A38;
+    border-radius: 4px;
+    color: #93A6B0;
+    cursor: pointer;
+}
+.st-iconbtn:hover { color: #FFB454; border-color: rgba(201, 163, 90, 0.38); }
+
+/* menu list buttons (pause column) */
+.st-menu-btn {
+    display: block;
+    width: 100%;
+    padding: 12px 20px;
+    font-family: ChakraPetch;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-align: left;
+    color: #ECE4D3;
+    background-color: rgba(0, 0, 0, 0);
+    border-left: 2px #C9A35A29;
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    cursor: pointer;
+    transition: border-color 0.09s cubic-out;
+}
+.st-menu-btn:hover {
+    border-left-color: #FFB454;
+    background-color: rgba(26, 39, 49, 0.85);
+    color: #FFD9A0;
+}
+.st-menu-btn:focus { border-left-color: #FFB454; color: #FFD9A0; }
+
+/* ------------------------------------------------------------------ nav rail */
+.st-navitem {
+    display: block;
+    width: 100%;
+    padding: 8px 16px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #93A6B0;
+    background-color: rgba(0, 0, 0, 0);
+    border-left: 2px #C9A35A29;
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    text-align: left;
+    cursor: pointer;
+}
+.st-navitem:hover { color: #ECE4D3; border-left-color: rgba(201, 163, 90, 0.38); }
+.st-navitem:focus { color: #FFD9A0; border-left-color: #FFB454; }
+
+/* ------------------------------------------------------------------ chips */
+.st-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 16px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #93A6B0;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A29;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.st-chip:hover { color: #ECE4D3; border-color: rgba(201, 163, 90, 0.38); }
+.st-chip:focus { color: #FFB454; border-color: #FFB454; }
+
+/* ------------------------------------------------------------------ pills (status) */
+.st-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+    padding: 0 12px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #93A6B0;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A38;
+    border-radius: 2px;
+}
+.st-pill--ok     { color: #9FE063;   border-color: rgba(159, 224, 99, 0.4); }
+.st-pill--warn   { color: #FFB454; border-color: rgba(255, 180, 84, 0.4); }
+.st-pill--crit   { color: #FF5F52; border-color: rgba(255, 95, 82, 0.45); }
+.st-pill--teal   { color: #39D3C5; border-color: rgba(57, 211, 197, 0.4); }
+
+/* the LED dot inside a pill */
+.led {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: #5B6F7C;
+}
+.led--ok   { background-color: #9FE063; }
+.led--warn { background-color: #FFB454; }
+.led--crit { background-color: #FF5F52; }
+.led--teal { background-color: #39D3C5; }
+.led--amber { background-color: #FFB454; }
+
+/* ------------------------------------------------------------------ rows */
+.st-row {
+    display: flex;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 44px;
+    padding: 8px 16px;
+    background-color: rgba(19, 29, 37, 0.6);
+    border: 1px #C9A35A1A;
+    border-left: 2px #C9A35A29;
+    cursor: pointer;
+    transition: background-color 0.09s cubic-out;
+}
+.st-row:hover { background-color: rgba(26, 39, 49, 0.85); border-left-color: rgba(201, 163, 90, 0.38); }
+.st-row:focus { border-left-color: #FFB454; }
+.st-row--sel {
+    background-color: rgba(255, 180, 84, 0.08);
+    border-left-color: #FFB454;
+}
+.st-row--crit { border-left-color: #FF5F52; }
+
+/* settings row grid */
+.row-label {
+    width: 210px;
+    flex-basis: 210px;
+    font-family: ChakraPetch;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: #ECE4D3;
+}
+.row-help {
+    flex-grow: 1;
+    font-family: Barlow;
+    font-size: 11px;
+    color: #5B6F7C;
+}
+.row-value {
+    width: 56px;
+    font-family: IBMPlexMono;
+    font-size: 13px;
+    color: #39D3C5;
+    text-align: right;
+}
+
+/* ------------------------------------------------------------------ forms */
+.st-toggle {
+    display: inline-block;
+    width: 44px;
+    height: 22px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+    decorator: image(tog-off) border-box;
+}
+.st-toggle:hover { decorator: image(tog-on) border-box; opacity: 0.8; }
+.st-toggle.on { decorator: image(tog-on) border-box; }
+
+input[type="range"] {
+    width: 220px;
+    height: 44px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+.st-slider {
+    display: flex;
+    align-items: center;
+    column-gap: 12px;
+}
+
+input[type="text"], .st-input {
+    min-height: 44px;
+    padding: 0 12px;
+    font-family: IBMPlexMono;
+    font-size: 13px;
+    color: #ECE4D3;
+    caret-color: #FFB454;
+    background-color: rgba(10, 15, 20, 0.72);
+    border: 1px #C9A35A38;
+    border-radius: 4px;
+}
+input[type="text"]:focus, .st-input:focus { border-color: #FFB454; }
+input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
+
+/* segmented control */
+.st-seg {
+    display: inline-flex;
+    align-items: stretch;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A29;
+    border-radius: 4px;
+}
+.st-seg > button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 16px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #93A6B0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+}
+.st-seg > button:hover { color: #ECE4D3; }
+.st-seg > button:focus { color: #FFB454; }
+.st-seg > button.sel {
+    background-color: rgba(255, 180, 84, 0.08);
+    color: #FFB454;
+}
+
+/* keycap */
+.keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 30px;
+    padding: 0 12px;
+    font-family: IBMPlexMono;
+    font-size: 13px;
+    color: #ECE4D3;
+    background-color: #1A2731;
+    border: 1px #C9A35A38;
+    border-radius: 2px;
+}
+.keycap--sm { min-width: 30px; min-height: 22px; font-size: 11px; }
+.keycap--crit { color: #FF5F52; border-color: rgba(255, 95, 82, 0.5); }
+.keycap--amber { color: #FFB454; border-color: rgba(255, 180, 84, 0.5); }
+
+/* F-key hint strip */
+.st-fkeys {
+    display: flex;
+    align-items: center;
+    column-gap: 20px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #5B6F7C;
+}
+.st-fkey { display: inline-flex; align-items: center; column-gap: 8px; }
+
+/* ------------------------------------------------------------------ slots */
+.st-slot {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    decorator: ninepatch(slot, slot-inner, 1.0) border-box;
+    cursor: pointer;
+}
+.st-slot:hover { decorator: ninepatch(panel-hot, panel-hot-inner, 1.0) border-box; }
+.st-slot:focus { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; }
+.st-slot--sel { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; }
+
+.slot-icon {
+    display: block;
+    width: 44px;
+    height: 44px;
+    margin-left: 6px;
+    margin-top: 6px;
+    pointer-events: none;
+}
+.slot-count {
+    position: absolute;
+    right: 4px;
+    bottom: 2px;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    font-weight: 600;
+    color: #ECE4D3;
+    pointer-events: none;
+}
+.slot-dur {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 4px;
+    height: 2px;
+    background-color: #9FE063;
+    pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ instruments */
+.st-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A1A;
+    border-radius: 6px;
+}
+.st-metric-value {
+    font-family: IBMPlexMono;
+    font-size: 18px;
+    font-weight: 500;
+    color: #ECE4D3;
+}
+.st-metric-value--teal { color: #39D3C5; }
+.st-metric-value--amber { color: #FFB454; }
+
+.st-progress {
+    display: block;
+    width: 100%;
+    height: 6px;
+    background-color: rgba(26, 39, 49, 0.9);
+    border: 1px #C9A35A1F;
+}
+.st-progress > .fill {
+    display: block;
+    height: 100%;
+    background-color: #FFB454;
+}
+.st-progress > .fill--teal { background-color: #39D3C5; }
+.st-progress > .fill--ok { background-color: #9FE063; }
+.st-progress > .fill--crit { background-color: #FF5F52; }
+.st-progress--seg > .fill { background-color: rgba(255, 180, 84, 0.9); }
+
+.st-heat { display: block; width: 100%; height: 8px; background-color: rgba(26, 39, 49, 0.9); }
+.st-heat > .fill {
+    display: block; height: 100%;
+    decorator: linear-gradient(90deg, #39D3C5 0%, #FFB454 55%, #FF5F52 100%);
+}
+
+/* tank (fluid) */
+.st-tank {
+    display: block;
+    width: 100%;
+    height: 40px;
+    background-color: rgba(10, 15, 20, 0.7);
+    border: 1px #C9A35A29;
+}
+.st-tank > .fill { display: block; height: 100%; background-color: rgba(57, 211, 197, 0.55); }
+
+/* ------------------------------------------------------------------ scroll area */
+.st-scroll {
+    overflow: auto;
+    scrollbar-margin: 6px;
+}
+
+/* scrollbar law: steel track + oxidized brass thumb */
+.st-scroll::-webkit-scrollbar { width: 0; }
+.scroll-track {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    background-color: rgba(26, 39, 49, 0.8);
+    pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ chrome */
+.st-topbar {
+    display: flex;
+    align-items: center;
+    column-gap: 16px;
+    height: 48px;
+    padding: 0 20px;
+    background-color: rgba(14, 21, 27, 0.92);
+    border-bottom: 1px #C9A35A38;
+}
+.st-topbar-title {
+    font-family: ChakraPetch;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #ECE4D3;
+}
+.st-topbar-kicker {
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #FFB454;
+}
+
+.st-footer {
+    display: flex;
+    align-items: center;
+    column-gap: 20px;
+    min-height: 52px;
+    padding: 8px 20px;
+    background-color: rgba(14, 21, 27, 0.95);
+    border-top: 1px #C9A35A38;
+}
+
+.st-version {
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: #5B6F7C;
+}
+
+/* strata band motif under titles */
+.st-band {
+    display: block;
+    width: 120px;
+    height: 10px;
+    decorator: image(strata-band);
+}
+
+/* ------------------------------------------------------------------ modal + scrim */
+.st-scrim {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(6, 9, 12, 0.66);
+    z-index: 50;
+}
+.st-modal {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 460px;
+    decorator: ninepatch(panel-hot, panel-hot-inner, 1.0) border-box;
+    padding: 24px;
+    z-index: 51;
+}
+
+/* ------------------------------------------------------------------ toasts */
+.st-toast {
+    display: flex;
+    align-items: center;
+    column-gap: 12px;
+    width: 336px;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 8px 16px;
+    background-color: rgba(19, 29, 37, 0.95);
+    border: 1px #C9A35A47;
+    border-left: 3px #FFB454;
+    z-index: 60;
+}
+.st-toast--ok { border-left-color: #9FE063; }
+.st-toast--warn { border-left-color: #FFB454; }
+.st-toast--error { border-left-color: #FF5F52; }
+.toast-title {
+    font-family: IBMPlexMono;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #FFB454;
+}
+.toast-body {
+    font-family: Barlow;
+    font-size: 13px;
+    color: #93A6B0;
+}
+
+/* ------------------------------------------------------------------ tooltip */
+.st-tooltip {
+    position: absolute;
+    max-width: 320px;
+    padding: 12px 16px;
+    background-color: rgba(6, 9, 12, 0.96);
+    border: 1px #C9A35A61;
+    z-index: 70;
+}
+
+/* ------------------------------------------------------------------ machine workspace */
+.mach-canvas {
+    display: block;
+    width: 100%;
+    flex-grow: 1;
+    background-color: rgba(10, 15, 20, 0.5);
+    border: 1px #C9A35A1A;
+}
+.st-mach-header {
+    display: flex;
+    align-items: center;
+    column-gap: 16px;
+    min-height: 48px;
+    padding: 8px 16px;
+    background-color: rgba(19, 29, 37, 0.9);
+    border-bottom: 1px #C9A35A38;
+}
+.st-mach-title {
+    font-family: ChakraPetch;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #ECE4D3;
+}
+
+/* port (I/O schematic node) */
+.st-port {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    background-color: rgba(19, 29, 37, 0.60);
+    border: 1px #C9A35A47;
+    border-radius: 2px;
+    color: #93A6B0;
+    font-family: IBMPlexMono;
+    font-size: 11px;
+}
+
+/* empty state */
+.st-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 40px;
+    color: #5B6F7C;
+}
+
+/* skeleton shimmer rows */
+.st-skel {
+    display: block;
+    height: 12px;
+    margin: 4px 0;
+    background-color: rgba(26, 39, 49, 0.7);
+    border-radius: 2px;
+}
+
+/* ------------------------------------------------------------------ atmosphere */
+.atmo-grain {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    decorator: image(grain);
+    opacity: 0.05;
+    pointer-events: none;
+    z-index: 10;
+}
+
+
+/* reduce ambient loops under the accessibility flag */
+.reduced-motion * {
+    transition: none;
+    animation: none;
+}

@@ -1,0 +1,933 @@
+{
+ "name": "tree_rift_helix_banyan_m",
+ "format": "strata.structure.v1",
+ "size": [
+  7,
+  10,
+  7
+ ],
+ "seed": 6602,
+ "forms": [
+  {
+   "id": 0,
+   "name": "cube",
+   "orientations": 1,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 63,
+   "claddable": 63,
+   "mass": 1.0
+  },
+  {
+   "id": 1,
+   "name": "slab_half",
+   "orientations": 6,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 8,
+   "claddable": 8,
+   "mass": 0.5
+  },
+  {
+   "id": 2,
+   "name": "plate_quarter",
+   "orientations": 6,
+   "support": "NON_LOAD",
+   "fluid": "SOLID",
+   "seal": 8,
+   "claddable": 8,
+   "mass": 0.25
+  },
+  {
+   "id": 3,
+   "name": "stair",
+   "orientations": 12,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 24,
+   "claddable": 24,
+   "mass": 0.75
+  },
+  {
+   "id": 4,
+   "name": "slope_45",
+   "orientations": 12,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 24,
+   "claddable": 24,
+   "mass": 0.5
+  },
+  {
+   "id": 5,
+   "name": "slope_corner",
+   "orientations": 24,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 8,
+   "claddable": 8,
+   "mass": 0.33
+  },
+  {
+   "id": 6,
+   "name": "chamfer_edge",
+   "orientations": 12,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 24,
+   "claddable": 24,
+   "mass": 0.97
+  },
+  {
+   "id": 7,
+   "name": "column",
+   "orientations": 3,
+   "support": "COLUMN",
+   "fluid": "SOLID",
+   "seal": 0,
+   "claddable": 0,
+   "mass": 0.56
+  },
+  {
+   "id": 8,
+   "name": "girder",
+   "orientations": 3,
+   "support": "SPAN",
+   "fluid": "PASS",
+   "seal": 0,
+   "claddable": 0,
+   "mass": 0.14
+  },
+  {
+   "id": 9,
+   "name": "corbel_arch",
+   "orientations": 12,
+   "support": "BRACKET",
+   "fluid": "PASS",
+   "seal": 20,
+   "claddable": 20,
+   "mass": 0.5
+  },
+  {
+   "id": 10,
+   "name": "channel_trough",
+   "orientations": 12,
+   "support": "STD",
+   "fluid": "FLOW_Z",
+   "seal": 11,
+   "claddable": 11,
+   "mass": 0.63
+  },
+  {
+   "id": 11,
+   "name": "trim_edge",
+   "orientations": 12,
+   "support": "NON_LOAD",
+   "fluid": "PASS",
+   "seal": 0,
+   "claddable": 0,
+   "mass": 0.06
+  },
+  {
+   "id": 12,
+   "name": "natural_column",
+   "orientations": 1,
+   "support": "COLUMN",
+   "fluid": "SOLID",
+   "seal": 8,
+   "claddable": 8,
+   "mass": 0.52
+  },
+  {
+   "id": 13,
+   "name": "ground_extend",
+   "orientations": 1,
+   "support": "STD",
+   "fluid": "SOLID",
+   "seal": 8,
+   "claddable": 8,
+   "mass": 0.78
+  },
+  {
+   "id": 14,
+   "name": "diag_brace_45",
+   "orientations": 12,
+   "support": "BRACKET",
+   "fluid": "SOLID",
+   "seal": 24,
+   "claddable": 24,
+   "mass": 0.35
+  }
+ ],
+ "materials": [
+  {
+   "id": 1,
+   "alias": "obsidian",
+   "texture": "cinder_glass",
+   "color": "#14101C"
+  },
+  {
+   "id": 2,
+   "alias": "brass",
+   "texture": "brushed_brass",
+   "color": "#C79A4B"
+  },
+  {
+   "id": 3,
+   "alias": "shear",
+   "texture": "arc_conduit_core",
+   "color": "#7B3FE4"
+  },
+  {
+   "id": 4,
+   "alias": "olive",
+   "texture": "cedar_canopy_plate",
+   "color": "#536B51"
+  },
+  {
+   "id": 5,
+   "alias": "ash",
+   "texture": "cooled_ingot_top",
+   "color": "#44484D"
+  },
+  {
+   "id": 6,
+   "alias": "cyan",
+   "texture": "abyssal_kelp",
+   "color": "#1CE8FF"
+  },
+  {
+   "id": 7,
+   "alias": "silver",
+   "texture": "cloud_moss",
+   "color": "#F4F2ED"
+  },
+  {
+   "id": 8,
+   "alias": "cedar",
+   "texture": "buttress_cedar_log",
+   "color": "#5A3E2B"
+  }
+ ],
+ "cells": [
+  {
+   "at": [
+    0,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    0,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    0,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    0,
+    8,
+    1
+   ],
+   "packed": 131076
+  },
+  {
+   "at": [
+    1,
+    0,
+    1
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    1,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    1,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    1,
+    1,
+    1
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    1,
+    1,
+    2
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    1,
+    2,
+    1
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    1,
+    2,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    3,
+    1
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    1,
+    3,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    4,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    5,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    6,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    7,
+    2
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    1,
+    8,
+    1
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    8,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    8,
+    3
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    8,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    8,
+    5
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    1,
+    9,
+    5
+   ],
+   "packed": 131078
+  },
+  {
+   "at": [
+    2,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    2,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    2,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    2,
+    4,
+    2
+   ],
+   "packed": 4456449
+  },
+  {
+   "at": [
+    2,
+    5,
+    1
+   ],
+   "packed": 8912898
+  },
+  {
+   "at": [
+    2,
+    5,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    2,
+    6,
+    2
+   ],
+   "packed": 262145
+  },
+  {
+   "at": [
+    2,
+    7,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    2,
+    8,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    3,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    3,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    3,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    3,
+    4,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    3,
+    5,
+    3
+   ],
+   "packed": 4456449
+  },
+  {
+   "at": [
+    3,
+    5,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    3,
+    6,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    3,
+    6,
+    3
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    3,
+    7,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    4,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    4,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    4,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    4,
+    4,
+    4
+   ],
+   "packed": 262145
+  },
+  {
+   "at": [
+    4,
+    4,
+    5
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    4,
+    6,
+    3
+   ],
+   "packed": 4456449
+  },
+  {
+   "at": [
+    4,
+    6,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    4,
+    6,
+    5
+   ],
+   "packed": 8912898
+  },
+  {
+   "at": [
+    4,
+    7,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    4,
+    8,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    5,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    5,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    5,
+    0,
+    5
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    1,
+    4
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    5,
+    1,
+    5
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    5,
+    2,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    2,
+    5
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    5,
+    3,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    3,
+    5
+   ],
+   "packed": 458753
+  },
+  {
+   "at": [
+    5,
+    4,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    4,
+    5
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    5,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    6,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    7,
+    4
+   ],
+   "packed": 11258999068884995
+  },
+  {
+   "at": [
+    5,
+    8,
+    1
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    8,
+    2
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    8,
+    3
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    8,
+    4
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    8,
+    5
+   ],
+   "packed": 1
+  },
+  {
+   "at": [
+    5,
+    9,
+    1
+   ],
+   "packed": 131079
+  },
+  {
+   "at": [
+    6,
+    0,
+    2
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    6,
+    0,
+    3
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    6,
+    0,
+    4
+   ],
+   "packed": 65537
+  },
+  {
+   "at": [
+    6,
+    8,
+    5
+   ],
+   "packed": 131077
+  }
+ ],
+ "placement": {
+  "schema": "strata.placement.v1",
+  "anchor": [
+   1,
+   0,
+   2
+  ],
+  "groundPlaneY": 0,
+  "contact": [
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    4
+   ],
+   [
+    5,
+    2
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ],
+   [
+    6,
+    2
+   ],
+   [
+    6,
+    3
+   ],
+   [
+    6,
+    4
+   ]
+  ]
+ }
+}

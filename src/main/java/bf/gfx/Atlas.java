@@ -49,6 +49,10 @@ public final class Atlas {
       "wet_soot_recess"
    };
    private static final Map<String, Integer> MATERIAL_LAYERS = new HashMap<>();
+   /** R21 TEXTURE QUALITY: the live atlas instance (set at bake time) so the
+    * settings row can re-apply sampling state without a rebake. Null before
+    * the first bake (headless tests) - the tier just stores. */
+   private static volatile Atlas ACTIVE;
    /** v5.8 FLAT MOB COLORS: material name -> solid-color tile layer. Mobs and
    * bosses render as pure color now (no tiled block textures) - see bake(). */
    private static final Map<String, Integer> SOLID_FLAT_LAYERS = new HashMap<>();
@@ -1124,6 +1128,48 @@ public final class Atlas {
                      var14 = 0.5F;
                   }
                   break;
+               case "cross": {
+                  // R21 TREE/FOLIAGE FIX: the needle-frond crosshatch recipe. The
+                  // three flora blocks that reference it (iron_pine_needle,
+                  // kelp_glow_tip, bracket_shelf_fungus) previously fell to the
+                  // default branch - a FLAT base-colour square - which is why
+                  // tree fronds 'did not load their textures'. Seven seeded
+                  // strokes criss-cross the tile; pixels far from every stroke
+                  // stay fully transparent so the cross-quads read as airy
+                  // needle fronds (these are non-solid cross blocks - light
+                  // passes through the gaps).
+                  float varBest = 0.0F;
+                  for (int varS = 0; varS < 9; varS++) {
+                     float varAx = hash(var9 + varS * 13, 1, 0) * 16.0F;
+                     float varAy = hash(var9 + varS * 13, 0, 1) * 16.0F;
+                     float varAng = hash(var9 + varS * 29, varS, 1) * 6.2831855F;
+                     float varLen = 5.0F + hash(var9 + varS * 7, 2, 0) * 7.0F;
+                     float varDx = (float)Math.cos((double)varAng);
+                     float varDy = (float)Math.sin((double)varAng);
+                     float varPx = (float)var11 - varAx;
+                     float varPy = (float)var10 - varAy;
+                     float varT = varPx * varDx + varPy * varDy;
+                     if (varT >= -0.6F && varT <= varLen + 0.6F) {
+                        float varPerp = Math.abs(varPx * varDy - varPy * varDx);
+                        float varTaper = Math.min(1.0F, Math.min(varT + 0.8F, varLen - varT + 0.8F));
+                        float varCover = 0.62F * varTaper - varPerp;
+                        if (varCover > varBest) {
+                           varBest = varCover;
+                        }
+                     }
+                  }
+
+                  if (varBest <= 0.0F) {
+                     var3[var4 + var10 * 16 + var11] = 0;
+                     var5[var4 + var10 * 16 + var11] = 0.0F;
+                     continue;
+                  }
+
+                  var13 = mix(var6, var7, Math.min(1.0F, hash(var9 + 31, var11 / 2, var10 / 2) * 40.0F / var8));
+                  var13 = shade(var13, 0.78F + varBest * 0.55F + hash(var9, var11, var10) * 0.14F);
+                  var14 = 0.5F + hash(var9 + 2, var11, var10) * 0.3F;
+                  break;
+               }
                default:
                   var13 = var6;
                   var14 = 0.5F;
@@ -1136,6 +1182,7 @@ public final class Atlas {
    }
 
    public void bake(BlockRegistry var1) {
+      ACTIVE = this;   // R21: texture-quality live-apply hook
       this.layerMaterialOverride.clear();
       MATERIAL_LAYERS.clear();
       SOLID_FLAT_LAYERS.clear();
@@ -1614,6 +1661,9 @@ public final class Atlas {
    }
 
    public void upload() {
+      // R21: pick up the persisted texture-quality tier BEFORE the arrays are
+      // finalized, so a saved CRISP/ULTRA preference applies at first boot.
+      qualityTier = qualityTierFromSettings();
       this.albedoTex = GL45C.glGenTextures();
       GL45C.glBindTexture(35866, this.albedoTex);
       GL45C.glTexImage3D(35866, 0, 35907, 16, 16, this.layers, 0, 6408, 5121, (ByteBuffer)null);
@@ -1667,6 +1717,83 @@ public final class Atlas {
       }
 
       this.applyMipmapSampling();
+      GL45C.glBindTexture(35866, 0);
+      // R21: apply the persisted TEXTURE QUALITY tier (the baked mipmaps are
+      // shared by every tier; the tier only picks the sampling state).
+      applyTextureQuality(this.albedoTex);
+      applyTextureQuality(this.heightTex);
+      applyTextureQuality(this.matTex);
+   }
+
+   // ── R21 TEXTURE QUALITY TIERS ──
+   /** The active tier: 0 = CRISP (nearest), 1 = TRILINEAR (the v5.6 default
+    * * behaviour), 2 = ULTRA ANISO (trilinear + max anisotropy). */
+   private static int qualityTier = 1;
+
+   /** Live switch: re-applies the sampling state to the three atlas arrays
+    * without a rebake. Safe headless (no GL yet -> stores the tier only). */
+   public static void applyTextureQualityLive(int tier) {
+      qualityTier = Math.max(0, Math.min(2, tier));
+      Atlas a = ACTIVE;
+      if (a != null) {
+         applyTextureQuality(a.albedoTex);
+         applyTextureQuality(a.heightTex);
+         applyTextureQuality(a.matTex);
+      }
+   }
+
+   /** Reads the persisted tier from settings.json (or the stored default). */
+   public static int qualityTierFromSettings() {
+      try {
+         return Math.max(0, Math.min(2, (int) Math.round(Settings.get().num("textureQualityIdx", 1.0))));
+      } catch (Throwable t) {
+         return qualityTier;
+      }
+   }
+
+   /** The live tier (R21 checks + the settings row display). */
+   public static int qualityTierActive() {
+      return qualityTier;
+   }
+
+   private static void applyTextureQuality(int tex) {
+      if (tex == 0) {
+         return;
+      }
+      GL45C.glBindTexture(35866, tex);
+      switch (qualityTier) {
+         case 0: // CRISP: classic voxel look - sharp near, no aniso shimmer
+            GL45C.glTexParameteri(35866, 10240, 9728);   // MAG nearest
+            GL45C.glTexParameteri(35866, 10241, 9986);   // MIN nearest_mipmap_linear
+            break;
+         case 2: // ULTRA ANISO: trilinear + maximum anisotropy
+            GL45C.glTexParameteri(35866, 10240, 9729);   // MAG linear
+            GL45C.glTexParameteri(35866, 10241, 9987);   // MIN linear_mipmap_linear
+            try {
+               if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+                  float[] max = new float[1];
+                  GL45C.glGetFloatv(34047, max);
+                  if (max[0] >= 2.0F) {
+                     GL45C.glTexParameterf(35866, 34046, max[0]);
+                  }
+               }
+            } catch (Throwable t) {
+            }
+            break;
+         default: // TRILINEAR (the verified v5.6 default)
+            GL45C.glTexParameteri(35866, 10240, 9729);
+            GL45C.glTexParameteri(35866, 10241, 9987);
+            try {
+               if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+                  float[] max = new float[1];
+                  GL45C.glGetFloatv(34047, max);
+                  if (max[0] >= 2.0F) {
+                     GL45C.glTexParameterf(35866, 34046, Math.min(8.0F, max[0]));
+                  }
+               }
+            } catch (Throwable t) {
+            }
+      }
       GL45C.glBindTexture(35866, 0);
    }
 

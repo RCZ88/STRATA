@@ -33,9 +33,9 @@ public final class PerfTrace {
    private volatile long lastThreadId = -1L;
    private long gcCountBase;
    private long gcTimeBase;
-   private final PerfTrace.Stats[] ring = new PerfTrace.Stats[180];
+   private final Stats[] ring = new Stats[180];
    private int head;
-   private final PerfTrace.Stats scratch = new PerfTrace.Stats();
+   private final Stats scratch = new Stats();
    private static final OperatingSystemMXBean OS_BEAN = (OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
 
    private PerfTrace() {
@@ -63,7 +63,7 @@ public final class PerfTrace {
 
    public void frameEnd(float var1, float var2, float var3, float var4, float var5, int var6, long var7, int var9, int var10, int var11, int var12) {
       long var13 = System.nanoTime();
-      PerfTrace.Stats var15 = this.scratch;
+      Stats var15 = this.scratch;
       long var16 = 0L;
 
       for (int var18 = 1; var18 < this.accNs.length; var18++) {
@@ -135,8 +135,8 @@ public final class PerfTrace {
       return (float)this.accNs[var1] / 1000000.0F;
    }
 
-   private static PerfTrace.Stats copy(PerfTrace.Stats var0) {
-      PerfTrace.Stats var1 = new PerfTrace.Stats();
+   private static Stats copy(Stats var0) {
+      Stats var1 = new Stats();
       var1.wallNs = var0.wallNs;
       var1.frameMs = var0.frameMs;
       var1.pollMs = var0.pollMs;
@@ -170,13 +170,13 @@ public final class PerfTrace {
       return var1;
    }
 
-   public int snapshot(int var1, List<PerfTrace.Stats> var2) {
+   public int snapshot(int var1, List<Stats> var2) {
       synchronized (this.ring) {
          int var4 = 0;
 
          for (int var5 = 0; var5 < 180 && var4 < var1; var5++) {
             int var6 = (this.head - 1 - var5 + 360) % 180;
-            PerfTrace.Stats var7 = this.ring[var6];
+            Stats var7 = this.ring[var6];
             if (var7 != null) {
                var2.add(0, var7);
                var4++;
@@ -196,7 +196,7 @@ public final class PerfTrace {
       return var0 < 0.0 ? -1.0F : (float)Math.round(var0 * 100.0);
    }
 
-   public static double[] aggregate(List<PerfTrace.Stats> var0) {
+   public static double[] aggregate(List<Stats> var0) {
       double[] var1 = new double[15];
       if (var0 != null && !var0.isEmpty()) {
          int var2 = var0.size();
@@ -204,7 +204,7 @@ public final class PerfTrace {
          double[] var5 = new double[var2];
 
          for (int var6 = 0; var6 < var2; var6++) {
-            PerfTrace.Stats var7 = (PerfTrace.Stats)var0.get(var6);
+            Stats var7 = (Stats)var0.get(var6);
             var3 += (double)var7.frameMs;
             var5[var6] = (double)var7.frameMs;
             var1[4] += (double)var7.pollMs;
@@ -233,7 +233,7 @@ public final class PerfTrace {
       }
    }
 
-   public static String heartbeatLine(double[] var0, int var1, PerfTrace.Stats var2, int var3) {
+   public static String heartbeatLine(double[] var0, int var1, Stats var2, int var3) {
       int var4 = Math.max(1, var1);
       return String.format(
          Locale.ROOT,

@@ -55,6 +55,21 @@ public final class RmlHost {
         fbH = height;
         long t0 = System.nanoTime();
         try {
+            // STAGE-2 FIX (HeadlessTest SIGSEGV gate): the R13 comparison host
+            // loads the same libstrata_rml.so - refuse to do that unless a live
+            // GL context is current (windowed game / GLGate). In a headless
+            // process the bridge would half-initialize and any later tick
+            // walks freed elements; the guard makes the failure honest and
+            // the .so never loads.
+            try {
+                if (org.lwjgl.opengl.GL.getCapabilities() == null) {
+                    throw new IllegalStateException("no live GL capabilities");
+                }
+            } catch (Throwable t) {
+                throw new IllegalStateException(
+                    "headless guard: no live GL context - the RmlUi prototype host "
+                    + "is disabled in headless processes", t);
+            }
             Path libPath = Path.of("lib/native/libstrata_rml.so");
             if (Files.exists(libPath)) {
                 System.load(libPath.toAbsolutePath().toString());

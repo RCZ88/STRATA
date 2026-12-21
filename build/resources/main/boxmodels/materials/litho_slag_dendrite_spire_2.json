@@ -1,0 +1,38 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "litho_slag_dendrite_spire_2",
+  "note": "ROUND 11 newly-authored ground-stage prop (the ROUND 7B audit found no authoring source for this FLORA_PROP_MODELS entry; this is a NEW asset in the established grammar, not a restored original). Colours bind to the base species' textures so the juvenile reads as the same lifeform as its landmark.",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#2b2d30",
+      "texture": "ash_soil",
+      "textureAsset": "ash_soil",
+      "target": "block"
+    },
+    {
+      "color": "#1b191d",
+      "texture": "cinder_glass",
+      "textureAsset": "cinder_glass",
+      "target": "block"
+    },
+    {
+      "color": "#ff6a1a",
+      "texture": "arc_conduit_core",
+      "textureAsset": "arc_conduit_core",
+      "target": "block"
+    },
+    {
+      "color": "#d94814",
+      "texture": "cinder_glass",
+      "textureAsset": "cinder_glass",
+      "target": "block"
+    },
+    {
+      "color": "#22252a",
+      "texture": "cast_iron_plate",
+      "textureAsset": "cast_iron_plate",
+      "target": "block"
+    }
+  ]
+}

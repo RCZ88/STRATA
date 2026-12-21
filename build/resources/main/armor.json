@@ -1,0 +1,816 @@
+{
+ "format": "strata.armor.v1",
+ "comment": "v5.9.1 PHASE 3 armor manifest - 5 sets x MK I-III x 4 slots. DR totals cap at 0.75; hazardResist stacks to 1.0; 2-piece = +25% set poiseResist, 4-piece = set hazard immunity pulse. The 10 pieces originally flagged broken failed the DesignBridge re-export and were hidden from loot/crafting until reshipped - dropping in a fixed armor_*.json needs zero code changes. ROUND 12 re-authored five of them through the model grammar (charter_shift mk1_chest/mk2_head/mk2_chest, vanguard_sluice mk1_chest, bathysphere mk3_chest) and un-hid them; the five _copy keys remain broken (their non-copy twins ship the fixed geometry).",
+ "setBonuses": {
+  "pieces2": {
+   "poiseResistMul": 1.25
+  },
+  "pieces4": {
+   "hazardImmune": true
+  }
+ },
+ "pieces": [
+  {
+   "key": "armor_vanguard_sluice_mk1_head",
+   "set": "vanguard_sluice",
+   "mk": 1,
+   "slot": "HEAD",
+   "name": "VANGUARD SLUICE MKI HEAD",
+   "dr": 0.052,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "kinetic": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk1_chest",
+   "set": "vanguard_sluice",
+   "mk": 1,
+   "slot": "CHEST",
+   "name": "VANGUARD SLUICE MKI CHEST",
+   "dr": 0.091,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "kinetic": 0.15
+   },
+   "stack": 1,
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
+  },
+  {
+   "key": "armor_vanguard_sluice_mk1_legs",
+   "set": "vanguard_sluice",
+   "mk": 1,
+   "slot": "LEGS",
+   "name": "VANGUARD SLUICE MKI LEGS",
+   "dr": 0.078,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "kinetic": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk1_boots",
+   "set": "vanguard_sluice",
+   "mk": 1,
+   "slot": "BOOTS",
+   "name": "VANGUARD SLUICE MKI BOOTS",
+   "dr": 0.039,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "kinetic": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk2_head",
+   "set": "vanguard_sluice",
+   "mk": 2,
+   "slot": "HEAD",
+   "name": "VANGUARD SLUICE MKII HEAD",
+   "dr": 0.104,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "kinetic": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk2_chest",
+   "set": "vanguard_sluice",
+   "mk": 2,
+   "slot": "CHEST",
+   "name": "VANGUARD SLUICE MKII CHEST",
+   "dr": 0.182,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "kinetic": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk2_legs",
+   "set": "vanguard_sluice",
+   "mk": 2,
+   "slot": "LEGS",
+   "name": "VANGUARD SLUICE MKII LEGS",
+   "dr": 0.156,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "kinetic": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk2_boots",
+   "set": "vanguard_sluice",
+   "mk": 2,
+   "slot": "BOOTS",
+   "name": "VANGUARD SLUICE MKII BOOTS",
+   "dr": 0.078,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "kinetic": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk3_head",
+   "set": "vanguard_sluice",
+   "mk": 3,
+   "slot": "HEAD",
+   "name": "VANGUARD SLUICE MKIII HEAD",
+   "dr": 0.156,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "kinetic": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk3_chest",
+   "set": "vanguard_sluice",
+   "mk": 3,
+   "slot": "CHEST",
+   "name": "VANGUARD SLUICE MKIII CHEST",
+   "dr": 0.273,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "kinetic": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk3_legs",
+   "set": "vanguard_sluice",
+   "mk": 3,
+   "slot": "LEGS",
+   "name": "VANGUARD SLUICE MKIII LEGS",
+   "dr": 0.234,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "kinetic": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_vanguard_sluice_mk3_boots",
+   "set": "vanguard_sluice",
+   "mk": 3,
+   "slot": "BOOTS",
+   "name": "VANGUARD SLUICE MKIII BOOTS",
+   "dr": 0.117,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "kinetic": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk1_head",
+   "set": "kiln_breaker",
+   "mk": 1,
+   "slot": "HEAD",
+   "name": "KILN BREAKER MKI HEAD",
+   "dr": 0.052,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thermal": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk1_chest",
+   "set": "kiln_breaker",
+   "mk": 1,
+   "slot": "CHEST",
+   "name": "KILN BREAKER MKI CHEST",
+   "dr": 0.091,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thermal": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk1_legs",
+   "set": "kiln_breaker",
+   "mk": 1,
+   "slot": "LEGS",
+   "name": "KILN BREAKER MKI LEGS",
+   "dr": 0.078,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thermal": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk1_boots",
+   "set": "kiln_breaker",
+   "mk": 1,
+   "slot": "BOOTS",
+   "name": "KILN BREAKER MKI BOOTS",
+   "dr": 0.039,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thermal": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk2_head",
+   "set": "kiln_breaker",
+   "mk": 2,
+   "slot": "HEAD",
+   "name": "KILN BREAKER MKII HEAD",
+   "dr": 0.104,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thermal": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk2_chest",
+   "set": "kiln_breaker",
+   "mk": 2,
+   "slot": "CHEST",
+   "name": "KILN BREAKER MKII CHEST",
+   "dr": 0.182,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thermal": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk2_legs",
+   "set": "kiln_breaker",
+   "mk": 2,
+   "slot": "LEGS",
+   "name": "KILN BREAKER MKII LEGS",
+   "dr": 0.156,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thermal": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk2_boots",
+   "set": "kiln_breaker",
+   "mk": 2,
+   "slot": "BOOTS",
+   "name": "KILN BREAKER MKII BOOTS",
+   "dr": 0.078,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thermal": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk3_head",
+   "set": "kiln_breaker",
+   "mk": 3,
+   "slot": "HEAD",
+   "name": "KILN BREAKER MKIII HEAD",
+   "dr": 0.156,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thermal": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk3_chest",
+   "set": "kiln_breaker",
+   "mk": 3,
+   "slot": "CHEST",
+   "name": "KILN BREAKER MKIII CHEST",
+   "dr": 0.273,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thermal": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk3_legs",
+   "set": "kiln_breaker",
+   "mk": 3,
+   "slot": "LEGS",
+   "name": "KILN BREAKER MKIII LEGS",
+   "dr": 0.234,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thermal": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_kiln_breaker_mk3_boots",
+   "set": "kiln_breaker",
+   "mk": 3,
+   "slot": "BOOTS",
+   "name": "KILN BREAKER MKIII BOOTS",
+   "dr": 0.117,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thermal": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk1_head",
+   "set": "bathysphere",
+   "mk": 1,
+   "slot": "HEAD",
+   "name": "BATHYSPHERE MKI HEAD",
+   "dr": 0.052,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "pressure": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk1_chest",
+   "set": "bathysphere",
+   "mk": 1,
+   "slot": "CHEST",
+   "name": "BATHYSPHERE MKI CHEST",
+   "dr": 0.091,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "pressure": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk1_legs",
+   "set": "bathysphere",
+   "mk": 1,
+   "slot": "LEGS",
+   "name": "BATHYSPHERE MKI LEGS",
+   "dr": 0.078,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "pressure": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk1_boots",
+   "set": "bathysphere",
+   "mk": 1,
+   "slot": "BOOTS",
+   "name": "BATHYSPHERE MKI BOOTS",
+   "dr": 0.039,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "pressure": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk2_head",
+   "set": "bathysphere",
+   "mk": 2,
+   "slot": "HEAD",
+   "name": "BATHYSPHERE MKII HEAD",
+   "dr": 0.104,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "pressure": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk2_chest",
+   "set": "bathysphere",
+   "mk": 2,
+   "slot": "CHEST",
+   "name": "BATHYSPHERE MKII CHEST",
+   "dr": 0.182,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "pressure": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk2_legs",
+   "set": "bathysphere",
+   "mk": 2,
+   "slot": "LEGS",
+   "name": "BATHYSPHERE MKII LEGS",
+   "dr": 0.156,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "pressure": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk2_boots",
+   "set": "bathysphere",
+   "mk": 2,
+   "slot": "BOOTS",
+   "name": "BATHYSPHERE MKII BOOTS",
+   "dr": 0.078,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "pressure": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk3_head",
+   "set": "bathysphere",
+   "mk": 3,
+   "slot": "HEAD",
+   "name": "BATHYSPHERE MKIII HEAD",
+   "dr": 0.156,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "pressure": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk3_chest",
+   "set": "bathysphere",
+   "mk": 3,
+   "slot": "CHEST",
+   "name": "BATHYSPHERE MKIII CHEST",
+   "dr": 0.273,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "pressure": 0.45
+   },
+   "stack": 1,
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
+  },
+  {
+   "key": "armor_bathysphere_mk3_legs",
+   "set": "bathysphere",
+   "mk": 3,
+   "slot": "LEGS",
+   "name": "BATHYSPHERE MKIII LEGS",
+   "dr": 0.234,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "pressure": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_bathysphere_mk3_boots",
+   "set": "bathysphere",
+   "mk": 3,
+   "slot": "BOOTS",
+   "name": "BATHYSPHERE MKIII BOOTS",
+   "dr": 0.117,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "pressure": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk1_head",
+   "set": "solis_loom",
+   "mk": 1,
+   "slot": "HEAD",
+   "name": "SOLIS LOOM MKI HEAD",
+   "dr": 0.052,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thin_air": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk1_chest",
+   "set": "solis_loom",
+   "mk": 1,
+   "slot": "CHEST",
+   "name": "SOLIS LOOM MKI CHEST",
+   "dr": 0.091,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thin_air": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk1_legs",
+   "set": "solis_loom",
+   "mk": 1,
+   "slot": "LEGS",
+   "name": "SOLIS LOOM MKI LEGS",
+   "dr": 0.078,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thin_air": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk1_boots",
+   "set": "solis_loom",
+   "mk": 1,
+   "slot": "BOOTS",
+   "name": "SOLIS LOOM MKI BOOTS",
+   "dr": 0.039,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "thin_air": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk2_head",
+   "set": "solis_loom",
+   "mk": 2,
+   "slot": "HEAD",
+   "name": "SOLIS LOOM MKII HEAD",
+   "dr": 0.104,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thin_air": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk2_chest",
+   "set": "solis_loom",
+   "mk": 2,
+   "slot": "CHEST",
+   "name": "SOLIS LOOM MKII CHEST",
+   "dr": 0.182,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thin_air": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk2_legs",
+   "set": "solis_loom",
+   "mk": 2,
+   "slot": "LEGS",
+   "name": "SOLIS LOOM MKII LEGS",
+   "dr": 0.156,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thin_air": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk2_boots",
+   "set": "solis_loom",
+   "mk": 2,
+   "slot": "BOOTS",
+   "name": "SOLIS LOOM MKII BOOTS",
+   "dr": 0.078,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "thin_air": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk3_head",
+   "set": "solis_loom",
+   "mk": 3,
+   "slot": "HEAD",
+   "name": "SOLIS LOOM MKIII HEAD",
+   "dr": 0.156,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thin_air": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk3_chest",
+   "set": "solis_loom",
+   "mk": 3,
+   "slot": "CHEST",
+   "name": "SOLIS LOOM MKIII CHEST",
+   "dr": 0.273,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thin_air": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk3_legs",
+   "set": "solis_loom",
+   "mk": 3,
+   "slot": "LEGS",
+   "name": "SOLIS LOOM MKIII LEGS",
+   "dr": 0.234,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thin_air": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_solis_loom_mk3_boots",
+   "set": "solis_loom",
+   "mk": 3,
+   "slot": "BOOTS",
+   "name": "SOLIS LOOM MKIII BOOTS",
+   "dr": 0.117,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "thin_air": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk1_head",
+   "set": "charter_shift",
+   "mk": 1,
+   "slot": "HEAD",
+   "name": "CHARTER SHIFT MKI HEAD",
+   "dr": 0.052,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "gloom": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk1_chest",
+   "set": "charter_shift",
+   "mk": 1,
+   "slot": "CHEST",
+   "name": "CHARTER SHIFT MKI CHEST",
+   "dr": 0.091,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "gloom": 0.15
+   },
+   "stack": 1,
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
+  },
+  {
+   "key": "armor_charter_shift_mk1_legs",
+   "set": "charter_shift",
+   "mk": 1,
+   "slot": "LEGS",
+   "name": "CHARTER SHIFT MKI LEGS",
+   "dr": 0.078,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "gloom": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk1_boots",
+   "set": "charter_shift",
+   "mk": 1,
+   "slot": "BOOTS",
+   "name": "CHARTER SHIFT MKI BOOTS",
+   "dr": 0.039,
+   "poiseResist": 0.05,
+   "hazardResist": {
+    "gloom": 0.15
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk2_head",
+   "set": "charter_shift",
+   "mk": 2,
+   "slot": "HEAD",
+   "name": "CHARTER SHIFT MKII HEAD",
+   "dr": 0.104,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "gloom": 0.3
+   },
+   "stack": 1,
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
+  },
+  {
+   "key": "armor_charter_shift_mk2_chest",
+   "set": "charter_shift",
+   "mk": 2,
+   "slot": "CHEST",
+   "name": "CHARTER SHIFT MKII CHEST",
+   "dr": 0.182,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "gloom": 0.3
+   },
+   "stack": 1,
+   "broken": false,
+   "brokenReason": "DesignBridge export failed - awaiting artist re-export; hidden from loot/crafting",
+   "note": "ROUND 12 re-shipped: model authored through the DesignBridge grammar (scripts/round12/assets/boxmodels/*.model)"
+  },
+  {
+   "key": "armor_charter_shift_mk2_legs",
+   "set": "charter_shift",
+   "mk": 2,
+   "slot": "LEGS",
+   "name": "CHARTER SHIFT MKII LEGS",
+   "dr": 0.156,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "gloom": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk2_boots",
+   "set": "charter_shift",
+   "mk": 2,
+   "slot": "BOOTS",
+   "name": "CHARTER SHIFT MKII BOOTS",
+   "dr": 0.078,
+   "poiseResist": 0.1,
+   "hazardResist": {
+    "gloom": 0.3
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk3_head",
+   "set": "charter_shift",
+   "mk": 3,
+   "slot": "HEAD",
+   "name": "CHARTER SHIFT MKIII HEAD",
+   "dr": 0.156,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "gloom": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk3_chest",
+   "set": "charter_shift",
+   "mk": 3,
+   "slot": "CHEST",
+   "name": "CHARTER SHIFT MKIII CHEST",
+   "dr": 0.273,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "gloom": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk3_legs",
+   "set": "charter_shift",
+   "mk": 3,
+   "slot": "LEGS",
+   "name": "CHARTER SHIFT MKIII LEGS",
+   "dr": 0.234,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "gloom": 0.45
+   },
+   "stack": 1
+  },
+  {
+   "key": "armor_charter_shift_mk3_boots",
+   "set": "charter_shift",
+   "mk": 3,
+   "slot": "BOOTS",
+   "name": "CHARTER SHIFT MKIII BOOTS",
+   "dr": 0.117,
+   "poiseResist": 0.15,
+   "hazardResist": {
+    "gloom": 0.45
+   },
+   "stack": 1
+  }
+ ],
+ "broken": [
+  "armor_charter_shift_mk1",
+  "armor_charter_shift_mk2",
+  "armor_charter_shift_mk1_chest_copy",
+  "armor_charter_shift_mk2_head_copy",
+  "armor_charter_shift_mk2_chest_copy"
+ ]
+}

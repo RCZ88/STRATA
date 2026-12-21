@@ -18,21 +18,21 @@ public final class WorldStateLedger {
    public static final String PREFIX_POI_LOOT = "poi.loot.";
    public static final String KEY_FOUNDRY_DEFEAT = "boss.defeated.foundry.";
    public static final String KEY_FORGE_DEFEAT = "boss.defeated.forge.";
-   private final Map<String, WorldStateLedger.Entry> map = new HashMap<>();
-   private final List<WorldStateLedger.Listener> listeners = new CopyOnWriteArrayList<>();
+   private final Map<String, Entry> map = new HashMap<>();
+   private final List<Listener> listeners = new CopyOnWriteArrayList<>();
 
-   public void addListener(WorldStateLedger.Listener var1) {
+   public void addListener(Listener var1) {
       if (var1 != null && !this.listeners.contains(var1)) {
          this.listeners.add(var1);
       }
    }
 
-   public void removeListener(WorldStateLedger.Listener var1) {
+   public void removeListener(Listener var1) {
       this.listeners.remove(var1);
    }
 
-   private void fire(String var1, WorldStateLedger.Entry var2) {
-      for (WorldStateLedger.Listener var4 : this.listeners) {
+   private void fire(String var1, Entry var2) {
+      for (Listener var4 : this.listeners) {
          try {
             var4.onLedgerChange(var1, var2.type, var2.vNum, var2.vStr);
          } catch (Throwable var6) {
@@ -41,34 +41,34 @@ public final class WorldStateLedger {
    }
 
    public int getInt(String var1, int var2) {
-      WorldStateLedger.Entry var3 = this.map.get(var1);
+      Entry var3 = this.map.get(var1);
       return var3 == null ? var2 : (int)var3.vNum;
    }
 
    public void setInt(String var1, int var2) {
-      WorldStateLedger.Entry var3 = new WorldStateLedger.Entry("int", (double)var2, null);
+      Entry var3 = new Entry("int", (double)var2, null);
       this.map.put(var1, var3);
       this.fire(var1, var3);
    }
 
    public boolean getBool(String var1) {
-      WorldStateLedger.Entry var2 = this.map.get(var1);
+      Entry var2 = this.map.get(var1);
       return var2 != null && var2.vNum != 0.0;
    }
 
    public void setBool(String var1, boolean var2) {
-      WorldStateLedger.Entry var3 = new WorldStateLedger.Entry("bool", var2 ? 1.0 : 0.0, null);
+      Entry var3 = new Entry("bool", var2 ? 1.0 : 0.0, null);
       this.map.put(var1, var3);
       this.fire(var1, var3);
    }
 
    public String getString(String var1, String var2) {
-      WorldStateLedger.Entry var3 = this.map.get(var1);
+      Entry var3 = this.map.get(var1);
       return var3 == null ? var2 : var3.vStr;
    }
 
    public void setString(String var1, String var2) {
-      WorldStateLedger.Entry var3 = new WorldStateLedger.Entry("str", 0.0, var2);
+      Entry var3 = new Entry("str", 0.0, var2);
       this.map.put(var1, var3);
       this.fire(var1, var3);
    }
@@ -109,7 +109,7 @@ public final class WorldStateLedger {
 
    public void applyDefeats(Set<Long> var1, Set<Long> var2) {
       for (Map.Entry var4 : this.map.entrySet()) {
-         if (((WorldStateLedger.Entry)var4.getValue()).type.equals("int") && ((WorldStateLedger.Entry)var4.getValue()).vNum != 0.0) {
+         if (((Entry)var4.getValue()).type.equals("int") && ((Entry)var4.getValue()).vNum != 0.0) {
             try {
                if (((String)var4.getKey()).startsWith("boss.defeated.foundry.")) {
                   var1.add(Long.parseLong(((String)var4.getKey()).substring("boss.defeated.foundry.".length())));
@@ -123,7 +123,7 @@ public final class WorldStateLedger {
    }
 
    private void setQuiet(String var1, String var2, double var3, String var5) {
-      this.map.put(var1, new WorldStateLedger.Entry(var2, var3, var5));
+      this.map.put(var1, new Entry(var2, var3, var5));
    }
 
    public void loadFrom(SaveManager var1, long var2) {
@@ -138,10 +138,10 @@ public final class WorldStateLedger {
                switch (var8) {
                   case "int":
                   case "bool":
-                     this.map.put(var7, new WorldStateLedger.Entry(var8, var9 == null ? 0.0 : var9, null));
+                     this.map.put(var7, new Entry(var8, var9 == null ? 0.0 : var9, null));
                      break;
                   case "str":
-                     this.map.put(var7, new WorldStateLedger.Entry(var8, 0.0, var10));
+                     this.map.put(var7, new Entry(var8, 0.0, var10));
                }
             }
          } catch (Exception var13) {
@@ -161,8 +161,8 @@ public final class WorldStateLedger {
             for (Map.Entry var6 : this.map.entrySet()) {
                var12.setLong(1, var2);
                var12.setString(2, (String)var6.getKey());
-               var12.setString(3, ((WorldStateLedger.Entry)var6.getValue()).type);
-               WorldStateLedger.Entry var7 = (WorldStateLedger.Entry)var6.getValue();
+               var12.setString(3, ((Entry)var6.getValue()).type);
+               Entry var7 = (Entry)var6.getValue();
                if (var7.type.equals("str")) {
                   var12.setNull(4, 7);
                   var12.setString(5, var7.vStr);
@@ -187,9 +187,9 @@ public final class WorldStateLedger {
             var2.put(
                (String)var4.getKey(),
                new String[]{
-                  ((WorldStateLedger.Entry)var4.getValue()).type,
-                  Double.toString(((WorldStateLedger.Entry)var4.getValue()).vNum),
-                  ((WorldStateLedger.Entry)var4.getValue()).vStr
+                  ((Entry)var4.getValue()).type,
+                  Double.toString(((Entry)var4.getValue()).vNum),
+                  ((Entry)var4.getValue()).vStr
                }
             );
          }

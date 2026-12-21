@@ -26,7 +26,7 @@ public final class MobManager {
     * readable by the renderer for decals. */
    public final DangerVolume.Manager dangerVolumes = new DangerVolume.Manager();
    /** R15 (S8): the live boss slam decal volumes, keyed per boss instance */
-   private final java.util.HashMap<String, DangerVolume> bossDecals = new java.util.HashMap<>();
+   private final HashMap<String, DangerVolume> bossDecals = new HashMap<>();
    /** the World the update() loop is currently stepping (for decal audio) */
    private World worldRef;
    /** v5.9 pathing (mission B): the ONE time-budgeted A* instance - the
@@ -56,7 +56,7 @@ public final class MobManager {
    public Consumer<IronColossus> colossusDeathHook;
    public Consumer<KilnWarden> kilnWardenDeathHook;
    public Consumer<Mob> bossDeathHook;
-   private static final Map<String, MobManager.BossDef> BOSS_DEFS = loadBossDefs();
+   private static final Map<String, BossDef> BOSS_DEFS = loadBossDefs();
 
    // ------------------------------------------------------------------
    // v5.9 F3 entity stats (mission C): census snapshot refreshed at the END
@@ -76,10 +76,10 @@ public final class MobManager {
    public int stuckTotal;
 
    /** R15 (S8): read access for the BossPhases data layer. */
-   public static Map<String, MobManager.BossDef> bossDefMap() {
+   public static Map<String, BossDef> bossDefMap() {
       return BOSS_DEFS;
    }
-   private final ArrayList<MobManager.PendingSpawn> pendingSpawns = new ArrayList<>();
+   private final ArrayList<PendingSpawn> pendingSpawns = new ArrayList<>();
 
    public MobManager() {
       this(343789L);
@@ -348,7 +348,7 @@ public final class MobManager {
             System.out.println("[spawn] boss kind " + var9 + " is not a boss");
             return null;
          } else {
-            MobManager.BossDef var11 = bossDef(var1);
+            BossDef var11 = bossDef(var1);
             if (var11 != null) {
                if (var11.health > 0) {
                   ((Mob)var10).maxHealth = (float)var11.health;
@@ -411,7 +411,7 @@ public final class MobManager {
       }
    }
 
-   private static Map<String, MobManager.BossDef> loadBossDefs() {
+   private static Map<String, BossDef> loadBossDefs() {
       HashMap var0 = new HashMap();
 
       try {
@@ -431,7 +431,7 @@ public final class MobManager {
 
                   var0.put(
                      var5.get("id").getAsString(),
-                     new MobManager.BossDef(
+                     new BossDef(
                         var5.get("id").getAsString(),
                         var5.has("kind") ? var5.get("kind").getAsString() : "",
                         var6,
@@ -461,16 +461,16 @@ public final class MobManager {
       }
    }
 
-   public static MobManager.BossDef bossDef(String var0) {
+   public static BossDef bossDef(String var0) {
       if (var0 == null) {
          return null;
       } else {
          String var1 = var0.toLowerCase();
-         MobManager.BossDef var2 = BOSS_DEFS.get(var1);
+         BossDef var2 = BOSS_DEFS.get(var1);
          if (var2 != null) {
             return var2;
          } else {
-            for (MobManager.BossDef var4 : BOSS_DEFS.values()) {
+            for (BossDef var4 : BOSS_DEFS.values()) {
                if (var4.aliases.contains(var1) || var4.kind.equals(var1)) {
                   return var4;
                }
@@ -488,17 +488,17 @@ public final class MobManager {
    /** STRATA 1.0 PHASE 6: elite rig resolution (own key if shipped, fallback
     * otherwise; swap-in later needs zero code change). */
    private static String eliteModel(String var0, String var1) {
-      MobManager.BossDef var2 = bossDef(var0);
+      BossDef var2 = bossDef(var0);
       return var2 != null && var2.model != null ? var2.model : var1;
    }
 
    private static float eliteScale(String var0, float var1) {
-      MobManager.BossDef var2 = bossDef(var0);
+      BossDef var2 = bossDef(var0);
       return var2 != null && var2.renderScale > 0.0F ? var2.renderScale : var1;
    }
 
    private static boolean eliteIsTwin(String var0) {
-      MobManager.BossDef var2 = bossDef(var0);
+      BossDef var2 = bossDef(var0);
       return var2 != null && var2.twin;
    }
 
@@ -977,7 +977,7 @@ public final class MobManager {
       }
 
       // v5.6.1: /difficulty peaceful - existing hostiles quietly leave (bosses stay)
-      if (bf.game.GameState.difficulty == 0) {
+      if (GameState.difficulty == 0) {
          Iterator<Mob> varPeace = this.mobs.iterator();
          while (varPeace.hasNext()) {
             Mob varPeaceMob = varPeace.next();
@@ -990,7 +990,7 @@ public final class MobManager {
       }
 
       for (int var27 = this.pendingSpawns.size() - 1; var27 >= 0; var27--) {
-         MobManager.PendingSpawn var29 = this.pendingSpawns.get(var27);
+         PendingSpawn var29 = this.pendingSpawns.get(var27);
          if (var29.ticksLeft() <= 1) {
             // STRATA 1.0 PHASE 4: every released table mob can materialize
             // from a deferred dark spawn, not just the gloom lurker.
@@ -1001,14 +1001,14 @@ public final class MobManager {
 
             this.pendingSpawns.remove(var27);
          } else {
-            this.pendingSpawns.set(var27, new MobManager.PendingSpawn(var29.kind(), var29.x(), var29.y(), var29.z(), var29.ticksLeft() - 1));
+            this.pendingSpawns.set(var27, new PendingSpawn(var29.kind(), var29.x(), var29.y(), var29.z(), var29.ticksLeft() - 1));
          }
       }
 
       if (--this.spawnCd <= 0) {
          this.spawnCd = 40 + this.rng.nextInt(50);
          // v5.6.1: /difficulty peaceful - no ambient hostile spawns at all
-         if (bf.game.GameState.difficulty > 0) {
+         if (GameState.difficulty > 0) {
          int var28 = 0;
          int var30 = 0;
          int var36 = 0;
@@ -1088,7 +1088,7 @@ public final class MobManager {
                // prism_wraith. Rigs resolve through the DesignBridge fallback
                // chain; deferred entries never spawn. Real subclasses spawn
                // (never plain Mob) so every ambient renders.
-               java.util.List<String> var82 = SpawnTables.get().base(var76);
+               List<String> var82 = SpawnTables.get().base(var76);
 
                for (int var21t = 0; var21t < 4 && !var82.isEmpty(); var21t++) {
                   String var82s = var82.get(this.rng.nextInt(var82.size()));
@@ -1142,7 +1142,7 @@ public final class MobManager {
             double[] var69 = this.findSpot(var1, var2, 10, 26);
             if (var69 != null) {
                int var69s = var1.gen.getStratumAt((int)Math.floor(var69[0]), (int)Math.floor(var69[2]));
-               java.util.List<String> var69w = SpawnTables.get().wildlife(var69s);
+               List<String> var69w = SpawnTables.get().wildlife(var69s);
                if (!var69w.isEmpty()) {
                   String var69k = var69w.get(this.rng.nextInt(var69w.size()));
                   Mob var69m = SpawnTables.get().create(var69k, var69[0], var69[1], var69[2], this.rng);
@@ -1186,7 +1186,7 @@ public final class MobManager {
                int var95 = Math.max(var1.getBlk(var79, var85, var90), var1.getSky(var79, var85 + 1, var90));
                boolean var100 = this.hostileSpawnGate != null && this.hostileSpawnGate.test(var79, var90);
                if (var95 <= 10 && !var100) {
-                  this.pendingSpawns.add(new MobManager.PendingSpawn("gloom_lurker", var71[0], var71[1], var71[2], 30));
+                  this.pendingSpawns.add(new PendingSpawn("gloom_lurker", var71[0], var71[1], var71[2], 30));
                   if (var4 != null) {
                      var4.toast("THE FLOOR RIPPLES NEARBY...");
                   }
@@ -1587,7 +1587,7 @@ public final class MobManager {
    /** R15 (S8): spawn/maintain/cancel one boss slam telegraph decal per
     * boss instance (edge-detected on the boss's own telegraph flag). */
    private void bossSlamDecal(Mob var0, boolean var1, String var2, GameState var3) {
-      if (!bf.game.AttackDefs.loaded()) {
+      if (!AttackDefs.loaded()) {
          return;
       } else {
          // v5.9 unfreeze: compose the per-boss key ONCE and cache it on the
@@ -1600,7 +1600,7 @@ public final class MobManager {
          }
          DangerVolume var5 = this.bossDecals.get(var4);
          if (var1 && (var5 == null || var5.done())) {
-            bf.game.AttackDefs.Def var6 = bf.game.AttackDefs.byId(var2);
+            AttackDefs.Def var6 = AttackDefs.byId(var2);
             if (var6 != null) {
                DangerVolume var7 = new DangerVolume(var6, "boss:" + var0.kind, var0.x, var0.y, var0.z, (float)Math.toDegrees((double)var0.yaw), true, var6.damageScale, var6.poiseScale);
                var7.damageAuthority = false;
@@ -1637,17 +1637,48 @@ public final class MobManager {
             var5.hitstopTicks = 3;
             var5.toast("PARRY!");
             var5.audio.play(var1.world(), "parry", var1.x, var1.y + 1.4, var1.z, 1.2F);
-            // R18 W4 (F3): the parry is a MOMENT — a 150 ms window beat the
-            // attack, reward the read: trauma snap + a small FOV punch.
-            var5.fx.addTrauma(0.25F);
-            var5.fx.kickFov(4.0F);
+            // R2/T1 (A3 connect): the named parry camera moment (trauma
+            // 0.26 + FOV -4.5 + 88 ms hit-stop + flash) - the values the old
+            // addTrauma(0.25)/kickFov(4.0) pair approximated, one owner.
+            var5.camera.parry();
          }
 
          return false;
       } else {
          boolean var6 = var1.damage(var3, var4);
-         if (var6 && var2.gloomTagged) {
-            var1.dimmedTicks = 120;
+         if (var6) {
+            if (var2.gloomTagged) {
+               var1.dimmedTicks = 120;
+            }
+
+            // R2/T1 + R2-c/T2: THE central post-success player-damage hook
+            // (ONE place - every VIC/Ophir/Solis/DangerVolume contact lands
+            // here after the parry/dodge/i-frame gates). Two presentation
+            // consumers, no second damage resolver: (a) the camera hurt
+            // moment with the source-relative yaw so the roll reads the hit
+            // direction; (b) the A7 directional damage arc, recorded from
+            // the damage authority itself.
+            if (var5 != null && var2 != null) {
+               float hpFracLost = (float)var3 / (float)Player.MAX_HEALTH;
+               // bearing of the source in the engine's yaw grammar - the
+               // SAME convention as CombatFx.onDamaged's damageAngle
+               // (atan2(dx, -dz)) minus the live look yaw, in degrees.
+               float yawDeltaDeg = (float)Math.toDegrees(
+                  Math.atan2(var2.x - var1.x, -(var2.z - var1.z))) - (float)Math.toDegrees(var1.yaw);
+               var5.camera.hurtFrom(Math.min(1.0F, hpFracLost), yawDeltaDeg);
+               var5.hudA7.immersion.recordDamageHit(var2.x, var2.z, var1.x, var1.z,
+                  (float)var3, (float)Player.MAX_HEALTH);
+               // R23 W6 (A6 feel probe, BUILD ONLY): damage site - the ONE
+               // central post-success player-damage hook.
+               if (bf.debug.FeelProbe.ENABLED) {
+                  bf.debug.FeelProbe.noteDamage(System.nanoTime(), (float)var3,
+                     (float)(var2.x - var1.x), (float)(var2.z - var1.z));
+               }
+            } else if (var5 != null) {
+               // sourceless damage (environment): the undirected hurt moment
+               float hpFrac = (float)var3 / (float)Player.MAX_HEALTH;
+               var5.camera.hurt(Math.min(1.0F, hpFrac));
+            }
          }
 
          return var6;

@@ -479,10 +479,14 @@ public final class Observe {
       fPlayerClipTimeMs[s] = vPlayerClipTimeMs;
       bf.game.GameState gs = boundState;
       if (gs != null) {
-         fCameraTrauma[s] = gs.fx.trauma;
-         fCameraFovDeg[s] = gs.fx.fovKick;
-         fCameraRollDeg[s] = (float)Math.toDegrees((double)gs.fx.shakeRoll);
-         fHitStopMs[s] = (float)gs.hitstopTicks * 50.0F;
+         // R2/T1: the camera channels moved to GameState.camera (the fx
+         // mirror only updates at add-time; the observe capture reads the
+         // LIVE accumulators). Roll is read before the roll-gain/clamp are
+         // applied, so the capture keeps the raw channel amplitude.
+         fCameraTrauma[s] = gs.camera.trauma();
+         fCameraFovDeg[s] = gs.camera.fovKick();
+         fCameraRollDeg[s] = 0.0F;
+         fHitStopMs[s] = Math.max((float)gs.hitstopTicks * 50.0F, gs.camera.hitStopMs());
       } else {
          fCameraTrauma[s] = 0.0F;
          fCameraFovDeg[s] = 0.0F;

@@ -1,0 +1,27 @@
+GLGATE REPORT
+PASS world boots and renders (chunks=593)
+PASS FOV choke point live (fov 55 -> 95 -> restored)
+PASS rmlui: RmlUi production host booted (rmlui: init=332.0ms render-ema=NaNms push=0.01ms keys=10 fb=1280x1080 dpi=1.00 stack=0)
+PASS rmlui: pause layout proven (resume button box 380x43)
+PASS rmlui: settings rows registry-driven (15 graphics rows in the model)
+PASS rmlui: confirm NO clicked through the native event path
+PASS rmlui: SETTINGS button click navigated to the graphics tab
+PASS rmlui: APPLY clicked through the native path
+PASS rmlui: hotbar rows bound (9 slots)
+PASS rmlui: pack rows bound (36 slots)
+PASS rmlui: machine block located at 4,65,-29 - driving the real engine open path
+PASS rmlui: machine workspace bound through the engine path (ORE CRUSHER / IDLE)
+PASS rmlui: machine CLOSE click cleared the engine flag (no bounce-back)
+PASS rmlui: fixture files restored after the battery
+PASS rmlui stage3a: the water program resolves the region curl uniforms (uCurlAmp/uCurlWaveLen/uCurlFreq) + the uCamUnder gate
+PASS rmlui stage3a: both fog-bearing shaders declare u_glassAndChamfer (the Gloom-ZONE density carrier, UBO 0/1 untouched)
+PASS rmlui stage3a: the binding-2 biome atmosphere block is a live GL buffer
+PASS rmlui stage3a: S1_overgrown_shelf fog UBO reads back the authored palette (0.663/0.761/0.722 a=1.00)
+PASS rmlui stage3a: the shelf renders the authored gentle ripple (curl 0.05m @ 48m @ 0.06Hz)
+PASS rmlui stage3a: S2_ashen_foundry_basin fog UBO reads back the authored palette (0.180/0.141/0.129 a=1.60)
+PASS rmlui stage3a: S3_abyssal_trench_air fog UBO reads back the authored palette (0.275/0.322/0.361 a=2.20)
+PASS rmlui stage3a: S4_fractured_spire fog UBO reads back the authored palette (0.847/0.886/0.933 a=0.60)
+PASS rmlui stage3a: S3_abyssal_trench_dive fog UBO reads back the authored palette (0.165/0.204/0.235 a=1.50)
+PASS rmlui stage3a: the trench dive renders the authored rollers (curl 0.35m @ 64m @ 0.08Hz)
+GL debug errors: 0
+RESULT: PASS

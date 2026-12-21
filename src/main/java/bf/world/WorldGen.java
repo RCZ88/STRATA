@@ -26,7 +26,7 @@ public final class WorldGen {
    public MacroPrefabStamper macroPrefabs;
    public CampSpawner campSpawner;
    public StarterMachineSpawner starterMachines;
-   private WorldGen.WaterPlane waterPlane;
+   private WaterPlane waterPlane;
    public static final int SEA = 62;
    public static final int WORLD_BOTTOM = 0;
    public static final int DEEP_OCEAN = 0;
@@ -84,10 +84,25 @@ public final class WorldGen {
    private final Noise nClay;
    private final Noise nCherry;
    private static final int REGION = 24;
-   private final Map<Long, List<WorldGen.Building>> regionCache = new LinkedHashMap<>();
+   private final Map<Long, List<Building>> regionCache = new LinkedHashMap<>();
 
-   public void setWaterPlane(WorldGen.WaterPlane var1) {
+   public void setWaterPlane(WaterPlane var1) {
       this.waterPlane = var1;
+   }
+
+   /** R20.2: the water plane Y at a column (the surface water block), with the
+   * documented flat-62 fallback when no hydro field is installed - identical to
+   * the value the terrain pass floods to. Read-only access for placement
+   * contracts (mangrove open-water anchoring). */
+   public int waterPlaneAt(int var1, int var2) {
+      return this.waterPlane != null ? this.waterPlane.at(var1, var2) : 62;
+   }
+
+   /** R20.2: is this column OPEN WATER (a wet column: the terrain surface is
+   * below the water plane, so the column floods)? Deterministic, gen-data
+   * only - safe to call from any decorate() pass for any anchor column. */
+   public boolean isWetColumn(int var1, int var2) {
+      return (int)Math.floor(this.exactHeightAt(var1, var2)) < this.waterPlaneAt(var1, var2);
    }
 
    public WorldGen(long var1) {
@@ -1441,7 +1456,7 @@ public final class WorldGen {
       }
    }
 
-   private List<WorldGen.Building> regionBuildings(int var1, int var2) {
+   private List<Building> regionBuildings(int var1, int var2) {
       long var3 = (long)var1 << 32 ^ (long)var2 & 4294967295L;
       List var5 = this.regionCache.get(var3);
       if (var5 != null) {
@@ -1464,7 +1479,7 @@ public final class WorldGen {
       int var4 = Math.floorDiv(var1.cz, 24);
       boolean var5 = false;
 
-      for (WorldGen.Building var7 : this.regionBuildings(var3, var4)) {
+      for (Building var7 : this.regionBuildings(var3, var4)) {
          if (var7.x <= var1.cx * 16 + 15 && var7.z <= var1.cz * 16 + 15 && var7.x + var7.w >= var1.cx * 16 && var7.z + var7.d >= var1.cz * 16) {
             var5 = true;
             switch (var7.type) {
@@ -1534,7 +1549,7 @@ public final class WorldGen {
       }
    }
 
-   private void hut(Chunk var1, WorldGen.Building var2) {
+   private void hut(Chunk var1, Building var2) {
       int var3 = var2.variant == 0 ? 8 : (var2.variant == 1 ? 50 : 28);
       int var4 = var2.variant == 0 ? 6 : (var2.variant == 1 ? 48 : 28);
       int var5 = var2.variant == 2 ? 91 : 8;
@@ -1577,7 +1592,7 @@ public final class WorldGen {
       this.put(var1, var9 - 1, var11 + 3, var10 - 1, 36, true);
    }
 
-   private void farm(Chunk var1, WorldGen.Building var2) {
+   private void farm(Chunk var1, Building var2) {
       int var7 = var2.x;
       int var8 = var2.z;
       int var9 = var2.x + var2.w - 1;
@@ -1620,7 +1635,7 @@ public final class WorldGen {
       }
    }
 
-   private void well(Chunk var1, WorldGen.Building var2) {
+   private void well(Chunk var1, Building var2) {
       int var3 = var2.y;
       this.box(var1, var2.x, var3, var2.z, var2.x + 2, var3, var2.z + 2, 4, false, true);
       this.put(var1, var2.x + 1, var3, var2.z + 1, 9, true);
@@ -1640,14 +1655,14 @@ public final class WorldGen {
       this.put(var1, var2.x + 1, var3 + 2, var2.z + 1, 36, false);
    }
 
-   private void lamp(Chunk var1, WorldGen.Building var2) {
+   private void lamp(Chunk var1, Building var2) {
       int var3 = this.groundHeight(var2.x, var2.z);
       this.put(var1, var2.x, var3, var2.z, 6, true);
       this.put(var1, var2.x, var3 + 1, var2.z, 6, false);
       this.put(var1, var2.x, var3 + 2, var2.z, 36, false);
    }
 
-   private void ruins(Chunk var1, WorldGen.Building var2) {
+   private void ruins(Chunk var1, Building var2) {
       Rng var3 = Rng.seed2(this.seed, 11799, var2.x, var2.z);
       this.box(var1, var2.x, var2.y, var2.z, var2.x + 6, var2.y, var2.z + 6, 4, false, true);
 
@@ -1669,7 +1684,7 @@ public final class WorldGen {
       }
    }
 
-   private void pyramid(Chunk var1, WorldGen.Building var2) {
+   private void pyramid(Chunk var1, Building var2) {
       for (int var3 = 0; var3 < 5; var3++) {
          int var4 = 5 - var3;
          this.box(var1, var2.x + 5 - var4, var2.y + var3, var2.z + 5 - var4, var2.x + 5 + var4, var2.y + var3, var2.z + 5 + var4, 28, false, true);
@@ -1683,7 +1698,7 @@ public final class WorldGen {
       this.put(var1, var2.x + 5, var2.y + 2, var2.z + 3, 0, true);
    }
 
-   private void vault(Chunk var1, WorldGen.Building var2) {
+   private void vault(Chunk var1, Building var2) {
       this.box(var1, var2.x, var2.y, var2.z, var2.x + 6, var2.y + 4, var2.z + 6, 24, true, true);
       this.box(var1, var2.x + 1, var2.y + 1, var2.z + 1, var2.x + 5, var2.y + 3, var2.z + 5, 0, false, true);
 
@@ -1698,7 +1713,7 @@ public final class WorldGen {
       this.put(var1, var2.x + 3, var2.y + 1, var2.z + 2, 93, true);
    }
 
-   private void witchHut(Chunk var1, WorldGen.Building var2) {
+   private void witchHut(Chunk var1, Building var2) {
       int var3 = Math.max(var2.y, 63);
 
       for (int var4 = var2.x; var4 <= var2.x + 4; var4++) {

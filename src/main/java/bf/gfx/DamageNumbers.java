@@ -6,7 +6,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 public final class DamageNumbers {
-   private final List<DamageNumbers.Num> live = new ArrayList<>();
+   private final List<Num> live = new ArrayList<>();
    private double clock = 0.0;
 
    public void update(float var1) {
@@ -16,7 +16,7 @@ public final class DamageNumbers {
    }
 
    public void add(double var1, double var3, double var5, float var7, boolean var8) {
-      for (DamageNumbers.Num var10 : this.live) {
+      for (Num var10 : this.live) {
          if (Math.abs(var10.x - var1) < 2.0 && Math.abs(var10.y - var3) < 3.0 && Math.abs(var10.z - var5) < 2.0) {
             var10.amount += var7;
             var10.hits++;
@@ -26,7 +26,7 @@ public final class DamageNumbers {
          }
       }
 
-      DamageNumbers.Num var11 = new DamageNumbers.Num();
+      Num var11 = new Num();
       var11.x = var1;
       var11.y = var3;
       var11.z = var5;
@@ -45,7 +45,7 @@ public final class DamageNumbers {
       if (!this.live.isEmpty()) {
          Vector4f var6 = new Vector4f();
 
-         for (DamageNumbers.Num var8 : this.live) {
+         for (Num var8 : this.live) {
             double var9 = this.clock - var8.lastHit;
             float var11 = (float)(1.0 - Math.max(0.0, var9 - 0.9) / 0.7);
             if (!(var11 <= 0.05F)) {

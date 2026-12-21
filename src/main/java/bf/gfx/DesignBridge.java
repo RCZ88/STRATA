@@ -21,7 +21,7 @@ import java.util.Map.Entry;
 import java.util.stream.Stream;
 
 public final class DesignBridge {
-   private final Map<String, DesignBridge.Model> models = new HashMap<>();
+   private final Map<String, Model> models = new HashMap<>();
    private final Map<String, Map<String, String>> materialManifests = new HashMap<>();
    public static final Map<String, String> MODEL_ALIASES = Map.of(
       "valkor_boss", "valkor_iron_colossus",
@@ -142,24 +142,34 @@ public final class DesignBridge {
       "calciform_unspooled_architect_2",
       "calciform_unspooled_architect_3",
       "litho_shear_obsidian_lotus_2",
-      "litho_shear_obsidian_lotus_3"
-   };
-
-   /** ROUND 11: the ORGANIC MESH species carried by flora_prop (241) through
-    * the REMAINING 6-bit shape-variant band (44..63). Each key resolves a
-    * strata.flora.v1 document from /flora/<key>.json through FloraMesh -
-    * real triangle geometry deterministically rebuilt from the same grammar
-    * the DesignBridge Studio flora track compiled. Boxmodel species keep
-    * variants 0..43 bit-for-bit; this table is purely additive. */
-   public static final String[] FLORA_MESH_MODELS = new String[]{
+      "litho_shear_obsidian_lotus_3",
+      // R20.2 (2026.12.19-4 budget law): the four former FLORA_MESH species,
+      // converted to boxmodel props (108/108/72/120 tris - cap 400). They keep
+      // carrier variants 44..47 and the same species keys, so stamped worlds
+      // and the region_flora plans resolve bit-identically - only the render
+      // model changed (organic mesh -> boxmodel prop).
       "flora_grove_duskcap_fern",
       "flora_ashen_bloomthorn_shrub",
       "flora_cap_shelf_mosslet",
       "flora_cedar_refinery_stand"
    };
 
-   /** ROUND 11: first shape-variant index owned by the flora MESH band. */
-   public static final int FLORA_MESH_VARIANT_BASE = 44;
+   /** ROUND 11 / R20.2: the ORGANIC MESH species band carried by flora_prop
+    * (241) through the 6-bit shape-variant band. R20.2 (2026.12.19-4): the
+    * four shipped species measured 1956..3904 triangles against the 400-tri /
+    * 15,600-float hard cap and were CONVERTED to boxmodel props (same keys,
+    * variants 44..47, see FLORA_PROP_MODELS). This band is now EMPTY - the
+    * flora manifest only accepts under-cap organics; FloraMesh.loadAll
+    * refuses over-budget stems with a categorized ASSET error, and refuses
+    * retired-19-1 landmark names with a SYSTEM error (routing law).
+    * Future under-cap organic species join at variants 48..63. */
+   public static final String[] FLORA_MESH_MODELS = new String[]{
+   };
+
+   /** R20.2: first shape-variant index owned by the (now empty, but
+    * contract-preserved) flora MESH band - moved from 44 to 48 because the
+    * four converted species own 44..47 as BOXMODEL props. */
+   public static final int FLORA_MESH_VARIANT_BASE = 48;
 
    /** V5.9: shape-variant index for a flora prop model key, or -1. */
    public static int floraPropVariant(String var0) {
@@ -420,7 +430,7 @@ public final class DesignBridge {
       for (Path var5 : var2) {
          try {
             String var6 = var5.getFileName().toString().replaceFirst("\\.json$", "");
-            DesignBridge.Model var7 = this.parse((JsonObject)var1.fromJson(Files.readString(var5), JsonObject.class), var6);
+            Model var7 = this.parse((JsonObject)var1.fromJson(Files.readString(var5), JsonObject.class), var6);
             if (var7 == null) {
                r9Rejected++;
             } else {
@@ -527,10 +537,10 @@ public final class DesignBridge {
 
             if (var8 == null) {
                System.err.println("[designbridge] MISSING MODEL '" + var21 + "' - rendering an animated placeholder rig");
-               DesignBridge.Model var23 = this.parse((JsonObject)new Gson().fromJson(placeholderV1(var21), JsonObject.class), var21);
+               Model var23 = this.parse((JsonObject)new Gson().fromJson(placeholderV1(var21), JsonObject.class), var21);
                this.models.put(var23.key, var23);
             } else {
-               DesignBridge.Model var24 = this.parse((JsonObject)var1.fromJson(var8, JsonObject.class), var21);
+               Model var24 = this.parse((JsonObject)var1.fromJson(var8, JsonObject.class), var21);
                if (var24 == null) {
                   r9Rejected++;
                } else {
@@ -551,7 +561,7 @@ public final class DesignBridge {
                if (!var27.isEmpty() && !var27.startsWith("#") && !this.models.containsKey(var27)) {
                   try (InputStream var28 = DesignBridge.class.getResourceAsStream("/boxmodels/" + var27 + ".json")) {
                      if (var28 != null) {
-                        DesignBridge.Model var29 = this.parse((JsonObject)var1.fromJson(new String(var28.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class), var27);
+                        Model var29 = this.parse((JsonObject)var1.fromJson(new String(var28.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class), var27);
                         if (var29 == null) {
                            r9Rejected++;
                         } else {
@@ -583,7 +593,7 @@ public final class DesignBridge {
       // authored it; a latched token means a rig is silently degrading to
       // linear and the report names it.
       StringBuilder easeSb = new StringBuilder();
-      for (java.util.Map.Entry<String, Integer> easeEntry : this.easeIngest.entrySet()) {
+      for (Entry<String, Integer> easeEntry : this.easeIngest.entrySet()) {
          if (easeSb.length() > 0) {
             easeSb.append(", ");
          }
@@ -592,7 +602,7 @@ public final class DesignBridge {
       }
 
       System.out.println("[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {"
-         + easeSb + "}; latched-unknown (clip:token) count " + this.easeWarnLatch.size());
+         + easeSb + "}; latched-unknown (clip:bone:token) count " + this.easeWarnLatch.size());
       this.loadMaterialManifests(var1);
       this.resolveMaterials();
 
@@ -730,8 +740,8 @@ public final class DesignBridge {
 
    /** ENG-T2: the sorted model keys that carry a strata.materials.v1 sidecar
     * (the only models where the two channels can disagree). */
-   public java.util.List<String> materialManifestKeys() {
-      java.util.ArrayList<String> var1 = new java.util.ArrayList<>(this.materialManifests.keySet());
+   public List<String> materialManifestKeys() {
+      ArrayList<String> var1 = new ArrayList<>(this.materialManifests.keySet());
       java.util.Collections.sort(var1);
       return var1;
    }
@@ -739,9 +749,9 @@ public final class DesignBridge {
    /** ENG-T2: per-cuboid precedence rows for one model - replicates
     * resolveModelMaterials' exact decision tree (sidecar first, then the
     * blocks.json block binding, then block 3) without applying anything. */
-   public java.util.List<DesignBridge.MaterialPrecedence> materialPrecedenceReport(String var1) {
-      java.util.ArrayList<DesignBridge.MaterialPrecedence> var2 = new java.util.ArrayList<>();
-      DesignBridge.Model var3 = this.modelForRender(var1);
+   public List<MaterialPrecedence> materialPrecedenceReport(String var1) {
+      ArrayList<MaterialPrecedence> var2 = new ArrayList<>();
+      Model var3 = this.modelForRender(var1);
       if (var3 == null) {
          return var2;
       } else {
@@ -749,8 +759,8 @@ public final class DesignBridge {
          BlockRegistry var5 = BlockRegistry.get();
 
          for (int var6 = 0; var6 < var3.cuboids.size(); var6++) {
-            DesignBridge.Cuboid var7 = var3.cuboids.get(var6);
-            DesignBridge.MaterialPrecedence var8 = new DesignBridge.MaterialPrecedence();
+            Cuboid var7 = var3.cuboids.get(var6);
+            MaterialPrecedence var8 = new MaterialPrecedence();
             var8.modelKey = var3.key;
             var8.cuboidIndex = var6;
             var8.hexColor = var7.hexColor == null ? null : "#" + var7.hexColor;
@@ -796,8 +806,8 @@ public final class DesignBridge {
       return this.materialManifests.get(var1);
    }
 
-   public DesignBridge.Model modelAny(String var1) {
-      DesignBridge.Model var2 = this.models.get(var1);
+   public Model modelAny(String var1) {
+      Model var2 = this.models.get(var1);
       if (var2 != null) {
          return var2;
       } else {
@@ -813,13 +823,13 @@ public final class DesignBridge {
     * the max lateral half-extent in meters. Returns false when the key does
     * not resolve. Caller-owned buffer (Law 7: no allocation). */
    public boolean bladeExtentInto(String var1, double[] var2) {
-      DesignBridge.Model var3 = this.modelAny(var1);
+      Model var3 = this.modelAny(var1);
       if (var3 == null) {
          return false;
       } else {
          double var4 = 0.0;
          double var6 = 0.0;
-         for (DesignBridge.Cuboid var10 : var3.cuboids) {
+         for (Cuboid var10 : var3.cuboids) {
             var4 = Math.min(var4, Math.min(var10.from[2], var10.to[2]));
             var6 = Math.max(var6, Math.max(Math.abs(var10.from[0]), Math.abs(var10.to[0])));
             var6 = Math.max(var6, Math.max(Math.abs(var10.from[1]), Math.abs(var10.to[1])));
@@ -874,8 +884,8 @@ public final class DesignBridge {
     * Exact keys keep winning; only currently-invisible models change.
     * Unresolved keys get ONE clear stderr warning per key per session
     * (round 3 R3-P2: make the next invisible machine a log line). */
-   public DesignBridge.Model modelForRender(String var1) {
-      DesignBridge.Model var2 = this.models.get(var1);
+   public Model modelForRender(String var1) {
+      Model var2 = this.models.get(var1);
       if (var2 == null) {
          String var3 = MODEL_ALIASES.get(var1);
          if (var3 != null) {
@@ -904,10 +914,10 @@ public final class DesignBridge {
    private static int r9IgnoredAnimKeys;
    /** WO2 §13-1 (SEAM-A): per-DesignBridge ease ingestion - token -> resolved
     * key count (boot-time only; parsing is off the hot path). */
-   private final java.util.LinkedHashMap<String, Integer> easeIngest = new java.util.LinkedHashMap<>();
+   private final LinkedHashMap<String, Integer> easeIngest = new LinkedHashMap<>();
    /** WO2 §13-1: the latch for genuinely-unknown ease tokens - one warn per
     * (clip, token), named in the ingestion report. Silent fallback BANNED. */
-   private final java.util.HashSet<String> easeWarnLatch = new java.util.HashSet<>();
+   private final HashSet<String> easeWarnLatch = new HashSet<>();
    private static int r9Rejected;
 
    private static void warnUnresolvedModelKey(String var0) {
@@ -958,11 +968,11 @@ public final class DesignBridge {
       }
    }
 
-   public DesignBridge.Model parseJson(String var1, String var2) {
+   public Model parseJson(String var1, String var2) {
       return this.parse((JsonObject)new Gson().fromJson(var1, JsonObject.class), var2);
    }
 
-   private DesignBridge.Model parse(JsonObject var1, String var2) {
+   private Model parse(JsonObject var1, String var2) {
       if (var1.has("format")
          && !var1.get("format").isJsonNull()
          && var1.get("format").isJsonPrimitive()
@@ -970,12 +980,12 @@ public final class DesignBridge {
          && "designbridge.boxmodel.v1".equals(var1.get("format").getAsString())) {
          return this.parseV1(var1, var2);
       } else {
-         DesignBridge.Model var3 = new DesignBridge.Model();
+         Model var3 = new Model();
          var3.key = var1.has("key") ? var1.get("key").getAsString() : var2;
          if (var1.has("cuboids")) {
             for (JsonElement var5 : var1.getAsJsonArray("cuboids")) {
                JsonObject var6 = var5.getAsJsonObject();
-               DesignBridge.Cuboid var7 = new DesignBridge.Cuboid();
+               Cuboid var7 = new Cuboid();
                var7.from = vec(var6, "from", new double[]{0.0, 0.0, 0.0});
                var7.to = vec(var6, "to", new double[]{1.0, 1.0, 1.0});
                var7.rot = var6.has("rot") ? vec(var6, "rot", null) : null;
@@ -1004,7 +1014,7 @@ public final class DesignBridge {
             JsonObject var10 = var1.getAsJsonObject("bones");
 
             for (Entry var14 : var10.entrySet()) {
-               DesignBridge.Bone var15 = new DesignBridge.Bone((String)var14.getKey());
+               Bone var15 = new Bone((String)var14.getKey());
                JsonObject var8 = ((JsonElement)var14.getValue()).getAsJsonObject();
                if (var8.has("pivot")) {
                   var15.pivot = vecEl(var8.get("pivot"));
@@ -1061,7 +1071,7 @@ public final class DesignBridge {
       return var4;
    }
 
-   private DesignBridge.Model parseV1(JsonObject var1, String var2) {
+   private Model parseV1(JsonObject var1, String var2) {
       // ROUND 9 units declaration (JSON_FORMATS s2): a v1 file may declare
       // "units": "vox" + "voxPerMetre": 16. When declared, ANY other value is
       // a rejection (the engine implements exactly one conversion); when
@@ -1091,7 +1101,7 @@ public final class DesignBridge {
          r9UnitsUndeclared++;
       }
 
-      DesignBridge.Model var3 = new DesignBridge.Model();
+      Model var3 = new Model();
       var3.key = var2;
       var3.name = var1.has("name") && var1.get("name").isJsonPrimitive() ? var1.get("name").getAsString() : var2;
       var3.entityAnchored = ENTITY_ANCHORED.contains(var2);
@@ -1100,7 +1110,7 @@ public final class DesignBridge {
       for (JsonElement var8 : var1.has("bones") ? var1.getAsJsonArray("bones") : new JsonArray()) {
          JsonObject var9 = var8.getAsJsonObject();
          String var10 = var9.has("name") ? var9.get("name").getAsString() : "bone";
-         DesignBridge.Bone var11 = new DesignBridge.Bone(var10);
+         Bone var11 = new Bone(var10);
          if (var9.has("parent") && !var9.get("parent").isJsonNull()) {
             var11.parent = var9.get("parent").getAsString();
          }
@@ -1118,7 +1128,7 @@ public final class DesignBridge {
 
          for (JsonElement var15 : var13) {
             JsonObject var16 = var15.getAsJsonObject();
-            DesignBridge.Cuboid var17 = new DesignBridge.Cuboid();
+            Cuboid var17 = new Cuboid();
             // ROUND 9: strict reads for authored geometry - origin/size must be
             // clean 3-number arrays (no short arrays, no NaN), else the model
             // is rejected with the exact field path.
@@ -1173,7 +1183,7 @@ public final class DesignBridge {
             }
 
             double[] r9off = r9sock.has("offset") ? r9vec3(r9sock, "offset", "model '" + var2 + "' socket '" + r9name + "'") : new double[]{0.0, 0.0, 0.0};
-            DesignBridge.Bone r9sb = var3.bones.get(r9bone);
+            Bone r9sb = var3.bones.get(r9bone);
             var3.sockets.put(r9name, new double[]{r9sb.pivot[0] + r9off[0] * 0.0625, r9sb.pivot[1] + r9off[1] * 0.0625, r9sb.pivot[2] + r9off[2] * 0.0625});
             var3.socketBones.put(r9name, r9bone);
             r9SocketsLoaded++;
@@ -1195,6 +1205,10 @@ public final class DesignBridge {
 
             for (JsonElement var37 : var32) {
                JsonObject var39 = var37.getAsJsonObject();
+               // W1: hoist the bone name BEFORE the ease check so the
+               // unknown-token latch can name clip+bone+token (the latch key
+               // and the warn line both carry all three).
+               String var41 = var39.has("bone") ? var39.get("bone").getAsString() : "bone";
                // R15 (S5): the runtime IMPLEMENTS the studio key grammar now -
                // scale/ease/visible/color are parsed, validated and applied.
                // r9IgnoredAnimKeys now counts only UNPARSEABLE values (it
@@ -1202,17 +1216,18 @@ public final class DesignBridge {
                String r15ease = var39.has("ease") && !var39.get("ease").isJsonNull() ? var39.get("ease").getAsString() : null;
                if (r15ease != null) {
                   if (AnimEases.of(r15ease) == null) {
-                     // WO2 §13-1: BANNED silent fallback. One loud LATCHED warn
-                     // per (clip, token) instead of the per-key spam, the token
-                     // is named in the ingestion report, and the key falls to
-                     // linear (the hot path stays safe). Measured before the
-                     // alias map: 274 authored keys across the corpus hit this
-                     // branch (in_out 204 / out 64 / in 6) - every attack,
-                     // dodge and parry played LINEAR.
-                     if (this.easeWarnLatch.add(var29 + ":" + r15ease)) {
-                        System.err.println("[designbridge] clip '" + var29 + "': unknown ease token '" + r15ease
+                     // WO2 §13-1 / W1: BANNED silent fallback. One loud LATCHED
+                     // warn per (clip, BONE, token) instead of the per-key
+                     // spam, the token is named in the ingestion report, and
+                     // the key falls to linear (the hot path stays safe).
+                     // Measured before the alias map: 274 authored keys
+                     // across the corpus hit this branch (in_out 204 / out 64
+                     // / in 6) - every attack, dodge and parry played LINEAR.
+                     if (this.easeWarnLatch.add(var29 + ":" + var41 + ":" + r15ease)) {
+                        System.err.println("[designbridge] clip '" + var29 + "' bone '" + var41
+                           + "': unknown ease token '" + r15ease
                            + "' - linear fallback LATCHED (named in the ease ingestion report;"
-                           + " fix the rig or extend AnimEases.ALIIASES)".replace("ALIIASES", "ALIASES"));
+                           + " fix the rig or extend AnimEases.ALIASES)");
                      }
                      r9IgnoredAnimKeys++;
                      r15ease = null;
@@ -1226,7 +1241,7 @@ public final class DesignBridge {
                Boolean r15vis = null;
                if (var39.has("scale") && !var39.get("scale").isJsonNull()) {
                   try {
-                     com.google.gson.JsonArray r15s = var39.getAsJsonArray("scale");
+                     JsonArray r15s = var39.getAsJsonArray("scale");
                      r15scale = new double[]{r15s.get(0).getAsDouble(), r15s.get(1).getAsDouble(), r15s.get(2).getAsDouble()};
                      if (r15s.size() != 3) {
                         r15scale = null;
@@ -1245,7 +1260,7 @@ public final class DesignBridge {
                   r15vis = var39.get("visible").getAsBoolean();
                }
 
-               String var41 = var39.has("bone") ? var39.get("bone").getAsString() : "bone";
+               // (bone name var41 hoisted above for the W1 latch)
                double[] var43 = vec(var39, "rot", new double[]{0.0, 0.0, 0.0});
                double[] var45 = var39.has("pos") ? vec(var39, "pos", new double[]{0.0, 0.0, 0.0}) : new double[]{0.0, 0.0, 0.0};
                // ROUND 9 VERIFIED: pos keys are authored in VOXELS and are
@@ -1255,12 +1270,12 @@ public final class DesignBridge {
                // here would double-scale - caught by the Fixture E E2E.)
                double var22 = var39.has("t") ? var39.get("t").getAsDouble() : 0.0;
                var34 = Math.max(var34, (float)var22);
-               java.util.List<double[]> r15list = var33.computeIfAbsent(var41, var0 -> new ArrayList<>());
+               List<double[]> r15list = var33.computeIfAbsent(var41, var0 -> new ArrayList<>());
                r15list.add(new double[]{var22, var43[0], var43[1], var43[2], var45[0], var45[1], var45[2]});
                r15keys.computeIfAbsent(var41, var0 -> new ArrayList<>()).add(new Object[]{var22, r15ease, r15scale, r15color, r15vis});
             }
 
-            DesignBridge.Clip var36 = new DesignBridge.Clip(var29, var31, var34);
+            Clip var36 = new Clip(var29, var31, var34);
 
             for (Entry<String, List<double[]>> var40 : var33.entrySet()) {
                List<double[]> var42 = var40.getValue();
@@ -1300,7 +1315,7 @@ public final class DesignBridge {
                   }
                }
 
-               var36.tracks.put((String)var40.getKey(), new DesignBridge.Track((String)var40.getKey(), var46, var47, var23, r15easeArr, r15scaleArr, r15colorArr, r15visArr));
+               var36.tracks.put((String)var40.getKey(), new Track((String)var40.getKey(), var46, var47, var23, r15easeArr, r15scaleArr, r15colorArr, r15visArr));
             }
 
             // R15 (S5): the event schedule - parsed, validated against the
@@ -1318,7 +1333,7 @@ public final class DesignBridge {
                   }
 
                   double r15t = r15e.has("t") ? r15e.get("t").getAsDouble() : 0.0;
-                  DesignBridge.ClipEvent r15ce = new DesignBridge.ClipEvent(
+                  ClipEvent r15ce = new ClipEvent(
                      r15t,
                      r15type,
                      r15e.has("name") ? r15e.get("name").getAsString() : "",
@@ -1326,8 +1341,8 @@ public final class DesignBridge {
                      r15e.has("socket") && !r15e.get("socket").isJsonNull() ? r15e.get("socket").getAsString() : null
                   );
                   if (r15e.has("params") && r15e.get("params").isJsonObject()) {
-                     for (Entry<String, com.google.gson.JsonElement> r15p : r15e.getAsJsonObject("params").entrySet()) {
-                        com.google.gson.JsonElement r15pv = r15p.getValue();
+                     for (Entry<String, JsonElement> r15p : r15e.getAsJsonObject("params").entrySet()) {
+                        JsonElement r15pv = r15p.getValue();
                         if (r15pv.isJsonPrimitive() && r15pv.getAsJsonPrimitive().isNumber()) {
                            r15ce.params.put(r15p.getKey(), r15pv.getAsDouble());
                         } else if (r15pv.isJsonPrimitive()) {
@@ -1346,7 +1361,7 @@ public final class DesignBridge {
             if (var30.has("shake")) {
                for (JsonElement r15sh : var30.getAsJsonArray("shake")) {
                   JsonObject r15so = r15sh.getAsJsonObject();
-                  var36.shakes.add(new DesignBridge.ShakeExtra(
+                  var36.shakes.add(new ShakeExtra(
                      r15so.has("bone") ? r15so.get("bone").getAsString() : "root",
                      r15so.has("amp") ? r15so.get("amp").getAsFloat() : 1.0F,
                      r15so.has("freq") ? r15so.get("freq").getAsFloat() : 10.0F
@@ -1357,7 +1372,7 @@ public final class DesignBridge {
             if (var30.has("spin")) {
                for (JsonElement r15sp : var30.getAsJsonArray("spin")) {
                   JsonObject r15so = r15sp.getAsJsonObject();
-                  var36.spins.add(new DesignBridge.SpinExtra(
+                  var36.spins.add(new SpinExtra(
                      r15so.has("bone") ? r15so.get("bone").getAsString() : "root",
                      r15so.has("axis") ? r15so.get("axis").getAsString() : "y",
                      r15so.has("rate") ? r15so.get("rate").getAsFloat() : 1.0F
@@ -1376,12 +1391,12 @@ public final class DesignBridge {
       // R15 (S5): the studio fx bank declared on the model (name -> recipe
       // params; the CONSUMERS live in AnimRuntime/particles).
       if (var1.has("fx") && var1.get("fx").isJsonObject()) {
-         for (Entry<String, com.google.gson.JsonElement> r15fx : var1.getAsJsonObject("fx").entrySet()) {
+         for (Entry<String, JsonElement> r15fx : var1.getAsJsonObject("fx").entrySet()) {
             JsonObject r15fo = r15fx.getValue().getAsJsonObject();
-            java.util.Map<String, Object> r15m = new java.util.LinkedHashMap<>();
+            Map<String, Object> r15m = new LinkedHashMap<>();
 
-            for (Entry<String, com.google.gson.JsonElement> r15e2 : r15fo.entrySet()) {
-               com.google.gson.JsonElement r15pv = r15e2.getValue();
+            for (Entry<String, JsonElement> r15e2 : r15fo.entrySet()) {
+               JsonElement r15pv = r15e2.getValue();
                if (r15pv.isJsonPrimitive() && r15pv.getAsJsonPrimitive().isNumber()) {
                   r15m.put(r15e2.getKey(), r15pv.getAsDouble());
                } else if (r15pv.isJsonPrimitive()) {
@@ -1399,11 +1414,11 @@ public final class DesignBridge {
    /** v5.6.1: name of the model's first looping clip (for data-driven machine
     *  animation fallbacks), or null when the model has no looping clip. */
    public String firstLoopingClip(String var1) {
-      DesignBridge.Model var2 = this.models.get(var1);
+      Model var2 = this.models.get(var1);
       if (var2 == null) {
          return null;
       } else {
-         for (Entry<String, DesignBridge.Clip> var4 : var2.clips.entrySet()) {
+         for (Entry<String, Clip> var4 : var2.clips.entrySet()) {
             if (var4.getValue().loop) {
                return var4.getKey();
             }
@@ -1414,25 +1429,25 @@ public final class DesignBridge {
    }
 
    /** R15 (S5): the clip accessor the AnimRuntime players use. */
-   public DesignBridge.Clip clip(String var1, String var2) {
-      DesignBridge.Model var3 = this.models.get(var1);
+   public Clip clip(String var1, String var2) {
+      Model var3 = this.models.get(var1);
       return var3 == null ? null : var3.clips.get(var2);
    }
 
    public Map<String, float[]> evaluatePose(String var1, String var2, float var3, Map<String, float[]> var4) {
-      DesignBridge.Model var5 = this.models.get(var1);
+      Model var5 = this.models.get(var1);
       if (var5 == null) {
          return null;
       } else {
-         DesignBridge.Clip var6 = var5.clips.get(var2);
+         Clip var6 = var5.clips.get(var2);
          return var6 == null ? null : evalClip(var6, var3, var4);
       }
    }
 
-   public static Map<String, float[]> evalClip(DesignBridge.Clip var0, float var1, Map<String, float[]> var2) {
+   public static Map<String, float[]> evalClip(Clip var0, float var1, Map<String, float[]> var2) {
       float var3 = var0.duration > 1.0E-6F ? (var0.loop ? positiveMod(var1, var0.duration) : Math.min(Math.max(var1, 0.0F), var0.duration)) : 0.0F;
 
-      for (DesignBridge.Track var5 : var0.tracks.values()) {
+      for (Track var5 : var0.tracks.values()) {
          float[] var6 = (float[])var2.get(var5.bone);
          if (var6 == null || var6.length < 6) {
             var6 = new float[6];
@@ -1477,10 +1492,10 @@ public final class DesignBridge {
    /** R15 (S5): the per-key visual state at time t - scale, color tint and
     * visibility interpolated in step with the pose (linear between
     * keys; step-ease authors get exact control through their keys). */
-   public static void evalVisual(DesignBridge.Clip var0, float var1, java.util.Map<String, DesignBridge.Visual> var2) {
+   public static void evalVisual(Clip var0, float var1, Map<String, Visual> var2) {
       float var3 = var0.duration > 1.0E-6F ? (var0.loop ? positiveMod(var1, var0.duration) : Math.min(Math.max(var1, 0.0F), var0.duration)) : 0.0F;
 
-      for (DesignBridge.Track var5 : var0.tracks.values()) {
+      for (Track var5 : var0.tracks.values()) {
          if (var5.scale == null && var5.color == null && var5.visible == null) {
             continue;
          }
@@ -1496,9 +1511,9 @@ public final class DesignBridge {
             var8++;
          }
 
-         DesignBridge.Visual var9 = var2.get(var5.bone);
+         Visual var9 = var2.get(var5.bone);
          if (var9 == null) {
-            var9 = new DesignBridge.Visual();
+            var9 = new Visual();
             var2.put(var5.bone, var9);
          }
 
@@ -1526,7 +1541,7 @@ public final class DesignBridge {
    }
 
    public double[] socketWorld(String var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11) {
-      DesignBridge.Model var12 = this.models.get(var1);
+      Model var12 = this.models.get(var1);
       if (var12 == null) {
          return null;
       } else {
@@ -1541,7 +1556,7 @@ public final class DesignBridge {
             }
 
             if (var15 != null) {
-               DesignBridge.Bone var16 = var12.bones.get(var15);
+               Bone var16 = var12.bones.get(var15);
                if (var16 != null) {
                   var13 = new double[]{var16.pivot[0], var16.pivot[1], var16.pivot[2]};
                   var14 = (String)var15;
@@ -1569,7 +1584,7 @@ public final class DesignBridge {
    public double[] socketWorldInto(
       String var1, String var2, double var3, double var5, double var7, float var9, Map<String, float[]> var10, float var11, double[] var12out
    ) {
-      DesignBridge.Model var12 = this.models.get(var1);
+      Model var12 = this.models.get(var1);
       if (var12 == null) {
          return null;
       } else {
@@ -1584,7 +1599,7 @@ public final class DesignBridge {
             }
 
             if (var15 != null) {
-               DesignBridge.Bone var16 = var12.bones.get(var15);
+               Bone var16 = var12.bones.get(var15);
                if (var16 != null) {
                   var13 = var16.pivot;
                   var14 = (String)var15;
@@ -1622,7 +1637,7 @@ public final class DesignBridge {
    }
 
    public boolean socketResolves(String var1, String var2) {
-      DesignBridge.Model var3 = this.models.get(var1);
+      Model var3 = this.models.get(var1);
       if (var3 == null) {
          return false;
       } else if (var3.sockets.containsKey(var2)) {
@@ -1665,7 +1680,7 @@ public final class DesignBridge {
       String modelKey, String socketName, double wx, double wy, double wz,
       float yawDeg, Map<String, float[]> pose, float posScale, float[] out16
    ) {
-      DesignBridge.Model model = this.models.get(modelKey);
+      Model model = this.models.get(modelKey);
       if (model == null) {
          return null;
       } else {
@@ -1680,7 +1695,7 @@ public final class DesignBridge {
             }
 
             if (fb != null) {
-               DesignBridge.Bone b = model.bones.get(fb);
+               Bone b = model.bones.get(fb);
                if (b != null) {
                   sock = b.pivot;
                   socketBone = fb;
@@ -1700,7 +1715,7 @@ public final class DesignBridge {
             float r10 = 0.0F, r11 = 1.0F, r12 = 0.0F;
             float r20 = 0.0F, r21 = 0.0F, r22 = 1.0F;
             if (socketBone != null && pose != null && !pose.isEmpty()) {
-               java.util.ArrayList<String> chain = new java.util.ArrayList<>();
+               ArrayList<String> chain = new ArrayList<>();
                String cur = socketBone;
                while (cur != null && model.bones.containsKey(cur)) {
                   chain.add(cur);
@@ -1800,15 +1815,15 @@ public final class DesignBridge {
          (float)m20, (float)m21, (float)m22};
    }
 
-   public DesignBridge.Model model(String var1) {
+   public Model model(String var1) {
       return this.models.get(var1);
    }
 
    /** ROUND 10 PARITY CHECK SYSTEM: every loaded model key (sorted copy), so
     * SpatialProbe --parity-dump can walk the FULL parsed set without
     * touching the private map. */
-   public java.util.List<String> modelKeys() {
-      java.util.ArrayList<String> var1 = new java.util.ArrayList<>(this.models.keySet());
+   public List<String> modelKeys() {
+      ArrayList<String> var1 = new ArrayList<>(this.models.keySet());
       java.util.Collections.sort(var1);
       return var1;
    }
@@ -1820,10 +1835,10 @@ public final class DesignBridge {
     * caller renders the cached warning rig - a mob/boss is NEVER silently
     * invisible. Never returns a placeholder for a resolved mob: a missing
     * rig degrades to its parent rig. */
-   private static final java.util.Set<String> MOB_MODEL_WARNED = new java.util.HashSet<>();
+   private static final Set<String> MOB_MODEL_WARNED = new HashSet<>();
 
-   public DesignBridge.Model mobModel(String var1) {
-      DesignBridge.Model var2 = this.models.get(var1);
+   public Model mobModel(String var1) {
+      Model var2 = this.models.get(var1);
       if (var2 != null) {
          return var2;
       } else {
@@ -1856,10 +1871,10 @@ public final class DesignBridge {
     * use and registered under its own key so appendModel can render it.
     * Registered lazily (never at boot) so boot-time model counts and the
     * asset report stay unchanged. */
-   public DesignBridge.Model warningRig() {
+   public Model warningRig() {
       if (this.warningRigCache == null) {
          try {
-            DesignBridge.Model var1 = this.parse((JsonObject)new Gson().fromJson(warningRigV1(), JsonObject.class), "warning_rig");
+            Model var1 = this.parse((JsonObject)new Gson().fromJson(warningRigV1(), JsonObject.class), "warning_rig");
             if (var1 != null) {
                this.resolveModelMaterials(var1);
                this.models.put(var1.key, var1);
@@ -1874,7 +1889,7 @@ public final class DesignBridge {
       return this.warningRigCache;
    }
 
-   private DesignBridge.Model warningRigCache;
+   private Model warningRigCache;
 
    private static String warningRigV1() {
       return "{\"name\": \"WARNING RIG (UNRESOLVED MODEL)\",\"format\": \"designbridge.boxmodel.v1\",\"bones\": [ {\"name\": \"body\", \"parent\": null, \"pivot\": [0, 0, 0], \"cubes\": [  {\"origin\": [-6, 0, -6], \"size\": [12, 14, 12], \"color\": \"#ff00ff\"},  {\"origin\": [-4, 14, -4], \"size\": [8, 6, 8], \"color\": \"#22252a\"},  {\"origin\": [-4, 15, -4], \"size\": [2, 2, 2], \"color\": \"#ff00ff\"},  {\"origin\": [2, 15, -4], \"size\": [2, 2, 2], \"color\": \"#ff00ff\"} ] }, {\"name\": \"leg_l\", \"parent\": \"body\", \"pivot\": [-4, 0, 0], \"cubes\": [ {\"origin\": [-5, 0, -2], \"size\": [2, 8, 4], \"color\": \"#0a0a0a\"} ] }, {\"name\": \"leg_r\", \"parent\": \"body\", \"pivot\": [4, 0, 0], \"cubes\": [ {\"origin\": [3, 0, -2], \"size\": [2, 8, 4], \"color\": \"#0a0a0a\"} ] }]}";
@@ -1890,7 +1905,7 @@ public final class DesignBridge {
       }
    }
 
-   public Map<String, DesignBridge.Model> models() {
+   public Map<String, Model> models() {
       return this.models;
    }
 
@@ -1909,7 +1924,7 @@ public final class DesignBridge {
    }
 
    private void resolveMaterials() {
-      for (DesignBridge.Model var3 : this.models.values()) {
+      for (Model var3 : this.models.values()) {
          this.resolveModelMaterials(var3);
       }
    }
@@ -1917,11 +1932,11 @@ public final class DesignBridge {
    /** STRATA 1.0 gfx fallback: per-model material resolution, split out so the
     * lazily-parsed warning rig gets the SAME layer/AABB treatment the boot
     * models get. */
-   private void resolveModelMaterials(DesignBridge.Model var1) {
+   private void resolveModelMaterials(Model var1) {
       BlockRegistry var1x = BlockRegistry.get();
       Map var4 = this.materialManifests.get(var1.key);
 
-      for (DesignBridge.Cuboid var6 : var1.cuboids) {
+      for (Cuboid var6 : var1.cuboids) {
          int var7 = -1;
          if (var4 != null && var6.hexColor != null) {
             String var8 = (String)var4.get(var6.hexColor);
@@ -1971,7 +1986,7 @@ public final class DesignBridge {
       }
    }
 
-   private static double[] rotate(double var0, double var2, double var4, DesignBridge.Cuboid var6) {
+   private static double[] rotate(double var0, double var2, double var4, Cuboid var6) {
       double[] var7 = var6.pivot != null
          ? var6.pivot
          : new double[]{(var6.from[0] + var6.to[0]) / 2.0, (var6.from[1] + var6.to[1]) / 2.0, (var6.from[2] + var6.to[2]) / 2.0};
@@ -2051,7 +2066,7 @@ public final class DesignBridge {
       // ROUND 4 FIX 1: render resolution goes through modelForRender (exact
       // key first, then MODEL_ALIASES fallback) so aliased machine blocks
       // render instead of silently returning 0 verts.
-      DesignBridge.Model var13 = this.modelForRender(var2);
+      Model var13 = this.modelForRender(var2);
       if (var13 == null) {
          return 0;
       } else {
@@ -2059,7 +2074,7 @@ public final class DesignBridge {
          int var15 = 0;
 
          for (int var16 = 0; var16 < var13.cuboids.size(); var16++) {
-            DesignBridge.Cuboid var17 = var13.cuboids.get(var16);
+            Cuboid var17 = var13.cuboids.get(var16);
             ensureBounds(var17);
             boolean var18 = var17.rot != null || var17.bone != null && var14;
 
@@ -2083,7 +2098,7 @@ public final class DesignBridge {
       FloatBuffer buf, String key, float light, float sky, float blk,
       float[] m16, Map<String, float[]> pose
    ) {
-      DesignBridge.Model model = this.modelForRender(key);
+      Model model = this.modelForRender(key);
       if (model == null) {
          return 0;
       } else {
@@ -2091,7 +2106,7 @@ public final class DesignBridge {
          int written = 0;
 
          for (int ci = 0; ci < model.cuboids.size(); ci++) {
-            DesignBridge.Cuboid cub = model.cuboids.get(ci);
+            Cuboid cub = model.cuboids.get(ci);
             ensureBounds(cub);
             boolean needsPerFace = cub.rot != null || cub.bone != null && poseLive;
 
@@ -2107,12 +2122,12 @@ public final class DesignBridge {
    }
 
    public void applyInstanceScale(String var1, float var2) {
-      DesignBridge.Model var3 = this.models.get(var1);
+      Model var3 = this.models.get(var1);
       if (var3 != null && !(var2 <= 0.0F) && var2 != 1.0F) {
          if (this.scaledKeys.add(var1)) {
             double[] var4 = new double[]{0.5, 0.0, 0.5};
 
-            for (DesignBridge.Cuboid var6 : var3.cuboids) {
+            for (Cuboid var6 : var3.cuboids) {
                ensureBounds(var6);
 
                for (int var7 = 0; var7 < 3; var7++) {
@@ -2129,7 +2144,7 @@ public final class DesignBridge {
                }
             }
 
-            for (DesignBridge.Bone var9 : var3.bones.values()) {
+            for (Bone var9 : var3.bones.values()) {
                for (int var11 = 0; var11 < 3; var11++) {
                   var9.pivot[var11] = var4[var11] + (var9.pivot[var11] - var4[var11]) * (double)var2;
                }
@@ -2138,8 +2153,8 @@ public final class DesignBridge {
       }
    }
 
-   private boolean faceCulled(DesignBridge.Model var1, int var2, int var3) {
-      DesignBridge.Cuboid var4 = var1.cuboids.get(var2);
+   private boolean faceCulled(Model var1, int var2, int var3) {
+      Cuboid var4 = var1.cuboids.get(var2);
       ensureBounds(var4);
       if (var4.rot != null) {
          return false;
@@ -2152,7 +2167,7 @@ public final class DesignBridge {
 
          for (int var11 = 0; var11 < var1.cuboids.size(); var11++) {
             if (var11 != var2) {
-               DesignBridge.Cuboid var12 = var1.cuboids.get(var11);
+               Cuboid var12 = var1.cuboids.get(var11);
                ensureBounds(var12);
                if (var12.rot == null) {
                   boolean var13 = var6 ? Math.abs(var12.rFrom[var5] - var7) < 1.0E-6 : Math.abs(var12.rTo[var5] - var7) < 1.0E-6;
@@ -2171,7 +2186,7 @@ public final class DesignBridge {
       }
    }
 
-   private static void ensureBounds(DesignBridge.Cuboid var0) {
+   private static void ensureBounds(Cuboid var0) {
       if (var0.rFrom == null || var0.rTo == null) {
          var0.rFrom = (double[])var0.from.clone();
          var0.rTo = (double[])var0.to.clone();
@@ -2182,14 +2197,14 @@ public final class DesignBridge {
     * diagnostics facility can report exact parsed extents without touching
     * private state. Rotation AABBs are computed on first use, exactly as
     * the mesher does. */
-   public static void ensureBoundsPublic(DesignBridge.Cuboid var0) {
+   public static void ensureBoundsPublic(Cuboid var0) {
       ensureBounds(var0);
    }
 
    private int appendFace(
       FloatBuffer var1,
-      DesignBridge.Model var2,
-      DesignBridge.Cuboid var3,
+      Model var2,
+      Cuboid var3,
       int var4,
       float var5,
       float var6,
@@ -2296,7 +2311,7 @@ public final class DesignBridge {
       return 6;
    }
 
-   private double[] boneTransform(DesignBridge.Model var1, DesignBridge.Cuboid var2, double[] var3, Map<String, float[]> var4) {
+   private double[] boneTransform(Model var1, Cuboid var2, double[] var3, Map<String, float[]> var4) {
       return this.boneTransformPoint(var1, var2.bone, var3, var4);
    }
 
@@ -2305,11 +2320,11 @@ public final class DesignBridge {
     * against the editor's scene-graph math on exact coordinates. No
     * behaviour change - it calls the same private implementation the
     * mesher uses. */
-   public double[] debugBoneChainPoint(DesignBridge.Model var1, String var2, double[] var3, Map<String, float[]> var4) {
+   public double[] debugBoneChainPoint(Model var1, String var2, double[] var3, Map<String, float[]> var4) {
       return this.boneTransformPoint(var1, var2, var3, var4);
    }
 
-   private double[] boneTransformPoint(DesignBridge.Model var1, String var2, double[] var3, Map<String, float[]> var4) {
+   private double[] boneTransformPoint(Model var1, String var2, double[] var3, Map<String, float[]> var4) {
       ArrayList<String> var5 = new ArrayList();
       String var6 = var2;
 
@@ -2335,7 +2350,7 @@ public final class DesignBridge {
       return var3;
    }
 
-   private double[] boneNormal(DesignBridge.Model var1, DesignBridge.Cuboid var2, double[] var3, Map<String, float[]> var4) {
+   private double[] boneNormal(Model var1, Cuboid var2, double[] var3, Map<String, float[]> var4) {
       String var5 = var2.bone;
       ArrayList<String> var6 = new ArrayList();
 
@@ -2419,7 +2434,7 @@ public final class DesignBridge {
       return new double[]{var13 + var6[0], var15 + var6[1], var17 + var6[2]};
    }
 
-   private double[] rotateNormal(int[] var1, DesignBridge.Cuboid var2) {
+   private double[] rotateNormal(int[] var1, Cuboid var2) {
       double var3 = (double)var1[0];
       double var5 = (double)var1[1];
       double var7 = (double)var1[2];
@@ -2459,7 +2474,7 @@ public final class DesignBridge {
       return new double[]{var3, var5, var7};
    }
 
-   private double[][] faceCorners(DesignBridge.Cuboid var1, int var2) {
+   private double[][] faceCorners(Cuboid var1, int var2) {
       double var3 = var1.from[0];
       double var5 = var1.to[0];
       double var7 = var1.from[1];
@@ -2491,11 +2506,11 @@ public final class DesignBridge {
       public final String name;
       public final boolean loop;
       public final float duration;
-      public final Map<String, DesignBridge.Track> tracks = new LinkedHashMap<>();
+      public final Map<String, Track> tracks = new LinkedHashMap<>();
       /** R15 (S5): the parsed + validated event schedule (sorted by t) */
-      public final java.util.List<DesignBridge.ClipEvent> events = new java.util.ArrayList<>();
-      public final java.util.List<DesignBridge.ShakeExtra> shakes = new java.util.ArrayList<>();
-      public final java.util.List<DesignBridge.SpinExtra> spins = new java.util.ArrayList<>();
+      public final List<ClipEvent> events = new ArrayList<>();
+      public final List<ShakeExtra> shakes = new ArrayList<>();
+      public final List<SpinExtra> spins = new ArrayList<>();
       /** stepped playback rate (frames per second the author intended), 0 = continuous */
       public float fps;
 
@@ -2512,7 +2527,7 @@ public final class DesignBridge {
       public int keyCount() {
          int var1 = 0;
 
-         for (DesignBridge.Track var3 : this.tracks.values()) {
+         for (Track var3 : this.tracks.values()) {
             var1 += var3.ts.length;
          }
 
@@ -2541,14 +2556,14 @@ public final class DesignBridge {
    public static final class Model {
       public String key;
       public String name;
-      public final List<DesignBridge.Cuboid> cuboids = new ArrayList<>();
-      public final Map<String, DesignBridge.Bone> bones = new HashMap<>();
-      public final List<DesignBridge.Bone> boneOrder = new ArrayList<>();
+      public final List<Cuboid> cuboids = new ArrayList<>();
+      public final Map<String, Bone> bones = new HashMap<>();
+      public final List<Bone> boneOrder = new ArrayList<>();
       public final Map<String, double[]> sockets = new HashMap<>();
       public final Map<String, String> socketBones = new HashMap<>();
-      public final Map<String, DesignBridge.Clip> clips = new LinkedHashMap<>();
+      public final Map<String, Clip> clips = new LinkedHashMap<>();
       /** R15 (S5): the studio fx bank this model declares (name -> recipe) */
-      public final java.util.Map<String, java.util.Map<String, Object>> fx = new java.util.LinkedHashMap<>();
+      public final Map<String, Map<String, Object>> fx = new LinkedHashMap<>();
       public boolean entityAnchored;
       public int faces;
    }
@@ -2589,7 +2604,7 @@ public final class DesignBridge {
       public final String name;
       public final String bone;
       public final String socket;
-      public final java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
+      public final Map<String, Object> params = new LinkedHashMap<>();
 
       ClipEvent(double var1, String var3, String var4, String var5, String var6) {
          this.t = var1;

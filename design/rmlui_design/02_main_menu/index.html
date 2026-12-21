@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>STRATA — Main Menu</title>
+<link rel="stylesheet" href="../00_design_system/tokens.css">
+<link rel="stylesheet" href="../00_design_system/strata.css">
+<style>
+  @font-face { font-family:'Chakra Petch'; src:url('../00_design_system/assets/fonts/ChakraPetch-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Chakra Petch'; src:url('../00_design_system/assets/fonts/ChakraPetch-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'Chakra Petch'; src:url('../00_design_system/assets/fonts/ChakraPetch-Bold.ttf'); font-weight:700; }
+  @font-face { font-family:'Barlow'; src:url('../00_design_system/assets/fonts/Barlow-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Barlow'; src:url('../00_design_system/assets/fonts/Barlow-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'Barlow'; src:url('../00_design_system/assets/fonts/Barlow-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../00_design_system/assets/fonts/IBMPlexMono-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../00_design_system/assets/fonts/IBMPlexMono-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../00_design_system/assets/fonts/IBMPlexMono-SemiBold.ttf'); font-weight:600; }
+
+  .menu { position: fixed; inset: 0; overflow: hidden; }
+  .menu .world-backdrop { transform: scale(1.04); animation: menu-drift 48s ease-in-out infinite alternate; }
+  @keyframes menu-drift { from { transform: scale(1.04) translateX(0); } to { transform: scale(1.09) translateX(-14px); } }
+  body.reduced-motion .world-backdrop { animation: none !important; }
+
+  .command { position: absolute; left: 72px; top: 0; bottom: 0; width: 472px; display: flex; flex-direction: column; justify-content: center; z-index: var(--z-panel); }
+
+  .lockup { margin-bottom: 40px; }
+  .lockup__word {
+    font-family: var(--font-display); font-weight: 700; font-size: 76px; line-height: 1;
+    letter-spacing: 0.26em; color: var(--ink);
+    text-shadow: 0 0 60px rgba(255,180,84,0.18), 0 2px 0 rgba(3,5,7,0.85);
+  }
+  .lockup__word em { font-style: normal; color: var(--amber); }
+  .lockup__tag { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+  .lockup__tag svg { color: var(--brass-hi); }
+  .lockup__tag span { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.5em; color: var(--ink-dim); text-transform: uppercase; }
+  .lockup__meta { margin-top: 12px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; color: var(--ink-faint); text-transform: uppercase; }
+
+  .nav-stack { display: flex; flex-direction: column; gap: 8px; position: relative; }
+  .nav-stack::before { content: ''; position: absolute; left: -20px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(180deg, var(--hair2), transparent); }
+
+  .savecard { display: flex; gap: 14px; margin-bottom: 18px; padding: 12px 14px; align-items: center;
+    background: rgba(10,15,20,0.58); border: 1px solid rgba(201,163,90,0.18); border-left: 2px solid rgba(255,180,84,0.7); border-radius: 4px; opacity: 0.92; }
+  .savecard__ico { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+    background: var(--void); border: 1px solid rgba(201,163,90,0.3); border-radius: 4px; color: var(--amber); }
+  .savecard__name { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
+  .savecard__meta { font-family: var(--font-mono); font-size: 10px; color: var(--ink-dim); letter-spacing: 0.08em; margin-top: 4px; display: flex; gap: 12px; }
+  .savecard__meta b { color: var(--teal); font-weight: 500; }
+
+  .statusline { margin-top: 34px; display: flex; align-items: center; gap: 14px; }
+  .statusline .hint { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; color: var(--ink-faint); }
+  .corner-meta { position: absolute; right: 40px; top: 36px; text-align: right; z-index: var(--z-panel); }
+  .corner-meta .mode { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.3em; color: var(--teal); }
+  .corner-meta .day { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: 0.2em; color: var(--ink-dim); margin-top: 6px; }
+  .corner-meta .coords { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); margin-top: 6px; letter-spacing: 0.12em; }
+
+  /* ===== Modals ===== */
+  .modal-wrap { position: fixed; inset: 0; z-index: var(--z-modal); display: none; align-items: center; justify-content: center; background: rgba(6,9,12,0.68); backdrop-filter: blur(3px); }
+  .modal-wrap.show { display: flex; }
+  .seed-modal { width: 520px; }
+  .seed-modal .st-input { height: 48px; margin-top: 6px; }
+  .seed-modal .hintline { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); letter-spacing: 0.1em; margin-top: 8px; }
+  .seed-error { display: none; align-items: center; gap: 8px; margin-top: 10px; color: var(--red); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; }
+  .seed-error.show { display: flex; }
+  .seed-error svg { flex: none; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<!-- ============================================================================
+     STRATA ICON SYSTEM — FIELD SURVEY // LIVING GRID
+     Spec: 24px grid | 2px stroke | currentColor | chamfered technical corners
+     45-degree cuts, minimal curves. Tintable single-color. No emoji.
+     RCSS mapping: each symbol becomes a texture atlas tile @1x/@2x (HANDOFF §9)
+     Usage: <use href="PATH_TO/icons.svg#i-name"/>
+     ========================================================================== -->
+
+<!-- ==================== UI / ACTIONS ==================== -->
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-up" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l5 5 9-11" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zM12 2v3.2M12 18.8V22M3.5 12H2M22 12h-1.5M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M18.4 5.6l-2.3 2.3M7.9 16.1l-2.3 2.3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h12M4 12h8M4 17h4M16 12v9M16 21l4-4M16 21l-4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 6M4 10V4M4 10h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-apply" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 12.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-revert" viewBox="0 0 24 24"><path d="M7 9h8a5 5 0 0 1 0 10H8M7 9l4-4M7 9l4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 10.5V17M12 7.2v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3L2.5 20h19L12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 9.5v5M12 17.2v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-danger" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 8v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l12-12-4-4L4 16v4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5c2 0 3.8.6 5.3 1.5M22 12s-4 6.5-10 6.5c-2 0-3.8-.6-5.3-1.5M4 4l16 16" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24"><path d="M8 5v.1M8 12v.1M8 19v.1M16 5v.1M16 12v.1M16 19v.1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M11 4H4v16h16v-7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4V4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><rect x="8" y="4" width="8" height="6" stroke="currentColor" stroke-width="2" fill="none"/><rect x="7" y="13" width="10" height="7" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 10h.1M10 10h.1M14 10h.1M18 10h.1M6 14h.1M18 14h.1M9 14h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5-1.5 8 0 3-1.5 5-1.5 8 0v14c-3-1.5-5-1.5-8 0-3-1.5-5-1.5-8 0V5zM12 5v14" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 3v18M5 4h13l-3 4 3 4H5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-blade" viewBox="0 0 24 24"><path d="M5 19L17 7l2-4-4 2L5 19zM5 19l-1 1M9 15l2 2M12 12l2 2M15 9l2 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6l8-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 3v9M4 7.5l8 4.5 8-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 21l9-9M12 5l7 7 2-2-3-3c-2-2-4-3-6-3l-2-2-3 3 2 2 3-2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-blueprint" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 16V8h5M7 12h4M14 16h4M14 12h4M14 8h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 3h13v15a3 3 0 0 1-6 0V6H6a3 3 0 0 1 0-6zM6 3a3 3 0 0 0 0 6h1" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 8h4M12 12h4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9 21h6M12 17v4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 9l3 3-3 3M13 15h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+
+<!-- ==================== GAME / STATUS ==================== -->
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><path d="M7.5 6.2a8 8 0 1 0 9 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L5 13h5l-1 9 8-11h-5l1-9z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4-3 5.5-3 9a3 3 0 0 0 6 .3C15 13 17 14 17 17a5 5 0 0 1-10 0c0-7 5-7 5-15z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-cryo" viewBox="0 0 24 24"><path d="M12 2v20M12 12L4 7M12 12l8-5M12 12l-8 5M12 12l8 5M12 12V4M12 12v8M7 4.5L5 3M17 4.5L19 3M7 19.5L5 21M17 19.5L19 21" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a9 9 0 1 1 16 0" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 17l4.5-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-grid-net" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.2" fill="currentColor"/><circle cx="19" cy="5" r="2.2" fill="currentColor"/><circle cx="5" cy="19" r="2.2" fill="currentColor"/><circle cx="19" cy="19" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M6.5 6.5l3.5 3.5M17.5 6.5L14 10M6.5 17.5l3.5-3.5M17.5 17.5L14 14" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><path d="M6.5 9.5v5M10 9.5v5M13.5 9.5v5" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S4 14.5 4 9.2C4 6.3 6.2 4.5 8.5 4.5c1.5 0 2.8.8 3.5 2 .7-1.2 2-2 3.5-2 2.3 0 4.5 1.8 4.5 4.7C20 14.5 12 20 12 20z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-stamina" viewBox="0 0 24 24"><path d="M13 3v6h6l-8 12v-8H5l8-10z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-poise" viewBox="0 0 24 24"><path d="M4 6h16l-6 7v7h-4v-7L4 6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-anvil" viewBox="0 0 24 24"><path d="M3 7h10c0 4 3 6 8 6v3H8c-4 0-5-4-5-6v-3zM8 16h8v3H8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-helm" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v3h-4l-1-3h-6l-1 3H4v-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 10.5h6" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-chestplate" viewBox="0 0 24 24"><path d="M8 3h8l1 4 3 2-2 5-4-1v8H8v-8l-4 1-2-5 3-2 1-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 7v9" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-leggings" viewBox="0 0 24 24"><path d="M7 3h10l1 18h-4l-2-10-2 10H6L7 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-boots" viewBox="0 0 24 24"><path d="M8 3h5v9c3 0 6 2 7 4v4H8l-1-4 3-2V3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M8 20v-3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-weight" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 6 0M5 7h14l2 14H3L5 7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 18L2 6l5 4 5-7 5 7 5-4-2 12H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M4 21h16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2a9 9 0 0 0-9 9c0 3.6 2 6 4 7v4h10v-4c2-1 4-3.4 4-7a9 9 0 0 0-9-9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><circle cx="8.5" cy="11" r="1.8" fill="currentColor"/><circle cx="15.5" cy="11" r="1.8" fill="currentColor"/><path d="M11 15.5h2" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-plug-off" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8zM12 17v4M3 3l18 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5.5 5.5l13 13" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-waveform" viewBox="0 0 24 24"><path d="M2 12h3l2-6 3 12 3-9 2 5h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l2-8 4 16 2-8h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+<symbol id="i-conveyor" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="18" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 9h14M14 6l3 3-3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3v6L4 20h16l-6-11V3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M8 3h8M7.5 14h9" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14 4a6 6 0 0 0-5 8L3 18l3 3 6-6a6 6 0 0 0 7-7l-4 3-3-3 3-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13" stroke="currentColor" stroke-width="2" stroke-linecap="square"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-ports" viewBox="0 0 24 24"><path d="M12 2l8 5v10l-8 5-8-5V7l8-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M4 7l8 5 8-5M12 12v10" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-audio-test" viewBox="0 0 24 24"><path d="M4 12h2l2-5 2 10 2-8 2 5 2-4h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-controller" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.5-1.5 4-3 4-1.5 0-2-1-3.5-1h-6C8 16 7.5 17 6 17c-1.5 0-3-1.5-3-4a5 5 0 0 1 4-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 11.5v.1M15 11.5v.1M11 9.5l-1.5 4M13.5 9.5l1.5 4" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3V7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-aperture" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3l6.5 11M12 21L5.5 10M3.5 8h13M20.5 16h-13M8 3.5l6.5 11M16 3.5L9.5 14.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter"/></symbol>
+<symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 10c0-4 1-7-1-8-2-1-3 3-1 5s2 3 2 3zM14 12c4 0 7 1 8-1 1-2-3-3-5-1s-3 2-3 2zM12 14c0 4-1 7 1 8 2 1 3-3 1-5s-2-3-2-3zM10 12c-4 0-7-1-8 1-1 2 3 3 5 1s3-2 3-2z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-turbine" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 12L12 4M12 12l7 4M12 12l-7 4" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="i-pylon" viewBox="0 0 24 24"><path d="M8 21L10 3h4l2 18M7 21h10M9 16h6M9.8 11h4.4M10.5 7h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-transformer" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M5 7h14M8 7v3c0 2-3 3-3 6a7 7 0 0 0 14 0c0-3-3-4-3-6V7" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 16h6" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-solar" viewBox="0 0 24 24"><path d="M3 8h18l-2 8H5L3 8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 3v3M12 3l-2 1M12 3l2 1M7 11.5h10M9.5 11l-1 5M14.5 11l1 5" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="12" cy="3.5" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-drill" viewBox="0 0 24 24"><path d="M3 8h13l5-2v12l-5-2H3V8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M6 8v8M9 8v8M12 8v8" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 12l6.5-6.5" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="8" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-relay" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" stroke="currentColor" stroke-width="2" fill="none"/><rect x="13" y="13" width="7" height="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11 7.5h4a1.5 1.5 0 0 1 1.5 1.5v4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-stake" viewBox="0 0 24 24"><path d="M7 21L9 9h6l2 12M5 9h14M12 9V3M9 3h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/><circle cx="12" cy="6" r="0" fill="none"/><path d="M9 3a3 3 0 0 1 6 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-vault" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v2M12 15v2M7 12h2M15 12h2" stroke="currentColor" stroke-width="2"/><path d="M3 6l2-2M21 6l-2-2" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9 3h6v6c0 2 3 2.5 3 6H6c0-3.5 3-4 3-6V3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M5 19h14" stroke="currentColor" stroke-width="2.6"/></symbol>
+<symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-core" viewBox="0 0 24 24"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-ingot" viewBox="0 0 24 24"><path d="M4 15l2-5h12l2 5-2 4H6l-2-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M6 10h12" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-rod" viewBox="0 0 24 24"><path d="M4 20L16 8M15 4l5 5-3 3-5-5 3-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
+<symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M3 12h18" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M5 7c3 1.5 11 1.5 14 0M5 17c3-1.5 11-1.5 14 0" stroke="currentColor" stroke-width="1.4" fill="none"/></symbol>
+<symbol id="i-boss" viewBox="0 0 24 24"><path d="M5 17L3 7l5 3 4-6 4 6 5-3-2 10H5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M5 20h14" stroke="currentColor" stroke-width="2.6"/></symbol>
+<symbol id="i-quest" viewBox="0 0 24 24"><path d="M12 2l2.4 5.2 5.6.6-4.2 3.9 1.2 5.5L12 14.4l-5 2.8 1.2-5.5L4 7.8l5.6-.6L12 2z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== STATUS GLYPHS (A7 canon shapes) ==================== -->
+<symbol id="i-st-wet" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 10.8a6 6 0 0 1-12 0C6 9.6 12 3 12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 13.5a3 3 0 0 0 2 2.8" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-burning" viewBox="0 0 24 24"><path d="M12 3c.8 3.2-2.4 4.4-2.4 7.2a2.4 2.4 0 0 0 4.8.24C14.6 9.6 16 10.4 16 12a4 4 0 0 1-8 0C8 6.4 12 6.4 12 3z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/><path d="M10 19l1.2-2.6L12 19l1-2.2 1 2.2M10 21h.1M14 21h.1" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-st-shocked" viewBox="0 0 24 24"><path d="M13.5 2L5 13h5l-1.5 9L17 11h-5l1.5-9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-st-staggered" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-st-gloomed" viewBox="0 0 24 24"><path d="M4 6h16v12H4V6z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 10v4M12 10v4M16 10v4" stroke="currentColor" stroke-width="2.4"/><path d="M2 6l2 3M22 6l-2 3" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-dimmed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 6a6 6 0 0 1 0 12" fill="currentColor" opacity="0.55"/><path d="M12 2v3M12 19v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-st-o2" viewBox="0 0 24 24"><circle cx="9" cy="14" r="4.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="17" cy="8" r="2.6" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="17.5" cy="15.5" r="1.4" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-depth" viewBox="0 0 24 24"><path d="M12 3v13M12 16l-4-4M12 16l4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/><path d="M4 20h16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-st-current" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 16V7l-3 2M12 7l3 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+
+<!-- ==================== MACHINE STATUS CODES ==================== -->
+<symbol id="i-ms-clog" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/></symbol>
+<symbol id="i-ms-brownout" viewBox="0 0 24 24"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-ms-feed" viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
+<symbol id="i-ms-overheat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-ms-ok" viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4 8-4zM4 8v8l8 4 8-4V8" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== INPUT GLYPHS ==================== -->
+<symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v6" stroke="currentColor" stroke-width="2"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-l" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 9h5V4.6A5 5 0 0 0 7 9z" fill="currentColor"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-r" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M17 9h-5V4.6A5 5 0 0 1 17 9z" fill="currentColor"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-m" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v6M10.5 4.5h3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-pad-a" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 8.5v7M9.5 8.5c2.5 0 4 1 4 3s-1.5 3-4 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pad-b" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 8.5h3.2a2 2 0 0 1 0 4H9.5v-4zM9.5 12.5h3.6a2.2 2.2 0 0 1 0 4.4H9.5v-4.4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== STRATA BANDS (brand mark) ==================== -->
+<symbol id="i-strata-bands" viewBox="0 0 46 17">
+  <path d="M0 0h46v3H0z" fill="currentColor"/>
+  <path d="M0 5h34v2.6H0z" fill="currentColor" opacity=".72"/>
+  <path d="M0 9.4h27v2.2H0z" fill="currentColor" opacity=".48"/>
+  <path d="M0 13.2h19v1.9H0z" fill="currentColor" opacity=".28"/>
+</symbol>
+<symbol id="i-strata-bands-w" viewBox="0 0 92 17">
+  <path d="M0 0h92v2.4H0z" fill="currentColor"/>
+  <path d="M0 4.6h68v2H0z" fill="currentColor" opacity=".72"/>
+  <path d="M0 8.8h54v1.7H0z" fill="currentColor" opacity=".48"/>
+  <path d="M0 12.6h38v1.4H0z" fill="currentColor" opacity=".28"/>
+</symbol>
+
+
+<!-- STRATA item icons — voxel-style, colors from items.json (paintBase/paintAccent). Represents CUBE/WEAPON/GLYPH IconDraw kinds. -->
+
+  <symbol id="it-stick" viewBox="0 0 24 24">
+    <path d="M4 20L15 9M14 4l6 6-3 3-6-6 3-3z" fill="#6D5130" stroke="#3D2D1B" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M15 9l4 4" stroke="#9a744a" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-coal" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#171719"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#343439"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#212124"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A1A1C"/>
+    <path d="M12 12l8-4.5" stroke="#4a4a52" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#4a4a52" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-strata_core" viewBox="0 0 24 24">
+    <path d="M12 2l7 7-7 13-7-13 7-7z" fill="#F2AB41" stroke="#FFFF6E" stroke-width="1"/>
+    <path d="M12 2v20M5 9h14" stroke="#FFFD60" stroke-width="0.7" opacity="0.7"/>
+    <path d="M12 2l7 7-7 3-7-3 7-7z" fill="#FFFF75" opacity="0.85"/>
+  </symbol>
+
+  <symbol id="it-archive_tablet" viewBox="0 0 24 24">
+    <rect x="5" y="3.5" width="14" height="17" fill="#303643" stroke="#1B1F26" stroke-width="1"/>
+    <path d="M8 7h8M8 10h6M8 13h8M8 16h5" stroke="#7ce0ff" stroke-width="1.2" opacity="0.9"/>
+    <path d="M5 3.5h14" stroke="#454E60" stroke-width="1.2"/>
+  </symbol>
+
+  <symbol id="it-crushed_ferric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#7C5F4D" stroke="#45352B" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#b08a76" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#674F40"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#604A3C"/>
+  </symbol>
+
+  <symbol id="it-crushed_cupric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#6D5840" stroke="#3D3124" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#c8885a" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#5B4936"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#554432"/>
+  </symbol>
+
+  <symbol id="it-ferric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#BEBEC5" stroke="#6E6E72" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFFFFF" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#9a9aa8" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-cupric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#CD986A" stroke="#76583D" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFD897" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#a87048" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-copper_pickaxe" viewBox="0 0 24 24">
+    <path d="M4 21L14 10M14 10c-2.5-3-2.5-5.5 0-7 2.5 1 5 3.5 6 6.5-2.5 1.5-4.5 1.5-6 0.5z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1M12 12l2 2" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_axe" viewBox="0 0 24 24">
+    <path d="M4 21L14 11M14 11l-2.5-3.5c2-3 5-4 8.5-3.5.5 3.5-.5 6.5-3.5 8.5L14 11z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_shovel" viewBox="0 0 24 24">
+    <path d="M4 20L13 11M13 11l4-4c2 2 2 4 0 6l-4-2zM20 4l-3 3M11 13l-1.5-1.5" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-wooden_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-stone_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-iron_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-diamond_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-potion_lesser" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#AA5A44" stroke="#6E3A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FF8F6C"/>
+  </symbol>
+
+  <symbol id="it-potion_standard" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#B77344" stroke="#764A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFB76C"/>
+  </symbol>
+
+  <symbol id="it-potion_enhanced" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#CC9536" stroke="#846023" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFED56"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C79A4B" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-cutter_blade" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8FA0AA" stroke="#4E585D" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D6F0FF" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-arc_pike" viewBox="0 0 24 24">
+    <path d="M3 21L15 9M15 9l4-6 2 2-6 4M13 7l4 4" fill="#AE723C" stroke="#654223" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M14 10l3 3" stroke="#7ce0ff" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-breaker_maul" viewBox="0 0 24 24">
+    <path d="M6 8h8v10H6zM6 8L3 6v14l3-2M14 8l5-2v14l-5-2" fill="#676772" stroke="#3B3B42" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M10 8v10" stroke="#c8b070" stroke-width="0.9"/>
+  </symbol>
+
+  <symbol id="it-thermal_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#C96C2B" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFC04C" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-arc_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#329EBB" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#59FFFF" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-lumen_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#D89E39" stroke="#846023" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#846023" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFFF66" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-wardens_lamp" viewBox="0 0 24 24">
+    <path d="M8 4h8v4a4 4 0 0 1-2 3.4V19h1v2H9v-2h1v-7.6A4 4 0 0 1 8 8V4z" fill="#BE984C" stroke="#6E582C" stroke-width="0.9"/>
+    <path d="M10 6h4v2a2 2 0 0 1-4 0V6z" fill="#FFEEB0"/>
+  </symbol>
+
+  <symbol id="it-dynamo_core_relic" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8" fill="#5F677A" stroke="#9CAAC9" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3" fill="none" stroke="#B3C3E6" stroke-width="1.4"/>
+    <path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="#A8B7D8" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-abyssal_lens" viewBox="0 0 24 24">
+    <path d="M12 3a9 9 0 0 1 0 18c-4-3-6-6-6-9s2-6 6-9z" fill="#1C587C" stroke="#287DB0" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3.4" fill="none" stroke="#0F3043" stroke-width="1.1"/>
+  </symbol>
+
+  <symbol id="it-resonance_keystone" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#311F43"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#704898"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#482E61"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#37234B"/>
+    <path d="M12 12l8-4.5" stroke="#e8c8ff" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#e8c8ff" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-reshape_chisel" viewBox="0 0 24 24">
+    <path d="M3 21l8-8M11 13l7-7 3 3-7 7-3-3zM11 13l-1 1" fill="#BD9247" stroke="#6D5429" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-aqueduct_blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="14" fill="#519390" stroke="#7DE5E0" stroke-width="1"/>
+    <path d="M7 14c3-6 7-6 10 0M7 14l-1-1M17 14l1-1" stroke="#90FFFF" stroke-width="1.3" fill="none"/>
+    <path d="M9 8h6" stroke="#87F6F0" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-armor_helm" viewBox="0 0 24 24">
+    <path d="M5 14a7 7 0 0 1 14 0v4h-4l-1-3h-4l-1 3H5v-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_chest" viewBox="0 0 24 24">
+    <path d="M8 4h8l1 4 3 2-2 5-4-1v8H8v-8l-4 1-2-5 3-2 1-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_legs" viewBox="0 0 24 24">
+    <path d="M7 4h10l1 16h-4l-2-10-2 10H6L7 4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-machine_block" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#1E2B35"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#2C3E4C"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#243440"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A2731"/>
+    <circle cx="12" cy="7.5" r="1.1" fill="#FFB454"/>
+    <path d="M8 14.5l2 1.2M14 15.7l2-1.2" stroke="#C9A35A" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-fuel" viewBox="0 0 24 24">
+    <path d="M6 18l2-6 4 2 3-5 3 4v5H6z" fill="#2A2A2E" stroke="#1A1A1E" stroke-width="0.9"/>
+    <path d="M9 13.5l1.5.8M13 12l1 1.4" stroke="#4A4A52" stroke-width="0.9"/>
+    <circle cx="12" cy="17" r="1.2" fill="#6A4A28" opacity="0.8"/>
+  </symbol>
+
+  <symbol id="it-mag_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#8C8982" stroke="#5C5A55" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M12 8h4M12 11h5" stroke="#39D3C5" stroke-width="1.2"/>
+    <circle cx="15" cy="17" r="1.4" fill="#39D3C5"/>
+  </symbol>
+  <symbol id="it-blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="15" fill="#0E1F22" stroke="#5AA4A0" stroke-width="1"/>
+    <path d="M7 14c2.5-5 6-5 8.5 0" stroke="#5AA4A0" stroke-width="1.3" fill="none"/>
+    <path d="M8 8h8" stroke="#C9A35A" stroke-width="1.2"/>
+    <circle cx="7" cy="14" r="1.3" fill="#5AA4A0"/>
+    <circle cx="17" cy="14" r="1.3" fill="#5AA4A0"/>
+  </symbol>
+</svg>
+
+<div class="menu">
+  <div class="world-backdrop" style="background-image:url('../00_design_system/assets/textures/world_day.png')"></div>
+  <div class="world-veil"></div>
+  <div class="atmo-grain"></div>
+  <div class="atmo-scanlines" style="opacity:0.035"></div>
+
+  <div class="corner-meta">
+    <div class="mode">SLOT 1 · SURVEY MODE</div>
+    <div class="day">CYCLE 12 — DUSK</div>
+    <div class="coords">SHELF 1 · R 380M · SE 47.2°</div>
+  </div>
+
+  <div class="command">
+    <div class="lockup">
+      <div class="lockup__word">STR<em>A</em>TA</div>
+      <div class="lockup__tag">
+        <svg width="92" height="17"><use href="#i-strata-bands-w"/></svg>
+        <span>THE LIVING GRID</span>
+      </div>
+      <div class="lockup__meta">SURVEY TERMINAL // BUILD 1.0.6</div>
+    </div>
+
+    <div class="nav-stack" id="navStack">
+      <!-- save card + CONTINUE (primary) -->
+      <div class="savecard" id="saveCard">
+        <div class="savecard__ico"><svg class="ic ic--md"><use href="#i-world"/></svg></div>
+        <div class="u-grow">
+          <div class="savecard__name">OVERGROWN SHELF BASE</div>
+          <div class="savecard__meta"><span><b>SURVIVAL</b></span><span>PLAYTIME 14:26</span><span>SEED <b>AURELIA-88</b></span></div>
+        </div>
+      </div>
+      <button class="st-menu-btn is-primary" data-action="nav.continue" id="btnContinue">
+        <svg class="ic ic--md" style="color:var(--amber)"><use href="#i-play"/></svg>
+        <span class="st-menu-btn__label">CONTINUE</span>
+        <span class="st-menu-btn__hint" style="color:#5C3A10;font-weight:700">ENTER</span>
+      </button>
+      <button class="st-menu-btn" data-action="pause.new" id="btnNew">
+        <svg class="ic ic--md" style="color:var(--ink-dim)"><use href="#i-flag"/></svg>
+        <span class="st-menu-btn__label">NEW WORLD</span>
+        <span class="st-menu-btn__hint">▸</span>
+      </button>
+      <button class="st-menu-btn" data-action="nav.graphics">
+        <svg class="ic ic--md" style="color:var(--ink-dim)"><use href="#i-gear"/></svg>
+        <span class="st-menu-btn__label">SETTINGS</span>
+      </button>
+      <button class="st-menu-btn" data-action="nav.controls">
+        <svg class="ic ic--md" style="color:var(--ink-dim)"><use href="#i-keyboard"/></svg>
+        <span class="st-menu-btn__label">CONTROLS</span>
+      </button>
+      <button class="st-menu-btn" data-action="nav.codex">
+        <svg class="ic ic--md" style="color:var(--ink-dim)"><use href="#i-book"/></svg>
+        <span class="st-menu-btn__label">CODEX</span>
+      </button>
+      <button class="st-menu-btn" data-action="pause.savequit" id="btnQuit" style="min-height:44px;margin-top:6px">
+        <svg class="ic ic--md" style="color:var(--ink-faint)"><use href="#i-save"/></svg>
+        <span class="st-menu-btn__label" style="font-size:12px;color:var(--ink-dim)">SAVE AND QUIT</span>
+      </button>
+    </div>
+
+    <div class="statusline">
+      <span class="hint"><span class="keycap keycap--sm">↑</span><span class="keycap keycap--sm">↓</span> NAVIGATE</span>
+      <span class="hint"><span class="keycap keycap--sm">ENTER</span> SELECT</span>
+      <span class="hint"><span class="keycap keycap--sm">ESC</span> BACK</span>
+      <span class="hint" style="color:var(--teal)"><svg class="ic ic--sm"><use href="#i-controller"/></svg> GAMEPAD READY</span>
+    </div>
+  </div>
+
+  <!-- NEW WORLD seed modal -->
+  <div class="modal-wrap" id="seedModal">
+    <div class="st-modal seed-modal">
+      <div class="st-microlabel" style="text-align:center;font-family:var(--font-mono);font-size:9px;letter-spacing:0.3em;color:var(--brass-hi);text-transform:uppercase;margin-bottom:12px">NEW WORLD // SEED ENTRY</div>
+      <div class="st-modal__title">NEW WORLD</div>
+      <div class="st-modal__body">Your current world is saved first, then archived in the save database. Nothing is overwritten silently.</div>
+      <div style="text-align:left;margin-top:22px">
+        <div class="microlabel st-microlabel">WORLD SEED</div>
+        <label class="st-input" id="seedInputWrap">
+          <svg class="ic ic--sm" style="color:var(--ink-faint)"><use href="#i-globe"/></svg>
+          <input id="seedInput" placeholder="LEAVE BLANK FOR A RANDOM SEED" maxlength="24" autocomplete="off">
+        </label>
+        <div class="hintline">A–Z · 0–9 · DASH · UNDERSCORE · MAX 24 CHARS</div>
+        <div class="seed-error" id="seedError">
+          <svg class="ic ic--sm"><use href="#i-warning"/></svg>
+          <span>SEED CONTAINS INVALID CHARACTERS — LETTERS, NUMBERS, DASH AND UNDERSCORE ONLY</span>
+        </div>
+      </div>
+      <div class="st-modal__actions">
+        <button class="st-btn st-btn--primary" id="beginSurvey">BEGIN SURVEY</button>
+        <button class="st-btn" id="cancelSeed">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVE & QUIT confirm modal -->
+  <div class="modal-wrap" id="quitModal">
+    <div class="st-modal">
+      <div class="st-microlabel" style="text-align:center;font-family:var(--font-mono);font-size:9px;letter-spacing:0.3em;color:var(--brass-hi);text-transform:uppercase;margin-bottom:12px">CONFIRM // SESSION END</div>
+      <div class="st-modal__title">SAVE AND QUIT?</div>
+      <div class="st-modal__body">The world is saved, then the survey terminal powers down. Unsaved progress would be lost — you have none.</div>
+      <div class="st-modal__actions">
+        <button class="st-btn st-btn--primary">SAVE &amp; QUIT</button>
+        <button class="st-btn">CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Prototype state switching: window.setStage(state)
+   states: default | nosave | hover | focus | pressed | newworld | seederror | quit | reduced */
+const saveCard = document.getElementById('saveCard');
+const btnContinue = document.getElementById('btnContinue');
+const seedModal = document.getElementById('seedModal');
+const quitModal = document.getElementById('quitModal');
+document.getElementById('btnNew').addEventListener('click', () => seedModal.classList.add('show'));
+document.getElementById('cancelSeed').addEventListener('click', () => seedModal.classList.remove('show'));
+document.getElementById('btnQuit').addEventListener('click', () => quitModal.classList.add('show'));
+document.getElementById('beginSurvey').addEventListener('click', () => {
+  const v = document.getElementById('seedInput').value;
+  if (/[^A-Za-z0-9_\-]/.test(v)) { document.getElementById('seedError').classList.add('show'); document.getElementById('seedInputWrap').classList.add('is-error'); }
+  else { seedModal.classList.remove('show'); }
+});
+window.setStage = function (state) {
+  seedModal.classList.remove('show'); quitModal.classList.remove('show');
+  document.getElementById('seedError').classList.remove('show');
+  document.getElementById('seedInputWrap').classList.remove('is-error');
+  document.body.classList.remove('reduced-motion');
+  saveCard.style.display = ''; btnContinue.style.display = '';
+  if (state === 'nosave') {
+    saveCard.style.display = 'none';
+    btnContinue.style.display = 'none';
+  } else if (state === 'newworld') {
+    seedModal.classList.add('show');
+  } else if (state === 'seederror') {
+    seedModal.classList.add('show');
+    document.getElementById('seedInput').value = 'AURELIA-IX #9';
+    document.getElementById('seedError').classList.add('show');
+    document.getElementById('seedInputWrap').classList.add('is-error');
+  } else if (state === 'quit') {
+    quitModal.classList.add('show');
+  } else if (state === 'hover') {
+    document.getElementById('btnNew').style.background = 'rgba(26,39,49,0.9)';
+    document.getElementById('btnNew').style.borderColor = 'rgba(201,163,90,0.42)';
+  } else if (state === 'focus') {
+    btnContinue.focus();
+  } else if (state === 'pressed') {
+    btnContinue.style.transform = 'translateY(1px)'; btnContinue.style.background = 'var(--press-shade)';
+  } else if (state === 'reduced') {
+    document.body.classList.add('reduced-motion');
+  }
+};
+const q = new URLSearchParams(location.search);
+if (q.get('state')) window.setStage(q.get('state'));
+btnContinue.addEventListener('click', () => { /* nav.continue — resume active save */ });
+</script>
+</body>
+</html>

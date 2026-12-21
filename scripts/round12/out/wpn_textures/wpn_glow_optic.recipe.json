@@ -1,0 +1,31 @@
+{
+  "name": "wpn_glow_optic",
+  "size": 16,
+  "metallic": 0.15,
+  "roughness": 0.15,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#dfffff"
+    },
+    {
+      "kind": "bevel",
+      "light": "#ffffff",
+      "dark": "#a8d8e840",
+      "width": 1
+    },
+    {
+      "kind": "border",
+      "color": "#f4ffff",
+      "width": 1
+    },
+    {
+      "kind": "noise",
+      "dark": "#c8f2f8",
+      "light": "#f0ffff",
+      "scale": 4,
+      "octaves": 2,
+      "amount": 0.15
+    }
+  ]
+}

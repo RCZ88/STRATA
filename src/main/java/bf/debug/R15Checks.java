@@ -180,7 +180,8 @@ final class R15Checks {
       check("r15: cancel ALLOWED past cancelAfterMs (220 ms = 5 ticks)", var6.canCancelInto(PlayerActions.State.ROLL));
       check("r15: charged attack is NOT a legal cancel target (commitment)", !var6.canCancelInto(PlayerActions.State.CHARGED_ATTACK));
       var6.tryDodge(var3, 0.0, 1.0);
-      check("r15: dodge-cancel left the attack state", var3.dodgeTicks > 0 && var6.state() == PlayerActions.State.ROLL);
+      check("r15: dodge-cancel left the attack state (R2/T3: directional dodge = DASH)",
+         var3.dodgeTicks > 0 && var6.state() == PlayerActions.State.DASH);
       var6.resetForTest();
       var3.stamina = 100.0F;
 
@@ -198,7 +199,8 @@ final class R15Checks {
 
       var3.stamina = 100.0F;
       boolean var15 = var6.tryDodge(var3, 1.0, 0.0);
-      check("r15: directional input dodge = ROLL", var15 && var6.state() == PlayerActions.State.ROLL);
+      check("r15: directional input dodge = DASH (R2/T3 verb split; ROLL is the Q-hold verb)",
+         var15 && var6.state() == PlayerActions.State.DASH);
       check("r15: dodge keeps the canon 400 ms clock", var3.dodgeTicks == CombatClock.dodgeTicks());
       var6.resetForTest();
 
@@ -257,7 +259,8 @@ final class R15Checks {
 
       float var5 = var3.stamina;
       var3.dodge(1.0, 0.0);
-      check("r15: dodge costs the canon 20 stamina", Math.abs(var5 - var3.stamina - 20.0F) < 1.0E-4);
+      check("r15: dash costs the canon 22 stamina (R2-d retune; was 20)",
+         Math.abs(var5 - var3.stamina - Player.DASH_STAMINA) < 1.0E-4);
       int var6 = var3.staminaDelay;
       check("r15: dodge sets the regen delay clock", var6 > 0);
 
@@ -268,7 +271,7 @@ final class R15Checks {
       check("r15: stamina regenerates after the delay", var3.stamina > 0.0F);
       float var8 = var3.stamina;
       var3.tick();
-      check("r15: regen rate is the canon 1.25/tick", Math.abs(var3.stamina - var8 - 1.25F) < 1.0E-4);
+      check("r15: regen rate is the canon 18/s (0.9/tick, R2-d retune; was 1.25)", Math.abs(var3.stamina - var8 - 0.9F) < 1.0E-4);
       // sprint drain
       var3.stamina = 100.0F;
       var3.staminaDelay = 0;
@@ -378,10 +381,10 @@ final class R15Checks {
     * developer flow) and the isolated headless scratch dir (which exposes the
     * repo as the symlink ./blockforge). The r15 event checks crashed with
     * NoSuchFileException under the scratch dir before this. */
-   private static java.nio.file.Path repoPath(String relative) {
-      java.nio.file.Path p = java.nio.file.Path.of(relative);
+   private static Path repoPath(String relative) {
+      Path p = Path.of(relative);
       if (Files.isRegularFile(p)) return p;
-      java.nio.file.Path viaRoot = java.nio.file.Path.of("blockforge", relative);
+      Path viaRoot = Path.of("blockforge", relative);
       if (Files.isRegularFile(viaRoot)) return viaRoot;
       return p; // let the caller report the honest missing-file error
    }
@@ -393,7 +396,7 @@ final class R15Checks {
          DesignBridge.Model var2 = var1.parseJson(var0, "valkor");
          java.lang.reflect.Field var3 = DesignBridge.class.getDeclaredField("models");
          var3.setAccessible(true);
-         ((java.util.Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
+         ((Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
          DesignBridge.Clip var4 = var1.clip("valkor", "slam_telegraph");
          check("r15: clip events parsed and validated (5 on valkor slam)", var4.events.size() == 5);
          boolean var5 = true;
@@ -448,7 +451,63 @@ final class R15Checks {
          check("r15: eases: out_back overshoots 1.0", AnimEases.apply("out_back", 0.8F) > 1.0F);
          check("r15: eases: linear is identity", AnimEases.apply("linear", 0.5F) == 0.5F);
          check("r15: eases: step holds then snaps", AnimEases.apply("step", 0.99F) == 0.0F && AnimEases.apply("step", 1.0F) == 1.0F);
-         check("r15: eases: unknown names fall back to linear", AnimEases.of("wobble") == null && AnimEases.apply("wobble", 0.5F) == 0.5F);
+         // W1 (engine round 2026-12) EASE CONTRACT: the 12 canonical tokens
+         // all resolve, and every legacy alias resolves to the IDENTICAL
+         // curve as its canonical (deterministic alias map).
+         check("r15: eases: the 12 canonical tokens all resolve (W1)",
+            AnimEases.of("linear") != null && AnimEases.of("smooth") != null
+               && AnimEases.of("ease_in") != null && AnimEases.of("ease_out") != null
+               && AnimEases.of("ease_in_out") != null && AnimEases.of("back_in") != null
+               && AnimEases.of("back_out") != null && AnimEases.of("back_in_out") != null
+               && AnimEases.of("elastic_in") != null && AnimEases.of("elastic_out") != null
+               && AnimEases.of("step") != null && AnimEases.of("bounce") != null);
+         check("r15: eases: deterministic alias map in/out/in_out/back/elastic (W1)",
+            AnimEases.of("in") == AnimEases.of("ease_in")
+               && AnimEases.of("out") == AnimEases.of("ease_out")
+               && AnimEases.of("in_out") == AnimEases.of("ease_in_out")
+               && AnimEases.of("in_back") == AnimEases.of("back_in")
+               && AnimEases.of("out_back") == AnimEases.of("back_out")
+               && AnimEases.of("in_out_back") == AnimEases.of("back_in_out")
+               && AnimEases.of("in_elastic") == AnimEases.of("elastic_in")
+               && AnimEases.of("out_elastic") == AnimEases.of("elastic_out"));
+         check("r15: eases: smooth is the smoothstep 3t^2-2t^3 (W1)",
+            Math.abs(AnimEases.apply("smooth", 0.5F) - 0.5F) < 1.0E-6F
+               && Math.abs(AnimEases.apply("smooth", 0.25F) - 0.15625F) < 1.0E-6F
+               && AnimEases.apply("smooth", 0.0F) == 0.0F && AnimEases.apply("smooth", 1.0F) == 1.0F);
+         // W1: unknown tokens are BANNED from SILENT fallback - the parser
+         // LATCHES one loud warn per (clip, bone, token), and the latch names
+         // all three. Corrupt ONE ease token of a corpus rig IN MEMORY ONLY
+         // (zero asset byte changes), parse it with a FRESH bridge, and
+         // assert the latch fires with the exact naming triple; a second
+         // parse of the same string must NOT re-latch. The hot path still
+         // evals linear for unknown tokens (of()==null) - safe, but loud.
+         {
+            String w1Json = Files.readString(repoPath("src/main/resources/boxmodels/charter_crate.json"), StandardCharsets.UTF_8);
+            com.google.gson.JsonObject w1Root = com.google.gson.JsonParser.parseString(w1Json).getAsJsonObject();
+            com.google.gson.JsonObject w1Open = w1Root.getAsJsonObject("animations").getAsJsonObject("Open");
+            String w1Bone = null;
+            for (com.google.gson.JsonElement w1k : w1Open.getAsJsonArray("keys")) {
+               com.google.gson.JsonObject w1ko = w1k.getAsJsonObject();
+               if (w1ko.has("ease") && !w1ko.get("ease").isJsonNull()) {
+                  w1Bone = w1ko.has("bone") ? w1ko.get("bone").getAsString() : "bone";
+                  w1ko.addProperty("ease", "wobble");
+                  break;
+               }
+            }
+            DesignBridge w1Db = new DesignBridge();
+            w1Db.parseJson(w1Root.toString(), "charter_crate_w1");
+            java.lang.reflect.Field w1LatchF = DesignBridge.class.getDeclaredField("easeWarnLatch");
+            w1LatchF.setAccessible(true);
+            Set<?> w1Latch = (Set<?>) w1LatchF.get(w1Db);
+            String w1Key = "Open" + ":" + w1Bone + ":wobble";
+            check("r15: eases: unknown token LATCHES with clip+bone+token (W1)",
+               w1Latch.size() == 1 && w1Latch.contains(w1Key));
+            w1Db.parseJson(w1Root.toString(), "charter_crate_w1");
+            check("r15: eases: the latch fires ONCE per (clip,bone,token) - no re-warn on reparse (W1)",
+               w1Latch.size() == 1);
+            check("r15: eases: unknown names still eval linear on the hot path (of==null, W1)",
+               AnimEases.of("wobble") == null && AnimEases.apply("wobble", 0.5F) == 0.5F);
+         }
          Map<String, float[]> var16 = new HashMap<>();
          DesignBridge.evalClip(var4, 0.8F, var16);
          Map<String, DesignBridge.Visual> var17 = new HashMap<>();

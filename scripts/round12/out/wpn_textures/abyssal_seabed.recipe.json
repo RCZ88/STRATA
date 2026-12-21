@@ -1,0 +1,42 @@
+{
+  "name": "abyssal_seabed",
+  "size": 16,
+  "metallic": 0.1,
+  "roughness": 0.85,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#3c4450"
+    },
+    {
+      "kind": "noise",
+      "dark": "#303741",
+      "light": "#4a545e",
+      "scale": 5,
+      "octaves": 3,
+      "amount": 0.35
+    },
+    {
+      "kind": "veins",
+      "color": "#5a7482",
+      "scale": 4,
+      "amount": 0.14
+    },
+    {
+      "kind": "scatter",
+      "color": "#8a94a0",
+      "amount": 0.05,
+      "size": 1
+    },
+    {
+      "kind": "dither",
+      "color": "#28303a",
+      "amount": 0.15
+    },
+    {
+      "kind": "outline",
+      "color": "#242c34",
+      "width": 1
+    }
+  ]
+}

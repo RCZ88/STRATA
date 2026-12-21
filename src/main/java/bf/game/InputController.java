@@ -46,7 +46,7 @@ public final class InputController {
    private final Quests quests;
    private final EntityManager entities;
    public final InputBuffer buffer = new InputBuffer();
-   private final InputController.Host host;
+   private final Host host;
    private Player player;
    private Menu menu;
    public boolean grabbed = true;
@@ -67,6 +67,13 @@ public final class InputController {
    private String tpArg = null;
    private int tpDone = 0;
    private boolean jumpKeyPrev;
+   /** R2/T3 (A4, R2-d): the Q tap-vs-hold lane - the EXISTING 350 ms
+    * InputTriggerEvaluator (the E-key grammar) reused for the dodge
+    * family: TAP = ground dash / air-dash / water lunge, HOLD = roll. */
+   private static final int ACT_DODGE_VERB = 5;
+   private final bf.ui.InputTriggerEvaluator verbTriggers = new bf.ui.InputTriggerEvaluator();
+   /** R2/T3: the sprint+crouch slide rising-edge latch. */
+   private boolean slideEdgePrev;
    private int jumpLatch;
    private double altPressAt = -1.0;
    /** v5.9.1: true when the current Alt hold was used for something else
@@ -115,7 +122,7 @@ public final class InputController {
       Journal var11,
       Quests var12,
       EntityManager var13,
-      InputController.Host var14
+      Host var14
    ) {
       this.window = var1;
       this.state = var3;
@@ -216,7 +223,7 @@ public final class InputController {
     * physical Q drops the selected stack on the inventory screen (the DROP
     * STACK (Q) button label). Consumed -> true. */
    private boolean workspaceHotkey(int var1) {
-      String var2 = bf.ui.kit.KitApp.current();
+      String var2 = bf.ui.Ui.current();
       if (var2 == null) {
          return false;
       } else {
@@ -286,9 +293,9 @@ public final class InputController {
          if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.25)) {
             if (this.console.open) {
                this.console.type(var3);
-            } else if (bf.ui.kit.KitApp.active()) {
+            } else if (bf.ui.Ui.active()) {
                // R14 production UI: a focused textinput owns the char path
-               bf.ui.kit.KitApp.text(var3);
+               bf.ui.Ui.text(var3);
             } else if (bf.ui.prototype.UiProto.active()) {
                bf.ui.prototype.UiProto.text(var3);
             } else if (this.menu.open) {
@@ -306,6 +313,19 @@ public final class InputController {
                // a combo (e.g. Alt+Tab) - releasing Alt then never ungrabs.
                if (this.altPressAt >= 0.0 && var5 == 1) {
                   this.altComboUsed = true;
+               }
+
+               // R2/T3 (A4): the Q verb family feeds the tap-vs-hold trigger
+               // lane (the routing happens in frameUpdate under the gameplay
+               // gate; TAP consumes the 150 ms InputBuffer press below).
+               if (Keybinds.is(Keybinds.InputAction.DODGE, var3)) {
+                  long varQMs = (long)(GLFW.glfwGetTime() * 1000.0);
+                  if (var5 == 1) {
+                     this.buffer.press(InputBuffer.Action.DODGE);
+                     this.verbTriggers.onPress(ACT_DODGE_VERB, varQMs);
+                  } else if (var5 == 0) {
+                     this.verbTriggers.onRelease(ACT_DODGE_VERB, varQMs);
+                  }
                }
 
                if (this.console.open && var5 == 2) {
@@ -342,7 +362,7 @@ public final class InputController {
                         } else if (var3 == 267) {
                            this.console.page(1);
                         }
-                     } else if (bf.ui.kit.KitApp.active()) {
+                     } else if (bf.ui.Ui.active()) {
                         // R14 production UI owns the modal role; the rebinding
                         // capture runs before any other key handling (C1/C2)
                         if (bf.ui.prod.Screens.kbIsRebinding()) {
@@ -352,21 +372,21 @@ public final class InputController {
                            // consumed before generic KitApp key handling
                            return;
                         } else if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
-                           if (bf.ui.kit.KitApp.active()) {
-                              bf.ui.kit.KitApp.escape();
+                           if (bf.ui.Ui.active()) {
+                              bf.ui.Ui.escape();
                               // R14B FIX (P0.2): the polarity was inverted - ESC
                               // closing the last screen left the cursor FREED
                               // in live gameplay, and ESC on a nested screen
                               // CAPTURED it inside the UI. Capture exactly
                               // when no screen remains open.
-                              this.grab(!bf.ui.kit.KitApp.active());
+                              this.grab(!bf.ui.Ui.active());
                            } else {
-                              bf.ui.kit.KitApp.show("pause");
+                              bf.ui.Ui.show("pause");
                               this.grab(false);
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
                            }
                         } else {
-                           bf.ui.kit.KitApp.key(var3, var6);
+                           bf.ui.Ui.key(var3, var6);
                         }
                      } else if (bf.ui.prototype.UiProto.active()) {
                         // R13 UI comparison: the prototype owns the modal role
@@ -439,15 +459,15 @@ public final class InputController {
                            this.exitShapeMode();
                         }
 
-                        if (bf.ui.kit.KitApp.booted()) {
+                        if (bf.ui.Ui.booted()) {
                            // R14 production UI: ESC opens the KitApp pause menu
                            // R14B FIX (P0.2): grab polarity inverted - opening
                            // pause CAPTURED the cursor (menu unusable until a
                            // click or Alt). Opening releases it; ESC-again closes
                            // and recaptures in the same transition.
-                           bf.ui.kit.KitApp.openPauseOrClose();
-                           this.grab(!bf.ui.kit.KitApp.active());
-                           if (bf.ui.kit.KitApp.active()) {
+                           bf.ui.Ui.openPauseOrClose();
+                           this.grab(!bf.ui.Ui.active());
+                           if (bf.ui.Ui.active()) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
                            }
                         } else if (bf.ui.prototype.UiProto.mode() == bf.ui.prototype.UiProto.Mode.PRODUCTION) {
@@ -459,18 +479,18 @@ public final class InputController {
                            this.grab(false);
                         }
                      } else if (Keybinds.is(Keybinds.InputAction.INVENTORY, var3)) {
-                        if (bf.ui.kit.KitApp.booted()) {
+                        if (bf.ui.Ui.booted()) {
                            // R14: the production inventory (UiKit-owned, bound
                            // to PlayerInventory + Equipment + real crafting)
-                           if (bf.ui.kit.KitApp.active() && "inventory".equals(bf.ui.kit.KitApp.current())) {
-                              bf.ui.kit.KitApp.close();
+                           if (bf.ui.Ui.active() && "inventory".equals(bf.ui.Ui.current())) {
+                              bf.ui.Ui.close();
                            } else {
-                              bf.ui.kit.KitApp.show("inventory");
+                              bf.ui.Ui.show("inventory");
                            }
                            // R14B FIX (P0.2): same inverted-polarity defect as
                            // ESC - opening captured the cursor inside the UI.
-                           this.grab(!bf.ui.kit.KitApp.active());
-                           if (bf.ui.kit.KitApp.active()) {
+                           this.grab(!bf.ui.Ui.active());
+                           if (bf.ui.Ui.active()) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
                            }
                         } else {
@@ -482,7 +502,13 @@ public final class InputController {
                         }
                      } else {
                         if (Keybinds.is(Keybinds.InputAction.DODGE, var3)) {
-                           this.buffer.press(InputBuffer.Action.DODGE);
+                           // R2/T3: the buffer.press moved up to the raw key
+                           // branch so RELEASE events also feed the trigger
+                           // evaluator (this fallback keeps the legacy press
+                           // semantics for any path that skips it).
+                           if (var5 == 1) {
+                              this.buffer.press(InputBuffer.Action.DODGE);
+                           }
                         }
 
                         if (Keybinds.is(Keybinds.InputAction.BLOCK, var3)) {
@@ -511,7 +537,7 @@ public final class InputController {
                         if (var3 == GLFW.GLFW_KEY_F10 && var4 == 1) {
                            int varGi = (this.renderer.rtx.gi + 1) % 3;
                            this.renderer.rtx.gi = varGi;
-                           bf.gfx.Settings.get().setBool("rtgi", varGi > 0);
+                           Settings.get().setBool("rtgi", varGi > 0);
                            this.state.toast("RTX GLOBAL ILLUM: " + (varGi == 0 ? "OFF" : (varGi == 1 ? "LOW" : "HIGH")));
                            if (varGi > 0 && this.renderer.softwareGL) {
                               this.state.toast("WARNING: SOFTWARE GL (llvmpipe) DETECTED - RTX WILL RUN VERY SLOWLY");
@@ -680,7 +706,7 @@ public final class InputController {
                // count as modal here - the old uiOpen() gap let Alt recapture
                // or free the cursor UNDER an open KitApp screen.
                boolean var7 = this.uiOpen()
-                  || bf.ui.kit.KitApp.active()
+                  || bf.ui.Ui.active()
                   || bf.ui.prototype.UiProto.active()
                   || this.player != null && this.player.deathTick >= 0;
                if (var5 == 1) {
@@ -743,8 +769,8 @@ public final class InputController {
             int var14 = var1.getAsInt();
             int var10 = var2.getAsInt();
             this.updateUiScale();
-            if (bf.ui.kit.KitApp.active()) {
-               bf.ui.kit.KitApp.mouseMove(this.uiX(), this.uiY());
+            if (bf.ui.Ui.active()) {
+               bf.ui.Ui.mouseMove(this.uiX(), this.uiY());
                return;
             }
             if (bf.ui.prototype.UiProto.active()) {
@@ -786,8 +812,8 @@ public final class InputController {
          this.updateUiScale();
          if (var5 == 0) {
             boolean var10 = this.leftDown = var6 == 1;
-            if (var6 == 0 && bf.ui.kit.KitApp.active()) {
-               bf.ui.kit.KitApp.mouseUp(var5);
+            if (var6 == 0 && bf.ui.Ui.active()) {
+               bf.ui.Ui.mouseUp(var5);
             } else if (var6 == 0 && bf.ui.prototype.UiProto.active()) {
                bf.ui.prototype.UiProto.mouseUp(var5);
             } else if (var6 == 0 && this.menu.open) {
@@ -796,8 +822,8 @@ public final class InputController {
          }
 
          if (var6 == 1) {
-            if (bf.ui.kit.KitApp.active()) {
-               bf.ui.kit.KitApp.mouseDown(var5, var7);
+            if (bf.ui.Ui.active()) {
+               bf.ui.Ui.mouseDown(var5, var7);
                this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
             } else if (bf.ui.prototype.UiProto.active()) {
                bf.ui.prototype.UiProto.mouseDown(var5);
@@ -831,8 +857,8 @@ public final class InputController {
       GLFW.glfwSetScrollCallback(this.window, (var1x, var3, var5) -> {
          if (this.console.open) {
             this.console.scroll((int)Math.signum(var5) * 3);
-         } else if (bf.ui.kit.KitApp.active()) {
-            bf.ui.kit.KitApp.scroll((int)Math.signum(var5));
+         } else if (bf.ui.Ui.active()) {
+            bf.ui.Ui.scroll((int)Math.signum(var5));
          } else if (bf.ui.prototype.UiProto.active()) {
             bf.ui.prototype.UiProto.scroll((int)Math.signum(var5));
          } else if (this.menu.open && this.menu.settingsPanelOpen()) {
@@ -868,7 +894,7 @@ public final class InputController {
          // cursor-pos events - drop the stale hover/press so no button keeps
          // its outline while the window is unfocused.
          if (!var3) {
-            bf.ui.kit.KitApp.clearTransientPointer();
+            bf.ui.Ui.clearTransientPointer();
             this.altHoldFreed = false;
          }
 
@@ -905,7 +931,7 @@ public final class InputController {
          boolean var19 = this.altComboUsed;
          this.altPressAt = -1.0;
          this.altComboUsed = false;
-         boolean varKitHere = bf.ui.kit.KitApp.active();
+         boolean varKitHere = bf.ui.Ui.active();
          if (this.altHoldFreed) {
             this.altHoldFreed = false;
             if (!var19 && !this.grabbed && !this.uiOpen() && !varKitHere) {
@@ -924,10 +950,10 @@ public final class InputController {
       // grab logic - if a KitApp screen owned the cursor last frame and no
       // screen is open now, gameplay takes it back. quit()/regenerate paths
       // are unaffected (they tear the window down).
-      if (this.kitHadCursor && !bf.ui.kit.KitApp.active() && !this.uiOpen()) {
+      if (this.kitHadCursor && !bf.ui.Ui.active() && !this.uiOpen()) {
          this.grab(true);
       }
-      this.kitHadCursor = bf.ui.kit.KitApp.active();
+      this.kitHadCursor = bf.ui.Ui.active();
 
       // v5.6.1: if a machine/lathe panel closed itself (machine broken, lathe
       // close()) while the cursor was freed for it, recapture so the player is
@@ -993,60 +1019,81 @@ public final class InputController {
          this.player.jump = var8 || this.jumpLatch > 0;
          this.player.sneak = Keybinds.sneakHeld(this.window);
          boolean var9 = this.player.sprint = Keybinds.sprintHeld(this.window) && !this.player.sprintBlocked();
-         if (this.buffer.pending(InputBuffer.Action.DODGE) && this.player.staggerTicks <= 0) {
-            double var17 = Math.sin((double)this.player.yaw);
-            double var10 = Math.cos((double)this.player.yaw);
-            double var12 = 0.0;
-            double var14 = 0.0;
-            if (this.player.forward) {
-               var12 += var17;
-               var14 += -var10;
-            }
+         // ---- R2/T3 (A4, ruling R2-d): the Q verb family + the slide ----
+         // The direction composition stays exactly as the legacy dodge read
+         // it (input axes projected on the look yaw).
+         double var17 = Math.sin((double)this.player.yaw);
+         double var10 = Math.cos((double)this.player.yaw);
+         double var12 = 0.0;
+         double var14 = 0.0;
+         if (this.player.forward) {
+            var12 += var17;
+            var14 += -var10;
+         }
 
-            if (this.player.back) {
-               var12 += -var17;
-               var14 += var10;
-            }
+         if (this.player.back) {
+            var12 += -var17;
+            var14 += var10;
+         }
 
-            if (this.player.left) {
-               var12 += -var10;
-               var14 += -var17;
-            }
+         if (this.player.left) {
+            var12 += -var10;
+            var14 += -var17;
+         }
 
-            if (this.player.right) {
-               var12 += var10;
-               var14 += var17;
-            }
+         if (this.player.right) {
+            var12 += var10;
+            var14 += var17;
+         }
 
+         // (a) sprint+crouch rising edge -> SLIDE (committed glide)
+         boolean varSlideEdge = var9 && this.player.sneak && this.player.onGround;
+         if (varSlideEdge && !this.slideEdgePrev && this.player.staggerTicks <= 0) {
+            this.player.actions.trySlide(this.player);
+         }
+
+         this.slideEdgePrev = varSlideEdge;
+         // (b) the Q tap-vs-hold evaluator (the E-key grammar reused):
+         long varQNowMs = (long)(GLFW.glfwGetTime() * 1000.0);
+         bf.ui.InputTriggerEvaluator.Trigger varQTrig = this.verbTriggers.evaluate(ACT_DODGE_VERB, varQNowMs);
+         if (varQTrig == bf.ui.InputTriggerEvaluator.Trigger.HOLD_FIRED && this.player.staggerTicks <= 0) {
+            // Q held 350 ms: the ROLL (own 500 ms executor, i-frames
+            // [120,360)); airborne/water/in-slide holds fall through - the
+            // roll is a grounded verb by executor gate.
+            if (this.player.actions.tryRoll(this.player, var12, var14)) {
+               this.buffer.consume(InputBuffer.Action.DODGE);
+            }
+         } else if (this.buffer.pending(InputBuffer.Action.DODGE) && this.player.staggerTicks <= 0) {
             // R15 (S1): rolls/backsteps route through the action FSM; the
-            // legacy Player.dodge remains the executor (cost, i-frames,
-            // curve unchanged), the machine adds cancel-gate commitment
-            // and the neutral-input BACKSTEP.
+            // legacy Player.dodge remains the dash executor (cost 22,
+            // 400 ms, i-frames [100,300)), the machine adds cancel-gate
+            // commitment and the neutral-input BACKSTEP.
             // R19 W3 (§4 C1): in water, a DIVE-CAPABLE rig (bathysphere
             // 4pc / rig O2 cell -> CAP_DIVE_3D_SWIM) promotes Q into the
             // 3D WATER LUNGE first; a bare rig keeps the established
-            // dash-stroke dodge — Q's behaviour is preserved, never rebound
-            // (A4's open mapping question, ruled).
+            // dash-stroke dodge — Q's behaviour is preserved, never rebound.
+            // R2/T3: the promotion now reads the A1 SUBMERGED TIER (>= 1),
+            // and an airborne Q taps the AIR-DASH (1 charge).
             boolean varLunge = this.player.inWater()
+               && this.state.water.tier >= bf.water.WaterRegion.TIER_1_SUBMERGED
                && this.player.actions.tryWaterLunge(this.player, var12, var14);
-            if (varLunge || this.player.actions.tryDodge(this.player, var12, var14)) {
+            if (varLunge) {
                this.buffer.consume(InputBuffer.Action.DODGE);
-               // WO2 §4 (W3.3 dash/roll rows): the CAMERA MOMENT fires from the
-               // EXECUTOR hook (Player.onDodge, bound in Main) so the live
-               // input path AND any programmatic dodge path share ONE site
-               // (the earlier InputController-local wiring was moved there
-               // - a capture firing PlayerActions.tryDodge directly must
-               // see the same channel). The W3.3 'kick m' column has no
-               // live channel (CombatFx has trauma/fovKick/land only) -
-               // RECONCILE engine-wins, recorded in the ledger.
+               this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, 1.0F);
+               this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, 3);
+            } else if (!this.player.onGround && !this.player.flying && !this.player.inWater()) {
+               // Q in air: the air-dash (charge-limited)
+               if (this.player.actions.tryAirDash(this.player, var12, var14)) {
+                  this.buffer.consume(InputBuffer.Action.DODGE);
+               }
+            } else if (this.player.actions.tryDodge(this.player, var12, var14)) {
+               this.buffer.consume(InputBuffer.Action.DODGE);
                // R18 W5: the DASH-STROKE — a water dodge is a bubble burst
                // + stroke cue (the same CombatClock i-frames as the land
-               // roll; only the read differs). Bubbles trail the dash line.
-               // R19 W3: the lunge shares the same burst (3 particles) with
-               // a stronger stroke; a bespoke lunge cue is an A2 follow-up.
+               // dash; only the read differs). Bubbles trail the dash line.
                if (this.player.inWater()) {
-                  this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, varLunge ? 1.0F : 0.95F);
-                  this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, varLunge ? 3 : 2);
+                  this.state.audio.play(this.world, "water_stroke", this.player.x, this.player.y + 1.1, this.player.z, 0.95F);
+                  this.renderer.particles.splash(this.world, this.player.x, this.player.y + 1.0, this.player.z, 2);
                }
             }
          }
@@ -1147,7 +1194,13 @@ public final class InputController {
             // expires) - responsiveness without cancel abuse.
             String varR15k = this.meleeFamilyKey(var24);
             this.player.cancelMining();
-            bf.game.AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
+            // R23 W6 (A6 feel probe, BUILD ONLY): input site - an ACCEPTED
+            // attack request leaving the input controller through the FSM.
+            if (bf.debug.FeelProbe.ENABLED) {
+               bf.debug.FeelProbe.noteInput(System.nanoTime(),
+                  bf.debug.FeelProbe.slot(varR15k), 0.0F);
+            }
+            AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
             if (varR15d != null) {
                this.buffer.consume(InputBuffer.Action.ATTACK);
             }
@@ -1188,6 +1241,14 @@ public final class InputController {
                this.player.startSwing();
                if (this.state.breakCd == 0 && this.player.advanceMining(var24, var4, var3, var31, var32, true)) {
                   this.renderer.particles.burst(this.world, var4, var3, var31, var32, 26);
+                  // R20.2 (2026.12.19-4): a break on a TREE-material block is a
+                  // CHOP - the strata.vfx.v2 chop impact fires (chips + slow
+                  // leaves via the attack/tail envelope) and the v2 nature chop
+                  // cue plays BESIDE the unchanged v1 break cue (coexistence).
+                  if (bf.gfx.NatureFx.isTreeBlock(var32)) {
+                     bf.gfx.NatureFx.chopImpact(this.world, this.renderer.particles, var4, var3, var31, var32);
+                     this.state.audio.play(this.world, "nature_chop_cedar", (double)var4 + 0.5, (double)var3 + 0.5, (double)var31 + 0.5, 1.0F);
+                  }
                   this.journal.set(var4, var3, var31, 0);
                   this.quests.mined++;
                   this.state.breakCd = 5;
@@ -1578,11 +1639,11 @@ public final class InputController {
     * Ranged weapons (projectile primaries), tools and non-weapons return
     * null and keep their exact legacy paths. */
    private String meleeFamilyKey(int var0) {
-      if (!bf.game.AttackDefs.loaded()) {
+      if (!AttackDefs.loaded()) {
          return null;
       } else {
          String var1 = ItemRegistry.get().key(var0);
-         return var1 != null && bf.game.AttackDefs.familyOf(var1) != null ? var1 : null;
+         return var1 != null && AttackDefs.familyOf(var1) != null ? var1 : null;
       }
    }
 
@@ -1592,7 +1653,7 @@ public final class InputController {
     * latch prints the measured blade forward/lateral extents vs the
     * authored family reach (blade + arm arc + lunge compose the attack
     * reach). NEVER a code-side reach constant - see contracts/SEAM-W. */
-   private void measureHeldRigCapsule(bf.game.AttackDefs.Def var0, String var1) {
+   private void measureHeldRigCapsule(AttackDefs.Def var0, String var1) {
       int var2 = this.state.inventory.heldId(this.state.slot);
       String var3 = ItemRegistry.get().key(var2);
       String var4 = var3 != null
@@ -1617,7 +1678,7 @@ public final class InputController {
    private void bindR15Actions() {
       this.player.actions.bindConsumer(new bf.entity.PlayerActions.ActiveSample() {
          @Override
-         public void onActiveStart(bf.game.AttackDefs.Def var0, String var1, double var2) {
+         public void onActiveStart(AttackDefs.Def var0, String var1, double var2) {
             if (var0.swingCue != null) {
                InputController.this.state.audio.play(InputController.this.world, var0.swingCue, InputController.this.player.x, InputController.this.player.y + 1.4, InputController.this.player.z, 0.9F);
             }
@@ -1639,7 +1700,7 @@ public final class InputController {
          }
 
          @Override
-         public void onActiveTick(bf.game.AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
+         public void onActiveTick(AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
             InputController.this.r15Sweep(var0, var1, var2);
          }
       });
@@ -1653,12 +1714,12 @@ public final class InputController {
     * HIT ITSELF resolves through the same canonical applyMeleeHit as the
     * legacy raycast, so crits, weakpoints, sub-part routing, element
     * riders, riposte, XP and durability behave identically. */
-   private void r15Sweep(bf.game.AttackDefs.Def var0, String var1, double var2) {
+   private void r15Sweep(AttackDefs.Def var0, String var1, double var2) {
       ItemRegistry.Weapon var3 = ItemRegistry.weapon(ItemRegistry.get().resolve(var1));
       ItemStack var4 = this.state.inventory.held(this.state.slot);
       int var5 = this.state.inventory.heldId(this.state.slot);
       boolean var6 = this.player.isSurvival();
-      double var7 = bf.game.AttackDefs.reachScale(var0, var1);
+      double var7 = AttackDefs.reachScale(var0, var1);
       java.util.Map<String, Double> var9 = new java.util.HashMap<>();
 
       for (java.util.Map.Entry<String, Double> var10 : var0.dims.entrySet()) {
@@ -1824,6 +1885,18 @@ public final class InputController {
       }
 
       var29.hurt(var34body, this.player.x, this.player.z, (double)var62);
+      // R2/T1 (A3 connect): the light/heavy connect moments - a crit, a
+      // full-combo finisher or a forced-crit (charged) hit lands the HEAVY
+      // camera moment (trauma 0.34, 62 ms hit-stop), every ordinary connect
+      // lands LIGHT (trauma 0.18, 34 ms). Deterministic in the damage values
+      // themselves, so the battery pins it exactly.
+      if (this.state != null) {
+         if (var50.crit() || var2 || var59) {
+            this.state.camera.heavyHit();
+         } else {
+            this.state.camera.lightHit();
+         }
+      }
       // R15 (S6): the reaction system classifies and escalates the hit
       // (knockdown lift, wall impact, poise-break trauma, surface audio)
       bf.entity.HitReactions.react(this.world, this.state, var29, (float)var34body, (float)var62, this.player.x, this.player.z,
@@ -2048,7 +2121,7 @@ public final class InputController {
          bf.world.DropPodBlockEntity.PodDef var6 = var5.def();
          if (this.entities != null) {
             for (String[] var7 : var6.drops) {
-               int var8 = bf.game.ItemRegistry.get().resolve(var7[0]);
+               int var8 = ItemRegistry.get().resolve(var7[0]);
                if (var8 > 0) {
                   this.entities
                      .spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, var8, Integer.parseInt(var7[1]));

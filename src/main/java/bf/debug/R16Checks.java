@@ -310,12 +310,12 @@ public final class R16Checks {
          // (the gear.mag_boots ledger unlock + Player.magBoots flag), NOT an
          // armor piece and NOT a weapon-socket relic. The pickers must be
          // structurally unable to offer it anywhere.
-         int magBoots = bf.game.ItemRegistry.get().resolve("mag_boots");
+         int magBoots = ItemRegistry.get().resolve("mag_boots");
          check("rig: mag_boots resolves as an item", magBoots > 0);
          check("rig: mag_boots is NOT an armor piece (the FEET picker can never list it)",
             bf.game.ArmorRegistry.pieceFor(magBoots) == null);
          check("rig: mag_boots is NOT a weapon capacitor or relic (HEAD/CAPACITOR/RELIC lists can never include it)",
-            bf.game.ItemRegistry.capacitor(magBoots) == null && bf.game.ItemRegistry.relic(magBoots) == null);
+            ItemRegistry.capacitor(magBoots) == null && ItemRegistry.relic(magBoots) == null);
          bf.item.Equipment eq = new bf.item.Equipment();
          check("rig: Equipment.equip REFUSES the non-armor mag_boots item",
             !eq.equip(magBoots) && eq.isEmpty());
@@ -357,12 +357,12 @@ public final class R16Checks {
          // ICON PIPELINE (handoff section 4): armor pieces resolve through the
          // SAME boxmodel projection as weapons/blocks - MODEL kind with the
          // piece key as the model key, producing real quad geometry.
-         bf.gfx.ItemIcons.IconSpec spec = bf.gfx.ItemIcons.specOf(pieceId);
+         ItemIcons.IconSpec spec = ItemIcons.specOf(pieceId);
          check("icons: an armor piece resolves to its REAL boxmodel (MODEL kind = " + spec.modelKey + ")",
-            spec.kind == bf.gfx.ItemIcons.Kind.MODEL && spec.modelKey != null
+            spec.kind == ItemIcons.Kind.MODEL && spec.modelKey != null
                && spec.modelKey.startsWith("armor_"));
          check("icons: the armor piece projects non-empty quad geometry (the same lists the UI draws)",
-            !bf.gfx.ItemIcons.geometry(pieceId).isEmpty());
+            !ItemIcons.geometry(pieceId).isEmpty());
       } catch (Throwable t) {
          check("rig contract checks threw " + t, false);
       }

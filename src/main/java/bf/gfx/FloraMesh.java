@@ -274,6 +274,30 @@ public final class FloraMesh {
    // ====================================================================
    // LOADER: strata.flora.v1 JSON -> FloraMesh (via the deterministic build)
    // ====================================================================
+   /** R20.2 (2026.12.19-4 budget law): the FLORA_MESH instance cap. An
+    * organic mesh species over this cap is an ASSET error - it must be
+    * converted to a boxmodel prop or a block structure, NEVER decimated
+    * down to the cap. The float form follows the render layout exactly:
+    * 13 floats/vertex x 3 verts = 39 floats per triangle. */
+   public static final int INSTANCE_TRIANGLE_CAP = 400;
+   public static final int INSTANCE_FLOAT_CAP = 400 * 3 * 13; // 15,600
+
+   /** R20.2: budget verdict for a parsed mesh - null when within cap, else
+    * the actionable ASSET-error reason. Public for the battery: the gate
+    * must provably fire on an over-cap fixture and provably pass an
+    * under-cap one. */
+   public static String budgetVerdict(FloraMesh var0) {
+      if (var0 == null) {
+         return null;
+      } else if (var0.triangles > INSTANCE_TRIANGLE_CAP) {
+         return var0.triangles + " triangles > cap " + INSTANCE_TRIANGLE_CAP
+            + " (" + var0.floatNeed() + " floats > " + INSTANCE_FLOAT_CAP
+            + ") - convert to a boxmodel prop or a block structure; do NOT decimate";
+      } else {
+         return null;
+      }
+   }
+
    public static LinkedHashMap<String, FloraMesh> loadAll() {
       LinkedHashMap<String, FloraMesh> var0 = new LinkedHashMap<>();
       Gson var1 = new Gson();
@@ -325,12 +349,30 @@ public final class FloraMesh {
             }
 
             if (var6 != null) {
+               // R20.2 routing law: a retired 19-1 flora titan (or ANY landmark
+               // name) may never register on the flora track - SYSTEM error.
+               if (bf.world.gen.StructureLoader.RETIRED_FLORA_TITANS.contains(var5)) {
+                  bf.debug.ErrorLedger.report(bf.debug.ErrorLedger.Kind.SYSTEM, "flora", var5,
+                     "a landmark name registered on the flora mesh track - retired 19-1 titan / routing-law violation; refused");
+                  continue;
+               }
+
                try {
                   FloraMesh var8 = parse((JsonObject)var1.fromJson(var6, JsonObject.class), var5);
                   if (var8 != null) {
-                     var0.put(var5, var8);
+                     // R20.2 budget gate: over-cap organics are refused with a
+                     // categorized ASSET error (the engine keeps running; the
+                     // species renders nothing until converted).
+                     String r20budget = budgetVerdict(var8);
+                     if (r20budget != null) {
+                        bf.debug.ErrorLedger.report(bf.debug.ErrorLedger.Kind.ASSET, "flora", var5, r20budget);
+                     } else {
+                        var0.put(var5, var8);
+                     }
                   }
                } catch (Exception var12) {
+                  bf.debug.ErrorLedger.report(bf.debug.ErrorLedger.Kind.SYSTEM, "flora", var5,
+                     "loader crash while parsing the mesh: " + var12);
                   System.err.println("[flora] skipping bad mesh " + var5 + ": " + var12);
                }
             }

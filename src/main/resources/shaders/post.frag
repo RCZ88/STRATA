@@ -20,12 +20,18 @@ uniform int   uToneMode;     // 0 = PBR Neutral, 1 = ACES, 2 = AgX filmic (defau
 uniform int   uUnder;
 uniform float uBloomAmt;
 uniform float uVignette;
+// ---- R21 WET SCREEN: accumulated lens wetness (0..1). Rises while it
+// rains outdoors, dries out over ~25 s after. uUnder suppresses it ----
+uniform float uRainWet = 0.0;
 // ---- STRATA Phase 2A sensory combat uniforms ----
 uniform float uAberrPulse;   // 120 ms chromatic aberration burst after a hit
 uniform int   uDarkOut;      // accessibility: blind = dark dimming (not white flash)
 uniform float uPlayerYaw;     // converts the world damage angle into screen space
 uniform float uStunBlur;     // radial blur + desaturation strength
 uniform float uBlind;        // HDR exposure spike (eye-adaptation decayed on CPU)
+// R2/T1 (A3): the CameraFeedback FLASH channel (parry/poise-break
+// moments; already photosensitivity-clamped + 0.25-capped on the CPU)
+uniform float uCamFlash = 0.0;
 out vec4 fragColor;
 
 // ---- Khronos-style PBR Neutral tone mapper (hue-preserving highlight rolloff).
@@ -106,6 +112,42 @@ float hash12(vec2 p) {
 void main() {
     vec2 uv = vUV;
     vec2 fromCenter = uv - 0.5;
+
+    // ---- (r0) R21 WET LENS: rain droplets refract the whole frame ----
+    // Computed FIRST so every scene read (aberration, stun blur, tints,
+    // bloom) looks THROUGH the wet glass. droplets: 3 cell layers, each
+    // cell owning one deterministic drop that slides down and re-spawns;
+    // lensGloss carries the glass shadow + sheen applied late (r1).
+    float lensGloss = 0.0;
+    if (uRainWet > 0.015 && uUnder == 0) {
+        float wet = clamp(uRainWet, 0.0, 1.0);
+        vec2 lensOff = vec2(0.0);
+        for (int i = 0; i < 3; i++) {
+            float cell = 17.0 - float(i) * 4.0;                 // 17 / 13 / 9 cells
+            vec2 gp = vUV * vec2(cell * 1.6, cell);
+            vec2 cid = floor(gp);
+            vec2 f = fract(gp);
+            float r1 = hash12(cid + float(i) * 37.7);
+            float r2 = hash12(cid.yx + float(i) * 91.3);
+            float r3 = hash12(cid + float(i) * 53.1 + 17.0);
+            float drift = fract(u_time * (0.006 + 0.014 * r3) + r1);
+            vec2 dpos = vec2(0.15 + 0.7 * r1, 0.95 - drift * 0.9);
+            float rad = 0.09 + 0.15 * r3;
+            vec2 dv = f - dpos;
+            float dl = length(dv);
+            float droplet = (1.0 - smoothstep(rad * 0.7, rad, dl)) * step(0.35, r2);
+            lensOff += (dv / max(dl, 1e-4)) * droplet * 0.011 * wet;
+            lensGloss = max(lensGloss, droplet);
+            // the streak tail the drop leaves as it slides
+            float tail = smoothstep(0.045, 0.0, abs(dv.x))
+                       * step(0.0, dv.y) * (1.0 - smoothstep(0.0, 0.38, dv.y))
+                       * step(0.55, r2);
+            lensGloss = max(lensGloss, tail * 0.55);
+            lensOff.y += tail * 0.0035 * wet;
+        }
+        uv += lensOff;
+        fromCenter = uv - 0.5;
+    }
 
     // ---- (a) 120 ms chromatic aberration pulse on hit ----
     float aberr = uAberrPulse * 0.0045;
@@ -235,6 +277,24 @@ void main() {
 
     float vig = 1.0 - uVignette * 0.32 * pow(length(vUV - 0.5) * 1.35, 3.0);
     c *= vig;
+
+    // ---- (r1) R21 WET LENS: glass shadow + specular sheen on the drops ----
+    if (uRainWet > 0.015 && uUnder == 0) {
+        c *= 1.0 - lensGloss * 0.20;                             // droplet shadow
+        c += vec3(0.85, 0.92, 1.0) * lensGloss * 0.30;           // sheen
+    }
+
+    // ---- R2/T1 (A3): the camera flash - a short warm-white lift on the
+    // parry/poise-break moments (uDarkOut keeps accessibility: a dark
+    // dimming instead of a strobe for photosensitive players).
+    if (uCamFlash > 0.002) {
+        if (uDarkOut == 1) {
+            c *= 1.0 - uCamFlash * 0.5;
+        } else {
+            c += vec3(1.0, 0.96, 0.88) * uCamFlash * 0.6;
+        }
+    }
+
     // G1.2: NaN/Inf firewall - a single bad pixel from any upstream pass
     // (SSR, GTAO, TAA expand) must never paint a permanent black/garbage
     // splat: neutral gray out, never propagate.

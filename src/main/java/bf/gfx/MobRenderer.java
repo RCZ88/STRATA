@@ -99,39 +99,39 @@ public final class MobRenderer {
             float var13 = var19.yawAt(var4);
             if (var19 instanceof Valkor var14) {
                var3.renderBoxmodelEntity(
-                  var2, "valkor", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var14.pose(bf.gfx.PresentClock.poseDt()), var14.emisMult(), 0.5F
+                  var2, "valkor", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var14.pose(PresentClock.poseDt()), var14.emisMult(), 0.5F
                );
             } else if (var19 instanceof GloomStalker var20) {
                var3.renderBoxmodelEntity(
-                  var2, "gloom_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var20.pose(bf.gfx.PresentClock.poseDt()), var20.emisMult(), 1.0F
+                  var2, "gloom_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var20.pose(PresentClock.poseDt()), var20.emisMult(), 1.0F
                );
             } else if (var19 instanceof IronColossus var21) {
                var3.renderBoxmodelEntity(
-                  var2, "iron_colossus", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var21.pose(bf.gfx.PresentClock.poseDt()), var21.emisMult(), 0.32F
+                  var2, "iron_colossus", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var21.pose(PresentClock.poseDt()), var21.emisMult(), 0.32F
                );
             } else if (var19 instanceof FeralAutomaton var22) {
                var3.renderBoxmodelEntity(
-                  var2, "feral_automaton", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var22.pose(bf.gfx.PresentClock.poseDt()), var22.emisMult(), 1.0F
+                  var2, "feral_automaton", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var22.pose(PresentClock.poseDt()), var22.emisMult(), 1.0F
                );
             } else if (var19 instanceof Critter45a1 var23) {
                var3.renderBoxmodelEntity(
-                  var2, "untitled_45a1", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var23.pose(bf.gfx.PresentClock.poseDt()), var23.emisMult(), 1.0F
+                  var2, "untitled_45a1", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var23.pose(PresentClock.poseDt()), var23.emisMult(), 1.0F
                );
             } else if (var19 instanceof MossStalker var24) {
                var3.renderBoxmodelEntity(
-                  var2, "moss_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var24.pose(bf.gfx.PresentClock.poseDt()), var24.emisMult(), 1.0F
+                  var2, "moss_stalker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var24.pose(PresentClock.poseDt()), var24.emisMult(), 1.0F
                );
             } else if (var19 instanceof GloomLurker var25) {
                var3.renderBoxmodelEntity(
-                  var2, "gloom_lurker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var25.pose(bf.gfx.PresentClock.poseDt()), var25.emisMult(), 0.85F
+                  var2, "gloom_lurker", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var25.pose(PresentClock.poseDt()), var25.emisMult(), 0.85F
                );
             } else if (var19 instanceof SlagHound var26) {
                var3.renderBoxmodelEntity(
-                  var2, "slag_hound", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var26.pose(bf.gfx.PresentClock.poseDt()), var26.emisMult(), 1.0F
+                  var2, "slag_hound", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var26.pose(PresentClock.poseDt()), var26.emisMult(), 1.0F
                );
             } else if (var19 instanceof KilnWarden var27) {
                var3.renderBoxmodelEntity(
-                  var2, "kiln_warden", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var27.pose(bf.gfx.PresentClock.poseDt()), var27.emisMult(), 0.9F
+                  var2, "kiln_warden", var7, var9, var11, (float)Math.toDegrees((double)(-var13)), var27.pose(PresentClock.poseDt()), var27.emisMult(), 0.9F
                );
             } else if (var19 instanceof BoxmodelMob var28) {
                String var15 = var3.designBridge.mobModelKey(var28.modelKey());
@@ -150,7 +150,7 @@ public final class MobRenderer {
                   var9,
                   var11,
                   (float)Math.toDegrees((double)(-var13)),
-                  var28.pose(bf.gfx.PresentClock.poseDt()),
+                  var28.pose(PresentClock.poseDt()),
                   var28.emisMult() * (1.0F + 2.5F * var17),
                   var16
                );

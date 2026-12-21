@@ -37,7 +37,7 @@ public final class KitBudgetProbe {
         // brazier/floodlight/capacitor = 138,060 floats, measured below)
         long machinePrespend = args.length > 2 ? Long.parseLong(args[2]) : 0L;
 
-        bf.game.BlockRegistry.load();
+        BlockRegistry.load();
         bf.game.ItemRegistry.load();
         bf.game.Crafting.load();
         db = new DesignBridge();

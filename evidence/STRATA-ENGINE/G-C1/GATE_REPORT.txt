@@ -1,0 +1,24 @@
+GATE: G-C1 (SEAM-W canon-head <-> FSM bridge)
+STATE: PASS
+COMMANDS:
+  HeadlessTest full battery: java -Djava.awt.headless=true -cp build/classes:src/main/resources:<jars> bf.debug.HeadlessTest
+  Capture: scripts/run_gl.sh --observe-scene=observe_scene_tp_head_fsm_attack.json --observe-out=observe_captures_wo2/tp_head_fsm_attack
+  Regression: scripts/run_gl.sh --observe-scene=observe_scene_attack_connect.json --observe-out=observe_captures_wo2/attack_connect
+BEFORE (baseline E2):
+  attacks.json families: CUTTER/PIKE/MAUL rosters only - 0 canon heads; meleeFamilyKey(cutter_blade) == null;
+  a held head attacks through the LEGACY instant raycast; the TP body never enters an attack clip on a live swing.
+AFTER (captures in this directory):
+  tp_head_fsm_attack/observe.json:
+    [observe-scene] playerAction 'light_attack' at tick 2 -> light(cutter_head_light)     <- the held head IS a family weapon now
+    playerClipName series: attack_cutter_light x5 (the def's anim.clip drives the TP body), idle x56, jump x1
+    heldOrientationSource = "bone_matrix" on every attack frame; handSubmitted = true
+    held tip arc t0/mid/end: (-1.684,78.840,-0.234) -> (-1.316,79.259,-0.650) -> (-1.765,78.674,-0.529)  <- an ARC, not a slide
+    [wo2/seam-w] latch: cutter_blade sweep capsule from exported rig 'wpn_rim_caster_mk1': blade fwd 0.11 m, lateral 0.81 m; authored family reach 2.20 m - recorded
+  attack_connect_after.json (regression, family weapon path unchanged):
+    attack clip frames present (frames 1-4 attack_cutter_light), hitStopMs 100.0 on the connect frame (non-crit 2-tick engine hitstop; the W2 baseline measured 150 = crit 3-tick - both engine values, R10), frame-crash count 0.
+DETERMINISM:
+  battery 3-run series: 1973/1, 1974/0, 1974/0 (the single fail = G1.3 host straddle, R9 PERF FINDING, same class as the W2 series 1944/1, 1945/0)
+  21 new wo2/* battery checks all PASS (families, canon windows, charged defs, anim clips, reachScale 1.0, held-rig map all mk tiers, bladeExtentInto bounds, camera channel math, 6 designed SFX voices, rig short-voice routing, v6 asset superset/sidecar/texture bake)
+LIMITS:
+  llvmpipe host: the capsule latch prints from the REAL runtime (not a replica) but the capture renders at observe cadence (~8 fps) - sub-window frame counts are cadence-limited, the windows themselves are ms-exact from the sim clock.
+  The blade-anchored live sweep volume (hit test at the animated hand) stays BLOCKED (sim-lane pose) - see contract follow_up_blocked.

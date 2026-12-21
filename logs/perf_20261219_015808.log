@@ -1,0 +1,58 @@
+=== STRATA perf log Sat Dec 19 01:58:08 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=high renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 185 ms in phase=idle (phase for 185 ms, frame gap 185 ms) stack top:
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.solid(Blocks.java:523)
+    at bf.game.Blocks.structural(Blocks.java:644)
+    at bf.phys.StructuralSystem.revalidateLocked(StructuralSystem.java:514)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:302)
+    at bf.phys.StructuralSystem.validateNow(StructuralSystem.java:589)
+    at bf.world.gen.StructureLoader.preBakeValidation(StructureLoader.java:1432)
+    at bf.world.gen.StructureLoader.stampIntersection(StructureLoader.java:1122)
+    at bf.world.gen.StructureLoader.stampFlora(StructureLoader.java:868)
+    at bf.world.gen.RegionFlora.stampOne(RegionFlora.java:735)
+    at bf.world.gen.RegionFlora.decorate(RegionFlora.java:263)
+    at bf.world.World.applySavedImage(World.java:440)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:404)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:443)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=404MB max=7924MB [gc] collections=9 time=59ms [q] mesher=0 upload=0 dirty=14%n[thread] thread=main state=RUNNABLE
+    at bf.phys.StructuralSystem.revalidateLocked(StructuralSystem.java:519)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:302)
+    at bf.phys.StructuralSystem.validateNow(StructuralSystem.java:589)
+    at bf.world.gen.StructureLoader.preBakeValidation(StructureLoader.java:1432)
+    at bf.world.gen.StructureLoader.stampIntersection(StructureLoader.java:1122)
+    at bf.world.gen.StructureLoader.stampFlora(StructureLoader.java:868)
+    at bf.world.gen.RegionFlora.stampOne(RegionFlora.java:735)
+    at bf.world.gen.RegionFlora.decorate(RegionFlora.java:263)
+    at bf.world.World.applySavedImage(World.java:440)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:404)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:443)
+    at bf.Main.main(Main.java:1070)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[FREEZE] 1.6 s - main thread unresponsive (phase=renderSubmit, phase age 0.0 s, frame gap 1.6 s)
+[heap] used=362MB max=7924MB [gc] collections=10 time=90ms [q] mesher=0 upload=0 dirty=41%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL11C.nglTexImage2D(Native Method)
+    at org.lwjgl.opengl.GL11C.glTexImage2D(GL11C.java:1699)
+    at bf.gfx.Renderer.newTexDepth(Renderer.java:5127)
+    at bf.gfx.Renderer.resize(Renderer.java:5051)
+    at bf.gfx.Renderer.render(Renderer.java:1493)
+    at bf.Main.main(Main.java:2137)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 RUNNABLE%n  strata-gen-3 RUNNABLE%n  strata-gen-4 RUNNABLE
+[hb] fps=7 avgMs=153.4 p95=248.0 max=248.0 | poll=0.4 tick=36.5 gen=0.0 light=0.0 meshUp=0.7 upload=0.0 save=0.0 render=114.8 swap=1.0 | gpu: sky=43 terr=0 water=0 post=6 total=0 | heap=406/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=73 loaded=73 | cpu=22% hitches=1
+[hb] fps=16 avgMs=63.4 p95=127.0 max=248.0 | poll=0.1 tick=26.5 gen=0.0 light=0.0 meshUp=4.5 upload=2.4 save=0.0 render=29.3 swap=0.6 | gpu: sky=2 terr=2 water=0 post=3 total=0 | heap=838/7924MB gc=0/0ms | q: mesher=7 upload=7 dirty=172 loaded=319 | cpu=15% hitches=1
+[hb] fps=59 avgMs=16.9 p95=23.0 max=25.2 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=1.6 upload=0.4 save=0.0 render=13.9 swap=0.5 | gpu: sky=1 terr=3 water=0 post=3 total=0 | heap=910/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=165 loaded=319 | cpu=6% hitches=1
+[hb] fps=63 avgMs=15.9 p95=19.7 max=22.0 | poll=0.0 tick=0.3 gen=0.0 light=0.0 meshUp=1.6 upload=0.4 save=0.0 render=12.0 swap=1.6 | gpu: sky=1 terr=4 water=0 post=3 total=0 | heap=845/7924MB gc=0/0ms | q: mesher=7 upload=7 dirty=173 loaded=319 | cpu=7% hitches=1
+[hb] fps=35 avgMs=28.8 p95=46.9 max=50.3 | poll=0.0 tick=1.1 gen=0.0 light=0.0 meshUp=2.8 upload=0.7 save=0.0 render=23.6 swap=0.5 | gpu: sky=4 terr=8 water=0 post=4 total=0 | heap=847/7924MB gc=0/0ms | q: mesher=6 upload=6 dirty=169 loaded=319 | cpu=7% hitches=1
+[hb] fps=27 avgMs=36.5 p95=49.4 max=65.5 | poll=0.2 tick=1.4 gen=0.0 light=0.0 meshUp=3.2 upload=1.0 save=0.0 render=30.0 swap=0.8 | gpu: sky=2 terr=9 water=0 post=5 total=0 | heap=1171/7924MB gc=0/0ms | q: mesher=7 upload=7 dirty=171 loaded=319 | cpu=12% hitches=1
+[hb] fps=46 avgMs=21.9 p95=33.6 max=44.5 | poll=0.1 tick=0.6 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=17.8 swap=0.7 | gpu: sky=2 terr=5 water=0 post=4 total=0 | heap=1687/7924MB gc=0/0ms | q: mesher=6 upload=6 dirty=168 loaded=319 | cpu=4% hitches=1
+[HITCH] 185 ms in phase=renderSubmit (phase for 178 ms, frame gap 185 ms) stack top:
+    at org.lwjgl.opengl.GL30C.glBindVertexArray(Native Method)
+    at bf.gfx.Renderer.doBloom(Renderer.java:4518)
+    at bf.gfx.Renderer.render(Renderer.java:2497)
+    at bf.Main.main(Main.java:2137)
+[hb] fps=45 avgMs=22.0 p95=33.6 max=44.5 | poll=0.1 tick=0.6 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=17.8 swap=0.8 | gpu: sky=6 terr=5 water=0 post=7 total=0 | heap=1695/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=170 loaded=319 | cpu=7% hitches=2
+[hb] fps=45 avgMs=22.0 p95=33.6 max=44.5 | poll=0.1 tick=0.6 gen=0.0 light=0.0 meshUp=2.1 upload=0.7 save=0.0 render=17.8 swap=0.8 | gpu: sky=6 terr=5 water=0 post=7 total=0 | heap=1695/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=170 loaded=319 | cpu=7% hitches=2

@@ -1,0 +1,14 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "cedar_canopy_plate",
+  "note": "ENG-T2 repoint: this canopy kit block owns the dedicated texture 'cedar_canopy_plate_surface' in blocks.json (bound for the chunk-mesher channel); the kit path resolves through this sidecar first, so the sidecar now binds the SAME texture the block contract names - cedar needles, not a timber deck. Old binding: cut_timber_deck (the R15 nature diagnostic's 'every canopy plate is a TIMBER DECK' defect).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#6B5436",
+      "texture": "cedar_canopy_plate_surface",
+      "textureAsset": "cedar_canopy_plate_surface",
+      "target": "block"
+    }
+  ]
+}

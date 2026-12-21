@@ -29,8 +29,8 @@ public final class BlueprintGhostManager {
       }
    }
 
-   public boolean onBlockDestroyed(int var1, int var2, int var3, int var4, BlueprintGhostManager.Cause var5) {
-      if (var4 > 0 && var5 != BlueprintGhostManager.Cause.MINING && var5 != BlueprintGhostManager.Cause.FLUID) {
+   public boolean onBlockDestroyed(int var1, int var2, int var3, int var4, Cause var5) {
+      if (var4 > 0 && var5 != Cause.MINING && var5 != Cause.FLUID) {
          Chunk var6 = this.world.chunkAt(var1, var3);
          if (var6 != null && var2 >= 0 && var2 < 256) {
             if (!var6.isPlayerPlaced(var1 & 15, var2, var3 & 15)) {

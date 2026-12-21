@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "comment": "STRATA PHASE 10: the 12 black-box logs (Story canon, verbatim). One Relay Console per log: right-click a POWERED oscilloscope_field_console or relay_pylon and the next unheard log plays as a subtitle and joins the heard list (ledger key log.heard.<id>). A console only plays when its local grid is powered - every log is a reward for engineering. Logs s3.02/s4.02 stay bound to their consoles' strata order.",
+  "logs": [
+    { "id": "log.s1.01", "speaker": "ORREN TAL, DAM SHIFT LEAD", "line": "Spillway report, day two-twenty. Order came down: close every gate, bank the turbines, walk out. No reason given. Marr signed it herself. Fine. I'm leaving the kettle on. We'll be back by morning." },
+    { "id": "log.s1.02", "speaker": "NELL ASHBY, AQUEDUCT INSPECTOR", "line": "Oh-seven, if you're recording: hold the spillway shut. Whatever comes up this valley, don't let the river turn the wheels. I'm sorry, old friend. I'm so sorry." },
+    { "id": "log.s1.03", "speaker": "CHIEF WARDEN YSOLDE MARR", "line": "This is Chief Warden Marr. The Shelving Order stands. Every watt we stop drawing is a debt we stop owing. Go to the trams. Leave the lights. They are not ours anymore." },
+    { "id": "log.s2.01", "speaker": "DESH KALLOWAY, FOUNDRY FOREMAN", "line": "Kalloway, furnace six. Valkor's been ordered to hold the bank. It won't let us relight. Good machine. Stubborn. Like me. Last pour's still hanging over the crucible. Nobody touch it." },
+    { "id": "log.s2.02", "speaker": "LIO FARAJ, OPERATOR", "line": "Directorate wants the wheel turning for one more seam. Conclave says stop. I'm the one in the seat, so I'm stopping. If you find this cab, the key's under the... no. Leave it." },
+    { "id": "log.s2.03", "speaker": "UNNAMED POUR CREW", "line": "We froze the pour. Mid-air. Pulled every amp out of the field at once and the titanium just stopped. Like the whole basin holding its breath. The kids would have loved it." },
+    { "id": "log.s3.01", "speaker": "AMA REYES, PUMP CHIEF", "line": "Flooding the trench on the Warden's order. Ophir holds the seal valve. Once water's over the tap, the Rift can't draw. That's the theory. We're drowning our own works to prove it." },
+    { "id": "log.s3.02", "speaker": "DIVE TEAM FOUR", "line": "Dive Team Four. We stayed to seal the last bulkhead. Lantern's pointed up so the trams can see us. Tell them not to wait. Tell them it worked." },
+    { "id": "log.s3.03", "speaker": "DR. ISSE VARN, CONCLAVE THERMODYNAMICIST", "line": "Final calculation. Every watt borrowed precipitates its equal in Gloom. Not a theory. An accounting. The residual was the bill. We read it for two years and called it noise." },
+    { "id": "log.s4.01", "speaker": "DIRECTOR HALDEN VEY", "line": "Director Vey. The Conclave would freeze a world to balance a ledger. We hold the Spire. Turn the upper mirrors to the breach. If we are paying, we are paying for light." },
+    { "id": "log.s4.02", "speaker": "ARK LOADING OFFICER", "line": "Ark Nine away. Ark Ten loading. Destination locked: Corvane. Tether runs until the last ark clears. After that it's yours, Gloom. Take it." },
+    { "id": "log.s4.03", "speaker": "SOLIS-ZERO GOVERNING LOG", "line": "Directive conflict. Conclave: warm the strata. Directorate: feed the breach. I cannot do both. I will do both. Splitting the mirror array. Splitting myself." }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "wpn_gunmetal_blue",
+  "size": 16,
+  "metallic": 0.85,
+  "roughness": 0.3,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#20262b"
+    },
+    {
+      "kind": "gradient",
+      "from": "#242b31",
+      "to": "#1b2025",
+      "dir": "v"
+    },
+    {
+      "kind": "noise",
+      "dark": "#161a1f",
+      "light": "#2c343c",
+      "scale": 6,
+      "octaves": 2,
+      "amount": 0.3
+    },
+    {
+      "kind": "stripes",
+      "a": "#232a30",
+      "b": "#1c2126",
+      "size": 2,
+      "dir": "h"
+    },
+    {
+      "kind": "bevel",
+      "light": "#3d465030",
+      "dark": "#101317",
+      "width": 1
+    }
+  ]
+}

@@ -27,7 +27,7 @@ public final class Crit {
       return var2;
    }
 
-   public static Crit.Result roll(float var0, float var1, float var2, RandomGenerator var3) {
+   public static Result roll(float var0, float var1, float var2, RandomGenerator var3) {
       if (!(var0 <= 0.0F) && var3 != null) {
          boolean var4 = false;
          boolean var5 = false;
@@ -39,19 +39,19 @@ public final class Crit {
          }
 
          if (!var5) {
-            return new Crit.Result(Crit.Tier.NONE, 1.0F, var0, var1);
+            return new Result(Tier.NONE, 1.0F, var0, var1);
          } else if (var4) {
-            return new Crit.Result(Crit.Tier.OVERCRIT, 1.0F + 1.75F * var1, var0, var1);
+            return new Result(Tier.OVERCRIT, 1.0F + 1.75F * var1, var0, var1);
          } else {
             float var6 = Math.max(var1, var2);
-            return new Crit.Result(Crit.Tier.CRIT, 1.0F + var6, var0, var1);
+            return new Result(Tier.CRIT, 1.0F + var6, var0, var1);
          }
       } else {
-         return new Crit.Result(Crit.Tier.NONE, 1.0F, var0, var1);
+         return new Result(Tier.NONE, 1.0F, var0, var1);
       }
    }
 
-   public static double damage(double var0, double var2, Crit.Result var4, double var5, double var7, double var9) {
+   public static double damage(double var0, double var2, Result var4, double var5, double var7, double var9) {
       double var11 = 100.0 / (100.0 + var5 * (1.0 - clamp(var7, 0.0, 0.75)));
       return var0 * var2 * (double)var4.multiplier * var11 * (1.0 + var9);
    }
@@ -64,12 +64,12 @@ public final class Crit {
    }
 
    public static final class Result {
-      public final Crit.Tier tier;
+      public final Tier tier;
       public final float multiplier;
       public final float rate;
       public final float critDmg;
 
-      public Result(Crit.Tier var1, float var2, float var3, float var4) {
+      public Result(Tier var1, float var2, float var3, float var4) {
          this.tier = var1;
          this.multiplier = var2;
          this.rate = var3;
@@ -77,11 +77,11 @@ public final class Crit {
       }
 
       public boolean crit() {
-         return this.tier != Crit.Tier.NONE;
+         return this.tier != Tier.NONE;
       }
 
       public boolean over() {
-         return this.tier == Crit.Tier.OVERCRIT;
+         return this.tier == Tier.OVERCRIT;
       }
    }
 

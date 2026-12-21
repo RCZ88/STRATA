@@ -309,7 +309,13 @@ public final class Settings {
                         if ("scalePct".equals(var3.getKey())) {
                            this.scalePct = var4.getAsInt();
                         } else if ("renderDistance".equals(var3.getKey())) {
-                           this.flags.put("renderDistanceRd", var4.getAsInt() > 0);
+                           // R21: render distance is a real NUMBER now (chunks
+                           // radius 4..24). The old load mapped it to a dead
+                           // boolean flag ("renderDistanceRd") that nothing
+                           // read - the row never persisted and every boot
+                           // reset to the hardcoded default.
+                           int rd = Math.max(4, Math.min(24, var4.getAsInt()));
+                           this.nums.put("renderDistance", (double)rd);
                         } else {
                            this.nums.put((String)var3.getKey(), var4.getAsDouble());
                         }

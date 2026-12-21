@@ -12,7 +12,7 @@ public final class MossStalker extends BoxmodelMob {
    private boolean lunging;
 
    public MossStalker(double var1, double var3, double var5, Rng var7) {
-      super(Mob.Kind.MOSS_STALKER, var1, var3, var5, var7);
+      super(Kind.MOSS_STALKER, var1, var3, var5, var7);
    }
 
    @Override

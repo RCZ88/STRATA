@@ -67,6 +67,17 @@ public final class WaterRuntime {
     /** m/s -> blocks-per-tick at 20 TPS (engine velocity unit). */
     public static final float MPS_TO_BLOCKS_PER_TICK = 0.05F;
 
+    // ── R21 LOCAL RIVER FLOW (the "visibly flowing water must push me" fix) ──
+    /** The region curl gyre above is a WATER-REGIONS.json field - it only
+     * exists where a region defines one. The fluid CA's own height gradient
+     * (the same neighbour-level difference the mesher bakes into the water
+     * mesh's aFlowX/aFlowZ outflow direction) IS the visually flowing river:
+     * every sloped channel pushes the swimmer downstream. Speed cap. */
+    public static final float CA_FLOW_MAX_MS = 2.2F;
+    /** Gradient (level units) to speed: mag 1 ~ a one-level drop across the
+     * body cell -> 0.45 m/s; steep rapids (mag 4+) clamp at CA_FLOW_MAX_MS. */
+    public static final float CA_FLOW_MS_PER_LEVEL = 0.45F;
+
     // ── Reused, caller-owned results (Law 7) ────────────────────────────────
     public final WaterPhysics.BuoyancyResult buoyancy = new WaterPhysics.BuoyancyResult();
     public final WaterPhysics.CurrentResult current = new WaterPhysics.CurrentResult();
@@ -93,6 +104,11 @@ public final class WaterRuntime {
     public int contactedBlockId;
     public int bathyspherePieces;
     public int vanguardSluicePieces;
+
+    // ── R21: the live CA flow at the body cell (m/s; the visual river push) ──
+    public float caFlowXMs;
+    public float caFlowZMs;
+    public float caFlowMagMs;
 
     // ── Registry (lazy, operator-overridable) ────────────────────────────────
     private WaterRegionRegistry registry;
@@ -238,6 +254,18 @@ public final class WaterRuntime {
         boolean var12 = var11 == 0 || Blocks.replaceable(var11);
         float var13 = var12 ? UNDERTOW_FALL_VELOCITY_MS : 0.0F;
 
+        // R21: LOCAL CA FLOW at the body cell - the same neighbour height
+        // gradient the mesher bakes into the water mesh's outflow attribute
+        // (Mesher.liquidCells), so what PUSHES the player is exactly what the
+        // surface LOOKS like it is doing. Only while actually in water.
+        if (this.feetSubmerged) {
+            computeCaFlow(w, var6, var10, var7);
+        } else {
+            this.caFlowXMs = 0.0F;
+            this.caFlowZMs = 0.0F;
+            this.caFlowMagMs = 0.0F;
+        }
+
         // Region current: curl gyre + undertow + Hydro-Traction + anchor
         // zeroing. Ambient base is ZERO — HydroField owns the drift floor.
         WaterPhysics.computeCurrentField(
@@ -247,6 +275,13 @@ public final class WaterRuntime {
                 vanguardSluicePieces, magBootAnchored, current);
         this.simTicks++;
         this.undertowActive = current.undertowActive;
+        // Mag-Boot anchoring zeroes the CA flow with the region field (the
+        // anchor gate is applied where the two combine, in Player).
+        if (this.magBootAnchored) {
+            this.caFlowXMs = 0.0F;
+            this.caFlowZMs = 0.0F;
+            this.caFlowMagMs = 0.0F;
+        }
 
         // Pressure (identity below 20 m; heavy-water cell buffers the excess).
         WaterPhysics.computePressure(
@@ -312,5 +347,59 @@ public final class WaterRuntime {
         // var5 now rests on the first non-water cell at/above the start cell;
         // the surface plane is the bottom face of that cell.
         return (float) var5;
+    }
+
+    // ── R21: the CA flow gradient ─────────────────────────────────────────
+    /** Neighbour level in the mesher's units: same-liquid cells report their
+     * flow level (8 for a full source), solid/occluding cells report the
+     * local level as a wall, open cells report 0. Pure port of
+     * Mesher.neighborLevel so physics and visuals cannot disagree. */
+    private static float neighborLevel(bf.world.World w, int bx, int by, int bz, int liquidId, int ownLevel) {
+        int b = w.getBlock(bx, by, bz);
+        if (b == liquidId) {
+            int f = w.getFlowAt(bx, by, bz);
+            return f <= 0 ? 8.0F : (float) f;
+        }
+        if (b != 0 && (!Blocks.replaceable(b) || Blocks.liquid(b))) {
+            return (float) ownLevel;
+        }
+        return 0.0F;
+    }
+
+    /** Measures the live outflow direction + speed at the body cell and
+     * publishes it as m/s on caFlowXMs/caFlowZMs (allocation-free). */
+    public void computeCaFlow(bf.world.World w, int bx, int by, int bz) {
+        int liquid = w.getBlock(bx, by, bz);
+        int own = w.getFlowAt(bx, by, bz);
+        int ownLevel = own > 0 ? own : 8;
+        if (liquid != 9) {
+            // the body cell itself may be above the surface film - sample the
+            // feet cell instead of drifting on air
+            liquid = w.getBlock(bx, by - 1, bz);
+            own = w.getFlowAt(bx, by - 1, bz);
+            ownLevel = own > 0 ? own : 8;
+            if (liquid != 9) {
+                this.caFlowXMs = 0.0F;
+                this.caFlowZMs = 0.0F;
+                this.caFlowMagMs = 0.0F;
+                return;
+            }
+            by--;
+        }
+        float gx = neighborLevel(w, bx - 1, by, bz, liquid, ownLevel)
+                 - neighborLevel(w, bx + 1, by, bz, liquid, ownLevel);
+        float gz = neighborLevel(w, bx, by, bz - 1, liquid, ownLevel)
+                 - neighborLevel(w, bx, by, bz + 1, liquid, ownLevel);
+        float mag = (float) Math.sqrt((double) (gx * gx + gz * gz));
+        float speed = Math.min(CA_FLOW_MAX_MS, mag * CA_FLOW_MS_PER_LEVEL);
+        if (mag > 1.0E-4F && speed > 0.02F) {
+            this.caFlowXMs = gx / mag * speed;
+            this.caFlowZMs = gz / mag * speed;
+            this.caFlowMagMs = speed;
+        } else {
+            this.caFlowXMs = 0.0F;
+            this.caFlowZMs = 0.0F;
+            this.caFlowMagMs = 0.0F;
+        }
     }
 }

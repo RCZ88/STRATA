@@ -1,0 +1,27 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>CONFIRM</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- The confirm family: generic destructive-action guard + the display
+             countdown transaction. isDisplay gates which footer appears;
+             both branches are real actions. -->
+        <div class="st-scrim"/>
+        <div class="st-modal u-col" style="gap: 16px;">
+            <div class="u-col" style="gap: 6px;">
+                <div class="st-topbar-kicker">CONFIRM</div>
+                <h2>{{confirm_title}}</h2>
+            </div>
+            <div style="font-size: 14px; color: #93A6B0; line-height: 1.5;">{{confirm_body}}</div>
+            <div class="u-row" style="gap: 12px; margin-top: 8px;" data-if="confirm_isGeneric == 1">
+                <button class="st-btn st-btn--primary" data-action="confirm_yes" id="btn-yes" style="flex-grow: 1;">YES - PROCEED</button>
+                <button class="st-btn" data-action="confirm_no" id="btn-no" style="flex-grow: 1;">NO - CANCEL</button>
+            </div>
+            <div class="u-row" style="gap: 12px; margin-top: 8px;" data-if="confirm_isGeneric == 0">
+                <button class="st-btn st-btn--primary" data-action="confirm_keep" id="btn-keep" style="flex-grow: 1;">KEEP</button>
+                <button class="st-btn st-btn--danger" data-action="confirm_revert" id="btn-revert" style="flex-grow: 1;">REVERT</button>
+            </div>
+        </div>
+    </body>
+</rml>

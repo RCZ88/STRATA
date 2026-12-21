@@ -1,0 +1,663 @@
+=== STRATA perf log Mon Dec 21 09:44:45 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=ultra renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 154 ms in phase=idle (phase for 154 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.system.MemoryStack.close(MemoryStack.java:168)
+    at org.lwjgl.system.Callback.create(Callback.java:165)
+    at org.lwjgl.system.CallbackI.address(CallbackI.java:25)
+    at org.lwjgl.system.MemoryUtil.memAddressSafe(MemoryUtil.java:855)
+    at org.lwjgl.glfw.GLFW.glfwSetCharCallback(GLFW.java:4263)
+    at bf.game.InputController.install(InputController.java:285)
+    at bf.Main.main(Main.java:1030)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=579MB max=7924MB [gc] collections=11 time=93ms [q] mesher=0 upload=0 dirty=22%n[thread] thread=main state=RUNNABLE
+    at bf.world.World.applySavedImage(World.java:416)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:404)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:443)
+    at bf.Main.main(Main.java:1076)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[FREEZE] 1.6 s - main thread unresponsive (phase=renderSubmit, phase age 0.2 s, frame gap 1.6 s)
+[heap] used=584MB max=7924MB [gc] collections=12 time=128ms [q] mesher=0 upload=0 dirty=29%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.system.MemoryStack.getPointerAddress(MemoryStack.java:255)
+    at org.lwjgl.opengl.GL20C.glGetUniformLocation(GL20C.java:996)
+    at bf.gfx.Shader.loc(Shader.java:99)
+    at bf.gfx.Shader.set(Shader.java:152)
+    at bf.gfx.Renderer.render(Renderer.java:2117)
+    at bf.Main.main(Main.java:2177)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED
+[hb] fps=11 avgMs=94.5 p95=321.8 max=321.8 | poll=0.0 tick=21.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=72.4 swap=0.6 | gpu: sky=26 terr=0 water=0 post=6 total=0 | heap=632/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=59 loaded=59 | cpu=31% hitches=1
+[hb] fps=40 avgMs=24.8 p95=46.7 max=104.6 | poll=0.0 tick=5.9 gen=0.0 light=0.0 meshUp=0.4 upload=0.4 save=0.0 render=17.6 swap=0.6 | gpu: sky=7 terr=0 water=0 post=5 total=0 | heap=992/7924MB gc=0/0ms | q: mesher=6 upload=2 dirty=84 loaded=95 | cpu=35% hitches=1
+[hb] fps=24 avgMs=41.1 p95=63.8 max=74.0 | poll=0.0 tick=8.2 gen=0.0 light=0.0 meshUp=1.0 upload=2.8 save=0.0 render=28.7 swap=0.5 | gpu: sky=11 terr=4 water=1 post=4 total=0 | heap=845/7924MB gc=0/0ms | q: mesher=11 upload=11 dirty=124 loaded=178 | cpu=25% hitches=1
+[hb] fps=18 avgMs=55.2 p95=76.9 max=93.8 | poll=0.0 tick=11.8 gen=0.0 light=0.0 meshUp=1.6 upload=4.3 save=0.0 render=37.1 swap=0.4 | gpu: sky=15 terr=4 water=1 post=3 total=0 | heap=848/7924MB gc=0/0ms | q: mesher=13 upload=13 dirty=157 loaded=251 | cpu=24% hitches=1
+[hb] fps=18 avgMs=55.7 p95=76.9 max=93.8 | poll=0.0 tick=12.0 gen=0.0 light=0.0 meshUp=1.6 upload=4.2 save=0.0 render=37.4 swap=0.5 | gpu: sky=5 terr=5 water=1 post=5 total=0 | heap=875/7924MB gc=0/0ms | q: mesher=5 upload=5 dirty=147 loaded=295 | cpu=18% hitches=1
+[hb] fps=28 avgMs=36.3 p95=57.0 max=64.5 | poll=0.0 tick=3.7 gen=0.0 light=0.0 meshUp=0.8 upload=2.1 save=0.0 render=29.0 swap=0.6 | gpu: sky=6 terr=5 water=1 post=4 total=0 | heap=1411/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=3% hitches=1
+[hb] fps=28 avgMs=35.8 p95=50.4 max=70.8 | poll=0.0 tick=2.2 gen=0.0 light=0.0 meshUp=0.5 upload=1.0 save=0.0 render=31.4 swap=0.6 | gpu: sky=9 terr=6 water=1 post=4 total=0 | heap=1072/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=8% hitches=1
+[hb] fps=27 avgMs=36.7 p95=49.2 max=57.2 | poll=0.0 tick=2.7 gen=0.0 light=0.0 meshUp=0.2 upload=0.3 save=0.0 render=32.9 swap=0.6 | gpu: sky=10 terr=4 water=0 post=4 total=0 | heap=1448/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=3% hitches=1
+[hb] fps=36 avgMs=27.6 p95=32.4 max=54.7 | poll=0.0 tick=1.3 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=25.8 swap=0.4 | gpu: sky=6 terr=4 water=0 post=4 total=0 | heap=1137/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=6% hitches=1
+[hb] fps=39 avgMs=25.4 p95=29.9 max=32.4 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=24.0 swap=0.3 | gpu: sky=5 terr=4 water=1 post=4 total=0 | heap=1713/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=2% hitches=1
+[hb] fps=38 avgMs=26.7 p95=30.0 max=31.1 | poll=0.0 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=25.3 swap=0.4 | gpu: sky=7 terr=4 water=1 post=3 total=0 | heap=1389/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=1% hitches=1
+[hb] fps=41 avgMs=24.2 p95=29.4 max=31.2 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=22.9 swap=0.3 | gpu: sky=7 terr=3 water=1 post=3 total=0 | heap=1050/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=2% hitches=1
+[hb] fps=41 avgMs=24.2 p95=30.3 max=35.1 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=22.9 swap=0.4 | gpu: sky=6 terr=4 water=1 post=4 total=0 | heap=1614/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=3% hitches=1
+[hb] fps=36 avgMs=27.6 p95=35.2 max=36.7 | poll=0.0 tick=1.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=25.5 swap=0.5 | gpu: sky=6 terr=4 water=1 post=3 total=0 | heap=1174/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=2% hitches=1
+[hb] fps=30 avgMs=33.7 p95=41.5 max=184.0 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=29.1 swap=2.9 | gpu: sky=9 terr=4 water=0 post=7 total=0 | heap=1602/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=9% hitches=1
+[hb] fps=21 avgMs=46.7 p95=84.3 max=118.5 | poll=0.1 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=43.9 swap=0.7 | gpu: sky=7 terr=17 water=1 post=8 total=0 | heap=879/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=141 loaded=296 | cpu=1% hitches=1
+[hb] fps=16 avgMs=61.0 p95=84.3 max=118.5 | poll=0.1 tick=2.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.0 save=0.0 render=57.9 swap=0.5 | gpu: sky=19 terr=9 water=3 post=6 total=0 | heap=1155/7924MB gc=0/0ms | q: mesher=10 upload=10 dirty=147 loaded=303 | cpu=6% hitches=1
+[hb] fps=19 avgMs=53.4 p95=80.4 max=92.7 | poll=0.0 tick=3.3 gen=0.0 light=0.0 meshUp=0.3 upload=0.9 save=0.0 render=48.5 swap=0.3 | gpu: sky=7 terr=7 water=2 post=5 total=0 | heap=1571/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=130 loaded=303 | cpu=2% hitches=1
+[hb] fps=30 avgMs=33.7 p95=38.7 max=44.1 | poll=0.0 tick=1.5 gen=0.0 light=0.0 meshUp=0.3 upload=0.2 save=0.0 render=31.3 swap=0.5 | gpu: sky=6 terr=4 water=1 post=4 total=0 | heap=1028/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=130 loaded=303 | cpu=3% hitches=1
+[hb] fps=38 avgMs=26.3 p95=29.1 max=31.3 | poll=0.0 tick=1.0 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=24.8 swap=0.4 | gpu: sky=7 terr=5 water=1 post=5 total=0 | heap=1600/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=303 | cpu=3% hitches=1
+[HITCH] 192 ms in phase=glfwPollEvents (phase for 192 ms, frame gap 193 ms) stack top:
+    at java.base/java.util.zip.Deflater.deflateBytesBytes(Native Method)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:584)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:464)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.deflate(PNGImageWriter.java:248)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.write(PNGImageWriter.java:242)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.encodePass(PNGImageWriter.java:1025)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write_IDAT(PNGImageWriter.java:1062)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write(PNGImageWriter.java:1298)
+    at java.desktop/javax.imageio.ImageWriter.write(ImageWriter.java:613)
+    at java.desktop/javax.imageio.ImageIO.doWrite(ImageIO.java:1623)
+    at java.desktop/javax.imageio.ImageIO.write(ImageIO.java:1553)
+    at bf.game.InputController.screenshot(InputController.java:2135)
+    at bf.game.InputController.lambda$install$3(InputController.java:557)
+    at org.lwjgl.glfw.GLFWKeyCallbackI.callback(GLFWKeyCallbackI.java:44)
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+[HITCH] 293 ms in phase=renderSubmit (phase for 19 ms, frame gap 294 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=31 avgMs=32.2 p95=32.6 max=302.8 | poll=4.3 tick=1.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=26.2 swap=0.5 | gpu: sky=10 terr=4 water=1 post=5 total=0 | heap=1124/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=303 | cpu=3% hitches=3
+[hb] fps=31 avgMs=32.2 p95=41.8 max=72.0 | poll=0.7 tick=1.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=29.1 swap=0.6 | gpu: sky=9 terr=4 water=1 post=4 total=0 | heap=943/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=303 | cpu=3% hitches=3
+[hb] fps=21 avgMs=47.4 p95=136.1 max=146.2 | poll=0.8 tick=3.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=43.1 swap=0.6 | gpu: sky=9 terr=32 water=8 post=23 total=0 | heap=1159/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=303 | cpu=1% hitches=3
+[hb] fps=14 avgMs=71.2 p95=142.7 max=155.5 | poll=0.8 tick=4.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=65.1 swap=0.5 | gpu: sky=8 terr=19 water=3 post=8 total=0 | heap=1387/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=314 | cpu=1% hitches=3
+[hb] fps=12 avgMs=85.7 p95=142.7 max=155.5 | poll=0.0 tick=4.6 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=80.4 swap=0.4 | gpu: sky=6 terr=14 water=2 post=10 total=0 | heap=1651/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=314 | cpu=2% hitches=3
+[hb] fps=21 avgMs=46.5 p95=54.8 max=64.9 | poll=0.1 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=43.9 swap=0.6 | gpu: sky=8 terr=9 water=2 post=6 total=0 | heap=970/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=314 | cpu=1% hitches=3
+[hb] fps=32 avgMs=31.0 p95=41.3 max=45.2 | poll=0.0 tick=1.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=28.8 swap=0.9 | gpu: sky=8 terr=4 water=1 post=3 total=0 | heap=1482/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=314 | cpu=2% hitches=3
+[hb] fps=38 avgMs=26.5 p95=31.6 max=33.5 | poll=0.0 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=25.0 swap=0.4 | gpu: sky=9 terr=4 water=1 post=3 total=0 | heap=1006/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=129 loaded=314 | cpu=1% hitches=3
+[hb] fps=27 avgMs=36.8 p95=70.5 max=75.8 | poll=0.0 tick=2.8 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.5 render=32.5 swap=0.5 | gpu: sky=11 terr=7 water=2 post=5 total=0 | heap=1486/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=155 loaded=346 | cpu=9% hitches=3
+[HITCH] 154 ms in phase=renderSubmit (phase for 135 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 156 ms in phase=renderSubmit (phase for 146 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=18 avgMs=56.5 p95=150.2 max=181.9 | poll=0.8 tick=5.0 gen=0.0 light=0.0 meshUp=0.2 upload=0.5 save=0.8 render=48.5 swap=0.7 | gpu: sky=13 terr=66 water=15 post=15 total=0 | heap=1766/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=150 loaded=346 | cpu=1% hitches=5
+[hb] fps=13 avgMs=77.6 p95=167.1 max=181.9 | poll=0.9 tick=5.8 gen=0.0 light=0.0 meshUp=0.2 upload=0.5 save=0.9 render=68.6 swap=0.6 | gpu: sky=9 terr=29 water=8 post=8 total=0 | heap=919/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=150 loaded=346 | cpu=1% hitches=5
+[hb] fps=12 avgMs=83.2 p95=167.1 max=181.9 | poll=0.2 tick=4.1 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.4 render=78.1 swap=0.4 | gpu: sky=7 terr=19 water=5 post=6 total=0 | heap=1183/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=150 loaded=346 | cpu=1% hitches=5
+[HITCH] 193 ms in phase=glfwPollEvents (phase for 193 ms, frame gap 194 ms) stack top:
+    at bf.world.WorldGen.interpGrid(WorldGen.java:416)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:341)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:400)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:485)
+    at bf.world.ChunkManager.ensureAreaLIT(ChunkManager.java:466)
+    at bf.ui.CommandDispatcher.dispatch(CommandDispatcher.java:1154)
+    at bf.Main.lambda$main$23(Main.java:1405)
+    at bf.ui.Console.submit(Console.java:269)
+    at bf.game.InputController.lambda$install$3(InputController.java:328)
+    at org.lwjgl.glfw.GLFWKeyCallbackI.callback(GLFWKeyCallbackI.java:44)
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:1674)
+[FREEZE] 0.5 s - main thread unresponsive (phase=glfwPollEvents, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1295MB max=7924MB [gc] collections=28 time=253ms [q] mesher=0 upload=0 dirty=171%n[thread] thread=main state=RUNNABLE
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:947)
+    at bf.world.World.chunk(World.java:150)
+    at bf.world.World.chunkAt(World.java:163)
+    at bf.phys.StructuralSystem.writeStress(StructuralSystem.java:561)
+    at bf.phys.StructuralSystem.revalidateLocked(StructuralSystem.java:522)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:302)
+    at bf.phys.StructuralSystem.validateNow(StructuralSystem.java:589)
+    at bf.world.gen.StructureLoader.preBakeValidation(StructureLoader.java:1432)
+    at bf.world.gen.StructureLoader.stampIntersection(StructureLoader.java:1122)
+    at bf.world.gen.StructureLoader.stampFlora(StructureLoader.java:868)
+    at bf.world.gen.RegionFlora.stampOne(RegionFlora.java:735)
+    at bf.world.gen.RegionFlora.decorate(RegionFlora.java:263)
+    at bf.world.WorldGen.decorate(WorldGen.java:1037)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:491)
+    at bf.world.ChunkManager.ensureAreaLIT(ChunkManager.java:466)
+    at bf.ui.CommandDispatcher.dispatch(CommandDispatcher.java:1154)
+    at bf.Main.lambda$main$23(Main.java:1405)
+    at bf.ui.Console.submit(Console.java:269)
+    at bf.game.InputController.lambda$install$3(InputController.java:328)
+    at org.lwjgl.glfw.GLFWKeyCallbackI.callback(GLFWKeyCallbackI.java:44)
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:1674)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING%n  strata-save WAITING
+[hb] fps=12 avgMs=80.7 p95=167.1 max=181.9 | poll=0.2 tick=3.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.4 render=76.1 swap=0.3 | gpu: sky=8 terr=16 water=4 post=5 total=0 | heap=1267/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=150 loaded=346 | cpu=2% hitches=6
+[FREEZE] 1.6 s - main thread unresponsive (phase=glfwPollEvents, phase age 1.6 s, frame gap 1.6 s)
+[heap] used=1343MB max=7924MB [gc] collections=28 time=253ms [q] mesher=0 upload=0 dirty=190%n[thread] thread=main state=RUNNABLE
+    at bf.phys.StructuralSystem.revalidateLocked(StructuralSystem.java:343)
+    at bf.phys.StructuralSystem.revalidate(StructuralSystem.java:302)
+    at bf.phys.StructuralSystem.validateNow(StructuralSystem.java:589)
+    at bf.world.gen.StructureLoader.preBakeValidation(StructureLoader.java:1432)
+    at bf.world.gen.StructureLoader.stampIntersection(StructureLoader.java:1122)
+    at bf.world.gen.StructureLoader.stampFlora(StructureLoader.java:868)
+    at bf.world.gen.RegionFlora.stampOne(RegionFlora.java:735)
+    at bf.world.gen.RegionFlora.decorate(RegionFlora.java:263)
+    at bf.world.WorldGen.decorate(WorldGen.java:1037)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:491)
+    at bf.world.ChunkManager.ensureAreaLIT(ChunkManager.java:466)
+    at bf.ui.CommandDispatcher.dispatch(CommandDispatcher.java:1154)
+    at bf.Main.lambda$main$23(Main.java:1405)
+    at bf.ui.Console.submit(Console.java:269)
+    at bf.game.InputController.lambda$install$3(InputController.java:328)
+    at org.lwjgl.glfw.GLFWKeyCallbackI.callback(GLFWKeyCallbackI.java:44)
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:1674)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING%n  strata-save WAITING
+[hb] fps=13 avgMs=77.6 p95=66.4 max=2337.8 | poll=35.5 tick=4.4 gen=0.0 light=0.0 meshUp=0.2 upload=0.2 save=0.2 render=36.8 swap=0.4 | gpu: sky=4 terr=5 water=0 post=4 total=0 | heap=1767/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=208 loaded=420 | cpu=10% hitches=6
+[hb] fps=37 avgMs=26.7 p95=36.8 max=50.8 | poll=0.0 tick=3.5 gen=0.0 light=0.0 meshUp=0.2 upload=0.3 save=0.1 render=22.0 swap=0.5 | gpu: sky=6 terr=5 water=0 post=4 total=0 | heap=1510/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=198 loaded=421 | cpu=11% hitches=6
+[hb] fps=34 avgMs=29.8 p95=47.8 max=63.6 | poll=0.0 tick=4.2 gen=0.0 light=0.0 meshUp=0.2 upload=0.2 save=0.1 render=24.6 swap=0.4 | gpu: sky=7 terr=5 water=0 post=4 total=0 | heap=1258/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=203 loaded=424 | cpu=9% hitches=6
+[hb] fps=27 avgMs=37.2 p95=54.3 max=123.1 | poll=0.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.3 render=30.2 swap=0.7 | gpu: sky=8 terr=27 water=0 post=11 total=0 | heap=1722/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=209 loaded=422 | cpu=7% hitches=6
+[HITCH] 154 ms in phase=renderSubmit (phase for 117 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 179 ms in phase=renderSubmit (phase for 142 ms, frame gap 180 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 170 ms in phase=idle (phase for 0 ms, frame gap 171 ms) stack top:
+    at java.base/java.util.regex.Pattern.escape(Pattern.java:2553)
+    at java.base/java.util.regex.Pattern.atom(Pattern.java:2462)
+    at java.base/java.util.regex.Pattern.sequence(Pattern.java:2335)
+    at java.base/java.util.regex.Pattern.expr(Pattern.java:2245)
+    at java.base/java.util.regex.Pattern.compile(Pattern.java:1945)
+    at java.base/java.util.regex.Pattern.<init>(Pattern.java:1576)
+    at java.base/java.util.regex.Pattern.compile(Pattern.java:1101)
+    at java.base/java.lang.String.split(String.java:3345)
+    at java.base/java.lang.String.split(String.java:3436)
+    at java.base/jdk.internal.platform.cgroupv2.CgroupV2Subsystem.getFromCpuMax(CgroupV2Subsystem.java:146)
+    at java.base/jdk.internal.platform.cgroupv2.CgroupV2Subsystem.getCpuQuota(CgroupV2Subsystem.java:136)
+    at java.base/jdk.internal.platform.CgroupMetrics.getCpuQuota(CgroupMetrics.java:75)
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl$ContainerCpuTicks.getContainerCpuLoad(OperatingSystemImpl.java:85)
+    at jdk.management/com.sun.management.internal.OperatingSystemImpl.getProcessCpuLoad(OperatingSystemImpl.java:271)
+    at bf.debug.PerfTrace.cpuPct(PerfTrace.java:195)
+[HITCH] 151 ms in phase=renderSubmit (phase for 132 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=16 avgMs=61.2 p95=172.4 max=177.8 | poll=0.0 tick=8.5 gen=0.0 light=0.0 meshUp=0.5 upload=0.5 save=0.3 render=50.8 swap=0.6 | gpu: sky=5 terr=32 water=0 post=11 total=0 | heap=1161/7924MB gc=0/0ms | q: mesher=8 upload=8 dirty=213 loaded=425 | cpu=8% hitches=10
+[hb] fps=12 avgMs=83.1 p95=172.4 max=177.8 | poll=0.0 tick=10.6 gen=0.0 light=0.0 meshUp=0.7 upload=0.9 save=0.4 render=70.0 swap=0.5 | gpu: sky=4 terr=22 water=0 post=8 total=0 | heap=1557/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=229 loaded=424 | cpu=9% hitches=10
+[hb] fps=10 avgMs=96.4 p95=172.4 max=177.8 | poll=0.0 tick=10.6 gen=0.0 light=0.0 meshUp=0.8 upload=1.0 save=0.4 render=83.2 swap=0.3 | gpu: sky=6 terr=16 water=0 post=7 total=0 | heap=1252/7924MB gc=0/0ms | q: mesher=3 upload=3 dirty=209 loaded=418 | cpu=7% hitches=10
+[hb] fps=17 avgMs=58.0 p95=80.7 max=91.2 | poll=0.0 tick=3.6 gen=0.0 light=0.0 meshUp=0.2 upload=0.2 save=0.2 render=53.6 swap=0.3 | gpu: sky=6 terr=11 water=0 post=6 total=0 | heap=1524/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=2% hitches=10
+[hb] fps=26 avgMs=37.8 p95=51.2 max=57.6 | poll=0.1 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=36.4 swap=0.3 | gpu: sky=6 terr=10 water=0 post=5 total=0 | heap=1115/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=1% hitches=10
+[hb] fps=41 avgMs=24.1 p95=31.4 max=45.0 | poll=0.0 tick=0.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.2 swap=0.3 | gpu: sky=6 terr=5 water=0 post=4 total=0 | heap=1615/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=2% hitches=10
+[hb] fps=40 avgMs=25.2 p95=31.4 max=36.7 | poll=0.1 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.7 swap=0.4 | gpu: sky=12 terr=5 water=0 post=4 total=0 | heap=1295/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=3% hitches=10
+[hb] fps=25 avgMs=39.5 p95=92.7 max=108.9 | poll=0.1 tick=1.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=37.8 swap=0.4 | gpu: sky=6 terr=34 water=0 post=15 total=0 | heap=1555/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=1% hitches=10
+[hb] fps=17 avgMs=59.0 p95=101.9 max=109.5 | poll=0.1 tick=1.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=57.0 swap=0.3 | gpu: sky=7 terr=18 water=0 post=8 total=0 | heap=1759/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=2% hitches=10
+[hb] fps=19 avgMs=53.1 p95=65.8 max=109.5 | poll=0.1 tick=1.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=51.3 swap=0.3 | gpu: sky=6 terr=13 water=0 post=6 total=0 | heap=1187/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=1% hitches=10
+[hb] fps=25 avgMs=39.9 p95=44.1 max=58.0 | poll=0.1 tick=1.1 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=38.4 swap=0.3 | gpu: sky=8 terr=10 water=0 post=5 total=0 | heap=1519/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=1% hitches=10
+[hb] fps=34 avgMs=29.5 p95=35.1 max=46.6 | poll=0.0 tick=0.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=28.4 swap=0.3 | gpu: sky=6 terr=5 water=0 post=3 total=0 | heap=1047/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=205 loaded=418 | cpu=4% hitches=10
+[hb] fps=49 avgMs=20.6 p95=24.7 max=28.0 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=18.5 swap=1.5 | gpu: sky=3 terr=0 water=0 post=4 total=0 | heap=1623/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=216 loaded=418 | cpu=8% hitches=10
+[hb] fps=55 avgMs=18.2 p95=29.4 max=39.0 | poll=0.0 tick=2.2 gen=0.0 light=0.0 meshUp=0.1 upload=0.3 save=0.0 render=14.2 swap=1.3 | gpu: sky=6 terr=1 water=0 post=6 total=0 | heap=1410/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=236 loaded=419 | cpu=7% hitches=10
+[hb] fps=38 avgMs=26.6 p95=41.8 max=44.5 | poll=0.1 tick=4.4 gen=0.0 light=0.0 meshUp=0.1 upload=0.3 save=0.0 render=21.1 swap=0.6 | gpu: sky=7 terr=1 water=0 post=5 total=0 | heap=1094/7924MB gc=1/13ms | q: mesher=0 upload=0 dirty=234 loaded=420 | cpu=7% hitches=10
+[hb] fps=41 avgMs=24.2 p95=33.5 max=38.4 | poll=0.0 tick=3.6 gen=0.0 light=0.0 meshUp=0.2 upload=0.3 save=0.0 render=19.8 swap=0.3 | gpu: sky=8 terr=2 water=0 post=5 total=0 | heap=1818/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=244 loaded=424 | cpu=6% hitches=10
+[hb] fps=35 avgMs=28.6 p95=38.9 max=42.9 | poll=0.0 tick=5.1 gen=0.0 light=0.0 meshUp=0.5 upload=0.5 save=0.0 render=22.1 swap=0.4 | gpu: sky=6 terr=3 water=0 post=5 total=0 | heap=1759/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=244 loaded=418 | cpu=5% hitches=10
+[hb] fps=38 avgMs=26.2 p95=32.5 max=38.2 | poll=0.0 tick=4.1 gen=0.0 light=0.0 meshUp=0.3 upload=0.3 save=0.0 render=21.1 swap=0.3 | gpu: sky=5 terr=3 water=0 post=4 total=0 | heap=1708/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=228 loaded=422 | cpu=6% hitches=10
+[hb] fps=38 avgMs=26.0 p95=32.3 max=37.1 | poll=0.1 tick=2.8 gen=0.0 light=0.0 meshUp=0.2 upload=0.4 save=0.0 render=22.2 swap=0.4 | gpu: sky=5 terr=3 water=0 post=4 total=0 | heap=1584/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=3% hitches=10
+[hb] fps=46 avgMs=21.8 p95=24.5 max=26.8 | poll=0.0 tick=0.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=21.0 swap=0.3 | gpu: sky=6 terr=3 water=0 post=4 total=0 | heap=1217/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=2% hitches=10
+[hb] fps=46 avgMs=21.5 p95=23.9 max=26.0 | poll=0.0 tick=0.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=20.9 swap=0.3 | gpu: sky=5 terr=3 water=0 post=4 total=0 | heap=1745/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=2% hitches=10
+[hb] fps=40 avgMs=24.9 p95=35.2 max=52.0 | poll=0.1 tick=0.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=22.7 swap=1.4 | gpu: sky=8 terr=2 water=0 post=4 total=0 | heap=1341/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=3% hitches=10
+[hb] fps=21 avgMs=48.5 p95=119.3 max=138.1 | poll=0.1 tick=1.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=46.7 swap=0.5 | gpu: sky=5 terr=14 water=0 post=12 total=0 | heap=1509/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=1% hitches=10
+[hb] fps=17 avgMs=60.5 p95=119.3 max=138.1 | poll=0.0 tick=1.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=58.9 swap=0.3 | gpu: sky=5 terr=7 water=0 post=7 total=0 | heap=1757/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=206 loaded=419 | cpu=1% hitches=10
+[hb] fps=32 avgMs=31.7 p95=51.8 max=72.1 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=29.1 swap=0.3 | gpu: sky=5 terr=3 water=0 post=6 total=0 | heap=1382/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=197 loaded=422 | cpu=0% hitches=10
+[hb] fps=43 avgMs=23.5 p95=26.8 max=30.4 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=22.7 swap=0.3 | gpu: sky=6 terr=3 water=0 post=4 total=0 | heap=1898/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=197 loaded=422 | cpu=4% hitches=10
+[hb] fps=42 avgMs=24.1 p95=25.9 max=49.6 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.3 swap=0.2 | gpu: sky=19 terr=3 water=0 post=4 total=0 | heap=1490/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=200 loaded=421 | cpu=9% hitches=10
+[hb] fps=35 avgMs=28.7 p95=42.6 max=55.0 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=0.2 upload=0.2 save=0.0 render=25.4 swap=0.4 | gpu: sky=6 terr=4 water=0 post=4 total=0 | heap=1224/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=182 loaded=420 | cpu=2% hitches=10
+[hb] fps=39 avgMs=25.7 p95=31.1 max=32.6 | poll=0.0 tick=0.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=24.5 swap=0.4 | gpu: sky=5 terr=5 water=0 post=5 total=0 | heap=1708/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=182 loaded=420 | cpu=3% hitches=10
+[hb] fps=31 avgMs=32.6 p95=59.6 max=63.2 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.1 save=0.0 render=30.3 swap=0.6 | gpu: sky=9 terr=6 water=0 post=5 total=0 | heap=1168/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=182 loaded=425 | cpu=1% hitches=10
+[hb] fps=21 avgMs=47.8 p95=88.8 max=108.7 | poll=0.0 tick=2.6 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=44.3 swap=0.5 | gpu: sky=6 terr=14 water=0 post=9 total=0 | heap=1059/7924MB gc=0/0ms | q: mesher=1 upload=1 dirty=183 loaded=424 | cpu=6% hitches=10
+[hb] fps=19 avgMs=52.8 p95=88.8 max=108.7 | poll=0.1 tick=2.0 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=49.9 swap=0.6 | gpu: sky=6 terr=10 water=0 post=7 total=0 | heap=1375/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=4% hitches=10
+[hb] fps=27 avgMs=36.6 p95=40.8 max=50.6 | poll=0.0 tick=0.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=35.2 swap=0.5 | gpu: sky=6 terr=8 water=0 post=4 total=0 | heap=1751/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=10
+[hb] fps=39 avgMs=25.8 p95=28.6 max=30.1 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=25.0 swap=0.2 | gpu: sky=6 terr=4 water=0 post=4 total=0 | heap=1193/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=3% hitches=10
+[hb] fps=45 avgMs=22.4 p95=26.8 max=27.6 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=21.6 swap=0.3 | gpu: sky=5 terr=4 water=0 post=3 total=0 | heap=1745/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=10
+[hb] fps=44 avgMs=22.7 p95=25.7 max=28.6 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=21.8 swap=0.3 | gpu: sky=6 terr=4 water=0 post=3 total=0 | heap=1269/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=10
+[hb] fps=25 avgMs=40.7 p95=83.2 max=94.7 | poll=0.0 tick=1.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.2 render=38.6 swap=0.4 | gpu: sky=10 terr=18 water=0 post=13 total=0 | heap=1517/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=10
+[HITCH] 152 ms in phase=renderSubmit (phase for 149 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 150 ms in phase=renderSubmit (phase for 145 ms, frame gap 151 ms) stack top:
+    at bf.ui.kit.KitDocument.instantiate(KitDocument.java:292)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:240)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.rebuildLists(KitDocument.java:246)
+    at bf.ui.kit.KitDocument.applyBindings(KitDocument.java:226)
+    at bf.ui.kit.KitApp.update(KitApp.java:393)
+    at bf.Main.main(Main.java:2298)
+[hb] fps=15 avgMs=65.8 p95=147.0 max=156.7 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=63.1 swap=0.5 | gpu: sky=7 terr=30 water=0 post=17 total=0 | heap=1645/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=13 avgMs=77.7 p95=147.0 max=156.7 | poll=0.1 tick=1.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=75.1 swap=0.6 | gpu: sky=7 terr=13 water=0 post=10 total=0 | heap=1885/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=12
+[hb] fps=22 avgMs=45.9 p95=56.7 max=72.4 | poll=0.1 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=44.3 swap=0.6 | gpu: sky=6 terr=10 water=0 post=7 total=0 | heap=1161/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=28 avgMs=35.4 p95=39.8 max=42.0 | poll=0.0 tick=0.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=33.9 swap=0.7 | gpu: sky=6 terr=8 water=0 post=6 total=0 | heap=1553/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=3% hitches=12
+[hb] fps=37 avgMs=26.8 p95=31.7 max=38.8 | poll=0.0 tick=0.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=25.6 swap=0.7 | gpu: sky=6 terr=5 water=0 post=4 total=0 | heap=1013/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=12
+[hb] fps=41 avgMs=24.6 p95=27.8 max=29.3 | poll=0.0 tick=0.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.4 swap=0.7 | gpu: sky=6 terr=5 water=0 post=5 total=0 | heap=1565/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=8% hitches=12
+[hb] fps=40 avgMs=25.1 p95=29.0 max=33.3 | poll=0.1 tick=0.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=23.5 swap=1.0 | gpu: sky=5 terr=5 water=0 post=5 total=0 | heap=1049/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=33 avgMs=30.3 p95=39.1 max=41.2 | poll=0.1 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=28.1 swap=1.2 | gpu: sky=9 terr=6 water=0 post=8 total=0 | heap=1489/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=12
+[hb] fps=39 avgMs=25.5 p95=28.7 max=57.2 | poll=0.5 tick=0.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=24.0 swap=0.3 | gpu: sky=6 terr=5 water=0 post=3 total=0 | heap=922/7924MB gc=1/31ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=16% hitches=12
+[hb] fps=23 avgMs=42.9 p95=70.8 max=125.6 | poll=0.5 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=39.6 swap=1.9 | gpu: sky=7 terr=16 water=0 post=6 total=0 | heap=1162/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=18 avgMs=56.8 p95=77.0 max=101.5 | poll=0.0 tick=1.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=55.2 swap=0.3 | gpu: sky=9 terr=14 water=0 post=15 total=0 | heap=1414/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=16 avgMs=61.9 p95=91.4 max=101.5 | poll=0.0 tick=1.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=60.3 swap=0.3 | gpu: sky=7 terr=13 water=0 post=18 total=0 | heap=1602/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=30 avgMs=33.8 p95=65.9 max=67.8 | poll=0.0 tick=0.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=32.7 swap=0.3 | gpu: sky=8 terr=5 water=0 post=7 total=0 | heap=958/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=23 avgMs=44.2 p95=100.2 max=112.1 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=42.9 swap=0.3 | gpu: sky=7 terr=17 water=0 post=23 total=0 | heap=1194/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[hb] fps=15 avgMs=65.8 p95=106.8 max=113.2 | poll=0.0 tick=1.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=63.9 swap=0.3 | gpu: sky=9 terr=19 water=0 post=22 total=0 | heap=1350/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=12
+[HITCH] 168 ms in phase=renderSubmit (phase for 165 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 154 ms in phase=renderSubmit (phase for 151 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 193 ms in phase=renderSubmit (phase for 190 ms, frame gap 194 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=11 avgMs=90.2 p95=159.9 max=209.6 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=87.8 swap=0.4 | gpu: sky=6 terr=39 water=0 post=64 total=0 | heap=1454/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=15
+[HITCH] 158 ms in phase=renderSubmit (phase for 157 ms, frame gap 159 ms) stack top:
+    at bf.world.WorldGen.legacyTerrainHeight(WorldGen.java:172)
+    at bf.world.WorldGen.terrainHeight(WorldGen.java:133)
+    at bf.world.WorldGen.groundHeight(WorldGen.java:195)
+    at bf.world.WorldGen.heightAt(WorldGen.java:203)
+    at bf.world.gen.StructureLoader.regionPlacement(StructureLoader.java:747)
+    at bf.world.gen.StructureLoader.landmarkProvenanceAt(StructureLoader.java:674)
+    at bf.world.gen.GenProvenance.tagAt(GenProvenance.java:48)
+    at bf.gfx.Hud.render(Hud.java:482)
+    at bf.Main.main(Main.java:2270)
+[hb] fps=9 avgMs=106.1 p95=159.9 max=209.6 | poll=0.0 tick=2.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=103.6 swap=0.4 | gpu: sky=7 terr=14 water=0 post=13 total=0 | heap=1582/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=16
+[hb] fps=9 avgMs=107.5 p95=159.9 max=209.6 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=105.1 swap=0.3 | gpu: sky=6 terr=16 water=0 post=10 total=0 | heap=1738/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=16
+[hb] fps=11 avgMs=90.1 p95=113.1 max=159.4 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=88.2 swap=0.3 | gpu: sky=7 terr=13 water=0 post=6 total=0 | heap=1918/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=16
+[hb] fps=17 avgMs=60.0 p95=91.6 max=109.5 | poll=0.0 tick=1.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=58.3 swap=0.3 | gpu: sky=6 terr=4 water=0 post=7 total=0 | heap=1130/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=16
+[hb] fps=29 avgMs=34.7 p95=53.3 max=87.2 | poll=0.0 tick=0.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=33.6 swap=0.3 | gpu: sky=7 terr=19 water=0 post=10 total=0 | heap=1518/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=16
+[hb] fps=18 avgMs=54.9 p95=104.7 max=114.0 | poll=0.0 tick=1.1 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=53.4 swap=0.3 | gpu: sky=8 terr=18 water=0 post=22 total=0 | heap=1670/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=16
+[HITCH] 164 ms in phase=renderSubmit (phase for 163 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=13 avgMs=76.4 p95=140.3 max=203.9 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=74.4 swap=0.4 | gpu: sky=11 terr=36 water=0 post=48 total=0 | heap=1810/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=17
+[HITCH] 161 ms in phase=renderSubmit (phase for 157 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 161 ms in phase=renderSubmit (phase for 157 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 162 ms in phase=renderSubmit (phase for 160 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 158 ms in phase=renderSubmit (phase for 156 ms, frame gap 159 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 192 ms in phase=renderSubmit (phase for 182 ms, frame gap 193 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 171 ms in phase=renderSubmit (phase for 167 ms, frame gap 171 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 180 ms in phase=renderSubmit (phase for 178 ms, frame gap 180 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 197 ms in phase=renderSubmit (phase for 195 ms, frame gap 197 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=10 avgMs=102.9 p95=233.2 max=274.7 | poll=0.1 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=100.5 swap=0.4 | gpu: sky=7 terr=73 water=0 post=22 total=0 | heap=1874/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=25
+[HITCH] 172 ms in phase=renderSubmit (phase for 170 ms, frame gap 173 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 167 ms in phase=renderSubmit (phase for 164 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 164 ms in phase=renderSubmit (phase for 160 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 164 ms in phase=renderSubmit (phase for 162 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 162 ms in phase=renderSubmit (phase for 160 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 161 ms in phase=renderSubmit (phase for 158 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=8 avgMs=126.6 p95=240.6 max=274.7 | poll=0.1 tick=2.1 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=124.0 swap=0.4 | gpu: sky=8 terr=30 water=0 post=27 total=0 | heap=1962/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=31
+[hb] fps=8 avgMs=127.1 p95=240.6 max=274.7 | poll=0.1 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=124.6 swap=0.4 | gpu: sky=8 terr=16 water=0 post=21 total=0 | heap=1046/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=31
+[hb] fps=8 avgMs=124.5 p95=240.6 max=274.7 | poll=0.1 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=122.3 swap=0.3 | gpu: sky=7 terr=17 water=0 post=20 total=0 | heap=1202/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=31
+[hb] fps=12 avgMs=80.2 p95=100.8 max=121.3 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=78.3 swap=0.3 | gpu: sky=9 terr=13 water=0 post=19 total=0 | heap=1406/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=31
+[hb] fps=23 avgMs=44.2 p95=71.2 max=81.9 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=43.0 swap=0.3 | gpu: sky=7 terr=4 water=0 post=8 total=0 | heap=1762/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=31
+[hb] fps=25 avgMs=40.3 p95=107.1 max=126.0 | poll=0.0 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=38.8 swap=0.4 | gpu: sky=12 terr=28 water=0 post=24 total=0 | heap=942/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=31
+[HITCH] 157 ms in phase=renderSubmit (phase for 152 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 153 ms in phase=renderSubmit (phase for 150 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 179 ms in phase=renderSubmit (phase for 176 ms, frame gap 180 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 198 ms in phase=renderSubmit (phase for 195 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 181 ms in phase=renderSubmit (phase for 177 ms, frame gap 182 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=15 avgMs=65.8 p95=224.9 max=367.1 | poll=0.1 tick=1.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=63.7 swap=0.4 | gpu: sky=14 terr=105 water=0 post=29 total=0 | heap=1014/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=36
+[HITCH] 153 ms in phase=renderSubmit (phase for 150 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 153 ms in phase=renderSubmit (phase for 152 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 152 ms in phase=renderSubmit (phase for 151 ms, frame gap 153 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 192 ms in phase=renderSubmit (phase for 189 ms, frame gap 192 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 186 ms in phase=renderSubmit (phase for 184 ms, frame gap 187 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=11 avgMs=92.7 p95=299.9 max=367.1 | poll=0.1 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=90.4 swap=0.4 | gpu: sky=9 terr=30 water=0 post=65 total=0 | heap=1094/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=41
+[hb] fps=9 avgMs=113.5 p95=299.9 max=367.1 | poll=0.1 tick=2.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=110.9 swap=0.4 | gpu: sky=7 terr=14 water=0 post=25 total=0 | heap=1230/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=41
+[hb] fps=8 avgMs=125.5 p95=299.9 max=367.1 | poll=0.1 tick=2.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=122.9 swap=0.3 | gpu: sky=9 terr=17 water=0 post=21 total=0 | heap=1394/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=41
+[hb] fps=12 avgMs=83.9 p95=108.0 max=133.7 | poll=0.0 tick=1.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=82.0 swap=0.3 | gpu: sky=8 terr=10 water=0 post=7 total=0 | heap=1586/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=41
+[hb] fps=24 avgMs=41.1 p95=73.8 max=78.6 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=39.9 swap=0.3 | gpu: sky=6 terr=4 water=0 post=5 total=0 | heap=1958/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=2% hitches=41
+[hb] fps=24 avgMs=41.1 p95=94.8 max=114.0 | poll=0.0 tick=0.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=39.8 swap=0.4 | gpu: sky=9 terr=20 water=0 post=27 total=0 | heap=1182/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=41
+[HITCH] 150 ms in phase=renderSubmit (phase for 147 ms, frame gap 151 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 163 ms in phase=renderSubmit (phase for 160 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 160 ms in phase=renderSubmit (phase for 155 ms, frame gap 161 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=16 avgMs=64.0 p95=145.0 max=203.3 | poll=0.0 tick=1.4 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=62.2 swap=0.4 | gpu: sky=14 terr=40 water=0 post=52 total=0 | heap=1298/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=44
+[HITCH] 164 ms in phase=renderSubmit (phase for 161 ms, frame gap 165 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 152 ms in phase=renderSubmit (phase for 148 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 151 ms in phase=renderSubmit (phase for 150 ms, frame gap 152 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 185 ms in phase=renderSubmit (phase for 183 ms, frame gap 186 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 174 ms in phase=renderSubmit (phase for 172 ms, frame gap 174 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 171 ms in phase=renderSubmit (phase for 170 ms, frame gap 172 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 170 ms in phase=renderSubmit (phase for 168 ms, frame gap 171 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 165 ms in phase=renderSubmit (phase for 163 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=11 avgMs=91.0 p95=203.3 max=266.3 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=89.0 swap=0.4 | gpu: sky=6 terr=29 water=0 post=52 total=0 | heap=1370/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=52
+[hb] fps=9 avgMs=111.7 p95=203.3 max=266.3 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=109.5 swap=0.4 | gpu: sky=7 terr=19 water=0 post=13 total=0 | heap=1506/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=52
+[hb] fps=8 avgMs=119.3 p95=203.3 max=266.3 | poll=0.0 tick=1.9 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=117.0 swap=0.3 | gpu: sky=7 terr=17 water=0 post=31 total=0 | heap=1662/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=52
+[hb] fps=12 avgMs=86.2 p95=110.4 max=114.5 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=84.2 swap=0.3 | gpu: sky=7 terr=13 water=0 post=13 total=0 | heap=1846/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=52
+[hb] fps=20 avgMs=49.0 p95=82.1 max=86.3 | poll=0.0 tick=1.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=47.6 swap=0.3 | gpu: sky=7 terr=7 water=0 post=6 total=0 | heap=1118/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=52
+[hb] fps=29 avgMs=34.2 p95=42.3 max=99.5 | poll=0.0 tick=0.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=33.1 swap=0.3 | gpu: sky=6 terr=11 water=0 post=10 total=0 | heap=1506/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=52
+[hb] fps=18 avgMs=54.5 p95=114.6 max=127.8 | poll=0.0 tick=1.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=52.9 swap=0.3 | gpu: sky=10 terr=25 water=0 post=11 total=0 | heap=1638/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=52
+[HITCH] 166 ms in phase=renderSubmit (phase for 164 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 166 ms in phase=renderSubmit (phase for 162 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 166 ms in phase=renderSubmit (phase for 158 ms, frame gap 167 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 199 ms in phase=renderSubmit (phase for 195 ms, frame gap 199 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 196 ms in phase=renderSubmit (phase for 194 ms, frame gap 197 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 177 ms in phase=renderSubmit (phase for 174 ms, frame gap 177 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 175 ms in phase=renderSubmit (phase for 174 ms, frame gap 176 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[HITCH] 174 ms in phase=renderSubmit (phase for 170 ms, frame gap 175 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=12 avgMs=80.9 p95=203.1 max=219.4 | poll=0.0 tick=1.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=79.0 swap=0.3 | gpu: sky=11 terr=33 water=0 post=66 total=0 | heap=1718/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=60
+[HITCH] 162 ms in phase=renderSubmit (phase for 160 ms, frame gap 162 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5009)
+    at bf.gfx.Renderer.render(Renderer.java:2885)
+    at bf.Main.main(Main.java:2177)
+[hb] fps=10 avgMs=104.2 p95=203.1 max=219.4 | poll=0.0 tick=1.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=102.0 swap=0.3 | gpu: sky=7 terr=19 water=0 post=10 total=0 | heap=1834/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=0% hitches=61
+[hb] fps=9 avgMs=117.0 p95=203.1 max=219.4 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=114.6 swap=0.3 | gpu: sky=9 terr=22 water=0 post=11 total=0 | heap=918/7924MB gc=3/5ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=5% hitches=61
+[hb] fps=9 avgMs=109.1 p95=201.2 max=219.4 | poll=0.0 tick=1.8 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=107.0 swap=0.3 | gpu: sky=6 terr=13 water=0 post=25 total=0 | heap=1066/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=61
+[hb] fps=11 avgMs=90.3 p95=111.1 max=118.8 | poll=0.0 tick=1.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=88.3 swap=0.3 | gpu: sky=6 terr=15 water=0 post=40 total=0 | heap=1230/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=61
+[hb] fps=11 avgMs=91.8 p95=112.7 max=118.8 | poll=0.0 tick=2.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=89.4 swap=0.4 | gpu: sky=13 terr=14 water=0 post=17 total=0 | heap=950/7924MB gc=0/0ms | q: mesher=0 upload=0 dirty=180 loaded=424 | cpu=1% hitches=61
+=== final summary Mon Dec 21 09:48:56 WIB 2026 ===
+[sum] uptime=250.8s frames=7943 avgFps=22.9 hitches=61 freezes=4
+[sum] phase totals: glfwPollEvents=3204ms simTick=18151ms meshSnapshot=812ms vboUpload=1560ms autosave=370ms renderSubmit=397720ms glfwSwapBuffers=3780ms 
+[tail] last 60 frames:
+  f=  103.09 gpu=  0.0 heap=1018/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  103.76 gpu=  0.0 heap=1026/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  105.58 gpu=  0.0 heap=1034/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   99.78 gpu=  0.0 heap=1038/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   96.71 gpu=  0.0 heap=1046/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   98.18 gpu=  0.0 heap=1054/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   84.90 gpu=  0.0 heap=1062/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   81.50 gpu=  0.0 heap=1066/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  112.72 gpu=  0.0 heap=1078/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   87.46 gpu=  0.0 heap=1082/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   81.12 gpu=  0.0 heap=1090/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   64.48 gpu=  0.0 heap=1098/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   35.37 gpu=  0.0 heap=1102/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   93.56 gpu=  0.0 heap=1110/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   89.58 gpu=  0.0 heap=1118/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   89.02 gpu=  0.0 heap=1126/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  110.14 gpu=  0.0 heap=1130/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   84.49 gpu=  0.0 heap=1138/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  104.05 gpu=  0.0 heap=1146/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  118.83 gpu=  0.0 heap=1154/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  107.65 gpu=  0.0 heap=1162/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   94.18 gpu=  0.0 heap=1166/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   86.39 gpu=  0.0 heap=1174/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  113.86 gpu=  0.0 heap=1182/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   72.41 gpu=  0.0 heap=1190/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   63.73 gpu=  0.0 heap=1194/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   79.51 gpu=  0.0 heap=1202/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   52.38 gpu=  0.0 heap=1210/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   53.26 gpu=  0.0 heap=1218/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   99.44 gpu=  0.0 heap=1222/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   95.46 gpu=  0.0 heap=1230/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   95.61 gpu=  0.0 heap=1242/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   84.47 gpu=  0.0 heap=1246/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  116.38 gpu=  0.0 heap=1254/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   95.60 gpu=  0.0 heap=1258/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   83.13 gpu=  0.0 heap=1266/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   83.65 gpu=  0.0 heap=1274/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  103.29 gpu=  0.0 heap=1282/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   88.85 gpu=  0.0 heap=1290/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  107.74 gpu=  0.0 heap=1294/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   99.43 gpu=  0.0 heap=1302/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  102.31 gpu=  0.0 heap=1310/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   88.72 gpu=  0.0 heap=1318/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   98.96 gpu=  0.0 heap=1322/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   84.47 gpu=  0.0 heap=1330/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   46.47 gpu=  0.0 heap=1338/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  106.56 gpu=  0.0 heap=918/7924MB gc=1/32ms q=0/0 hitch=false
+  f=   69.77 gpu=  0.0 heap=922/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   96.00 gpu=  0.0 heap=930/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  107.57 gpu=  0.0 heap=938/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  101.35 gpu=  0.0 heap=946/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   95.27 gpu=  0.0 heap=950/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  119.00 gpu=  0.0 heap=962/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  102.64 gpu=  0.0 heap=966/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   45.90 gpu=  0.0 heap=974/7924MB gc=0/0ms q=0/0 hitch=false
+  f=   59.56 gpu=  0.0 heap=978/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  102.96 gpu=  0.0 heap=986/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  113.49 gpu=  0.0 heap=994/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  100.74 gpu=  0.0 heap=1002/7924MB gc=0/0ms q=0/0 hitch=false
+  f=  106.93 gpu=  0.0 heap=1010/7924MB gc=0/0ms q=0/0 hitch=false
+=== end of log ===

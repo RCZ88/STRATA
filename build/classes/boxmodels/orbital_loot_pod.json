@@ -1,0 +1,102 @@
+{
+ "format": "designbridge.boxmodel.v1",
+ "name": "orbital_loot_pod",
+ "bones": [
+  {
+   "name": "hull",
+   "parent": null,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -6,
+      6,
+      -6
+     ],
+     "size": [
+      12,
+      14,
+      12
+     ],
+     "color": "#3A3F45"
+    },
+    {
+     "origin": [
+      -6,
+      20,
+      -6
+     ],
+     "size": [
+      12,
+      2,
+      12
+     ],
+     "color": "#E8A020"
+    }
+   ]
+  },
+  {
+   "name": "skirt",
+   "parent": "hull",
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -8,
+      0,
+      -8
+     ],
+     "size": [
+      16,
+      6,
+      16
+     ],
+     "color": "#22252A"
+    }
+   ]
+  },
+  {
+   "name": "beacon",
+   "parent": "hull",
+   "pivot": [
+    0,
+    22,
+    0
+   ],
+   "cubes": [
+    {
+     "origin": [
+      -2,
+      22,
+      -2
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#FFB830"
+    }
+   ]
+  },
+  {
+   "name": "seal_ring",
+   "parent": "hull",
+   "pivot": [
+    0,
+    6,
+    0
+   ],
+   "cubes": []
+  }
+ ],
+ "animations": {}
+}

@@ -1,0 +1,67 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>MAIN MENU</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - MAIN MENU (design/rmlui_design/02_main_menu)
+             The survey hub opens OVER THE LIVE WORLD: the game keeps
+             rendering the world and the host draws the veil before this
+             document, so the body stays transparent and carries only the
+             centered lockup, the save/world status card and the command
+             menu. Every button routes a REAL action from the nav.* /
+             pause.* family (already routed by the Screens action layer);
+             the status card binds the authoritative pause.* model paths.
+             The NEW WORLD seed entry and the SAVE/QUIT confirmation are
+             owned by the confirm.* family, not this document.            -->
+        <!-- ================================================================ -->
+        <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+            <div class="u-col" style="width: 472px; gap: 24px;">
+                <!-- title lockup: kicker / wordmark (amber A) / strata band -->
+                <div class="u-col" style="gap: 12px;">
+                    <div class="st-topbar-kicker">FIELD SURVEY // THE LIVING GRID</div>
+                    <h1 style="font-size: 56px; letter-spacing: 0.26em;">STR<span style="color: #FFB454;">A</span>TA</h1>
+                    <div class="st-band"/>
+                </div>
+                <!-- save / world status card -->
+                <div class="st-panel st-panel--glass u-col" style="gap: 12px;">
+                    <div class="microlabel">EXPEDITION STATUS</div>
+                    <div class="st-metric">
+                        <span class="microlabel">SAVE STATE</span>
+                        <span class="st-metric-value st-metric-value--teal">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
+                    </div>
+                    <div class="u-row" style="gap: 12px;">
+                        <div class="st-metric" style="flex-grow: 1;">
+                            <span class="microlabel">BUILD</span>
+                            <span class="st-metric-value" style="font-size: 14px;">{{pause_version}}</span>
+                        </div>
+                        <div class="st-metric" style="flex-grow: 1;">
+                            <span class="microlabel">MODE</span>
+                            <span class="st-metric-value" style="font-size: 14px;">{{pause_mode}}</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- command menu -->
+                <div class="u-col">
+                    <button class="st-btn st-btn--block st-btn--primary" data-action="nav.continue" id="btn-resume">RESUME</button>
+                    <button class="st-btn st-btn--block" data-action="pause_new" id="btn-new" style="margin-top: 8px;">NEW WORLD</button>
+                    <button class="st-btn st-btn--block" data-action="nav.graphics" id="btn-settings" style="margin-top: 8px;">SETTINGS</button>
+                    <button class="st-btn st-btn--block" data-action="nav.controls" id="btn-controls" style="margin-top: 8px;">CONTROLS</button>
+                    <button class="st-btn st-btn--block" data-action="nav.codex" id="btn-codex" style="margin-top: 8px;">CODEX</button>
+                    <button class="st-btn st-btn--block st-btn--quiet" data-action="pause_savequit" id="btn-savequit" style="margin-top: 14px;">SAVE AND QUIT</button>
+                </div>
+                <!-- input legend -->
+                <div class="st-fkeys" style="justify-content: center;">
+                    <span class="st-fkey"><span class="keycap keycap--sm">↑</span><span class="keycap keycap--sm">↓</span> NAVIGATE</span>
+                    <span class="st-fkey"><span class="keycap keycap--sm">ENTER</span> SELECT</span>
+                    <span class="st-fkey"><span class="keycap keycap--sm">ESC</span> BACK</span>
+                </div>
+                <!-- version strip -->
+                <div class="u-row" style="justify-content: center;">
+                    <span class="st-version">SURVEY TERMINAL // {{pause_version}}</span>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

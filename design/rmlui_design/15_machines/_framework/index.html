@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>STRATA — Machine Workspace</title>
+<link rel="stylesheet" href="../../00_design_system/tokens.css">
+<link rel="stylesheet" href="../../00_design_system/strata.css">
+<style>
+  @font-face { font-family:'Chakra Petch'; src:url('../../00_design_system/assets/fonts/ChakraPetch-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Chakra Petch'; src:url('../../00_design_system/assets/fonts/ChakraPetch-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'Chakra Petch'; src:url('../../00_design_system/assets/fonts/ChakraPetch-Bold.ttf'); font-weight:700; }
+  @font-face { font-family:'Barlow'; src:url('../../00_design_system/assets/fonts/Barlow-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Barlow'; src:url('../../00_design_system/assets/fonts/Barlow-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../../00_design_system/assets/fonts/IBMPlexMono-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../../00_design_system/assets/fonts/IBMPlexMono-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'IBM Plex Mono'; src:url('../../00_design_system/assets/fonts/IBMPlexMono-SemiBold.ttf'); font-weight:600; }
+
+  .mach { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .workspace { display: flex; gap: 16px; width: 1440px; max-width: calc(100vw - 48px); height: 780px; max-height: calc(100vh - 48px); }
+
+  /* ---- left: player inventory pane (540 design width) ---- */
+  .invpane { width: 540px; flex: none; background: rgba(10,15,20,0.92); border: 1px solid var(--hair); border-radius: 8px; display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+  .invpane .hotbar-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  .invpane .slot-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .invpane .st-slot { width: auto; height: 54px; }
+
+  /* ---- right: machine frame ---- */
+  .mframe { flex: 1; min-width: 0; background: linear-gradient(180deg, rgba(19,29,37,0.96), rgba(14,21,27,0.97)); border: 1px solid rgba(201,163,90,0.28); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+  .mhead { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--hair); background: rgba(6,9,12,0.5); }
+  .mbody { flex: 1; min-height: 0; display: flex; }
+  .mcanvas { flex: 1; min-width: 0; position: relative; background: rgba(6,9,12,0.66); overflow: hidden; }
+  .mdrawer { width: 256px; flex: none; border-left: 1px solid var(--hair); display: flex; flex-direction: column; background: rgba(8,12,16,0.9); }
+
+  .power-toggle { position: relative; width: 52px; height: 52px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--void); border: 1px solid rgba(201,163,90,0.35); border-radius: 6px; cursor: pointer; color: var(--ink-faint); transition: all var(--t-fast); box-shadow: inset 0 2px 8px rgba(3,5,7,0.6); }
+  .power-toggle:hover { border-color: rgba(255,180,84,0.6); }
+  .power-toggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+  .power-toggle.is-on { color: var(--amber); border-color: rgba(255,180,84,0.65); box-shadow: inset 0 2px 8px rgba(3,5,7,0.5), 0 0 18px rgba(255,180,84,0.15); }
+  .power-toggle.is-on::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px rgba(159,224,99,0.7); }
+
+  .canvas-label { position: absolute; top: 12px; left: 14px; z-index: 3; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.22em; color: var(--ink-faint); text-transform: uppercase; }
+  .motif { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .motif svg { width: 100%; height: 100%; }
+  .canvas-metrics { position: absolute; bottom: 12px; left: 14px; right: 14px; display: flex; gap: 26px; z-index: 3; }
+
+  .slotbay { display: flex; gap: 12px; align-items: center; position: absolute; z-index: 3; }
+  .slotbay .sl { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .slotbay .sl .mono { font-size: 8px; letter-spacing: 0.16em; color: var(--ink-faint); }
+
+  /* drawer */
+  .drawer-tabs { display: flex; border-bottom: 1px solid var(--hair); }
+  .drawer-tab { flex: 1; min-height: 44px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--ink-faint); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.16em; cursor: pointer; transition: all var(--t-fast); }
+  .drawer-tab:hover { color: var(--ink-dim); }
+  .drawer-tab.is-active { color: var(--amber); border-bottom-color: var(--amber); }
+  .drawer-body { flex: 1; padding: 16px; overflow-y: auto; }
+
+  .cube-ports { display: flex; flex-direction: column; gap: 8px; }
+  .port-row { display: flex; justify-content: center; gap: 8px; }
+  .port-legend { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; }
+  .port-legend .pl { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.1em; color: var(--ink-faint); }
+  .port-legend .pl i { width: 9px; height: 9px; flex: none; border-radius: 2px; border: 1px solid currentColor; opacity: 0.9; }
+
+  .hw-slots { display: flex; flex-direction: column; gap: 8px; }
+  .hw-slot { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: rgba(6,9,12,0.7); border: 1px solid rgba(51,69,79,0.6); border-radius: 5px; }
+  .hw-slot .mono { font-size: 9px; color: var(--ink-dim); letter-spacing: 0.08em; }
+
+  /* state banner (dim for NO POWER) */
+  .mframe.is-dim .mcanvas { filter: saturate(0.35) brightness(0.6); }
+  .mframe.is-dim .mhead { opacity: 0.75; }
+
+  .heat-wrap { position: absolute; right: 16px; top: 14px; z-index: 3; width: 170px; }
+  .progress-wrap { position: absolute; left: 14px; right: 14px; bottom: 64px; z-index: 3; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<!-- ============================================================================
+     STRATA ICON SYSTEM — FIELD SURVEY // LIVING GRID
+     Spec: 24px grid | 2px stroke | currentColor | chamfered technical corners
+     45-degree cuts, minimal curves. Tintable single-color. No emoji.
+     RCSS mapping: each symbol becomes a texture atlas tile @1x/@2x (HANDOFF §9)
+     Usage: <use href="PATH_TO/icons.svg#i-name"/>
+     ========================================================================== -->
+
+<!-- ==================== UI / ACTIONS ==================== -->
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-up" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l5 5 9-11" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zM12 2v3.2M12 18.8V22M3.5 12H2M22 12h-1.5M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M18.4 5.6l-2.3 2.3M7.9 16.1l-2.3 2.3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h12M4 12h8M4 17h4M16 12v9M16 21l4-4M16 21l-4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 6M4 10V4M4 10h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-apply" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 12.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-revert" viewBox="0 0 24 24"><path d="M7 9h8a5 5 0 0 1 0 10H8M7 9l4-4M7 9l4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 10.5V17M12 7.2v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3L2.5 20h19L12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 9.5v5M12 17.2v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-danger" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 8v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l12-12-4-4L4 16v4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5c2 0 3.8.6 5.3 1.5M22 12s-4 6.5-10 6.5c-2 0-3.8-.6-5.3-1.5M4 4l16 16" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24"><path d="M8 5v.1M8 12v.1M8 19v.1M16 5v.1M16 12v.1M16 19v.1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M11 4H4v16h16v-7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4V4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><rect x="8" y="4" width="8" height="6" stroke="currentColor" stroke-width="2" fill="none"/><rect x="7" y="13" width="10" height="7" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 10h.1M10 10h.1M14 10h.1M18 10h.1M6 14h.1M18 14h.1M9 14h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5-1.5 8 0 3-1.5 5-1.5 8 0v14c-3-1.5-5-1.5-8 0-3-1.5-5-1.5-8 0V5zM12 5v14" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 3v18M5 4h13l-3 4 3 4H5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-blade" viewBox="0 0 24 24"><path d="M5 19L17 7l2-4-4 2L5 19zM5 19l-1 1M9 15l2 2M12 12l2 2M15 9l2 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6l8-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 3v9M4 7.5l8 4.5 8-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 21l9-9M12 5l7 7 2-2-3-3c-2-2-4-3-6-3l-2-2-3 3 2 2 3-2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-blueprint" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 16V8h5M7 12h4M14 16h4M14 12h4M14 8h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 3h13v15a3 3 0 0 1-6 0V6H6a3 3 0 0 1 0-6zM6 3a3 3 0 0 0 0 6h1" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 8h4M12 12h4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9 21h6M12 17v4" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 9l3 3-3 3M13 15h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+
+<!-- ==================== GAME / STATUS ==================== -->
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><path d="M7.5 6.2a8 8 0 1 0 9 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L5 13h5l-1 9 8-11h-5l1-9z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4-3 5.5-3 9a3 3 0 0 0 6 .3C15 13 17 14 17 17a5 5 0 0 1-10 0c0-7 5-7 5-15z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-cryo" viewBox="0 0 24 24"><path d="M12 2v20M12 12L4 7M12 12l8-5M12 12l-8 5M12 12l8 5M12 12V4M12 12v8M7 4.5L5 3M17 4.5L19 3M7 19.5L5 21M17 19.5L19 21" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a9 9 0 1 1 16 0" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 17l4.5-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-grid-net" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.2" fill="currentColor"/><circle cx="19" cy="5" r="2.2" fill="currentColor"/><circle cx="5" cy="19" r="2.2" fill="currentColor"/><circle cx="19" cy="19" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M6.5 6.5l3.5 3.5M17.5 6.5L14 10M6.5 17.5l3.5-3.5M17.5 17.5L14 14" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><path d="M6.5 9.5v5M10 9.5v5M13.5 9.5v5" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S4 14.5 4 9.2C4 6.3 6.2 4.5 8.5 4.5c1.5 0 2.8.8 3.5 2 .7-1.2 2-2 3.5-2 2.3 0 4.5 1.8 4.5 4.7C20 14.5 12 20 12 20z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-stamina" viewBox="0 0 24 24"><path d="M13 3v6h6l-8 12v-8H5l8-10z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-poise" viewBox="0 0 24 24"><path d="M4 6h16l-6 7v7h-4v-7L4 6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-anvil" viewBox="0 0 24 24"><path d="M3 7h10c0 4 3 6 8 6v3H8c-4 0-5-4-5-6v-3zM8 16h8v3H8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-helm" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v3h-4l-1-3h-6l-1 3H4v-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 10.5h6" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-chestplate" viewBox="0 0 24 24"><path d="M8 3h8l1 4 3 2-2 5-4-1v8H8v-8l-4 1-2-5 3-2 1-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 7v9" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-leggings" viewBox="0 0 24 24"><path d="M7 3h10l1 18h-4l-2-10-2 10H6L7 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-boots" viewBox="0 0 24 24"><path d="M8 3h5v9c3 0 6 2 7 4v4H8l-1-4 3-2V3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M8 20v-3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-weight" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 6 0M5 7h14l2 14H3L5 7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 18L2 6l5 4 5-7 5 7 5-4-2 12H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M4 21h16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2a9 9 0 0 0-9 9c0 3.6 2 6 4 7v4h10v-4c2-1 4-3.4 4-7a9 9 0 0 0-9-9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><circle cx="8.5" cy="11" r="1.8" fill="currentColor"/><circle cx="15.5" cy="11" r="1.8" fill="currentColor"/><path d="M11 15.5h2" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-plug-off" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8zM12 17v4M3 3l18 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5.5 5.5l13 13" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-waveform" viewBox="0 0 24 24"><path d="M2 12h3l2-6 3 12 3-9 2 5h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l2-8 4 16 2-8h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+<symbol id="i-conveyor" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="18" cy="17" r="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 9h14M14 6l3 3-3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3v6L4 20h16l-6-11V3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M8 3h8M7.5 14h9" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14 4a6 6 0 0 0-5 8L3 18l3 3 6-6a6 6 0 0 0 7-7l-4 3-3-3 3-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13" stroke="currentColor" stroke-width="2" stroke-linecap="square"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-ports" viewBox="0 0 24 24"><path d="M12 2l8 5v10l-8 5-8-5V7l8-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M4 7l8 5 8-5M12 12v10" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-audio-test" viewBox="0 0 24 24"><path d="M4 12h2l2-5 2 10 2-8 2 5 2-4h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-controller" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.5-1.5 4-3 4-1.5 0-2-1-3.5-1h-6C8 16 7.5 17 6 17c-1.5 0-3-1.5-3-4a5 5 0 0 1 4-5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 11.5v.1M15 11.5v.1M11 9.5l-1.5 4M13.5 9.5l1.5 4" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3V7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-aperture" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3l6.5 11M12 21L5.5 10M3.5 8h13M20.5 16h-13M8 3.5l6.5 11M16 3.5L9.5 14.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter"/></symbol>
+<symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 10c0-4 1-7-1-8-2-1-3 3-1 5s2 3 2 3zM14 12c4 0 7 1 8-1 1-2-3-3-5-1s-3 2-3 2zM12 14c0 4-1 7 1 8 2 1 3-3 1-5s-2-3-2-3zM10 12c-4 0-7-1-8 1-1 2 3 3 5 1s3-2 3-2z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-turbine" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 12L12 4M12 12l7 4M12 12l-7 4" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="i-pylon" viewBox="0 0 24 24"><path d="M8 21L10 3h4l2 18M7 21h10M9 16h6M9.8 11h4.4M10.5 7h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-transformer" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M5 7h14M8 7v3c0 2-3 3-3 6a7 7 0 0 0 14 0c0-3-3-4-3-6V7" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 16h6" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-solar" viewBox="0 0 24 24"><path d="M3 8h18l-2 8H5L3 8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M12 3v3M12 3l-2 1M12 3l2 1M7 11.5h10M9.5 11l-1 5M14.5 11l1 5" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="12" cy="3.5" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-drill" viewBox="0 0 24 24"><path d="M3 8h13l5-2v12l-5-2H3V8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M6 8v8M9 8v8M12 8v8" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 12l6.5-6.5" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="8" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-relay" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" stroke="currentColor" stroke-width="2" fill="none"/><rect x="13" y="13" width="7" height="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11 7.5h4a1.5 1.5 0 0 1 1.5 1.5v4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-stake" viewBox="0 0 24 24"><path d="M7 21L9 9h6l2 12M5 9h14M12 9V3M9 3h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/><circle cx="12" cy="6" r="0" fill="none"/><path d="M9 3a3 3 0 0 1 6 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="i-vault" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v2M12 15v2M7 12h2M15 12h2" stroke="currentColor" stroke-width="2"/><path d="M3 6l2-2M21 6l-2-2" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9 3h6v6c0 2 3 2.5 3 6H6c0-3.5 3-4 3-6V3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M5 19h14" stroke="currentColor" stroke-width="2.6"/></symbol>
+<symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-core" viewBox="0 0 24 24"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-ingot" viewBox="0 0 24 24"><path d="M4 15l2-5h12l2 5-2 4H6l-2-4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M6 10h12" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-rod" viewBox="0 0 24 24"><path d="M4 20L16 8M15 4l5 5-3 3-5-5 3-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
+<symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M3 12h18" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M5 7c3 1.5 11 1.5 14 0M5 17c3-1.5 11-1.5 14 0" stroke="currentColor" stroke-width="1.4" fill="none"/></symbol>
+<symbol id="i-boss" viewBox="0 0 24 24"><path d="M5 17L3 7l5 3 4-6 4 6 5-3-2 10H5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M5 20h14" stroke="currentColor" stroke-width="2.6"/></symbol>
+<symbol id="i-quest" viewBox="0 0 24 24"><path d="M12 2l2.4 5.2 5.6.6-4.2 3.9 1.2 5.5L12 14.4l-5 2.8 1.2-5.5L4 7.8l5.6-.6L12 2z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== STATUS GLYPHS (A7 canon shapes) ==================== -->
+<symbol id="i-st-wet" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 10.8a6 6 0 0 1-12 0C6 9.6 12 3 12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M9 13.5a3 3 0 0 0 2 2.8" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-burning" viewBox="0 0 24 24"><path d="M12 3c.8 3.2-2.4 4.4-2.4 7.2a2.4 2.4 0 0 0 4.8.24C14.6 9.6 16 10.4 16 12a4 4 0 0 1-8 0C8 6.4 12 6.4 12 3z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/><path d="M10 19l1.2-2.6L12 19l1-2.2 1 2.2M10 21h.1M14 21h.1" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="square"/></symbol>
+<symbol id="i-st-shocked" viewBox="0 0 24 24"><path d="M13.5 2L5 13h5l-1.5 9L17 11h-5l1.5-9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-st-staggered" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-st-gloomed" viewBox="0 0 24 24"><path d="M4 6h16v12H4V6z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 10v4M12 10v4M16 10v4" stroke="currentColor" stroke-width="2.4"/><path d="M2 6l2 3M22 6l-2 3" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-dimmed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 6a6 6 0 0 1 0 12" fill="currentColor" opacity="0.55"/><path d="M12 2v3M12 19v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-st-o2" viewBox="0 0 24 24"><circle cx="9" cy="14" r="4.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="17" cy="8" r="2.6" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="17.5" cy="15.5" r="1.4" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-st-depth" viewBox="0 0 24 24"><path d="M12 3v13M12 16l-4-4M12 16l4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/><path d="M4 20h16" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-st-current" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 16V7l-3 2M12 7l3 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="square"/></symbol>
+
+<!-- ==================== MACHINE STATUS CODES ==================== -->
+<symbol id="i-ms-clog" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/></symbol>
+<symbol id="i-ms-brownout" viewBox="0 0 24 24"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/><path d="M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-ms-feed" viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
+<symbol id="i-ms-overheat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
+<symbol id="i-ms-ok" viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4 8-4zM4 8v8l8 4 8-4V8" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== INPUT GLYPHS ==================== -->
+<symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v6" stroke="currentColor" stroke-width="2"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-l" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 9h5V4.6A5 5 0 0 0 7 9z" fill="currentColor"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-r" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M17 9h-5V4.6A5 5 0 0 1 17 9z" fill="currentColor"/><path d="M7 9h10" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-mouse-m" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3v6M10.5 4.5h3" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-pad-a" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 8.5v7M9.5 8.5c2.5 0 4 1 4 3s-1.5 3-4 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+<symbol id="i-pad-b" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 8.5h3.2a2 2 0 0 1 0 4H9.5v-4zM9.5 12.5h3.6a2.2 2.2 0 0 1 0 4.4H9.5v-4.4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="miter"/></symbol>
+
+<!-- ==================== STRATA BANDS (brand mark) ==================== -->
+<symbol id="i-strata-bands" viewBox="0 0 46 17">
+  <path d="M0 0h46v3H0z" fill="currentColor"/>
+  <path d="M0 5h34v2.6H0z" fill="currentColor" opacity=".72"/>
+  <path d="M0 9.4h27v2.2H0z" fill="currentColor" opacity=".48"/>
+  <path d="M0 13.2h19v1.9H0z" fill="currentColor" opacity=".28"/>
+</symbol>
+<symbol id="i-strata-bands-w" viewBox="0 0 92 17">
+  <path d="M0 0h92v2.4H0z" fill="currentColor"/>
+  <path d="M0 4.6h68v2H0z" fill="currentColor" opacity=".72"/>
+  <path d="M0 8.8h54v1.7H0z" fill="currentColor" opacity=".48"/>
+  <path d="M0 12.6h38v1.4H0z" fill="currentColor" opacity=".28"/>
+</symbol>
+
+
+<!-- STRATA item icons — voxel-style, colors from items.json (paintBase/paintAccent). Represents CUBE/WEAPON/GLYPH IconDraw kinds. -->
+
+  <symbol id="it-stick" viewBox="0 0 24 24">
+    <path d="M4 20L15 9M14 4l6 6-3 3-6-6 3-3z" fill="#6D5130" stroke="#3D2D1B" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M15 9l4 4" stroke="#9a744a" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-coal" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#171719"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#343439"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#212124"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A1A1C"/>
+    <path d="M12 12l8-4.5" stroke="#4a4a52" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#4a4a52" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-strata_core" viewBox="0 0 24 24">
+    <path d="M12 2l7 7-7 13-7-13 7-7z" fill="#F2AB41" stroke="#FFFF6E" stroke-width="1"/>
+    <path d="M12 2v20M5 9h14" stroke="#FFFD60" stroke-width="0.7" opacity="0.7"/>
+    <path d="M12 2l7 7-7 3-7-3 7-7z" fill="#FFFF75" opacity="0.85"/>
+  </symbol>
+
+  <symbol id="it-archive_tablet" viewBox="0 0 24 24">
+    <rect x="5" y="3.5" width="14" height="17" fill="#303643" stroke="#1B1F26" stroke-width="1"/>
+    <path d="M8 7h8M8 10h6M8 13h8M8 16h5" stroke="#7ce0ff" stroke-width="1.2" opacity="0.9"/>
+    <path d="M5 3.5h14" stroke="#454E60" stroke-width="1.2"/>
+  </symbol>
+
+  <symbol id="it-crushed_ferric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#7C5F4D" stroke="#45352B" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#b08a76" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#674F40"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#604A3C"/>
+  </symbol>
+
+  <symbol id="it-crushed_cupric" viewBox="0 0 24 24">
+    <path d="M4 18l3-4 3 1 2-5 4 3 4-2-3 7H4z" fill="#6D5840" stroke="#3D3124" stroke-width="0.8"/>
+    <path d="M7 14l3 1M9 10l2-1M13 13l3-1" stroke="#c8885a" stroke-width="0.9" opacity="0.85"/>
+    <circle cx="6.5" cy="19.5" r="1" fill="#5B4936"/>
+    <circle cx="17.5" cy="19.5" r="1.2" fill="#554432"/>
+  </symbol>
+
+  <symbol id="it-ferric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#BEBEC5" stroke="#6E6E72" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFFFFF" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#9a9aa8" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-cupric_billet" viewBox="0 0 24 24">
+    <path d="M5 15l2.5-5h9L19 15l-2 5H7l-2-5z" fill="#CD986A" stroke="#76583D" stroke-width="0.9"/>
+    <path d="M7.5 10h9" stroke="#FFD897" stroke-width="1.4"/>
+    <path d="M9 13.5h6" stroke="#a87048" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-copper_pickaxe" viewBox="0 0 24 24">
+    <path d="M4 21L14 10M14 10c-2.5-3-2.5-5.5 0-7 2.5 1 5 3.5 6 6.5-2.5 1.5-4.5 1.5-6 0.5z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1M12 12l2 2" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_axe" viewBox="0 0 24 24">
+    <path d="M4 21L14 11M14 11l-2.5-3.5c2-3 5-4 8.5-3.5.5 3.5-.5 6.5-3.5 8.5L14 11z" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M4 21l1 1" stroke="#C9A35A" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_shovel" viewBox="0 0 24 24">
+    <path d="M4 20L13 11M13 11l4-4c2 2 2 4 0 6l-4-2zM20 4l-3 3M11 13l-1.5-1.5" fill="#85827B" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-wooden_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-stone_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-copper_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-iron_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-diamond_sword" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8C8982" stroke="#4D4B47" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D2CDC3" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-potion_lesser" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#AA5A44" stroke="#6E3A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FF8F6C"/>
+  </symbol>
+
+  <symbol id="it-potion_standard" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#B77344" stroke="#764A2C" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFB76C"/>
+  </symbol>
+
+  <symbol id="it-potion_enhanced" viewBox="0 0 24 24">
+    <path d="M10 3h4v4l4 9a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l4-9V3z" fill="#CC9536" stroke="#846023" stroke-width="0.9"/>
+    <path d="M8.5 14h7l1 2.4a1.8 1.8 0 0 1-1.7 2.4H9.2a1.8 1.8 0 0 1-1.7-2.4L8.5 14z" fill="#FFED56"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C79A4B" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-cutter_blade" viewBox="0 0 24 24">
+    <path d="M17 3l4 4-9 9-4-4 9-9zM8 12l-2 2 2 2 2-2M6 16l-2 4 4-2M4 18l2 2" fill="#8FA0AA" stroke="#4E585D" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M17 3l4 4" stroke="#D6F0FF" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-arc_pike" viewBox="0 0 24 24">
+    <path d="M3 21L15 9M15 9l4-6 2 2-6 4M13 7l4 4" fill="#AE723C" stroke="#654223" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M14 10l3 3" stroke="#7ce0ff" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-breaker_maul" viewBox="0 0 24 24">
+    <path d="M6 8h8v10H6zM6 8L3 6v14l3-2M14 8l5-2v14l-5-2" fill="#676772" stroke="#3B3B42" stroke-width="0.9" stroke-linejoin="miter"/>
+    <path d="M10 8v10" stroke="#c8b070" stroke-width="0.9"/>
+  </symbol>
+
+  <symbol id="it-thermal_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#C96C2B" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#7B421A" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFC04C" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-arc_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#329EBB" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#1E6072" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#59FFFF" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-lumen_cell" viewBox="0 0 24 24">
+    <rect x="8" y="5" width="8" height="15" fill="#D89E39" stroke="#846023" stroke-width="1"/>
+    <path d="M10 5v-.5a2 2 0 0 1 4 0V5" fill="none" stroke="#846023" stroke-width="1"/>
+    <path d="M10 9h4M10 12h4M10 15h4" stroke="#FFFF66" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-wardens_lamp" viewBox="0 0 24 24">
+    <path d="M8 4h8v4a4 4 0 0 1-2 3.4V19h1v2H9v-2h1v-7.6A4 4 0 0 1 8 8V4z" fill="#BE984C" stroke="#6E582C" stroke-width="0.9"/>
+    <path d="M10 6h4v2a2 2 0 0 1-4 0V6z" fill="#FFEEB0"/>
+  </symbol>
+
+  <symbol id="it-dynamo_core_relic" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8" fill="#5F677A" stroke="#9CAAC9" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3" fill="none" stroke="#B3C3E6" stroke-width="1.4"/>
+    <path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="#A8B7D8" stroke-width="1.4"/>
+  </symbol>
+
+  <symbol id="it-abyssal_lens" viewBox="0 0 24 24">
+    <path d="M12 3a9 9 0 0 1 0 18c-4-3-6-6-6-9s2-6 6-9z" fill="#1C587C" stroke="#287DB0" stroke-width="1"/>
+    <circle cx="12" cy="12" r="3.4" fill="none" stroke="#0F3043" stroke-width="1.1"/>
+  </symbol>
+
+  <symbol id="it-resonance_keystone" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#311F43"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#704898"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#482E61"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#37234B"/>
+    <path d="M12 12l8-4.5" stroke="#e8c8ff" stroke-width="1.1" opacity="0.8"/>
+    <path d="M12 12v9" stroke="#e8c8ff" stroke-width="0.8" opacity="0.5"/>
+  </symbol>
+
+  <symbol id="it-reshape_chisel" viewBox="0 0 24 24">
+    <path d="M3 21l8-8M11 13l7-7 3 3-7 7-3-3zM11 13l-1 1" fill="#BD9247" stroke="#6D5429" stroke-width="0.9" stroke-linejoin="miter"/>
+  </symbol>
+
+  <symbol id="it-aqueduct_blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="14" fill="#519390" stroke="#7DE5E0" stroke-width="1"/>
+    <path d="M7 14c3-6 7-6 10 0M7 14l-1-1M17 14l1-1" stroke="#90FFFF" stroke-width="1.3" fill="none"/>
+    <path d="M9 8h6" stroke="#87F6F0" stroke-width="1"/>
+  </symbol>
+
+  <symbol id="it-armor_helm" viewBox="0 0 24 24">
+    <path d="M5 14a7 7 0 0 1 14 0v4h-4l-1-3h-4l-1 3H5v-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_chest" viewBox="0 0 24 24">
+    <path d="M8 4h8l1 4 3 2-2 5-4-1v8H8v-8l-4 1-2-5 3-2 1-4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_legs" viewBox="0 0 24 24">
+    <path d="M7 4h10l1 16h-4l-2-10-2 10H6L7 4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-armor_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#7E7B75" stroke="#464441" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M8 6h8" stroke="#C9A35A" stroke-width="0.8" opacity="0.6"/>
+  </symbol>
+
+  <symbol id="it-machine_block" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#1E2B35"/>
+    <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="#2C3E4C"/>
+    <path d="M12 12v9l-8-4.5v-9L12 12z" fill="#243440"/>
+    <path d="M12 12l8-4.5v9L12 21V12z" fill="#1A2731"/>
+    <circle cx="12" cy="7.5" r="1.1" fill="#FFB454"/>
+    <path d="M8 14.5l2 1.2M14 15.7l2-1.2" stroke="#C9A35A" stroke-width="0.8" opacity="0.7"/>
+  </symbol>
+
+  <symbol id="it-fuel" viewBox="0 0 24 24">
+    <path d="M6 18l2-6 4 2 3-5 3 4v5H6z" fill="#2A2A2E" stroke="#1A1A1E" stroke-width="0.9"/>
+    <path d="M9 13.5l1.5.8M13 12l1 1.4" stroke="#4A4A52" stroke-width="0.9"/>
+    <circle cx="12" cy="17" r="1.2" fill="#6A4A28" opacity="0.8"/>
+  </symbol>
+
+  <symbol id="it-mag_boots" viewBox="0 0 24 24">
+    <path d="M8 4h5v9c3 0 6 2 7 4v3H8l-1-4 3-2V4z" fill="#8C8982" stroke="#5C5A55" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M12 8h4M12 11h5" stroke="#39D3C5" stroke-width="1.2"/>
+    <circle cx="15" cy="17" r="1.4" fill="#39D3C5"/>
+  </symbol>
+  <symbol id="it-blueprint" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="15" fill="#0E1F22" stroke="#5AA4A0" stroke-width="1"/>
+    <path d="M7 14c2.5-5 6-5 8.5 0" stroke="#5AA4A0" stroke-width="1.3" fill="none"/>
+    <path d="M8 8h8" stroke="#C9A35A" stroke-width="1.2"/>
+    <circle cx="7" cy="14" r="1.3" fill="#5AA4A0"/>
+    <circle cx="17" cy="14" r="1.3" fill="#5AA4A0"/>
+  </symbol>
+</svg>
+
+<div class="mach">
+  <div class="world-backdrop" style="position:fixed;inset:0;background-image:url('../../00_design_system/assets/textures/world_day.png');filter:brightness(.3) saturate(.5)"></div>
+  <div class="world-veil full"></div>
+  <div class="atmo-grain"></div>
+
+  <div class="workspace">
+    <!-- ============ PLAYER INVENTORY PANE ============ -->
+    <aside class="invpane">
+      <div class="microlabel st-microlabel">HOTBAR // QUICK ACCESS</div>
+      <div class="hotbar-row" id="mHotbar"></div>
+      <div class="microlabel st-microlabel" style="margin-top:4px">CARGO // 6×6 PACK</div>
+      <div class="slot-grid" id="mPack"></div>
+      <div class="mono" style="font-size:9px;color:var(--ink-faint);letter-spacing:.08em;margin-top:auto;text-align:center">LMB MOVE · RMB SPLIT · SHIFT-CLICK QUICK-MOVE</div>
+    </aside>
+
+    <!-- ============ MACHINE FRAME ============ -->
+    <div class="mframe" id="mframe">
+      <header class="mhead">
+        <button class="power-toggle is-on" id="btnPower" title="machine.powerOn">
+          <svg class="ic ic--lg"><use href="#i-power"/></svg>
+        </button>
+        <div class="st-mach-title" id="machTitle" contenteditable="false" spellcheck="false">FLUID PUMP REFINERY</div>
+        <span class="st-pill st-pill--ok" id="statusPill"><span class="led"></span>RUNNING</span>
+        <span class="st-mono-badge" id="debtBadge">+2.4 kW DEBT</span>
+        <div class="st-dd" id="recipeDD" style="display:none">
+          <button class="st-dd__btn" style="min-width:190px;height:36px"><span class="st-dd__val" id="recipeVal">— RECIPE —</span><svg class="ic ic--sm"><use href="#i-chev-down"/></svg></button>
+        </div>
+        <div class="u-row" id="overclockWrap" style="display:none;gap:10px">
+          <span class="mono" style="font-size:8px;letter-spacing:.14em;color:var(--ink-faint)">OC</span>
+          <div class="st-slider" style="width:150px">
+            <div class="st-slider__body" id="ocBody" style="height:36px">
+              <div class="st-slider__track"></div>
+              <div class="st-slider__fill" id="ocFill" style="width:50%"></div>
+              <div class="st-slider__thumb" id="ocThumb" style="left:50%;height:20px"></div>
+            </div>
+            <div class="st-slider__readout" id="ocReadout" style="min-width:44px;font-size:12px">125%</div>
+          </div>
+        </div>
+        <div class="u-right u-row" style="gap:8px">
+          <div class="st-metric" style="text-align:right"><span class="st-metric__label" id="wattsLabel">DRAW</span><span class="st-metric__value" id="wattsValue" style="font-size:15px">90<span class="st-metric__unit">W</span></span></div>
+          <button class="st-iconbtn" style="width:40px;height:40px" onclick="location.href='../..//02_main_menu/index.html'"><svg class="ic ic--sm"><use href="#i-close"/></svg></button>
+        </div>
+      </header>
+
+      <div class="mbody">
+        <div class="mcanvas" id="mcanvas">
+          <div class="canvas-label" id="motifLabel">PROCESS CANVAS</div>
+          <div class="motif" id="motif"></div>
+          <div class="heat-wrap" id="heatWrap" style="display:none">
+            <div class="microlabel st-microlabel" style="margin-bottom:6px">THERMAL · WARN 0.8</div>
+            <div class="st-heat" id="heatBar"><div class="st-heat__fill" id="heatFill" style="width:31%"></div></div>
+          </div>
+          <div class="progress-wrap" id="progWrap" style="display:none">
+            <div class="st-proc-arrow is-amber" id="procArrow">
+              <div class="st-proc-arrow__body"><div class="st-proc-arrow__fill" id="procFill" style="width:64%"></div></div>
+              <div class="st-proc-arrow__head"></div>
+            </div>
+          </div>
+          <div class="canvas-metrics" id="canvasMetrics"></div>
+        </div>
+
+        <aside class="mdrawer">
+          <div class="drawer-tabs">
+            <button class="drawer-tab is-active" id="tabPorts">I/O PORTS</button>
+            <button class="drawer-tab" id="tabHw">HARDWARE (3)</button>
+          </div>
+          <div class="drawer-body st-scroll" id="drawerBody"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-zone" id="toastZone" style="position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;z-index:var(--z-toast)"></div>
+
+<script src="machines.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const MKEY = params.get('machine') || 'fluid_pump_refinery';
+const M = MACHINES[MKEY] || MACHINES.fluid_pump_refinery;
+let state = { power: true, status: M.status, watts: M.watts, grid: M.grid, heat: M.heat || 0, progress: M.progress || 0, overclock: M.overclock || null, recipe: M.recipes ? M.recipes.selected : null };
+
+const ico = (n, cls = 'ic ic--md') => `<svg class="${cls}"><use href="#${n}"/></svg>`;
+
+/* ============ INVENTORY PANE ============ */
+const INV_HOTBAR = ['it-copper_pickaxe','it-coal','it-stick','it-crushed_ferric','it-potion_standard',null,null,'it-ferric_billet',null];
+const INV_PACK = ['it-crushed_ferric','it-crushed_cupric','it-coal','it-ferric_billet','it-strata_core','it-archive_tablet','it-stick','it-coal',null,'it-crushed_cupric',null,null,'it-thermal_cell','it-lumen_cell',null,'it-copper_sword','it-mag_boots',null,'it-coal',null,'it-stick',null,null,'it-machine_block',null,null,null,'it-coal','it-ferric_billet',null,null,'it-archive_tablet',null];
+document.getElementById('mHotbar').innerHTML = INV_HOTBAR.map((ic, i) =>
+  `<div class="st-slot ${ic ? 'r-g0' : ''}" tabindex="0">${ic ? `<svg style="width:26px;height:26px"><use href="#${ic}"/></svg>` : ''}<span class="st-slot__num">${i + 1}</span></div>`).join('');
+document.getElementById('mPack').innerHTML = INV_PACK.map(ic =>
+  `<div class="st-slot r-g0" tabindex="0">${ic ? `<svg style="width:26px;height:26px"><use href="#${ic}"/></svg>` : ''}</div>`).join('');
+
+/* ============ HEADER ============ */
+document.getElementById('machTitle').textContent = M.title;
+document.getElementById('motifLabel').textContent = M.motifNote || M.title;
+document.getElementById('wattsLabel').textContent = M.wattsLabel || 'DRAW';
+
+function renderHeader() {
+  const pill = document.getElementById('statusPill');
+  const tone = state.status === 'RUNNING' ? 'ok' : state.status === 'IDLE' ? 'idle' : state.status === 'BROWNOUT' ? 'warn' : 'crit';
+  pill.className = `st-pill st-pill--${tone}`;
+  pill.innerHTML = `<span class="led"></span>${state.status}`;
+  document.getElementById('wattsValue').innerHTML = `${state.watts}<span class="st-metric__unit">W</span>`;
+  document.getElementById('btnPower').classList.toggle('is-on', state.power);
+  document.getElementById('mframe').classList.toggle('is-dim', !state.power || state.status === 'NO POWER');
+  document.getElementById('debtBadge').textContent = state.status === 'BROWNOUT' ? '+6.8 kW DEBT' : '+2.4 kW DEBT';
+  document.getElementById('debtBadge').className = 'st-mono-badge' + (state.status === 'BROWNOUT' ? '' : ' is-neutral');
+  // recipes
+  const dd = document.getElementById('recipeDD');
+  if (M.recipes) {
+    dd.style.display = 'block';
+    document.getElementById('recipeVal').textContent = state.recipe >= 0 ? M.recipes.items[state.recipe].split('→')[0].trim() : (M.recipes.items[0].includes('NONE') || M.recipes.items[0].includes('NO ') ? M.recipes.items[0] : '— RECIPE —');
+  }
+  // overclock
+  const oc = document.getElementById('overclockWrap');
+  if (state.overclock !== null) { oc.style.display = 'flex'; document.getElementById('ocReadout').textContent = state.overclock + '%'; const f = (state.overclock - 25) / 175; document.getElementById('ocFill').style.width = f * 100 + '%'; document.getElementById('ocThumb').style.left = f * 100 + '%'; }
+  // heat
+  const hw = document.getElementById('heatWrap');
+  if (M.canvas && (M.heat !== undefined || state.heat)) { hw.style.display = 'block'; document.getElementById('heatFill').style.width = ((state.power ? state.heat : 0) * 100) + '%'; document.getElementById('heatBar').classList.toggle('is-warn', state.heat >= 0.8); }
+  // progress
+  document.getElementById('progWrap').style.display = state.progress > 0 ? 'block' : 'none';
+  document.getElementById('procFill').style.width = (state.progress * 100) + '%';
+  // metrics
+  const noPower = !state.power;
+  document.getElementById('canvasMetrics').innerHTML = (M.metrics || []).map(([l, v, u]) => {
+    const val = noPower ? (['DRAW', 'OUTPUT', 'LINE', 'WATTS', 'FLOW RATE', 'PRESSURE', 'THERMAL', 'HEAD', 'THROUGHPUT', 'IRRADIANCE'].includes(l) ? '0' : v) : v;
+    return `<div class="st-metric" style="${noPower ? 'opacity:0.45' : ''}"><span class="st-metric__label">${l}</span><span class="st-metric__value" style="font-size:16px">${u === '★' ? `<span style="color:var(--magenta);font-size:10px">${v} ★</span>` : val + (u ? `<span class="st-metric__unit">${u}</span>` : '')}</span></div>`;
+  }).join('');
+  document.getElementById('motif').innerHTML = motifSVG(M.canvas, state);
+}
+
+document.getElementById('btnPower').addEventListener('click', () => {
+  state.power = !state.power;
+  state.status = state.power ? (M.status === 'NO POWER' ? 'IDLE' : M.status) : 'NO POWER';
+  state.watts = state.power ? M.watts : 0;
+  renderHeader();
+});
+document.getElementById('machTitle').addEventListener('click', function () { this.contentEditable = 'true'; this.classList.add('is-editing'); this.focus(); });
+document.getElementById('machTitle').addEventListener('blur', function () { this.contentEditable = 'false'; this.classList.remove('is-editing'); if (!this.textContent.trim()) this.textContent = M.title; if (this.textContent.length > 28) this.textContent = this.textContent.slice(0, 28); });
+document.getElementById('machTitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } if (e.key === 'Escape') { this.textContent = M.title; this.blur(); } });
+if (M.recipes) document.getElementById('recipeDD').querySelector('.st-dd__btn').addEventListener('click', () => {
+  const dd = document.getElementById('recipeDD');
+  const existing = dd.querySelector('.st-dd__menu'); if (existing) { existing.remove(); return; }
+  const menu = document.createElement('div'); menu.className = 'st-dd__menu';
+  menu.innerHTML = M.recipes.items.map((r, i) => `<div class="st-dd__item ${i === state.recipe ? 'is-selected' : ''}" data-i="${i}">${r}</div>`).join('');
+  dd.appendChild(menu);
+  menu.querySelectorAll('.st-dd__item').forEach(it => it.addEventListener('click', () => { state.recipe = +it.dataset.i; menu.remove(); renderHeader(); }));
+});
+if (M.overclock !== null) {
+  const ocBody = document.getElementById('ocBody');
+  const move = e => {
+    const r = ocBody.getBoundingClientRect();
+    let v = 25 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 175;
+    state.overclock = Math.round(v / 5) * 5; renderHeader();
+  };
+  ocBody.addEventListener('mousedown', e => {
+    move(e);
+    const mm = ev => move(ev), mu = () => { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); };
+    document.addEventListener('mousemove', mm); document.addEventListener('mouseup', mu);
+  });
+}
+
+/* ============ DRAWER ============ */
+const PORT_MODES = [
+  { id: 'DISABLED', label: 'OFF', cls: 'm-disabled', icon: 'i-ban' },
+  { id: 'ITEM_IN', label: 'ITEM IN', cls: 'm-itemin', icon: 'i-back' },
+  { id: 'ITEM_OUT', label: 'ITEM OUT', cls: 'm-itemout', icon: 'i-chev-right' },
+  { id: 'FLUID_IN', label: 'FLUID IN', cls: 'm-fluidin', icon: 'i-droplet' },
+  { id: 'FLUID_OUT', label: 'FLUID OUT', cls: 'm-fluidout', icon: 'i-droplet' },
+  { id: 'POWER', label: 'POWER', cls: 'm-power', icon: 'i-bolt' },
+];
+let portModes = ['POWER', 'ITEM_IN', 'DISABLED', 'ITEM_OUT', 'DISABLED', 'FLUID_IN'];
+function renderDrawer(tab) {
+  const body = document.getElementById('drawerBody');
+  document.getElementById('tabPorts').classList.toggle('is-active', tab === 'ports');
+  document.getElementById('tabHw').classList.toggle('is-active', tab === 'hw');
+  if (tab === 'ports') {
+    const faces = ['TOP', 'NORTH', 'EAST', 'SOUTH', 'WEST', 'BOTTOM'];
+    body.innerHTML = `
+      <div class="microlabel st-microlabel" style="margin-bottom:12px">CUBE PORTS — CLICK A FACE TO CYCLE</div>
+      <div class="cube-ports">
+        ${faces.map((f, i) => { const m = PORT_MODES.find(p => p.id === portModes[i]); return `
+        <div class="st-port ${m.cls}" data-face="${i}" tabindex="0">
+          <div class="st-port__face"><svg class="ic ic--md"><use href="#${m.icon}"/></svg></div>
+          <span class="st-port__label">${f} · ${m.id}</span>
+        </div>`; }).join('')}
+      </div>
+      <div class="port-legend">
+        ${PORT_MODES.map(m => `<span class="pl ${m.cls}" style="color:${m.id === 'POWER' ? 'var(--amber)' : m.id.startsWith('ITEM') ? 'var(--' + (m.id === 'ITEM_IN' ? 'blue' : 'teal') + ')' : m.id.startsWith('FLUID') ? 'var(--teal)' : 'var(--ink-faint)'}"><i></i>${m.id}</span>`).join('')}
+      </div>
+      <p class="mono" style="font-size:8.5px;color:var(--ink-faint);letter-spacing:.08em;margin-top:12px;line-height:1.6">bound: machine.portModes[6] — DISABLED · ITEM_IN · ITEM_OUT · FLUID_IN · FLUID_OUT · POWER</p>`;
+    body.querySelectorAll('.st-port').forEach(p => p.addEventListener('click', () => {
+      const i = +p.dataset.face;
+      portModes[i] = PORT_MODES[(PORT_MODES.findIndex(m => m.id === portModes[i]) + 1) % 6].id;
+      renderDrawer('ports');
+    }));
+  } else {
+    body.innerHTML = `
+      <div class="microlabel st-microlabel" style="margin-bottom:12px">HARDWARE MODULES — startSlotIndex 10</div>
+      <div class="hw-slots">
+        <div class="hw-slot"><div class="st-slot r-g2" style="width:40px;height:40px"><svg style="width:24px;height:24px"><use href="#it-thermal_cell"/></svg></div><div><div class="mono" style="font-size:10px;color:var(--ink)">THERMAL CELL</div><div class="mono" style="font-size:8px;color:var(--ink-faint)">30% DMG → HEAT · INSERTED</div></div></div>
+        <div class="hw-slot"><div class="st-slot" style="width:40px;height:40px;background:repeating-linear-gradient(45deg,rgba(6,9,12,.6) 0 5px,rgba(19,29,37,.25) 5px 10px)"></div><div><div class="mono" style="font-size:10px;color:var(--ink-faint)">EMPTY BAY 02</div><div class="mono" style="font-size:8px;color:var(--ink-faint)">filter: machine_hw_module</div></div></div>
+        <div class="hw-slot"><div class="st-slot" style="width:40px;height:40px;background:repeating-linear-gradient(45deg,rgba(6,9,12,.6) 0 5px,rgba(19,29,37,.25) 5px 10px)"></div><div><div class="mono" style="font-size:10px;color:var(--ink-faint)">EMPTY BAY 03</div><div class="mono" style="font-size:8px;color:var(--ink-faint)">filter: machine_hw_module</div></div></div>
+      </div>`;
+  }
+}
+document.getElementById('tabPorts').addEventListener('click', () => renderDrawer('ports'));
+document.getElementById('tabHw').addEventListener('click', () => renderDrawer('hw'));
+renderDrawer('ports');
+
+/* ============ MOTIFS (process canvas compositions) ============ */
+function motifSVG(cfg, st) {
+  const A = M.accent;
+  const dim = !st.power;
+  const op = dim ? 0.35 : 1;
+  const heat = st.heat || 0;
+  const prog = st.progress || 0;
+  const W = 640, H = 560;
+  const common = `width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`;
+  const grid = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+  const label = (x, y, t, color = 'var(--ink-faint)') => `<text x="${x}" y="${y}" fill="${color}" font-size="10" font-family="IBM Plex Mono" letter-spacing="2">${t}</text>`;
+
+  const k = cfg.kind;
+  if (k === 'refinery') {
+    return `<svg ${common}>
+      <defs><linearGradient id="tankg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#12857C"/><stop offset="100%" stop-color="#39D3C5"/></linearGradient></defs>
+      <!-- input tank -->
+      <rect x="70" y="150" width="88" height="240" fill="#0A0F14" stroke="rgba(51,69,79,.8)"/>
+      <rect x="72" y="${150 + 240 * (1 - 0.72)}" width="84" height="${240 * 0.72}" fill="url(#tankg)" opacity="${op}"/>
+      ${label(70, 130, 'IN · 72%', 'var(--teal)')}
+      <!-- fractionation columns (canonical: dual + dome; legacy: single) -->
+      ${cfg.canonical ? `
+      <path d="M210 92 Q286 30 362 92 Z" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.55)" stroke-width="2"/>
+      <rect x="196" y="92" width="72" height="328" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.45)" rx="4"/>
+      <rect x="304" y="92" width="72" height="328" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.45)" rx="4"/>
+      ${[0,1,2,3,4].map(i => `<rect x="204" y="${112 + i * 62}" width="56" height="4" fill="rgba(57,211,197,${op * (i < Math.ceil(prog * 5) ? 0.8 : 0.2)})"/><rect x="312" y="${112 + i * 62}" width="56" height="4" fill="rgba(90,169,255,${op * (i < Math.ceil(prog * 5) ? 0.7 : 0.15)})"/>`).join('')}
+      <path d="M268 240 H304" stroke="rgba(201,163,90,.5)" stroke-width="4"/>` : `
+      <rect x="250" y="90" width="72" height="330" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.4)" rx="4"/>
+      ${[0, 1, 2, 3, 4].map(i => `<rect x="258" y="${110 + i * 62}" width="56" height="4" fill="rgba(57,211,197,${op * (i < Math.ceil(prog * 5) ? 0.8 : 0.2)})"/>`).join('')}`}
+      <!-- pipes -->
+      <path d="M158 270 H250 M322 270 H420 M420 270 V390" stroke="rgba(201,163,90,.5)" stroke-width="5" fill="none"/>
+      <path d="M158 270 H250" stroke="${A}" stroke-width="5" fill="none" stroke-dasharray="${prog * 92} 92" opacity="${op}"/>
+      <!-- output tank -->
+      <rect x="420" y="150" width="88" height="240" fill="#0A0F14" stroke="rgba(51,69,79,.8)"/>
+      <rect x="422" y="${150 + 240 * (1 - 0.45)}" width="84" height="${240 * 0.45}" fill="#FFB454" opacity="${op * 0.75}"/>
+      ${label(420, 130, 'OUT · 45%', 'var(--amber)')}
+      <!-- catalyst + byproduct slots drawn as socket plates -->
+      <rect x="70" y="430" width="80" height="80" fill="rgba(6,9,12,.8)" stroke="rgba(57,211,197,.4)" rx="4"/>
+      <text x="110" y="476" text-anchor="middle" fill="var(--teal)" font-size="9" font-family="IBM Plex Mono">CATALYST</text>
+      <rect x="428" y="430" width="80" height="80" fill="rgba(6,9,12,.8)" stroke="rgba(201,163,90,.4)" rx="4"/>
+      <text x="468" y="476" text-anchor="middle" fill="var(--amber)" font-size="9" font-family="IBM Plex Mono">BYPRODUCT</text>
+      ${label(250, 460, 'CATALYTIC REFINERY', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'chargebank' || k === 'rack') {
+    const cells = k === 'rack' ? { r: 3, c: 4 } : { r: 5, c: 1 };
+    const cw = k === 'rack' ? 66 : 74, ch = k === 'rack' ? 74 : 66;
+    let out = `<svg ${common}>`;
+    const totalW = cells.c * cw + (cells.c - 1) * 16;
+    const totalH = cells.r * ch + (cells.r - 1) * 14;
+    const x0 = (W - totalW) / 2, y0 = (H - totalH) / 2;
+    for (let r = 0; r < cells.r; r++) for (let c = 0; c < cells.c; c++) {
+      const fill = st.grid * (0.85 + 0.15 * Math.sin(r + c));
+      out += `<rect x="${x0 + c * (cw + 16)}" y="${y0 + r * (ch + 14)}" width="${cw}" height="${ch}" fill="#0A0F14" stroke="rgba(201,163,90,.35)" rx="3"/>
+        <rect x="${x0 + c * (cw + 16) + 3}" y="${y0 + r * (ch + 14) + 3 + (ch - 6) * (1 - fill)}" width="${cw - 6}" height="${(ch - 6) * fill}" fill="${A}" opacity="${op * 0.85}"/>
+        <line x1="${x0 + c * (cw + 16)}" y1="${y0 + r * (ch + 14) - 7}" x2="${x0 + c * (cw + 16) + cw}" y2="${y0 + r * (ch + 14) - 7}" stroke="rgba(201,163,90,.4)" stroke-width="3"/>`;
+    }
+    out += `<path d="M${x0 - 40} ${y0 - 20} H${x0 + totalW + 40}" stroke="rgba(201,163,90,.55)" stroke-width="4"/>
+      <path d="M${x0 - 40} ${y0 + totalH + 24} H${x0 + totalW + 40}" stroke="rgba(201,163,90,.55)" stroke-width="4"/>
+      ${label(x0, y0 + totalH + 56, (k === 'rack' ? 'MODULAR CELL RACK' : 'CANISTER BANK') + ' — GRID RATIO ' + Math.round(st.grid * 100) + '%', 'var(--ink-dim)')}</svg>`;
+    return out;
+  }
+  if (k === 'span') {
+    const n = cfg.hops || 4;
+    let out = `<svg ${common}>`;
+    const y = 250, span = 460 / n;
+    out += `<path d="M90 ${y - 40} Q ${90 + span / 2} ${y + 50} ${90 + span} ${y - 40}" fill="none" stroke="rgba(201,163,90,.3)" stroke-width="2" stroke-dasharray="4 5"/>`;
+    for (let i = 0; i < n; i++) {
+      const px = 90 + i * span;
+      out += `
+        <path d="M${px} ${y - 36} l14 -46 h20 l14 46 z" fill="rgba(19,29,37,.9)" stroke="rgba(201,163,90,.5)"/>
+        <path d="M${px + 14} ${y - 82} v-26 M${px + 28} ${y - 82} v-26" stroke="rgba(201,163,90,.6)" stroke-width="2"/>
+        <path d="M${px + 4} ${y - 108} l10 14 M${px + 28} ${y - 108} l10 14" stroke="${A}" stroke-width="2" opacity="${op}"/>
+        <circle cx="${px + 21}" cy="${y - 20}" r="3" fill="var(--ok)" opacity="${op}"/>
+        ${i > 0 ? `<text x="${px}" y="${y + 44}" text-anchor="middle" fill="var(--ink-faint)" font-size="8" font-family="IBM Plex Mono">-${(i * 3)}%</text>` : `<text x="${px}" y="${y + 44}" text-anchor="middle" fill="var(--amber)" font-size="9" font-family="IBM Plex Mono">SOURCE</text>`}`;
+      if (i < n - 1) out += `<path d="M${px + 42} ${y - 44} Q ${px + span / 2} ${y + 40} ${px + span - 42 + 20} ${y - 44}" fill="none" stroke="${A}" stroke-width="2.5" opacity="${op * 0.8}"/>`;
+    }
+    out += `<text x="${90 + (n - 1) * span + 21}" y="${y + 44}" text-anchor="middle" fill="var(--teal)" font-size="9" font-family="IBM Plex Mono">LOAD</text>
+      ${label(90, 120, 'CATENARY SPAN — ' + n + ' HOPS × 3% LOSS = ' + (n * 3) + '%', 'var(--ink-dim)')}</svg>`;
+    return out;
+  }
+  if (k === 'dynamo') {
+    return `<svg ${common}>
+      <rect x="60" y="120" width="110" height="120" fill="rgba(6,9,12,.8)" stroke="rgba(201,163,90,.35)" rx="4"/>
+      <rect x="70" y="${240 - 100 * Math.min(1, 0.8)}" width="90" height="${100 * Math.min(1, 0.8)}" fill="var(--thermal)" opacity="${op * 0.7}"/>
+      <text x="115" y="262" text-anchor="middle" fill="var(--amber)" font-size="9" font-family="IBM Plex Mono">FUEL</text>
+      <circle cx="320" cy="240" r="95" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.5)"/>
+      <circle cx="320" cy="240" r="70" fill="none" stroke="${A}" stroke-width="7" stroke-dasharray="${Math.round(prog * 440)} 440" opacity="${op}" stroke-linecap="round" transform="rotate(-90 320 240)"/>
+      <circle cx="320" cy="240" r="40" fill="none" stroke="rgba(255,180,84,.35)" stroke-width="3"/>
+      <path d="M320 190 v-24 M320 290 v24 M270 240 h-24 M370 240 h24" stroke="rgba(201,163,90,.4)" stroke-width="2"/>
+      ${label(240, 118, 'ROTOR · BURN CYCLE ' + Math.round(prog * 100) + '%', 'var(--ink-dim)')}
+      <path d="M415 240 H520 M520 240 V150" stroke="rgba(255,180,84,.6)" stroke-width="4" stroke-dasharray="${prog * 105} 105" fill="none"/>
+      <polygon points="520,150 512,166 528,166" fill="var(--amber)" opacity="${op}"/>
+      ${label(462, 132, Math.round(st.watts) + ' W → GRID', 'var(--amber)')}
+    </svg>`;
+  }
+  if (k === 'reactor') {
+    return `<svg ${common}>
+      <circle cx="320" cy="260" r="150" fill="rgba(6,9,12,.85)" stroke="rgba(201,163,90,.45)" stroke-width="2"/>
+      ${[1, 2, 3].map(i => `<circle cx="320" cy="260" r="${150 - i * 26}" fill="none" stroke="${i % 2 ? 'var(--teal)' : 'rgba(201,163,90,.5)'}" stroke-width="${i === 1 ? 5 : 2}" stroke-dasharray="${i === 1 ? Math.round(prog * 780) : 20} ${i === 1 ? 780 : 26}" opacity="${op}" ${i === 1 ? 'transform="rotate(-90 320 260)" stroke-linecap="round"' : ''}/>`).join('')}
+      <circle cx="320" cy="260" r="34" fill="#39D3C5" opacity="${op * (0.5 + prog * 0.5)}"><animate attributeName="opacity" values="0.4;0.85;0.4" dur="2.4s" repeatCount="indefinite"/></circle>
+      <circle cx="320" cy="260" r="60" fill="none" stroke="rgba(57,211,197,.35)" stroke-dasharray="3 7"/>
+      ${label(210, 60, 'AETHER CONTAINMENT — ' + Math.round(prog * 100) + '%', 'var(--teal)')}
+      ${label(210, 470, 'RINGS 1–3 SEALED · I/O PENDING BIBLE PASS', 'var(--ink-faint)')}
+    </svg>`;
+  }
+  if (k === 'transformer') {
+    return `<svg ${common}>
+      <rect x="120" y="140" width="120" height="280" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.4)" rx="4"/>
+      ${[0,1,2,3,4,5].map(i => `<ellipse cx="180" cy="${180 + i * 44}" rx="44" ry="14" fill="none" stroke="${A}" stroke-width="3" opacity="${op * (i / 5 + 0.3)}"/>`).join('')}
+      <rect x="400" y="140" width="120" height="280" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.4)" rx="4"/>
+      ${[0,1,2].map(i => `<ellipse cx="460" cy="${200 + i * 70}" rx="44" ry="20" fill="none" stroke="${A}" stroke-width="3" opacity="${op * 0.7}"/>`).join('')}
+      <path d="M240 180 H400 M240 340 H400" stroke="rgba(255,180,84,.5)" stroke-width="4"/>
+      <path d="M100 180 H120 M540 340 H560" stroke="rgba(255,180,84,.7)" stroke-width="6"/>
+      <text x="180" y="445" text-anchor="middle" fill="var(--ink-dim)" font-size="10" font-family="IBM Plex Mono" letter-spacing="2">STEP-UP</text>
+      <text x="460" y="445" text-anchor="middle" fill="var(--ink-dim)" font-size="10" font-family="IBM Plex Mono" letter-spacing="2">HV WINDINGS</text>
+      ${label(228, 118, 'LINE ' + Math.round(st.watts) + ' W · 3% / HOP', 'var(--amber)')}
+    </svg>`;
+  }
+  if (k === 'solar') {
+    return `<svg ${common}>
+      <path d="M320 60 L320 130 M320 130 l-16 -14 M320 130 l16 -14" stroke="var(--lumen)" stroke-width="3" opacity="${op}"/>
+      ${[0,1,2,3,4,5].map(i => `<path d="M${240 - i * 6} ${170 + i * 26} Q320 ${196 + i * 26} ${400 + i * 6} ${170 + i * 26}" fill="none" stroke="rgba(201,163,90,.45)" stroke-width="2.5"/>
+        <circle cx="${240 - i * 6}" cy="${170 + i * 26}" r="4" fill="rgba(201,163,90,.5)"/>
+        <circle cx="${400 + i * 6}" cy="${170 + i * 26}" r="4" fill="rgba(201,163,90,.5)"/>`).join('')}
+      <path d="M240 170 Q320 196 400 170 L368 320 H272 Z" fill="rgba(19,29,37,.95)" stroke="${A}" stroke-width="2"/>
+      <path d="M252 200 Q320 224 388 200 M262 240 Q320 262 378 240 M272 280 Q320 300 368 280" stroke="rgba(255,217,160,.3)" stroke-width="1.6" fill="none"/>
+      <rect x="150" y="366" width="340" height="14" fill="rgba(6,9,12,.9)" stroke="rgba(51,69,79,.7)"/>
+      ${label(240, 420, 'OPTICAL COLLECTOR ARRAY — DAYLIGHT FEED', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'geothermal') {
+    return `<svg ${common}>
+      <rect x="270" y="70" width="100" height="200" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.4)" rx="6"/>
+      <rect x="278" y="${270 - 170 * heat}" width="84" height="${170 * heat}" fill="var(--thermal)" opacity="0.55"/>
+      <path d="M320 90 q6 -12 0 -22 q-8 -10 0 -20" stroke="rgba(255,255,255,.5)" stroke-width="2" fill="none"/>
+      <path d="M320 270 V500 M300 500 H340" stroke="rgba(51,69,79,.9)" stroke-width="6"/>
+      <path d="M300 320 H340" stroke="rgba(201,163,90,.5)" stroke-width="3"/>
+      <circle cx="320" cy="395" r="42" fill="rgba(6,9,12,.9)" stroke="rgba(201,163,90,.5)"/>
+      <circle cx="320" cy="395" r="26" fill="none" stroke="var(--teal)" stroke-width="6" stroke-dasharray="${Math.round(prog * 163)} 163" transform="rotate(-90 320 395)" stroke-linecap="round"/>
+      ${label(150, 96, 'STEAM VESSEL · ' + (st.flow ?? 0) + ' L/s', 'var(--teal)')}
+      ${label(150, 405, 'TURBINE ' + Math.round(prog * 100) + '%', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'waterwheel') {
+    const compact = !!cfg.compact;
+    const legacy = !!cfg.legacy;
+    const r = compact ? 58 : 95;
+    if (legacy) {
+      // legacy unit: wooden flume feeding an offset brass wheel — no head column
+      const rot = prog * 6.28;
+      return `<svg ${common}>
+        <path d="M80 200 H240 Q300 200 320 250" fill="none" stroke="rgba(57,211,197,.45)" stroke-width="16"/>
+        <path d="M80 200 H240 Q300 200 320 250" fill="none" stroke="var(--teal)" stroke-width="5" stroke-dasharray="${prog * 260} 260" opacity="${op}"/>
+        <circle cx="392" cy="300" r="92" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.65)" stroke-width="4"/>
+        ${Array.from({length: 10}, (_, i) => { const a = (i / 10) * Math.PI * 2 + rot; return `<line x1="${392 + Math.cos(a) * 66}" y1="${300 + Math.sin(a) * 66}" x2="${392 + Math.cos(a) * 90}" y2="${300 + Math.sin(a) * 90}" stroke="rgba(138,106,53,.95)" stroke-width="7"/>`; }).join('')}
+        ${Array.from({length: 5}, (_, i) => { const a = (i / 5) * Math.PI * 2 + rot; return `<line x1="${392 - Math.cos(a) * 66}" y1="${300 - Math.sin(a) * 66}" x2="${392 + Math.cos(a) * 66}" y2="${300 + Math.sin(a) * 66}" stroke="rgba(201,163,90,.5)" stroke-width="3"/>`; }).join('')}
+        <circle cx="392" cy="300" r="14" fill="rgba(201,163,90,.35)"/>
+        <path d="M470 380 Q540 400 560 440" fill="none" stroke="rgba(57,211,197,.4)" stroke-width="10"/>
+        <rect x="60" y="170" width="52" height="60" fill="rgba(6,9,12,.85)" stroke="rgba(57,211,197,.45)" rx="3"/>
+        <text x="86" y="205" text-anchor="middle" fill="var(--teal)" font-size="8" font-family="IBM Plex Mono">FLUME</text>
+        ${label(220, 470, 'LEGACY WATERWHEEL — RIVER FLOW · KEPT FOR SAVES', 'var(--ink-dim)')}
+      </svg>`;
+    }
+    if (compact) {
+      // camp micro-hydro: enclosed penstock + small turbine
+      return `<svg ${common}>
+        <rect x="120" y="150" width="380" height="34" fill="rgba(19,29,37,.9)" stroke="rgba(201,163,90,.4)"/>
+        <path d="M120 184 Q310 250 500 167" fill="none" stroke="rgba(201,163,90,.5)" stroke-width="14"/>
+        <path d="M120 184 Q310 250 500 167" fill="none" stroke="var(--teal)" stroke-width="5" stroke-dasharray="${prog * 380} 380" opacity="${op}"/>
+        <circle cx="310" cy="240" r="${r}" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.55)" stroke-width="3"/>
+        ${Array.from({length: 6}, (_, i) => { const a = (i / 6) * Math.PI * 2 + prog * 6.28; return `<line x1="${310 + Math.cos(a) * (r - 9)}" y1="${240 + Math.sin(a) * (r - 9)}" x2="${310 + Math.cos(a) * r}" y2="${240 + Math.sin(a) * r}" stroke="rgba(201,163,90,.8)" stroke-width="4"/>`; }).join('')}
+        <rect x="150" y="120" width="64" height="34" fill="rgba(6,9,12,.85)" stroke="rgba(57,211,197,.4)" rx="3"/>
+        <text x="182" y="142" text-anchor="middle" fill="var(--teal)" font-size="9" font-family="IBM Plex Mono">INTAKE</text>
+        ${label(150, 330, 'CAMP MICRO-TURBINE — PENSTOCK FLOW', 'var(--ink-dim)')}
+      </svg>`;
+    }
+    return `<svg ${common}>
+      <rect x="80" y="${340 - (compact ? 90 : 130)}" width="26" height="${compact ? 90 : 130}" fill="rgba(57,211,197,.35)" stroke="var(--teal)" opacity="${op}"/>
+      ${Array.from({length: 5}, (_, i) => `<rect x="84" y="${346 - (compact ? 90 : 130) + i * 26}" width="18" height="4" fill="rgba(57,211,197,.6)" opacity="${op}"/>`).join('')}
+      ${label(76, 200, 'HEAD ' + (M.metrics?.[1]?.[1] || '5.0') + ' m', 'var(--teal)')}
+      <circle cx="320" cy="290" r="${r}" fill="rgba(10,15,20,.9)" stroke="rgba(201,163,90,.85)" stroke-width="4"/>
+      ${Array.from({length: 8}, (_, i) => { const a = (i / 8) * Math.PI * 2 + prog * 6.28; return `<line x1="${320 + Math.cos(a) * (r - 10)}" y1="${290 + Math.sin(a) * (r - 10)}" x2="${320 + Math.cos(a) * r}" y2="${290 + Math.sin(a) * r}" stroke="rgba(228,190,120,.95)" stroke-width="6"/>`; }).join('')}
+      <circle cx="320" cy="290" r="14" fill="rgba(201,163,90,.5)"/>
+      <path d="M110 ${compact ? 250 : 230} Q220 ${compact ? 270 : 250} 318 278" fill="none" stroke="var(--teal)" stroke-width="6" opacity="${op * 0.7}"/>
+      <path d="M330 305 Q420 340 540 300" fill="none" stroke="rgba(57,211,197,.5)" stroke-width="4"/>
+      ${label(230, 452, (cfg.legacy ? 'LEGACY WATERWHEEL' : cfg.compact ? 'CAMP MICRO-TURBINE' : 'CONSOLIDATED HYDRO SOURCE') + ' — W = HEAD × 45', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'breaker') {
+    const on = st.power;
+    return `<svg ${common}>
+      <rect x="170" y="110" width="300" height="360" fill="rgba(10,15,20,.92)" stroke="rgba(201,163,90,.4)" rx="6"/>
+      ${Array.from({length: 6}, () => `<line x1="186" y1="126" x2="454" y2="126" stroke="rgba(255,180,84,.25)" stroke-width="8" stroke-dasharray="14 18"/>`)}
+      <rect x="210" y="180" width="220" height="120" fill="rgba(6,9,12,.9)" stroke="rgba(51,69,79,.7)" rx="4"/>
+      <ellipse cx="320" cy="240" rx="60" ry="38" fill="none" stroke="${A}" stroke-width="3" opacity="${op}"/>
+      <ellipse cx="320" cy="240" rx="30" ry="20" fill="none" stroke="rgba(201,163,90,.6)" stroke-width="2"/>
+      <circle cx="320" cy="326" r="17" fill="rgba(6,9,12,.95)" stroke="rgba(201,163,90,.7)" stroke-width="2.5"/>
+      <rect x="314" y="338" width="12" height="78" rx="4" fill="${on ? 'var(--ok)' : 'var(--red)'}" opacity="${op}" transform="rotate(${on ? 0 : -34} 320 326)"/>
+      <circle cx="320" cy="338" r="5" fill="rgba(6,9,12,.95)" stroke="rgba(201,163,90,.7)"/>
+      ${label(238, 425, on ? 'BREAKER ON — RIGHT-CLICK TO TRIP' : 'BREAKER TRIPPED — RIGHT-CLICK TO RESET', on ? 'var(--ok)' : 'var(--red)')}
+    </svg>`;
+  }
+  if (k === 'tether') {
+    return `<svg ${common}>
+      <path d="M180 400 V300 M460 400 V300" stroke="rgba(201,163,90,.7)" stroke-width="6"/>
+      <circle cx="180" cy="300" r="10" fill="rgba(6,9,12,.95)" stroke="${A}" stroke-width="2"/>
+      <circle cx="460" cy="300" r="10" fill="rgba(6,9,12,.95)" stroke="${A}" stroke-width="2"/>
+      <path d="M180 300 H460" stroke="${A}" stroke-width="4" opacity="${op}">
+        <animate attributeName="stroke-dasharray" values="0 640;640 0" dur="2s" repeatCount="indefinite"/></path>
+      <path d="M180 300 A140 96 0 0 1 460 300" fill="rgba(63,125,111,.12)" stroke="rgba(57,211,197,.4)" stroke-dasharray="5 6"/>
+      <path d="M320 300 V210 M320 210 l-10 14 M320 210 l10 14" stroke="var(--verdigris)" stroke-width="3"/>
+      ${label(228, 452, 'TETHER FIELD ACTIVE — SPAWNS FENCED', 'var(--verdigris)')}
+    </svg>`;
+  }
+  if (k === 'arc') {
+    return `<svg ${common}>
+      <path d="M240 180 V340 M400 180 V340" stroke="rgba(201,163,90,.8)" stroke-width="8"/>
+      <path d="M240 250 Q320 ${210 - heat * 40} 400 250" fill="none" stroke="var(--thermal)" stroke-width="5" opacity="${op}">
+        <animate attributeName="opacity" values="0.5;1;0.5" dur="1.6s" repeatCount="indefinite"/></path>
+      <path d="M200 380 Q320 340 440 380 L440 420 H200 Z" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.45)"/>
+      <rect x="260" y="430" width="120" height="10" fill="rgba(51,69,79,.8)"/>
+      ${label(232, 470, 'ARC CHAMBER · LIGHT 13 · ' + Math.round(st.watts) + ' W', 'var(--thermal)')}
+    </svg>`;
+  }
+  if (k === 'lathe') {
+    return `<svg ${common}>
+      <circle cx="180" cy="260" r="86" fill="rgba(6,9,12,.9)" stroke="rgba(201,163,90,.5)"/>
+      <circle cx="180" cy="260" r="56" fill="none" stroke="rgba(201,163,90,.35)" stroke-dasharray="4 6"/>
+      <path d="M180 214 v-16 M180 306 v16 M134 260 h-16 M226 260 h16" stroke="rgba(201,163,90,.6)" stroke-width="3"/>
+      <rect x="300" y="238" width="180" height="44" fill="rgba(19,29,37,.9)" stroke="rgba(201,163,90,.4)" rx="3"/>
+      <path d="M320 238 v44 M350 238 v44 M380 238 v44 M410 238 v44 M440 238 v44" stroke="rgba(201,163,90,.25)"/>
+      <path d="M300 260 H480" stroke="${A}" stroke-width="4" stroke-dasharray="${prog * 180} 180"/>
+      <circle cx="510" cy="260" r="7" fill="${A}"/>
+      ${[0,1,2].map(i => `<circle cx="${360 + i * 60}" cy="${330 + (i % 2) * 26}" r="17" fill="rgba(10,15,20,.95)" stroke="rgba(57,211,197,.5)"/><path d="M${352 + i * 60} ${330 + (i % 2) * 26} h16" stroke="rgba(57,211,197,.7)" stroke-width="2.5"/>`).join('')}
+      ${label(200, 400, 'E ENHANCE · R REFORGE · K KEEP · V REVERT · P PIN · O SURGE', 'var(--amber)')}
+    </svg>`;
+  }
+  if (k === 'furnace') {
+    const tw = cfg.canonical;
+    const stacks = tw ? 2 : 1;
+    let out = `<svg ${common}>`;
+    for (let s = 0; s < stacks; s++) {
+      const x = tw ? 200 + s * 190 : 240;
+      out += `
+        <rect x="${x}" y="80" width="130" height="290" fill="rgba(10,15,20,.92)" stroke="rgba(201,163,90,.4)" rx="4"/>
+        <rect x="${x + 12}" y="290" width="106" height="66" fill="var(--thermal)" opacity="${op * (0.35 + heat * 0.55)}"/>
+        <rect x="${x + 12}" y="290" width="106" height="66" fill="none" stroke="rgba(255,180,84,.35)"/>
+        ${Array.from({length: 5}, (_, i) => `<rect x="${x + 14 + i * 22}" y="${88 + i * 6}" width="12" height="290 - ${i * 12}" fill="rgba(19,29,37,.8)" stroke="rgba(201,163,90,.2)"/>`).join('')}
+        <path d="M${x + 65} 370 v40 M${x + 20} 410 h90" stroke="rgba(255,180,84,.5)" stroke-width="5"/>`;
+    }
+    out += `<rect x="440" y="120" width="90" height="90" fill="rgba(6,9,12,.85)" stroke="rgba(57,211,197,.45)" rx="4"/>
+      <text x="485" y="172" text-anchor="middle" fill="var(--teal)" font-size="9" font-family="IBM Plex Mono">CHARGE</text>
+      <rect x="440" y="330" width="90" height="90" fill="rgba(6,9,12,.85)" stroke="rgba(201,163,90,.45)" rx="4"/>
+      <text x="485" y="382" text-anchor="middle" fill="var(--amber)" font-size="9" font-family="IBM Plex Mono">TAP</text>
+      ${label(200, 462, (tw ? 'TWIN-STACK MONOLITH' : 'HOT-BLAST STACK') + ' · ' + Math.round(heat * 1400) + ' °C', 'var(--thermal)')}</svg>`;
+    return out;
+  }
+  if (k === 'crusher') {
+    const jaw = cfg.jaw;
+    const open = 20 + Math.sin(prog * Math.PI) * 26;
+    return `<svg ${common}>
+      ${jaw ? `
+        <path d="M180 160 l${-open} 220 h40 z" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.6)" stroke-width="2"/>
+        <path d="M460 160 l${open} 220 h-40 z" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.6)" stroke-width="2"/>
+        ${Array.from({length: 6}, (_, i) => `<path d="M${178 - open} ${190 + i * 32} l14 -8" stroke="rgba(255,180,84,.5)" stroke-width="2"/>`).join('')}
+        ${Array.from({length: 6}, (_, i) => `<path d="M${462 + open} ${190 + i * 32} l-14 -8" stroke="rgba(255,180,84,.5)" stroke-width="2"/>`).join('')}
+        <rect x="240" y="60" width="160" height="46" fill="rgba(6,9,12,.85)" stroke="rgba(57,211,197,.4)" rx="4"/>
+        <text x="320" y="89" text-anchor="middle" fill="var(--teal)" font-size="9" font-family="IBM Plex Mono">ORE HOPPER</text>`
+      : `
+        <circle cx="250" cy="240" r="72" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.55)" stroke-width="3"/>
+        <circle cx="392" cy="240" r="72" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.55)" stroke-width="3"/>
+        ${[0,1,2,3,4,5,6,7].map(i => { const a = i / 8 * 6.28 + prog * 6.28; return `<line x1="${250 + Math.cos(a) * 58}" y1="${240 + Math.sin(a) * 58}" x2="${250 + Math.cos(a) * 70}" y2="${240 + Math.sin(a) * 70}" stroke="rgba(201,163,90,.6)" stroke-width="4"/>`; }).join('')}
+        ${[0,1,2,3,4,5,6,7].map(i => { const a = i / 8 * 6.28 - prog * 6.28; return `<line x1="${392 + Math.cos(a) * 58}" y1="${240 + Math.sin(a) * 58}" x2="${392 + Math.cos(a) * 70}" y2="${240 + Math.sin(a) * 70}" stroke="rgba(201,163,90,.6)" stroke-width="4"/>`; }).join('')}`}
+      <path d="M320 ${jaw ? 400 : 320} l-10 26 h20 z" fill="${A}" opacity="${op}"/>
+      <rect x="240" y="428" width="160" height="52" fill="rgba(6,9,12,.85)" stroke="rgba(201,163,90,.45)" rx="4"/>
+      <text x="320" y="459" text-anchor="middle" fill="var(--amber)" font-size="9" font-family="IBM Plex Mono">CRUSHED OUT</text>
+      ${label(228, 500, (jaw ? 'SERRATED JAWS' : 'TWIN ROLLERS') + ' · CYCLE ' + Math.round(prog * 100) + '%', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'drill') {
+    return `<svg ${common}>
+      <path d="M240 90 L240 400 M400 90 L400 400" stroke="rgba(201,163,90,.6)" stroke-width="6"/>
+      <path d="M240 90 H400" stroke="rgba(201,163,90,.6)" stroke-width="6"/>
+      <rect x="286" y="130" width="68" height="${90 + prog * 220}" fill="rgba(19,29,37,.9)" stroke="rgba(90,169,255,.5)"/>
+      <path d="M300 ${220 + prog * 220} L320 ${250 + prog * 220} L340 ${220 + prog * 220}" fill="none" stroke="var(--blue)" stroke-width="4" opacity="${op}"/>
+      <circle cx="320" cy="100" r="26" fill="rgba(6,9,12,.9)" stroke="rgba(90,169,255,.5)"/>
+      <path d="M320 74 a26 26 0 0 1 0 52" fill="none" stroke="var(--blue)" stroke-width="4" opacity="${op}"/>
+      ${label(214, 462, 'DRILL STRING — NO PROGRAM CONFIGURED · ★', 'var(--blue)')}
+    </svg>`;
+  }
+  if (k === 'smelter') {
+    return `<svg ${common}>
+      <ellipse cx="320" cy="380" rx="130" ry="40" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.5)" stroke-width="3"/>
+      <path d="M190 380 Q320 ${310 - heat * 40} 450 380" fill="rgba(255,106,26,${0.25 + heat * 0.45})" opacity="${op}"/>
+      ${[0,1,2,3,4].map(i => `<path d="M${236 + i * 42} 240 q8 -14 0 -26 q-9 -12 0 -22" stroke="rgba(255,106,26,.65)" stroke-width="3.5" fill="none" opacity="${op}"><animate attributeName="opacity" values="0.3;0.8;0.3" dur="${1.4 + i * 0.3}s" repeatCount="indefinite"/></path>`).join('')}
+      <path d="M236 240 H404" stroke="rgba(201,163,90,.6)" stroke-width="4"/>
+      ${label(232, 452, 'INDUCTION CRUCIBLE · ' + Math.round(20 + heat * 1380) + ' °C', 'var(--thermal)')}
+    </svg>`;
+  }
+  if (k === 'turret') {
+    return `<svg ${common}>
+      <path d="M320 400 L320 300" stroke="rgba(201,163,90,.7)" stroke-width="8"/>
+      <rect x="280" y="400" width="80" height="18" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.4)"/>
+      <path d="M290 300 h60 l24 -34 h-108 z" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.6)"/>
+      <path d="M470 260 A150 150 0 0 0 320 110" fill="rgba(255,95,82,.06)" stroke="rgba(255,95,82,.4)" stroke-dasharray="6 7"/>
+      <line x1="320" y1="260" x2="470" y2="260" stroke="rgba(255,95,82,.55)" stroke-width="2" stroke-dasharray="5 6"/>
+      <g opacity="${op}"><path d="M320 260 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="var(--red)"/>
+      <path d="M320 260 L452 260" stroke="var(--red)" stroke-width="2.5" opacity="0.8">
+        <animateTransform attributeName="transform" type="rotate" from="0 320 260" to="26 320 260" dur="2.4s" repeatCount="indefinite"/></path></g>
+      ${label(216, 452, 'SENTRY ARC 12 M · AUTO-FIRE ON HOSTILES', 'var(--red)')}
+    </svg>`;
+  }
+  if (k === 'conveyor') {
+    let chev = '';
+    for (let i = 0; i < 7; i++) {
+      const x = 100 + i * 68 + prog * 68;
+      if (x < 100 + 7 * 68) chev += `<path d="M${x} 250 l14 18 l-14 18 M${x + 14} 250 l14 18 l-14 18" stroke="${i % 2 ? 'var(--blue)' : 'var(--amber)'}" stroke-width="4" fill="none" opacity="${op}"/>`;
+    }
+    return `<svg ${common}>
+      <rect x="90" y="300" width="460" height="18" fill="rgba(6,9,12,.9)" stroke="rgba(51,69,79,.7)"/>
+      ${Array.from({length: 8}, (_, i) => `<circle cx="${110 + i * 60}" cy="326" r="7" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.5)"/>`).join('')}
+      <rect x="90" y="222" width="460" height="60" fill="rgba(19,29,37,.75)" stroke="rgba(90,169,255,.35)" rx="4"/>
+      ${chev}
+      ${label(224, 388, 'LANE A · ' + (M.metrics?.[1]?.[1] || '2.4') + ' ITEMS/S · FEEDS MACHINES IT RUNS INTO', 'var(--ink-dim)')}
+    </svg>`;
+  }
+  if (k === 'floodlight') {
+    const mast = cfg.canonical;
+    const lamps = mast ? [0, 1, 2] : [0];
+    return `<svg ${common}>
+      <rect x="304" y="${mast ? 160 : 190}" width="12" height="${mast ? 240 : 210}" fill="rgba(19,29,37,.95)" stroke="rgba(201,163,90,.5)"/>
+      <rect x="270" y="400" width="80" height="14" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.4)"/>
+      ${lamps.map((_, i) => {
+        const cy = mast ? 176 + i * 34 : 176;
+        const spread = mast ? 130 : 96;
+        return `<path d="M310 ${cy + 10} l${-spread - i * 20} ${210 - i * 30} l${spread + i * 20 + 40} ${210 - i * 30} z" fill="rgba(255,217,160,${op * 0.13})"/>
+        <rect x="${286}" y="${cy}" width="48" height="22" fill="rgba(19,29,37,.95)" stroke="var(--lumen)" stroke-width="1.6"/>
+        <rect x="${290}" y="${cy + 4}" width="40" height="14" fill="var(--lumen)" opacity="${op * 0.9}"/>`;
+      }).join('')}
+      ${label(216, 452, (mast ? 'MULTI-LAMP MAST' : 'PERIMETER TOWER') + ' · LIGHT 15 WHILE POWERED', 'var(--lumen)')}
+    </svg>`;
+  }
+  if (k === 'assembler' || k === 'robotics') {
+    const robotic = k === 'robotics';
+    const stageX = 140 + prog * 300;
+    return `<svg ${common}>
+      <rect x="120" y="120" width="400" height="14" fill="rgba(10,15,20,.95)" stroke="rgba(51,69,79,.7)"/>
+      <rect x="${stageX - 6}" y="108" width="26" height="38" fill="rgba(19,29,37,.95)" stroke="rgba(90,169,255,.6)"/>
+      <rect x="${stageX}" y="146" width="14" height="150" fill="rgba(19,29,37,.9)" stroke="rgba(90,169,255,.4)"/>
+      ${robotic ? `
+        <path d="M${stageX + 14} 190 q70 10 96 64" fill="none" stroke="rgba(90,169,255,.75)" stroke-width="11"/>
+        <circle cx="${stageX + 110}" cy="254" r="16" fill="rgba(6,9,12,.95)" stroke="var(--blue)" stroke-width="3"/>
+        <path d="M${stageX + 110} 254 l34 26 l-10 8" fill="none" stroke="var(--blue)" stroke-width="4"/>
+        <circle cx="${stageX + 30}" cy="196" r="7" fill="rgba(6,9,12,.95)" stroke="var(--amber)" stroke-width="2"/>`
+      : `
+        <path d="M${stageX} 160 V300 M${stageX - 50} 300 h100" stroke="rgba(90,169,255,.5)" stroke-width="7" fill="none"/>`}
+      <rect x="120" y="320" width="400" height="60" fill="rgba(6,9,12,.85)" stroke="rgba(201,163,90,.3)"/>
+      ${[0,1,2,3,4].map(i => `<rect x="${136 + i * 78}" y="336" width="54" height="26" rx="3" fill="${i < prog * 5 ? 'rgba(90,169,255,.35)' : 'rgba(19,29,37,.6)'}" stroke="rgba(90,169,255,.35)"/>`).join('')}
+      ${label(196, 428, (robotic ? 'TOOL-CHANGING CAROUSEL' : 'GANTRY ASSEMBLY CELL') + ' — ' + (st.status === 'IDLE' ? 'NO PROGRAM ★' : 'QUEUE STAGE ' + Math.ceil(prog * 5) + '/5'), 'var(--blue)')}
+    </svg>`;
+  }
+  if (k === 'vault') {
+    const sealed = st.status !== 'RUNNING';
+    return `<svg ${common}>
+      <rect x="180" y="110" width="280" height="300" fill="rgba(10,15,20,.95)" stroke="rgba(201,163,90,.5)" stroke-width="3" rx="6"/>
+      <circle cx="320" cy="260" r="72" fill="rgba(6,9,12,.95)" stroke="rgba(224,107,216,.5)" stroke-width="3"/>
+      <circle cx="320" cy="260" r="46" fill="none" stroke="rgba(224,107,216,.35)" stroke-dasharray="4 6"/>
+      <path d="M320 204 v-12 M320 316 v12 M264 260 h-12 M376 260 h12" stroke="rgba(224,107,216,.6)" stroke-width="3"/>
+      ${sealed ? `<rect x="276" y="246" width="88" height="28" fill="rgba(6,9,12,.9)" stroke="var(--magenta)" rx="2"/>
+        <text x="320" y="265" text-anchor="middle" fill="var(--magenta)" font-size="11" font-family="IBM Plex Mono" letter-spacing="4">SEALED</text>` : ''}
+      ${label(238, 452, sealed ? 'PROTOCOL STASH — INTERACTION PENDING BIBLE PASS · ★' : 'ACCESS GRANTED', 'var(--magenta)')}
+    </svg>`;
+  }
+  if (k === 'research') {
+    return `<svg ${common}>
+      <rect x="150" y="120" width="340" height="240" fill="rgba(6,9,12,.95)" stroke="rgba(57,211,197,.5)" stroke-width="2" rx="8"/>
+      ${Array.from({length: 6}, (_, i) => `<circle cx="${190 + (i % 3) * 110}" cy="${170 + Math.floor(i / 3) * 90}" r="${i === 2 ? 13 : 9}" fill="none" stroke="${i <= 2 ? 'var(--teal)' : 'rgba(51,69,79,.8)'}" stroke-width="2.5"/>`).join('')}
+      <path d="M190 170 H300 M300 170 V260 M300 260 H410 M190 260 H300" stroke="rgba(57,211,197,.4)" stroke-width="1.6" stroke-dasharray="3 4"/>
+      <rect x="150" y="384" width="340" height="40" fill="rgba(19,29,37,.9)" stroke="rgba(201,163,90,.3)"/>
+      <text x="320" y="410" text-anchor="middle" fill="var(--teal)" font-size="10" font-family="IBM Plex Mono" letter-spacing="3">LEDGER LINK ACTIVE · 20 W</text>
+      ${label(216, 466, 'CAMPAIGN LEDGER TERMINAL — TREE HOOKS PENDING · ★', 'var(--ink-faint)')}
+    </svg>`;
+  }
+  if (k === 'scope') {
+    let path = 'M0 70';
+    for (let x = 0; x <= 40; x++) path += ` L${x * 10} ${70 - Math.sin(x * 0.7 + prog * 6.28) * 34}`;
+    return `<svg ${common}>
+      <rect x="130" y="100" width="380" height="260" fill="rgba(6,9,12,.96)" stroke="rgba(57,211,197,.5)" stroke-width="2" rx="8"/>
+      <g transform="translate(140,110)">
+        <svg width="360" height="240" viewBox="0 0 360 240">
+          ${Array.from({length: 9}, (_, i) => `<line x1="${i * 45}" y1="0" x2="${i * 45}" y2="240" stroke="rgba(57,211,197,.12)"/>`).join('')}
+          ${Array.from({length: 6}, (_, i) => `<line x1="0" y1="${i * 48}" x2="360" y2="${i * 48}" stroke="rgba(57,211,197,.12)"/>`).join('')}
+          <path d="M0 170 L360 170" stroke="rgba(57,211,197,.3)" stroke-dasharray="6 5"/>
+          <path d="${'M0 120' + Array.from({length: 36}, (_, i) => ` L${i * 10} ${120 - Math.sin(i * 0.55 + prog * 6.28) * 52}`).join('')}" fill="none" stroke="var(--teal)" stroke-width="2.5" opacity="${op}"/>
+        </svg>
+      </g>
+      ${[0,1,2].map(i => `<circle cx="${168 + i * 22}" cy="118" r="4" fill="${i === 0 ? 'var(--ok)' : 'rgba(51,69,79,.8)'}"/>`).join('')}
+      ${label(216, 404, 'RESIDUAL WAVEFORM — NIGHT DEBT TRACE · RELAY LOGS PLAY ON RIGHT-CLICK', 'var(--teal)')}
+    </svg>`;
+  }
+  return `<svg ${common}><text x="320" y="280" text-anchor="middle" fill="var(--ink-faint)" font-size="13" font-family="IBM Plex Mono">${M.title}</text></svg>`;
+}
+
+/* focus mode: hide inventory pane + drawer so the process canvas owns the frame (gallery/documentation) */
+if (params.get('focus') === '1') {
+  document.querySelector('.invpane').style.display = 'none';
+  document.querySelector('.mdrawer').style.display = 'none';
+}
+renderHeader();
+
+/* QA states: default | nopower | idle | brownout | ddopen | ocdrag | titleedit | ports | hardware */
+window.setStage = function (stateKey) {
+  if (stateKey === 'nopower') { state.power = false; state.status = 'NO POWER'; state.watts = 0; state.progress = 0; state.heat = 0; state.grid = 0; }
+  if (stateKey === 'idle') { state.power = true; state.status = 'IDLE'; state.watts = 0; state.progress = 0; }
+  if (stateKey === 'brownout') { state.power = true; state.status = 'BROWNOUT'; state.grid = 0.94; state.heat = Math.max(0.87, state.heat); }
+  if (stateKey === 'ddopen') { const b = document.querySelector('#recipeDD .st-dd__btn'); if (b) b.click(); }
+  if (stateKey === 'ocdrag') { if (state.overclock !== null) { state.overclock = 175; } }
+  if (stateKey === 'titleedit') { const t = document.getElementById('machTitle'); t.contentEditable = 'true'; t.classList.add('is-editing'); t.textContent = 'MY ' + M.title; t.focus(); }
+  if (stateKey === 'ports') renderDrawer('ports');
+  if (stateKey === 'hardware') renderDrawer('hw');
+  if (stateKey === 'warn') { state.heat = 0.86; }
+  renderHeader();
+};
+if (params.get('state')) setTimeout(() => window.setStage(params.get('state')), 120);
+</script>
+</body>
+</html>

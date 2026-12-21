@@ -1,0 +1,84 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>CODEX</title>
+    </head>
+    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- FIELD SURVEY // LIVING GRID - CODEX / FIELD MANUAL (design/rmlui_design/14_codex)
+             Topic rail (codex.topics: s0 = title) + one reader scroll area
+             rendering the guide grammar from codex.entries. Packed entry
+             fields: i0 = KIND ordinal (0 header, 1 para, 2 keys, 3 card,
+             4 mob, 5 gap), s0 = title, s2 = text/desc, s3 = icon path,
+             s5 = badge letters, i1 = hasBadge flag - ONE data-for with
+             per-kind visibility inside the row template. The current
+             topic title is published in codex.title (topbar). Search is
+             intentionally omitted: it is not in the data model.           -->
+        <!-- ================================================================ -->
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+            <!-- topbar: the live topic title, per codex.title -->
+            <div class="st-topbar">
+                <span class="st-topbar-kicker">FIELD SURVEY</span>
+                <span class="st-topbar-title" data-view-on="value: codex_title">{{codex_title}}</span>
+                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div style="flex-grow: 1;"/>
+                <span class="microlabel">CODEX / FIELD MANUAL</span>
+            </div>
+            <!-- content: topic rail + reader -->
+            <div style="flex-grow: 1; display: flex; overflow: hidden;">
+                <!-- left rail: the REAL topics (click hands the index to codex.topic) -->
+                <div class="u-col" style="width: 220px; flex-shrink: 0; background-color: rgba(10, 15, 20, 0.9); padding: 12px 0; border-right: 1px #C9A35A29;">
+                    <span class="microlabel" style="padding: 0 16px 8px 16px;">TOPICS</span>
+                    <div class="st-scroll" style="flex-grow: 1; overflow-y: auto;">
+                        <div data-for="r : codex_topics">
+                            <button class="st-navitem" data-action="codex_topic" data-attr-data-index="it_index" data-class-sel="r.s0 == codex_title">{{r.s0}}</button>
+                        </div>
+                    </div>
+                </div>
+                <!-- reader: one scroll area, reading measure capped at 720px -->
+                <div class="st-scroll u-col" style="flex-grow: 1; max-width: 720px; padding: 18px 28px; overflow-y: auto;">
+                    <div data-for="r : codex_entries" class="u-col" style="row-gap: 12px;">
+                        <!-- single row-template child: the six guide kinds,
+                             gated per-kind by visibility -->
+                        <div class="u-col" style="row-gap: 12px;">
+                            <!-- kind 0: section header -->
+                            <h3 data-visible="r.i0 == 0">{{r.s0}}</h3>
+                            <!-- kind 1: body paragraph -->
+                            <div data-visible="r.i0 == 1" style="font-size: 14px; line-height: 1.65; color: #93A6B0;">{{r.s2}}</div>
+                            <!-- kind 2: keybind card -->
+                            <div class="st-panel--inset u-row" data-visible="r.i0 == 2" style="padding: 12px 16px; column-gap: 12px;">
+                                <span class="keycap">{{r.s2}}</span>
+                            </div>
+                            <!-- kind 3: item / machine plate -->
+                            <div class="st-panel st-panel--glass u-row" data-visible="r.i0 == 3" style="padding: 12px 16px; column-gap: 14px;">
+                                <img style="width: 44px; height: 44px; flex-shrink: 0;" data-attr-src="r.s3"/>
+                                <div class="u-col" style="flex-grow: 1; row-gap: 4px;">
+                                    <span class="display" style="font-size: 14px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;">{{r.s0}}</span>
+                                    <span style="font-size: 13px; line-height: 1.5; color: #93A6B0;">{{r.s2}}</span>
+                                </div>
+                            </div>
+                            <!-- kind 4: bestiary plate (card + badge initials chip
+                                 when the engine has no spawn-egg icon for the mob) -->
+                            <div class="st-panel st-panel--glass u-row" data-visible="r.i0 == 4" style="padding: 12px 16px; column-gap: 14px;">
+                                <img style="width: 44px; height: 44px; flex-shrink: 0;" data-attr-src="r.s3"/>
+                                <div class="u-col" style="flex-grow: 1; row-gap: 4px;">
+                                    <span class="display" style="font-size: 14px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;">{{r.s0}}</span>
+                                    <span style="font-size: 13px; line-height: 1.5; color: #93A6B0;">{{r.s2}}</span>
+                                </div>
+                                <span class="st-pill" data-visible="r.i1 == 1" style="flex-shrink: 0;">{{r.s5}}</span>
+                            </div>
+                            <!-- kind 5: rhythm spacer -->
+                            <div data-visible="r.i0 == 5" style="height: 10px;"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- footer: close only (topic switching runs through the rail) -->
+            <div class="st-footer">
+                <span class="micro">ESC CLOSE</span>
+                <div style="flex-grow: 1;"/>
+                <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close">CLOSE</button>
+            </div>
+        </div>
+    </body>
+</rml>

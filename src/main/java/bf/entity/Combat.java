@@ -42,6 +42,17 @@ public final class Combat {
    public static final float PARRY_ATTACKER_POISE = 30.0F;
    public static final float ARC_CHAIN_RADIUS = 4.0F;
 
+   // W4 LUMEN (engine round 2026-12): the canon Dimmed window and burn. A
+   // Lumen hit on a Gloomed target strips the shroud AND Dims the TARGET for
+   // the canon 6.0 s (the "6 Lumen-s" of standing law L1; 120 ticks at 20
+   // TPS - the same window the player-side grant uses at MobManager.playerHit).
+   // While Dimmed the target burns at the canon 6 damage/s (0.3 health per
+   // sim tick), applied by game/Combat.tickStatuses next to the burning tick.
+   public static final int DIMMED_TICKS = 120;
+   public static final float DIMMED_BURN_PER_S = 6.0F;
+   /** W4: the burn expressed once per sim tick (6 damage/s / 20 TPS). */
+   public static final float DIMMED_BURN_PER_TICK = DIMMED_BURN_PER_S / 20.0F;
+
    /** The canon weakpoint families. */
    public static float weakpointMult(String var0) {
       return switch (var0 == null ? "" : var0) {
@@ -89,13 +100,25 @@ public final class Combat {
       }
    }
 
-   /** The canon status set (bitmask-free value carrier). */
+   /** The canon status set (bitmask-free value carrier).
+    *
+    * W4 LUMEN (engine round 2026-12) - THE ONE STATUS GRAMMAR: the carrier's
+    * fields are IDENTICAL to the live entity fields the persisted game
+    * state owns (Mob.wetTicks/burningTicks/shockedTicks/staggerTicks,
+    * Mob.gloomTagged boolean, Mob.dimmedTicks + Player.dimmedTicks int -
+    * all additive, so 1.0 saves load with zero loss). There is exactly ONE
+    * mapping between the two representations - loadStatuses() below - and
+    * it copies field-for-field with no semantic translation. Producers fill
+    * the carrier ONLY through that bridge; resolveHit consumers read
+    * statuses ONLY from the carrier. The old timed `gloomedTicks` shadow of
+    * the persisted `gloomTagged` boolean is GONE (it had zero consumers):
+    * two representations of the same status was the drift bug. */
    public static final class StatusSet {
       public int wetTicks;
       public int burningTicks;
       public int shockedTicks;
       public int staggerTicks;
-      public int gloomedTicks;
+      public boolean gloomTagged;
       public int dimmedTicks;
 
       public boolean wet() {
@@ -115,7 +138,7 @@ public final class Combat {
       }
 
       public boolean gloomed() {
-         return this.gloomedTicks > 0;
+         return this.gloomTagged;
       }
 
       public boolean dimmed() {
@@ -139,14 +162,23 @@ public final class Combat {
             this.staggerTicks--;
          }
 
-         if (this.gloomedTicks > 0) {
-            this.gloomedTicks--;
-         }
-
          if (this.dimmedTicks > 0) {
             this.dimmedTicks--;
          }
       }
+   }
+
+   /** W4: the ONE bridge between the live entity fields and this carrier -
+    * a pure field-for-field copy (no world access, no allocation, same
+    * thread as resolveHit). gloomTagged is the persisted boolean on BOTH
+    * sides now; dimmedTicks is the persisted int on BOTH sides. */
+   public static void loadStatuses(StatusSet var0, int var1, int var2, int var3, int var4, boolean var5, int var6) {
+      var0.wetTicks = var1;
+      var0.burningTicks = var2;
+      var0.shockedTicks = var3;
+      var0.staggerTicks = var4;
+      var0.gloomTagged = var5;
+      var0.dimmedTicks = var6;
    }
 
    /** One hit request through the canon pipeline. All fields public value
@@ -192,12 +224,18 @@ public final class Combat {
       }
    }
 
-   private static final Combat.Result SHARED = new Combat.Result();
+   private static final Result SHARED = new Result();
 
    /** Resolve one hit through the canon order of operations. Thread of the
     * 20 TPS sim only. Returns a SHARED result - read it immediately. */
-   public static Combat.Result resolveHit(Combat.Hit var0, Combat.PoiseState var1, StatusSet var2) {
-      Combat.Result var3 = SHARED;
+   public static Result resolveHit(Hit var0, PoiseState var1, StatusSet var2) {
+      // R23 W6 (A6 feel probe, BUILD ONLY): hit-resolve site - the post-gate
+      // damage math begins here (parry/dodge gates still resolve first below).
+      if (bf.debug.FeelProbe.ENABLED) {
+         bf.debug.FeelProbe.noteHitResolve(System.nanoTime(), -1,
+            var0.damage, var0.poiseDamage);
+      }
+      Result var3 = SHARED;
       var3.reset();
       // 1. PARRY
       if (var0.parryActive) {

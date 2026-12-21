@@ -1,0 +1,32 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "wpn_arc_bola_mk2_forks_copy",
+ "note": "ROUND 12 dedicated weapon textures: bind by vertex colour; every face of this colour uses its weapon-material tile (16 px = 1 m, one tile per cuboid face through the shared R8 planar projection). Compiled from scripts/round12/assets/textures/*.tex.",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#22252A",
+   "texture": "wpn_gunmetal_deep",
+   "textureAsset": "wpn_gunmetal_deep",
+   "target": "weapon"
+  },
+  {
+   "color": "#3B4045",
+   "texture": "wpn_gunmetal",
+   "textureAsset": "wpn_gunmetal",
+   "target": "weapon"
+  },
+  {
+   "color": "#E6E4DC",
+   "texture": "wpn_ceramic",
+   "textureAsset": "wpn_ceramic",
+   "target": "weapon"
+  },
+  {
+   "color": "#B54A26",
+   "texture": "wpn_paint_rust",
+   "textureAsset": "wpn_paint_rust",
+   "target": "weapon"
+  }
+ ]
+}

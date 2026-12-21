@@ -12,7 +12,7 @@ import org.lwjgl.opengl.GL45C;
 public final class Particles {
    private static final int MAX = 2048;
    private static final int FLOATS = 8;
-   private final List<Particles.P> live = new ArrayList<>();
+   private final List<P> live = new ArrayList<>();
    private final Atlas atlas;
    private int vao;
    private int vbo;
@@ -73,7 +73,7 @@ public final class Particles {
       float[] var7 = this.tileColor(var5);
 
       for (int var8 = 0; var8 < var6 && this.live.size() < 2048; var8++) {
-         Particles.P var9 = new Particles.P();
+         P var9 = new P();
          var9.x = (double)var2 + 0.15 + Math.random() * 0.7;
          var9.y = (double)var3 + 0.15 + Math.random() * 0.7;
          var9.z = (double)var4 + 0.15 + Math.random() * 0.7;
@@ -95,7 +95,7 @@ public final class Particles {
       float[] var9 = this.tileColor(var8 > 0 ? var8 : 2);
 
       for (int var10 = 0; var10 < 2 && this.live.size() < 2048; var10++) {
-         Particles.P var11 = new Particles.P();
+         P var11 = new P();
          var11.x = var2 + (Math.random() - 0.5) * 0.7;
          var11.y = var4 + 0.03;
          var11.z = var6 + (Math.random() - 0.5) * 0.7;
@@ -114,7 +114,7 @@ public final class Particles {
 
    public void splash(World var1, double var2, double var4, double var6, int var8) {
       for (int var9 = 0; var9 < var8 && this.live.size() < 2048; var9++) {
-         Particles.P var10 = new Particles.P();
+         P var10 = new P();
          var10.x = var2 + (Math.random() - 0.5) * 0.8;
          var10.y = var4 + 0.05;
          var10.z = var6 + (Math.random() - 0.5) * 0.8;
@@ -133,7 +133,7 @@ public final class Particles {
 
    public void update(World var1, float var2) {
       for (int var3 = this.live.size() - 1; var3 >= 0; var3--) {
-         Particles.P var4 = this.live.get(var3);
+         P var4 = this.live.get(var3);
          var4.life -= (double)var2;
          if (var4.life <= 0.0) {
             this.live.remove(var3);
@@ -172,7 +172,7 @@ public final class Particles {
          this.buf.clear();
 
          for (int var10 = 0; var10 < this.count; var10++) {
-            Particles.P var11 = this.live.get(var10);
+            P var11 = this.live.get(var10);
             this.buf.putFloat((float)var11.x).putFloat((float)var11.y).putFloat((float)var11.z);
             this.buf.putFloat(var11.r).putFloat(var11.g).putFloat(var11.b);
             this.buf.putFloat(var11.size).putFloat((float)(var11.life / var11.maxLife));
@@ -196,6 +196,29 @@ public final class Particles {
 
    public int live() {
       return this.live.size();
+   }
+
+   /** R20.2 (strata.vfx.v2): the NATURE FX spawner - the only additive entry
+    * point the v2 runtime uses. Identical particle record to the v1 spawners
+    * (position/velocity/color/size/life), so the v1 draw path, budget caps
+    * (2048) and look are untouched; v2 owns rates, palettes, envelopes. */
+   public void spawnNature(double var1, double var3, double var5, double var7, double var9, double var11, float var13, float var14, float var15, float var16, double var17) {
+      if (this.live.size() < 2048) {
+         P var19 = new P();
+         var19.x = var1;
+         var19.y = var3;
+         var19.z = var5;
+         var19.vx = var7;
+         var19.vy = var9;
+         var19.vz = var11;
+         var19.r = var13;
+         var19.g = var14;
+         var19.b = var15;
+         var19.size = var16;
+         var19.maxLife = var17;
+         var19.life = var17;
+         this.live.add(var19);
+      }
    }
 
    public void shutdown() {

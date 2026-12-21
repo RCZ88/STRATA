@@ -1,0 +1,26 @@
+{
+  "name": "wpn_glow_hotcore",
+  "size": 16,
+  "metallic": 0.15,
+  "roughness": 0.15,
+  "layers": [
+    {
+      "kind": "fill",
+      "color": "#fff0a6"
+    },
+    {
+      "kind": "noise",
+      "dark": "#ffd870",
+      "light": "#fff8d8",
+      "scale": 3,
+      "octaves": 2,
+      "amount": 0.25
+    },
+    {
+      "kind": "bevel",
+      "light": "#ffffff",
+      "dark": "#e8b85040",
+      "width": 1
+    }
+  ]
+}

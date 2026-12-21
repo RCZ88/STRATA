@@ -1,0 +1,139 @@
+{
+ "format": "strata.ui.doc.v1",
+ "root": {
+  "type": "column",
+  "classes": [
+   "screen"
+  ],
+  "children": [
+   {
+    "type": "column",
+    "classes": [
+     "panel-elevated"
+    ],
+    "style": {
+     "w": 480,
+     "shrink": 0,
+     "pad": [
+      26,
+      34,
+      30,
+      34
+     ]
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "h1"
+      ],
+      "bind": {
+       "text": "confirm.title"
+      }
+     },
+     {
+      "type": "text",
+      "text": "",
+      "classes": [
+       "body"
+      ],
+      "style": {
+       "align": "center"
+      },
+      "bind": {
+       "text": "confirm.body"
+      }
+     },
+     {
+      "type": "spacer",
+      "style": {
+       "h": 12
+      }
+     },
+     {
+      "type": "column",
+      "bind": {
+       "visible": "confirm.isDisplay"
+      },
+      "children": [
+       {
+        "type": "row",
+        "children": [
+         {
+          "type": "button",
+          "text": "KEEP",
+          "action": "confirm.keep",
+          "classes": [
+           "btn",
+           "btn-primary"
+          ],
+          "style": {
+           "grow": 1
+          }
+         },
+         {
+          "type": "button",
+          "text": "REVERT",
+          "action": "confirm.revert",
+          "classes": [
+           "btn",
+           "btn-danger"
+          ],
+          "style": {
+           "grow": 1
+          }
+         }
+        ],
+        "style": {
+         "gap": 10,
+         "dir": "row"
+        }
+       }
+      ]
+     },
+     {
+      "type": "row",
+      "bind": {
+       "visible": "confirm.isGeneric"
+      },
+      "children": [
+       {
+        "type": "button",
+        "text": "CONFIRM",
+        "action": "confirm.yes",
+        "classes": [
+         "btn",
+         "btn-primary"
+        ],
+        "style": {
+         "w": 150,
+         "h": 34
+        }
+       },
+       {
+        "type": "button",
+        "text": "CANCEL",
+        "action": "confirm.no",
+        "classes": [
+         "btn"
+        ],
+        "style": {
+         "w": 120,
+         "h": 34
+        }
+       }
+      ],
+      "style": {
+       "gap": 10,
+       "justify": "center"
+      }
+     }
+    ]
+   }
+  ],
+  "style": {
+   "justify": "center"
+  }
+ }
+}

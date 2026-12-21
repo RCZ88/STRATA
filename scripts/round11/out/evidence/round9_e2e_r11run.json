@@ -1,0 +1,188 @@
+{
+  "json_world_cells_in_chunk": 257,
+  "tree_cell_exact": {
+    "structure": "tree_sluice_cedar_l",
+    "json_cells": 307,
+    "expected_world_cells": 257,
+    "wrong_id": 0,
+    "wrong_shape": 0,
+    "missing": 0,
+    "extra": 0,
+    "floating_contacts": 0,
+    "origin": "-2,64,-3",
+    "anchor_local": "4,5",
+    "anchor_world_cell": "2,2",
+    "detail": []
+  },
+  "anchor_displacement": [
+    {
+      "key": "tree_sluice_cedar_m",
+      "size": "7x7",
+      "trunk": "3,3",
+      "old_origin_offset": "-3,-3",
+      "new_origin_offset": "-3,-3",
+      "shift_blocks": "0,0"
+    },
+    {
+      "key": "tree_sluice_cedar_l",
+      "size": "12x11",
+      "trunk": "4,5",
+      "old_origin_offset": "-6,-5",
+      "new_origin_offset": "-4,-5",
+      "shift_blocks": "-2,0"
+    },
+    {
+      "key": "tree_sluice_cedar_xl",
+      "size": "24x18",
+      "trunk": "20,11",
+      "old_origin_offset": "-12,-9",
+      "new_origin_offset": "-20,-11",
+      "shift_blocks": "8,2"
+    },
+    {
+      "key": "tree_spire_cypress_m",
+      "size": "7x7",
+      "trunk": "3,2",
+      "old_origin_offset": "-3,-3",
+      "new_origin_offset": "-3,-2",
+      "shift_blocks": "0,-1"
+    },
+    {
+      "key": "tree_spire_cypress_l",
+      "size": "14x12",
+      "trunk": "2,3",
+      "old_origin_offset": "-7,-6",
+      "new_origin_offset": "-2,-3",
+      "shift_blocks": "-5,-3"
+    },
+    {
+      "key": "tree_spire_cypress_xl",
+      "size": "28x20",
+      "trunk": "24,13",
+      "old_origin_offset": "-14,-10",
+      "new_origin_offset": "-24,-13",
+      "shift_blocks": "10,3"
+    },
+    {
+      "key": "tree_cinder_banyan_m",
+      "size": "7x7",
+      "trunk": "2,3",
+      "old_origin_offset": "-3,-3",
+      "new_origin_offset": "-2,-3",
+      "shift_blocks": "-1,0"
+    },
+    {
+      "key": "tree_cinder_banyan_l",
+      "size": "13x12",
+      "trunk": "3,5",
+      "old_origin_offset": "-6,-6",
+      "new_origin_offset": "-3,-5",
+      "shift_blocks": "-3,-1"
+    },
+    {
+      "key": "tree_cinder_banyan_xl",
+      "size": "26x22",
+      "trunk": "20,16",
+      "old_origin_offset": "-13,-11",
+      "new_origin_offset": "-20,-16",
+      "shift_blocks": "7,5"
+    },
+    {
+      "key": "tree_abyssal_mangrove_m",
+      "size": "8x7",
+      "trunk": "4,4",
+      "old_origin_offset": "-4,-3",
+      "new_origin_offset": "-4,-4",
+      "shift_blocks": "0,1"
+    },
+    {
+      "key": "tree_abyssal_mangrove_l",
+      "size": "14x13",
+      "trunk": "11,8",
+      "old_origin_offset": "-7,-6",
+      "new_origin_offset": "-11,-8",
+      "shift_blocks": "4,2"
+    },
+    {
+      "key": "tree_abyssal_mangrove_xl",
+      "size": "26x24",
+      "trunk": "4,6",
+      "old_origin_offset": "-13,-12",
+      "new_origin_offset": "-4,-6",
+      "shift_blocks": "-9,-6"
+    },
+    {
+      "key": "tree_conduit_strangler_m",
+      "size": "7x7",
+      "trunk": "1,2",
+      "old_origin_offset": "-3,-3",
+      "new_origin_offset": "-1,-2",
+      "shift_blocks": "-2,-1"
+    },
+    {
+      "key": "tree_conduit_strangler_l",
+      "size": "13x12",
+      "trunk": "10,5",
+      "old_origin_offset": "-6,-6",
+      "new_origin_offset": "-10,-5",
+      "shift_blocks": "4,-1"
+    },
+    {
+      "key": "tree_rift_helix_banyan_m",
+      "size": "7x7",
+      "trunk": "1,2",
+      "old_origin_offset": "-3,-3",
+      "new_origin_offset": "-1,-2",
+      "shift_blocks": "-2,-1"
+    },
+    {
+      "key": "tree_rift_helix_banyan_l",
+      "size": "13x12",
+      "trunk": "2,4",
+      "old_origin_offset": "-6,-6",
+      "new_origin_offset": "-2,-4",
+      "shift_blocks": "-4,-2"
+    },
+    {
+      "key": "tree_rift_helix_banyan_xl",
+      "size": "24x22",
+      "trunk": "20,14",
+      "old_origin_offset": "-12,-11",
+      "new_origin_offset": "-20,-14",
+      "shift_blocks": "8,3"
+    }
+  ],
+  "anchor_max_manhattan_shift": 15,
+  "weapon_boxmodel": {
+    "model": "wpn_rim_caster_mk1",
+    "cuboids_checked": 33,
+    "violations": 0,
+    "samples": [
+      "cube0 origin\u003d[-2.2, 5.2, -6.0] size\u003d[4.4, 4.1000000000000005, 11.0] -\u003e from\u003d[0.3625, 0.325, 0.125] to\u003d[0.6375, 0.58125, 0.8125]",
+      "cube1 origin\u003d[-1.7, 8.8, -4.0] size\u003d[3.4, 1.3999999999999986, 7.0] -\u003e from\u003d[0.39375, 0.55, 0.25] to\u003d[0.60625, 0.6375, 0.6875]",
+      "cube2 origin\u003d[-1.4, 4.9, -1.0] size\u003d[2.8, 0.8999999999999995, 5.0] -\u003e from\u003d[0.4125, 0.30625, 0.4375] to\u003d[0.5875, 0.3625, 0.75]"
+    ],
+    "detail": [],
+    "entity_anchored": false
+  },
+  "fixture_e_hierarchical_fk": {
+    "probe_point_modelspace": "[1.375, 0.125, 0.4375]",
+    "runtime_fk": "[0.9375, 0.07322330470336313, -0.0625]",
+    "editor_reference_fk": "[0.9375, 0.07322330470336313, -0.0625]",
+    "max_abs_diff": 0.0,
+    "static_fk": "[1.375, 0.125, 0.4375]",
+    "multi_axis_runtime": "[1.4881582068136558, 0.1403966894944597, 0.34833215152723374]",
+    "multi_axis_editor_XYZ": "[1.4881582068136558, 0.1403966894944597, 0.34833215152723374]",
+    "multi_axis_max_diff": 0.0,
+    "tolerance": 1.0E-9
+  },
+  "authored_socket": {
+    "socket": "armor_bathysphere_mk2_boots:foot_step_l",
+    "bone": "boot_l_anchor",
+    "expected": "[0.6875, 0.0, 0.1875]",
+    "parsed": "[0.6875, 0.0, 0.1875]",
+    "ok": true
+  },
+  "socket_bone_fallback_resolves": true,
+  "failures": 0
+}

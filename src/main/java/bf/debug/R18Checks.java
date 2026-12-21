@@ -499,124 +499,154 @@ public final class R18Checks {
     */
    static void w4FeelChecks() {
       try {
-         bf.game.CombatFx fx = new bf.game.CombatFx();
-         fx.setClock(() -> 0.5);
+         // R2/T1 (A3): the W4 channel stack MOVED to bf.gfx.CameraFeedback
+         // (GameState.fx forwards into the bound camera). The physical LAWS
+         // pinned here are unchanged - the owner moved. All reads go through
+         // the caller-owned out[9] exactly like the Renderer.
+         float[] CF = new float[bf.gfx.CameraFeedback.O_LEN];
 
          // -- 1) trauma decay law
-         fx.addTrauma(1.0F);
-         fx.update(0.0F);
-         float before = fx.trauma;
-         fx.update(0.1F);
-         float decayed = fx.trauma;
+         bf.gfx.CameraFeedback cam = new bf.gfx.CameraFeedback();
+         cam.addTrauma(1.0F);
+         float before = cam.trauma();
+         cam.integrate(0.1F, 0.0F, 0.0F, 0.0F, true, true, CF);
+         float decayed = cam.trauma();
          check("r18/w4: trauma decays at 1.55/s (1000ms->" + Math.round(before * 1000) + "->"
             + Math.round(decayed * 1000) + " over 100 ms)",
             Math.abs((before - decayed) - 0.155F) < 0.005F);
          check("r18/w4: shake amplitude is trauma^2 (quadratic, never linear)",
-            Math.abs(fx.shakeYaw) <= 0.028F * decayed * decayed * 1.0001F && decayed > 0.0F);
+            Math.abs(CF[bf.gfx.CameraFeedback.O_SHAKE_X]) <= 0.160F * decayed * decayed * 1.0001F && decayed > 0.0F);
 
-         // -- 2) deterministic noise (two identical streams agree)
-         bf.game.CombatFx a = new bf.game.CombatFx();
-         bf.game.CombatFx b = new bf.game.CombatFx();
-         a.setClock(() -> 0.5);
-         b.setClock(() -> 0.5);
+         // -- 2) deterministic noise (two identical streams agree bit-for-bit)
+         bf.gfx.CameraFeedback a = new bf.gfx.CameraFeedback();
+         bf.gfx.CameraFeedback b = new bf.gfx.CameraFeedback();
+         float[] oa = new float[bf.gfx.CameraFeedback.O_LEN];
+         float[] ob = new float[bf.gfx.CameraFeedback.O_LEN];
          a.addTrauma(0.8F);
          b.addTrauma(0.8F);
          boolean agree = true;
-         float peakYaw = 0.0F;
+         float peakShake = 0.0F;
          for (int i = 0; i < 240; i++) {
-            a.update(1.0F / 60.0F);
-            b.update(1.0F / 60.0F);
-            peakYaw = Math.max(peakYaw, Math.abs(a.shakeYaw));
-            if (a.shakeYaw != b.shakeYaw || a.shakePitch != b.shakePitch || a.shakeRoll != b.shakeRoll) {
-               agree = false;
+            a.integrate(1.0F / 60.0F, 4.0F, 0.0F, 0.0F, true, false, oa);
+            b.integrate(1.0F / 60.0F, 4.0F, 0.0F, 0.0F, true, false, ob);
+            peakShake = Math.max(peakShake, Math.abs(oa[bf.gfx.CameraFeedback.O_SHAKE_X]));
+            for (int j = 0; j < bf.gfx.CameraFeedback.O_LEN; j++) {
+               if (Float.floatToIntBits(oa[j]) != Float.floatToIntBits(ob[j])) {
+                  agree = false;
+                  break;
+               }
+            }
+
+            if (!agree) {
                break;
             }
          }
-         check("r18/w4: the 21 Hz xorshift shake is deterministic across streams", agree);
-         check("r18/w4: the noise actually moves the camera (peak yaw "
-            + String.format("%.4f", peakYaw) + " rad mid-trauma)", peakYaw > 0.005F);
+         check("r18/w4: the xorshift shake is deterministic across streams", agree);
+         check("r18/w4: the noise actually moves the camera (peak shake "
+            + String.format("%.4f", peakShake) + " m mid-trauma)", peakShake > 0.005F);
 
-         // -- 3) distance attenuation
+         // -- 3) distance attenuation (through the fx forwarding seam)
          bf.game.CombatFx c = new bf.game.CombatFx();
+         bf.gfx.CameraFeedback cc = new bf.gfx.CameraFeedback();
+         c.bindCamera(cc);
          c.addTraumaAt(0, 0, 0, 0, 0, 0, 0.5F);
-         float close = c.trauma;
-         bf.game.CombatFx far = new bf.game.CombatFx();
-         far.addTraumaAt(32, 0, 0, 0, 0, 0, 0.5F);
-         check("r18/w4: trauma is distance-attenuated (1.0x@0m -> "
-            + String.format("%.2f", far.trauma / Math.max(0.001F, close)) + "x@32m)",
-            far.trauma < close * 0.35F && far.trauma >= 0.5F * 0.15F * 0.9F);
+         float close = cc.trauma();
+         bf.game.CombatFx f2 = new bf.game.CombatFx();
+         bf.gfx.CameraFeedback fc = new bf.gfx.CameraFeedback();
+         f2.bindCamera(fc);
+         f2.addTraumaAt(32, 0, 0, 0, 0, 0, 0.5F);
+         check("r18/w4: trauma is distance-attenuated through the forwarder (1.0x@0m -> "
+            + String.format("%.2f", fc.trauma() / Math.max(0.001F, close)) + "x@32m)",
+            fc.trauma() < close * 0.35F && fc.trauma() >= 0.5F * 0.15F * 0.9F);
 
-         // -- 4) the landing spring dips + recovers without bouncing
-         bf.game.CombatFx l = new bf.game.CombatFx();
-         l.setClock(() -> 0.5);
-         l.onLand(-15.0);
-         float min = 0.0F, prev = 0.0F;
-         boolean bounced = false;
+         // -- 4) the land spring: catches against the fall, saturates at the
+         //      +0.12 clamp, stays above the -0.32 floor, returns to rest.
+         //      masterIntensity 0 kills the trauma add AND the noise so the
+         //      pin reads the PURE spring channel.
+         bf.gfx.CameraFeedback l = new bf.gfx.CameraFeedback();
+         l.masterIntensity = 0.0F;
+         l.land(15.0F);
+         float peak = 0.0F;
+         float minSeen = 0.0F;
          for (int i = 0; i < 200; i++) {
-            l.update(1.0F / 60.0F);
-            if (l.landOffset < min) min = l.landOffset;
-            if (l.landOffset > prev + 0.0001F && l.landOffset < 0.0F && prev < 0.0F && i > 20) {
-               // rising while still below rest is fine; flag only if it
-               // crosses zero and comes BACK down (a true bounce)
-            }
-            if (l.landOffset > 0.001F && prev < 0.0F) {
-               // crossed rest: recovery phase — it must now decay, not dip again
-            }
-            prev = l.landOffset;
+            l.integrate(1.0F / 60.0F, 0.0F, 0.0F, 0.0F, true, true, CF);
+            peak = Math.max(peak, CF[bf.gfx.CameraFeedback.O_SHAKE_Y]);
+            minSeen = Math.min(minSeen, CF[bf.gfx.CameraFeedback.O_SHAKE_Y]);
          }
-         check("r18/w4: the landing spring dips the eye (min " + String.format("%.3f", min) + " m)",
-            min < -0.05F && min >= -0.32F);
-         check("r18/w4: the landing spring returns to rest within 200 frames ("
-            + String.format("%.4f", Math.abs(l.landOffset)) + " m remaining)",
-            Math.abs(l.landOffset) < 0.01F);
-         check("r18/w4: the landing spring never exceeds the +0.12 clamp", l.landOffset <= 0.12F);
 
-         // -- 5) the accessibility contract
+         check("r18/w4: the land spring catches the fall and saturates at the +0.12 clamp (peak "
+            + String.format("%.3f", peak) + " m)",
+            peak > 0.10F && peak <= 0.1201F);
+         check("r18/w4: the land spring never crosses the -0.32 floor (min "
+            + String.format("%.3f", minSeen) + " m)",
+            minSeen >= -0.3201F);
+         check("r18/w4: the land spring returns to rest within 200 frames ("
+            + String.format("%.4f", Math.abs(CF[bf.gfx.CameraFeedback.O_SHAKE_Y])) + " m remaining)",
+            Math.abs(CF[bf.gfx.CameraFeedback.O_SHAKE_Y]) < 0.01F);
+
+         // -- 5) the accessibility contract: the flash clamp caps ONLY roll
+         //      (degrees now), never the positional shake (metres)
          try {
             bf.gfx.FeelSettings.overrideForTest(1.0F, 1.0F, 1.0F, 0.2F); // flash clamp 20%
-            bf.game.CombatFx r = new bf.game.CombatFx();
-            r.setClock(() -> 0.5);
+            bf.gfx.CameraFeedback r = new bf.gfx.CameraFeedback();
+            r.shakeIntensity = bf.gfx.FeelSettings.shakeScale;
+            r.rollIntensity = bf.gfx.FeelSettings.rollScale;
+            r.photosensitivityClamp = bf.gfx.FeelSettings.flashClamp;
             r.addTrauma(1.0F);
-            float rollClamped = 0.0F, yawSeen = 0.0F;
+            float rollClamped = 0.0F;
+            float shakeSeen = 0.0F;
             for (int i = 0; i < 120; i++) {
-               r.update(1.0F / 60.0F);
-               rollClamped = Math.max(rollClamped, Math.abs(r.shakeRoll));
-               yawSeen = Math.max(yawSeen, Math.abs(r.shakeYaw));
+               r.integrate(1.0F / 60.0F, 0.0F, 0.0F, 0.0F, true, true, CF);
+               rollClamped = Math.max(rollClamped, Math.abs(CF[bf.gfx.CameraFeedback.O_ROLL]));
+               shakeSeen = Math.max(shakeSeen, Math.abs(CF[bf.gfx.CameraFeedback.O_SHAKE_X]));
             }
+
             check("r18/w4: the flash clamp caps the ROLL channel (peak "
-               + String.format("%.4f", rollClamped) + " rad < 0.0045)",
-               rollClamped < 0.0045F);
-            check("r18/w4: the flash clamp NEVER reduces positional shake (yaw peak "
-               + String.format("%.4f", yawSeen) + " rad)",
-               yawSeen > 0.010F);
-         } finally {
-            bf.gfx.FeelSettings.overrideForTest(1.0F, 1.0F, 1.0F, 1.0F);
-         }
-         try {
-            bf.gfx.FeelSettings.overrideForTest(0.0F, 1.0F, 1.0F, 1.0F); // shake off
-            bf.game.CombatFx s = new bf.game.CombatFx();
-            s.setClock(() -> 0.5);
-            s.addTrauma(1.0F);
-            float maxYaw = 0.0F, maxRoll = 0.0F;
-            for (int i = 0; i < 60; i++) {
-               s.update(1.0F / 60.0F);
-               maxYaw = Math.max(maxYaw, Math.abs(s.shakeYaw));
-               maxRoll = Math.max(maxRoll, Math.abs(s.shakeRoll));
-            }
-            check("r18/w4: shake 0% fully disables translational shake + roll",
-               maxYaw == 0.0F && maxRoll == 0.0F);
+               + String.format("%.4f", rollClamped) + " deg < 2.6*0.5*0.2 + margin)",
+               rollClamped < 0.30F);
+            check("r18/w4: the flash clamp NEVER reduces positional shake (shake peak "
+               + String.format("%.4f", shakeSeen) + " m)",
+               shakeSeen > 0.010F);
          } finally {
             bf.gfx.FeelSettings.overrideForTest(1.0F, 1.0F, 1.0F, 1.0F);
          }
 
-         // -- 6) the FOV kick channel
-         bf.game.CombatFx k = new bf.game.CombatFx();
-         k.setClock(() -> 0.5);
-         k.kickFov(12.0F);
-         check("r18/w4: kickFov lands on the FOV channel (12 deg)", Math.abs(k.fovKick - 12.0F) < 0.01F);
-         k.update(0.25F);
-         check("r18/w4: the FOV kick decays (12 -> " + String.format("%.2f", k.fovKick) + " over 250 ms)",
-            k.fovKick < 12.0F * 0.6F);
+         try {
+            bf.gfx.FeelSettings.overrideForTest(0.0F, 1.0F, 1.0F, 1.0F); // shake off
+            bf.gfx.CameraFeedback s = new bf.gfx.CameraFeedback();
+            s.shakeIntensity = bf.gfx.FeelSettings.shakeScale;
+            s.rollIntensity = bf.gfx.FeelSettings.rollScale;
+            s.photosensitivityClamp = bf.gfx.FeelSettings.flashClamp;
+            s.addTrauma(1.0F);
+            float maxX = 0.0F;
+            float maxRoll = 0.0F;
+            for (int i = 0; i < 60; i++) {
+               s.integrate(1.0F / 60.0F, 0.0F, 0.0F, 0.0F, true, true, CF);
+               maxX = Math.max(maxX, Math.abs(CF[bf.gfx.CameraFeedback.O_SHAKE_X]));
+               maxRoll = Math.max(maxRoll, Math.abs(CF[bf.gfx.CameraFeedback.O_ROLL]));
+            }
+
+            check("r18/w4: shake 0% fully disables translational shake + roll",
+               maxX == 0.0F && maxRoll < 1.0E-6F);
+         } finally {
+            bf.gfx.FeelSettings.overrideForTest(1.0F, 1.0F, 1.0F, 1.0F);
+         }
+
+         // -- 6) the FOV kick channel (the dash punch, decaying exp(-dt*9))
+         bf.gfx.CameraFeedback k = new bf.gfx.CameraFeedback();
+         k.dash();
+         check("r18/w4: the FOV channel takes the dash punch (+7 deg)",
+            Math.abs(k.fovKick() - 7.0F) < 0.01F);
+         k.integrate(0.25F, 0.0F, 0.0F, 0.0F, true, true, CF);
+         check("r18/w4: the FOV kick decays (7 -> " + String.format("%.2f", k.fovKick()) + " over 250 ms)",
+            k.fovKick() < 7.0F * 0.6F);
+         // R2/T1: the hit-stop channel is presentation-only (B3) and scaled
+         k.lightHit();
+         check("r18/w4: the connect hit-stop is 34 ms * hitStopScale on the presentation clock",
+            Math.abs(k.hitStopMs() - 34.0F) < 0.01F);
+         k.integrate(0.016F, 0.0F, 0.0F, 0.0F, true, true, CF);
+         check("r18/w4: an open hit-stop window publishes the 0.06 presentation timeScale",
+            CF[bf.gfx.CameraFeedback.O_TIME_SCALE] == 0.06F && k.inHitStop());
 
          // -- 7) the FEEL + TP rows are real registry rows with persistence keys
          try {

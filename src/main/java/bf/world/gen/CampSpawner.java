@@ -13,6 +13,31 @@ public final class CampSpawner {
    private final WorldGen gen;
    private final World world;
    public final Map<Integer, Integer> stamped = new LinkedHashMap<>();
+   // ---------------------------------------------------------------------
+   // STAGE-3A: the socket's authored structure, honored. Every campSocket in
+   // macro_sites.json carries a `structure` pick (MacroSiteRegistry rolls
+   // one deterministically from the socket's `structures` list:
+   // habitat_theta_7 / perimeter_watchtower / raider_camp_outpost /
+   // industrial_kiln_foundry ...) - before Stage-3A CampSpawner IGNORED it
+   // and stamped the same hard-coded tent ring everywhere. Now the chosen
+   // template stamps BESIDE the camp disc (pushed radially outward from
+   // world origin by the disc radius + a margin, so the proven camp core -
+   // tents, sentry turret, transformer, loot pod, CampSystem spawn - stays
+   // byte-identical while the socket's structure makes the camp read as
+   // what it IS). The stamps ride the FULL structure path (building mode:
+   // the template's own support columns adapt down to the real ground, the
+   // terrain never changes) and are memoized per socket for the headless
+   // battery + provenance.
+   // ---------------------------------------------------------------------
+   /** socketKey -> the honored structure key ("<stratum>#<index>"). */
+   public final Map<String, String> campStructures = new LinkedHashMap<>();
+   /** socketKey -> {ax, ay, az} of the honored structure placement. */
+   public final Map<String, int[]> campStructureAnchor = new LinkedHashMap<>();
+   /** socketKey|structureKey -> stamped cell count (the full footprint,
+   * across chunks, per SOCKET so neighbor sockets sharing a structure pick
+   * never pollute each other's accounting). */
+   public final Map<String, Long> campStructureCells = new LinkedHashMap<>();
+   private final Map<String, int[]> campStructureCache = new LinkedHashMap<>();
 
    public CampSpawner(World var1, WorldGen var2) {
       this.world = var1;
@@ -36,6 +61,77 @@ public final class CampSpawner {
             int var13 = (int)Math.ceil(var10.radius) + 3;
             if (var11 + var13 >= var2 && var11 - var13 <= var2 + 15 && var12 + var13 >= var3 && var12 - var13 <= var3 + 15) {
                this.stampCamp(var10, var9, var1);
+            }
+
+            // STAGE-3A: honor the socket's authored structure - the template
+            // stamps its own intersection in EVERY chunk its footprint
+            // touches (independently of the smaller camp disc).
+            this.stampSocketStructure(var10, var7.intValue(), var9, var1);
+         }
+      }
+   }
+
+   /** Resolve (once, memoized) where the socket's chosen structure lands:
+   * anchored at the authored anchor, pushed radially outward from world
+   * origin by (disc radius + 6 + half the larger footprint axis) so the
+   * template sits beside the camp, not on its tents. Returns null when the
+   * socket has no stampable template (unknown key or StructureLoader not
+   * wired) - the hard-coded camp core still stamps in that case. */
+   private int[] socketStructureAt(MacroSiteRegistry.CampSocket var1, int var2, int var3) {
+      String var4 = var2 + "#" + var3;
+      int[] var5 = this.campStructureCache.get(var4);
+      if (var5 != null) {
+         return var5.length == 0 ? null : var5;
+      } else {
+         String var6 = var1.structure;
+         StructureLoader.Landmark var7 = var6 != null && this.gen.landmarks != null
+            ? this.gen.landmarks.get(var6)
+            : null;
+         if (var7 == null) {
+            if (var6 != null) {
+               System.out.println("[camps] socket " + var4 + " structure '" + var6 + "' has no loaded template - keeping the procedural camp core");
+            }
+
+            this.campStructureCache.put(var4, new int[0]);
+            return null;
+         } else {
+            double var8 = Math.hypot(var1.cx, var1.cz);
+            double var10 = var8 > 1.0E-4 ? var1.cx / var8 : 1.0;
+            double var12 = var8 > 1.0E-4 ? var1.cz / var8 : 0.0;
+            int var14 = (int)Math.round(var1.cx + var10 * (var1.radius + 6.0 + (double)Math.max(var7.w, var7.d) / 2.0));
+            int var15 = (int)Math.round(var1.cz + var12 * (var1.radius + 6.0 + (double)Math.max(var7.w, var7.d) / 2.0));
+            // the authored anchor lands at the push-out point (anchorX/Z
+            // offsets INSIDE the template), at the camp's own ground level
+            // - the template's support columns adapt down from there.
+            int var16 = Math.max(64, this.gen.heightAt((int)Math.round(var1.cx), (int)Math.round(var1.cz)));
+            int var17 = var14 - (var7.hasAnchor ? var7.anchorX : var7.w / 2);
+            int var18 = var15 - (var7.hasAnchor ? var7.anchorZ : var7.d / 2);
+            int[] var19 = new int[]{var17, var16, var18};
+            this.campStructureCache.put(var4, var19);
+            this.campStructures.put(var4, var6);
+            this.campStructureAnchor.put(var4, var19);
+            return var19;
+         }
+      }
+   }
+
+   /** Stamp the socket's chosen structure where it intersects this chunk
+   * (building mode: support columns down, no terrain modification) and
+   * count the cells for the battery. */
+   private void stampSocketStructure(MacroSiteRegistry.CampSocket var1, int var2, int var3, Chunk var4) {
+      int[] var5 = this.socketStructureAt(var1, var2, var3);
+      if (var5 != null) {
+         StructureLoader.Landmark var6 = this.gen.landmarks.get(var1.structure);
+         if (var5[0] < var4.cx * 16 + 16 && var5[0] + var6.w > var4.cx * 16 && var5[2] < var4.cz * 16 + 16 && var5[2] + var6.d > var4.cz * 16) {
+            StructureLoader.Placement var7 = new StructureLoader.Placement();
+            var7.landmark = var6;
+            var7.ax = var5[0];
+            var7.ay = var5[1];
+            var7.az = var5[2];
+            var7.medianY = var5[1] - 1;
+            long var8 = this.gen.landmarks.stampCampSocket(var7, var4);
+            if (var8 > 0L) {
+               this.campStructureCells.merge(var2 + "#" + var3 + "|" + var6.key, var8, Long::sum);
             }
          }
       }

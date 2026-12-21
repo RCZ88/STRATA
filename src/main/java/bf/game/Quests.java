@@ -12,21 +12,21 @@ public final class Quests {
    public double deepestY = 999.0;
    private int index = 0;
    private int killsAtStageStart;
-   private final Quests.Hooks hooks;
+   private final Hooks hooks;
    private int checkCd;
-   private static final Quests.Q[] CHAIN = new Quests.Q[]{
-      new Quests.Q("BREAK GROUND", "MINE 10 BLOCKS", 25),
-      new Quests.Q("SETTLER", "PLACE 20 BLOCKS", 25),
-      new Quests.Q("FIRST BLOOD", "SLAY 3 STRATA CREATURES", 60),
-      new Quests.Q("EXPLORER", "DISCOVER 3 BIOMES", 60),
-      new Quests.Q("DEEP DELVER", "DESCEND BELOW Y=30", 40),
-      new Quests.Q("MONSTER SLAYER", "SLAY 10 STRATA CREATURES", 120),
-      new Quests.Q("CROWN BREAKER", "FELL THE BRAMBLE SENTINEL", 300),
-      new Quests.Q("WORLD WANDERER", "DISCOVER 8 BIOMES", 200)
+   private static final Q[] CHAIN = new Q[]{
+      new Q("BREAK GROUND", "MINE 10 BLOCKS", 25),
+      new Q("SETTLER", "PLACE 20 BLOCKS", 25),
+      new Q("FIRST BLOOD", "SLAY 3 STRATA CREATURES", 60),
+      new Q("EXPLORER", "DISCOVER 3 BIOMES", 60),
+      new Q("DEEP DELVER", "DESCEND BELOW Y=30", 40),
+      new Q("MONSTER SLAYER", "SLAY 10 STRATA CREATURES", 120),
+      new Q("CROWN BREAKER", "FELL THE BRAMBLE SENTINEL", 300),
+      new Q("WORLD WANDERER", "DISCOVER 8 BIOMES", 200)
    };
    private static final int BOSS_STAGE = 6;
 
-   public Quests(Quests.Hooks var1) {
+   public Quests(Hooks var1) {
       this.hooks = var1;
    }
 

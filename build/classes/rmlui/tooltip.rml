@@ -1,0 +1,43 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="theme.rcss"/>
+        <title>STRATA - Tooltips</title>
+    </head>
+    <body data-model="ui">
+        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div class="panel-elevated" style="width: 560px; padding: 22px 26px;">
+                <div class="h1">TOOLTIP DEMO</div>
+                <div class="small">Hover an element to inspect it. Gamepad: move focus with the stick.</div>
+                <div class="spacer-v"/>
+                <div class="row tooltip-anchor">
+                    <div class="row-label">Shadows</div>
+                    <span class="hud-chip">HOVER ME</span>
+                    <div class="tooltip">
+                        <div class="h2">Shadow cascades</div>
+                        <div class="small">Renders the scene from the light 1-4 times per frame.</div>
+                        <div class="spacer-v"/>
+                        <div class="mono">Cost: ~1.4ms at 1080p HIGH on the reference laptop.</div>
+                        <div class="mono warn">Turn OFF on Intel iGPU for stable 60.</div>
+                    </div>
+                </div>
+                <div class="row tooltip-anchor">
+                    <div class="row-label">Render scale</div>
+                    <span class="hud-chip">HOVER ME</span>
+                    <div class="tooltip">
+                        <div class="h2">Render scale</div>
+                        <div class="small">Renders the 3D scene at a fraction and upscales.</div>
+                        <div class="mono">75% ≈ 31% fewer pixels. Keeps authored 16px tile density.</div>
+                    </div>
+                </div>
+                <div class="row tooltip-anchor">
+                    <div class="row-label">TAA + Sharpen</div>
+                    <span class="hud-chip">HOVER ME</span>
+                    <div class="tooltip">
+                        <div class="h2">Temporal AA</div>
+                        <div class="small">Blends the last frames. Voxel edges smooth; test OFF if pixel art softens.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

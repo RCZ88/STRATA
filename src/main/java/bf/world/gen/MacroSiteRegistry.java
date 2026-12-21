@@ -12,9 +12,9 @@ import java.util.List;
 
 public final class MacroSiteRegistry {
    private final long seed;
-   private final List<MacroSiteRegistry.ReservedSite> sites = new ArrayList<>();
-   private final List<MacroSiteRegistry.ReservedSite> sumps = new ArrayList<>();
-   private final List<MacroSiteRegistry.CampSocket> campSockets = new ArrayList<>();
+   private final List<ReservedSite> sites = new ArrayList<>();
+   private final List<ReservedSite> sumps = new ArrayList<>();
+   private final List<CampSocket> campSockets = new ArrayList<>();
 
    private MacroSiteRegistry(long var1) {
       this.seed = var1;
@@ -35,7 +35,7 @@ public final class MacroSiteRegistry {
          }
 
          for (JsonElement var17 : var4.getAsJsonArray("sumps")) {
-            MacroSiteRegistry.ReservedSite var7 = parseSite(var17.getAsJsonObject());
+            ReservedSite var7 = parseSite(var17.getAsJsonObject());
             var7.type = "sump";
             var7.profile = "sump_cylinder";
             var2.sumps.add(var7);
@@ -48,7 +48,7 @@ public final class MacroSiteRegistry {
          System.err.println("[macro-sites] registry JSON failed: " + var11);
       }
 
-      for (MacroSiteRegistry.ReservedSite var13 : allOf(var2)) {
+      for (ReservedSite var13 : allOf(var2)) {
          double var16 = var13.cx;
          double var19 = Math.toRadians(var13.cz);
          var13.cx = Math.cos(var19) * var16;
@@ -58,14 +58,14 @@ public final class MacroSiteRegistry {
       return var2;
    }
 
-   private static List<MacroSiteRegistry.ReservedSite> allOf(MacroSiteRegistry var0) {
+   private static List<ReservedSite> allOf(MacroSiteRegistry var0) {
       ArrayList var1 = new ArrayList<>(var0.sites);
       var1.addAll(var0.sumps);
       return var1;
    }
 
-   private static MacroSiteRegistry.ReservedSite parseSite(JsonObject var0) {
-      MacroSiteRegistry.ReservedSite var1 = new MacroSiteRegistry.ReservedSite();
+   private static ReservedSite parseSite(JsonObject var0) {
+      ReservedSite var1 = new ReservedSite();
       var1.id = var0.has("id") ? var0.get("id").getAsString() : "site";
       var1.type = var0.has("type") ? var0.get("type").getAsString() : "macro_landmark";
       var1.stratum = var0.has("stratum") ? var0.get("stratum").getAsInt() : 1;
@@ -109,7 +109,7 @@ public final class MacroSiteRegistry {
          Rng var17 = Rng.seed2(this.seed, 20859, var2 * 1000 + var16, 0);
          double var11 = var17.nextDouble() * Math.PI * 2.0;
          double var13 = var4 + var17.nextDouble() * (var6 - var4);
-         MacroSiteRegistry.CampSocket var15 = new MacroSiteRegistry.CampSocket();
+         CampSocket var15 = new CampSocket();
          var15.stratum = var2;
          var15.cx = Math.cos(var11) * var13;
          var15.cz = Math.sin(var11) * var13;
@@ -119,22 +119,22 @@ public final class MacroSiteRegistry {
       }
    }
 
-   public List<MacroSiteRegistry.ReservedSite> sites() {
+   public List<ReservedSite> sites() {
       return this.sites;
    }
 
-   public List<MacroSiteRegistry.ReservedSite> sumps() {
+   public List<ReservedSite> sumps() {
       return this.sumps;
    }
 
-   public List<MacroSiteRegistry.CampSocket> campSockets() {
+   public List<CampSocket> campSockets() {
       return this.campSockets;
    }
 
-   public List<MacroSiteRegistry.CampSocket> campSockets(int var1) {
+   public List<CampSocket> campSockets(int var1) {
       ArrayList var2 = new ArrayList();
 
-      for (MacroSiteRegistry.CampSocket var4 : this.campSockets) {
+      for (CampSocket var4 : this.campSockets) {
          if (var4.stratum == var1) {
             var2.add(var4);
          }
@@ -143,14 +143,14 @@ public final class MacroSiteRegistry {
       return var2;
    }
 
-   public MacroSiteRegistry.ReservedSite site(String var1) {
-      for (MacroSiteRegistry.ReservedSite var3 : this.sites) {
+   public ReservedSite site(String var1) {
+      for (ReservedSite var3 : this.sites) {
          if (var3.id.equals(var1)) {
             return var3;
          }
       }
 
-      for (MacroSiteRegistry.ReservedSite var5 : this.sumps) {
+      for (ReservedSite var5 : this.sumps) {
          if (var5.id.equals(var1)) {
             return var5;
          }
@@ -172,7 +172,7 @@ public final class MacroSiteRegistry {
       return var3;
    }
 
-   private double padTarget(MacroSiteRegistry.ReservedSite var1, double var2) {
+   private double padTarget(ReservedSite var1, double var2) {
       String var4 = var1.profile;
       byte var5 = -1;
       switch (var4.hashCode()) {
@@ -192,7 +192,7 @@ public final class MacroSiteRegistry {
    }
 
    public boolean reservedNear(int var1, int var2, int var3) {
-      for (MacroSiteRegistry.ReservedSite var6 : allOf(this)) {
+      for (ReservedSite var6 : allOf(this)) {
          double var7 = var6.radius + var6.skirt + (double)var3 * 0.5;
          if (Math.hypot((double)var1 - var6.cx, (double)var2 - var6.cz) < var7) {
             return true;
@@ -203,10 +203,10 @@ public final class MacroSiteRegistry {
    }
 
    public double[] nearestSiteCenter(int var1, int var2) {
-      MacroSiteRegistry.ReservedSite var3 = null;
+      ReservedSite var3 = null;
       double var4 = Double.MAX_VALUE;
 
-      for (MacroSiteRegistry.ReservedSite var8 : allOf(this)) {
+      for (ReservedSite var8 : allOf(this)) {
          double var9 = Math.hypot((double)var1 - var8.cx, (double)var2 - var8.cz);
          if (var9 < var4) {
             var4 = var9;

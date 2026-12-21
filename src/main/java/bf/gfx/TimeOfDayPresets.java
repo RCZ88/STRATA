@@ -3,14 +3,14 @@ package bf.gfx;
 import org.joml.Vector3f;
 
 public final class TimeOfDayPresets {
-   private static final TimeOfDayPresets.Keyframe[] KEYS = new TimeOfDayPresets.Keyframe[]{
-      new TimeOfDayPresets.Keyframe(
+   private static final Keyframe[] KEYS = new Keyframe[]{
+      new Keyframe(
          0.0F, new float[]{2.4F, 1.05F, 0.45F}, new float[]{0.35F, 0.45F, 0.72F}, new float[]{0.14F, 0.11F, 0.1F}, new float[]{0.55F, 0.4F, 0.34F}, 0.55F, 2.8F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.08F, new float[]{4.1F, 3.0F, 1.8F}, new float[]{0.5F, 0.74F, 1.18F}, new float[]{0.26F, 0.21F, 0.15F}, new float[]{0.5F, 0.62F, 0.8F}, 0.45F, 2.4F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.25F,
          new float[]{4.75F, 4.2F, 3.45F},
          new float[]{0.58F, 0.84F, 1.38F},
@@ -19,7 +19,7 @@ public final class TimeOfDayPresets {
          0.4F,
          2.2F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.42F,
          new float[]{3.95F, 2.75F, 1.65F},
          new float[]{0.5F, 0.68F, 1.05F},
@@ -28,7 +28,7 @@ public final class TimeOfDayPresets {
          0.45F,
          2.4F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.5F,
          new float[]{2.65F, 0.95F, 0.38F},
          new float[]{0.32F, 0.36F, 0.64F},
@@ -37,7 +37,7 @@ public final class TimeOfDayPresets {
          0.55F,
          2.9F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.56F,
          new float[]{0.55F, 0.6F, 0.88F},
          new float[]{0.18F, 0.25F, 0.48F},
@@ -46,7 +46,7 @@ public final class TimeOfDayPresets {
          0.85F,
          3.4F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.75F,
          new float[]{0.36F, 0.45F, 0.72F},
          new float[]{0.11F, 0.16F, 0.3F},
@@ -55,7 +55,7 @@ public final class TimeOfDayPresets {
          1.0F,
          3.6F
       ),
-      new TimeOfDayPresets.Keyframe(
+      new Keyframe(
          0.94F,
          new float[]{0.55F, 0.52F, 0.78F},
          new float[]{0.17F, 0.22F, 0.42F},
@@ -69,7 +69,7 @@ public final class TimeOfDayPresets {
    private TimeOfDayPresets() {
    }
 
-   public static void sample(float var0, TimeOfDayPresets.Sample var1) {
+   public static void sample(float var0, Sample var1) {
       float var2 = var0 - (float)Math.floor((double)var0);
       int var3 = KEYS.length - 1;
       boolean var4 = false;
@@ -91,7 +91,7 @@ public final class TimeOfDayPresets {
          }
       }
 
-      TimeOfDayPresets.Keyframe var10 = KEYS[0];
+      Keyframe var10 = KEYS[0];
       var1.sunColor.set(var10.sunRGB[0], var10.sunRGB[1], var10.sunRGB[2]);
       var1.skyAmbient.set(var10.skyRGB[0], var10.skyRGB[1], var10.skyRGB[2]);
       var1.groundBounce.set(var10.groundRGB[0], var10.groundRGB[1], var10.groundRGB[2]);
