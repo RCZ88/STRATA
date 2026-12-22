@@ -138,7 +138,7 @@ public final class GLGate {
    private static int docPlatX;
    private static int docPlatY;
    private static int docPlatZ;
-   private static final List<int[]> docPlatBlocks = new ArrayList<>();
+   private static final java.util.List<int[]> docPlatBlocks = new java.util.ArrayList<>();
    private static int docWpnIdx;
    private static final String[] DOC_WPNS = new String[]{"cutter_blade", "arc_pike", "breaker_maul"};
    private static final String[] BOSSDOC_VIEWS = new String[]{
@@ -1110,8 +1110,8 @@ public final class GLGate {
    private static final String[] TREE_SPECIES = {
       "tree_sluice_cedar", "tree_cinder_banyan", "tree_spire_cypress", "tree_abyssal_mangrove"
    };
-   private static final List<int[]> treeTargets = new ArrayList<>();
-   private static final List<String> treeTargetKeys = new ArrayList<>();
+   private static final java.util.List<int[]> treeTargets = new java.util.ArrayList<>();
+   private static final java.util.List<String> treeTargetKeys = new java.util.ArrayList<>();
    private static int treeIdx = -1;
    private static int treeShot = 0;      // 0 arrive, 1 far, 2 mid, 3 near
    private static double treeBaseY = 64;
@@ -1121,7 +1121,7 @@ public final class GLGate {
    private static void treesBegin(World world, Player player) {
       int pcx = Math.floorDiv((int)Math.floor(player.x), 16);
       int pcz = Math.floorDiv((int)Math.floor(player.z), 16);
-      java.util.Map<String, List<int[]>> cands = new java.util.LinkedHashMap<>();
+      java.util.Map<String, java.util.List<int[]>> cands = new java.util.LinkedHashMap<>();
       java.util.Map<String, Integer> seen = new java.util.HashMap<>();
       int foundRings = 0;
       // spiral out to 24 rings (384 blocks): strata are regional, so each
@@ -1146,7 +1146,7 @@ public final class GLGate {
                         if (world.gen.reservedAt(a.x, a.z)
                             || world.gen.reservedAt(a.x + 1, a.z) || world.gen.reservedAt(a.x - 1, a.z)
                             || world.gen.reservedAt(a.x, a.z + 1) || world.gen.reservedAt(a.x, a.z - 1)) continue;
-                        List<int[]> list = cands.computeIfAbsent(sp, k -> new ArrayList<>());
+                        java.util.List<int[]> list = cands.computeIfAbsent(sp, k -> new java.util.ArrayList<>());
                         int rank = a.key.endsWith("_xl") ? 3 : a.key.endsWith("_l") ? 2 : 1;
                         if (list.size() >= 3) continue;
                         boolean dup = false;
@@ -1163,7 +1163,7 @@ public final class GLGate {
          // keep spiraling until every species has candidates or the ring cap
       }
       for (String sp : TREE_SPECIES) {
-         List<int[]> list = cands.getOrDefault(sp, new ArrayList<>());
+         java.util.List<int[]> list = cands.getOrDefault(sp, new java.util.ArrayList<>());
          list.sort((a, b) -> Integer.compare(b[2], a[2])); // largest first
          for (int[] t : list) {
             treeTargets.add(t);
@@ -1184,7 +1184,7 @@ public final class GLGate {
       // "[death] Fell from a high place"). CREATIVE flight is legal and
       // invulnerable - exactly what a screenshot photographer needs.
       try {
-         player.mode = Player.Mode.CREATIVE;
+         player.mode = bf.entity.Player.Mode.CREATIVE;
       } catch (Throwable t) {
          System.err.println("[trees] creative switch failed (fall risk): " + t);
       }
@@ -1455,9 +1455,14 @@ public final class GLGate {
       // STAGE-3A: close the native RmlUi context BEFORE the hard exit so the
       // teardown cannot land inside in-flight RmlUi frame code (the post-report
       // hs_err crash class every rmlui-mode run left behind).
-      if (rmlUiMode) {
-         bf.ui.rml.RmlUi.shutdown();
-      }
+      // R26 (KING TIDE, W-N completion): EVERY gate mode exits through here -
+      // the trees/combat/f3/uiproto runs boot the RmlUi production host too,
+      // and their System.exit was skipping the teardown entirely: the element
+      // pool outlived the process and the .so's static destructor walked the
+      // freed parent chains at exit (the leaked-element WARN flood + the
+      // post-exit SIGSEGV the R26 trees run reproduced). Ui.shutdown() is
+      // safe when nothing booted (all guards no-op).
+      bf.ui.Ui.shutdown();
       boolean ok = failures.isEmpty() && glErrors == 0;
       System.exit(ok ? 0 : 1);
    }
@@ -1775,8 +1780,25 @@ public final class GLGate {
       return null;
    }
 
+   /** R27 helper: parse the first "scrollTop=N" out of an nDebugScrollInfo
+    *  dump (returns -1 when the dump carries no scroller at all). */
+   private static String uiScrollBefore = "";
+
+   private static int r27ScrollTop(String info) {
+      int i = info == null ? -1 : info.indexOf("scrollTop=");
+      if (i < 0) return -1;
+      int start = i + "scrollTop=".length();
+      int end = start;
+      while (end < info.length() && Character.isDigit(info.charAt(end))) end++;
+      try {
+         return Integer.parseInt(info.substring(start, end));
+      } catch (NumberFormatException e) {
+         return -1;
+      }
+   }
+
    private static void rmlUiPhase(long window, Renderer renderer, World world,
-                                  Player player, GameState state, Inventory inv, ChunkManager manager) {
+                                  Player player, GameState state, Inventory inv, bf.world.ChunkManager manager) {
       phaseFrame++;
       if (uiStep == 0) {
          if (!bf.ui.Ui.rml() || !bf.ui.rml.RmlUi.bootedStatic()) {
@@ -1820,7 +1842,7 @@ public final class GLGate {
             }
             // PROOF: the settings rows are registry-driven
             Object rows = bf.ui.kit.KitDocument.MODEL.get("set.graphics.rows");
-            if (rows instanceof List<?> l && !l.isEmpty()) {
+            if (rows instanceof java.util.List<?> l && !l.isEmpty()) {
                pass("rmlui: settings rows registry-driven (" + l.size() + " graphics rows in the model)");
             } else {
                fail("rmlui: settings rows missing from the model");
@@ -1859,7 +1881,41 @@ public final class GLGate {
          bf.ui.Ui.render();
          shot(renderer, "r22_settings_after_click_1280x720.png");
          // STAGE-3B diagnostics: the live scrollbar state of the settings list
-         System.out.println("[r22-gate] settings scroll state: " + bf.ui.rml.RmlUi.debugScrollInfo("settings"));
+         uiScrollBefore = bf.ui.rml.RmlUi.debugScrollInfo("settings");
+         System.out.println("[r22-gate] settings scroll state: " + uiScrollBefore);
+         // R27 SCROLL-CLIP PROBE (the operator's 'st-scroll doesn't clip' report):
+         // park the mouse over the settings list, wheel it to the bottom, and
+         // prove (a) the scrollTop actually moved (the list scrolls; RmlUi 6
+         // smooth-scrolls 80 dp per wheel unit, so the telemetry is read in
+         // the SETTLED sub-step below, after the animation), and (b) the
+         // capture pair proves scrolled-away rows are clipped.
+         bf.ui.rml.RmlUi.get().mouseMove(640, 400);
+         for (int r27i = 0; r27i < 24; r27i++) {
+            bf.ui.rml.RmlUi.get().scroll(-3);
+         }
+         uiStep = 121;   // the settled-capture sub-step
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 121 && phaseFrame >= SETTLE_FRAMES * 3) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         shot(renderer, "r27_settings_scrolled_1280x720.png");
+         String r27ScrollAfter = bf.ui.rml.RmlUi.debugScrollInfo("settings");
+         System.out.println("[r27-gate] settings scroll state after wheel: " + r27ScrollAfter);
+         // parse "scrollTop=" from both dumps: the list must actually scroll
+         int topBefore = r27ScrollTop(uiScrollBefore);
+         int topAfter = r27ScrollTop(r27ScrollAfter);
+         if (topAfter > topBefore) {
+            pass(String.format(java.util.Locale.ROOT,
+               "r27 scroll: the settings list wheels down (scrollTop %d -> %d, native wheel path live)",
+               topBefore, topAfter));
+         } else {
+            fail(String.format(java.util.Locale.ROOT,
+               "r27 scroll: the settings list did NOT scroll (scrollTop %d -> %d) - the wheel path is dead",
+               topBefore, topAfter));
+         }
          // PROOF: APPLY fires through the real path (registry apply + toast)
          bf.ui.rml.RmlUi.clickById("settings", "btn-apply");
          if (bf.ui.Ui.toastCount() > 0) {
@@ -1894,12 +1950,12 @@ public final class GLGate {
          if (uiStep == 13) {
             Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
             Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
-            if (hotbar instanceof List<?> l1 && l1.size() == 9) {
+            if (hotbar instanceof java.util.List<?> l1 && l1.size() == 9) {
                pass("rmlui: hotbar rows bound (9 slots)");
             } else {
                fail("rmlui: hotbar rows binding broken");
             }
-            if (pack instanceof List<?> l2 && l2.size() == 36) {
+            if (pack instanceof java.util.List<?> l2 && l2.size() == 36) {
                pass("rmlui: pack rows bound (36 slots)");
             } else {
                fail("rmlui: pack rows binding broken");
@@ -2134,8 +2190,8 @@ public final class GLGate {
     * the blended palette against the authored stratum row (+ the region curl
     * where the vantage proves it), and capture the evidence shot. */
    private static void captureStrataVantage(Renderer renderer, World world, int var0) {
-      java.nio.FloatBuffer var1 = ByteBuffer.allocateDirect(16)
-         .order(ByteOrder.nativeOrder()).asFloatBuffer();
+      java.nio.FloatBuffer var1 = java.nio.ByteBuffer.allocateDirect(16)
+         .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
       int var2 = renderer.stage3aBiomeUbo();
       GL45C.glBindBuffer(35345, var2);
       GL45C.glGetBufferSubData(35345, 0L, var1);
@@ -2429,12 +2485,12 @@ public final class GLGate {
          // PROOF: the grids bound to the REAL PlayerInventory (9 hotbar + 36 pack = v6 6x6 grid)
          Object hotbar = bf.ui.kit.KitDocument.MODEL.get("inv.hotbar");
          Object pack = bf.ui.kit.KitDocument.MODEL.get("inv.pack");
-         if (hotbar instanceof List<?> l1 && l1.size() == 9) {
+         if (hotbar instanceof java.util.List<?> l1 && l1.size() == 9) {
             pass("uiprod: hotbar grid bound to PlayerInventory (9 slots)");
          } else {
             fail("uiprod: hotbar grid binding broken");
          }
-         if (pack instanceof List<?> l2 && l2.size() == 36) {
+         if (pack instanceof java.util.List<?> l2 && l2.size() == 36) {
             pass("uiprod: pack grid bound to PlayerInventory (36 slots, the v6 6x6 pack)");
          } else {
             fail("uiprod: pack grid binding broken");
@@ -2506,8 +2562,8 @@ public final class GLGate {
          // the R14 clip-boundary batch defect (0 text pixels - the whole
          // button batch was scissored away by the scroll-area below it).
          {
-            ByteBuffer px = ByteBuffer.allocateDirect(4 * 200 * 50)
-                .order(ByteOrder.nativeOrder());
+            java.nio.ByteBuffer px = java.nio.ByteBuffer.allocateDirect(4 * 200 * 50)
+                .order(java.nio.ByteOrder.nativeOrder());
             GL45C.glReadPixels(60, 720 - 130, 200, 50, 6408, 5121, px);
             int light = 0;
             for (int i = 0; i < 200 * 50; i++) {
@@ -2524,7 +2580,7 @@ public final class GLGate {
          }
          // PROOF: real recipes bound with per-recipe availability facts
          Object rows = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-         int recipeCount = rows instanceof List<?> l ? l.size() : 0;
+         int recipeCount = rows instanceof java.util.List<?> l ? l.size() : 0;
          if (recipeCount == bf.game.Crafting.all().size()) {
             pass("uiprod: crafting bound to the authoritative recipe list ("
                + recipeCount + " rows)");
@@ -2548,7 +2604,7 @@ public final class GLGate {
                bf.ui.kit.KitApp.show("crafting");
                bf.ui.kit.KitApp.update(1.0F / 60.0F); // rebind with the seeded inventory
                Object rows2 = bf.ui.kit.KitDocument.MODEL.get("craft.recipes");
-               List<?> rlist2 = rows2 instanceof List<?> l ? l : List.of();
+               java.util.List<?> rlist2 = rows2 instanceof java.util.List<?> l ? l : java.util.List.of();
                for (int i = 0; i < rlist2.size(); i++) {
                   Object o = rlist2.get(i);
                   if (o instanceof java.util.Map<?, ?> m && Boolean.TRUE.equals(m.get("craftable"))) {
@@ -2603,7 +2659,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_armor_1280x720.png");
          Object eqSlots = bf.ui.kit.KitDocument.MODEL.get("armor.slots");
-         if (eqSlots instanceof List<?> l4 && l4.size() == 4) {
+         if (eqSlots instanceof java.util.List<?> l4 && l4.size() == 4) {
             pass("uiprod: armor screen bound to Equipment (4 canonical slots)");
          } else {
             fail("uiprod: armor slots binding broken");
@@ -2659,7 +2715,7 @@ public final class GLGate {
             bf.ui.kit.KitApp.render();
             shot(renderer, "r17_armor_picker_1280x720.png");
             var pickerList = bf.ui.kit.KitDocument.MODEL.get("armor.picker");
-            if (pickerList instanceof List<?> pl && !pl.isEmpty()) {
+            if (pickerList instanceof java.util.List<?> pl && !pl.isEmpty()) {
                pass("uiprod: slot click opened the fitting picker ("
                   + pl.size() + " owned compatible piece(s) listed)");
                // select the first row -> COMPARE readout binds
@@ -2737,7 +2793,7 @@ public final class GLGate {
          bf.ui.kit.KitApp.render();
          shot(renderer, "r14_controls_1280x720.png");
          Object kbRows = bf.ui.kit.KitDocument.MODEL.get("kb.rows");
-         int kbCount = kbRows instanceof List<?> l ? l.size() : 0;
+         int kbCount = kbRows instanceof java.util.List<?> l ? l.size() : 0;
          if (kbCount == bf.game.Keybinds.all().size()) {
             pass("uiprod: controls screen bound to Keybinds (" + kbCount + " actions)");
          } else {
@@ -2769,8 +2825,8 @@ public final class GLGate {
          shot(renderer, "r14_codex_1280x720.png");
          Object topics = bf.ui.kit.KitDocument.MODEL.get("codex.topics");
          Object entries = bf.ui.kit.KitDocument.MODEL.get("codex.entries");
-         int topicCount = topics instanceof List<?> lt ? lt.size() : 0;
-         int entryCount = entries instanceof List<?> le ? le.size() : 0;
+         int topicCount = topics instanceof java.util.List<?> lt ? lt.size() : 0;
+         int entryCount = entries instanceof java.util.List<?> le ? le.size() : 0;
          if (topicCount > 0 && entryCount > 0) {
             pass("uiprod: codex bound to GuideData (" + topicCount + " topics, "
                + entryCount + " entries)");
@@ -2797,9 +2853,9 @@ public final class GLGate {
          }
          // PROOF 2: a row stage -> live renderer apply -> rollback path
          boolean shadowsBefore = renderer.rtx.shadows;
-         bf.gfx.SettingsRegistry.stage("graphics.ssr", !Settings.get().bool("ssr"));
+         bf.gfx.SettingsRegistry.stage("graphics.ssr", !bf.gfx.Settings.get().bool("ssr"));
          bf.gfx.SettingsRegistry.apply();
-         boolean ssrAfter = Settings.get().bool("ssr");
+         boolean ssrAfter = bf.gfx.Settings.get().bool("ssr");
          pass("uiprod: registry->Settings live value verified (ssr=" + ssrAfter + ")");
          if (bf.gfx.SettingsRegistry.hasPendingChanges()) {
             fail("uiprod: registry reports pending changes after apply");
@@ -3028,8 +3084,8 @@ public final class GLGate {
    }
 
    private static int probeBright(int x0, int y0, int w, int h) {
-      ByteBuffer pb = ByteBuffer.allocateDirect(4 * w * h)
-          .order(ByteOrder.nativeOrder());
+      java.nio.ByteBuffer pb = java.nio.ByteBuffer.allocateDirect(4 * w * h)
+          .order(java.nio.ByteOrder.nativeOrder());
       GL45C.glReadPixels(x0, 720 - y0 - h, w, h, 6408, 5121, pb);
       int n = 0;
       for (int i = 0; i < w * h; i++) {

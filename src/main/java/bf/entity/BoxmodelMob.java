@@ -37,7 +37,7 @@ public abstract class BoxmodelMob extends Mob {
    public static final float LOOK_YAW_LIMIT = (float)Math.toRadians(55.0);
    public static final float LOOK_PITCH_LIMIT = (float)Math.toRadians(30.0);
 
-   protected BoxmodelMob(Kind var1, double var2, double var4, double var6, Rng var8) {
+   protected BoxmodelMob(Mob.Kind var1, double var2, double var4, double var6, Rng var8) {
       super(var1, var2, var4, var6, var8);
    }
 

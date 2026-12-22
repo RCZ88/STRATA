@@ -1,0 +1,38 @@
+== A1 HEAD ==
+03d5a93f1fe0fc37da82bfc36a08118208fde671 2026-12-15 08:40:08 +0000 R14B DOWNLOAD FIX (root cause found and eliminated): every previous zip link died because download/*.zip is gitignored, so the recycle between chat messages pruned each zip from the download folder and the user clicked a dead file - proven by this round: all 87 git-tracked download files survived the recycles while every untracked zip vanished (largest survivor 2,504,277 bytes). The release is now served persistently, both tiers git-tracked: (A) the four verified R14B part zips (18,082,290 / 18,562,298 / 11,553,749 / 8,982,401 bytes, byte-identical blobs to backup_r14 so zero new git storage) now also live in download/; (B) bulletproof fallback: the single zip rebuilt from the parts (57,006,276 bytes, 2493 entries, sha256 eb369bdb, content proven == the documented 6a881b2d release by full per-file hash diff of all 2355 files) split into 24 chunks of <=2,450,000 bytes each, below the largest empirically proven-surviving file size, plus STRATA_R14_JOIN_WINDOWS.bat and STRATA_R14_JOIN_LINUX_MAC.sh joiners that rebuild, hash-check and extract the zip end to end. Round-trip proof: 24 chunks -> join -> extract -> 2355 files byte-identical to the four-part tree. README_R14_PARTS documents both paths; SHA256SUMS records every artifact hash. scripts/r14/make_chunked_release.py reproduces the whole pipeline.
+
+== A1 log12 ==
+03d5a93 R14B DOWNLOAD FIX (root cause found and eliminated): every previous zip 
+1a33e43 R14B PERF + FINAL RELEASE: the owner-pass placement contract recomputed 
+ad1ee06 R14B RELEASE: STRATA_R14_PLAYABLE_LATEST.zip rebuilt from the R14B tree 
+bb4abf3 R14B P2+P4: the tree phantom-anchor root cause fixed (owner-pass accepta
+96e0f84 R14B P2 (the tree corruption root cause + honest provenance): the region
+3a6920a R14B P1 part 1: docs/DESIGN.md - THE LIVING GRID canonical design system
+6b6bf37 R14B gates: the uiprod proofs follow the new production flows - craft pr
+9f32194 R14B P0 (all six user-reported defects, each traced to a root cause): P0
+238334d 2a846bfd-d1c3-49f2-846b-52f6e032de41
+320f300 R14 DISTRIBUTION SPLIT: the 48MB release zip exceeded ~20MB per-file dow
+8880247 R14 RECOVERY: sandbox recycle wiped the release zip, tools/ JDK, lib jar
+200257b 44127ea8-7377-4b0d-a248-41cd78163df1
+
+== A2 ancestry ==
+-- 61a7c25
+fatal: Not a valid object name 61a7c25
+fatal: Not a valid object name 61a7c25
+ancestor_exit=128
+-- f2cef56
+fatal: Not a valid object name f2cef56
+fatal: Not a valid object name f2cef56
+ancestor_exit=128
+-- 0154534
+fatal: Not a valid object name 0154534
+fatal: Not a valid object name 0154534
+ancestor_exit=128
+-- cbb8917
+fatal: Not a valid object name cbb8917
+fatal: Not a valid object name cbb8917
+ancestor_exit=128
+-- f1e2e7f
+fatal: Not a valid object name f1e2e7f
+fatal: Not a valid object name f1e2e7f
+ancestor_exit=128

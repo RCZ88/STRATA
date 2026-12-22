@@ -5,6 +5,8 @@ in float vBlk;
 in float vEmis;
 in float vLvl;   // flow level 0..1: 1 = source, lower = flowing
 in vec2 vFlow;   // Phase 8: dominant outflow direction (-1..1)
+in vec2 vWfSlope; // R27: the Gerstner field's analytic dY/dXZ (water.vert)
+in float vWfY;    // R27: the Gerstner height at this vertex (water.vert)
 
 uniform sampler2D uScene;   // opaque scene color
 uniform sampler2D uDepth;   // scene depth
@@ -252,6 +254,17 @@ void main() {
                          + u_time * 6.2831853 * uCurlFreq;
             float curlSlope = cos(curlPh) * uCurlAmp * curlK * 0.55;
             N = normalize(N + vec3(0.894, 0.0, 0.447) * curlSlope);
+        }
+        // R27 (the WaveField port): fold the Gerstner field's ANALYTIC slope
+        // (computed per-vertex in water.vert from the SAME uploaded wave set
+        // the CPU authority evaluates) into the horizontal-face normal, so
+        // specular + reflections read the world-seeded ocean swell exactly
+        // as the buoyancy feels it. Slope magnitude carries steepness-bounded
+        // terms; the blend is clamped so a rare crest alignment can never
+        // tip the normal below the surface plane.
+        if (!verticalFace && abs(vWfY) < 4.0) {
+            vec2 wfSlope = clamp(vWfSlope, vec2(-1.35), vec2(1.35));
+            N = normalize(N + vec3(wfSlope.x, 0.0, wfSlope.y) * 1.0);
         }
     }
     vec3 V = normalize(uCamPos - vPos);

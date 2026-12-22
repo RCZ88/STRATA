@@ -28,9 +28,9 @@ final class R14Checks {
 
     static bf.ui.kit.KitApp.Services services() {
         return new bf.ui.kit.KitApp.Services() {
-            @Override public GameState state() { return state; }
-            @Override public Player player() { return null; }
-            @Override public PlayerInventory inventory() { return inv; }
+            @Override public bf.game.GameState state() { return state; }
+            @Override public bf.entity.Player player() { return null; }
+            @Override public bf.game.PlayerInventory inventory() { return inv; }
             @Override public bf.item.Equipment equipment() { return equipment; }
             @Override public bf.item.WeaponLoadout loadout() { return new bf.item.WeaponLoadout(); }
             @Override public boolean creativeMode() { return false; }
@@ -39,7 +39,7 @@ final class R14Checks {
             @Override public void regenerate(long seed) { }
             @Override public int saveNow() { return 0; }
             @Override public void quit() { }
-            @Override public void dropStack(ItemStack stack) {
+            @Override public void dropStack(bf.game.ItemStack stack) {
                 if (stack != null && !stack.isEmpty()) dropped += stack.count;
             }
             @Override public boolean equipPiece(int itemId) {
@@ -81,7 +81,7 @@ final class R14Checks {
         for (ItemStack st : inv.slots) {
             if (!st.isEmpty()) n += st.count;
         }
-        ItemStack held = bf.ui.kit.KitApp.heldStack();
+        bf.game.ItemStack held = bf.ui.kit.KitApp.heldStack();
         if (held != null && !held.isEmpty()) n += held.count;
         for (int i = 0; i < 4; i++) {
             if (equipment.slot(i) > 0) n += 1;
@@ -205,8 +205,31 @@ final class R14Checks {
             check("r14 registry: schema r13.2 carries " + all.size() + " settings ("
                 + g + " graphics + " + d + " display + " + a + " audio + " + sim + " sim + " + cam + " camera)",
                 // R21 added graphics.waterWaves + graphics.textureQuality (+2)
-                // and display.renderDistance (+1): 15 + 9 + 5 + 3 + 20 = 52.
-                g == 15 && d == 9 && a == 5 && sim == 3 && cam == 20 && all.size() == 52);
+                // and display.renderDistance (+1). R25 DE-DUPLICATED the camera
+                // feel/tp block (it was registered twice since R18 - 9 rows
+                // rendered double on the CAMERA tab, the operator's "settings
+                // UI is overloaded" report; the R21 pin enshrined the inflated
+                // 52/20-camera count). Honest schema: 15 + 9 + 5 + 3 + 11 = 43.
+                g == 15 && d == 9 && a == 5 && sim == 3 && cam == 11 && all.size() == 43);
+            // R25: no row id may ever appear twice in ORDER (the duplicate
+            // registration class is now also loud at boot - this pins it).
+            java.util.Set<String> seenIds = new java.util.HashSet<>();
+            boolean dupes = false;
+            for (var st : all) {
+                if (seenIds.contains(st.id)) dupes = true;
+                seenIds.add(st.id);
+            }
+            check("r25 registry: no duplicate row ids in the ordered schema (43 unique)",
+                !dupes && seenIds.size() == 43);
+            // R25: fractional rows carry honest steps so sliders can hold
+            // their authored values (exposure 0.05 / tpDistance 0.1 / tpShoulder 0.02)
+            check("r25 registry: fractional camera rows carry real steps "
+                + "(exposure=" + bf.gfx.SettingsRegistry.byId("camera.exposure").step
+                + " tpDistance=" + bf.gfx.SettingsRegistry.byId("camera.tpDistance").step
+                + " tpShoulder=" + bf.gfx.SettingsRegistry.byId("camera.tpShoulder").step + ")",
+                bf.gfx.SettingsRegistry.byId("camera.exposure").step == 0.05
+                    && bf.gfx.SettingsRegistry.byId("camera.tpDistance").step == 0.1
+                    && bf.gfx.SettingsRegistry.byId("camera.tpShoulder").step == 0.02);
             // STRATA-1.0.1: the tiered quality rows exist with real consumers
             check("r14 registry: shadow/GI/bloom QUALITY tier rows registered",
                 bf.gfx.SettingsRegistry.byId("graphics.shadowQuality") != null
@@ -366,7 +389,7 @@ final class R14Checks {
             bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             int heldNow = bf.ui.kit.KitApp.heldStack() == null || bf.ui.kit.KitApp.heldStack().isEmpty()
                 ? 0 : bf.ui.kit.KitApp.heldStack().count;
-            ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
+            bf.game.ItemStack heldSt = bf.ui.kit.KitApp.heldStack();
             if (heldSt != null && !heldSt.isEmpty()) {
                 bf.ui.prod.Screens.onAction("inv.packSlot", null, 2, 0, 0);
             }
@@ -900,7 +923,7 @@ final class R14Checks {
                 Math.abs(p2.z - 8.0) > 3.0);
 
             // ---- P7: projectile trajectory is a drag-damped parabola ------------
-            ProjectileSpec spec = new ProjectileSpec();
+            bf.entity.ProjectileSpec spec = new bf.entity.ProjectileSpec();
             spec.id = "r14_audit";
             spec.gravityScale = 0.5F;
             spec.drag = 0.99F;
@@ -1007,11 +1030,11 @@ final class R14Checks {
             c.stage = bf.world.Chunk.Stage.TERRAIN;
             c.modified = true;
             w.map.put(bf.world.Chunk.key(2, -3), c);
-            Player p = new Player(w);
+            bf.entity.Player p = new bf.entity.Player(w);
             p.setPosition(4.5, 22.2, 4.5);
             p.health = 11;
             p.xp = 5;
-            PlayerInventory pi = new PlayerInventory();
+            bf.game.PlayerInventory pi = new bf.game.PlayerInventory();
             bf.world.save.WorldStateLedger ledger = new bf.world.save.WorldStateLedger();
             sm.enableAsyncWriter();
             check("r14b autosave: async writer live", sm.asyncWriterLive());

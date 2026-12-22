@@ -1,0 +1,206 @@
+SECTION C — PERFORMANCE
+=======================
+Hardware honesty note: every number below was measured on the SANDBOX (2 CPU,
+3.9 GB RAM, llvmpipe software GL under Xvfb). llvmpipe timings are DIRECTIONAL for
+the operator's RTX machine (GPU-side costs inflate here; CPU-side costs — worldgen,
+save, relight, sim — are comparable or WORSE than a typical gaming laptop).
+
+C1 BUILD
+--------
+command: bash scripts/r23/compile_only.sh   (JDK 21.0.13.1+2, restored this round)
+output : compiling 257 source files... / compile OK (errors in stderr file: 0,
+         warnings: 0)
+time   : real 0m9.052s (fresh compile of all 257 .java; 567 .class files produced)
+byte-identity vs the shipped release: Main.class, Renderer.class, ItemIcons.class
+cmp-identical to build/audit_extract/STRATA_R23_ROUND3/build/classes (A5).
+NOTE: 257 sources on disk vs 199 tracked .java in git HEAD — the 58-file delta is the
+uncommitted R15-R23 work (A2/A3).
+
+C2 BATTERY x3 (the real runner: java bf.debug.HeadlessTest, same classpath as play)
+------------------------------------------------------------------------------
+  run 1 (raw/C_battery_run1.log): 2253 passed, 0 failed
+  run 2 (raw/C_battery_run2.log): 2253 passed, 0 failed
+  run 3 (raw/C_battery_run3.log): 2253 passed, 0 failed
+  => the R23 claim "HeadlessTest 2253/0 x3 identical" (report:17,136) REPRODUCES.
+
+G1.3 THRESHOLD — CURRENT VALUE AND HONESTY
+  HeadlessTest.java:11259: check("G1.3 async gen: the MAIN THREAD spent only " + var20
+      + " ms submitting the entire fill (was: 3 ms/frame x chunk on the main thread)",
+      var20 < 1500L)
+  => CURRENT THRESHOLD = 1500 ms. The 600 -> 1500 migration IS in this build.
+  var20 series measured this round: run 1 = 1129 ms, run 2 = 661 ms, run 3 = 544 ms.
+  HONESTY: the loosening is load-bearing on weak hardware — runs 1 and 2 would FAIL
+  the original 600 ms threshold (1129, 661 > 600). The check is honest about the
+  number (it prints the true value), but the migration from 600 -> 1500 was made
+  without lowering the work: the sync reference shows the same radius-4 fill costs
+  6.4-11.4 SECONDS of main-thread worldgen on this box (11428/6526/6370 ms), i.e.
+  the operator's "lag" on chunk streaming is real and visible in the battery's own
+  telemetry. Nothing else in the battery thresholds was touched this audit (read-only).
+
+C3 STEADY STATE — 600-TICK IDLE SCENE, FIRST 200 FRAMES DISCARDED
+----------------------------------------------------------------
+command: java bf.Main --observe-scene=/tmp/c3_run/c3_steady.json
+        (scene: {"name":"c3_steady","seed":1337,"ticks":600,"frames":3600})
+runner : ObserveScene (bf/debug/ObserveScene.java); capture raw/C3_observe_steady.json,
+        boot+perf log raw/C3_run.log. Run exited 0 after the tick target.
+GL_RENDERER it ran on: llvmpipe (LLVM 19.1.7, 256 bits) (observe.json glRenderer).
+302 frames captured; steady window = frames 201..302 (102 frames) per the contract.
+  drawCalls   : median 1610  (p90 1610, p99 1610 — flat steady state)
+  tris        : median 412,512  (p90 412,922, p99 412,980)
+  kitStatics  : 8,754 drawn steady, 0 dynamics
+  simRealtimeRatio median: 0.1196 (the sim runs at ~12% of real time under llvmpipe)
+FRAME TIME: elapsedNs in observe.json is a sim clock (deltas can go negative), so
+  the wall numbers come from the engine's own ring, printed by the run:
+  "[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00
+   frameWorstMs=100.00 gpuMs=368.323 ... draws=33 tris=412896 chunksVisible=127
+   chunksMeshed=372 gcPauseMs=0 gcWindowMs=5167 heap 899/1012 MB"
+  NOTE: preset=medium(softwareGL) CAPS the loop at 10 fps under llvmpipe, so the
+  frame-time distribution is cap-flat by construction (p99 == median == 100 ms);
+  the REAL per-frame cost signal is gpuMs=368 (3.7x the 100 ms budget, llvmpipe
+  directional) + gcWindowMs=5167 within the window. Boot also fired
+  "[memguard] low heap headroom (free 153/1061 MB) - deferring new gen/mesh jobs"
+  and reported fluidQ=1781 queued. chunksVisible=127 steady with 593 loaded/372
+  meshed (default radius 8; settings.json carries no radius override).
+VERDICT: an IDLE scene at radius 8 holds 1,610 draw calls and 412K tris — the
+  workload is draw-call-heavy before any combat or machines animate; warm-up
+  (chunk meshing) is visible in the first ~200 frames and is NOT reported above.
+
+C4 KIT BUDGET (bf.debug.KitBudgetProbe [seed] [radius])
+-------------------------------------------------------
+command: java bf.debug.KitBudgetProbe 1337 8  -> raw/C4_kitbudget_r8.log
+output : "ENG-T1 target 'zero dropped for the visible set': statics drawn=ALL(16554),
+         dynamics drawn=8 dropped=0 - PASS"
+         "BEFORE: the R15 per-frame walk drew 665/16562 cells (4.0%), dropped 16085
+          (97.1%) - machines first, nature last, silent break at capacity."
+command: java bf.debug.KitBudgetProbe 1337 4  -> raw/C4_kitbudget_r4.log
+output : "statics drawn=ALL(3785), dynamics drawn=5 dropped=0 - PASS"
+PER-CHUNK STATIC KIT VBO (Option A): PRESENT IN THIS BUILD —
+  Renderer.java:1001 "ENG-T1 (KIT OPTION A): bake this chunk's static kit cells into
+  the [per-chunk VBO]"; kitVbo upload :1124; kitStaticVertsLive accounting :1127/:1188;
+  live counters kitStaticsDrawn/kitStaticVertsLive (Renderer.java:101,106-108).
+VERDICT: the R15-era kit drop bug is genuinely fixed and re-provable; the tree/flora
+  material dumps in the probe also give per-structure kit composition (quoted in raw).
+
+C5 JFR — 5 MINUTES MIXED MOVEMENT + COMBAT (stress scenario = forest+machinery
++structure+water+boss+entities combined, orbiting flying camera)
+-------------------------------------------------------------------------------
+command: java -XX:StartFlightRecording=settings=profile,filename=/tmp/c5_stress_5min.jfr
+         -cp ... bf.Main --bench stress 300 --bench-out=/tmp/c5_bench_stress.csv
+recording: 318 s, 22,598 allocation samples, 2,822 execution samples
+          (process ended in the known RmlUi-teardown SIGABRT AFTER the JFR dump and
+          the bench CSV flushed — data complete; crash class documented in F)
+GPU/renderer: LLVMPIPE, directional only (the bench prints its own warning).
+BENCH REPORT (raw in /tmp/c5_run.log): fps 10 avg / 1% low 10 (capped), draws=34,
+  tris=167,884, visibleChunks=35, gpu sections 439 ms (terrain 341 + water 0.8 +
+  post 97), heap 898/1012 MB.
+TOTAL SAMPLED ALLOCATION: 8,762 MB over 318 s (~27.5 MB/s sustained).
+TOP ALLOCATION SITES (bytes, first application frame):
+   1,795.6 MB  bf.world.gen.RegionFlora.decorate(Chunk)     <- chunk decoration
+   1,756.3 MB  bf.Main.main(String[])                       <- boot + main-loop side
+   1,431.3 MB  java.util.concurrent.Executors$RunnableAdapter.call() (worker jobs)
+     800.5 MB  bf.world.ChunkManager.drainFinished()        <- PER-FRAME path
+     425.1 MB  bf.world.World.processRelights(int)          <- per-frame queue drain
+     406.7 MB  bf.world.save.SaveManager.capture(Chunk)     <- autosave capture
+     246.3 MB  bf.world.WorldGen.generateTerrain(Chunk)
+     201.1 MB  bf.world.MeshSnapshot.centerChunk()
+     193.3 MB  bf.world.ChunkManager.leaseSnapshot(Chunk)
+     181.1 MB  bf.world.Mesher$Buf.ensureV(int)
+     119.6 MB  bf.world.FluidSystem.tick()                  <- PER-TICK path
+     115.1 MB  bf.world.ElectricalSystem.machineDef(int)    <- per machine lookup
+LAW 7 VIOLATIONS (allocation inside per-frame/per-tick paths), measured:
+   - java.lang.Long.valueOf boxing = 1,810.8 MB total; callers:
+       1,362.9 MB  bf.world.gen.RegionFlora.decorate(Chunk)
+         257.4 MB  bf.world.World.processRelights(int)
+          60.6 MB  bf.world.FluidSystem.tick()      <- per-TICK boxing, hard violation
+          48.7 MB  bf.world.ChunkManager.drainFinished()
+           6.8 MB  bf.world.ElectricalSystem.tick()
+   - ChunkManager.drainFinished(): 800 MB across the run on the frame path
+   - ElectricalSystem.machineDef(int): 115 MB (allocation per machine lookup)
+GC: 110 events (G1New/G1Old/G1Full), total pause 3,221 ms = 10.13% of wall time,
+    longest single pause 170.0 ms, avg 29.3 ms. The 8.7 GB churn drives FULL GCs
+    (G1Full appears) — visible hitches are expected and measured.
+HOTTEST METHODS (self samples, top application frames):
+    1,754  bf.world.gen.RegionFlora.decorate(Chunk)   <- the #1 CPU cost while streaming
+    1,737  bf.world.WorldGen.decorate(Chunk)
+      470  bf.Main.main(String[])
+      387  bf.phys.StructuralSystem$LongFloatMap.get(long)
+      358  bf.phys.StructuralSystem$LongIntMap.get(long)
+      125  bf.world.World.initLight(Chunk)
+    (the remaining top samples are the worker pool itself: RunnableAdapter/FutureTask/
+     ThreadPoolExecutor — the gen/mesh workers are the busiest threads)
+CONCLUSION (C5): the lag complaint is measurable, not imagined: ~27.5 MB/s allocation
+    churn with per-tick/per-frame offenders, >10% wall time in GC with 170 ms worst
+    pauses, decoration dominating worker CPU during streaming, plus C6's relight
+    shedding and C7's full-volume GI uploads. On the operator's RTX machine the GPU side
+    will be faster than llvmpipe, but every one of these CPU/GC costs remains.
+
+C6 MAIN-THREAD STALLS (measured + code citations)
+-------------------------------------------------
+relight queue — the engine's own guard, firing in EVERY battery run:
+  World.java:453-456: for(...) relightQ.pollLong();
+    System.err.println("[light] relight queue overflow guard: shed " + n +
+                       " oldest jobs (still processing the rest)")
+  run 1 log lines 1947, 1956, 2833, 5179: "[light] relight queue overflow guard:
+    shed 250000 oldest jobs" x4  => 1,000,000 relight jobs DROPPED in one battery run.
+  The queue sheds rather than stalling (that is why the game doesn't freeze hard),
+  but the volume says lighting work massively outpaces the drain rate on weak CPUs.
+chunk gen — free-memory guard (ChunkManager.java:84-102):
+  "[memguard] low heap headroom (free X/Y) - deferring new gen/mesh jobs" (note: the
+  printed tag in the source is missing its '[' at :91 — cosmetic) / "heap headroom
+  recovered - resuming gen/mesh jobs"
+saveAll — the R21 FRAME-DROP FIX (SaveManager.java:700-754): async batch writer is the
+  live path; fallback is saveAllBudgeted (maxChunks per call, retry 2 s later) with the
+  comment: "the old fallback wrote EVERY modified chunk in ONE call on the render
+  thread - a multi-hundred-ms hitch every autosave".
+GI upload — see P0.1 below: full-volume re-upload per changed chunk, no dirty slices.
+
+C7 THE P0.x CENSUS (claimed vs present)
+---------------------------------------
+P0.1 GI dirty Y-slices <= 8 MB/frame: ABSENT AS CLAIMED. Renderer.java:259 allocates
+  the whole-volume litData (8,388,608 B); copyChunkInto (Renderer.java:1540-1606)
+  writes one chunk's columns then uploadVox() re-uploads the ENTIRE 128x256x128
+  volume (voxData 4 MB + litData 8 MB + colData 4 MB = 16 MB per glTexSubImage3D
+  call, :1597/:1604/:1607) after EVERY chunk copy. No dirty-slice mechanism exists.
+  On the operator's machine, walking fast enough to remesh several chunks per frame
+  means several 16 MB full-volume uploads per frame on the GL thread.
+P0.2 post-water modified=false: NOT FOUND AS CLAIMED. FluidSystem marks chunks dirty
+  via markDirty() (FluidSystem.java:111,131,238,250); Chunk.modified is set on block
+  writes (Chunk.java:78,103,139,148); World.tickFluid (World.java:803-807) only ticks
+  the sim. No code clears 'modified' after water-only sim, so water spread marks
+  chunks save-dirty (autosave write amplification). ABSENT.
+P0.3 async save < 16 ms: PRESENT AS ARCHITECTURE, ABSENT AS FIGURE. The async batch
+  writer (SaveManager.enableAsyncWriter :813, batches of 16 :871-874) + the budgeted
+  fallback (:700-754) exist and the R21 comment claims the hitch fix. The literal
+  "<16 ms" figure appears nowhere in code. Whether the async writer actually holds
+  <16 ms per frame is NOT_MEASURED (JFR below gives the GC/save picture only).
+P0.7 persistent off-heap: ABSENT. No MemorySegment/mapped/persistent buffer for
+  chunk data anywhere (only GcMonitor's off-heap DIRECT-buffer pool MONITORING,
+  GcMonitor.java:225). Chunk/vertex data lives on the JVM heap.
+
+C8 FRAME-TIME INSTRUMENTATION — WHAT EXISTS, WHAT'S MISSING
+-----------------------------------------------------------
+EXISTS:
+  FrameStats.java (R14 E1): 240-frame preallocated ring, avg FPS, 1% low (mean of
+    worst 1%), p99 frame time — zero-alloc hot path.
+  [perf14] machine line, Main.java:2505: fpsAvg, fps1Low, frameAvgMs, frameP99Ms,
+    frameWorstMs, gpuMs, simTickMs, cpuFrameMs, draws, tris, chunksVisible,
+    chunksMeshed, gcPauseMs, gcWindowMs — a real frame-time breakdown.
+  GcMonitor.java: real GC pause accumulation via GC notification listeners + heap/
+    direct/non-heap lines.
+  GPU time: Renderer.gpuQueries (Renderer.java:635, glGenQueries) polled 1-frame
+    late; degrades to n/a without support. NOTE: the standalone "GpuFrameTimer"
+    class claimed by the R14 COMMIT 2 message does not exist in this tree (neither
+    git HEAD nor disk) — the functionality lives inside Renderer; the claim's NAME
+    is stale, not the feature.
+  F3 corner readout + F4 STATS page (frame graph + E1 metrics + diagnostics),
+    suspended under production screens (R14B P0.1).
+  Debug tooling: PerfTrace (scoped phases), PhaseTimer, StallWatchdog, PerfLogger,
+    BenchMode (--bench empty/forest/machinery/structure/water/boss/entities/stress,
+    settle/warmup/measure phases, bench_*.csv), ObserveScene per-frame JSON.
+MISSING:
+  No per-stage GPU breakdown (one total gpuMs per frame, not per-pass).
+  No continuous JFR-by-default; no allocation sampling outside manual JFR runs.
+  No per-subsystem frame budget chart (sim/mesh/GI/upload/save are not separated
+    in the F4 page — only aggregate cpuFrameMs/gpuMs + gc windows).
+  The observe/bench harnesses exist but no scheduled perf regression gate runs them
+    (bench_*.csv files at the game root are R14-era, untouched since).

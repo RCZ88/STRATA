@@ -1,0 +1,89 @@
+SECTION B — GPU / RTX
+====================
+Auditor's hardware note: this audit runs in the operator's SANDBOX (2 CPU, 3.9 GB RAM).
+There is NO NVIDIA hardware here, and B1's operator-machine probes cannot be run from
+this box. Where a probe belongs to the operator's machine, it is marked NOT_RUN —
+nothing is guessed.
+
+B1 HARDWARE PROBES
+------------------
+command: for t in glxinfo nvidia-smi lspci prime-select; do command -v $t; done
+output : ALL MISSING in the sandbox (only Xvfb exists).
+=> nvidia-smi / glxinfo / lspci / prime-select query on the OPERATOR'S machine: NOT_RUN
+   (impossible from here; the operator's GL stack is not reachable from the sandbox).
+Sandbox GPU stack (what we CAN prove): Mesa 25.0.7 llvmpipe software GL under Xvfb.
+
+B2 THE BOOT RENDERER LINE (live, 3 independent boots by 3 different auditors)
+-----------------------------------
+command: Xvfb + java -cp "build/classes:src/main/resources:lib/*" bf.Main --seconds 20
+output (D_boot.log:8, F_boot_clean.log:8, G_boot_provenance.log:8, identical):
+  [GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) |
+       version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+Renderer string capture: Renderer.java:608-612 (glGetString 7937/7936/7938 -> gpuName/glVendor/glVersion).
+=> On this sandbox the game boots on llvmpipe. The engine PRINTS the adapter honestly.
+
+B3 ENV-VAR RELAUNCHES (sandbox)
+--------------------------------
+The sandbox has no NVIDIA driver, so these prove only what the env vars do HERE
+(they cannot select hardware that does not exist). Run on next free CPU slot; see
+raw/B3_env_boots.log for the verbatim lines.
+  __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only
+    -> expected: GL fails to find the nvidia GLX vendor -> the launch either falls back
+       or exits; captured verbatim.
+  DRI_PRIME=1
+    -> on single-GPU Mesa: silently ignored, renderer stays llvmpipe; captured verbatim.
+OPERATOR-MACHINE equivalents: NOT_RUN from this sandbox — but see B6: the in-game
+GPU selector applies exactly these vars (GpuPrefs.java:393-405), so the operator has
+an in-game path to force NVIDIA; the Linux launcher itself sets NOTHING.
+
+B4 GLFW WINDOW HINTS & CONTEXT CREATION (verbatim)
+---------------------------------------------------
+command: rg -n "glfwWindowHint|glfwCreateWindow" src/main/java
+Main.java:323   GLFW.glfwWindowHint(139266, 4);   // GLFW_CONTEXT_VERSION_MAJOR = 4
+Main.java:324   GLFW.glfwWindowHint(139267, 5);   // GLFW_CONTEXT_VERSION_MINOR = 5
+Main.java:325   GLFW.glfwWindowHint(139272, 204801); // GLFW_OPENGL_FORWARD_COMPAT = GLFW_TRUE
+Main.java:326   GLFW.glfwWindowHint(139270, 1);   // GLFW_OPENGL_PROFILE = GLFW_OPENGL_CORE_PROFILE
+Main.java:327   GLFW.glfwWindowHint(139271, 1);   // GLFW_OPENGL_DEBUG_CONTEXT = TRUE
+Main.java:351   window = GLFW.glfwCreateWindow(width, height, "STRATA 1.0 - The Living Grid", 0L, 0L);
+=> GL 4.5 CORE + FORWARD COMPAT + DEBUG. No GLFW_PLATFORM, no CONTEXT_CREATION_API
+   (stays native/GLX), no XDG_SESSION hint, no monitor pinning, no adapter selection,
+   NO software-fallback hint. Nothing here pins an adapter or forces a software path.
+Same 3-hint pattern in the probes: UiLayoutDump.java:10-13, UiClickProbe.java:24-27.
+The debug context is on unconditionally — a small but real perf cost on every driver.
+
+B5 CAPABILITY-GATED PATHS
+--------------------------
+command: rg -n "GL_NV|NV_mesh|nvidium|MultiDrawArraysIndirect|glMultiDraw" src/main/java
+output : exactly ONE hit — Renderer.java:616: if (var7.GL_NVX_gpu_memory_info) {
+         (a read-only video-memory info query, used for the F4 stats readout)
+=> There is NO mesh-shader / Nvidium-style / indirect-draw capability gate anywhere.
+   llvmpipe, Intel Arc and RTX 4050 all take the IDENTICAL draw path. Nothing in the
+   engine blocks RTX; nothing special-cases it either.
+
+B6 VERDICT — WHY RTX IS (OR ISN'T) USABLE
+-----------------------------------------
+The engine is NOT the blocker:
+ (a) launch env — the LINUX launcher sets zero GPU env vars (play-linux-mac.sh:140:
+     exec java -Xmx3G -cp "$CP" bf.Main; no DRI_PRIME/__NV_*). On a hybrid laptop the
+     default child env decides the adapter, and that is usually the power-saving one.
+     The WINDOWS launcher DOES fix this side (PLAY_WINDOWS.bat:134-137 writes
+     HKCU GpuPreference=2 for the full java/javaw paths — "a bare java.exe entry is
+     silently IGNORED by Windows", per the launcher's own comment).
+ (b) window hints — clean GL 4.5 core; nothing pins or forces anything (B4).
+ (c) code — no software-fallback, no capability gate (B5); the in-game GPU selector
+     exists and injects {__NV_PRIME_RENDER_OFFLOAD=1, __GLX_VENDOR_LIBRARY_NAME=nvidia}
+     into a restarted child (GpuPrefs.java:393-405) or DRI_PRIME=1 (:397), with an
+     honest "saved mode vs ACTIVE renderer" mismatch toast (GpuPrefs.java:257+).
+ (d) driver/PRIME config on the operator's machine — NOT_RUN from this sandbox.
+VERDICT: RTX is blocked by (a)+(d): the Linux launcher hands the JVM a default
+environment (no PRIME offload vars), so on the operator's hybrid machine the game
+lands on whatever the distro default is unless the operator uses the in-game
+Settings > Graphics > PREFERRED GPU + APPLY (restart) path, which does inject the
+right vars. There is NO evidence of an engine-side block: no adapter pinning, no
+forced software path, no capability gate. If the operator's boots still report
+Intel/llvmpipe after APPLY+restart, the blocker is distro PRIME config (d), which
+this sandbox cannot see.
+
+OPEN QUESTION (operator machine, needs a one-line reply): what does the boot line
+"[GL] vendor=... | renderer=..." print on the RTX machine after Settings > Graphics >
+PREFERRED GPU = NVIDIA + APPLY + restart?

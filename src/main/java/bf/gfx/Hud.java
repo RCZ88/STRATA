@@ -331,7 +331,7 @@ public final class Hud {
     * range is tagged (model key + spawn id) so artists can identify any
     * JSON-model spawn from a glance. */
    public void renderNameTags(
-      GameState var1, Matrix4f var2, int var3, int var4, Player var5, List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
+      GameState var1, Matrix4f var2, int var3, int var4, Player var5, java.util.List<Mob> var6, boolean var7, bf.entity.NpcManager var8, bf.world.PropPlacer var9
    ) {
       if (var5 == null) {
          return;
@@ -991,7 +991,7 @@ public final class Hud {
          // R20.2: the NATURE SHOWCASE telemetry panel - always visible while
          // the showcase is active (mode, targets, draw/VFX/SFX telemetry).
          if (bf.debug.NatureShowcase.active()) {
-            List<String> r20lines = bf.debug.NatureShowcase.hudLines();
+            java.util.List<String> r20lines = bf.debug.NatureShowcase.hudLines();
             float r20w = 0.0F;
             for (String r20l : r20lines) {
                r20w = Math.max(r20w, (float)this.ui.textWidth(r20l, var18));
@@ -1115,6 +1115,23 @@ public final class Hud {
                   var172 != null ? (double)var172.pathingMsLast : 0.0,
                   var172 != null ? var172.stuckNow : 0,
                   var172 != null ? var172.stuckTotal : 0
+               ),
+               // KING TIDE §1.7 (R26): the combat/water tuning readout - the
+               // live feel state (hit-stop ticks, camera trauma, poise,
+               // stamina, i-frame lane) plus the Gerstner wave height under
+               // the player. This is the row the tuning worksheet reads first.
+               String.format(
+                  "KT: hitstop %dt | trauma %.2f | poise %.0f | stam %.0f | %s | wave %+.2f m",
+                  bf.Main.liveState() != null ? bf.Main.liveState().hitstopTicks : 0,
+                  bf.Main.liveState() != null ? bf.Main.liveState().camera.trauma() : 0.0F,
+                  var3.poise,
+                  var3.stamina,
+                  var3.rollIframesActive() ? "IFRAME:ROLL"
+                      : var3.dodgeIframesActive() ? "IFRAME:DASH"
+                      : var3.iframes > 0 ? "IFRAME:HURT" : "iframe:--",
+                  bf.water.WaveField.active() != null
+                      ? bf.water.WaveField.active().heightAt(var3.x, var3.z, var8.dayTime * 86400.0)
+                      : 0.0
                )
             };
             float var157 = 0.0F;
@@ -1942,9 +1959,9 @@ public final class Hud {
       this.ui.text(var8 + var6 - 12.0F - this.ui.textWidth("C / H / ESC - CLOSE", var5 * 0.7F), var9 + 9.0F, "C / H / ESC - CLOSE", 0.55F, 0.58F, 0.64F, 0.9F, var5 * 0.7F);
       int var10 = this.iconLayerSword();
       int var11 = this.iconLayerPick();
-      int var12 = BlockRegistry.get().def(103).layerSide;
-      int var13 = BlockRegistry.get().def(22).layerTop;
-      int var14 = BlockRegistry.get().def(168).layerSide;
+      int var12 = bf.game.BlockRegistry.get().def(103).layerSide;
+      int var13 = bf.game.BlockRegistry.get().def(22).layerTop;
+      int var14 = bf.game.BlockRegistry.get().def(168).layerSide;
       float var15 = var9 + 30.0F;
       float var16 = var8 + 12.0F;
       float var17 = var6 / 2.0F - 20.0F;
@@ -1987,8 +2004,8 @@ public final class Hud {
    }
 
    private int iconLayerSword() {
-      for (Tools.Def var1 : Tools.all()) {
-         if (var1.kind == Tools.Kind.SWORD) {
+      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
+         if (var1.kind == bf.game.Tools.Kind.SWORD) {
             return var1.layer;
          }
       }
@@ -1997,8 +2014,8 @@ public final class Hud {
    }
 
    private int iconLayerPick() {
-      for (Tools.Def var1 : Tools.all()) {
-         if (var1.kind == Tools.Kind.PICKAXE) {
+      for (bf.game.Tools.Def var1 : bf.game.Tools.all()) {
+         if (var1.kind == bf.game.Tools.Kind.PICKAXE) {
             return var1.layer;
          }
       }

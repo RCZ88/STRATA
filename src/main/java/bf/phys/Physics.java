@@ -17,10 +17,10 @@ public final class Physics {
    // The returned MoveResult is the same instance every call: every caller
    // (audited: all entity tick paths + Player) consumes its fields immediately,
    // except Player.tick which hoists its late reads before its second move().
-   private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+   private static final ThreadLocal<Physics.Scratch> SCRATCH = ThreadLocal.withInitial(Physics.Scratch::new);
 
    static final class Scratch {
-      final MoveResult result = new MoveResult();
+      final Physics.MoveResult result = new Physics.MoveResult();
       final int[] boxes = new int[1];
       Aabb[] pool = new Aabb[16];
       int used;
@@ -30,7 +30,7 @@ public final class Physics {
          this.used = 0;
          this.boxes[0] = 0;
          this.stepped = null;
-         MoveResult var1 = this.result;
+         Physics.MoveResult var1 = this.result;
          var1.x = 0.0;
          var1.y = 0.0;
          var1.z = 0.0;
@@ -178,10 +178,10 @@ public final class Physics {
       return var10;
    }
 
-   public static MoveResult move(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, boolean var9) {
-      Scratch sc = SCRATCH.get();
+   public static Physics.MoveResult move(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, boolean var9) {
+      Physics.Scratch sc = SCRATCH.get();
       sc.reset();
-      MoveResult var10 = sc.result;
+      Physics.MoveResult var10 = sc.result;
       int[] var11 = sc.boxes;
       int var12 = Math.max(1, (int)Math.ceil(Math.max(Math.abs(var2), Math.max(Math.abs(var4), Math.abs(var6))) / 0.25));
       double var13 = var2 / (double)var12;
@@ -238,7 +238,7 @@ public final class Physics {
       return var10;
    }
 
-   private static Aabb refine(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, int[] var9, Scratch sc) {
+   private static Aabb refine(World var0, Aabb var1, double var2, double var4, double var6, boolean var8, int[] var9, Physics.Scratch sc) {
       double var10 = 0.0;
       double var12 = 1.0;
 
@@ -254,7 +254,7 @@ public final class Physics {
       return var10 < 1.0E-5 ? var1 : var1.offsetInto(var2 * var10, var4 * var10, var6 * var10, sc.next());
    }
 
-   private static boolean tryStep(World var0, Aabb var1, Aabb var2, Scratch sc) {
+   private static boolean tryStep(World var0, Aabb var1, Aabb var2, Physics.Scratch sc) {
       double var4 = var1.y1;
       double var6 = obstacleTop(var0, var2.growInto(0.002, 0.0, 0.002, sc.next()), var4 + 1.05 + 0.6);
       if (var6 < 0.0) {

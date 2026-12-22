@@ -89,7 +89,7 @@ public final class ProfilerOverlay {
    }
 
    private void drawR14Stats(Ui2D out, float s, Renderer r) {
-      FrameStats fs = bf.Main.perfStats();
+      bf.gfx.FrameStats fs = bf.Main.perfStats();
       float x = 8.0F * s;
       float y = 8.0F * s;
       float w = 372.0F * s;
@@ -98,18 +98,18 @@ public final class ProfilerOverlay {
       out.rect(x, y, w, 2.0F * s, 0.98F, 0.72F, 0.19F, 0.9F);
       float ty = y + 10.0F * s;
       var txt = new String[] {
-         String.format(Locale.ROOT, "FPS %.0f AVG  %.0f 1%%LOW   p99 %.2fms",
+         String.format(java.util.Locale.ROOT, "FPS %.0f AVG  %.0f 1%%LOW   p99 %.2fms",
             fs.avgFps(), fs.fps1Low(), fs.p99Ms()),
-         String.format(Locale.ROOT, "FRAME %.2fms avg  %.2fms worst   SIM %.2fms",
+         String.format(java.util.Locale.ROOT, "FRAME %.2fms avg  %.2fms worst   SIM %.2fms",
             fs.avgMs(), fs.worstMs(), fs.simMs()),
-         String.format(Locale.ROOT,
+         String.format(java.util.Locale.ROOT,
             "GPU %.2fms (t %.2f w %.2f p %.2f)  DRAWS %d  TRIS %d",
             bf.Main.gpuTotalMs(), bf.Main.gpuTerrainMs(), bf.Main.gpuWaterMs(),
             bf.Main.gpuPostMs(), r.drawCalls, r.lastTriCount),
-         String.format(Locale.ROOT, "CHUNKS %d vis / %d meshed   GC %dms",
+         String.format(java.util.Locale.ROOT, "CHUNKS %d vis / %d meshed   GC %dms",
             r.diagVisible, r.diagMeshed, bf.Main.gcPauseWindowMs()),
-         GcMonitor.heapLine(),
-         GcMonitor.directLine(),
+         bf.gfx.GcMonitor.heapLine(),
+         bf.gfx.GcMonitor.directLine(),
       };
       for (String line : txt) {
          if (line != null && !line.isEmpty()) {

@@ -23,7 +23,7 @@ public final class KitElement {
     // content
     public String text = "";
     /** wrapped text lines (filled by the layout pass when width-constrained) */
-    public final ArrayList<String> lines = new ArrayList<>();
+    public final java.util.ArrayList<String> lines = new java.util.ArrayList<>();
     public String bindText;         // model path for text
     public String bindVisible;      // model path for visibility
     public String action;           // dispatched through the host action router

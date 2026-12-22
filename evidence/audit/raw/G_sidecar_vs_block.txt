@@ -1,0 +1,14 @@
+sidecar assets that ARE block keys and AGREE with blocks.json png stems: 4
+['abyssal_kelp', 'bramble_vine', 'cedar_canopy_plate', 'cloud_moss']
+sidecar assets that ARE block keys and DISAGREE: 10
+  MISMATCH: ('brass_gimbal_block', 'sidecar', ['brushed_brass', 'shadow_steel'], 'blocks.json', [])
+  MISMATCH: ('buried_conduit', 'sidecar', ['foundry_riveted_steel', 'shadow_steel'], 'blocks.json', ['cast_concrete_brut'])
+  MISMATCH: ('charter_lamp', 'sidecar', ['brushed_brass', 'warm_lantern_glass'], 'blocks.json', ['warm_lantern_glass'])
+  MISMATCH: ('coolant_pipe', 'sidecar', ['brushed_brass', 'pressure_glass', 'shadow_steel'], 'blocks.json', [])
+  MISMATCH: ('cooled_ingot', 'sidecar', ['cast_iron_plate', 'shadow_steel'], 'blocks.json', ['cooled_ingot_side', 'cooled_ingot_top'])
+  MISMATCH: ('grid_lamp', 'sidecar', ['foundry_riveted_steel', 'shadow_steel'], 'blocks.json', ['warm_lantern_glass'])
+  MISMATCH: ('grid_lamp_off', 'sidecar', ['foundry_riveted_steel', 'shadow_steel', 'wet_soot_recess'], 'blocks.json', ['loom_optic_socket'])
+  MISMATCH: ('mag_rail_plate', 'sidecar', ['foundry_riveted_steel', 'shadow_steel'], 'blocks.json', ['cast_iron_plate'])
+  MISMATCH: ('mirror_panel_upright', 'sidecar', ['brushed_brass'], 'blocks.json', ['mirror_reflector'])
+  MISMATCH: ('sluice_gate_steel', 'sidecar', ['brushed_brass', 'foundry_riveted_steel', 'shadow_steel'], 'blocks.json', [])
+sidecar assets that are NOT block keys (weapons/props/etc): 61

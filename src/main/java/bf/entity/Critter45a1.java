@@ -8,7 +8,7 @@ public final class Critter45a1 extends BoxmodelMob {
    public static final float RENDER_SCALE = 1.0F;
 
    public Critter45a1(double var1, double var3, double var5, Rng var7) {
-      super(Kind.CRITTER_45A1, var1, var3, var5, var7);
+      super(Mob.Kind.CRITTER_45A1, var1, var3, var5, var7);
    }
 
    @Override

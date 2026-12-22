@@ -18,7 +18,7 @@ public final class ChunkManager {
    private final Renderer renderer;
    private final SaveManager save;
    private int radius;
-   private final ConcurrentLinkedQueue<MeshResult> finished = new ConcurrentLinkedQueue<>();
+   private final ConcurrentLinkedQueue<ChunkManager.MeshResult> finished = new ConcurrentLinkedQueue<>();
    private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
    private ExecutorService mesherPool;
    private final AtomicInteger poolThreadNo = new AtomicInteger();
@@ -313,7 +313,7 @@ public final class ChunkManager {
             this.mesherPool.submit(() -> {
                try {
                   Mesher.Buf[] var6x = Mesher.buildBlock(var4, var5);
-                  this.finished.add(new MeshResult(var2, var1, var6x));
+                  this.finished.add(new ChunkManager.MeshResult(var2, var1, var6x));
                } catch (Throwable var10) {
                   System.err.println("[mesher] job failed for chunk " + var1.cx + "," + var1.cz + ": " + var10);
                   this.inFlight.remove(var2);
@@ -341,7 +341,7 @@ public final class ChunkManager {
          int uploadsThisFrame = 0;
          PerfTrace.enter(6);
 
-         MeshResult var3;
+         ChunkManager.MeshResult var3;
          while ((var3 = this.finished.poll()) != null && uploadsThisFrame < 3) {
             this.inFlight.remove(var3.key);
             this.diagUploaded++;

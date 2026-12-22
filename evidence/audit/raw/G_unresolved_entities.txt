@@ -1,0 +1,16 @@
+bathysphere_warden
+cinder
+critter_45a1
+furnace_foreman_k9
+grazer
+husk
+husk_king
+npc
+npc_kaelen
+npc_okafor
+npc_sol_remnant
+npc_unit_07
+ophir_leviathan
+stalker
+twin_relay_warden
+twin_relay_wardens

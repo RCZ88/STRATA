@@ -78,25 +78,25 @@ public final class Inventory {
    private static final float ROW_GAP = 4.0F;
    private PlayerInventory state_inventory;
 
-   private Grid grid(int var1, int var2) {
+   private Inventory.Grid grid(int var1, int var2) {
       float var3 = (float)var1 / 2.0F - 310.0F;
       float var4 = (float)var2 / 2.0F - 210.0F;
-      return new Grid(var3, var4, var3 + 160.0F, var4 + 34.0F);
+      return new Inventory.Grid(var3, var4, var3 + 160.0F, var4 + 34.0F);
    }
 
-   private Grid sgrid(int var1, int var2) {
+   private Inventory.Grid sgrid(int var1, int var2) {
       float var3 = (float)var1 / 2.0F - 320.0F;
       float var4 = (float)var2 / 2.0F - 216.0F;
       // v5.8: grid shifted down - a WEAPON RACK strip now lives above it.
-      return new Grid(var3, var4, var3 + 16.0F, var4 + 88.0F);
+      return new Inventory.Grid(var3, var4, var3 + 16.0F, var4 + 88.0F);
    }
 
    /** v5.8 WEAPON RACK geometry (survival inventory). */
-   private Grid weaponRack(Grid var0) {
-      return new Grid(var0.px + 16.0F, var0.py + 34.0F, var0.px + 16.0F, var0.py + 34.0F);
+   private Inventory.Grid weaponRack(Inventory.Grid var0) {
+      return new Inventory.Grid(var0.px + 16.0F, var0.py + 34.0F, var0.px + 16.0F, var0.py + 34.0F);
    }
 
-   private int rackCellAt(Grid var0, double var1, double var3) {
+   private int rackCellAt(Inventory.Grid var0, double var1, double var3) {
       if (var3 >= (double)var0.py && var3 <= (double)(var0.py + 44.0F) && var1 >= (double)(var0.px + 16.0F)) {
          int var5 = (int)((var1 - (double)(var0.px + 16.0F)) / 46.0);
          return var5 >= 0 && var5 < 8 ? var5 : -1;
@@ -105,15 +105,15 @@ public final class Inventory {
       }
    }
 
-   private static int drawerX(Grid var0) {
+   private static int drawerX(Inventory.Grid var0) {
       return (int)(var0.gx + 306.0F + 14.0F);
    }
 
-   private static float drawerWidth(Grid var0) {
+   private static float drawerWidth(Inventory.Grid var0) {
       return var0.px + 640.0F - (float)drawerX(var0) - 14.0F;
    }
 
-   private static float drawerTop(Grid var0) {
+   private static float drawerTop(Inventory.Grid var0) {
       return var0.py + 58.0F;
    }
 
@@ -180,7 +180,7 @@ public final class Inventory {
       this.updateHover();
    }
 
-   private int cellAt(Grid var1, double var2, double var4) {
+   private int cellAt(Inventory.Grid var1, double var2, double var4) {
       int var6 = this.scroll * 12;
       byte var7 = 84;
 
@@ -205,7 +205,7 @@ public final class Inventory {
       if (this.survivalMode) {
          this.clickSurvival(var1, var3, var5, var6, var7, var8, var9, var10);
       } else {
-         Grid var11 = this.grid(var5, var6);
+         Inventory.Grid var11 = this.grid(var5, var6);
 
          for (int var12 = 0; var12 < CATS.length; var12++) {
             float var13 = var11.px + 12.0F + (float)(var12 % 2) * 68.0F;
@@ -279,7 +279,7 @@ public final class Inventory {
       }
    }
 
-   private int creativeHotbarAt(Grid var1, double var2, double var4) {
+   private int creativeHotbarAt(Inventory.Grid var1, double var2, double var4) {
       for (int var6 = 0; var6 < 9; var6++) {
          float var7 = var1.gx + (float)var6 * 40.0F;
          float var8 = var1.py + 420.0F - 90.0F;
@@ -308,7 +308,7 @@ public final class Inventory {
 
    public void hoverKey(int var1, GameState var2) {
       if (this.survivalMode) {
-         Grid var3 = this.sgrid(this.w, this.h);
+         Inventory.Grid var3 = this.sgrid(this.w, this.h);
          int var4 = this.survivalSlotAt(var3, this.mx, this.my);
          if (var4 >= 0) {
             var2.inventory.swap(var4, var1 - 1);
@@ -316,7 +316,7 @@ public final class Inventory {
       }
    }
 
-   private int survivalSlotAt(Grid var1, double var2, double var4) {
+   private int survivalSlotAt(Inventory.Grid var1, double var2, double var4) {
       // S6: 4 pack rows (slots 9..44) + the hotbar row 4 (slots 0..8)
       for (int var6 = 0; var6 < 5; var6++) {
          for (int var7 = 0; var7 < 9; var7++) {
@@ -414,7 +414,7 @@ public final class Inventory {
    }
 
    private void clickSurvival(double var1, double var3, int var5, int var6, boolean var7, int var8, GameState var9, Player var10) {
-      Grid var11 = this.sgrid(var5, var6);
+      Inventory.Grid var11 = this.sgrid(var5, var6);
       PlayerInventory var12 = var9.inventory;
       // v5.8 WEAPON RACK click: swap the clicked weapon with the selected
       // hotbar slot - one click to arm a weapon.
@@ -551,7 +551,7 @@ public final class Inventory {
       }
    }
 
-   private int drawerRows(Grid var1) {
+   private int drawerRows(Inventory.Grid var1) {
       return Math.max(1, (int)((var1.py + 432.0F - 30.0F - drawerTop(var1)) / 38.0F));
    }
 
@@ -642,7 +642,7 @@ public final class Inventory {
       if (this.open) {
          if (this.survivalMode) {
             this.updateRecipes();
-            Grid var1 = this.sgrid(this.w, this.h);
+            Inventory.Grid var1 = this.sgrid(this.w, this.h);
             if (this.survivalSlotAt(var1, this.mx, this.my) < 0) {
                float var2 = drawerTop(var1);
                int var3 = (int)((this.my - (double)var2) / 38.0);
@@ -658,7 +658,7 @@ public final class Inventory {
                }
             }
          } else {
-            Grid var5 = this.grid(this.w, this.h);
+            Inventory.Grid var5 = this.grid(this.w, this.h);
             int var6 = this.cellAt(var5, this.mx, this.my);
             if (var6 >= 0) {
                this.hoverId = this.shown.get(var6);
@@ -678,7 +678,7 @@ public final class Inventory {
 
    private void renderCreative(int var1, int var2, GameState var3) {
       this.updateShown();
-      Grid var4 = this.grid(var1, var2);
+      Inventory.Grid var4 = this.grid(var1, var2);
       Hud var5 = this.hud;
       var5.ui.begin(var1, var2);
       float var6 = Math.max(1.2F, (float)var2 / 620.0F);
@@ -873,7 +873,7 @@ public final class Inventory {
    }
 
    private void renderSurvival(int var1, int var2, GameState var3, Player var4) {
-      Grid var5 = this.sgrid(var1, var2);
+      Inventory.Grid var5 = this.sgrid(var1, var2);
       Hud var6 = this.hud;
       PlayerInventory var7 = var3.inventory;
       this.benchNear = this.nearWorkbench(var4);

@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AudioBus {
-   private final Map<String, SoundKind> kinds = new HashMap<>();
-   private Backend backend = new SilentBackend();
+   private final Map<String, AudioBus.SoundKind> kinds = new HashMap<>();
+   private AudioBus.Backend backend = new AudioBus.SilentBackend();
    public boolean debug;
    public volatile float masterGain = 1.0F;
    /** R14 B3: per-category faders, consumed by play()/setWeatherAmbient().
@@ -32,13 +32,13 @@ public final class AudioBus {
    public boolean underwaterListener;
    public float[] ambientMix = new float[4];
 
-   public void setBackend(Backend var1) {
+   public void setBackend(AudioBus.Backend var1) {
       if (var1 != null) {
          this.backend = var1;
       }
    }
 
-   public Backend backend() {
+   public AudioBus.Backend backend() {
       return this.backend;
    }
 
@@ -86,7 +86,7 @@ public final class AudioBus {
    }
 
    public void register(String var1, String... var2) {
-      this.kinds.put(var1, new SoundKind(var2));
+      this.kinds.put(var1, new AudioBus.SoundKind(var2));
    }
 
    public void play(World var1, String var2, double var3, double var5, double var7) {
@@ -117,14 +117,24 @@ public final class AudioBus {
       }
 
       this.r20voicesThisWindow++;
-      SfxV2.ensureLoaded();
-      if (SfxV2.recipe(clip) != null) {
-         SfxV2.voicesUsed = this.r20voicesThisWindow;
-         SfxV2.peakVoices = Math.max(SfxV2.peakVoices, this.r20voicesThisWindow);
+      bf.audio.SfxV2.ensureLoaded();
+      if (bf.audio.SfxV2.recipe(clip) != null) {
+         bf.audio.SfxV2.voicesUsed = this.r20voicesThisWindow;
+         bf.audio.SfxV2.peakVoices = Math.max(bf.audio.SfxV2.peakVoices, this.r20voicesThisWindow);
       }
    }
 
    public void play(World var1, String var2, double var3, double var5, double var7, float var9) {
+      play(var1, var2, var3, var5, var7, var9, 1.0F);
+   }
+
+   /**
+    * R25 (R24 W-E, handoff §5/§8): the rate-carrying dispatch - the playback
+    * rate multiplier scales the natural per-cue pitch jitter (the parry
+    * chime law is 1 + 0.04 x refineRank; rate 1.0 = the legacy behavior
+    * bit-identical). Every other caller stays on the 6-arg overload.
+    */
+   public void play(World var1, String var2, double var3, double var5, double var7, float var9, float rateMultiplier) {
       // R23 W6 (A6 feel probe, BUILD ONLY): audio site - a gameplay cue
       // dispatched (pre gate; the water-gate below is part of the feel).
       if (bf.debug.FeelProbe.ENABLED) {
@@ -132,7 +142,7 @@ public final class AudioBus {
             bf.debug.FeelProbe.slot(var2), var9);
       }
       if (!isWaterEvent(var2) || this.waterSfxAllowed(var2, var3, var5, var7)) {
-         SoundKind var10 = this.kinds.get(var2);
+         AudioBus.SoundKind var10 = this.kinds.get(var2);
          String var11 = var2;
          if (var10 != null && var10.clips.length > 0) {
             if (var10.clips.length > 1 && var10.clips[var10.next % var10.clips.length].equals(var10.last)) {
@@ -145,7 +155,8 @@ public final class AudioBus {
 
          Acoustics.ReverbProbe var12 = Acoustics.probe(var1, var3, var5, var7, this.listenerX, this.listenerY, this.listenerZ);
          boolean var13 = this.underwaterListener;
-         float var14 = 0.92F + (float)ThreadLocalRandom.current().nextDouble() * 0.16F;
+         float var14 = (0.92F + (float)ThreadLocalRandom.current().nextDouble() * 0.16F)
+            * Math.max(0.1F, rateMultiplier);
          float var15 = 0.9F + (float)ThreadLocalRandom.current().nextDouble() * 0.2F;
          if (var13) {
             var14 *= 0.82F;
@@ -288,7 +299,7 @@ public final class AudioBus {
       }
    }
 
-   public static final class SilentBackend implements Backend {
+   public static final class SilentBackend implements AudioBus.Backend {
       public int played;
 
       @Override

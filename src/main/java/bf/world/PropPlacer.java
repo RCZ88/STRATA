@@ -56,7 +56,7 @@ public final class PropPlacer {
       private final float propYaw;
 
       public PropEntity(String model, String note, double x, double y, double z, int yawDeg, Rng rng) {
-         super(Kind.NPC, x, y, z, rng);
+         super(bf.entity.Mob.Kind.NPC, x, y, z, rng);
          this.propModel = model;
          this.note = note;
          this.propYaw = (float)Math.toRadians(yawDeg);
@@ -75,7 +75,7 @@ public final class PropPlacer {
       }
 
       @Override
-      public void mobTick(World var1, double var2, double var4, double var6, boolean var8) {
+      public void mobTick(bf.world.World var1, double var2, double var4, double var6, boolean var8) {
          this.snapshotPose();
          this.age++;
          this.alive = !this.dead;

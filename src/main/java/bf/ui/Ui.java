@@ -356,10 +356,34 @@ public final class Ui {
     }
 
     public static void beginDisplayConfirm() {
+        // R25: the confirm transaction ALWAYS starts from the four staged
+        // registry rows. Previously NOTHING in production connected the
+        // display.mode/resolution/refresh/monitor rows to DisplayService's
+        // candidate - beginDisplayConfirm applied whatever stale candidate
+        // happened to sit there (initially WINDOWED 1280x720), so display
+        // changes could never reach the window from the settings screens.
+        bf.ui.kit.DisplayService.get().stageFromRegistry();
         activeHost().beginDisplayConfirm();
     }
 
     public static void finishDisplayConfirm(boolean keep) {
+        // R25: the registry half of the transaction. KEEP commits the four
+        // display rows (persist + applied=pending - applyDisplayFamily()
+        // had ZERO production callers since R14B); REVERT also resets the
+        // staged rows so the dirty chip stops lying after a restore.
+        if (keep) {
+            try {
+                bf.gfx.SettingsRegistry.applyDisplayFamily();
+            } catch (Throwable t) {
+                System.err.println("[ui] applyDisplayFamily failed: " + t);
+            }
+        } else {
+            try {
+                bf.gfx.SettingsRegistry.revertDisplayFamily();
+            } catch (Throwable t) {
+                System.err.println("[ui] revertDisplayFamily failed: " + t);
+            }
+        }
         activeHost().finishDisplayConfirm(keep);
     }
 
@@ -369,6 +393,30 @@ public final class Ui {
 
     public static void forceRelayout() {
         activeHost().forceRelayout();
+    }
+
+    /**
+     * R25: clean native teardown for whichever UI hosts are live. Must be
+     * called on the MAIN (GL) thread before the window/GLFW is destroyed -
+     * the RmlUi bridge releases its documents and runs Rml::Shutdown(),
+     * which frees every element through the live GL context. Without this,
+     * the ~2200 live elements outlived the process: at .so static-destruction
+     * time the RmlUi element pool walked their freed parent chains and
+     * printed the leaked-element flood (one [rml-bridge][WARN] line per
+     * element) right before the documented SIGSEGV. Safe to call twice; a
+     * no-op when nothing booted.
+     */
+    public static void shutdown() {
+        try {
+            bf.ui.rml.RmlUi.shutdown();
+        } catch (Throwable t) {
+            System.err.println("[ui] rmlui shutdown: " + t);
+        }
+        try {
+            bf.ui.prototype.RmlHost.shutdown();
+        } catch (Throwable t) {
+            System.err.println("[ui] rmlhost shutdown: " + t);
+        }
     }
 
     // ---- host-agnostic controller state ----------------------------------------

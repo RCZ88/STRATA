@@ -46,7 +46,7 @@ public final class InputController {
    private final Quests quests;
    private final EntityManager entities;
    public final InputBuffer buffer = new InputBuffer();
-   private final Host host;
+   private final InputController.Host host;
    private Player player;
    private Menu menu;
    public boolean grabbed = true;
@@ -122,7 +122,7 @@ public final class InputController {
       Journal var11,
       Quests var12,
       EntityManager var13,
-      Host var14
+      InputController.Host var14
    ) {
       this.window = var1;
       this.state = var3;
@@ -537,7 +537,7 @@ public final class InputController {
                         if (var3 == GLFW.GLFW_KEY_F10 && var4 == 1) {
                            int varGi = (this.renderer.rtx.gi + 1) % 3;
                            this.renderer.rtx.gi = varGi;
-                           Settings.get().setBool("rtgi", varGi > 0);
+                           bf.gfx.Settings.get().setBool("rtgi", varGi > 0);
                            this.state.toast("RTX GLOBAL ILLUM: " + (varGi == 0 ? "OFF" : (varGi == 1 ? "LOW" : "HIGH")));
                            if (varGi > 0 && this.renderer.softwareGL) {
                               this.state.toast("WARNING: SOFTWARE GL (llvmpipe) DETECTED - RTX WILL RUN VERY SLOWLY");
@@ -567,7 +567,19 @@ public final class InputController {
                            // view key; backface cull moved to F12). The body
                            // + armor render through the mob entity path.
                            this.renderer.thirdPerson = !this.renderer.thirdPerson;
-                           this.state.toast("Camera: " + (this.renderer.thirdPerson ? "THIRD-PERSON" : "FIRST-PERSON"));
+                           // R27 BRIEF E: leaving third person clears the
+                           // orbit/zoom state (clean re-entry), entering it
+                           // re-anchors the body facing to the live player
+                           // yaw (one lazy init in renderThirdPersonBody).
+                           if (!this.renderer.thirdPerson) {
+                              this.renderer.tpOrbitYaw = 0.0F;
+                              this.renderer.tpOrbitPitch = 0.0F;
+                              this.renderer.tpOrbitHeld = false;
+                              this.renderer.tpZoomDeltaM = 0.0F;
+                           } else {
+                              this.renderer.tpBodyYawInit = false;
+                           }
+                           this.state.toast("Camera: " + (this.renderer.thirdPerson ? "THIRD-PERSON (RMB orbit, wheel zoom)" : "FIRST-PERSON"));
                         } else if (Keybinds.is(Keybinds.InputAction.HIDE_HUD, var3)) {
                            this.state.hudOn = !this.state.hudOn;
                         } else if (var3 == 72) {
@@ -797,12 +809,25 @@ public final class InputController {
                this.state.rewindFrac = Math.clamp(this.state.rewindFrac + var9 / 700.0, 0.0, 1.0);
             } else {
                float var13 = 0.0024F * this.renderer.rtx.sensMult;
-               this.player.yaw += (float)var9 * var13;
-               if (this.state.invertY) {
-                  var11 = -var11;
-               }
+               if (this.renderer.thirdPerson && this.renderer.tpOrbitHeld) {
+                  // R27 BRIEF E: FREE ORBIT - while RMB is held the mouse
+                  // deltas drive the camera's orbit offset INSTEAD of the
+                  // player: the view swings around the body, the body keeps
+                  // its facing, and the offset re-centers on release. The
+                  // orbit pitch rides inside the same +-1.55 band the camera
+                  // clamps player.pitch to.
+                  this.renderer.tpOrbitYaw += (float)var9 * var13;
+                  float r27OrbitPitch = this.renderer.tpOrbitPitch + (float)var11 * var13;
+                  this.renderer.tpOrbitPitch = Math.max(-bf.gfx.ThirdPersonFeel.ORBIT_PITCH_CLAMP,
+                     Math.min(bf.gfx.ThirdPersonFeel.ORBIT_PITCH_CLAMP, r27OrbitPitch));
+               } else {
+                  this.player.yaw += (float)var9 * var13;
+                  if (this.state.invertY) {
+                     var11 = -var11;
+                  }
 
-               this.player.pitch = Math.clamp(this.player.pitch + (float)var11 * var13, -1.55F, 1.55F);
+                  this.player.pitch = Math.clamp(this.player.pitch + (float)var11 * var13, -1.55F, 1.55F);
+               }
             }
          }
       });
@@ -853,6 +878,15 @@ public final class InputController {
                }
             }
          }
+
+         // R27 BRIEF E: RMB (button 1) is free in live play - LMB attacks,
+         // MMB picks - so it becomes the FREE-ORBIT hold for the third-person
+         // camera. The flag is live only while the pointer is grabbed: every
+         // UI path releases the grab, which releases the orbit with it, and
+         // the release event (var6 == 0) always clears the hold.
+         if (var5 == 1) {
+            this.renderer.tpOrbitHeld = var6 == 1 && this.grabbed;
+         }
       });
       GLFW.glfwSetScrollCallback(this.window, (var1x, var3, var5) -> {
          if (this.console.open) {
@@ -875,6 +909,16 @@ public final class InputController {
                // following Alt release does NOT free the pointer.
                this.altComboUsed = true;
                this.stepHeightOffset((int)Math.signum(var5));
+               return;
+            }
+
+            // R27 BRIEF E: in third person the wheel owns the ZOOM (the
+            // camera brief's standard: wheel = boom distance). The hotbar
+            // keeps its 1..9 keys, and first person keeps the wheel cycling.
+            if (this.renderer.thirdPerson) {
+               this.renderer.tpZoomDeltaM = bf.gfx.ThirdPersonFeel.zoomDeltaAfter(
+                  bf.gfx.FeelSettings.tpDistance, this.renderer.tpZoomDeltaM,
+                  (int)Math.signum(var5));
                return;
             }
 
@@ -1200,7 +1244,7 @@ public final class InputController {
                bf.debug.FeelProbe.noteInput(System.nanoTime(),
                   bf.debug.FeelProbe.slot(varR15k), 0.0F);
             }
-            AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
+            bf.game.AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
             if (varR15d != null) {
                this.buffer.consume(InputBuffer.Action.ATTACK);
             }
@@ -1212,7 +1256,7 @@ public final class InputController {
                boolean var59 = this.player.vy < -0.25 || this.player.sprinting();
                ItemRegistry.Weapon var41 = ItemRegistry.weapon(var24);
                ItemStack var42 = this.state.inventory.held(this.state.slot);
-               float var40 = var42 != null ? WeaponMk.mkMult(var42.mk) : 1.0F;
+               float var40 = var42 != null ? bf.combat.WeaponInstance.damageMultiplier(var42) : 1.0F;
                float var44 = (
                      var41 != null ? var41.damage : 2.0F + 0.25F * (float)this.player.level + (var24 >= 1000 ? (float)Tools.attackBonus(var24) * 0.5F : 0.0F)
                   )
@@ -1254,7 +1298,30 @@ public final class InputController {
                   this.state.breakCd = 5;
                   this.state.audio.play(this.world, "break", (double)var4 + 0.5, (double)var3 + 0.5, (double)var31 + 0.5, 1.0F);
                   if (var26) {
-                     if (this.entities != null) {
+                     // R25 (R24 W-D, handoff §10): the eco-harvest drop lane - a
+                     // flora prop carrier or a tree-provenance block drops its
+                     // flora_drops table row (deterministic per position)
+                     // instead of the raw block. An unkeyed prop WARN-LATCHES
+                     // (once per key, never silent, never a crash) and keeps
+                     // the legacy raw-block drop.
+                     bf.game.FloraDrops.Row varFd =
+                         bf.game.FloraDrops.rowFor(this.floraKeyAt(var4, var3, var31, var32));
+                     boolean varFdSpawned = false;
+                     if (varFd != null && !varFd.gated && this.entities != null) {
+                        bf.util.Rng varFr = bf.util.Rng.seed2(this.world.seed, var4, var31, var3);
+                        for (bf.game.FloraDrops.Drop varFdi : varFd.drops) {
+                           int varFid = bf.game.ItemRegistry.get().resolve(varFdi.itemKey);
+                           if (varFid <= 0) {
+                              continue; // unresolved item keys latch at load; never fabricated
+                           }
+                           int varFn = varFdi.min + varFr.nextInt(varFdi.max - varFdi.min + 1);
+                           if (varFn > 0) {
+                              this.entities.spawnItem((double)var4 + 0.5, (double)var3 + 0.4, (double)var31 + 0.5, new ItemStack(varFid, varFn));
+                              varFdSpawned = true;
+                           }
+                        }
+                     }
+                     if (!varFdSpawned && this.entities != null) {
                         this.entities.spawnItem((double)var4 + 0.5, (double)var3 + 0.4, (double)var31 + 0.5, new ItemStack(var32, 1));
                      }
 
@@ -1639,11 +1706,11 @@ public final class InputController {
     * Ranged weapons (projectile primaries), tools and non-weapons return
     * null and keep their exact legacy paths. */
    private String meleeFamilyKey(int var0) {
-      if (!AttackDefs.loaded()) {
+      if (!bf.game.AttackDefs.loaded()) {
          return null;
       } else {
          String var1 = ItemRegistry.get().key(var0);
-         return var1 != null && AttackDefs.familyOf(var1) != null ? var1 : null;
+         return var1 != null && bf.game.AttackDefs.familyOf(var1) != null ? var1 : null;
       }
    }
 
@@ -1653,7 +1720,7 @@ public final class InputController {
     * latch prints the measured blade forward/lateral extents vs the
     * authored family reach (blade + arm arc + lunge compose the attack
     * reach). NEVER a code-side reach constant - see contracts/SEAM-W. */
-   private void measureHeldRigCapsule(AttackDefs.Def var0, String var1) {
+   private void measureHeldRigCapsule(bf.game.AttackDefs.Def var0, String var1) {
       int var2 = this.state.inventory.heldId(this.state.slot);
       String var3 = ItemRegistry.get().key(var2);
       String var4 = var3 != null
@@ -1678,7 +1745,7 @@ public final class InputController {
    private void bindR15Actions() {
       this.player.actions.bindConsumer(new bf.entity.PlayerActions.ActiveSample() {
          @Override
-         public void onActiveStart(AttackDefs.Def var0, String var1, double var2) {
+         public void onActiveStart(bf.game.AttackDefs.Def var0, String var1, double var2) {
             if (var0.swingCue != null) {
                InputController.this.state.audio.play(InputController.this.world, var0.swingCue, InputController.this.player.x, InputController.this.player.y + 1.4, InputController.this.player.z, 0.9F);
             }
@@ -1700,7 +1767,7 @@ public final class InputController {
          }
 
          @Override
-         public void onActiveTick(AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
+         public void onActiveTick(bf.game.AttackDefs.Def var0, String var1, double var2, double var3, double var5) {
             InputController.this.r15Sweep(var0, var1, var2);
          }
       });
@@ -1714,12 +1781,12 @@ public final class InputController {
     * HIT ITSELF resolves through the same canonical applyMeleeHit as the
     * legacy raycast, so crits, weakpoints, sub-part routing, element
     * riders, riposte, XP and durability behave identically. */
-   private void r15Sweep(AttackDefs.Def var0, String var1, double var2) {
+   private void r15Sweep(bf.game.AttackDefs.Def var0, String var1, double var2) {
       ItemRegistry.Weapon var3 = ItemRegistry.weapon(ItemRegistry.get().resolve(var1));
       ItemStack var4 = this.state.inventory.held(this.state.slot);
       int var5 = this.state.inventory.heldId(this.state.slot);
       boolean var6 = this.player.isSurvival();
-      double var7 = AttackDefs.reachScale(var0, var1);
+      double var7 = bf.game.AttackDefs.reachScale(var0, var1);
       java.util.Map<String, Double> var9 = new java.util.HashMap<>();
 
       for (java.util.Map.Entry<String, Double> var10 : var0.dims.entrySet()) {
@@ -1751,8 +1818,8 @@ public final class InputController {
          }
 
          this.r15Applied.add(var27);
-         float var28 = var4 != null ? WeaponMk.mkMult(var4.mk) : 1.0F;
-         this.applyMeleeHit(var26, var5, var4, var6, var3, var28, (float)var22, var21, var26.x, var26.y + 1.1, var26.z, 1.0F, var0.poiseScale, false, false);
+         float var28 = var4 != null ? bf.combat.WeaponInstance.damageMultiplier(var4) : 1.0F;
+         this.applyMeleeHit(var26, var5, var4, var6, var3, var28, (float)var22, var21, var26.x, var26.y + 1.1, var26.z, 1.0F, var0.poiseScale, false, false, true);
       }
 
       // the MAUL charged area splash: secondary CIRCLE on the ground ahead
@@ -1789,9 +1856,9 @@ public final class InputController {
             }
 
             this.r15Applied.add(var42);
-            float var43 = var4 != null ? WeaponMk.mkMult(var4.mk) : 1.0F;
+            float var43 = var4 != null ? bf.combat.WeaponInstance.damageMultiplier(var4) : 1.0F;
             double var44 = (var3 != null ? (double)var3.damage : 2.0) * ((double)var0.damageScale + var2) * (double)var0.areaDamageScale;
-            this.applyMeleeHit(var41, var5, var4, var6, var3, var43, (float)var44, var21, var41.x, var41.y + 1.1, var41.z, 1.0F, var0.poiseScale * 0.5F, false, false);
+            this.applyMeleeHit(var41, var5, var4, var6, var3, var43, (float)var44, var21, var41.x, var41.y + 1.1, var41.z, 1.0F, var0.poiseScale * 0.5F, false, false, true);
          }
       }
 
@@ -1807,6 +1874,17 @@ public final class InputController {
                               ItemRegistry.Weapon var41, float var40, float var44, boolean var59,
                               double var6, double var8, double var10, float var47comboMult, float var47poiseMult,
                               boolean updateComboCounter, boolean spendStaminaAndDurability) {
+      applyMeleeHit(var29, var24, var25, var26, var41, var40, var44, var59,
+         var6, var8, var10, var47comboMult, var47poiseMult,
+         updateComboCounter, spendStaminaAndDurability, false);
+   }
+
+   /** KING TIDE §1.1 (R26): secondaryHit = a multi-target sweep's non-primary
+    *  victim. The primary owns the hit-stop; a secondary NEVER extends it. */
+   private void applyMeleeHit(Mob var29, int var24, ItemStack var25, boolean var26,
+                              ItemRegistry.Weapon var41, float var40, float var44, boolean var59,
+                              double var6, double var8, double var10, float var47comboMult, float var47poiseMult,
+                              boolean updateComboCounter, boolean spendStaminaAndDurability, boolean secondaryHit) {
       boolean var56 = var29.staggered();
       boolean var2 = false;
       if (updateComboCounter) {
@@ -1854,6 +1932,10 @@ public final class InputController {
       Crit.Result var50 = Crit.roll(var48, var49, var59 ? 0.75F : 0.0F, this.state.rng);
       var34 = (double)(var44 * var50.multiplier) * (var56 ? 3.0 : 1.0) * (var2 ? 1.2 : (double)var47comboMult) * (double)var47;
       float var62 = var41 != null ? var41.poiseDamage * var47poiseMult : (float)var34 * 1.2F;
+      // KING TIDE §1.6 (R26): +6% poise damage per micro-refinement rank
+      // (the R25/W-C axis-2 law, applied on the live hit path).
+      var62 *= bf.combat.KingTide.poiseRefinementMultiplier(
+          bf.combat.WeaponInstance.refineRankOf(var25));
       if (var47 > 1.0F) {
          var62 *= var47;
       }
@@ -1890,8 +1972,13 @@ public final class InputController {
       // camera moment (trauma 0.34, 62 ms hit-stop), every ordinary connect
       // lands LIGHT (trauma 0.18, 34 ms). Deterministic in the damage values
       // themselves, so the battery pins it exactly.
+      // KING TIDE §1.2 (R26): the finisher connect (3rd chain hit var2 /
+      // charged-falling var59) now lands the FINISHER tier - trauma 0.55,
+      // 105 ms authored hold (KingTide camera law).
       if (this.state != null) {
-         if (var50.crit() || var2 || var59) {
+         if (var2 || var59) {
+            this.state.camera.finisher();
+         } else if (var50.crit()) {
             this.state.camera.heavyHit();
          } else {
             this.state.camera.lightHit();
@@ -1934,13 +2021,44 @@ public final class InputController {
       this.renderer
          .particles
          .burst(this.world, (int)Math.floor(var29.x), (int)Math.floor(var29.y + 1.0), (int)Math.floor(var29.z), var24, var50.crit() ? 16 : 8);
+      // R27 (KING TIDE §1.3 - the linger beat): directional chips away from
+      // the SWING direction (attacker eye -> impact point), so the linger
+      // encodes direction + material (the spec's ruling: encode or cut).
+      // Heavy-class connects (maul/finisher/crit poise) bounce off the floor
+      // - the >=600 ms readable heavy read.
+      {
+         double r27ix = var6 - this.player.x;
+         double r27iy = var8 - (this.player.y + this.player.eyeH());
+         double r27iz = var10 - this.player.z;
+         double r27il = Math.sqrt(r27ix * r27ix + r27iy * r27iy + r27iz * r27iz) + 1.0E-9;
+         boolean r27heavy = (var41 != null && var41.poiseDamage >= 14.0F) || var2 || var50.crit();
+         this.renderer.particles.chips(this.world, var6, var8, var10, var24,
+            r27ix / r27il, r27iy / r27il, r27iz / r27il,
+            var50.crit() ? 14 : 9, r27heavy);
+      }
       int var101 = this.state.breakCd = var50.crit() ? 5 : 8;
       if (var56 || var29.staggered()) {
          // staggered/over-crit hits keep the hitstop as-is (legacy)
       } else if (var50.over()) {
          // over-crit keeps its own drama, no extra hitstop (legacy)
+      } else if (secondaryHit) {
+         // KING TIDE §1.1 (R26): a multi-target sweep's SECONDARY victim
+         // NEVER extends the primary's hold - the global presentation clock
+         // keeps the primary's freeze; the 0.6x per-victim law is pinned in
+         // KingTide.secondaryHitstopTicks for the per-entity clock lane.
       } else {
-         this.state.hitstopTicks = var50.crit() ? 3 : 2;
+         // KING TIDE §1.1 (R26): authored x weapon-weight x tier, clamped
+         // 25..130 ms, tick-converted ONCE. Ordinary connect = LIGHT 40 ms;
+         // crit = HEAVY 85 ms; the finisher (var2 3rd-chain / var59 charged)
+         // = FINISHER 105 ms. Weapon weight: cleaver FAST .85, pike STANDARD
+         // 1.00, maul HEAVY 1.15 (KingTide.weightOfHeld).
+         bf.combat.KingTide.WeaponWeight varKtw = bf.combat.KingTide.weightOfHeld(var25);
+         float varKtauthored =
+             (var2 || var59) ? bf.combat.KingTide.HITSTOP_FINISHER_MS
+             : var50.crit() ? bf.combat.KingTide.HITSTOP_HEAVY_MS
+             : bf.combat.KingTide.HITSTOP_LIGHT_MS;
+         this.state.hitstopTicks = Math.max(this.state.hitstopTicks,
+             bf.combat.KingTide.effectiveHitstopTicks(varKtauthored, varKtw));
       }
 
       if (var56) {
@@ -2089,6 +2207,30 @@ public final class InputController {
       }
    }
 
+   /** R25 (R24 W-D, §10): the resolved flora model key at a block position -
+    *  the 6-bit shape band for flora_prop carriers (the same resolver
+    *  Main.aimedModelName uses), else the tree structure provenance key.
+    *  Null when the block is neither (the table is never asked). */
+   private String floraKeyAt(int var1, int var2, int var3, int var4) {
+      try {
+         if (var4 == bf.game.Blocks.FLORA_PROP) {
+            int var5 = this.world.shapeAt(var1, var2, var3) >> 6 & 63;
+            if (var5 >= 0 && var5 < bf.gfx.DesignBridge.FLORA_PROP_MODELS.length) {
+               return bf.gfx.DesignBridge.FLORA_PROP_MODELS[var5];
+            }
+            return bf.gfx.DesignBridge.floraMeshKeyForVariant(var5);
+         }
+         if (this.world.gen != null && this.world.gen.regionFlora != null) {
+            String var6 = this.world.gen.regionFlora.provenanceAt(var1, var2, var3);
+            if (var6 != null && var6.startsWith("tree_")) {
+               return var6;
+            }
+         }
+      } catch (Throwable ignore) {
+      }
+      return null;
+   }
+
    private void repairMacroTurbine(int var1, int var2, int var3) {
       for (int var4 = 0; var4 < this.world.macroTurbines.size(); var4++) {
          int[] var5 = this.world.macroTurbines.get(var4);
@@ -2121,7 +2263,7 @@ public final class InputController {
          bf.world.DropPodBlockEntity.PodDef var6 = var5.def();
          if (this.entities != null) {
             for (String[] var7 : var6.drops) {
-               int var8 = ItemRegistry.get().resolve(var7[0]);
+               int var8 = bf.game.ItemRegistry.get().resolve(var7[0]);
                if (var8 > 0) {
                   this.entities
                      .spawnDrop((double)var1 + 0.5, (double)var2 + 1.0, (double)var3 + 0.5, var8, Integer.parseInt(var7[1]));

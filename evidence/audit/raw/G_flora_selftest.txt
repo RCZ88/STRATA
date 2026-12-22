@@ -1,0 +1,1 @@
+florabridge selftest: PASS (2860 tris, 6 parts, verdicts={'syntax': 'PASS', 'geometry': 'PASS', 'visual': 'review', 'geometry_reasons': []})

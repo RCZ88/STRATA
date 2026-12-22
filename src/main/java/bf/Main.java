@@ -115,6 +115,11 @@ public final class Main {
    private static Quests quests;
    private static Player player;
    private static GameState state;
+
+   /** KING TIDE §1.7: the live combat state for the F3 tuning readout. */
+   public static GameState liveState() {
+      return state;
+   }
    /** R19 W3: single-owner audio-duck scratch (A7 raises via consumeAudioDuckRequest; the AudioBus executes). */
    private static final float[] hudDuckScratch = new float[2];
    private static CampaignStateMachine campaign;
@@ -232,7 +237,7 @@ public final class Main {
          // R15 (S7): the enemy combat controller - validated at boot
          bf.entity.EnemyBrain.load();
          // R15 (S8): the boss encounter data layer over bosses.json canon
-         bf.entity.BossPhases.load(MobManager.bossDefMap());
+         bf.entity.BossPhases.load(bf.entity.MobManager.bossDefMap());
          // R15 (S10): the unlock registry - validated at boot
          bf.game.Progression.load();
          Crafting.load();
@@ -246,7 +251,7 @@ public final class Main {
       // asked for) instead of the old hardcoded 8 that every boot reset to.
       int var3 = 12;
       try {
-         var3 = Math.max(4, Math.min(24, (int) Settings.get().num("renderDistance", 12.0)));
+         var3 = Math.max(4, Math.min(24, (int) bf.gfx.Settings.get().num("renderDistance", 12.0)));
       } catch (Throwable varRdEx) {
       }
       boolean var4 = false;
@@ -419,6 +424,11 @@ public final class Main {
             }
 
             world = new World(var1);
+            // KING TIDE §3.1 (R26): install the world-seeded Gerstner wave
+            // field (the canonical CPU wave authority - buoyancy queries, the
+            // debug overlay's wave height, and the float64 phase upload set
+            // for the water shader lane).
+            bf.water.WaveField.install(new bf.water.WaveField(world.seed));
             if (var14.containsKey("day_time")) {
                try {
                   world.dayTime = Math.clamp(Double.parseDouble((String)var14.get("day_time")), 0.0, 0.999);
@@ -595,7 +605,7 @@ public final class Main {
             try {
                bf.gfx.AssetValidator.setEntityModelResolver(varKey -> renderer.designBridge.mobModel(varKey) != null);
                bf.gfx.AssetValidator varValidator = bf.gfx.AssetValidator.runAll(renderer.designBridge, world.electrical);
-               varValidator.writeReport(Path.of("asset_report.json"));
+               varValidator.writeReport(java.nio.file.Path.of("asset_report.json"));
                System.out.println("[assets] validator: " + varValidator.findings().size() + " findings -> asset_report.json");
             } catch (Throwable varAv) {
                System.err.println("[assets] validator failed: " + varAv);
@@ -845,12 +855,12 @@ public final class Main {
 
                // STRATA 1.0 PHASE 5/6 canon drops: Bramble -> Warden's Lamp +
                // Aqueduct Blueprint; Valkor -> mag boots (unlock mag-rail climb).
-               if (var0x.kind == Mob.Kind.BRAMBLE_SENTINEL) {
+               if (var0x.kind == bf.entity.Mob.Kind.BRAMBLE_SENTINEL) {
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("wardens_lamp"), 1);
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 1.2, var0x.z + 0.5, ItemRegistry.get().resolve("aqueduct_blueprint"), 1);
                }
 
-               if (var0x.kind == Mob.Kind.VALKOR_IRON_COLOSSUS || var0x.kind == Mob.Kind.VALKOR) {
+               if (var0x.kind == bf.entity.Mob.Kind.VALKOR_IRON_COLOSSUS || var0x.kind == bf.entity.Mob.Kind.VALKOR) {
                   entities.spawnDrop(var0x.x + 0.5, var0x.y + 0.5, var0x.z + 0.5, ItemRegistry.get().resolve("mag_boots"), 1);
                }
 
@@ -902,7 +912,7 @@ public final class Main {
                      // R21: the row PERSISTS now (the old code silently reset
                      // to the default at the next boot).
                      try {
-                        Settings.get().setNum("renderDistance", (double)var1);
+                        bf.gfx.Settings.get().setNum("renderDistance", (double)var1);
                      } catch (Throwable varRdEx) {
                      }
                   }
@@ -1007,8 +1017,8 @@ public final class Main {
                      // mode (DRI_PRIME=1 / NVIDIA PRIME offload) is injected
                      // into the RESTART child - the one moment it takes
                      // effect. Windows keeps the registry path.
-                     Map<String, String> var1 = GpuPrefs.isWindows()
-                        ? Map.of()
+                     java.util.Map<String, String> var1 = GpuPrefs.isWindows()
+                        ? java.util.Map.of()
                         : GpuPrefs.loadLinux().env();
                      if (GpuPrefs.restartProcess(Main.launchArguments(), var1)) {
                         GLFW.glfwSetWindowShouldClose(Main.window, true);
@@ -1067,7 +1077,7 @@ public final class Main {
                   // R14 B2: DPI = framebuffer / window size (HiDPI displays)
                   int[] winW = new int[1];
                   int[] winH = new int[1];
-                  GLFW.glfwGetWindowSize(window, winW, winH);
+                  org.lwjgl.glfw.GLFW.glfwGetWindowSize(window, winW, winH);
                   if (winW[0] > 0 && winH[0] > 0) {
                      bf.ui.Ui.setDpiRatio(Math.max(1.0F, Math.max(
                         (float)var2 / (float)winW[0], (float)var3x / (float)winH[0])));
@@ -1331,7 +1341,7 @@ public final class Main {
             state.hudA7.accessibility.setColorRemapper(bf.ui.a7.HudAccessibility.THEME_CVD_REMAPPER);
             state.hudA7.accessibility.setCvdMode(bf.ui.a7.HudAccessibility.cvdModeOfTheme());
             {
-               Settings r2s = Settings.get();
+               bf.gfx.Settings r2s = bf.gfx.Settings.get();
                state.hudA7.accessibility.loadAdditive(
                   r2s.hasNum("hudA7EffectFlags"),
                   (long)r2s.num("hudA7EffectFlags", -1.0),
@@ -1490,7 +1500,7 @@ public final class Main {
                   }
 
                   @Override
-                  public void gotoPage(Menu.Page page) {
+                  public void gotoPage(bf.ui.Menu.Page page) {
                      menu.gotoPage(page);
                   }
                });
@@ -1510,12 +1520,12 @@ public final class Main {
                   bf.gfx.SettingsRegistry.attachAudioBus(state.audio);
                   bf.ui.kit.KitApp.Services kitServices = new bf.ui.kit.KitApp.Services() {
                      @Override
-                     public GameState state() {
+                     public bf.game.GameState state() {
                         return Main.state;
                      }
 
                      @Override
-                     public Player player() {
+                     public bf.entity.Player player() {
                         return Main.player;
                      }
 
@@ -1575,8 +1585,8 @@ public final class Main {
                            Main.saveSession();
                         }
 
-                        Map<String, String> env = GpuPrefs.isWindows()
-                           ? Map.of()
+                        java.util.Map<String, String> env = GpuPrefs.isWindows()
+                           ? java.util.Map.of()
                            : GpuPrefs.loadLinux().env();
                         if (GpuPrefs.restartProcess(Main.launchArguments(), env)) {
                            GLFW.glfwSetWindowShouldClose(Main.window, true);
@@ -1674,7 +1684,7 @@ public final class Main {
             System.out.println("CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage");
             // v5.9.1: Linux IME hotkey warning - fcitx/ibus grab CTRL+SPACE
             // before GLFW sees it, which silently kills sprint-jump.
-            if (InputController.imeHotkeyRisk()) {
+            if (bf.game.InputController.imeHotkeyRisk()) {
                System.out.println(
                   "[ime] LINUX IME DETECTED (XMODIFIERS=" + System.getenv("XMODIFIERS") + ")."
                      + " CTRL+SPACE is likely the IME hotkey: sprint-jump will not fire while the IME owns it."
@@ -2217,7 +2227,13 @@ public final class Main {
 
                   float var109 = (float)(var27 / 0.05);
                   long var51 = System.nanoTime();
-                  renderer.particles.update(world, state.hitstopTicks > 0 ? 0.0F : (float)var104);
+                  renderer.particles.update(world, (float)var104);
+                  // KING TIDE §1.1 (R26): particles run on REAL time through the
+                  // presentation-only hitstop too (the R19 law froze the pose+particle
+                  // clocks together; the spec ruling separates them - the world, the
+                  // audio, the camera shake and now the particles continue while
+                  // only POSE holds). The mob-pose freeze stays owned by
+                  // PresentClock.publish below.
                   // R20.2 (strata.vfx.v2): ambient nature FX (leaves, spores,
                   // mist) around the accepted tree anchors near the camera.
                   // Purely additive: spawns through the same live particle
@@ -2228,8 +2244,7 @@ public final class Main {
                      bf.gfx.NatureFx.refreshAmbient(world, player.x, player.y, player.z);
                   }
                   r20fxClock += var104;
-                  bf.gfx.NatureFx.tick(world, renderer.particles, player.x, player.y, player.z,
-                     state.hitstopTicks > 0 ? 0.0F : (float)var104);
+                  bf.gfx.NatureFx.tick(world, renderer.particles, player.x, player.y, player.z, (float)var104);
                   manager.update(player.x, player.z);
                   long var110 = System.nanoTime();
                   player.eyeOffsetY = player.eyeOffsetY * (float)Math.pow(0.5, var104 / 0.06);
@@ -2271,7 +2286,7 @@ public final class Main {
                      renderer.triggerValkorShockwave(var137);
                   }
 
-                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < Blocks.COUNT
+                  hand.heldShape = state.heldShapeForm != 0 && state.inventory.heldId(state.slot) > 0 && state.inventory.heldId(state.slot) < bf.game.Blocks.COUNT
                      ? state.heldShapeForm | state.heldShapeOrient << 6
                      : 0;
                   // STRATA 1.0 PHASE 5: the entity render list is mobs + NPCs
@@ -2293,6 +2308,13 @@ public final class Main {
                   // v5.9.1 PHASE 2: the held weapon's mk level drives its head rig
                   bf.game.ItemStack varHeldStack = state.inventory.held(state.slot);
                   hand.heldMk = varHeldStack != null ? Math.max(1, varHeldStack.mk) : 1;
+                  // R25 (R24 W-C/W-E): the held stack's temper rank + glow
+                  // (the three-axis progression presentation lane: the §5
+                  // refinement band folded from the +0..+20 calibration
+                  // ladder, and the 0.00/0.33/0.66/1.00 glow uniform drive).
+                  int varRefine = bf.combat.WeaponInstance.refineRankOf(varHeldStack);
+                  hand.heldRefineRank = varRefine;
+                  renderer.heldRefinementGlow = bf.combat.WeaponInstance.refinementGlow(varRefine);
                   renderer.gloom = gloomAt(player.x, player.z);
                   // W2 (SEAM-5): the player event lane's PRESENTATION step -
                   // once per frame on PresentClock.poseDt() (zero during
@@ -2695,6 +2717,19 @@ public final class Main {
                audioOut.shutdown();
             }
 
+            // R25 (W-N): the UI hosts' native teardown, on the MAIN (GL) thread
+            // while the context is still current. RmlUi.shutdown() closes every
+            // RmlUi document and runs Rml::Shutdown(), which releases all ~2200
+            // live elements through the live context. Without this call the
+            // elements outlived the process and the .so's static element-pool
+            // destructor walked their freed parent chains at exit: the
+            // [rml-bridge][WARN] address-chain flood (one line per leaked
+            // element) followed by the documented exit SIGSEGV. This ran on
+            // NONE of the user-facing exit paths before (quit buttons and the
+            // window X only set glfwWindowShouldClose - the cleanup below
+            // destroyed the window without ever touching the UI hosts).
+            bf.ui.Ui.shutdown();
+
             renderer.shutdown();
             save.close();
             Callbacks.glfwFreeCallbacks(window);
@@ -3084,7 +3119,7 @@ public final class Main {
             return "";
          } else {
             String var7 = null;
-            if (var6 == Blocks.FLORA_PROP) {
+            if (var6 == bf.game.Blocks.FLORA_PROP) {
                int var8 = var1.shapeAt(var3, var4, var5) >> 6 & 63;
                // ROUND 11: the 6-bit band covers BOTH species tables - the
                // boxmodel props (0..43) and the organic mesh band (44..63).
@@ -3093,7 +3128,7 @@ public final class Main {
                } else {
                   var7 = bf.gfx.DesignBridge.floraMeshKeyForVariant(var8);
                }
-            } else if (var6 == Blocks.ORBITAL_LOOT_POD) {
+            } else if (var6 == bf.game.Blocks.ORBITAL_LOOT_POD) {
                var7 = bf.world.DropPodBlockEntity.modelFor(bf.world.DropPodBlockEntity.podIdFor(var1.seed, var3, var4, var5));
             } else {
                String var9 = Blocks.key(var6);
@@ -3112,7 +3147,7 @@ public final class Main {
    /** Hover label for the aimed ENTITY (mob / boss / NPC / narrative prop).
     * Proximity tags stay debug-gated for regular mobs; the crosshair-hover
     * line is always on so any JSON rig can be identified without F10. */
-   public static String aimedEntityName(Player var0, MobManager var1) {
+   public static String aimedEntityName(Player var0, bf.entity.MobManager var1) {
       if (var0 == null || var1 == null) {
          return "";
       } else {
@@ -3128,7 +3163,7 @@ public final class Main {
          } else if (var10 instanceof bf.world.PropPlacer.PropEntity var12) {
             return var12.note != null && !var12.note.isEmpty() ? var12.propModel + " - " + var12.note : var12.propModel;
          } else {
-            String var13 = var10 instanceof BoxmodelMob var14 ? var14.modelKey() : "";
+            String var13 = var10 instanceof bf.entity.BoxmodelMob var14 ? var14.modelKey() : "";
             String var15 = var10.kind.name().replace('_', ' ');
             return var15.toUpperCase() + (var13.isEmpty() ? "" : " - " + var13)
                + "  HP " + (int)Math.max(0.0F, var10.health) + "/" + (int)var10.maxHealth;
@@ -3506,7 +3541,7 @@ public final class Main {
 
          for (int var5 = 0; var5 < 65536 && !var4; var5++) {
             int var6 = var3.blocks[var5] & 255;
-            if (var6 != 0 && (World.isLog(var6) || World.isLeaf(var6) || var6 == Blocks.FLORA_PROP)) {
+            if (var6 != 0 && (World.isLog(var6) || World.isLeaf(var6) || var6 == bf.game.Blocks.FLORA_PROP)) {
                var4 = true;
             }
          }

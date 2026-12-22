@@ -40,6 +40,7 @@ public final class SettingsRegistry {
         public final Object defaultValue;
         public final Object min;      // NUMBER only
         public final Object max;      // NUMBER only
+        public final double step;     // NUMBER only; R25: honest slider snap
         public final List<String> options; // OPTION only
         public final String help;     // shown in the UI row
         public final String persistenceKey;
@@ -48,8 +49,21 @@ public final class SettingsRegistry {
         public Object applied; // live value (read by the UI for display)
         public String lastError;
 
+        /** snap a raw slider value to this row's step grid (R25: replaces the
+         *  Math.round-everything quantizer that destroyed fractional rows). */
+        public double snapToStep(double raw) {
+            double s = step > 0 ? step : 1.0;
+            return Math.round(raw / s) * s;
+        }
+
         Setting(String id, String label, Type type, Object def, Object min, Object max,
                 List<String> options, String help, String persistenceKey, boolean restart) {
+            this(id, label, type, def, min, max, 1.0, options, help, persistenceKey, restart);
+        }
+
+        Setting(String id, String label, Type type, Object def, Object min, Object max, double step,
+                List<String> options, String help, String persistenceKey, boolean restart) {
+            this.step = step;
             this.id = id;
             this.label = label;
             this.type = type;
@@ -174,10 +188,10 @@ public final class SettingsRegistry {
         // round-tripped since v5.x, and the live consumers are the real camera
         // projection (Renderer.rtx.fov, consumed every frame) and the tone-map
         // exposure uniform.
-        reg("camera.fov", "Field of view", Type.NUMBER, 85.0, 55.0, 110.0,
+        reg("camera.fov", "Field of view", Type.NUMBER, 85.0, 55.0, 110.0, 1.0,
             "Camera FOV in degrees. Live: the projection updates the same frame.",
             "fov", false);
-        reg("camera.exposure", "Exposure", Type.NUMBER, 1.0, 0.3, 3.0,
+        reg("camera.exposure", "Exposure", Type.NUMBER, 1.0, 0.3, 3.0, 0.05,
             "Scene brightness for the tone map. 1.0 = default.",
             "exposure", false);
 
@@ -185,48 +199,34 @@ public final class SettingsRegistry {
         // Every value syncs through FeelSettings at APPLY time (and boot).
         // THE PHOTOSENSITIVITY CONTRACT: the flash clamp caps ONLY roll +
         // flashes — never the translational shake (it carries combat info).
-        reg("camera.feelShake", "Combat shake amplitude", Type.NUMBER, 100.0, 0.0, 150.0,
+        // R25 FIX: this block was registered TWICE (a copy-paste of the whole
+        // feel set sat duplicated below). BY_ID kept one Setting per id, but
+        // ORDER accumulated both copies, so all() yielded the nine feel/tp
+        // rows TWICE - the settings screen rendered every camera row double
+        // (the operator's "settings UI is overloaded" report) and the R21
+        // round pinned the inflated count (52 with 20 camera) as if it were
+        // honest. The duplicate block is deleted; the honest camera count is
+        // 11 rows (fov + exposure + 9 feel/tp) for a 43-row schema.
+        // R25: fractional rows now carry a real STEP (onSettingValue used to
+        // Math.round every slider to integers - exposure/tpDistance/tpShoulder
+        // could never hold their authored fractional values).
+        reg("camera.feelShake", "Combat shake amplitude", Type.NUMBER, 100.0, 0.0, 150.0, 1.0,
             "Camera shake strength. 0% for motion sickness, 100% canon, 150% heavy.",
             "feelShakeScale", false);
-        reg("camera.feelRoll", "Camera roll", Type.NUMBER, 100.0, 0.0, 150.0,
+        reg("camera.feelRoll", "Camera roll", Type.NUMBER, 100.0, 0.0, 150.0, 1.0,
             "Roll channel strength (the banking/sway of impacts).", "feelRollScale", false);
-        reg("camera.feelFovKick", "FOV punch", Type.NUMBER, 100.0, 0.0, 150.0,
+        reg("camera.feelFovKick", "FOV punch", Type.NUMBER, 100.0, 0.0, 150.0, 1.0,
             "The field-of-view punch on heavy hits and ripostes.", "feelFovKickScale", false);
-        reg("camera.feelBob", "Walk bob", Type.NUMBER, 100.0, 0.0, 150.0,
+        reg("camera.feelBob", "Walk bob", Type.NUMBER, 100.0, 0.0, 150.0, 1.0,
             "The walk-cycle head bob amplitude.", "feelBobScale", false);
-        reg("camera.feelHitstop", "Hit-stop", Type.NUMBER, 100.0, 0.0, 150.0,
+        reg("camera.feelHitstop", "Hit-stop", Type.NUMBER, 100.0, 0.0, 150.0, 1.0,
             "The freeze-frame on heavy impacts. 0% disables it.", "feelHitstopScale", false);
-        reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0,
+        reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0, 1.0,
             "Caps ONLY flashes + roll (strobe safety). Never reduces positional shake.",
             "feelFlashClamp", false);
-        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0,
+        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0, 0.1,
             "The F5 third-person boom length (meters).", "tpDistance", false);
-        reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6,
-            "Right-shoulder offset (meters) so the crosshair owns the screen.", "tpShoulder", false);
-        reg("camera.tpCombatZoom", "Third-person combat zoom", Type.BOOL, true,
-            "Pull the boom in 25% while you are attacking for readable arcs.", "tpCombatZoom", false);
-
-        // ---- R18 W4: THE FEEL SETTINGS (accessibility-first combat motion).
-        // Every value syncs through FeelSettings at APPLY time (and boot).
-        // THE PHOTOSENSITIVITY CONTRACT: the flash clamp caps ONLY roll +
-        // flashes — never the translational shake (it carries combat info).
-        reg("camera.feelShake", "Combat shake amplitude", Type.NUMBER, 100.0, 0.0, 150.0,
-            "Camera shake strength. 0% for motion sickness, 100% canon, 150% heavy.",
-            "feelShakeScale", false);
-        reg("camera.feelRoll", "Camera roll", Type.NUMBER, 100.0, 0.0, 150.0,
-            "Roll channel strength (the banking/sway of impacts).", "feelRollScale", false);
-        reg("camera.feelFovKick", "FOV punch", Type.NUMBER, 100.0, 0.0, 150.0,
-            "The field-of-view punch on heavy hits and ripostes.", "feelFovKickScale", false);
-        reg("camera.feelBob", "Walk bob", Type.NUMBER, 100.0, 0.0, 150.0,
-            "The walk-cycle head bob amplitude.", "feelBobScale", false);
-        reg("camera.feelHitstop", "Hit-stop", Type.NUMBER, 100.0, 0.0, 150.0,
-            "The freeze-frame on heavy impacts. 0% disables it.", "feelHitstopScale", false);
-        reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0,
-            "Caps ONLY flashes + roll (strobe safety). Never reduces positional shake.",
-            "feelFlashClamp", false);
-        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0,
-            "The F5 third-person boom length (meters).", "tpDistance", false);
-        reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6,
+        reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6, 0.02,
             "Right-shoulder offset (meters) so the crosshair owns the screen.", "tpShoulder", false);
         reg("camera.tpCombatZoom", "Third-person combat zoom", Type.BOOL, true,
             "Pull the boom in 25% while you are attacking for readable arcs.", "tpCombatZoom", false);
@@ -275,7 +275,7 @@ public final class SettingsRegistry {
         // registry default so the row always shows the truth; applying writes
         // gpu_prefs.json and the restart injects the driver env into the child
         // process (the only moment the GL adapter can be re-picked).
-        List<String> gpuOptions = GpuPrefs.isWindows()
+        List<String> gpuOptions = bf.gfx.GpuPrefs.isWindows()
             ? List.of("system default", "power saving (integrated)", "high performance (discrete)")
             : List.of("auto", "integrated (dri prime)", "nvidia (prime offload)");
         reg("display.gpuMode", "Preferred GPU", Type.OPTION,
@@ -361,7 +361,7 @@ public final class SettingsRegistry {
     // ---- display discovery helpers (headless-safe: GLFW may be uninit) ----
     private static List<String> displayResolutions() {
         try {
-            List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
+            java.util.List<String> r = bf.ui.kit.DisplayService.get().resolutions(0);
             return r.isEmpty() ? List.of("1280x720") : r;
         } catch (Throwable t) {
             return List.of("1280x720");
@@ -370,7 +370,7 @@ public final class SettingsRegistry {
 
     private static List<String> displayRefresh() {
         try {
-            List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
+            java.util.List<String> r = bf.ui.kit.DisplayService.get().refreshRates(0, 1280, 720);
             return r.isEmpty() ? List.of("60 Hz") : r;
         } catch (Throwable t) {
             return List.of("60 Hz");
@@ -380,7 +380,7 @@ public final class SettingsRegistry {
     private static List<String> displayMonitors() {
         try {
             int n = bf.ui.kit.DisplayService.get().monitorCount();
-            List<String> out = new ArrayList<>();
+            java.util.List<String> out = new ArrayList<>();
             for (int i = 0; i < Math.max(1, n); i++) out.add("DISPLAY " + (i + 1));
             return out;
         } catch (Throwable t) {
@@ -391,21 +391,33 @@ public final class SettingsRegistry {
     private static void reg(String id, String label, Type type, Object def, List<String> options,
                             String help, String key, boolean restart) {
         Setting st = new Setting(id, label, type, def, null, null, options, help, key, restart);
-        BY_ID.put(id, st);
-        ORDER.add(id);
+        regUnique(id, st);
     }
 
     private static void reg(String id, String label, Type type, Object def, String help, String key, boolean restart) {
         // BOOL rows: no range/options
         Setting st = new Setting(id, label, type, def, null, null, null, help, key, restart);
-        BY_ID.put(id, st);
-        ORDER.add(id);
+        regUnique(id, st);
     }
 
     private static void reg(String id, String label, Type type, Object def, Double min, Double max,
                             String help, String key, boolean restart) {
-        Setting st = new Setting(id, label, type, def, min, max, null, help, key, restart);
-        BY_ID.put(id, st);
+        reg(id, label, type, def, min, max, 1.0, help, key, restart);
+    }
+
+    private static void reg(String id, String label, Type type, Object def, Double min, Double max,
+                            double step, String help, String key, boolean restart) {
+        Setting st = new Setting(id, label, type, def, min, max, step, null, help, key, restart);
+        regUnique(id, st);
+    }
+
+    /** R25: guard against the copy-paste class of bug that doubled the camera
+     *  tab - registering the same id twice is now a loud boot-time error
+     *  instead of a silently duplicated settings row. */
+    private static void regUnique(String id, Setting st) {
+        if (BY_ID.put(id, st) != null) {
+            throw new IllegalStateException("settings registry: duplicate row id " + id);
+        }
         ORDER.add(id);
     }
 
@@ -591,7 +603,10 @@ public final class SettingsRegistry {
             || id.startsWith("display.refresh") || id.startsWith("display.monitor");
     }
 
-    /** runs ONLY when the user keeps the candidate mode (B1 law). */
+    /** runs ONLY when the user keeps the candidate mode (B1 law). R25: this
+     *  method existed since R14B but had ZERO production callers - the
+     *  display-mode family could never apply or persist in ANY host. The
+     *  RML/Kit APPLY flow now routes here through Ui.finishDisplayConfirm. */
     public static void applyDisplayFamily() {
         registerAll();
         Settings s = Settings.get();
@@ -603,6 +618,27 @@ public final class SettingsRegistry {
         }
         // force a real write through the public setter (private save() path)
         s.setBool("manualPreset", s.manualPreset);
+    }
+
+    /** R25: the honest dirty test for the display-mode family (the APPLY
+     *  button offers the confirm transaction only when this is true). */
+    public static boolean displayFamilyPendingChanges() {
+        registerAll();
+        for (Setting st : BY_ID.values()) {
+            if (isDisplayModeFamily(st.id) && !st.pending.equals(st.applied)) return true;
+        }
+        return false;
+    }
+
+    /** R25: a timeout/revert of the 12-second confirm also restores the four
+     *  staged rows (previously they stayed "PENDING" forever after a revert,
+     *  so the dirty chip lied and the next APPLY re-asked about a dead
+     *  candidate). */
+    public static void revertDisplayFamily() {
+        registerAll();
+        for (Setting st : BY_ID.values()) {
+            if (isDisplayModeFamily(st.id)) st.pending = st.applied;
+        }
     }
 
     // ---- apply ---------------------------------------------------------------
@@ -635,10 +671,14 @@ public final class SettingsRegistry {
         // R18 W4: every successful apply re-syncs the live feel knobs
         FeelSettings.syncFromSettings();
         pushSimToState(); // S7: SIMULATION rows reach bf.game.SimSettings
-        // B2: the uiScale consumer - the whole Kit layout re-scales live
+        // B2: the uiScale consumer - the whole Kit layout re-scales live.
+        // R25: BOTH hosts consume the row now (the RmlUi production host
+        // previously ignored display.uiScale completely - its density came
+        // from the OS dpi ratio only, so the row did nothing in the live UI).
         if (byId("display.uiScale") != null) {
-            bf.ui.kit.KitApp.applyUiScale((float) uiScaleValue(
-                String.valueOf(byId("display.uiScale").pending)));
+            float v = (float) uiScaleValue(String.valueOf(byId("display.uiScale").pending));
+            bf.ui.kit.KitApp.applyUiScale(v);
+            bf.ui.rml.RmlUi.applyUiScale(v);
         }
         // force one real write through the public setter so the file persists
         s.setBool("manualPreset", s.manualPreset);
@@ -708,15 +748,15 @@ public final class SettingsRegistry {
                 (int) Math.round(((Number) st.pending).doubleValue()));
             case "display.gpuMode" -> {
                 String opt = String.valueOf(st.pending).toLowerCase();
-                if (GpuPrefs.isWindows()) {
-                    GpuPrefs.Pref pref = opt.contains("power") ? GpuPrefs.Pref.POWER_SAVING
-                        : opt.contains("high") ? GpuPrefs.Pref.HIGH_PERFORMANCE
-                        : GpuPrefs.Pref.SYSTEM_DEFAULT;
-                    GpuPrefs.save(pref);
+                if (bf.gfx.GpuPrefs.isWindows()) {
+                    bf.gfx.GpuPrefs.Pref pref = opt.contains("power") ? bf.gfx.GpuPrefs.Pref.POWER_SAVING
+                        : opt.contains("high") ? bf.gfx.GpuPrefs.Pref.HIGH_PERFORMANCE
+                        : bf.gfx.GpuPrefs.Pref.SYSTEM_DEFAULT;
+                    bf.gfx.GpuPrefs.save(pref);
                 } else {
-                    GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? GpuPrefs.LinuxGpu.DRI_PRIME_1
-                        : opt.startsWith("nvidia") ? GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        : GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
+                    bf.gfx.GpuPrefs.LinuxGpu m = opt.startsWith("integrated") ? bf.gfx.GpuPrefs.LinuxGpu.DRI_PRIME_1
+                        : opt.startsWith("nvidia") ? bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        : bf.gfx.GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
                     // HANDOFF SECTION 3 PRECONDITION: NVIDIA PRIME offload is
                     // only offerable when the proprietary driver actually runs
                     // (nvidia-smi exit 0). A missing/broken driver (akmod not
@@ -724,12 +764,12 @@ public final class SettingsRegistry {
                     // Auto - the rollback path below reverts the staged value
                     // and reports the reason - instead of offering a restart
                     // that silently boots on the iGPU again.
-                    if (m == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
-                        && !GpuPrefs.nvidiaDriverAvailable()) {
+                    if (m == bf.gfx.GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
+                        && !bf.gfx.GpuPrefs.nvidiaDriverAvailable()) {
                         throw new IllegalStateException(
                             "NVIDIA driver not available (nvidia-smi failed) - keeping AUTO");
                     }
-                    GpuPrefs.saveLinux(m);
+                    bf.gfx.GpuPrefs.saveLinux(m);
                 }
             }
             case "display.vsync" -> s.setBool("vsync", (Boolean)st.pending);
@@ -746,7 +786,7 @@ public final class SettingsRegistry {
             case "graphics.textureQuality" -> {
                 int idx = st.options.indexOf(String.valueOf(st.pending));
                 s.setNum("textureQualityIdx", (double) idx);
-                Atlas.applyTextureQualityLive(idx);
+                bf.gfx.Atlas.applyTextureQualityLive(idx);
             }
             case "display.uiScale" -> s.setNum("uiScale", uiScaleValue((String)st.pending));
             default -> {
@@ -764,14 +804,14 @@ public final class SettingsRegistry {
     /** R14B P0: the saved gpu_prefs.json mode as the registry option string,
      *  so the Preferred GPU row opens on the persisted truth. */
     private static String savedGpuModeOption() {
-        if (GpuPrefs.isWindows()) {
-            return switch (GpuPrefs.load()) {
+        if (bf.gfx.GpuPrefs.isWindows()) {
+            return switch (bf.gfx.GpuPrefs.load()) {
                 case POWER_SAVING -> "power saving (integrated)";
                 case HIGH_PERFORMANCE -> "high performance (discrete)";
                 default -> "system default";
             };
         } else {
-            return switch (GpuPrefs.loadLinux()) {
+            return switch (bf.gfx.GpuPrefs.loadLinux()) {
                 case DRI_PRIME_1 -> "integrated (dri prime)";
                 case NVIDIA_OFFLOAD -> "nvidia (prime offload)";
                 default -> "auto";

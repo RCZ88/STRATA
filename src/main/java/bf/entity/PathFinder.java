@@ -314,7 +314,7 @@ public final class PathFinder {
    /** quick synthetic-world bench (debug probes only; never the live tick) */
    public static void main(String[] var0) throws Exception {
       bf.game.BlockRegistry.load();
-      World var1 = new World(1337L);
+      bf.world.World var1 = new bf.world.World(1337L);
       bf.world.Chunk var2 = new bf.world.Chunk(0, 0);
 
       for (int var3 = 0; var3 < 16; var3++) {

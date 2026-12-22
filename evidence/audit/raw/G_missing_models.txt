@@ -1,0 +1,13 @@
+mach_aether_reactor
+mach_assembler
+mach_battery_bank
+mach_blast_furnace
+mach_fluid_pump_refinery
+mach_jaw_crusher
+mach_optical_relay_solar
+mach_protocol_stash
+mach_research_terminal
+mach_robotics_bay
+mach_rotary_drill
+mach_steam_geothermal
+mach_waterwheel_gen

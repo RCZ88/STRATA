@@ -151,7 +151,7 @@ final class BrigadierCommands {
    }
 
    private static ArgumentBuilder<Object, ?> arg(String var0, Supplier<List<String>> var1) {
-      return RequiredArgumentBuilder.argument(var0, ValidIdArgument.of(var1))
+      return RequiredArgumentBuilder.argument(var0, BrigadierCommands.ValidIdArgument.of(var1))
          .suggests((var1x, var2) -> suggest(var2, (List<String>)var1.get()));
    }
 
@@ -238,8 +238,8 @@ final class BrigadierCommands {
          this.ids = var1;
       }
 
-      static ValidIdArgument of(Supplier<List<String>> var0) {
-         return new ValidIdArgument(var0);
+      static BrigadierCommands.ValidIdArgument of(Supplier<List<String>> var0) {
+         return new BrigadierCommands.ValidIdArgument(var0);
       }
 
       public String parse(StringReader var1) {

@@ -12,11 +12,11 @@ import java.util.Map;
 
 public final class AssetRegistry {
    private final Map<String, String> textureAliases = new LinkedHashMap<>();
-   private final List<Entry> materials = new ArrayList<>();
-   private final List<Entry> mobs = new ArrayList<>();
-   private final List<Entry> structures = new ArrayList<>();
-   private final List<Entry> textures = new ArrayList<>();
-   private final List<Entry> electrical = new ArrayList<>();
+   private final List<AssetRegistry.Entry> materials = new ArrayList<>();
+   private final List<AssetRegistry.Entry> mobs = new ArrayList<>();
+   private final List<AssetRegistry.Entry> structures = new ArrayList<>();
+   private final List<AssetRegistry.Entry> textures = new ArrayList<>();
+   private final List<AssetRegistry.Entry> electrical = new ArrayList<>();
    private static AssetRegistry instance;
 
    public static AssetRegistry get() {
@@ -53,11 +53,11 @@ public final class AssetRegistry {
       return var0;
    }
 
-   private static void readEntries(JsonObject var0, String var1, List<Entry> var2) {
+   private static void readEntries(JsonObject var0, String var1, List<AssetRegistry.Entry> var2) {
       if (var0.has(var1)) {
          for (JsonElement var4 : var0.getAsJsonArray(var1)) {
             JsonObject var5 = var4.getAsJsonObject();
-            Entry var6 = new Entry();
+            AssetRegistry.Entry var6 = new AssetRegistry.Entry();
             var6.role = var5.has("role") ? var5.get("role").getAsString() : "";
             var6.bible = var5.has("bible") ? var5.get("bible").getAsString() : "";
             var6.status = var5.has("status") ? var5.get("status").getAsString() : "shipped";
@@ -83,23 +83,23 @@ public final class AssetRegistry {
       return this.textureAliases;
    }
 
-   public List<Entry> materials() {
+   public List<AssetRegistry.Entry> materials() {
       return this.materials;
    }
 
-   public List<Entry> mobs() {
+   public List<AssetRegistry.Entry> mobs() {
       return this.mobs;
    }
 
-   public List<Entry> structures() {
+   public List<AssetRegistry.Entry> structures() {
       return this.structures;
    }
 
-   public List<Entry> textures() {
+   public List<AssetRegistry.Entry> textures() {
       return this.textures;
    }
 
-   public List<Entry> electrical() {
+   public List<AssetRegistry.Entry> electrical() {
       return this.electrical;
    }
 
@@ -107,10 +107,10 @@ public final class AssetRegistry {
       return this.textureAliases.size();
    }
 
-   public List<Entry> backlog(List<Entry> var1) {
+   public List<AssetRegistry.Entry> backlog(List<AssetRegistry.Entry> var1) {
       ArrayList var2 = new ArrayList();
 
-      for (Entry var4 : var1) {
+      for (AssetRegistry.Entry var4 : var1) {
          if (var4.status.equals("backlog")) {
             var2.add(var4);
          }
@@ -119,8 +119,8 @@ public final class AssetRegistry {
       return var2;
    }
 
-   public Entry byRole(List<Entry> var1, String var2) {
-      for (Entry var4 : var1) {
+   public AssetRegistry.Entry byRole(List<AssetRegistry.Entry> var1, String var2) {
+      for (AssetRegistry.Entry var4 : var1) {
          if (var4.role.equals(var2)) {
             return var4;
          }
@@ -139,7 +139,7 @@ public final class AssetRegistry {
          }
       }
 
-      for (Entry var11 : this.materials) {
+      for (AssetRegistry.Entry var11 : this.materials) {
          if (var11.status.equals("shipped")) {
             int var17 = BlockRegistry.get().id(var11.block);
             if (var17 <= 0) {
@@ -148,7 +148,7 @@ public final class AssetRegistry {
          }
       }
 
-      for (Entry var12 : this.electrical) {
+      for (AssetRegistry.Entry var12 : this.electrical) {
          if (var12.status.equals("shipped")) {
             int var18 = BlockRegistry.get().id(var12.block);
             if (var18 <= 0) {
@@ -157,13 +157,13 @@ public final class AssetRegistry {
          }
       }
 
-      for (Entry var13 : this.mobs) {
+      for (AssetRegistry.Entry var13 : this.mobs) {
          if (var13.status.equals("shipped") && !var13.boxmodel.isBlank() && AssetRegistry.class.getResourceAsStream("/" + var13.boxmodel) == null) {
             var1.add("mob " + var13.role + " -> " + var13.boxmodel + " missing");
          }
       }
 
-      for (Entry var14 : this.structures) {
+      for (AssetRegistry.Entry var14 : this.structures) {
          if (var14.status.equals("shipped")
             && !var14.file.isBlank()
             && !var14.file.startsWith("procedural:")
@@ -172,13 +172,13 @@ public final class AssetRegistry {
          }
       }
 
-      for (Entry var15 : this.structures) {
+      for (AssetRegistry.Entry var15 : this.structures) {
          if (!var15.status.equals("backlog") && var15.file.startsWith("(backlog")) {
             var1.add("structure " + var15.role + " uses a backlog file but status says " + var15.status);
          }
       }
 
-      for (Entry var16 : this.textures) {
+      for (AssetRegistry.Entry var16 : this.textures) {
          if (var16.status.equals("shipped")) {
             if (var16.file.startsWith("textures/")) {
                if (AssetRegistry.class.getResourceAsStream("/" + var16.file) == null) {

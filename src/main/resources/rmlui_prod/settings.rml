@@ -54,7 +54,7 @@
                                 <div class="row-label">{{r.s1}}</div>
                                 <div class="st-toggle" data-if="r.s3 == 'BOOL'" data-class-on="r.f0 == 1" data-action="set_row.toggle"/>
                                 <div class="st-slider" data-if="r.s3 == 'NUMBER'">
-                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-value="r.f0"/>
+                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-step="r.f3" data-attr-value="r.f0"/>
                                 </div>
                                 <div class="row-value" data-if="r.s3 == 'NUMBER'">{{r.s4}}</div>
                                 <div class="st-seg" data-if="r.s3 == 'OPTION'">
@@ -94,7 +94,7 @@
                                 <div class="row-label">{{r.s1}}</div>
                                 <div class="st-toggle" data-if="r.s3 == 'BOOL'" data-class-on="r.f0 == 1" data-action="set_row.toggle"/>
                                 <div class="st-slider" data-if="r.s3 == 'NUMBER'">
-                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-value="r.f0"/>
+                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-step="r.f3" data-attr-value="r.f0"/>
                                 </div>
                                 <div class="row-value" data-if="r.s3 == 'NUMBER'">{{r.s4}}</div>
                                 <div class="st-seg" data-if="r.s3 == 'OPTION'">
@@ -104,6 +104,15 @@
                             </div>
                         </div>
                         <div class="microlabel" style="margin-top: 10px;">{{set_display_note}}</div>
+                        <!-- R25: the explicit display-mode transaction entry (the
+                             family never live-applies; KEEP/REVERT within 12s
+                             owns the real GLFW change). The footer APPLY also
+                             offers this transaction whenever these rows are
+                             staged - the user's instinct, honored twice. -->
+                        <div class="u-row" style="margin-top: 8px; gap: 10px;">
+                            <button class="st-btn st-btn--primary" data-action="set_applyDisplay" id="btn-applyDisplay">APPLY DISPLAY MODE</button>
+                            <span class="microlabel" style="align-self: center;">12-SECOND KEEP / REVERT CONFIRMATION</span>
+                        </div>
                     </div>
                     <!-- audio -->
                     <div data-if="settings_tab == 'audio'" class="u-col" style="gap: 8px;">
@@ -134,7 +143,7 @@
                                 <div class="row-label">{{r.s1}}</div>
                                 <div class="st-toggle" data-if="r.s3 == 'BOOL'" data-class-on="r.f0 == 1" data-action="set_row.toggle"/>
                                 <div class="st-slider" data-if="r.s3 == 'NUMBER'">
-                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-value="r.f0"/>
+                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-step="r.f3" data-attr-value="r.f0"/>
                                 </div>
                                 <div class="row-value" data-if="r.s3 == 'NUMBER'">{{r.s4}}</div>
                                 <div class="st-seg" data-if="r.s3 == 'OPTION'">
@@ -156,7 +165,7 @@
                                 <div class="row-label">{{r.s1}}</div>
                                 <div class="st-toggle" data-if="r.s3 == 'BOOL'" data-class-on="r.f0 == 1" data-action="set_row.toggle"/>
                                 <div class="st-slider" data-if="r.s3 == 'NUMBER'">
-                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-value="r.f0"/>
+                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-step="r.f3" data-attr-value="r.f0"/>
                                 </div>
                                 <div class="row-value" data-if="r.s3 == 'NUMBER'">{{r.s4}}</div>
                                 <div class="st-seg" data-if="r.s3 == 'OPTION'">
@@ -174,7 +183,7 @@
                                 <div class="row-label">{{r.s1}}</div>
                                 <div class="st-toggle" data-if="r.s3 == 'BOOL'" data-class-on="r.f0 == 1" data-action="set_row.toggle"/>
                                 <div class="st-slider" data-if="r.s3 == 'NUMBER'">
-                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-value="r.f0"/>
+                                    <input type="range" data-action="set_row.slider" data-attr-min="r.f1" data-attr-max="r.f2" data-attr-step="r.f3" data-attr-value="r.f0"/>
                                 </div>
                                 <div class="row-value" data-if="r.s3 == 'NUMBER'">{{r.s4}}</div>
                                 <div class="st-seg" data-if="r.s3 == 'OPTION'">

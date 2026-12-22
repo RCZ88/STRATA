@@ -1,0 +1,111 @@
+SECTION E — ICONS
+=================
+Operator complaint: "item icons are still wrong."
+Claim under test (download/README_STRATA_R23.txt:6-7): "W1: every codex + inventory entry
+resolves a real captured icon - 46 -> 334 staged icons, zero grey placeholder cards."
+Claim under test (docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md:95-100): "46 staged
+icons -> 334 (242 blocks incl. every mach_* the codex references, 60 armor pieces, 32
+items); the 18 unresolved guide.json codex icon keys -> 0 missing; zero grey placeholder
+cards. 82 icons are real 3D-model captures ...; blocks use the engine-exact Ui2D.icon +
+Atlas.paint compositing".
+
+E1 STAGED ICONS ON DISK
+-----------------------
+command: ls src/main/resources/rmlui_prod/tex/items/*.png | wc -l
+output : 333 PNGs (the E3 census script, raw/E3_key_table.py:32).
+Staging dir: src/main/resources/rmlui_prod/tex/items/<key>.png — ON the runtime classpath.
+Naming scheme: the authoritative registry key (items.json/blocks.json/armor keys) + ".png".
+Claimed "334": the capture pipeline's own count (report line 95). Disk truth: 333 PNGs.
+Delta: 1 (the claim counts the atlas sheet or a duplicate; either way "staged ~334" is
+essentially TRUE on file count).
+Also on disk: design/rmlui_prod_assets/{strata_ui_atlas_sheet.png 467,058 B,
+strata_ui_item_atlas.bin 16,777,216 B, strata_ui_item_data.hpp 54,161 B} built
+2026-12-21 11:36 (R23 round).
+command: rg -n "strata_ui_item_atlas|strata_ui_item_data" src/main/java native/
+output : ZERO consumers. The pre-baked 16 MB atlas + C++ header are built, shipped
+nowhere (A5 zip listing: 0 entries), and read by NOTHING. Dead build artifacts.
+
+E2 RUNTIME RESOLUTION PATH (every step cited)
+---------------------------------------------
+HUD/HOTBAR (GL path — works for everything):
+  Hud/Inventory draw via bf.gfx.ItemIcons: blocks -> Kind.CUBE (atlas quad, ItemIcons.java:245/257),
+  tools/weapons -> Kind.MODEL (3D boxmodel projection, :209-253), eggs -> egg glyph (:216),
+  else glyph fallback (:244). No staged PNG is involved in the HUD path at all.
+RMLUI PRODUCTION UI (inventory/codex/guide/craft screens — the complaint's home):
+  RmlUi.buildIconIndex (RmlUi.java:430-443): iterates item ids 0..60000, ItemRegistry.def(id);
+  if a staged PNG exists for def.key -> iconPathByItemId[id]="tex/items/<key>.png".
+  iconFileExists (:445-451) stages the PNG from the classpath on demand.
+  iconPath(itemId) (:455-461) returns "" for every unknown/unstaged id.
+  Fallback when not resolved: EMPTY STRING -> the RML document binds an <img> with no src
+  (raw/E3_key_table.txt calls this "EMPTY <img>"), i.e. a blank card — not even a grey box.
+Live count, three independent boots (D_boot.log:101, F_boot_clean.log:100,
+G_boot_provenance.log:97): "[r22] icon index: 92 item ids resolved to captured icons"
+and "[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)".
+
+E3 CROSS-CHECK — EVERY DISPLAYABLE KEY (raw/E3_key_table.txt + E3_script_output.txt)
+------------------------------------------------------------------------------------
+Script: raw/E3_key_table.py (python3, reads items.json/blocks.json/guide.json/armor defs
++ the staged dir). Output: "unique keys: 410 | staged: 333 | resolve: 92 |
+staged-but-dead: 241 | never-anywhere: 77".
+  - 92 RESOLVE (32 items + 60 armor pieces) — inventory/armor screens are fine.
+  - 241 STAGED-BUT-DEAD: the block icons (242 per the report's own math). RmlUi's
+    iconPath() only ever resolves ITEM ids; BLOCK ids (<1000) return "" -> the codex/
+    guide cards for blocks render an EMPTY <img>. The staged block PNGs can never appear.
+  - 77 NEVER-ANYWHERE: no staged PNG and no resolver path (all egg_* cards, boss cards
+    like egg_valkor,_iron_colossus, egg_solis-zero — key-scheme mismatches: the resolver
+    asks 'egg_moss_stalker' but the registry registers 'egg_mob_moss_stalker', etc.).
+Worst offenders (E3_script_output.txt): arc_calibration_lathe, field_tether_stake
+(staged PNG exists, renders EMPTY), the 15 egg_* cards above.
+=> THE CLAIM "every codex + inventory entry resolves a real captured icon ... zero grey
+   placeholder cards" IS FALSE for every block card and every egg/boss card. The claim
+   was authored from the STAGING side (334 files) and never re-derived from the
+   RESOLVER side (92 ids). Both citations above stand side by side as the finding.
+
+E4 ATLAS: BUILD-TIME? BOOT? PRE-BAKED? IN THE ZIP?
+---------------------------------------------------
+The runtime never reads an "atlas" for these icons: each resolved icon is an individual
+classspath PNG (rmlui_prod/tex/items/<key>.png) staged on demand (RmlUi.java:446).
+The R22/R23 pipeline (scripts/capture_item_atlas.py + scripts/r22/slice_item_atlas.py)
+bakes ONE contact sheet + a 16 MB .bin/.hpp atlas trio into design/rmlui_prod_assets/
+— consumed by nothing, shipped nowhere (zip listing: 0 of the 3 files present).
+The 333 item PNGs themselves ARE in the release zip (336 rmlui_prod/tex/items entries
+in raw/A5_unzip_l_R23_full.txt — 333 keys + 3 aux files). So icons AUTHORED -> yes,
+SHIPPED -> yes, but the resolver only surfaces 92 of them; the other 241 staged PNGs
+ride the classpath dead.
+
+E5 THE UI GATE (STRATA_GLGATE_MODE=rmlui) — RUN THIS ROUND
+------------------------------------------------------------
+command (cwd = game root; the native lib resolves relative to it):
+  STRATA_GLGATE=1 STRATA_GLGATE_MODE=rmlui STRATA_GLGATE_OUT=raw/E_glgate_rmlui
+  java -Xss8m -cp "build/classes:src/main/resources:lib/*" bf.Main --glgate
+output (raw/E5_glgate_run.log):
+  "[r22] icon index: 92 item ids resolved to captured icons"
+  "[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)"
+  "GL debug errors: 0"
+  "=== GLGATE: 24 passed, 0 failed, GL errors 0 ==="
+WHAT THE GATE EXERCISES: GLGate.java:170 rmlui mode boots the REAL RmlUi production
+host (:1783-1787 "RmlUi host did NOT boot" is the fail path), drives the real pause /
+settings / confirm screens through the native event path (:1817-1868), asserts hotbar
+row binding (9 slots :1898) and pack binding (36 slots :1903), plus the stage3a
+graphics/fog proofs. It is NOT a test scene. BUT: the gate asserts row COUNTS and
+clicks — no proof ever asserts that a card's icon actually RESOLVED. The gate's own
+log prints "icons=92" and no check reads it.
+SIDEBAR (portability): running the same gate from any cwd other than the game root
+fails with "libstrata_rml.so not found" (raw/E5 first attempt, RC=1) and the engine
+falls back to the Kit host — the launcher's `cd $(dirname $0)` hides this.
+
+E6 VERDICT
+----------
+Icons die at IMPORTED (the resolver): authored 333+, shipped in-zip, but the runtime
+resolution contract covers only ITEM ids — 241 block PNGs and 77 egg/boss keys can
+never resolve, so every codex block card and egg/boss card renders blank on the
+operator's machine exactly as here. This is machine-independent (llvmpipe or RTX alike),
+reproduced three times in live boots, and contradicted by the R23 report/README claims
+cited above. FIXED would mean: RmlUi gains a block-id icon path (the staged block PNGs
+already ship) + the egg-key mismatch gets registered — an additive resolver change.
+
+OPEN QUESTIONS
+- Why did the R23 round never re-derive the claim from the resolver side, when the
+  boot line it shipped ("icons=92") prints the true number at every boot?
+- The 16 MB strata_ui_item_atlas.bin + .hpp: built for which planned consumer? Nothing
+  references them; shipping them would bloat the zip by 16 MB for zero function.

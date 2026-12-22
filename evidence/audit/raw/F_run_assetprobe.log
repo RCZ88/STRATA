@@ -1,0 +1,284 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[asset-probe] spec loaded: name=F_anim_assets seed=1337 assets=8
+[window] 1280x1080
+[ime-linux] no gsettings schemas on this desktop (XDG_CURRENT_DESKTOP=)
+[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[save] database ready: /home/z/my-project/blockforge/saves/strata.db
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[save] 287 edited chunk(s) queued for restore
+[save] 287 chunk(s) carry placement/ghost records
+[campaign] 12 milestones armed; 14 tactical sectors online
+[reservoir] 1 named reservoir(s) loaded
+[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)
+[shaders] shader binary cache: 22 restored, 0 missed
+[designbridge] MISSING MODEL 'mach_rotary_drill' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_fluid_pump_refinery' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_jaw_crusher' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_blast_furnace' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_assembler' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_robotics_bay' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_waterwheel_gen' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_steam_geothermal' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_optical_relay_solar' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_aether_reactor' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_battery_bank' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_protocol_stash' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_research_terminal' - rendering an animated placeholder rig
+[designbridge] ROUND 9 contract: 281 models loaded, 0 rejected; units declared 16 / undeclared 265 (vox/16 assumed per contract); sockets objects loaded 158, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=351, out=134, in=22, out_back=13, in_back=18}; latched-unknown (clip:bone:token) count 0
+[designbridge] 75 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded
+[grid] machines.json: 29 defs, 281 boxmodels loaded
+[gfx] unresolved model key: bathysphere_warden - falling back to warning rig
+[gfx] unresolved model key: cinder - falling back to warning rig
+[gfx] unresolved model key: critter_45a1 - falling back to warning rig
+[gfx] unresolved model key: furnace_foreman_k9 - falling back to warning rig
+[gfx] unresolved model key: grazer - falling back to warning rig
+[gfx] unresolved model key: husk - falling back to warning rig
+[gfx] unresolved model key: husk_king - falling back to warning rig
+[gfx] unresolved model key: npc - falling back to warning rig
+[gfx] unresolved model key: ophir_leviathan - falling back to warning rig
+[gfx] unresolved model key: stalker - falling back to warning rig
+[gfx] unresolved model key: twin_relay_warden - falling back to warning rig
+[gfx] unresolved model key: twin_relay_wardens - falling back to warning rig
+[assets] validator: 36 findings -> asset_report.json
+[gfx] unresolved model key: npc_kaelen - falling back to warning rig
+[gfx] unresolved model key: npc_unit_07 - falling back to warning rig
+[gfx] unresolved model key: npc_okafor - falling back to warning rig
+[gfx] unresolved model key: npc_sol_remnant - falling back to warning rig
+[part1] apex rigs bound: valkor_iron_colossus=true ophir=true solis_zero=true
+[stage-a] v5 mobs bound: 4/4  field_tether_stake.light_origin=true catenary_pylon.sockets=3
+[save] async writer ready (single background thread, batched transactions)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session
+[gen] async generation pool ready (1 thread)
+[story] NPCs 1/7 live, props 11/23 placed
+[save] player restored at 1.9,65.0,1.2 (SURVIVAL)
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [bold] from 'memory'.
+[r22] icon index: 92 item ids resolved to captured icons
+[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)
+[r22] production UI booted (rmlui: init=431.6ms render-ema=NaNms push=0.00ms keys=0 fb=1280x1080 dpi=1.00 stack=0)
+STRATA 1.0 - The Living Grid | seed=1337 rd=2 blocks=242 items=167 recipes=55 | save db: ready (287 stored chunks)
+WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist
+M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console
+F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls
+R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands
+SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting
+CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog
+/save /load /autosave <sec|off> - world persists in the local SQLite database
+/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window
+/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode
+the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7
+CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage
+[gc] hint (safe transition)
+[asset-probe] booted: 8 assets, 0 staged for L3 (warmup<= 40 or worldgen-ready, settle=6 frames each)
+[asset-probe] materialPrecedence: 1360 rows over 75 sidecar models (sidecarWins=1306 blockBindingWins=54 fallback=0)
+[asset-probe]   cedar_canopy_plate hex=#6b5436  won=sidecar       resolved=cedar_canopy_plate_surface (sidecar=cedar_canopy_plate_surface/227 blockBinding=buttress_cedar_log_side/226)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   bramble_vine       hex=#4e7d70  won=sidecar       resolved=bramble_vine_surface (sidecar=bramble_vine_surface/228 blockBinding=patina_copper_sheet/164)
+[asset-probe]   cloud_moss         hex=#4e7d70  won=sidecar       resolved=cloud_moss_surface (sidecar=cloud_moss_surface/249 blockBinding=patina_copper_sheet/164)
+[asset-probe]   abyssal_kelp       hex=#2e3a42  won=sidecar       resolved=abyssal_kelp_surface (sidecar=abyssal_kelp_surface/244 blockBinding=cast_iron_plate/250)
+[asset-probe]   abyssal_kelp       hex=#2e3a42  won=sidecar       resolved=abyssal_kelp_surface (sidecar=abyssal_kelp_surface/244 blockBinding=cast_iron_plate/250)
+[asset-probe]   mag_rail_plate     hex=#22252a  won=sidecar       resolved=shadow_steel (sidecar=shadow_steel/485 blockBinding=soot_basalt_masonry/166)
+[asset-probe]   mag_rail_plate     hex=#3a3f45  won=sidecar       resolved=foundry_riveted_steel (sidecar=foundry_riveted_steel/194 blockBinding=cast_iron_plate/250)
+[asset-probe]   mag_rail_plate     hex=#3a3f45  won=sidecar       resolved=foundry_riveted_steel (sidecar=foundry_riveted_steel/194 blockBinding=cast_iron_plate/250)
+[asset-probe]   mag_rail_plate     hex=#ffb830  won=blockBinding  resolved=null (sidecar=null/-1 blockBinding=null/157)
+[asset-probe]   mag_rail_plate     hex=#ffb830  won=blockBinding  resolved=null (sidecar=null/-1 blockBinding=null/157)
+[asset-probe]   mag_rail_plate     hex=#ffb830  won=blockBinding  resolved=null (sidecar=null/-1 blockBinding=null/157)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#3a3f45  won=sidecar       resolved=cast_iron_plate (sidecar=cast_iron_plate/484 blockBinding=cast_iron_plate/250)
+[asset-probe]   cooled_ingot       hex=#22252a  won=sidecar       resolved=shadow_steel (sidecar=shadow_steel/485 blockBinding=soot_basalt_masonry/166)
+[asset-probe] report written to /home/z/my-project/blockforge/observe_captures/F_anim_assets (applied=8 nonApplied=0) - exiting 0
+[rml-bridge][WARN] --- Found 522 leaked element(s) ---
+[rml-bridge][WARN]     span.microlabel < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.fill < div.st-progress < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-progress < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-band < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     h1 < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-topbar-kicker < div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     span.slot-count < div.st-slot--sel.st-slot < div#ghost < body < #root#strata
+[rml-bridge][WARN]     div.st-slot--sel.st-slot < div#ghost < body < #root#strata
+[rml-bridge][WARN]     div#ghost < body < #root#strata
+[rml-bridge][WARN]     div < body < #root#strata
+[rml-bridge][WARN]     button#btn-close.st-btn < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-version < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.mono < div.u-col < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.u-col < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro.micro--amber < div.u-row < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.u-row < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-empty < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-panel--inset.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div#mach-canvas-motif < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.mono < div.u-row < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.u-row < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.fill < div.st-progress < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-progress < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div#mach-canvas.mach-canvas < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-close-top.st-btn.st-btn--quiet < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span < div.st-pill.st-pill--teal < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.led.led--teal < div.st-pill.st-pill--teal < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-pill.st-pill--teal < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span < div.st-pill.st-pill--crit < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.led.led--crit < div.st-pill.st-pill--crit < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-pill.st-pill--crit < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-band < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-mach-title < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-topbar-kicker < div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-topbar.st-mach-header < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-revert.st-btn.st-btn--danger < div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-keep.st-btn.st-btn--primary < div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-no.st-btn < div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-yes.st-btn.st-btn--primary < div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     h2 < div.u-col < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-topbar-kicker < div.u-col < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-modal.u-col < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-scrim < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-close.st-btn.st-btn--quiet < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-scroll < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-scroll < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-band < div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-topbar-title < div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-topbar-kicker < div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-topbar < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-close.st-btn.st-btn--quiet < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     button#btn-rig.st-btn < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-footer < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value < div.st-metric < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.micro < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.mono < div.st-panel--inset.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-panel--inset.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-panel--inset.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value.st-metric-value--teal < div.st-metric < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value.st-metric-value--teal < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value.st-metric-value--amber < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.st-metric-value < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     span.microlabel < div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     div.st-metric < div.u-row < div.st-panel.st-panel--glass.u-col < div.u-col < div < div < body.screen < #root#strata
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  SIGSEGV (0xb) at pc=0x00007f1297719f47, pid=7656, tid=7664
+#
+# JRE version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (21.0.13.1+2-LTS, mixed mode, sharing, tiered, compressed oops, compressed class ptrs, g1 gc, linux-amd64)
+# Problematic frame:
+# C  [libstrata_rml.so+0xfbf47]  Rml::Element::GetAddress[abi:cxx11](bool, bool) const+0x17
+#
+# No core dump will be written. Core dumps have been disabled. To enable core dumping, try "ulimit -c unlimited" before starting Java again
+#
+# An error report file with more information is saved as:
+# /home/z/my-project/blockforge/hs_err_pid7656.log
+#
+# If you would like to submit a bug report, please visit:
+#   https://github.com/adoptium/adoptium-support/issues
+#

@@ -52,6 +52,15 @@ public final class CameraFeedback {
 
     public void lightHit()   { addTrauma(0.18f); kick += 0.028f; hitStopMs = Math.max(hitStopMs, 34f  * hitStopScale); }
     public void heavyHit()   { addTrauma(0.34f); kick += 0.055f; hitStopMs = Math.max(hitStopMs, 62f  * hitStopScale); }
+    /**
+     * KING TIDE §1.2 (R26): the FINISHER tier - the 3rd chain hit / charged
+     * finisher connect. Trauma 0.55 (KingTide.TRAUMA_FINISHER), the §1.1
+     * authored 105 ms hold (scaled by the feel row), a deeper FOV pull and
+     * a fuller flash than the parry beat.
+     */
+    public void finisher()   { addTrauma(bf.combat.KingTide.TRAUMA_FINISHER); kick += 0.070f;
+                               fovKick -= 6.0f; hitStopMs = Math.max(hitStopMs, bf.combat.KingTide.HITSTOP_FINISHER_MS * hitStopScale);
+                               flash = Math.max(flash, 0.95f); }
     public void parry()      { addTrauma(0.26f); fovKick -= 4.5f; hitStopMs = Math.max(hitStopMs, 88f * hitStopScale); flash = Math.max(flash, 0.85f); }
     public void poiseBreak() { addTrauma(0.62f); fovKick -= 9.0f; hitStopMs = Math.max(hitStopMs, 150f* hitStopScale); flash = Math.max(flash, 1.0f); }
     public void dash()       { addTrauma(0.10f); kick += 0.050f; fovKick += 7.0f; }

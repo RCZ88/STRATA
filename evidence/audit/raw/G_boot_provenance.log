@@ -1,0 +1,515 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[window] 1280x1080
+[ime-linux] no gsettings schemas on this desktop (XDG_CURRENT_DESKTOP=)
+[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[save] database ready: /home/z/my-project/blockforge/saves/strata.db
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[bark] bark.kaelen.01 (KAELEN VOSS)
+[campaign] 12 milestones armed; 14 tactical sectors online
+[reservoir] 1 named reservoir(s) loaded
+[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)
+[shaders] shader binary cache: 0 restored, 22 missed
+[designbridge] MISSING MODEL 'mach_rotary_drill' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_fluid_pump_refinery' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_jaw_crusher' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_blast_furnace' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_assembler' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_robotics_bay' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_waterwheel_gen' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_steam_geothermal' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_optical_relay_solar' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_aether_reactor' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_battery_bank' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_protocol_stash' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_research_terminal' - rendering an animated placeholder rig
+[designbridge] ROUND 9 contract: 281 models loaded, 0 rejected; units declared 16 / undeclared 265 (vox/16 assumed per contract); sockets objects loaded 158, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=351, out=134, in=22, out_back=13, in_back=18}; latched-unknown (clip:bone:token) count 0
+[designbridge] 75 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded
+[grid] machines.json: 29 defs, 281 boxmodels loaded
+[gfx] unresolved model key: bathysphere_warden - falling back to warning rig
+[gfx] unresolved model key: cinder - falling back to warning rig
+[gfx] unresolved model key: critter_45a1 - falling back to warning rig
+[gfx] unresolved model key: furnace_foreman_k9 - falling back to warning rig
+[gfx] unresolved model key: grazer - falling back to warning rig
+[gfx] unresolved model key: husk - falling back to warning rig
+[gfx] unresolved model key: husk_king - falling back to warning rig
+[gfx] unresolved model key: npc - falling back to warning rig
+[gfx] unresolved model key: ophir_leviathan - falling back to warning rig
+[gfx] unresolved model key: stalker - falling back to warning rig
+[gfx] unresolved model key: twin_relay_warden - falling back to warning rig
+[gfx] unresolved model key: twin_relay_wardens - falling back to warning rig
+[assets] validator: 36 findings -> asset_report.json
+[gfx] unresolved model key: npc_kaelen - falling back to warning rig
+[gfx] unresolved model key: npc_unit_07 - falling back to warning rig
+[gfx] unresolved model key: npc_okafor - falling back to warning rig
+[gfx] unresolved model key: npc_sol_remnant - falling back to warning rig
+[part1] apex rigs bound: valkor_iron_colossus=true ophir=true solis_zero=true
+[stage-a] v5 mobs bound: 4/4  field_tether_stake.light_origin=true catenary_pylon.sockets=3
+[save] async writer ready (single background thread, batched transactions)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session
+[gen] async generation pool ready (1 thread)
+[story] NPCs 1/7 live, props 11/23 placed
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [bold] from 'memory'.
+[r22] icon index: 92 item ids resolved to captured icons
+[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)
+[r22] production UI booted (rmlui: init=475.9ms render-ema=NaNms push=0.00ms keys=0 fb=1280x1080 dpi=1.00 stack=0)
+STRATA 1.0 - The Living Grid | seed=1337 rd=12 blocks=242 items=167 recipes=55 | save db: ready (0 stored chunks)
+WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist
+M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console
+F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls
+R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands
+SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting
+CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog
+/save /load /autosave <sec|off> - world persists in the local SQLite database
+/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window
+/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode
+the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7
+CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage
+[gc] hint (safe transition)
+[mesher] async pool ready (1 thread)
+[shader] uniform location -1 (typo or optimized out): "uSunColor" in program 35  - further sets are ignored by GL
+[shader] uniform location -1 (typo or optimized out): "uFogColor" in program 35  - further sets are ignored by GL
+[perf] fps=0 tps=0.0 tickMs=0.0 frameMs=0.0 preset=custom(softwareGL) ram=41/1012MB chunks=63 meshed=0 visible=0 machines=0 structQ=0 collapseQ=3077 fluidQ=401 relightQ=46759 saved=0
+[perf14] fpsAvg=1015.3 fps1Low=0.0 frameAvgMs=0.98 frameP99Ms=0.98 frameWorstMs=0.98 gpuMs=0.000 simTickMs=0.00 cpuFrameMs=0.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=0 gcPauseMs=0 gcWindowMs=8154 heap 86/1012 MB (committed 127) direct buffers 32 (33 MB) jvm non-heap 30 MB
+[grid] machines found in chunk -1,-1
+[grid] machines found in chunk 1,1
+[grid] machines found in chunk -1,1
+[grid] machines found in chunk 1,-1
+[grid] machines found in chunk -2,0
+[grid] machines found in chunk -1,-2
+[grid] machines found in chunk -1,2
+[machines] starter worksite stamped at 8,64,-29 (2x hydro_turbine 12-head sources + crusher/smelter/brazier/floodlight/capacitor from machines.json)
+[grid] machines found in chunk 0,-2
+[grid] machines found in chunk -3,-1
+[grid] machines found in chunk -3,1
+[grid] machines found in chunk 1,-2
+[grid] machines found in chunk -1,-3
+[grid] machines found in chunk 1,2
+[grid] machines found in chunk -1,3
+[grid] machines found in chunk 2,-1
+[perf] fps=11 tps=3.9 tickMs=30.8 frameMs=83.5 preset=custom(softwareGL) ram=129/1012MB chunks=103 meshed=4 visible=2 machines=93 structQ=0 collapseQ=3077 fluidQ=854 relightQ=88811 saved=0
+[perf14] fpsAvg=11.6 fps1Low=0.0 frameAvgMs=85.85 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=249.255 simTickMs=30.84 cpuFrameMs=83.50 draws=0 tris=8282 chunksVisible=2 chunksMeshed=4 gcPauseMs=0 gcWindowMs=4151 heap 148/1012 MB (committed 212) direct buffers 32 (34 MB) jvm non-heap 31 MB
+[grid] machines found in chunk -3,-2
+[grid] machines found in chunk -4,1
+[grid] machines found in chunk -2,3
+[grid] machines found in chunk -2,-3
+[grid] machines found in chunk -3,-3
+[grid] machines found in chunk -4,2
+[grid] machines found in chunk -3,3
+[grid] machines found in chunk -4,-2
+[grid] machines found in chunk 0,-3
+[diag] meshed=8 nonEmpty=8 visible=3 tris=14858
+[grid] machines found in chunk 1,3
+[grid] machines found in chunk 1,-3
+[grid] machines found in chunk -1,4
+[grid] machines found in chunk -5,-1
+[grid] machines found in chunk -2,-4
+[grid] machines found in chunk -5,1
+[grid] machines found in chunk -2,4
+[grid] machines found in chunk -4,-3
+[grid] machines found in chunk 2,3
+[grid] machines found in chunk 3,-1
+[grid] machines found in chunk 0,4
+[perf] fps=10 tps=2.5 tickMs=11.1 frameMs=100.0 preset=custom(softwareGL) ram=198/1012MB chunks=133 meshed=11 visible=3 machines=227 structQ=0 collapseQ=3077 fluidQ=977 relightQ=168922 saved=0
+[perf14] fpsAvg=10.8 fps1Low=1015.3 frameAvgMs=92.38 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=395.304 simTickMs=11.13 cpuFrameMs=100.00 draws=1 tris=14858 chunksVisible=3 chunksMeshed=11 gcPauseMs=0 gcWindowMs=5153 heap 187/1012 MB (committed 299) direct buffers 31 (35 MB) jvm non-heap 32 MB
+[grid] machines found in chunk 3,-2
+[grid] machines found in chunk -5,-2
+[grid] machines found in chunk -3,-4
+[grid] machines found in chunk 1,-4
+[grid] machines found in chunk -3,4
+[grid] machines found in chunk 1,4
+[grid] machines found in chunk -6,0
+[grid] machines found in chunk -5,-3
+[grid] machines found in chunk -5,3
+[grid] machines found in chunk -4,-4
+[grid] machines found in chunk 2,-4
+[grid] machines found in chunk -1,-5
+[grid] machines found in chunk -1,5
+[grid] machines found in chunk 2,4
+[grid] machines found in chunk -4,4
+[grid] machines found in chunk 3,3
+[grid] machines found in chunk 3,-3
+[grid] machines found in chunk -6,1
+[grid] machines found in chunk -6,-1
+[grid] machines found in chunk -2,-5
+[grid] machines found in chunk 0,-5
+[grid] machines found in chunk 4,-1
+[grid] machines found in chunk 4,1
+[grid] machines found in chunk 0,5
+[perf] fps=10 tps=3.0 tickMs=8.0 frameMs=100.0 preset=custom(softwareGL) ram=273/1012MB chunks=172 meshed=21 visible=6 machines=391 structQ=0 collapseQ=3077 fluidQ=933 relightQ=187203 saved=0
+[perf14] fpsAvg=10.5 fps1Low=1015.3 frameAvgMs=95.05 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=354.943 simTickMs=8.04 cpuFrameMs=100.00 draws=2 tris=23720 chunksVisible=6 chunksMeshed=21 gcPauseMs=0 gcWindowMs=4967 heap 267/1012 MB (committed 375) direct buffers 32 (35 MB) jvm non-heap 33 MB
+[grid] machines found in chunk 1,5
+[grid] machines found in chunk -6,-2
+[grid] machines found in chunk 1,-5
+[bark] bark.kaelen.02 (KAELEN VOSS)
+[grid] machines found in chunk 4,-2
+[grid] machines found in chunk 4,2
+[grid] machines found in chunk 2,5
+[grid] machines found in chunk -4,-5
+[grid] machines found in chunk 5,0
+[grid] machines found in chunk -1,-6
+[grid] machines found in chunk -1,6
+[grid] machines found in chunk -7,0
+[grid] machines found in chunk 4,3
+[grid] machines found in chunk 0,-6
+[grid] machines found in chunk 0,6
+[grid] machines found in chunk -7,-1
+[grid] machines found in chunk -2,6
+[grid] machines found in chunk 5,1
+[grid] machines found in chunk 5,-1
+[grid] machines found in chunk -7,-2
+[perf] fps=10 tps=2.3 tickMs=14.2 frameMs=100.0 preset=custom(softwareGL) ram=330/1012MB chunks=220 meshed=30 visible=8 machines=571 structQ=0 collapseQ=3077 fluidQ=1110 relightQ=199947 saved=0
+[perf14] fpsAvg=10.4 fps1Low=1015.3 frameAvgMs=96.19 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=437.132 simTickMs=14.15 cpuFrameMs=100.00 draws=5 tris=34172 chunksVisible=8 chunksMeshed=30 gcPauseMs=0 gcWindowMs=5400 heap 380/1012 MB (committed 472) direct buffers 33 (36 MB) jvm non-heap 34 MB
+[grid] machines found in chunk 1,-6
+[grid] machines found in chunk -3,6
+[grid] machines found in chunk -7,2
+[grid] machines found in chunk 1,6
+[grid] machines found in chunk -5,-5
+[grid] machines found in chunk 5,-2
+[grid] machines found in chunk -6,-4
+[grid] machines found in chunk 5,2
+[grid] machines found in chunk 4,4
+[grid] machines found in chunk -7,-3
+[grid] machines found in chunk 2,-6
+[grid] machines found in chunk 4,-4
+[grid] machines found in chunk 2,6
+[grid] machines found in chunk -1,-7
+[grid] machines found in chunk 5,3
+[grid] machines found in chunk 5,-3
+[grid] machines found in chunk -6,-5
+[grid] machines found in chunk -2,7
+[grid] machines found in chunk -1,7
+[grid] machines found in chunk 4,-5
+[grid] machines found in chunk 0,-7
+[grid] machines found in chunk 0,7
+[perf] fps=10 tps=2.5 tickMs=27.5 frameMs=100.0 preset=custom(softwareGL) ram=469/1012MB chunks=255 meshed=36 visible=10 machines=765 structQ=0 collapseQ=2218 fluidQ=1709 relightQ=271627 saved=0
+[perf14] fpsAvg=10.3 fps1Low=1015.3 frameAvgMs=96.91 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=359.163 simTickMs=27.48 cpuFrameMs=100.00 draws=6 tris=43352 chunksVisible=10 chunksMeshed=36 gcPauseMs=0 gcWindowMs=5320 heap 437/1012 MB (committed 609) direct buffers 32 (36 MB) jvm non-heap 34 MB
+[grid] machines found in chunk -5,-6
+[grid] machines found in chunk 3,6
+[grid] machines found in chunk 6,-1
+[grid] machines found in chunk 5,-4
+[grid] machines found in chunk 3,-6
+[grid] machines found in chunk 5,4
+[grid] machines found in chunk -3,7
+[grid] machines found in chunk -8,2
+[grid] machines found in chunk 6,1
+[grid] machines found in chunk 6,2
+[grid] machines found in chunk -4,-7
+[grid] machines found in chunk 1,7
+[grid] machines found in chunk 1,-7
+[grid] machines found in chunk -7,-5
+[grid] machines found in chunk -6,6
+[grid] machines found in chunk -7,5
+[grid] machines found in chunk 6,3
+[grid] machines found in chunk 2,7
+[grid] machines found in chunk 5,5
+[grid] machines found in chunk 4,-6
+[grid] machines found in chunk 4,6
+[grid] machines found in chunk -8,-4
+[grid] machines found in chunk -5,7
+[grid] machines found in chunk 3,-7
+[perf] fps=10 tps=2.2 tickMs=11.8 frameMs=100.0 preset=custom(softwareGL) ram=575/1012MB chunks=320 meshed=46 visible=11 machines=906 structQ=0 collapseQ=724 fluidQ=2269 relightQ=396962 saved=0
+[perf14] fpsAvg=10.3 fps1Low=1015.3 frameAvgMs=97.39 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=452.397 simTickMs=11.83 cpuFrameMs=100.00 draws=7 tris=48060 chunksVisible=11 chunksMeshed=46 gcPauseMs=0 gcWindowMs=5312 heap 535/1012 MB (committed 772) direct buffers 32 (36 MB) jvm non-heap 34 MB
+[grid] machines found in chunk 1,-8
+[grid] machines found in chunk 7,1
+[grid] machines found in chunk 0,-8
+[grid] machines found in chunk 0,8
+[grid] machines found in chunk 5,-6
+[grid] machines found in chunk -7,6
+[grid] machines found in chunk 5,6
+[grid] machines found in chunk -9,1
+[grid] machines found in chunk -6,7
+[grid] machines found in chunk -8,5
+[grid] machines found in chunk -6,-7
+[grid] machines found in chunk -8,-5
+[grid] machines found in chunk 7,3
+[grid] machines found in chunk -4,-8
+[grid] machines found in chunk 2,-8
+[grid] machines found in chunk 6,-5
+[grid] machines found in chunk 4,-7
+[grid] machines found in chunk -9,-2
+[grid] machines found in chunk 1,8
+[grid] machines found in chunk -3,8
+[grid] machines found in chunk -9,3
+[grid] machines found in chunk -9,-4
+[grid] machines found in chunk 7,4
+[grid] machines found in chunk 8,0
+[grid] machines found in chunk 0,-9
+[perf] fps=10 tps=1.9 tickMs=16.8 frameMs=100.0 preset=custom(softwareGL) ram=561/1012MB chunks=369 meshed=57 visible=14 machines=985 structQ=0 collapseQ=0 fluidQ=2486 relightQ=494029 saved=0
+[perf14] fpsAvg=10.2 fps1Low=1015.3 frameAvgMs=97.75 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=531.392 simTickMs=16.80 cpuFrameMs=100.00 draws=8 tris=57818 chunksVisible=14 chunksMeshed=57 gcPauseMs=0 gcWindowMs=5568 heap 651/1012 MB (committed 874) direct buffers 32 (36 MB) jvm non-heap 34 MB
+[grid] machines found in chunk -10,-2
+[grid] machines found in chunk 8,1
+[grid] machines found in chunk -1,9
+[grid] machines found in chunk -10,2
+[light] relight queue overflow guard: shed 250000 oldest jobs (still processing the rest)
+[grid] machines found in chunk -7,7
+[grid] machines found in chunk -8,6
+[grid] machines found in chunk -8,-6
+[grid] machines found in chunk 5,-7
+[grid] machines found in chunk 1,-9
+[grid] machines found in chunk -6,-8
+[grid] machines found in chunk 6,-6
+[grid] machines found in chunk -3,9
+[grid] machines found in chunk -9,4
+[grid] machines found in chunk 7,5
+[grid] machines found in chunk 4,-8
+[grid] machines found in chunk -10,-3
+[grid] machines found in chunk -10,-4
+[grid] machines found in chunk 8,-3
+[grid] machines found in chunk 8,3
+[grid] machines found in chunk 2,9
+[grid] machines found in chunk -9,-5
+[grid] machines found in chunk 4,8
+[grid] machines found in chunk -5,-9
+[grid] machines found in chunk 6,7
+[grid] machines found in chunk -8,-7
+[grid] machines found in chunk -11,0
+[grid] machines found in chunk 3,9
+[grid] machines found in chunk 8,-4
+[grid] machines found in chunk 3,-9
+[perf] fps=10 tps=1.8 tickMs=10.9 frameMs=100.0 preset=custom(softwareGL) ram=783/1012MB chunks=417 meshed=68 visible=16 machines=1110 structQ=0 collapseQ=0 fluidQ=2640 relightQ=342898 saved=0
+[perf14] fpsAvg=10.2 fps1Low=1015.3 frameAvgMs=98.02 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=607.891 simTickMs=10.93 cpuFrameMs=100.00 draws=8 tris=63074 chunksVisible=16 chunksMeshed=68 gcPauseMs=0 gcWindowMs=5990 heap 877/1012 MB (committed 952) direct buffers 35 (38 MB) jvm non-heap 35 MB
+[grid] machines found in chunk -7,-8
+[grid] machines found in chunk 8,4
+[grid] machines found in chunk -6,8
+[grid] machines found in chunk -10,4
+[grid] machines found in chunk -9,-6
+[grid] machines found in chunk 7,6
+[grid] machines found in chunk -2,-10
+[grid] machines found in chunk 0,-10
+[grid] machines found in chunk -1,-10
+[grid] machines found in chunk 1,-10
+[grid] machines found in chunk -3,10
+[grid] machines found in chunk -11,2
+[grid] machines found in chunk 9,-1
+[grid] machines found in chunk -1,10
+[memguard] low heap headroom (free 149918280/1061158912) - deferring new gen/mesh jobs
+[grid] machines found in chunk 9,-2
+[grid] machines found in chunk -3,-10
+[grid] machines found in chunk -11,-2
+[grid] machines found in chunk -11,1
+[memguard] heap headroom recovered (free 285085768/1061158912) - resuming gen/mesh jobs
+[grid] machines found in chunk 2,10
+[grid] machines found in chunk -11,-3
+[grid] machines found in chunk -4,10
+[grid] machines found in chunk -11,3
+[grid] machines found in chunk -4,-10
+[grid] machines found in chunk 9,-3
+[grid] machines found in chunk 7,7
+[grid] machines found in chunk 7,-7
+[grid] machines found in chunk 6,-8
+[grid] machines found in chunk -11,-4
+[grid] machines found in chunk 8,-5
+[perf] fps=10 tps=2.1 tickMs=9.3 frameMs=100.0 preset=custom(softwareGL) ram=729/1012MB chunks=482 meshed=79 visible=19 machines=1252 structQ=0 collapseQ=0 fluidQ=2463 relightQ=452574 saved=0
+[perf14] fpsAvg=10.2 fps1Low=1015.3 frameAvgMs=98.23 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=476.185 simTickMs=9.31 cpuFrameMs=100.00 draws=8 tris=74154 chunksVisible=19 chunksMeshed=79 gcPauseMs=0 gcWindowMs=5716 heap 865/1012 MB (committed 1012) direct buffers 33 (37 MB) jvm non-heap 35 MB
+[grid] machines found in chunk 3,10
+[grid] machines found in chunk 9,-4
+[grid] machines found in chunk -10,-6
+[grid] machines found in chunk 9,4
+[grid] machines found in chunk -5,-10
+[grid] machines found in chunk 5,8
+[memguard] low heap headroom (free 134713912/1061158912) - deferring new gen/mesh jobs
+[grid] machines found in chunk -7,8
+[grid] machines found in chunk -9,-7
+[memguard] heap headroom recovered (free 285470936/1061158912) - resuming gen/mesh jobs
+[grid] machines found in chunk 10,0
+[grid] machines found in chunk -2,11
+[grid] machines found in chunk 0,-11
+[grid] machines found in chunk -12,1
+[grid] machines found in chunk -1,11
+[grid] machines found in chunk -2,-11
+[light] relight queue overflow guard: shed 250000 oldest jobs (still processing the rest)
+[grid] machines found in chunk -3,-11
+[grid] machines found in chunk 0,11
+[grid] machines found in chunk -12,-1
+[grid] machines found in chunk 10,2
+[grid] machines found in chunk -3,11
+[grid] machines found in chunk 10,-2
+[grid] machines found in chunk 1,-11
+[grid] machines found in chunk 9,5
+[grid] machines found in chunk 7,-8
+[grid] machines found in chunk -9,8
+[grid] machines found in chunk -12,3
+[grid] machines found in chunk -12,-3
+[grid] machines found in chunk -10,7
+[grid] machines found in chunk -7,-9
+[grid] machines found in chunk 8,6
+[memguard] low heap headroom (free 153126712/1061158912) - deferring new gen/mesh jobs
+[perf] fps=10 tps=2.1 tickMs=11.3 frameMs=100.0 preset=custom(softwareGL) ram=847/1012MB chunks=554 meshed=90 visible=20 machines=1428 structQ=0 collapseQ=0 fluidQ=1873 relightQ=275782 saved=0
+[perf14] fpsAvg=10.2 fps1Low=1015.3 frameAvgMs=98.40 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=486.764 simTickMs=11.27 cpuFrameMs=100.00 draws=8 tris=76008 chunksVisible=20 chunksMeshed=90 gcPauseMs=0 gcWindowMs=5378 heap 871/1012 MB (committed 1012) direct buffers 33 (37 MB) jvm non-heap 35 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -5,10
+[grid] machines found in chunk -11,-5
+[grid] machines found in chunk -8,8
+[grid] machines found in chunk -10,6
+[grid] machines found in chunk -11,5
+[grid] machines found in chunk 7,8
+[grid] machines found in chunk -10,-7
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 228544984/1061158912) - resuming gen/mesh jobs
+[grid] machines found in chunk 2,-11
+[grid] machines found in chunk 2,11
+[grid] machines found in chunk 8,-7
+[grid] machines found in chunk 6,-9
+[memguard] low heap headroom (free 92754392/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 10,-3
+[grid] machines found in chunk 9,-6
+[grid] machines found in chunk 5,-10
+[grid] machines found in chunk -7,10
+[grid] machines found in chunk -11,6
+[grid] machines found in chunk 9,6
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -12,-4
+[grid] machines found in chunk -12,4
+[grid] machines found in chunk -5,11
+[grid] machines found in chunk -11,-6
+[grid] machines found in chunk 8,7
+[grid] machines found in chunk 3,11
+[grid] machines found in chunk 10,-4
+[grid] machines found in chunk 3,-11
+[grid] machines found in chunk -1,-12
+[memguard] heap headroom recovered (free 219910328/1061158912) - resuming gen/mesh jobs
+[memguard] low heap headroom (free 153850040/1061158912) - deferring new gen/mesh jobs
+[perf] fps=10 tps=2.1 tickMs=10.9 frameMs=100.0 preset=custom(softwareGL) ram=788/1012MB chunks=554 meshed=102 visible=22 machines=1557 structQ=0 collapseQ=0 fluidQ=1882 relightQ=277011 saved=41
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=98.57 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=450.271 simTickMs=10.86 cpuFrameMs=100.00 draws=8 tris=82550 chunksVisible=22 chunksMeshed=102 gcPauseMs=0 gcWindowMs=6675 heap 879/1012 MB (committed 1012) direct buffers 31 (37 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -2,-12
+[grid] machines found in chunk 11,0
+[grid] machines found in chunk -13,-1
+[grid] machines found in chunk -2,12
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -13,1
+[grid] machines found in chunk -10,-8
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.2 tickMs=8.2 frameMs=100.0 preset=custom(softwareGL) ram=932/1012MB chunks=562 meshed=116 visible=26 machines=1589 structQ=0 collapseQ=0 fluidQ=1653 relightQ=93497 saved=53
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=98.70 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=295.433 simTickMs=8.19 cpuFrameMs=100.00 draws=8 tris=94040 chunksVisible=26 chunksMeshed=116 gcPauseMs=0 gcWindowMs=4562 heap 875/1012 MB (committed 1012) direct buffers 32 (37 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.1 tickMs=2.7 frameMs=100.0 preset=custom(softwareGL) ram=896/1012MB chunks=562 meshed=134 visible=30 machines=1589 structQ=0 collapseQ=0 fluidQ=1624 relightQ=0 saved=55
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=98.84 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=372.279 simTickMs=2.71 cpuFrameMs=100.00 draws=9 tris=105106 chunksVisible=30 chunksMeshed=134 gcPauseMs=0 gcWindowMs=5382 heap 902/1012 MB (committed 1012) direct buffers 39 (43 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.3 tickMs=2.8 frameMs=100.0 preset=custom(softwareGL) ram=829/1012MB chunks=562 meshed=153 visible=34 machines=1589 structQ=0 collapseQ=0 fluidQ=1701 relightQ=0 saved=55
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=98.94 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=329.811 simTickMs=2.76 cpuFrameMs=100.00 draws=9 tris=116568 chunksVisible=34 chunksMeshed=153 gcPauseMs=0 gcWindowMs=5099 heap 840/1012 MB (committed 1012) direct buffers 34 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.9 tickMs=2.6 frameMs=100.0 preset=custom(softwareGL) ram=913/1012MB chunks=562 meshed=173 visible=37 machines=1589 structQ=0 collapseQ=0 fluidQ=1661 relightQ=0 saved=55
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=99.02 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=409.575 simTickMs=2.65 cpuFrameMs=100.00 draws=10 tris=125086 chunksVisible=37 chunksMeshed=173 gcPauseMs=0 gcWindowMs=5252 heap 811/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.9 tickMs=2.6 frameMs=100.0 preset=custom(softwareGL) ram=882/1012MB chunks=562 meshed=190 visible=40 machines=1589 structQ=0 collapseQ=0 fluidQ=1602 relightQ=0 saved=56
+[perf14] fpsAvg=10.1 fps1Low=1015.3 frameAvgMs=99.09 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=381.493 simTickMs=2.56 cpuFrameMs=100.00 draws=12 tris=135208 chunksVisible=40 chunksMeshed=190 gcPauseMs=0 gcWindowMs=5487 heap 889/1012 MB (committed 1012) direct buffers 40 (40 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] session saved (119 edited chunks)
+[rml-bridge][WARN] --- Found 1235 leaked element(s) ---
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  SIGSEGV (0xb) at pc=0x00007fa2439fef47, pid=3829, tid=3829
+#
+# JRE version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (21.0.13.1+2-LTS, mixed mode, sharing, tiered, compressed oops, compressed class ptrs, g1 gc, linux-amd64)
+# Problematic frame:
+# C  [libstrata_rml.so+0xfbf47]  Rml::Element::GetAddress[abi:cxx11](bool, bool) const+0x17
+#
+# No core dump will be written. Core dumps have been disabled. To enable core dumping, try "ulimit -c unlimited" before starting Java again
+#
+# An error report file with more information is saved as:
+# /home/z/my-project/blockforge/hs_err_pid3829.log
+#
+# If you would like to submit a bug report, please visit:
+#   https://github.com/adoptium/adoptium-support/issues
+#

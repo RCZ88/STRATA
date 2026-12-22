@@ -19,7 +19,7 @@ public final class BlockRegistry {
    private static final Gson PRETTY = new GsonBuilder().setPrettyPrinting().create();
    private static volatile int crackBaseLayer = -1;
    private static BlockRegistry instance;
-   private final List<Def> defs = new ArrayList<>();
+   private final List<BlockRegistry.Def> defs = new ArrayList<>();
    private final Map<String, Integer> ids = new HashMap<>();
 
    public static int crackBase() {
@@ -132,7 +132,7 @@ public final class BlockRegistry {
       int var4 = 0;
 
       for (JsonElement var6 : var3) {
-         Def var7 = new Def(var6.getAsJsonObject());
+         BlockRegistry.Def var7 = new BlockRegistry.Def(var6.getAsJsonObject());
          if (var7.id != var4) {
             throw new IllegalStateException("blocks.json: id gap at " + var7.id + " (expected " + var4 + ")");
          }
@@ -154,7 +154,7 @@ public final class BlockRegistry {
       load();
    }
 
-   public Def def(int var1) {
+   public BlockRegistry.Def def(int var1) {
       return this.defs.get(var1);
    }
 
@@ -167,7 +167,7 @@ public final class BlockRegistry {
       return this.defs.size();
    }
 
-   public List<Def> all() {
+   public List<BlockRegistry.Def> all() {
       return this.defs;
    }
 
@@ -221,7 +221,7 @@ public final class BlockRegistry {
       return packagedDefs;
    }
 
-   public static void ensureTextures(Def var0) {
+   public static void ensureTextures(BlockRegistry.Def var0) {
       // v5.6.1: a def with no/missing texture faces used to crash Atlas.bake
       // ("Cannot read field \"paint\" because \"var8.top\" is null") on every boot
       // whenever a local blocks.json in the working dir contained an incomplete
@@ -244,12 +244,12 @@ public final class BlockRegistry {
             System.out.println("[registry] RECOVERED textures for block id " + var0.id + " ('" + var0.key
                + "') from the packaged resource (local blocks.json entry had none)");
             if (var6.has("all")) {
-               Tex var7 = new Tex(var6.getAsJsonObject("all"));
+               BlockRegistry.Tex var7 = new BlockRegistry.Tex(var6.getAsJsonObject("all"));
                var0.top = var0.bottom = var0.side = var7;
             } else {
-               var0.top = var6.has("top") ? new Tex(var6.getAsJsonObject("top")) : null;
-               var0.bottom = var6.has("bottom") ? new Tex(var6.getAsJsonObject("bottom")) : null;
-               var0.side = var6.has("side") ? new Tex(var6.getAsJsonObject("side")) : null;
+               var0.top = var6.has("top") ? new BlockRegistry.Tex(var6.getAsJsonObject("top")) : null;
+               var0.bottom = var6.has("bottom") ? new BlockRegistry.Tex(var6.getAsJsonObject("bottom")) : null;
+               var0.side = var6.has("side") ? new BlockRegistry.Tex(var6.getAsJsonObject("side")) : null;
                if (var0.top == null && var0.side != null) var0.top = var0.side;
                if (var0.bottom == null && var0.top != null) var0.bottom = var0.top;
                if (var0.side == null && var0.top != null) var0.side = var0.top;
@@ -260,17 +260,17 @@ public final class BlockRegistry {
       if (var0.top == null) {
          System.out.println("[registry] REPAIRED block id " + var0.id + " ('" + var0.key
             + "'): no texture faces anywhere - substituting debug tile");
-         JsonObject var2 = new JsonObject();
+         com.google.gson.JsonObject var2 = new com.google.gson.JsonObject();
          var2.addProperty("paint", "speckle");
          var2.addProperty("base", 16711935);   // loud magenta - visible data bug
          var2.addProperty("accent", 65280);    // green speckle so it can never be mistaken for art
          var2.addProperty("spread", 90);
-         Tex var3 = new Tex(var2);
+         BlockRegistry.Tex var3 = new BlockRegistry.Tex(var2);
          var0.top = var0.bottom = var0.side = var3;
       }
    }
 
-   private static void repairTextures(Def var0) {
+   private static void repairTextures(BlockRegistry.Def var0) {
       ensureTextures(var0);
    }
 
@@ -303,9 +303,9 @@ public final class BlockRegistry {
       public final int machinePower;
       public final String dropId;
       public final int dropCount;
-      public Tex top;
-      public Tex bottom;
-      public Tex side;
+      public BlockRegistry.Tex top;
+      public BlockRegistry.Tex bottom;
+      public BlockRegistry.Tex side;
       public int layerTop = -1;
       public int layerBottom = -1;
       public int layerSide = -1;
@@ -550,12 +550,12 @@ public final class BlockRegistry {
          this.dropCount = var1.has("dropCount") ? var1.get("dropCount").getAsInt() : 1;
          JsonObject var3 = var1.has("textures") && var1.get("textures").isJsonObject() ? var1.getAsJsonObject("textures") : new JsonObject();
          if (var3.has("all")) {
-            Tex var4 = new Tex(var3.getAsJsonObject("all"));
+            BlockRegistry.Tex var4 = new BlockRegistry.Tex(var3.getAsJsonObject("all"));
             this.top = this.bottom = this.side = var4;
          } else {
-            this.top = var3.has("top") ? new Tex(var3.getAsJsonObject("top")) : null;
-            this.bottom = var3.has("bottom") ? new Tex(var3.getAsJsonObject("bottom")) : null;
-            this.side = var3.has("side") ? new Tex(var3.getAsJsonObject("side")) : null;
+            this.top = var3.has("top") ? new BlockRegistry.Tex(var3.getAsJsonObject("top")) : null;
+            this.bottom = var3.has("bottom") ? new BlockRegistry.Tex(var3.getAsJsonObject("bottom")) : null;
+            this.side = var3.has("side") ? new BlockRegistry.Tex(var3.getAsJsonObject("side")) : null;
          }
       }
    }
@@ -568,7 +568,7 @@ public final class BlockRegistry {
       public final int spread;
       public final int seed;
       public final String png;
-      public final List<Layer> layers = new ArrayList<>();
+      public final List<BlockRegistry.Tex.Layer> layers = new ArrayList<>();
 
       Tex(JsonObject var1) {
          this.paint = var1.has("paint") ? var1.get("paint").getAsString() : "speckle";
@@ -581,7 +581,7 @@ public final class BlockRegistry {
          if (this.paint.equals("layers") && var1.has("layers")) {
             for (JsonElement var3 : var1.getAsJsonArray("layers")) {
                JsonObject var4 = var3.getAsJsonObject();
-               Layer var5 = new Layer();
+               BlockRegistry.Tex.Layer var5 = new BlockRegistry.Tex.Layer();
                var5.kind = var4.has("kind") ? var4.get("kind").getAsString() : "fill";
                var5.color = color(var4, "color", 8355711);
                var5.colorAlpha = colorAlpha(var4, "color");
@@ -641,7 +641,7 @@ public final class BlockRegistry {
          if (!this.layers.isEmpty()) {
             JsonArray var2 = new JsonArray();
 
-            for (Layer var3 : this.layers) {
+            for (BlockRegistry.Tex.Layer var3 : this.layers) {
                var2.add(var3.toJson());
             }
 

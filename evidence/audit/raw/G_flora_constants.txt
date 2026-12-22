@@ -1,0 +1,109 @@
+   /** V5.9 REGION FLORA PROPS: the worldgen-stampable boxmodel species carried
+   * by the single flora_prop block (id 241) through its 6-bit shape variant:
+   * 6 _s saplings + 28 ground-flora/calciform/litho variants. Index = variant.
+   * The Rift entries (tree_rift_helix_banyan_s, calciform_unspooled_architect,
+   * litho_shear_obsidian_lotus) are Post-1.0 and excluded from 1.0 spawn pools. */
+   public static final String[] FLORA_PROP_MODELS = new String[]{
+      "tree_sluice_cedar_s",
+      "tree_cinder_banyan_s",
+      "tree_abyssal_mangrove_s",
+      "tree_spire_cypress_s",
+      "tree_conduit_strangler_s",
+      "tree_rift_helix_banyan_s",
+      "flora_sluice_siphon_reed_2",
+      "flora_sluice_siphon_reed_3",
+      "flora_capacitor_bracket_shelf_2",
+      "flora_capacitor_bracket_shelf_3",
+      "calciform_commuter_grove_2",
+      "calciform_commuter_grove_3",
+      "calciform_cinder_choir_pillar_2",
+      "calciform_cinder_choir_pillar_3",
+      "litho_slag_dendrite_spire_2",
+      "litho_slag_dendrite_spire_3",
+      "litho_bellows_vent_reed_2",
+      "litho_bellows_vent_reed_3",
+      "calciform_pressure_bloom_diver_2",
+      "calciform_pressure_bloom_diver_3",
+      "flora_cable_kelp_stalk_2",
+      "flora_cable_kelp_stalk_3",
+      "litho_siphon_glass_chimney_2",
+      "litho_siphon_glass_chimney_3",
+      "flora_pipe_coral_lattice_fan_2",
+      "flora_pipe_coral_lattice_fan_3",
+      "calciform_refracted_chorus_stele_2",
+      "calciform_refracted_chorus_stele_3",
+      "anomaly_prism_lattice_arbor_2",
+      "anomaly_prism_lattice_arbor_3",
+      "litho_resonant_tuning_spire_2",
+      "litho_resonant_tuning_spire_3",
+      "anomaly_cloud_moss_bramble_2",
+      "anomaly_cloud_moss_bramble_3",
+      "calciform_wall_graft_listener_2",
+      "calciform_wall_graft_listener_3",
+      "flora_conduit_mycelium_column_2",
+      "flora_conduit_mycelium_column_3",
+      "flora_substation_arc_fern_2",
+      "flora_substation_arc_fern_3",
+      "calciform_unspooled_architect_2",
+      "calciform_unspooled_architect_3",
+      "litho_shear_obsidian_lotus_2",
+      "litho_shear_obsidian_lotus_3",
+      // R20.2 (2026.12.19-4 budget law): the four former FLORA_MESH species,
+      // converted to boxmodel props (108/108/72/120 tris - cap 400). They keep
+      // carrier variants 44..47 and the same species keys, so stamped worlds
+      // and the region_flora plans resolve bit-identically - only the render
+      // model changed (organic mesh -> boxmodel prop).
+      "flora_grove_duskcap_fern",
+      "flora_ashen_bloomthorn_shrub",
+      "flora_cap_shelf_mosslet",
+      "flora_cedar_refinery_stand"
+   };
+
+   /** ROUND 11 / R20.2: the ORGANIC MESH species band carried by flora_prop
+    * (241) through the 6-bit shape-variant band. R20.2 (2026.12.19-4): the
+    * four shipped species measured 1956..3904 triangles against the 400-tri /
+    * 15,600-float hard cap and were CONVERTED to boxmodel props (same keys,
+    * variants 44..47, see FLORA_PROP_MODELS). This band is now EMPTY - the
+    * flora manifest only accepts under-cap organics; FloraMesh.loadAll
+    * refuses over-budget stems with a categorized ASSET error, and refuses
+    * retired-19-1 landmark names with a SYSTEM error (routing law).
+    * Future under-cap organic species join at variants 48..63. */
+   public static final String[] FLORA_MESH_MODELS = new String[]{
+   };
+
+   /** R20.2: first shape-variant index owned by the (now empty, but
+    * contract-preserved) flora MESH band - moved from 44 to 48 because the
+    * four converted species own 44..47 as BOXMODEL props. */
+   public static final int FLORA_MESH_VARIANT_BASE = 48;
+package bf.debug;
+
+import bf.CombatClock;
+import bf.audio.Acoustics;
+import bf.audio.AudioBus;
+import bf.audio.OpenAlBackend;
+import bf.audio.Synth;
+import bf.ui.ActionGlyphRegistry;
+import bf.ui.DoubleBufferedSnapshot;
+import bf.ui.FastText;
+    *  3. The dead flora band routing pins: 48..63 -> generic flora_prop
+    *     (resolution semantics UNCHANGED; the W5d latch makes it loud, the
+    *     probe makes it a RESOLVED_NOT_DRAWN verdict).
+    */
+   // ================================================================ WO2
+   /** WORK ORDER 2 (GAMEPLAY & FEEL) battery: the G-C1 canon-head bridge
+         // W5d latch; Renderer.kitModelKey is the production resolver)
+         Method kmm = Renderer.class.getDeclaredMethod("kitModelKey", Integer.TYPE, Integer.TYPE);
+         kmm.setAccessible(true);
+         String r50 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 50);
+         String r63 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 63);
+         String r10 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 10);
+         String r44 = (String)kmm.invoke(null, bf.game.Blocks.FLORA_PROP, 44);
+         check("w2: band 48..63 still routes to the generic flora_prop (50/63 -> 'flora_prop' - the probe reads this as RESOLVED_NOT_DRAWN)",
+            "flora_prop".equals(r50) && "flora_prop".equals(r63));
+         check("w2: the good bands still route to species (10 -> boxmodel band, 44 -> the R20.2 converted duskcap fern boxmodel)",
+            !"flora_prop".equals(r10) && !"flora_prop".equals(r44)
+               && r44.equals("flora_grove_duskcap_fern")
+               && DesignBridge.floraPropVariant("flora_grove_duskcap_fern") == 44
+               && DesignBridge.floraMeshKeyForVariant(44) == null);
+
+         // (4) WO2 §13-1: the strata.ease/1 vocabulary - the authored SHORT

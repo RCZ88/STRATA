@@ -1,0 +1,662 @@
+================================================================================
+AUDIT D — INPUT SUBSYSTEM (READ-ONLY FORENSIC AUDIT)
+Task ID: D | Engine: STRATA R23 ROUND 3 | Tree: /home/z/my-project/blockforge
+git HEAD 03d5a93 "R14B"; all R15-R23 content untracked working tree (per lead).
+Auditor: agent D. All file:line citations refer to the working tree, which was
+verified byte-identical to the shipped STRATA_R23_ROUND3.zip extract for every
+input-relevant file (see raw/D_binding_identity.txt).
+Raw command outputs: raw/D_boot.log, raw/D_grep_space_ctrl.txt,
+raw/D_binding_identity.txt, raw/D_docs_excerpts.txt.
+================================================================================
+
+PRIOR-CLAIM CROSS-CHECK (citation law)
+- /home/z/my-project/download/README_STRATA_R23.txt: claims a 17-line README;
+  actual `wc -l` = 18 lines (raw/D_binding_identity.txt). Content matches the
+  lead's description; no input claims in it. Its "HeadlessTest 2253/0 (x3)"
+  claim is NOT_RUN for this auditor (battery is the lead's lane; not run here).
+- docs/STRATA_R22_STAGE3B_UI_ROUND_REPORT.md:24-28,46-50 — UI/event claims
+  (modal role, HUD suspension) verified in tree at the cited lines below (D5).
+  The report's "58 silently dead bindings" / data-view-on claims concern RmlUi
+  document grammar, not the key binding table — no contradiction found.
+- docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md — no input-subsystem
+  claims; FeelProbe described as "BUILD ONLY, OFF by default" — verified true
+  (bf/debug/FeelProbe.java:51 `public static final boolean ENABLED = false;`).
+- controls.json (game root): read in full (raw/D_binding_identity.txt); it is
+  the live canon-default table, scheme=2, byte-identical to the release copy.
+
+================================================================================
+D1 — THE COMPLETE LIVE KEY/MOUSE BINDING TABLE
+================================================================================
+
+METHOD. The only authoring site of the binding table is
+src/main/java/bf/game/Keybinds.java: the enum InputAction (lines 396-450)
+supplies defaults; the static block (238-394) builds the GLFW_CODES name->code
+map, loads controls.json (load() 192-220), migrates old schemes (339-393).
+`cat controls.json` (raw/D_binding_identity.txt) shows the LIVE table equals
+the canon defaults exactly — no custom rebinds on this install:
+
+Table columns: ACTION | default key name | GLFW code | registered at | consumed at (layer).
+"Polled" = read every frame via Keybinds.held() -> glfwGetKey/glfwGetMouseButton
+(Keybinds.java:61-68; keys 0/1/2 are mouse buttons). "KeyCB" = the GLFW key
+callback (InputController.java:308-764), press/repeat only (line 342 gate
+`var5 == 1 || var5 == 2`).
+
+ MOVEMENT (frame poll, InputController.frameUpdate, gameplay gate line 990)
+ FORWARD            W               87    Keybinds.java:397   polled InputController.java:1015
+ BACK               S               83    Keybinds.java:398   polled InputController.java:1016
+ LEFT               A               65    Keybinds.java:399   polled InputController.java:1017
+ RIGHT              D               68    Keybinds.java:400   polled InputController.java:1018
+ JUMP               SPACE           32    Keybinds.java:401   polled InputController.java:992-1019
+   (jump edge -> InputBuffer.press(JUMP) 994 + double-tap-space flight toggle
+    in creative 996-1003; held -> Player.jump 1019, 4-frame jumpLatch 1007-1013;
+    consumed by Player.java:1003-1010 jumpBuffer, fired 1039-1047 (vy=0.42,
+    stamina -6 at 1044-1046); flight ascend 1030)
+ SNEAK              LEFT_SHIFT      340   Keybinds.java:402   polled InputController.java:1020
+ SPRINT             LEFT_CONTROL    341   Keybinds.java:403   polled InputController.java:1021
+   (sprintHeld = SPRINT or SPRINT_ALT, Keybinds.java:74-76; && !sprintBlocked()
+    -> Player.java:508-509; canon-law comment Keybinds.java:339-372; battery
+    pin HeadlessTest.java:10231-10236 "LEFT CTRL sprint / LEFT SHIFT sneak /
+    SPACE jump"; speed effect Player.java:998 (0.285 vs 0.19, requires
+    sprinting() = sprint && forward && !sneak && !inWater, Player.java:548-549);
+    stamina drain Player.java:991-994, sprintLock at 652/858-862)
+ SPRINT_ALT         RIGHT_SHIFT     344   Keybinds.java:404   polled (same sprintHeld, 1021)
+
+ COMBAT / VERBS
+ DODGE              Q               81    Keybinds.java:405   KeyCB 321-329 (press/release feed
+   InputTriggerEvaluator tap-vs-hold lane; buffer.press 324; legacy fallback 504-512)
+ BLOCK              B               66    Keybinds.java:413   KeyCB 514-516 (buffer.press(BLOCK))
+   + polled 1147; parry window 1148-1153
+ ATTACK            MOUSE_LEFT        0    Keybinds.java:407   mouse callback 846-848
+   (buffer.press(ATTACK)) + frame poll 1138/1155-1290 (mining/melee/ranged).
+   *** FINDING: the consumers hardcode mouse buttons 0/1/2 RAW —
+   Keybinds.held(ATTACK) is never called anywhere (grep
+   "InputAction.ATTACK|USE|PICK" over all Java: only Menu.java:351-353, the
+   legacy controls SHEET). Rebinding ATTACK/USE/PICK is cosmetic-only.
+   Also note raw/D_binding_identity: Keybinds.all() includes the "scheme"
+   marker, so the production CONTROLS screen (Screens.java:1022-1033 iterates
+   Keybinds.all()) shows a "SCHEME" row whose key renders as "MOUSE MIDDLE"
+   (keyName(2), Keybinds.java:149) — a display wart, clickable/rebindable.
+ USE               MOUSE_RIGHT       1    Keybinds.java:408   polled raw 1139 (var21; edge var22
+   1140) -> place/interact chain 1282-1566 (eggs, NPC dialogue 1353-1355,
+   machines, chisel, potion, armor, capacitor, relic, snap, place 1493)
+ PICK              MOUSE_MIDDLE      2    Keybinds.java:409   mouse callback 850-853 (setHotbar
+   pick) — raw button 2
+ STEP_ASSIST        O               79    Keybinds.java:406   KeyCB 586-588
+ HEAL               N               78    Keybinds.java:414   KeyCB 518-527
+ LANTERN            L               76    Keybinds.java:415   KeyCB 529-532
+
+ UI / SCREENS (KeyCB)
+ INVENTORY          E               69    Keybinds.java:410   KeyCB 481-502 (toggles prod UI
+   inventory or legacy Inventory)
+ CONSOLE            T               84    Keybinds.java:411   KeyCB 449-456 (also '/' key 47
+   opens console with '/' pre-typed 452-454; second path 690-695)
+ PAUSE              ESC             256   Keybinds.java:412   KeyCB at every layer: prod UI 374-387,
+   legacy menu 400-401, inventory 419-421, machine panel 430, field guide 445,
+   gameplay 457-480; rebind-capture cancel (Screens.java:1051, InputController
+   404); ESC also closes lathe (2316)
+ ROTATE             R               82    Keybinds.java:416   KeyCB 592-602
+ SHAPE              G               71    Keybinds.java:417   KeyCB 603-644 (with F3 overlay up, G
+   toggles the sparkline instead and is consumed: 609-612)
+ SHAPE_ALT          V               86    Keybinds.java:418   KeyCB 603 (same branch)
+ SHAPE_EXIT         X               88    Keybinds.java:423   KeyCB 589-591
+ HEIGHT_STEP        Y               89    Keybinds.java:424   KeyCB 591/686-696 ->
+   stepHeightOffset 911-914 (also via T=84 while shaping 689, and ALT+WHEEL 873)
+ SLOT_1..9          1..9            49-57 Keybinds.java:425-433 KeyCB 658-660
+   (hotbar select; 424-426 legacy-inventory hover keys when search inactive)
+
+ MODES / VIEW (KeyCB)
+ FLY                F               70    Keybinds.java:419   KeyCB 661-668 (creative-only;
+   plus double-tap SPACE while creative: poll 996-1003)
+ GAMEMODE           M               77    Keybinds.java:420   KeyCB 669-675
+ VISOR              K               75    Keybinds.java:421   KeyCB 676-685
+ VIEW (3rd person)  F5              294   Keybinds.java:444   KeyCB 565-570 (R10 migration 374-383)
+ CULL               F12             301   Keybinds.java:443   KeyCB 562-564
+ DEBUG_VIEW         P               80    Keybinds.java:442   KeyCB 558-561 (F10->P migration
+   385-393, comment 437-441)
+ DEBUG_OVERLAY      F3              292   Keybinds.java:434   KeyCB 547-548
+ PROFILER           F4              293   Keybinds.java:435   KeyCB 549-551
+ PERF_DUMP          F9              298   Keybinds.java:436   KeyCB 552-557
+ HIDE_HUD           F1              290   Keybinds.java:445   KeyCB 571-572
+ SCREENSHOT         F2              291   Keybinds.java:446   KeyCB 582-583
+ FULLSCREEN         F11             300   Keybinds.java:447   KeyCB 584-585
+ TRACE              F8              297   Keybinds.java:448   KeyCB 578-581
+ REGISTRY_RELOAD    F6              295   Keybinds.java:449   KeyCB 645-651
+ REGISTRY_SAVE      F7              296   Keybinds.java:450   KeyCB 652-657
+ REWIND             Z               90    Keybinds.java:422   POLLED RAW (not via Keybinds):
+   InputController.java:967 `glfwGetKey(window, 90)`, rewind engage 975-978,
+   release commits 980-987; mouse wheel scrubs while rewinding 796-797
+
+ RAW HOTKEYS NOT IN THE BINDING TABLE (cannot be rebound; hard-coded GLFW codes)
+ F10  RTX voxel-GI cycle (raw GLFW.GLFW_KEY_F10)        InputController.java:537-545
+ '/'  open console + pre-type '/'                        InputController.java:449-456 (var3==47)
+ H    field-guide toggle                                 InputController.java:573-574
+      (guide open: only C(67)/H(72)/ESC close, all else consumed 438-448)
+ J    quest tracker collapse                             InputController.java:575-577
+ ALT  (342/346) cursor peek/free state machine           InputController.java:311, 700-762;
+      stale-alt 300ms self-heal 930-953; ALT+WHEEL block height 873-879;
+      focus-loss free 888-891; focus-regain clears alt state 901-907
+ WHEEL hotbar cycle 881-885; UI scrolls 858-870; console scroll 858-859
+ LATHE PANEL (state.latheOpen): E calibrate / R reforge / K keep / V revert /
+   P magnetic pin / O overclock surge / G mk-reforge / X or ESC close
+                                                        InputController.java:2315-2454
+ MACHINE PANEL (state.machineOpen): ESC or E close, 1 accept / 2 deny
+                                                        InputController.java:429-437
+ WORKSPACE SCREENS (prod UI open): F1-F5 (290-294) tab nav + Q drop
+                                                        InputController.java:220-254,
+   consumed before generic UI keys 370-373
+
+ UI-STACK KEYS (while a modal UI owns focus; see D5 for the rules)
+ TAB / SHIFT+TAB focus cycle                          KitApp.java:1341/1333-1336;
+                                                      RmlUi.java:1052 (native TAB)
+ Arrows directional focus                             KitApp.java:1342; RmlUi via native
+ SPACE / ENTER / KP-ENTER activate focused element   KitApp.java:1343-1349 (case 32!)
+ END slider jump-to-max                               KitApp.java:1350-1356
+ Text-field edit chords (KitText): BACKSPACE/DELETE/LEFT/RIGHT/HOME/END,
+   CTRL+A select, CTRL+C copy, CTRL+X cut, CTRL+V paste, CTRL+Z undo,
+   CTRL+Y redo                                         KitText.java:76-120 (mods&2 ==
+   GLFW_MOD_CONTROL, line 77)
+ Console: ENTER submit, TAB complete, UP/DOWN/PAGE history+suggestions,
+   caret/edit keys as above                            InputController.java:331-364,
+   344-355; Console.java:47-58, 171-187
+ GAMEPAD (GamepadNav.java, polled once per frame — KitApp.java:181 rescan at
+   boot, :421 poll): dpad/left-stick focus moves w/ repeat ramp 109-121;
+   A activate 131; B cancel 132; Y tab fwd 133; X tab back 134; LB/RB tab
+   group 135-136; right-stick-Y scroll 146-149. Dispatch goes through KitApp
+   only — "never gameplay" (comment GamepadNav.java:71). With the RmlUi host
+   the same moves are injected as synthetic keydowns (RmlUi.java:1032-1058).
+
+NOTE on src/main/resources/rmlui/keybind.rml: this is the R13 PROTOTYPE
+"keybind" document (UiProto demo mode: "keybinds" -> showScreen("keybind"),
+UiProto.java:315; chips are stubs routed to reboundKeyStub 323-324). Its static
+label "Sprint: RIGHT CTRL" (keybind.rml:24) is NOT the live binding — the live
+table says LEFT CTRL. In production mode "keybinds" routes to the legacy
+Menu.Page.CONTROLS (UiProto.java:273). Stale demo label, not a live truth.
+
+================================================================================
+D2 — EVERYTHING THAT COULD SEE A CTRL+SPACE EVENT, IN ARRIVAL ORDER
+================================================================================
+
+Sweep commands (full outputs in raw/D_grep_space_ctrl.txt):
+  rg -n "GLFW_KEY_SPACE|KEY_SPACE" src/main/java       -> NO MATCHES (the
+      literal never appears; Space is always int 32 or table name "SPACE",
+      Keybinds.java:239)
+  rg -n "GLFW_KEY_SPACE|KEY_SPACE" src/main/resources  -> no matches
+  rg -n --type java -i "ctrl" src/main/java            -> 34 hits, all cited
+      below (LinuxIme, WinIme, Main, InputController, Console, KitText, Menu,
+      CommandDispatcher, Screens, Keybinds, Player, R14Checks, R18Checks)
+  rg -n "MOD_CONTROL|GLFW_MOD|mods" (Java) -> KitText.java:77 (mods&2 ==
+      GLFW_MOD_CONTROL comment), Console.java:47-50, Screens.java:688
+      ((mods&1) shift-click), KitApp.java:1333/1341 (shift+tab), native
+      rmlui_bridge.cpp:803-809 rml_mods_of (0x2 -> KM_CTRL)
+  rg -n "GLFW_KEY_" (Java) -> only F10 (InputController.java:537) and UI
+      comments (RmlUi.java:1002,1040,1046,1052); no GLFW_KEY_SPACE anywhere.
+  Additional Space references: keybind.rml:20 (label), guide.json:176/179/730/733
+      (docs), ActionGlyphRegistry.java:40 (glyph "ACT_JUMP"->"SPACE"),
+      CommandDispatcher.java:756 (console help text), HeadlessTest.java:6567/
+      10231/10246-10247 (battery pins), InputBuffer (no literals),
+      Menu.java:1499 (double-tap SPACE creative flight text).
+
+ORDERED EVENT PATH for Ctrl+Space (key=32, scancode, action=press, mods=2):
+
+ [0] OS / DESKTOP (before GLFW — the only layer that can make the event vanish)
+   * Linux IME: ibus/fcitx grab Ctrl+Space as the input-method toggle before
+     any client sees it. Documented in-tree: InputController.java:93-95
+     ("Linux IME (ibus/fcitx) grabs CTRL+SPACE as the input-method hotkey
+     before GLFW ever sees it"), LinuxIme.java:26-31 (GNOME switch-input-source
+     + ibus triggers default to Ctrl+Space), guide.json:179 + 733, Main.java:
+     1675-1683. THE ENGINE DOES NOT INTERCEPT Ctrl+Space ITSELF — it passes
+     through untouched if the OS delivers it; the engine instead tries to free
+     the OS-side hotkey:
+       - Windows: WinIme.detach (imm32 ImmAssociateContext(NULL)) so OS IME
+         hotkeys stop firing — Main.java:355, WinIme.java:12-40.
+       - Linux: LinuxIme.guard at Main.java:359 strips exactly-Ctrl+Space from
+         gsettings keys org.gnome.desktop.wm.keybindings switch-input-source
+         (-backward) and org.freedesktop.ibus.general.hotkey triggers
+         (LinuxIme.java:56-60, strip logic 136-199, restore on shutdown +
+         self-heal 116-134/201-213). NON-gsettings IMEs (KDE kglobalshortcutsrc,
+         fcitx5 standalone) are NOT stripped — status MISSING with a manual
+         one-liner (LinuxIme.java:160-167, statuses 64-72). My sandbox boot
+         hit exactly this: "[ime-linux] no gsettings schemas on this desktop
+         (XDG_CURRENT_DESKTOP=)" (raw/D_boot.log line 7).
+       - Boot detection + warning: InputController.imeHotkeyRisk() 96-110
+         (XMODIFIERS/GTK_IM_MODULE/QT_IM_MODULE contain ibus|fcitx) -> console
+         line + toast "IME OWNS CTRL+SPACE: SPRINT-JUMP WITH RIGHT-SHIFT+SPACE,
+         OR FREE THE HOTKEY" (Main.java:1677-1683).
+       - In-UI button "FIX CTRL+SPACE" -> action kb.imefix -> LinuxIme.uiFixNow()
+         (Screens.java:1689-1696; button authored in
+         src/main/resources/ui_documents/prod/controls.json:187-199; status
+         line shown on the CONTROLS screen Screens.java:1045).
+
+ [1] GLFW KEY CALLBACK (the single entry point) — InputController.java:308-764
+   1.1 :311 `if (var3 != 342 && var3 != 346)` — Space(32) is not Alt -> main
+        branch. (Alt keys themselves take the cursor-machine branch 700-762.)
+   1.2 :313-316 — if Alt is also held, latches altComboUsed (irrelevant here).
+   1.3 :321-329 — DODGE lane; only key 81. Space passes through.
+   1.4 :342 gate — only press(var5==1)/repeat(2) proceed.
+   1.5 :343-364 CONSOLE OPEN: ESC closes (344-346), ENTER/KP_ENTER submit
+        (347-350), console.key(32,2) -> Console.java:47-58: 32 is NOT in the
+        switch (259,261,262,263,268,269,65,67,86,88,90,89) -> returns false ->
+        not TAB(258)/UP/DOWN/PGUP/PGDN -> key falls through the console branch.
+        BUT the CHAR callback (:292-307) types the printable space into the
+        console edit line (Console.type 33-42, codepoint>=32 inserts), and the
+        frame poll's gameplay gate (:990 uiOpen()) is OFF, so gameplay is dead.
+        Net: with the console open, Ctrl+Space = a space character in the
+        command line, and NOTHING reaches the world.
+   1.6 :365-390 PRODUCTION UI OPEN (bf.ui.Ui.active()):
+        - :368-369 rebind capture FIRST: Screens.kbIsRebinding() ->
+          kbCaptureKey(32) (Screens.java:1049-1065) would rebind the pending
+          action to "SPACE" and save controls.json (Keybinds.remap 86-100).
+          ESC cancels (1051-1053); Alt keys are swallowed as no-ops (1055).
+        - :370-373 workspaceHotkey (F1-F5/Q) — Space not in set.
+        - :374-387 PAUSE bind handled (ESC only).
+        - :389 otherwise Ui.key(32, 2) -> Ui.java:310-311 -> activeHost:
+            * RmlUi host (production default): RmlUi.java:1000-1006 -> native
+              nKeyDown(32,2) -> rmlui_bridge.cpp:1563-1567 ProcessKeyDown
+              (KI_SPACE, KM_CTRL) (key map 740-744: GLFW 32 == Rml KI 32; mods
+              803-809). RmlUi's own focus model: SPACE activates the focused
+              widget (its standard keydown handling); text inputs get printable
+              chars via nTextInput (1570-1575). Ctrl+Space on a screen with a
+              focused button CLICKS that button (mods don't block activation).
+            * KitApp host (--legacy-kit fallback): KitApp.java:1323-1362.
+              If a textinput owns focus: KitText.key(32,0,2) -> default branch,
+              ctrl=true but switch(32) has no case -> return false (KitText.java:
+              104-116) — unconsumed by the field (the CHAR path writes the
+              space instead: KitApp.text 1364-1371). If NO text field focused:
+              case 32,257,335 -> activate(focusEl) — SPACE presses the focused
+              control (KitApp.java:1343-1348). Either way the else-if chain
+              ends here: gameplay never sees the key while a screen is open.
+   1.7 :391-398 UiProto (R13 prototype host) — same shape, not production.
+   1.8 :399-416 LEGACY MENU OPEN: rebindAction capture 403-413 (Space would
+        rebind the action), else menu.key(32) — Menu.java:891-904 no-ops for 32.
+   1.9 :417-426 LEGACY INVENTORY: ESC toggles 419-421, BACKSPACE types 422-423,
+        1-9 hover keys 424-426 (only when search inactive). Space no-op; the
+        CHAR path types into the search field (Inventory.type 138-161).
+   1.10 :427-428 LATHE PANEL: handleLatheKey(32,2) — only E/R/K/V/P/O/G/X/ESC
+         act (2315-2454); Space no-op. Gameplay frozen by uiOpen() (990).
+   1.11 :429-437 MACHINE PANEL: ESC/E close, 1/2 act. Space no-op. Frozen ditto.
+   1.12 :438-448 FIELD GUIDE (hud.showControls): "every other key is consumed"
+         (comment 439-444) — the branch unconditionally returns at 448; only
+         C/H/ESC close (445-447). Ctrl+Space is swallowed here, doing nothing.
+   1.13 :449-456 CONSOLE bind (T=84) / '/'=47 opens console. Not 32.
+   1.14 :457-480 PAUSE bind in gameplay (ESC/UiProto/legacy menu toggle).
+   1.15 :481-502 INVENTORY bind (E) toggles inventory.
+   1.16 :503-697 GAMEPLAY KEY CHAIN — this is the crucial D4 fact: SPACE
+         MATCHES NOTHING HERE. JUMP has no Keybinds.is() case in the key
+         callback at all (the chain checks DODGE/BLOCK/HEAL/LANTERN, raw F10
+         :537, DEBUG_OVERLAY/PROFILER/PERF_DUMP/DEBUG_VIEW/CULL/VIEW/HIDE_HUD/
+         raw H:573/J:575/TRACE/SCREENSHOT/FULLSCREEN/STEP_ASSIST/SHAPE_EXIT/
+         HEIGHT_STEP/ROTATE/SHAPE/SHAPE_ALT/REGISTRY_RELOAD/REGISTRY_SAVE/
+         slots 1-9/FLY/GAMEMODE/VISOR). A gameplay Ctrl+Space press is a NO-OP
+         in the key callback BY DESIGN — jump is not event-driven.
+         NOTE: mods (var6) are read NOWHERE in the gameplay chain (only passed
+         to console.key :351, Ui.key :389, UiProto.key :397, handleLatheKey
+         :428). The engine has no concept of "chords" in gameplay input.
+
+ [2] CHAR CALLBACK — InputController.java:292-307. Suppressed for 0.25s after a
+     UI opens (:293 uiOpenedAt guard). Routes only when console/UI/proto/menu/
+     inventory is open. GLFW does not deliver ctrl-modified space as text; in
+     gameplay there is no text consumer anyway. Not a Ctrl+Space factor.
+
+ [3] FRAME POLL (every frame) — InputController.frameUpdate:
+   3.1 :990 gameplay gate: `grabbed && !uiOpen() && deathTick < 0`. uiOpen()
+        (:155-165) = console | menu | inv | machineOpen | latheOpen | rewinding
+        | hud.showControls. Cursor must be captured (Alt-peek frees it).
+   3.2 :992 Keybinds.jumpHeld -> glfwGetKey(window,32)==1. On rising edge:
+        buffer.press(JUMP) :994, double-tap-space flight toggle (creative)
+        :996-1003, jumpLatch :1007-1013, player.jump :1019.
+   3.3 :1021 Keybinds.sprintHeld -> glfwGetKey(341 or 344) && !sprintBlocked()
+        -> player.sprint.
+   => IF the OS delivered both keys, Ctrl+Space is indistinguishable from
+      "sprint held + jump pressed". There is NO modifier filter anywhere on
+      this path (verified by the mods sweep above).
+
+ [4] PLAYER SIMULATION — Player.java: sprint speed 990/998 (0.285 multiplier
+     requires sprinting(): sprint && forward && !sneak && !inWater, 548-549);
+     survival stamina drain while sprinting 991-994; jumpBuffer 1003-1010; jump
+     fires 1039-1047 (vy=0.42, stamina -6 1044-1046); sprintLock when stamina
+     bottoms out (652, 858-862) silently disables sprint until stamina >= 20.
+     Sprint+strike crit 1.75x (boot help Main.java:1674; melee path
+     InputController.java:1212, 1987-1988).
+
+IME FILES, ADJUDICATED (D2 special attention):
+- bf/util/LinuxIme.java (346 lines): does NOT touch the GLFW event stream; it
+  fights the OS for the hotkey (snapshot/strip/restore of gsettings bindings,
+  lines 110-246; recognizer isPlainCtrlSpace 278-281; statuses 64-72; battery
+  proof R18Checks.java:81-141 — recognizer, strip/restore round-trip,
+  idempotency, CLEAN, MISSING, dead-owner self-heal, live-owner HELD).
+  Conclusion: the engine PASSES Ctrl+Space through (never intercepts); it
+  attempts to PREVENT the OS from stealing it, but only on gsettings desktops.
+- bf/util/WinIme.java (44 lines): Windows-only imm32 detach; no key handling.
+
+================================================================================
+D3 — LIVE TRACE (boot) + INPUT-EVENT LOGGING INVENTORY
+================================================================================
+
+(a) BOOT TRACE — RUN. Command (from blockforge/, one JVM, timeout 120):
+  export DISPLAY=:97; export XDG_RUNTIME_DIR=/tmp/xdg_d;
+  setsid nohup Xvfb :97 -screen 0 1920x1080x24 -ac &   (detached, PID 4359)
+  timeout 120 /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xss8m \
+    -cp "build/classes:src/main/resources:lib/*" bf.Main --seconds 20
+  -> evidence/audit/raw/D_boot.log (853 lines; JVM exit 134, see below).
+  Input systems that initialize, quoted from raw/D_boot.log:
+    line 6:  "[window] 1280x1080"
+    line 7:  "[ime-linux] no gsettings schemas on this desktop
+              (XDG_CURRENT_DESKTOP=)"      <- LinuxIme.guard ran at boot
+              (called Main.java:359; status MISSING, degrades gracefully)
+    line 8:  "[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) |
+              version=4.5 (Core Profile) Mesa 25.0.7-2-deb13u1"
+    line 102: "[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)"
+    line 103: "[r22] production UI booted (rmlui: init=212.9ms ... stack=0)"
+    line 105: "WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint
+               (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist"
+    line 106: "M switch ... | LMB mine/attack | RMB place | MMB pick |
+               E inventory + crafting | ESC menu | T console"
+    line 115: "CRITS: jump on a mob while falling or strike mid-sprint 1.75x ..."
+  ABSENT (correctly): the "[ime] LINUX IME DETECTED ..." warning (Main.java:
+  1677-1683) — this sandbox has no ibus/fcitx in XMODIFIERS/GTK_IM_MODULE/
+  QT_IM_MODULE, so imeHotkeyRisk() (InputController.java:96-110) is false.
+  ABSENT (correctly): any "[keybinds] control scheme v2" migration line
+  (Keybinds.java:370) — controls.json already carries scheme=2, no migration.
+  Side observations (outside section D, reported for the lead):
+    * after the 20-second --seconds window the JVM exited 134 with a SHUTDOWN-
+      path SIGSEGV in libstrata_rml.so (Rml::Element::GetAddressByPath ...),
+      raw/D_boot.log:836-853; JVM dump left at blockforge/hs_err_pid4405.log
+      (untracked artifact of this probe; game itself ran the full 20s and
+      logged 4 perf frames before teardown — the crash is in UI teardown after
+      the main loop, not in input).
+    * Xvfb :97 (PID 4359) was killed at the end of the probe per protocol.
+    * The game wrote only gitignored runtime state (saves/, settings.json
+      untouched-in-content, hs_err log). No source/asset touched.
+
+(b) INPUT-EVENT LOGGING INVENTORY (what exists in the code):
+  * The GLFW key callback (InputController.java:308-764) contains ZERO
+    per-event logging. Grep for System.out/println in InputController yields
+    only: TRACE toggle (581), debug teleport (972), boss spawn (1618),
+    designbridge (1668), plus toasts — none in the key path.
+  * InputBuffer (InputBuffer.java:7-46): pure pressAt[] timestamps; no
+    logging, no introspection output.
+  * InputTriggerEvaluator (InputTriggerEvaluator.java:3-107): pure state
+    machine; no logging.
+  * FeelProbe (R23 W6): hardcoded OFF — bf/debug/FeelProbe.java:51
+    `public static final boolean ENABLED = false;` — and its ONE input site
+    records accepted attack-FSM requests only (InputController.java:1199-1202).
+  * No STRATA_* environment flag enables key tracing. Env/property flags that
+    exist: STRATA_GLGATE / STRATA_GLGATE_MODE={bossdoc,rmlui,uiprod,trees,
+    combat,f3,uiproto} (GLGate.java:163-204), STRATA_NATURE_MODE (Main.java:
+    1705), strata.glprobe (Renderer.java:390), strata.ime.gsettings
+    (LinuxIme.java:90), BF_SYNC_MESH (Main.java:293). None dump key events.
+  * What a live Ctrl+Space trace would require (NOT ADDED — read-only round):
+    a one-line debug print of (key, scancode, action, mods) at the top of the
+    key-callback lambda (InputController.java:310), plus a per-frame print of
+    the raw polls — glfwGetKey(32), glfwGetKey(341), Keybinds.jumpHeld,
+    Keybinds.sprintHeld, uiOpen(), grabbed — at InputController.java:990-1021,
+    gated behind e.g. -Dstrata.inputtrace=1. With that on, a Ctrl+Space press
+    that reaches GLFW would show key=32 action=1 mods=2 followed by
+    jumpHeld=true+sprintHeld=true frames; an IME-stolen press would show
+    NOTHING (no callback fire) — the decisive discriminator.
+
+(c) LIVE KEY-INJECTION: NOT_RUN (xdotool absent — verified by the lead; not
+    attempted by this auditor). No synthetic Ctrl+Space was delivered to the
+    game; all behavioral statements above are code-reading + boot-log +
+    battery-pin citations, not injected-key measurements.
+
+================================================================================
+D4 — IS CTRL+SPACE BOUND AT ALL? WHO STEALS IT?
+================================================================================
+
+FACT 1 — there is no chord concept in the binding table. controls.json maps
+action -> single GLFW keycode only (raw/D_binding_identity.txt); Keybinds.remap
+binds exactly one key per action (Keybinds.java:86-106); the rebind capture
+reads a single keycode (Screens.java:1049-1065; legacy InputController.java:
+403-413). No "modifiers" field exists anywhere; gameplay code never reads the
+GLFW mods bitmask (D2 sweep). SO: as a CHORD, Ctrl+Space is UNBOUND — no
+action can ever be authored as "CTRL+SPACE" in this engine.
+
+FACT 2 — as the DOCUMENTED EMERGENT COMBO it is authored and live:
+  SPRINT = LEFT_CONTROL (341) [Keybinds.java:403; controls.json "SPRINT":341]
+  JUMP   = SPACE (32)         [Keybinds.java:401; controls.json "JUMP":32]
+  "CTRL+SPACE = SPRINT JUMP" is documented in the shipped guide
+  (guide.json:176-179 and the INPUT HELP (LINUX) topic 730-733), the boot help
+  (Main.java:1664), and the controls-screen guard button (ui_documents/prod/
+  controls.json:187-199). The battery pins the canon: HeadlessTest.java:10231-
+  10236 (JUMP==32, SPRINT==341, SNEAK==340) and 10238-10244 (scheme>=2).
+  Both keys are byte-identical in the shipped zip (raw/D_binding_identity.txt:
+  17/17 input files IDENTICAL, incl. Keybinds.java, InputController.java,
+  LinuxIme.java, WinIme.java, controls.json).
+
+FACT 3 — engine-internal swallowers, in the order a press meets them:
+  * OS/IME layer — pre-GLFW. THE PRIME SUSPECT and the tree's own documented
+    root cause: "fcitx/ibus grab CTRL+SPACE before GLFW sees it, which
+    silently kills sprint-jump" (InputController.java:93-95, Main.java:1675-
+    1676, guide.json:179/733). NOT intercepted by the engine — the engine
+    never filters the chord; it fights the OS (WinIme detach, LinuxIme
+    gsettings strip) and warns (Main.java:1677-1683 toast: "IME OWNS
+    CTRL+SPACE: SPRINT-JUMP WITH RIGHT-SHIFT+SPACE...").
+    GAP: LinuxIme only covers gsettings desktops (GNOME/IBus schemas,
+    LinuxIme.java:56-60). fcitx5 standalone and KDE are NOT auto-freed —
+    status MISSING + manual one-liner (LinuxIme.java:160-167); on such
+    desktops the chord remains stolen while sprint is on LEFT CTRL.
+  * Any modal state — console, production UI, prototype UI, legacy menu,
+    inventory, lathe, machine panel, field guide, rewind: the else-if chain
+    (InputController.java:331-448) ends gameplay routing, and the frame gate
+    uiOpen() (155-165, applied at 990) freezes the jump/sprint polls. By
+    design (modal UI owns the keyboard), not a defect.
+  * KitApp/RmlUi focused element: bare SPACE activates the focused control
+    (KitApp.java:1343-1348; RmlUi native focus model) — Ctrl+Space clicks a
+    focused button on any open screen. By design.
+  * In pure gameplay: NOTHING swallows it. Space no-ops through the key
+    callback (no JUMP case, D2 [1.16]) and both keys are read raw by the poll
+    (992/1021). If the OS delivers the chord, sprint-jump fires — jump edge
+    + sprint speed (needs forward motion for the 0.285 multiplier,
+    Player.java:548-549/998; a standing Ctrl+Space is just a plain jump).
+    Silent gameplay gates that can mask it: stamina exhaustion (sprintLock,
+    Player.java:858-862), sneak held (sprinting() false), water, stagger,
+    death (deathTick gate 990), cursor not grabbed (Alt-peek/OS freed).
+
+FACT 4 — CONTRADICTORY IN-GAME DOC (new finding, feeds the complaint):
+  The LEGACY menu guide still ships the pre-canon text:
+    Menu.java:782: "SPRINT HOLDS LEFT_SHIFT (RIGHT_SHIFT ALSO WORKS)" —
+      FALSE under scheme v2 (SPRINT=LEFT CTRL; Keybinds.java:403).
+    Menu.java:796: "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE, SO
+      IBUS/FCITX IME USERS NEVER LOSE A KEY." — FALSE under scheme v2: LEFT
+      CTRL sprint makes sprint-jump a genuine Ctrl chord, and guide.json:176
+      actively teaches "CTRL+SPACE = SPRINT JUMP".
+  Reachability: legacy Menu GUIDE page (Menu.guideBody 774-798; rendered for
+  Page.GUIDE at Menu.java:897-914) and UiProto PRODUCTION "codex" -> legacy
+  guide (UiProto.java:272). The production RmlUi codex instead reads
+  guide.json (Screens.java:1072-1084 bindCodex; GuideData), which is correct.
+  An operator reading the legacy page is told sprint is on Shift (so they may
+  not even try Ctrl) and told Ctrl chords never happen (so Ctrl+Space "should
+  be free") — directly capable of producing a "Ctrl+Space is broken" report.
+
+VERDICT ON D4: Ctrl+Space is NOT a bindable action (no chord support) — "as a
+chord: unbound" — but the operator-facing feature "Ctrl+Space = sprint jump"
+IS authored (guide + help + guard button), imported (live canon table), and
+shipped byte-identical in R23_ROUND3. No engine-internal code steals the chord
+in gameplay. The known stealer is the desktop IME (pre-GLFW), partially
+mitigated (Windows: full detach; GNOME/IBus: gsettings strip; fcitx5/KDE:
+manual only). Stale legacy-doc contradictions compound the confusion.
+
+================================================================================
+D5 — UI LAYER STACK: FOCUS / CONSUMPTION / SUPPRESSION RULES
+================================================================================
+
+R1. Single GLFW entry point; first-match-wins chain (InputController.java:
+    308-764). Priority order inside the key callback, per press:
+    console.open (331-364) -> bf.ui.Ui.active() (365-390: rebind capture ->
+    workspace hotkeys -> PAUSE -> Ui.key) -> UiProto.active() (391-398) ->
+    menu.open (399-416: its own rebind capture -> PAUSE -> menu.key) ->
+    inv.open (417-426) -> state.latheOpen (427-428) -> state.machineOpen
+    (429-437) -> hud.showControls (438-448) -> CONSOLE bind (449-456) ->
+    PAUSE (457-480) -> INVENTORY bind (481-502) -> gameplay chain (503-697).
+    Suppression mechanism: it is one else-if chain — when any earlier layer
+    claims the branch, later layers (including gameplay) never run.
+
+R2. Gameplay poll freeze — the single source of truth uiOpen()
+    (InputController.java:155-165): console | menu | inv | machineOpen |
+    latheOpen | rewinding | hud.showControls. frameUpdate gate (990):
+    `grabbed && !uiOpen() && deathTick < 0` gates ALL polled gameplay input
+    (jump 992, movement 1015-1018, sneak 1020, sprint 1021, block 1147, mouse
+    buttons 1138-1139). Comment 989: "gate ALL live-game input on uiOpen() so
+    machine/lathe panels freeze the game input".
+
+R3. Char/text routing + the 250ms swallow (InputController.java:292-307): all
+    chars are dropped within 0.25s of a UI opening (:293, uiOpenedAt set at
+    :386/:450/:471/:494/:691 when opening console/pause/inventory); then
+    console.type (294-295) -> Ui.text (296-298: "a focused textinput owns the
+    char path") -> UiProto.text (299-300) -> menu.type (301-302) -> inv.type
+    (303-304). In gameplay, no consumer — chars ignored.
+
+R4. Console open state (Console.java + InputController.java:343-364):
+    ESC closes (344-346), ENTER/KP_ENTER submit+close (347-350), edit chords
+    consumed by the KitText-backed editor (351-353; Console.java:47-58 covers
+    backspace/delete/left/right/home/end + ctrl A/C/V/X/Z/Y — "gameplay
+    shortcuts stay suppressed", comment 352-353), TAB completes (354-355 ->
+    Console.tab 171-187), UP/DOWN/PAGE walk history+suggestions (356-364;
+    repeats 331-340). Everything else falls through the branch, but R2 keeps
+    the world frozen the whole time.
+
+R5. KitApp focus model (KitApp.java:1323-1371, host behind Ui facade,
+    Ui.java:149-191): a focused textinput OWNS the keyboard — ENTER commits
+    (1329-1332), SHIFT+TAB escapes the field to focus cycling (1333-1336),
+    every other key goes to KitText.key (1337; chords per KitText.java:76-120;
+    SPACE returns false unconsumed by the field, then the CHAR path inserts
+    it via KitApp.text 1364-1371). Without a field owner: TAB cycles focus
+    (1341), arrows move focus (1342), SPACE/ENTER/KP_ENTER activate the
+    focused element (1343-1348 — bare-space button activation), END slider
+    max (1350-1356). takeTextInput claims focusEl+textInputOwner (1374-1379).
+
+R6. RmlUi host focus model (RmlUi.java:480-568 + native): screen stack
+    active()=!stack.isEmpty() (481-483); show clears (496-500); push opens
+    the document with "exclusive show + focus" nShow(doc, 0b11) (503-518);
+    pop/close restore (521-540); ESC semantics: machine E-close first (543-
+    547), display-confirm, then deepest pops/root closes (548-558). Keys go
+    through nKeyDown -> native ProcessKeyDown (RmlUi.java:1000-1006; bridge
+    1563-1567; GLFW->Rml key map 740-801 — GLFW 32 == KI_SPACE; mods 803-809):
+    RmlUi's internal focus model handles TAB/arrows/space-activation, and its
+    textinput widget consumes printable chars (Textinput listener 725-732).
+    Machine doc special-case: E closes the machine workspace (1002-1004).
+
+R7. Rebind capture is the highest-priority consumer inside the prod-UI branch
+    (InputController.java:365-369): Screens.kbIsRebinding() -> kbCaptureKey
+    consumes EVERY key before anything else — ESC cancels, Alt keys no-op,
+    any other key remaps the action and persists controls.json
+    (Screens.java:1049-1065). Legacy-menu rebind capture: InputController.java:
+    403-413 (ESC cancels; else remap via Keybinds.keyName round-trip).
+
+R8. Workspace hotkeys suppress generic UI keys (InputController.java:370-373
+    -> 220-254): on the inventory/armor/crafting/character/codex/graphics/
+    display/audio/controls screens, F1-F5 (290-294) navigate tabs and Q (81)
+    drops held — consumed "before generic KitApp key handling" (371-372).
+
+R9. The R14B Alt-peek cursor state machine (InputController.java:700-762 +
+    924-953): Alt press with pointer freed + no modal -> recapture (713-718);
+    Alt press captured -> free for the hold (peek, 726-731); release -> pure
+    peek recaptures (746-749); Alt+combo (e.g. Alt+Tab) leaves it freed with
+    toast (742-745); any key pressed while Alt held latches altComboUsed
+    (313-316) so the release never re-captures. Modality guard: production
+    screens count as modal — `uiOpen() || Ui.active() || UiProto.active() ||
+    deathTick>=0` (708-711) — so Alt can never free or capture the cursor
+    UNDER an open KitApp screen (comment 700-707). Stale-Alt self-heal: if Alt
+    reads up 300ms after press, resolve as a real release (930-953, "GNOME
+    Alt+drag ate the release"). Window-focus loss frees the grab (888-891) and
+    regaining clears Alt state (901-907). While freed, look/movement polls are
+    dead (grabbed gate 990; mouse look branch 768).
+
+R10. Mouse routing (InputController.java:809-856): press order Ui.active
+     (825-827) -> UiProto (828-830) -> menu (831-833) -> inv (834-836) ->
+     machine/lathe panels swallow clicks entirely (837-839, comment: "clicks
+     belong to the panel, never to the world (BUG-06 pointer leak)") ->
+     field guide closes on click (840-842) -> ungrabbed left-click recaptures
+     (843-844) -> gameplay: LMB buffer.press(ATTACK) (846-848), MMB pick
+     (850-853). Scroll routing (857-887): console -> Ui -> UiProto -> menu
+     settings (inverted-fix comment 865) -> menu -> inv -> gameplay hotbar
+     wheel (881-885) / ALT+WHEEL block height while shaping (873-879).
+
+R11. HUD suppression while a production screen owns the viewport (R22 report
+     claim, verified): Main.java:2385-2410 gates hud.render +
+     renderDamageNumbers + renderNameTags on `!bf.ui.Ui.active()` (comment
+     2380-2384: "the HUD resumes the frame the stack closes"); the veil +
+     screen stack render instead (2430-2433); legacy inv renders (2426-2428);
+     console overlay always renders (2444). Gameplay HUD never bleeds through
+     an open screen.
+
+R12. Gamepad never reaches gameplay: GamepadNav.poll dispatches only through
+     KitApp (GamepadNav.java:71-96, 98-150); when no screen is active the
+     held-state is cleared (99-102). KitApp.rescan at boot (KitApp.java:181),
+     poll wired to the UI tick (KitApp.java:421, Main.java:2416 comment
+     "gamepad poll").
+
+================================================================================
+VERDICT — WHERE DOES CTRL+SPACE DIE?
+================================================================================
+
+The operator complaint "Ctrl+Space is broken" adjudicates as follows:
+
+1. AUTHORED — YES, but as an EMERGENT TWO-KEY COMBO, not a chord. The engine
+   has no chord/modifier binding support at all (D4 FACT 1). "CTRL+SPACE =
+   SPRINT JUMP" is explicitly authored in the shipped guide (guide.json:176-
+   179, 730-733), the boot help (Main.java:1664) and a CONTROLS-screen guard
+   button (ui_documents/prod/controls.json:187-199 -> Screens.java:1689-1696).
+   The two constituent binds are authored canon (Keybinds.java:401 SPRINT=
+   LEFT CTRL at :403, JUMP=SPACE at :401) and battery-pinned
+   (HeadlessTest.java:10231-10236).
+2. IMPORTED — YES. The live table (controls.json, scheme=2) carries
+   SPRINT:341 / JUMP:32 and loads through Keybinds.load() (192-220); the
+   canon migration (339-372) enforces it. No misroute exists in-tree: the
+   gameplay path polls both keys raw with no modifier filter (D2 [3]).
+3. SHIPPED — YES, byte-identical: all 17 input-relevant files diff clean
+   against STRATA_R23_ROUND3.zip extract (raw/D_binding_identity.txt), incl.
+   controls.json, Keybinds.java, InputController.java, LinuxIme.java,
+   WinIme.java, guide.json. Whatever is in the tree is what shipped.
+4. VISIBLE — NOT a GPU issue: the sprint-jump path is pure GLFW polling +
+   sim math, display-independent (and the logic was exercised by the boot run
+   itself — the same poll loop ran for 20s under llvmpipe, raw/D_boot.log).
+
+GATE ANSWER: Ctrl+Space does NOT die at any of the four internal gates — it
+dies (when it dies) ABOVE the application, at the DESKTOP IME layer (ibus/
+fcitx swallow the chord before GLFW; InputController.java:93-95, Main.java:
+1675-1683). The engine: (a) never intercepts the chord itself, (b) fully
+mitigates on Windows (imm32 detach), (c) mitigates GNOME/IBus via gsettings
+strip, (d) does NOT mitigate fcitx5-standalone or KDE (guard MISSING — the
+LinuxIme.java:56-60 schema list is gsettings-only), (e) warns + offers
+RIGHT-SHIFT+SPACE as the in-game workaround and a "FIX CTRL+SPACE" button.
+On an IME-free desktop the in-tree code WOULD fire sprint-jump (nothing in
+the gameplay layer filters mods), subject to the silent sim gates: stamina
+sprintLock (Player.java:858-862), sneak/water/forward-requirement
+(Player.java:548-549), any modal open (uiOpen(), InputController.java:155-165).
+
+So: "Ctrl+Space is broken" = TRUE on IME desktops the guard cannot reach
+(fcitx5 default trigger is exactly Ctrl+Space), and PERCEIVED-broken for
+anyone reading the contradictory legacy help (Menu.java:782 "SPRINT HOLDS
+LEFT_SHIFT", Menu.java:796 "NO CTRL CHORDS ANYWHERE" — both false under
+canon v2). The engine defect surface is: (i) incomplete OS-coverage of the
+guard (fcitx5/KDE manual-only), (ii) stale legacy guide text contradicting
+the canon scheme and the guide.json sprint-jump doc, (iii) no live key-event
+trace facility to discriminate OS-theft from in-engine loss (D3(b)).
+
+OPEN QUESTIONS (for the lead):
+ 1. Operator desktop unknown: is the operator on ibus/GNOME (guard ACTIVE/
+    CLEAN?), fcitx5, KDE, Windows, or bare X11? This determines whether the
+    complaint is the documented OS-theft or something new. A definitive
+    discriminator exists but was NOT run: -Dstrata.inputtrace key-callback
+    logging does not exist yet (would need authoring; read-only round).
+ 2. Live key-injection NOT_RUN (xdotool absent) — the in-engine Ctrl+Space
+    behavior is proven by code reading + boot + battery pins only.
+ 3. HeadlessTest full battery NOT_RUN by this auditor (lead's lane).
+ 4. Shutdown-path SIGSEGV in libstrata_rml.so teardown (raw/D_boot.log:836-
+    853, hs_err_pid4405.log) — reproducible side observation of the D boot
+    probe; input-unrelated, but it is a crash the lead may want re-audited.
+ 5. Menu.java:782/796 stale text: is the legacy Menu still an operator-
+    reachable surface in R23 (vs dead code)? UiProto.java:272 suggests yes
+    ("codex" -> legacy Menu.Page.GUIDE in UiProto PRODUCTION mode).
+ 6. ATTACK/USE/PICK rebind entries are cosmetic (raw mouse hard-codes,
+    InputController.java:846-853/1138-1139) — does the operator expect mouse
+    rebind to work? Currently it silently changes nothing.
+
+RAW FILES WRITTEN (evidence/audit/raw/):
+  D_boot.log               853-line boot trace (Xvfb :97, llvmpipe, --seconds 20)
+  D_grep_space_ctrl.txt    full SPACE/ctrl/mods sweep over src/main/java
+  D_binding_identity.txt   live controls.json + tree-vs-release diffs + zip listing
+  D_docs_excerpts.txt      keybind.rml, prod controls.json, guide.json, Menu guide
+================================================================================

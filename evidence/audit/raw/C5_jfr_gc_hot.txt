@@ -1,0 +1,15 @@
+GC EVENTS: 0 | total pause 0 ms over 318s | longest 0.0 ms
+
+HOTTEST METHODS (self, sampled):
+   2165 samples  java.util.concurrent.Executors$RunnableAdapter.call()
+   2065 samples  java.util.concurrent.FutureTask.run()
+   1979 samples  java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor$Worker)
+   1944 samples  java.util.concurrent.ThreadPoolExecutor$Worker.run()
+   1920 samples  java.lang.Thread.run()
+   1754 samples  bf.world.gen.RegionFlora.decorate(Chunk)
+   1737 samples  bf.world.WorldGen.decorate(Chunk)
+    470 samples  bf.Main.main(String[])
+    387 samples  bf.phys.StructuralSystem$LongFloatMap.get(long)
+    358 samples  bf.phys.StructuralSystem$LongIntMap.get(long)
+    141 samples  java.util.concurrent.ConcurrentHashMap.get(Object)
+    125 samples  bf.world.World.initLight(Chunk)

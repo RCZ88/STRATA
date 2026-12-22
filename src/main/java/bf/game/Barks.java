@@ -12,11 +12,11 @@ import java.util.Deque;
 import java.util.List;
 
 public final class Barks {
-   private static List<Bark> barks = new ArrayList<>();
-   private static final Deque<Line> queue = new ArrayDeque<>();
-   private static Line current;
+   private static List<Barks.Bark> barks = new ArrayList<>();
+   private static final Deque<Barks.Line> queue = new ArrayDeque<>();
+   private static Barks.Line current;
    private static WorldStateLedger ledger;
-   private static DoubleSupplierCompat clock;
+   private static Barks.DoubleSupplierCompat clock;
 
    public static void load() {
       ArrayList var0 = new ArrayList();
@@ -33,7 +33,7 @@ public final class Barks {
          for (JsonElement var6 : var3.getAsJsonArray("barks")) {
             JsonObject var7 = var6.getAsJsonObject();
             var0.add(
-               new Bark(
+               new Barks.Bark(
                   var7.get("id").getAsString(),
                   var7.has("speaker") ? var7.get("speaker").getAsString() : "RADIO",
                   var7.has("kind") ? var7.get("kind").getAsString() : "ledger_bool",
@@ -50,7 +50,7 @@ public final class Barks {
       barks = var0;
    }
 
-   public static List<Bark> all() {
+   public static List<Barks.Bark> all() {
       return barks;
    }
 
@@ -58,7 +58,7 @@ public final class Barks {
       return barks.size();
    }
 
-   public static void attach(WorldStateLedger var0, DoubleSupplierCompat var1) {
+   public static void attach(WorldStateLedger var0, Barks.DoubleSupplierCompat var1) {
       ledger = var0;
       clock = var1;
       evaluate();
@@ -66,7 +66,7 @@ public final class Barks {
 
    public static void evaluate() {
       if (ledger != null) {
-         for (Bark var1 : barks) {
+         for (Barks.Bark var1 : barks) {
             if (!ledger.getBool("bark.heard." + var1.id) && triggerMet(var1)) {
                fire(var1);
             }
@@ -76,7 +76,7 @@ public final class Barks {
 
    public static void onWorldStart() {
       if (ledger != null) {
-         for (Bark var1 : barks) {
+         for (Barks.Bark var1 : barks) {
             if ("world_start".equals(var1.kind) && !ledger.getBool("bark.heard." + var1.id)) {
                fire(var1);
             }
@@ -84,7 +84,7 @@ public final class Barks {
       }
    }
 
-   private static boolean triggerMet(Bark var0) {
+   private static boolean triggerMet(Barks.Bark var0) {
       String var1 = var0.kind;
       switch (var1) {
          case "world_start":
@@ -98,11 +98,11 @@ public final class Barks {
       }
    }
 
-   private static void fire(Bark var0) {
+   private static void fire(Barks.Bark var0) {
       ledger.setBool("bark.heard." + var0.id, true);
       double var1 = clock != null ? clock.getAsDouble() : 0.0;
       int var3 = var0.line.trim().split("\\s+").length;
-      queue.add(new Line(var0.speaker, var0.line, true, var1, 2.2 + 0.22 * (double)var3));
+      queue.add(new Barks.Line(var0.speaker, var0.line, true, var1, 2.2 + 0.22 * (double)var3));
       System.out.println("[bark] " + var0.id + " (" + var0.speaker + ")");
    }
 
@@ -110,10 +110,10 @@ public final class Barks {
       double var4 = clock != null ? clock.getAsDouble() : 0.0;
       int var6 = var1.trim().split("\\s+").length;
       double var7 = 2.2 + 0.22 * (double)var6;
-      queue.add(new Line(var0, var1, true, var4, Math.max(var7, var2)));
+      queue.add(new Barks.Line(var0, var1, true, var4, Math.max(var7, var2)));
    }
 
-   public static Line poll(double var0) {
+   public static Barks.Line poll(double var0) {
       if (current != null && var0 > current.showUntil) {
          current = null;
       }

@@ -334,7 +334,7 @@ public final class R21Checks {
    }
 
    private static String readResource(String path) {
-      try (java.io.InputStream in = R21Checks.class.getResourceAsStream(path)) {
+      try (java.io.InputStream in = bf.debug.R21Checks.class.getResourceAsStream(path)) {
          if (in == null) {
             return null;
          }

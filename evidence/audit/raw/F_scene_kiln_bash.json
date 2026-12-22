@@ -1,0 +1,9 @@
+{
+  "name": "F_kiln_bash",
+  "seed": 1337,
+  "ticks": 60,
+  "frames": 700,
+  "entity": "kiln_warden",
+  "clip": "shield_bash",
+  "thirdPerson": false
+}

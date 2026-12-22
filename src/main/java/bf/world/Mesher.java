@@ -40,19 +40,19 @@ public final class Mesher {
       }
    }
 
-   public static Buf[] buildBlock(BlockView var0, Chunk var1) {
+   public static Mesher.Buf[] buildBlock(BlockView var0, Chunk var1) {
       // v6 GC pass: Buf leases come from a per-thread ring; the consumer
       // releases them via releaseBufs() once the mesh data has been uploaded
       // (ChunkManager does this). Unreleased results simply stay leased and
       // later calls fall back to fresh Bufs, so behavior is unchanged for
       // callers that hold results (tests).
-      Buf[] var2 = Mesher.leaseBufs();
+      Mesher.Buf[] var2 = Mesher.leaseBufs();
 
       try {
-         Buf var3 = var2[0];
-         Buf var4 = var2[1];
-         Buf var5 = var2[2];
-         Buf var6 = var2[3];
+         Mesher.Buf var3 = var2[0];
+         Mesher.Buf var4 = var2[1];
+         Mesher.Buf var5 = var2[2];
+         Mesher.Buf var6 = var2[3];
          int var7 = var1.cx * 16;
          int var8 = var1.cz * 16;
 
@@ -97,7 +97,7 @@ public final class Mesher {
       }
    }
 
-   private static void cube(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+   private static void cube(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
       int var6 = var5.solid && var5.renderType == 0 && Blocks.isNatural(var5.id) ? var0.fracStepsAt(var2, var3, var4) : 8;
       float var7 = (float)var6 / 8.0F;
       // ROUND 10 FIX (partial-height gaps): a full cube resting on a PARTIAL
@@ -171,7 +171,7 @@ public final class Mesher {
       }
    }
 
-   private static void emitCubeFace(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6, float var7, float var8) {
+   private static void emitCubeFace(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6, float var7, float var8) {
       int[] var9 = FACE_N[var6];
       int var10 = layerOf(var5, var6);
       int var11 = var2 + var9[0];
@@ -282,7 +282,7 @@ public final class Mesher {
       return var0 * (float)var3 + var1 * (float)var4 + var2 * (float)var5;
    }
 
-   static void cross(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+   static void cross(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
       int var6 = var5.layerSide >= 0 ? var5.layerSide : var5.layerTop;
       float var7 = (hash(var2, var4) - 0.5F) * 0.24F;
       float var8 = (hash(var2 * 7 + 3, var4 * 5 + 1) - 0.5F) * 0.24F;
@@ -364,7 +364,7 @@ public final class Mesher {
       }
    }
 
-   static void flatQuad(BlockView var0, Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
+   static void flatQuad(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5) {
       int var6 = var5.layerTop >= 0 ? var5.layerTop : var5.layerSide;
       int var7 = var0.getSky(var2, var3, var4);
       int var8 = var0.getBlk(var2, var3, var4);
@@ -406,7 +406,7 @@ public final class Mesher {
       return var0 >= 8 ? 0.94F : 0.12F + 0.82F * (float)(var0 - 1) / 7.0F;
    }
 
-   static void liquidCells(BlockView var0, Buf var1, int var2, int var3, int var4, int var5) {
+   static void liquidCells(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, int var5) {
       int var6 = var0.getFlowAt(var2, var3, var4);
       if (var6 <= 0) {
          var6 = 8;
@@ -561,7 +561,7 @@ public final class Mesher {
    }
 
    private static void liquidSideBand(
-      Buf var0,
+      Mesher.Buf var0,
       int var1,
       int var2,
       int var3,
@@ -660,7 +660,7 @@ public final class Mesher {
       // v6 GC pass: per-build AO scratch (written by vertexAO, never read back)
       // and the BufSet back-pointer used by releaseBufs().
       final int[] aoScratch = new int[3];
-      BufSet owner;
+      Mesher.BufSet owner;
 
       void ensureV(int var1) {
          if (this.vn + var1 > this.v.length) {
@@ -742,36 +742,36 @@ public final class Mesher {
    // so a pending upload can never be clobbered by the next mesh job. If every
    // set is in flight the lease falls back to fresh (unpooled) Bufs.
    static final class BufSet {
-      final Buf[] bufs = new Buf[]{new Buf(13), new Buf(13), new Buf(13), new Buf(9)};
+      final Mesher.Buf[] bufs = new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(9)};
       final java.util.concurrent.atomic.AtomicBoolean inUse = new java.util.concurrent.atomic.AtomicBoolean();
 
       BufSet() {
-         for (Buf var2 : this.bufs) {
+         for (Mesher.Buf var2 : this.bufs) {
             var2.owner = this;
          }
       }
    }
 
    private static final int BUF_RING = 8;
-   private static final ThreadLocal<BufSet[]> BUF_RING_TL = ThreadLocal.withInitial(() -> new BufSet[BUF_RING]);
+   private static final ThreadLocal<Mesher.BufSet[]> BUF_RING_TL = ThreadLocal.withInitial(() -> new Mesher.BufSet[BUF_RING]);
    private static final ThreadLocal<int[]> BUF_ROT = ThreadLocal.withInitial(() -> new int[1]);
 
-   private static Buf[] leaseBufs() {
-      BufSet[] var0 = BUF_RING_TL.get();
+   private static Mesher.Buf[] leaseBufs() {
+      Mesher.BufSet[] var0 = BUF_RING_TL.get();
       int var1 = BUF_ROT.get()[0];
 
       for (int var2 = 0; var2 < BUF_RING; var2++) {
          int var3 = var1 + var2 & BUF_RING - 1;
-         BufSet var4 = var0[var3];
+         Mesher.BufSet var4 = var0[var3];
          if (var4 == null) {
-            var4 = new BufSet();
+            var4 = new Mesher.BufSet();
             var0[var3] = var4;
          }
 
          if (!var4.inUse.get()) {
             var4.inUse.set(true);
             BUF_ROT.get()[0] = var3 + 1 & BUF_RING - 1;
-            for (Buf var5 : var4.bufs) {
+            for (Mesher.Buf var5 : var4.bufs) {
                var5.clear();
             }
 
@@ -779,11 +779,11 @@ public final class Mesher {
          }
       }
 
-      return new Buf[]{new Buf(13), new Buf(13), new Buf(13), new Buf(9)};
+      return new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(9)};
    }
 
    /** Frees a leased Buf set for reuse. Call once the mesh data has been fully consumed. */
-   public static void releaseBufs(Buf[] var0) {
+   public static void releaseBufs(Mesher.Buf[] var0) {
       if (var0 != null && var0.length == 4 && var0[0].owner != null) {
          var0[0].owner.inUse.set(false);
       }

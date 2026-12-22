@@ -1,0 +1,32 @@
+machines.json defs: 29
+resolve to a boxmodel on disk: 14
+  OK   ore_crusher -> ore_crusher
+  OK   thermal_smelter -> thermal_smelter
+  OK   floodlight_tower -> floodlight_tower
+  OK   arc_brazier -> arc_brazier
+  OK   conveyor_belt -> conveyor_belt
+  OK   capacitor_bank -> capacitor_bank
+  OK   dynamo_core -> dynamo_core
+  OK   blast_furnace -> blast_furnace
+  OK   field_tether_stake -> field_tether_stake
+  OK   catenary_power_pylon -> catenary_power_pylon
+  OK   oscilloscope_field_console -> oscilloscope_field_console
+  OK   camp_sentry_turret -> camp_sentry_turret
+  OK   camp_transformer_box -> camp_transformer_box
+  OK   arc_calibration_lathe -> arc_calibration_lathe
+MISSING boxmodel (placeholder rig): 15
+  MISS mach_rotary_drill -> mach_rotary_drill
+  MISS mach_fluid_pump_refinery -> mach_fluid_pump_refinery
+  MISS mach_jaw_crusher -> mach_jaw_crusher
+  MISS mach_blast_furnace -> mach_blast_furnace
+  MISS mach_assembler -> mach_assembler
+  MISS mach_robotics_bay -> mach_robotics_bay
+  MISS mach_waterwheel_gen -> mach_waterwheel_gen
+  MISS mach_steam_geothermal -> mach_steam_geothermal
+  MISS mach_optical_relay_solar -> mach_optical_relay_solar
+  MISS mach_aether_reactor -> mach_aether_reactor
+  MISS mach_battery_bank -> mach_battery_bank
+  MISS mach_hv_relay_transformer -> mach_hv_relay_transformer
+  MISS mach_floodlight_pylon -> mach_floodlight_pylon
+  MISS mach_protocol_stash -> mach_protocol_stash
+  MISS mach_research_terminal -> mach_research_terminal

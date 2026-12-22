@@ -173,6 +173,10 @@ public final class RmlUi implements Ui.Host {
     private Path stageDir;
     private int fbW = 1280, fbH = 720;
     private float dpiRatio = 1.0f;
+    // R25: the display.uiScale consumer state + the effective density actually
+    // pushed to the native context (the R14B overflow cap law, RML edition).
+    private float registryScale = 1.25f;
+    private float effectiveDensity = -1.0f;
 
     private final List<String> stack = new ArrayList<>();
     private boolean displayConfirmVisible;
@@ -283,6 +287,16 @@ public final class RmlUi implements Ui.Host {
             }
 
             loadFonts();
+            // R25: the boot-time display.uiScale truth (the same row the
+            // registry apply() pushes live) - the density law starts honest.
+            try {
+                var st = bf.gfx.SettingsRegistry.byId("display.uiScale");
+                if (st != null && st.pending instanceof String pct) {
+                    registryScale = (float) Double.parseDouble(
+                        pct.replace("%", "")) / 100.0f;
+                }
+            } catch (Throwable ignore) {
+            }
             buildIconIndex();
 
             // STAGE-3A (the Stage-1 data-model boot gap closed):
@@ -315,9 +329,10 @@ public final class RmlUi implements Ui.Host {
             nHide("toasts");
             nHide("ghost");
             nHide("boot");
+            rebuildDensity();
 
             booted = true;
-            System.out.println(String.format(Locale.ROOT,
+            System.out.println(String.format(java.util.Locale.ROOT,
                 "[r22] RmlUi production host booted (init=%.1fms docs=%d icons=%d)",
                 initNanos / 1e6, DOCS.length, iconPathByItemId.size()));
         } catch (Throwable t) {
@@ -423,32 +438,89 @@ public final class RmlUi implements Ui.Host {
     }
 
     /**
-     * Numeric itemId -> staged icon texture path. The icons are the REAL
-     * captured 3D-model renders (scripts/r22 capture+slice pipeline), keyed
-     * by the authoritative registry keys.
+     * Numeric itemId -> staged icon texture path. R25 (W-A): blocks (ids
+     * < 1000) resolve through BlockRegistry keys too - the original index
+     * only walked ItemRegistry, so every dirt/stone/wood/canopy slot in the
+     * inventory + hotbar rendered an iconless empty box. Egg cards try the
+     * egg_mob_* / egg_* alias spellings before giving up.
      */
     private void buildIconIndex() {
         int found = 0;
         for (int id = 0; id < 60000; id++) {
             var def = bf.game.ItemRegistry.get().def(id);
             if (def == null) continue;
-            String key = def.key == null ? "" : def.key;
-            if (key.isEmpty()) continue;
-            if (iconFileExists(key)) {
-                iconPathByItemId.put(id, "tex/items/" + key + ".png");
+            String p = iconPathForKey(def.key);
+            if (!p.isEmpty()) {
+                try {
+                    stageIfNeeded("rmlui_prod/" + p);
+                } catch (IOException e) {
+                    continue;
+                }
+                iconPathByItemId.put(id, p);
                 found++;
             }
         }
-        System.out.println("[r22] icon index: " + found + " item ids resolved to captured icons");
+        // R25 (W-A) BLOCK BRANCH: block items never live in ItemRegistry.def
+        // (nameOf documents that since R14) - walk the block registry so every
+        // worldgen/buildable block with a staged icon binds it.
+        int blocks = bf.game.BlockRegistry.get().count();
+        for (int id = 1; id < blocks; id++) {
+            if (iconPathByItemId.containsKey(id)) continue;
+            var d = bf.game.BlockRegistry.get().def(id);
+            if (d == null || d.key == null || d.key.isEmpty()) continue;
+            String p = iconPathForKey(d.key);
+            if (!p.isEmpty()) {
+                try {
+                    stageIfNeeded("rmlui_prod/" + p);
+                } catch (IOException e) {
+                    continue;
+                }
+                iconPathByItemId.put(id, p);
+                found++;
+            }
+        }
+        System.out.println("[r22] icon index: " + found + " ids resolved to captured icons");
     }
 
-    private boolean iconFileExists(String key) {
-        try {
-            stageIfNeeded("rmlui_prod/tex/items/" + key + ".png");
-            return true;
+    /** R25 (W-A): one registry key -> staged icon path ("" when unstaged).
+     *  Pure classpath truth - the same file the native <img> will load after
+     *  staging. Egg keys also try the alias spellings (egg_X <-> egg_mob_X). */
+    public static String iconPathForKey(String key) {
+        if (key == null || key.isEmpty()) return "";
+        if (iconResourceExists(key)) return "tex/items/" + key + ".png";
+        if (key.startsWith("egg_")) {
+            String alt = key.startsWith("egg_mob_")
+                ? "egg_" + key.substring(8)
+                : "egg_mob_" + key.substring(4);
+            if (iconResourceExists(alt)) return "tex/items/" + alt + ".png";
+        }
+        return "";
+    }
+
+    static boolean iconResourceExists(String key) {
+        try (InputStream in = RmlUi.class.getResourceAsStream(
+                "/rmlui_prod/tex/items/" + key + ".png")) {
+            return in != null;
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** R25: headless resolution probe (battery) - how many item + block ids
+     *  resolve to staged icons through the exact boot-time rules. */
+    public static int headlessResolvedIconCount() {
+        int n = 0;
+        for (int id = 0; id < 60000; id++) {
+            var def = bf.game.ItemRegistry.get().def(id);
+            if (def != null && !iconPathForKey(def.key).isEmpty()) n++;
+        }
+        int blocks = bf.game.BlockRegistry.get().count();
+        for (int id = 1; id < blocks; id++) {
+            if (bf.game.ItemRegistry.get().def(id) != null) continue; // counted above
+            var d = bf.game.BlockRegistry.get().def(id);
+            if (d != null && !iconPathForKey(d.key).isEmpty()) n++;
+        }
+        return n;
     }
 
     /** Icon path for an item id ("" when unknown). */
@@ -582,6 +654,22 @@ public final class RmlUi implements Ui.Host {
     public void update(float dt) {
         if (!booted) return;
         Ui.ageToasts(dt);
+        // R25: the display-confirm countdown (KitApp parity). The 12-second
+        // auto-restore previously ONLY ticked inside KitApp.update - with this
+        // host live the countdown never ran, so an ignored confirm modal kept
+        // the candidate mode (and the confirm screen) up forever. The registry
+        // rows are reverted with the window so the dirty chip never lies.
+        if (displayConfirmVisible && bf.ui.kit.DisplayService.get().tickConfirm()) {
+            try {
+                bf.gfx.SettingsRegistry.revertDisplayFamily();
+            } catch (Throwable ignore) {
+            }
+            Ui.notify("DISPLAY", "UNCHANGED - PREVIOUS MODE RESTORED");
+            displayConfirmVisible = false;
+            if ("confirm".equals(current())) {
+                pop();
+            }
+        }
         if (!stack.isEmpty()) {
             String kitScreen = current();
             if (SETTINGS_TABS.contains(kitScreen)) {
@@ -1195,6 +1283,49 @@ public final class RmlUi implements Ui.Host {
     }
 
     // ============================================================================
+    // density (R25: the R14B P0.5 overflow-cap law, RMLUi host edition)
+    // ============================================================================
+    /** The largest production shell, in design px: the settings panel is a
+     *  fixed 960x640; the inventory/crafting shells are 960 wide with
+     *  height-adaptive columns. The cap guarantees those shells can never
+     *  outgrow the window at any OS-DPI x UI-scale combination. */
+    public static final float SHELL_W = 960.0f;
+    public static final float SHELL_H = 640.0f;
+
+    /** Pure density law (headless-pinnable): registry uiScale x OS dpi ratio,
+     *  capped so the fixed shells always fit the window. KitApp has held the
+     *  same law since R14B; the RML host previously pushed the raw OS ratio
+     *  and ignored display.uiScale entirely, so 125-150% scaling on Windows
+     *  pushed the fixed panels past the window edges (the operator's
+     *  "settings UI overflows" report). */
+    public static float cappedDensity(float registryUiScale, float osDpiRatio, int w, int h) {
+        float want = Math.max(0.5f, Math.max(0.5f, registryUiScale) * Math.max(1.0f, osDpiRatio));
+        if (w > 0 && h > 0) {
+            float capW = Math.max(0.5f, (w - 24.0f) / SHELL_W);
+            float capH = Math.max(0.5f, (h - 24.0f) / SHELL_H);
+            want = Math.min(want, Math.min(capW, capH));
+        }
+        return Math.max(0.5f, want);
+    }
+
+    private void rebuildDensity() {
+        float eff = cappedDensity(registryScale, dpiRatio, fbW, fbH);
+        if (eff != effectiveDensity) {
+            effectiveDensity = eff;
+            nSetDensity(eff);
+        }
+    }
+
+    /** R25: the display.uiScale consumer (SettingsRegistry.apply routes
+     *  here next to KitApp.applyUiScale). No-op when this host is not live. */
+    public static void applyUiScale(float registryUiScale) {
+        RmlUi ui = instance;
+        if (ui == null || !ui.booted) return;
+        ui.registryScale = Math.max(0.5f, registryUiScale);
+        ui.rebuildDensity();
+    }
+
+    // ============================================================================
     // misc facade surface
     // ============================================================================
     @Override
@@ -1203,13 +1334,14 @@ public final class RmlUi implements Ui.Host {
         fbH = h;
         if (!booted) return;
         nResize(w, h);
+        rebuildDensity();
     }
 
     @Override
     public void setDpiRatio(float r) {
         dpiRatio = r;
         if (!booted) return;
-        nSetDensity(r);
+        rebuildDensity();
     }
 
     @Override

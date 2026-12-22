@@ -37,7 +37,12 @@ def parse_tokens(path):
 
 TOKENS = parse_tokens(os.path.join(DESIGN, 'tokens.css'))
 # RmlUi font-family law: registered single-word family names, no quotes, no
-# generic fallbacks (the tokens' browser stacks do not port to RCSS).
+# generic fallbacks (the tokens' browser stacks do not port to RCSS), and
+# NO family LISTS: RmlUi resolves the whole font-family string as ONE
+# family-map key ("Barlow, Strata" matches nothing -> zero glyphs, proven
+# live). Per-glyph fallback is a GLOBAL mechanism instead: the 'Strata'
+# family (DejaVu Sans) is registered at boot with fallback_face=true, so
+# every glyph the design faces miss resolves through it.
 TOKENS['font-display'] = 'ChakraPetch'
 TOKENS['font-body'] = 'Barlow'
 TOKENS['font-mono'] = 'IBMPlexMono'

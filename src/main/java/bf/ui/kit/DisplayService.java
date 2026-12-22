@@ -130,6 +130,49 @@ public final class DisplayService {
 
     // ---- candidate + confirm ---------------------------------------------------
 
+    /**
+     * R25 (the display-apply missing link): stage this service's candidate from
+     * the FOUR staged SettingsRegistry rows (display.mode / resolution /
+     * refresh / monitor). Until now nothing in production ever connected the
+     * registry rows to this service - the RML/Kit APPLY button called
+     * SettingsRegistry.apply(), which explicitly SKIPS the display family, so
+     * fullscreen/resolution/refresh/monitor changes silently never happened.
+     * Called by Ui.beginDisplayConfirm() right before the host applies the
+     * candidate. Returns the candidate label, or null when staging failed.
+     */
+    public String stageFromRegistry() {
+        try {
+            var modeRow = bf.gfx.SettingsRegistry.byId("display.mode");
+            var resRow = bf.gfx.SettingsRegistry.byId("display.resolution");
+            var hzRow = bf.gfx.SettingsRegistry.byId("display.refresh");
+            var monRow = bf.gfx.SettingsRegistry.byId("display.monitor");
+            if (modeRow == null || resRow == null || hzRow == null || monRow == null) {
+                lastError = "display rows missing from the registry";
+                return null;
+            }
+            String modeOpt = String.valueOf(modeRow.pending);
+            Mode m = "fullscreen".equals(modeOpt) ? Mode.FULLSCREEN
+                : "borderless".equals(modeOpt) ? Mode.BORDERLESS : Mode.WINDOWED;
+            int[] wh = parseRes(String.valueOf(resRow.pending));
+            int hz = parseHz(String.valueOf(hzRow.pending));
+            int mon = monRow.options == null ? 0
+                : Math.max(0, monRow.options.indexOf(String.valueOf(monRow.pending)));
+            candidate(m, wh[0], wh[1], hz, mon);
+            return candidateLabel();
+        } catch (Throwable t) {
+            lastError = String.valueOf(t);
+            return null;
+        }
+    }
+
+    private static int parseHz(String s) {
+        try {
+            return Integer.parseInt(s.replace("Hz", "").replace(" ", "").trim());
+        } catch (Exception e) {
+            return 60;
+        }
+    }
+
     /** stage a candidate (no GLFW calls yet). */
     public void candidate(Mode m, int w, int h, int refreshHz, int monIdx) {
         candMode = m;

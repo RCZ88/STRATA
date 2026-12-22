@@ -224,18 +224,18 @@ public final class Combat {
       }
    }
 
-   private static final Result SHARED = new Result();
+   private static final Combat.Result SHARED = new Combat.Result();
 
    /** Resolve one hit through the canon order of operations. Thread of the
     * 20 TPS sim only. Returns a SHARED result - read it immediately. */
-   public static Result resolveHit(Hit var0, PoiseState var1, StatusSet var2) {
+   public static Combat.Result resolveHit(Combat.Hit var0, Combat.PoiseState var1, StatusSet var2) {
       // R23 W6 (A6 feel probe, BUILD ONLY): hit-resolve site - the post-gate
       // damage math begins here (parry/dodge gates still resolve first below).
       if (bf.debug.FeelProbe.ENABLED) {
          bf.debug.FeelProbe.noteHitResolve(System.nanoTime(), -1,
             var0.damage, var0.poiseDamage);
       }
-      Result var3 = SHARED;
+      Combat.Result var3 = SHARED;
       var3.reset();
       // 1. PARRY
       if (var0.parryActive) {

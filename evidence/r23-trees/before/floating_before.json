@@ -1,0 +1,338 @@
+[
+ {
+  "file": "tree_abyssal_mangrove_l",
+  "total_cells": 446,
+  "crown_cells": 246,
+  "floating_crown_cells": 75,
+  "slab_half_in_crown": 166,
+  "floating_per_y": {
+   "6": 1,
+   "7": 2,
+   "12": 66,
+   "13": 6
+  },
+  "floating_per_mat": {
+   "4": 68,
+   "5": 7
+  }
+ },
+ {
+  "file": "tree_abyssal_mangrove_m",
+  "total_cells": 115,
+  "crown_cells": 56,
+  "floating_crown_cells": 29,
+  "slab_half_in_crown": 18,
+  "floating_per_y": {
+   "5": 2,
+   "8": 14,
+   "9": 13
+  },
+  "floating_per_mat": {
+   "4": 15,
+   "5": 14
+  }
+ },
+ {
+  "file": "tree_abyssal_mangrove_xl",
+  "total_cells": 1074,
+  "crown_cells": 694,
+  "floating_crown_cells": 369,
+  "slab_half_in_crown": 0,
+  "floating_per_y": {
+   "8": 6,
+   "16": 28,
+   "18": 8,
+   "19": 180,
+   "22": 98,
+   "24": 49
+  },
+  "floating_per_mat": {
+   "4": 247,
+   "5": 108,
+   "6": 14
+  }
+ },
+ {
+  "file": "tree_cinder_banyan_l",
+  "total_cells": 468,
+  "crown_cells": 275,
+  "floating_crown_cells": 230,
+  "slab_half_in_crown": 186,
+  "floating_per_y": {
+   "11": 67,
+   "13": 100,
+   "15": 63
+  },
+  "floating_per_mat": {
+   "4": 130,
+   "5": 100
+  }
+ },
+ {
+  "file": "tree_cinder_banyan_m",
+  "total_cells": 134,
+  "crown_cells": 74,
+  "floating_crown_cells": 25,
+  "slab_half_in_crown": 40,
+  "floating_per_y": {
+   "7": 16,
+   "8": 4,
+   "9": 5
+  },
+  "floating_per_mat": {
+   "4": 21,
+   "5": 4
+  }
+ },
+ {
+  "file": "tree_cinder_banyan_xl",
+  "total_cells": 834,
+  "crown_cells": 385,
+  "floating_crown_cells": 346,
+  "slab_half_in_crown": 147,
+  "floating_per_y": {
+   "8": 1,
+   "15": 92,
+   "16": 43,
+   "17": 96,
+   "18": 48,
+   "19": 31,
+   "20": 35
+  },
+  "floating_per_mat": {
+   "4": 201,
+   "5": 144,
+   "7": 1
+  }
+ },
+ {
+  "file": "tree_conduit_strangler_l",
+  "total_cells": 433,
+  "crown_cells": 144,
+  "floating_crown_cells": 94,
+  "slab_half_in_crown": 87,
+  "floating_per_y": {
+   "2": 15,
+   "6": 12,
+   "9": 22,
+   "12": 31,
+   "15": 14
+  },
+  "floating_per_mat": {
+   "2": 15,
+   "3": 79
+  }
+ },
+ {
+  "file": "tree_conduit_strangler_m",
+  "total_cells": 124,
+  "crown_cells": 40,
+  "floating_crown_cells": 14,
+  "slab_half_in_crown": 25,
+  "floating_per_y": {
+   "3": 1,
+   "5": 1,
+   "7": 12
+  },
+  "floating_per_mat": {
+   "3": 14
+  }
+ },
+ {
+  "file": "tree_conduit_strangler_xl",
+  "total_cells": 1571,
+  "crown_cells": 871,
+  "floating_crown_cells": 605,
+  "slab_half_in_crown": 478,
+  "floating_per_y": {
+   "0": 8,
+   "1": 3,
+   "2": 6,
+   "4": 8,
+   "5": 6,
+   "6": 6,
+   "7": 7,
+   "8": 7,
+   "9": 6,
+   "11": 8,
+   "12": 12,
+   "13": 8,
+   "14": 10,
+   "15": 6,
+   "16": 12,
+   "17": 6,
+   "18": 12,
+   "19": 6,
+   "20": 2,
+   "21": 7,
+   "22": 11,
+   "24": 201,
+   "26": 132,
+   "28": 115
+  },
+  "floating_per_mat": {
+   "2": 233,
+   "3": 372
+  }
+ },
+ {
+  "file": "tree_rift_helix_banyan_l",
+  "total_cells": 222,
+  "crown_cells": 42,
+  "floating_crown_cells": 27,
+  "slab_half_in_crown": 12,
+  "floating_per_y": {
+   "2": 16,
+   "5": 11
+  },
+  "floating_per_mat": {
+   "4": 11,
+   "6": 16
+  }
+ },
+ {
+  "file": "tree_rift_helix_banyan_m",
+  "total_cells": 77,
+  "crown_cells": 14,
+  "floating_crown_cells": 1,
+  "slab_half_in_crown": 0,
+  "floating_per_y": {
+   "8": 1
+  },
+  "floating_per_mat": {
+   "4": 1
+  }
+ },
+ {
+  "file": "tree_rift_helix_banyan_xl",
+  "total_cells": 2179,
+  "crown_cells": 1586,
+  "floating_crown_cells": 1364,
+  "slab_half_in_crown": 1075,
+  "floating_per_y": {
+   "2": 1,
+   "7": 1,
+   "12": 1,
+   "17": 1,
+   "21": 424,
+   "22": 1,
+   "23": 251,
+   "25": 277,
+   "27": 216,
+   "29": 165,
+   "30": 26
+  },
+  "floating_per_mat": {
+   "3": 6,
+   "4": 890,
+   "6": 468
+  }
+ },
+ {
+  "file": "tree_sluice_cedar_l",
+  "total_cells": 307,
+  "crown_cells": 202,
+  "floating_crown_cells": 78,
+  "slab_half_in_crown": 119,
+  "floating_per_y": {
+   "7": 2,
+   "8": 2,
+   "10": 28,
+   "11": 24,
+   "12": 17,
+   "13": 5
+  },
+  "floating_per_mat": {
+   "3": 45,
+   "4": 29,
+   "5": 4
+  }
+ },
+ {
+  "file": "tree_sluice_cedar_m",
+  "total_cells": 90,
+  "crown_cells": 58,
+  "floating_crown_cells": 28,
+  "slab_half_in_crown": 36,
+  "floating_per_y": {
+   "7": 16,
+   "8": 6,
+   "9": 6
+  },
+  "floating_per_mat": {
+   "3": 20,
+   "4": 6,
+   "5": 2
+  }
+ },
+ {
+  "file": "tree_sluice_cedar_xl",
+  "total_cells": 772,
+  "crown_cells": 551,
+  "floating_crown_cells": 404,
+  "slab_half_in_crown": 475,
+  "floating_per_y": {
+   "11": 4,
+   "13": 40,
+   "14": 117,
+   "18": 117,
+   "22": 77,
+   "26": 49
+  },
+  "floating_per_mat": {
+   "3": 348,
+   "4": 52,
+   "5": 4
+  }
+ },
+ {
+  "file": "tree_spire_cypress_l",
+  "total_cells": 356,
+  "crown_cells": 128,
+  "floating_crown_cells": 123,
+  "slab_half_in_crown": 104,
+  "floating_per_y": {
+   "12": 53,
+   "14": 47,
+   "16": 23
+  },
+  "floating_per_mat": {
+   "5": 76,
+   "6": 47
+  }
+ },
+ {
+  "file": "tree_spire_cypress_m",
+  "total_cells": 121,
+  "crown_cells": 48,
+  "floating_crown_cells": 28,
+  "slab_half_in_crown": 25,
+  "floating_per_y": {
+   "8": 23,
+   "9": 5
+  },
+  "floating_per_mat": {
+   "5": 23,
+   "6": 5
+  }
+ },
+ {
+  "file": "tree_spire_cypress_xl",
+  "total_cells": 954,
+  "crown_cells": 311,
+  "floating_crown_cells": 279,
+  "slab_half_in_crown": 277,
+  "floating_per_y": {
+   "14": 50,
+   "16": 89,
+   "18": 64,
+   "20": 42,
+   "23": 25,
+   "25": 9
+  },
+  "floating_per_mat": {
+   "5": 139,
+   "6": 140
+  }
+ }
+]

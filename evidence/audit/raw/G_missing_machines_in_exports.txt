@@ -1,0 +1,15 @@
+mach_rotary_drill -> NONE
+mach_fluid_pump_refinery -> NONE
+mach_jaw_crusher -> NONE
+mach_blast_furnace -> NONE
+mach_assembler -> NONE
+mach_robotics_bay -> NONE
+mach_waterwheel_gen -> NONE
+mach_steam_geothermal -> NONE
+mach_optical_relay_solar -> NONE
+mach_aether_reactor -> NONE
+mach_battery_bank -> NONE
+mach_hv_relay_transformer -> NONE
+mach_floodlight_pylon -> NONE
+mach_protocol_stash -> NONE
+mach_research_terminal -> NONE

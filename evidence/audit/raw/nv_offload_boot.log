@@ -1,0 +1,202 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[window] 1280x720
+[ime-linux] no gsettings schemas on this desktop (XDG_CURRENT_DESKTOP=)
+[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[save] database ready: /tmp/b3_boot1/saves/strata.db
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[bark] bark.kaelen.01 (KAELEN VOSS)
+[campaign] 12 milestones armed; 14 tactical sectors online
+[reservoir] 1 named reservoir(s) loaded
+[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)
+[shaders] shader binary cache: 0 restored, 22 missed
+[designbridge] MISSING MODEL 'mach_rotary_drill' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_fluid_pump_refinery' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_jaw_crusher' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_blast_furnace' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_assembler' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_robotics_bay' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_waterwheel_gen' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_steam_geothermal' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_optical_relay_solar' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_aether_reactor' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_battery_bank' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_protocol_stash' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_research_terminal' - rendering an animated placeholder rig
+[designbridge] ROUND 9 contract: 281 models loaded, 0 rejected; units declared 16 / undeclared 265 (vox/16 assumed per contract); sockets objects loaded 158, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=351, out=134, in=22, out_back=13, in_back=18}; latched-unknown (clip:bone:token) count 0
+[designbridge] 75 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded
+[grid] machines.json: 29 defs, 281 boxmodels loaded
+[gfx] unresolved model key: bathysphere_warden - falling back to warning rig
+[gfx] unresolved model key: cinder - falling back to warning rig
+[gfx] unresolved model key: critter_45a1 - falling back to warning rig
+[gfx] unresolved model key: furnace_foreman_k9 - falling back to warning rig
+[gfx] unresolved model key: grazer - falling back to warning rig
+[gfx] unresolved model key: husk - falling back to warning rig
+[gfx] unresolved model key: husk_king - falling back to warning rig
+[gfx] unresolved model key: npc - falling back to warning rig
+[gfx] unresolved model key: ophir_leviathan - falling back to warning rig
+[gfx] unresolved model key: stalker - falling back to warning rig
+[gfx] unresolved model key: twin_relay_warden - falling back to warning rig
+[gfx] unresolved model key: twin_relay_wardens - falling back to warning rig
+[assets] validator: 36 findings -> asset_report.json
+[gfx] unresolved model key: npc_kaelen - falling back to warning rig
+[gfx] unresolved model key: npc_unit_07 - falling back to warning rig
+[gfx] unresolved model key: npc_okafor - falling back to warning rig
+[gfx] unresolved model key: npc_sol_remnant - falling back to warning rig
+[part1] apex rigs bound: valkor_iron_colossus=true ophir=true solis_zero=true
+[stage-a] v5 mobs bound: 4/4  field_tether_stake.light_origin=true catenary_pylon.sockets=3
+[save] async writer ready (single background thread, batched transactions)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session
+[gen] async generation pool ready (1 thread)
+[story] NPCs 1/7 live, props 11/23 placed
+[r22] RmlUi BOOT FAILED: java.lang.IllegalStateException: libstrata_rml.so not found
+java.lang.IllegalStateException: libstrata_rml.so not found
+	at bf.ui.rml.RmlUi.bootInternal(RmlUi.java:269)
+	at bf.ui.rml.RmlUi.boot(RmlUi.java:211)
+	at bf.ui.Ui.boot(Ui.java:124)
+	at bf.Main.main(Main.java:1639)
+[r22] RmlUi boot failed (java.lang.IllegalStateException: libstrata_rml.so not found) - falling back to the Kit host
+[r22] production UI booted (kitapp: init=159.7ms layout=0.00ms render-ema=NaNms fb=1280x720 scale=1.05 screens=0 held=none)
+STRATA 1.0 - The Living Grid | seed=1337 rd=12 blocks=242 items=167 recipes=55 | save db: ready (0 stored chunks)
+WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist
+M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console
+F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls
+R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands
+SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting
+CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog
+/save /load /autosave <sec|off> - world persists in the local SQLite database
+/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window
+/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode
+the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7
+CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage
+[gc] hint (safe transition)
+[keybinds] control scheme v2 (canon): LEFT CTRL = sprint, LEFT SHIFT = crouch/descend
+[mesher] async pool ready (1 thread)
+[shader] uniform location -1 (typo or optimized out): "uSunColor" in program 35  - further sets are ignored by GL
+[shader] uniform location -1 (typo or optimized out): "uFogColor" in program 35  - further sets are ignored by GL
+[perf] fps=0 tps=0.0 tickMs=0.0 frameMs=0.0 preset=medium(softwareGL) ram=42/1012MB chunks=63 meshed=0 visible=0 machines=0 structQ=0 collapseQ=3077 fluidQ=401 relightQ=46759 saved=0
+[perf14] fpsAvg=4526.6 fps1Low=0.0 frameAvgMs=0.22 frameP99Ms=0.22 frameWorstMs=0.22 gpuMs=0.000 simTickMs=0.00 cpuFrameMs=0.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=0 gcPauseMs=0 gcWindowMs=5226 heap 89/1012 MB (committed 144) direct buffers 34 (35 MB) jvm non-heap 32 MB
+[grid] machines found in chunk -1,-1
+[grid] machines found in chunk 1,1
+[grid] machines found in chunk -1,1
+[grid] machines found in chunk 1,-1
+[grid] machines found in chunk -2,0
+[grid] machines found in chunk -1,-2
+[grid] machines found in chunk -1,2
+[machines] starter worksite stamped at 8,64,-29 (2x hydro_turbine 12-head sources + crusher/smelter/brazier/floodlight/capacitor from machines.json)
+[grid] machines found in chunk 0,-2
+[grid] machines found in chunk -3,-1
+[grid] machines found in chunk -3,1
+[grid] machines found in chunk 1,-2
+[grid] machines found in chunk 1,2
+[grid] machines found in chunk 2,-1
+[grid] machines found in chunk -1,-3
+[grid] machines found in chunk -1,3
+[grid] machines found in chunk -3,-2
+[grid] machines found in chunk -4,1
+[grid] machines found in chunk 0,-3
+[grid] machines found in chunk -2,3
+[grid] machines found in chunk -2,-3
+[perf] fps=11 tps=2.7 tickMs=9.5 frameMs=83.4 preset=medium(softwareGL) ram=143/1012MB chunks=111 meshed=8 visible=3 machines=132 structQ=0 collapseQ=3077 fluidQ=765 relightQ=100837 saved=0
+[perf14] fpsAvg=11.2 fps1Low=0.0 frameAvgMs=88.91 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=212.083 simTickMs=9.55 cpuFrameMs=83.37 draws=1 tris=14858 chunksVisible=3 chunksMeshed=8 gcPauseMs=0 gcWindowMs=5510 heap 156/1012 MB (committed 227) direct buffers 34 (36 MB) jvm non-heap 31 MB
+[grid] machines found in chunk -3,-3
+[grid] machines found in chunk -4,2
+[grid] machines found in chunk -3,3
+[grid] machines found in chunk -4,-2
+[diag] meshed=8 nonEmpty=8 visible=3 tris=14858
+[grid] machines found in chunk 1,3
+[grid] machines found in chunk 1,-3
+[grid] machines found in chunk -1,4
+[grid] machines found in chunk -5,-1
+[grid] machines found in chunk -2,-4
+[grid] machines found in chunk -5,1
+[grid] machines found in chunk -2,4
+[grid] machines found in chunk 2,3
+[grid] machines found in chunk 3,-1
+[grid] machines found in chunk 0,4
+[grid] machines found in chunk -4,-3
+[grid] machines found in chunk 3,-2
+[grid] machines found in chunk -5,-2
+[grid] machines found in chunk -3,-4
+[grid] machines found in chunk 1,-4
+[grid] machines found in chunk -3,4
+[perf] fps=10 tps=2.4 tickMs=9.1 frameMs=100.0 preset=medium(softwareGL) ram=193/1012MB chunks=150 meshed=15 visible=6 machines=254 structQ=0 collapseQ=3077 fluidQ=880 relightQ=140840 saved=0
+[perf14] fpsAvg=10.7 fps1Low=4526.6 frameAvgMs=93.35 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=213.138 simTickMs=9.12 cpuFrameMs=100.00 draws=2 tris=24708 chunksVisible=6 chunksMeshed=15 gcPauseMs=0 gcWindowMs=5198 heap 277/1012 MB (committed 320) direct buffers 34 (36 MB) jvm non-heap 32 MB
+[grid] machines found in chunk 1,4
+[grid] machines found in chunk -6,0
+[grid] machines found in chunk -5,-3
+[grid] machines found in chunk -5,3
+[grid] machines found in chunk -4,-4
+[grid] machines found in chunk 2,-4
+[grid] machines found in chunk 3,-3
+[grid] machines found in chunk -1,-5
+[grid] machines found in chunk -1,5
+[grid] machines found in chunk 2,4
+[grid] machines found in chunk -4,4
+[grid] machines found in chunk 3,3
+[grid] machines found in chunk -6,1
+[grid] machines found in chunk -6,-1
+[grid] machines found in chunk 0,-5
+[grid] machines found in chunk -2,-5
+[grid] machines found in chunk 0,5
+[grid] machines found in chunk -6,-2
+[grid] machines found in chunk 4,-1
+[grid] machines found in chunk 1,-5
+[grid] machines found in chunk 4,1
+[grid] machines found in chunk 1,5
+[grid] machines found in chunk 4,-2
+[grid] machines found in chunk 4,2
+[bark] bark.kaelen.02 (KAELEN VOSS)
+[perf] fps=10 tps=2.3 tickMs=21.0 frameMs=100.0 preset=medium(softwareGL) ram=322/1012MB chunks=183 meshed=23 visible=9 machines=435 structQ=0 collapseQ=3077 fluidQ=975 relightQ=210483 saved=0
+[perf14] fpsAvg=10.5 fps1Low=4526.6 frameAvgMs=95.25 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=231.011 simTickMs=20.97 cpuFrameMs=100.00 draws=4 tris=37384 chunksVisible=9 chunksMeshed=23 gcPauseMs=0 gcWindowMs=5014 heap 304/1012 MB (committed 387) direct buffers 36 (38 MB) jvm non-heap 33 MB
+[grid] machines found in chunk -1,-6
+[grid] machines found in chunk -1,6
+[grid] machines found in chunk -7,0
+[grid] machines found in chunk 2,5
+[grid] machines found in chunk 4,3
+[grid] machines found in chunk 5,0
+[grid] machines found in chunk 0,-6
+[grid] machines found in chunk 0,6
+[grid] machines found in chunk -7,-1
+[grid] machines found in chunk -2,6
+[grid] machines found in chunk -4,-5
+[grid] machines found in chunk 5,1
+[grid] machines found in chunk 5,-1
+[grid] machines found in chunk -7,-2
+[grid] machines found in chunk 1,-6
+[grid] machines found in chunk -3,6
+[grid] machines found in chunk -7,2
+[grid] machines found in chunk 1,6
+[save] session saved (98 edited chunks)

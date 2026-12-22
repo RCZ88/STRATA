@@ -1,0 +1,18 @@
+final_classification rows: 248
+used=true: 107 | used=false: 141
+unwired_textures: 23
+how categories:
+    67  armor item (icon tint only
+    53  prop/misc
+    39  weapon Mk II–IV model
+    28  region ground-flora prop
+    16  machine block rig (block icon + world render)
+    11  boxmodel present + asset_registry entry, but NO entity/spawn
+     7  boss rig
+     6  small-tree boxmodel
+     6  weapon inventory icon (mk1 boxmodel projected); file is a _copy duplicate
+     5  mob/boss entity rig (spawned in world)
+     4  machine
+     4  weapon inventory icon (mk1 boxmodel projected)
+     1  anchor boss entity rig
+     1  Critter45a1 ambient entity rig

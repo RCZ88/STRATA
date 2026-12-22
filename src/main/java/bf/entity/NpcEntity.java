@@ -21,7 +21,7 @@ public class NpcEntity extends BoxmodelMob {
    private int wanderPause;
 
    public NpcEntity(String npcId, String displayName, String modelKey, float scale, double x, double y, double z, int yaw, Rng rng) {
-      super(Kind.NPC, x, y, z, rng);
+      super(Mob.Kind.NPC, x, y, z, rng);
       this.npcId = npcId;
       this.displayName = displayName;
       this.modelKey = modelKey;

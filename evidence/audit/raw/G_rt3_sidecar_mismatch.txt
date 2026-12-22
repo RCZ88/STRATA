@@ -1,0 +1,17 @@
+cedar_canopy_plate     renderType=3 paintstems=['cedar_canopy_plate_surface']
+bramble_vine           renderType=3 paintstems=['bramble_vine_surface']
+sluice_gate_steel      renderType=3 paintstems=[]
+cooled_ingot           renderType=3 paintstems=['cooled_ingot_top', 'cooled_ingot_top', 'cooled_ingot_side']
+coolant_pipe           renderType=3 paintstems=[]
+abyssal_kelp           renderType=3 paintstems=['abyssal_kelp_surface']
+cloud_moss             renderType=3 paintstems=['cloud_moss_surface']
+mag_rail_plate         renderType=3 paintstems=['cast_iron_plate']
+buried_conduit         renderType=3 paintstems=['cast_concrete_brut']
+grid_lamp              renderType=3 paintstems=['warm_lantern_glass']
+grid_lamp_off          renderType=3 paintstems=['loom_optic_socket']
+charter_lamp           renderType=3 paintstems=['warm_lantern_glass']
+brass_gimbal_block     renderType=3 paintstems=[]
+mirror_panel_upright   renderType=3 paintstems=['mirror_reflector']
+renderType histogram: {0: 172, 1: 16, 3: 54}
+renderType==3 blocks: 54
+['abyssal_kelp', 'arc_brazier', 'arc_calibration_lathe', 'blast_furnace', 'bramble_vine', 'brass_gimbal_block', 'broken_edge_block', 'buried_conduit', 'camp_sentry_turret', 'camp_transformer_box', 'capacitor_bank', 'catenary_power_pylon', 'cedar_canopy_plate', 'charter_lamp', 'cloud_moss', 'conveyor_belt', 'coolant_pipe', 'cooled_ingot', 'dynamo_core', 'embedded_fragment', 'field_tether_stake', 'floodlight_tower', 'flora_prop', 'grid_lamp', 'grid_lamp_off', 'hydro_turbine', 'mach_aether_reactor', 'mach_assembler', 'mach_battery_bank', 'mach_blast_furnace', 'mach_floodlight_pylon', 'mach_fluid_pump_refinery', 'mach_hv_relay_transformer', 'mach_jaw_crusher', 'mach_optical_relay_solar', 'mach_protocol_stash', 'mach_research_terminal', 'mach_robotics_bay', 'mach_rotary_drill', 'mach_steam_geothermal', 'mach_waterwheel_gen', 'mag_rail_plate', 'mirror_panel', 'mirror_panel_upright', 'orbital_loot_pod', 'ore_crusher', 'oscilloscope_field_console', 'relay_pylon', 'rubble_skirt', 'sediment_fill', 'sluice_gate_steel', 'thermal_smelter', 'waterwheel_gen', 'waterwheel_generator']

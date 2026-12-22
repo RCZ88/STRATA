@@ -91,11 +91,11 @@ public class EliteMob extends BoxmodelMob {
       this.scale = scale;
    }
 
-   public static Kind kindFor(String var0) {
+   public static Mob.Kind kindFor(String var0) {
       return switch (var0) {
-         case "furnace_foreman_k9" -> Kind.FURNACE_FOREMAN_K9;
-         case "bathysphere_warden" -> Kind.BATHYSPHERE_WARDEN;
-         default -> Kind.TWIN_RELAY_WARDEN;
+         case "furnace_foreman_k9" -> Mob.Kind.FURNACE_FOREMAN_K9;
+         case "bathysphere_warden" -> Mob.Kind.BATHYSPHERE_WARDEN;
+         default -> Mob.Kind.TWIN_RELAY_WARDEN;
       };
    }
 

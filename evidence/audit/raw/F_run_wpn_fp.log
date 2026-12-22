@@ -1,0 +1,248 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[observe-scene] spec=evidence/audit/raw/F_scene_wpn_fp.json name=F_wpn_fp seed=1337 ticks=40 entity=null clip=null tp=false
+[window] 1280x1080
+[ime-linux] no gsettings schemas on this desktop (XDG_CURRENT_DESKTOP=)
+[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[save] database ready: /home/z/my-project/blockforge/saves/strata.db
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[save] 286 edited chunk(s) queued for restore
+[save] 286 chunk(s) carry placement/ghost records
+[campaign] 12 milestones armed; 14 tactical sectors online
+[reservoir] 1 named reservoir(s) loaded
+[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)
+[shaders] shader binary cache: 22 restored, 0 missed
+[designbridge] MISSING MODEL 'mach_rotary_drill' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_fluid_pump_refinery' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_jaw_crusher' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_blast_furnace' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_assembler' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_robotics_bay' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_waterwheel_gen' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_steam_geothermal' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_optical_relay_solar' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_aether_reactor' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_battery_bank' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_protocol_stash' - rendering an animated placeholder rig
+[designbridge] MISSING MODEL 'mach_research_terminal' - rendering an animated placeholder rig
+[designbridge] ROUND 9 contract: 281 models loaded, 0 rejected; units declared 16 / undeclared 265 (vox/16 assumed per contract); sockets objects loaded 158, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=351, out=134, in=22, out_back=13, in_back=18}; latched-unknown (clip:bone:token) count 0
+[designbridge] 75 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded
+[grid] machines.json: 29 defs, 281 boxmodels loaded
+[gfx] unresolved model key: bathysphere_warden - falling back to warning rig
+[gfx] unresolved model key: cinder - falling back to warning rig
+[gfx] unresolved model key: critter_45a1 - falling back to warning rig
+[gfx] unresolved model key: furnace_foreman_k9 - falling back to warning rig
+[gfx] unresolved model key: grazer - falling back to warning rig
+[gfx] unresolved model key: husk - falling back to warning rig
+[gfx] unresolved model key: husk_king - falling back to warning rig
+[gfx] unresolved model key: npc - falling back to warning rig
+[gfx] unresolved model key: ophir_leviathan - falling back to warning rig
+[gfx] unresolved model key: stalker - falling back to warning rig
+[gfx] unresolved model key: twin_relay_warden - falling back to warning rig
+[gfx] unresolved model key: twin_relay_wardens - falling back to warning rig
+[assets] validator: 36 findings -> asset_report.json
+[gfx] unresolved model key: npc_kaelen - falling back to warning rig
+[gfx] unresolved model key: npc_unit_07 - falling back to warning rig
+[gfx] unresolved model key: npc_okafor - falling back to warning rig
+[gfx] unresolved model key: npc_sol_remnant - falling back to warning rig
+[part1] apex rigs bound: valkor_iron_colossus=true ophir=true solis_zero=true
+[stage-a] v5 mobs bound: 4/4  field_tether_stake.light_origin=true catenary_pylon.sockets=3
+[save] async writer ready (single background thread, batched transactions)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session
+[gen] async generation pool ready (1 thread)
+[story] NPCs 1/7 live, props 11/23 placed
+[save] player restored at 1.9,65.0,1.2 (SURVIVAL)
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [bold] from 'memory'.
+[r22] icon index: 92 item ids resolved to captured icons
+[r22] RmlUi production host booted (init=0.0ms docs=14 icons=92)
+[r22] production UI booted (rmlui: init=478.4ms render-ema=NaNms push=0.00ms keys=0 fb=1280x1080 dpi=1.00 stack=0)
+STRATA 1.0 - The Living Grid | seed=1337 rd=4 blocks=242 items=167 recipes=55 | save db: ready (286 stored chunks)
+WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist
+M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console
+F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls
+R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands
+SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting
+CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog
+/save /load /autosave <sec|off> - world persists in the local SQLite database
+/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window
+/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode
+the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7
+CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage
+[gc] hint (safe transition)
+[observe-scene] booted: entity=null at (3.0, 65.02, -4.5) eventsAuthored=-1 playerAction=light_attack@tick3 forcedPlayerClip=attack -> run 40 ticks, capture, exit 0
+[mesher] async pool ready (1 thread)
+[shader] uniform location -1 (typo or optimized out): "uSunColor" in program 14  - further sets are ignored by GL
+[shader] uniform location -1 (typo or optimized out): "uFogColor" in program 14  - further sets are ignored by GL
+[hand] head rig wpn_rim_caster_mk1 (33 cuboids)
+[perf] fps=0 tps=0.0 tickMs=0.0 frameMs=0.0 preset=custom(softwareGL) ram=115/1012MB chunks=61 meshed=0 visible=0 machines=0 structQ=0 collapseQ=0 fluidQ=1537 relightQ=103753 saved=286
+[perf14] fpsAvg=7796.9 fps1Low=0.0 frameAvgMs=0.13 frameP99Ms=0.13 frameWorstMs=0.13 gpuMs=0.000 simTickMs=0.00 cpuFrameMs=0.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=0 gcPauseMs=0 gcWindowMs=8593 heap 169/1012 MB (committed 360) direct buffers 32 (33 MB) jvm non-heap 31 MB
+[grid] machines found in chunk 3,3
+[grid] machines found in chunk -1,-1
+[grid] machines found in chunk 1,-2
+[grid] machines found in chunk 1,1
+[observe-scene] playerAction 'light_attack' at tick 3 -> light(cutter_light_1)
+[grid] machines found in chunk -2,0
+[grid] machines found in chunk -1,-2
+[grid] machines found in chunk 0,-2
+[grid] machines found in chunk -1,1
+[grid] machines found in chunk -4,-3
+[grid] machines found in chunk 2,-4
+[grid] machines found in chunk 1,-1
+[grid] machines found in chunk 0,-3
+[grid] machines found in chunk -1,2
+[grid] machines found in chunk 2,-1
+[grid] machines found in chunk -4,-4
+[grid] machines found in chunk -1,-3
+[perf] fps=0 tps=1.0 tickMs=34.2 frameMs=0.0 preset=custom(softwareGL) ram=220/1012MB chunks=92 meshed=4 visible=2 machines=171 structQ=0 collapseQ=0 fluidQ=1711 relightQ=190179 saved=286
+[perf14] fpsAvg=12.5 fps1Low=0.0 frameAvgMs=80.03 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=309.234 simTickMs=34.23 cpuFrameMs=0.00 draws=2 tris=10626 chunksVisible=2 chunksMeshed=4 gcPauseMs=0 gcWindowMs=6095 heap 260/1012 MB (committed 384) direct buffers 32 (35 MB) jvm non-heap 32 MB
+[grid] machines found in chunk -3,-4
+[grid] machines found in chunk -2,-4
+[grid] machines found in chunk 1,3
+[grid] machines found in chunk -3,-1
+[grid] machines found in chunk 1,-3
+[grid] machines found in chunk 2,3
+[grid] machines found in chunk -2,3
+[grid] machines found in chunk 3,-1
+[grid] machines found in chunk 1,2
+[grid] machines found in chunk -4,1
+[grid] machines found in chunk 3,-2
+[grid] machines found in chunk -3,-2
+[perf] fps=11 tps=0.8 tickMs=40.5 frameMs=83.4 preset=custom(softwareGL) ram=316/1012MB chunks=95 meshed=8 visible=3 machines=209 structQ=0 collapseQ=0 fluidQ=1630 relightQ=280468 saved=286
+[perf14] fpsAvg=11.4 fps1Low=0.0 frameAvgMs=87.52 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=291.894 simTickMs=40.54 cpuFrameMs=83.35 draws=3 tris=15536 chunksVisible=3 chunksMeshed=8 gcPauseMs=0 gcWindowMs=6620 heap 335/1012 MB (committed 404) direct buffers 32 (35 MB) jvm non-heap 33 MB
+[grid] machines found in chunk -3,-3
+[grid] machines found in chunk -3,3
+[grid] machines found in chunk -4,-2
+[grid] machines found in chunk 1,-4
+[grid] machines found in chunk -2,-3
+[grid] machines found in chunk -3,1
+[grid] machines found in chunk -1,3
+[grid] machines found in chunk 0,4
+[grid] machines found in chunk -4,2
+[grid] machines found in chunk -1,4
+[grid] machines found in chunk 4,-1
+[grid] machines found in chunk -5,-1
+[grid] machines found in chunk 1,5
+[diag] meshed=10 nonEmpty=10 visible=4 tris=18392
+[grid] machines found in chunk 0,-5
+[grid] machines found in chunk 1,4
+[grid] machines found in chunk 4,1
+[grid] machines found in chunk -2,4
+[grid] machines found in chunk 4,-2
+[grid] machines found in chunk -5,1
+[grid] machines found in chunk -1,5
+[grid] machines found in chunk 0,5
+[perf] fps=10 tps=1.5 tickMs=15.2 frameMs=100.0 preset=custom(softwareGL) ram=298/1012MB chunks=95 meshed=10 visible=4 machines=316 structQ=0 collapseQ=0 fluidQ=1456 relightQ=235487 saved=286
+[perf14] fpsAvg=11.0 fps1Low=7796.9 frameAvgMs=90.92 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=189.787 simTickMs=15.24 cpuFrameMs=100.00 draws=3 tris=18392 chunksVisible=4 chunksMeshed=10 gcPauseMs=0 gcWindowMs=4579 heap 319/1012 MB (committed 432) direct buffers 34 (35 MB) jvm non-heap 33 MB
+[grid] machines found in chunk -5,-2
+[grid] machines found in chunk 1,-5
+[grid] machines found in chunk 2,4
+[grid] machines found in chunk 4,2
+[grid] machines found in chunk -5,-3
+[grid] machines found in chunk 4,3
+[grid] machines found in chunk 2,5
+[grid] machines found in chunk -4,4
+[grid] machines found in chunk -5,3
+[perf] fps=10 tps=1.1 tickMs=24.5 frameMs=100.0 preset=custom(softwareGL) ram=363/1012MB chunks=95 meshed=16 visible=5 machines=404 structQ=0 collapseQ=0 fluidQ=1340 relightQ=156542 saved=286
+[perf14] fpsAvg=10.7 fps1Low=7796.9 frameAvgMs=93.34 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=298.822 simTickMs=24.49 cpuFrameMs=100.00 draws=4 tris=23106 chunksVisible=5 chunksMeshed=16 gcPauseMs=0 gcWindowMs=6213 heap 266/1012 MB (committed 432) direct buffers 32 (35 MB) jvm non-heap 34 MB
+[perf] fps=10 tps=1.6 tickMs=11.3 frameMs=100.0 preset=custom(softwareGL) ram=314/1012MB chunks=95 meshed=21 visible=6 machines=404 structQ=0 collapseQ=0 fluidQ=1272 relightQ=33782 saved=286
+[perf14] fpsAvg=10.6 fps1Low=7796.9 frameAvgMs=94.74 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=226.384 simTickMs=11.30 cpuFrameMs=100.00 draws=5 tris=27596 chunksVisible=6 chunksMeshed=21 gcPauseMs=0 gcWindowMs=5290 heap 330/1012 MB (committed 432) direct buffers 36 (35 MB) jvm non-heap 34 MB
+[observe-scene] capture written to /home/z/my-project/blockforge/observe_captures/F_wpn_fp (frames=22, clipEvents=24, eventsAuthored=-1) - exiting 0
+[rml-bridge][WARN] --- Found 1235 leaked element(s) ---
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button.sel < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+[rml-bridge][WARN]     button < div.st-seg < div.st-row < div < div.u-col < div.st-scroll.u-col < div < div < body.screen < #root#strata
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  SIGSEGV (0xb) at pc=0x00007f69e2074f47, pid=6731, tid=6739
+#
+# JRE version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (21.0.13.1+2-LTS, mixed mode, sharing, tiered, compressed oops, compressed class ptrs, g1 gc, linux-amd64)
+# Problematic frame:
+# C  [libstrata_rml.so+0xfbf47]  Rml::Element::GetAddress[abi:cxx11](bool, bool) const+0x17
+#
+# No core dump will be written. Core dumps have been disabled. To enable core dumping, try "ulimit -c unlimited" before starting Java again
+#
+# An error report file with more information is saved as:
+# /home/z/my-project/blockforge/hs_err_pid6731.log
+#
+# If you would like to submit a bug report, please visit:
+#   https://github.com/adoptium/adoptium-support/issues
+#

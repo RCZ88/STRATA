@@ -205,5 +205,153 @@
     "attack_2": "attack_cutter_heavy"
    }
   }
+ ],
+ "ladderImports": [
+  {
+   "key": "kinetic_rim_caster",
+   "name": "Rim Caster ladder (cutter)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "pending-asset",
+   "assetNote": "OBJ export not yet delivered to the workspace; the r25 obj_to_boxmodel converter is proven and converts it on arrival. No geometry invented (WB-05 law).",
+   "models": {
+    "mk1": "wpn_cutter_mk1",
+    "mk2": "wpn_cutter_mk2",
+    "mk3": "wpn_cutter_mk3",
+    "mk4": "wpn_cutter_mk4"
+   },
+   "modelStatus": "fallback-declared",
+   "missingModels": [
+    "wpn_cutter_mk1",
+    "wpn_cutter_mk2",
+    "wpn_cutter_mk3",
+    "wpn_cutter_mk4"
+   ],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "seam_pinner",
+   "name": "Seam Pinner ladder (pike)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "pending-asset",
+   "assetNote": "OBJ export not yet delivered to the workspace; the r25 obj_to_boxmodel converter is proven and converts it on arrival. No geometry invented (WB-05 law).",
+   "models": {
+    "mk1": "wpn_pike_mk1",
+    "mk2": "wpn_pike_mk2",
+    "mk3": "wpn_pike_mk3",
+    "mk4": "wpn_pike_mk4"
+   },
+   "modelStatus": "fallback-declared",
+   "missingModels": [
+    "wpn_pike_mk1",
+    "wpn_pike_mk2",
+    "wpn_pike_mk3",
+    "wpn_pike_mk4"
+   ],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "hydraulic_anvil_clamp",
+   "name": "Anvil Clamp ladder (maul)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "pending-asset",
+   "assetNote": "OBJ export not yet delivered to the workspace; the r25 obj_to_boxmodel converter is proven and converts it on arrival. No geometry invented (WB-05 law).",
+   "models": {
+    "mk1": "wpn_maul_mk1",
+    "mk2": "wpn_maul_mk2",
+    "mk3": "wpn_maul_mk3",
+    "mk4": "wpn_maul_mk4"
+   },
+   "modelStatus": "fallback-declared",
+   "missingModels": [
+    "wpn_maul_mk1",
+    "wpn_maul_mk2",
+    "wpn_maul_mk3",
+    "wpn_maul_mk4"
+   ],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  }
+ ],
+ "headImports": [
+  {
+   "key": "wpn_head_cutter_blade",
+   "importStatus": "pending-asset",
+   "modelStatus": "fallback-declared",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "wpn_head_arc_pike",
+   "importStatus": "pending-asset",
+   "modelStatus": "fallback-declared",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "wpn_head_breaker_maul",
+   "importStatus": "pending-asset",
+   "modelStatus": "fallback-declared",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  }
  ]
 }

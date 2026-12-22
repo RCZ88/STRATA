@@ -701,8 +701,8 @@ public final class BootProbe {
 
          // collect every registry item that resolves to a real MODEL (the
          // boxmodel pipeline): armor pieces, weapons, machine blocks.
-         List<String> labels = new ArrayList<>();
-         List<Integer> ids = new ArrayList<>();
+         java.util.List<String> labels = new ArrayList<>();
+         java.util.List<Integer> ids = new ArrayList<>();
          int glyphItems = 0;
          int cubeItems = 0;
          for (bf.game.ArmorRegistry.Piece var1 : bf.game.ArmorRegistry.all()) {
@@ -725,7 +725,7 @@ public final class BootProbe {
             }
          }
          // item-space (>=1100) non-armor/non-weapon items resolve to glyphs
-         for (ItemRegistry.ItemDef var1 : ItemRegistry.get().explicitItems()) {
+         for (bf.game.ItemRegistry.ItemDef var1 : bf.game.ItemRegistry.get().explicitItems()) {
             bf.gfx.ItemIcons.IconSpec var2 = bf.gfx.ItemIcons.specOf(var1.id);
             if (var2.kind == bf.gfx.ItemIcons.Kind.GLYPH) glyphItems++;
          }
@@ -744,7 +744,7 @@ public final class BootProbe {
          for (int i = 0; i < ids.size(); i++) {
             int cx = (i % COLS) * CELL;
             int cy = (i / COLS) * (CELL + LABEL);
-            List<bf.gfx.ItemIcons.IconQuad> quads =
+            java.util.List<bf.gfx.ItemIcons.IconQuad> quads =
                 bf.gfx.ItemIcons.geometryRotated(ids.get(i), (float) Math.toRadians(45.0),
                     new ArrayList<>());
             if (quads == null || quads.isEmpty()) continue;

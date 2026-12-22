@@ -21,7 +21,7 @@ public final class Combat {
    public static final float RIG_COST_PER_ELEMENTAL_HIT = 0.5F;
    public static final int STAGGER_TICKS = 50;
    public static final int STAGGER_TICKS_BOSS = 80;
-   public static volatile Fx fx;
+   public static volatile Combat.Fx fx;
 
    public static boolean isMachine(Mob var0) {
       return switch (var0.kind) {
@@ -30,7 +30,7 @@ public final class Combat {
       };
    }
 
-   public static float[] color(Element var0) {
+   public static float[] color(Combat.Element var0) {
       return switch (var0) {
          case KINETIC -> new float[]{0.85F, 0.82F, 0.72F};
          case ARC -> Ui2D.CYAN;
@@ -39,7 +39,7 @@ public final class Combat {
       };
    }
 
-   public static double applyElementalHit(World var0, MobManager var1, Mob var2, Element var3, double var4, double var6, long var8) {
+   public static double applyElementalHit(World var0, MobManager var1, Mob var2, Combat.Element var3, double var4, double var6, long var8) {
       if (var2 != null && !var2.dead && var3 != null) {
          double var10 = 0.0;
          switch (var3) {
@@ -55,7 +55,7 @@ public final class Combat {
                      if (var15 != var2 && var15.wetTicks > 0 && !var15.dead) {
                         var15.hurt(var4 * 0.5, var2.x + 0.01, var2.z, var6 * 0.5);
                         var15.shockedTicks = Math.max(var15.shockedTicks, 30);
-                        burst(var0, var15, Element.ARC);
+                        burst(var0, var15, Combat.Element.ARC);
                      }
                   }
                }
@@ -76,7 +76,7 @@ public final class Combat {
                      if (!var13.dead) {
                         var13.hurt(8.0, var2.x + 0.01, var2.z, 0.0);
                         var13.staggerTicks = Math.max(var13.staggerTicks, 50);
-                        burst(var0, var13, Element.THERMAL);
+                        burst(var0, var13, Combat.Element.THERMAL);
                      }
                   }
                } else {
@@ -157,8 +157,8 @@ public final class Combat {
       return var0.mobsInRadius(var1, var3, var5, var7);
    }
 
-   private static void burst(World var0, Mob var1, Element var2) {
-      Fx var3 = fx;
+   private static void burst(World var0, Mob var1, Combat.Element var2) {
+      Combat.Fx var3 = fx;
       if (var3 != null) {
          try {
             var3.burst(var0, var1.x, var1.y + 0.8, var1.z, var2);
@@ -178,6 +178,6 @@ public final class Combat {
    }
 
    public interface Fx {
-      void burst(World var1, double var2, double var4, double var6, Element var8);
+      void burst(World var1, double var2, double var4, double var6, Combat.Element var8);
    }
 }

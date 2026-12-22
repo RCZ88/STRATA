@@ -1,0 +1,27 @@
+== A4 toolchain ==
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+javac 21.0.13.1
+jdk sha256 verified=bb8a93f9... (Adoptium API), path tools/jdk-21.0.13.1+2 (gitignored, re-fetched this round)
+-- jars (restored FROM THE SHIPPED R23 ZIP, pin-verified) --
+brigadier-1.0.18.jar: OK
+gson-2.10.1.jar: OK
+joml-1.10.5.jar: OK
+lwjgl-3.3.3-natives-linux.jar: OK
+lwjgl-3.3.3.jar: OK
+lwjgl-glfw-3.3.3-natives-linux.jar: OK
+lwjgl-glfw-3.3.3.jar: OK
+lwjgl-openal-3.3.3-natives-linux.jar: OK
+lwjgl-openal-3.3.3.jar: OK
+lwjgl-opengl-3.3.3-natives-linux.jar: OK
+lwjgl-opengl-3.3.3.jar: OK
+lwjgl-yoga-3.3.3-natives-linux.jar: OK
+lwjgl-yoga-3.3.3.jar: OK
+sqlite-jdbc-3.42.0.0.jar: OK
+
+== A5 release zips ==
+4746acda8622accfb77f68f6ad27d6ab50517dd0a4c336242d7b01a80386d939  release/STRATA_R22_STAGE3B_UI_FIX.zip
+e5b89abf2a5a487d035dc1b36abb9e36bb639961075e2b9fdc7fc6e301297a70  release/STRATA_R23_ROUND3.zip
+release/STRATA_R22_STAGE3B_UI_FIX.zip 10353299 bytes
+release/STRATA_R23_ROUND3.zip 57044579 bytes

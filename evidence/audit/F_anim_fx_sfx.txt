@@ -1,0 +1,526 @@
+================================================================================
+AUDIT F — ANIMATION / VFX / SFX ("make sure all the animations and shit works")
+Agent: F (read-only forensic audit). Date: 2026-12-21. Host: llvmpipe/Xvfb :95.
+Toolchain: /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xss8m
+  -cp "build/classes:src/main/resources:lib/*" bf.Main  (run from blockforge/)
+Raw artifacts: evidence/audit/raw/F_*  (17 files)
+Citation law: every claim carries {command, output excerpt, file:line}.
+Gates: AUTHORED -> IMPORTED -> SHIPPED -> VISIBLE.
+================================================================================
+
+RUN CONTEXT (all five JVM runs this audit)
+  Xvfb inline-lifecycle per run: `(Xvfb :95 -screen 0 1920x1080x24 &); sleep 2; java …; pkill Xvfb :95`
+  + env DISPLAY=:95 XDG_RUNTIME_DIR=/tmp/xdg_f BF_X11=1 (BF_X11 needed: without it
+  GLFW dies "GLFW_PLATFORM_UNAVAILABLE" — first attempt log preserved in
+  F_boot_clean.log's predecessor run, superseded).
+  GPU: "[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5"
+  (F_boot_clean.log:8).
+  EVERY run of the game exits 134 = SIGSEGV in libstrata_rml.so on the SHUTDOWN
+  path, AFTER all captures/flushes complete:
+    "#  SIGSEGV (0xb) … Problematic frame: C [libstrata_rml.so+0xfbf47]
+     Rml::Element::GetAddress[abi:cxx11](bool, bool) const+0x17"
+  (F_boot_clean.log:210-217; hs_err copies: F_hs_err_shutdown_crash.log,
+   F_hs_err_kiln_run.log). Exit crashes also emit "[rml-bridge][WARN] --- Found
+   1235 leaked element(s) ---" (F_boot_clean.log:172). The crash is in the RmlUi
+  native bridge teardown, NOT in the anim/VFX/SFX path — flagged for the UI
+  auditor; all observe data below was written before the crash in each run.
+
+--------------------------------------------------------------------------------
+F1. ANIMATION RUNTIME — construction + clocks
+--------------------------------------------------------------------------------
+- AnimRuntime.Player IS constructed in the live game Main, exactly once:
+  - declaration: src/main/java/bf/Main.java:147
+      "private static bf.gfx.AnimRuntime.Player playerAnim;"
+  - construction: Main.java:1731-1734
+      "bf.gfx.AnimRuntime.DefaultSink playerAnimSink = new bf.gfx.AnimRuntime.DefaultSink(
+          state, world, player, renderer.particles, true);"      // :1731-1732
+      "playerAnim = new bf.gfx.AnimRuntime.Player(renderer.playerRigKey(), renderer.designBridge);"  // :1733
+      "playerAnim.sink(playerAnimSink);"                        // :1734
+  - only other constructions are test harnesses (HeadlessTest.java:633,
+    R15Checks.java:412) — grep "new AnimRuntime.Player" over src/main/java.
+- advanceSim IS called: Main.java:2174-2182, INSIDE the fixed-step sim tick
+  (50 ms accumulator, 20 TPS):
+      "if (playerAnim != null) {"
+      "  String varAnimClip = renderer.playerClipFor(player);"   // :2175
+      "  if (varAnimClip != null) {"
+      "     … playerAnim.play(varAnimClip, varAnimRate);"        // :2178 (rate 1.35 sprint-walk)
+      "     playerAnim.advanceSim(50.0);"                        // :2179
+      "  } else { playerAnim.stop(); }"                          // :2181
+  Clock: the AUTHORITATIVE 20 TPS sim clock (ms); runs during hitstop
+  (AnimRuntime.java:130-131 comment "Advances even in hitstop").
+- advancePres IS called: Main.java:2301-2303, once per rendered frame:
+      "if (playerAnim != null) {"
+      "   playerAnim.advancePres(bf.gfx.PresentClock.poseDt());" // :2302
+  Clock: PresentClock.poseDt() = real frame dt, ZERO during hitstop, camera-scaled
+  during a CameraFeedback window (PresentClock.java:41-47 "poseDt()"; header
+  comment :3-16 documents the frame-rate law).
+- Clip selection is camera-independent (fires in FP too): Renderer.playerClipFor
+  (Renderer.java:5169-5179), TP_CLIP_ALIASES table :4546-4556
+  ("attack"->"attack_cutter_light", "roll/backstep"->"dodge", "guard"->"parry",
+  "hurt"->"hit_react", "jump"->"dodge").
+- Mob lane: BoxmodelMob advances its own clip on the presentation thread
+  (BoxmodelMob.java:169-201 pose()), cosmetic events via
+  fireClipCosmeticEvents (:131-167).
+
+F1 VERDICT: PASS — the player animation runtime is constructed in Main and
+stepped on both clocks exactly as the R15 design claims.
+
+--------------------------------------------------------------------------------
+F2. EASE CONTRACT
+--------------------------------------------------------------------------------
+- AnimEases normalizes the legacy aliases through ONE table:
+  AnimEases.java:138-157 (ALIASES map):
+      Map.entry("in", IN_CUBIC) … "out"->OUT_CUBIC, "in_out"->IN_OUT_CUBIC,
+      "in_back"->IN_BACK, "out_back"->OUT_BACK, "in_out_back"->IN_OUT_BACK,
+      "in_elastic"->IN_ELASTIC, "out_elastic"->OUT_ELASTIC   (:149-156)
+  plus canonical tokens (:140-147); RESOLVED built once at class init (:162-171).
+- Unknown tokens are latched loudly: DesignBridge.java:1216-1236
+      "if (AnimEases.of(r15ease) == null) { … System.err.println(…'unknown ease
+       token'… linear fallback LATCHED …)" (:1226-1231), one warn per
+      (clip, bone, token), reported in the ingestion report (:584-605).
+- CLEAN BOOT MEASUREMENT (F_boot_clean.log, full 226-line stdout of
+  `bf.Main --seconds 25 --rd 4` under Xvfb, exit via --seconds then SIGSEGV at
+  shutdown):
+      line 43: "[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys
+      per token {in_out=351, out=134, in=22, out_back=13, in_back=18};
+      latched-unknown (clip:bone:token) count 0"
+  - `grep -c "unknown ease" evidence/audit/raw/F_boot_clean.log` => **0**
+  - 538 authored ease keys all resolve (351+134+22+13+18 = 538), matching the
+    AnimEases.java:128-129 comment's measured corpus exactly.
+- The boot itself is CLEAN to the main loop (banner at line 103: "STRATA 1.0 -
+  The Living Grid | seed=1337 …"; ~10 fps on llvmpipe; no exceptions; the only
+  crash is the post-exit RmlUi SIGSEGV described above).
+
+F2 VERDICT: PASS — 0 "unknown ease" lines on a clean boot; alias contract held.
+
+--------------------------------------------------------------------------------
+F3. CLIP INVENTORY — models, clips, events, authored vs dispatched
+--------------------------------------------------------------------------------
+Static corpus (python3 json walk over src/main/resources/boxmodels/*.json):
+  - 268 boxmodel .json files on disk (0 parse failures), _manifest.txt lists
+    268 keys, all present on disk (no orphans either way).
+  - boot line: "[designbridge] ROUND 9 contract: 281 models loaded, 0 rejected"
+    (F_boot_clean.log:42). 281 = 268 docs + 13 in-code placeholder rigs for the
+    missing mach_* models ("[designbridge] MISSING MODEL 'mach_rotary_drill' -
+    rendering an animated placeholder rig", F_boot_clean.log:29-41, 13 lines).
+  - 138/268 files author "animations" (clips). TOTAL CLIPS: 376.
+  - TOTAL EVENTS AUTHORED: 480 across 164 evented clips, by type:
+      fx 140, sfx 134, camera 54, footstep 37, telegraph 36, hit 32,
+      message 23, window 22, projectile 2.
+- --asset-probe run (bf.debug.AssetProbe CLI: `--asset-probe=<spec.json>
+  --observe-out=<dir> [--rd 2]`, AssetProbe.java:52; spec requires an "assets"
+  array, :163-180). Spec F_assetprobe_spec.json (8 anim-relevant assets), report
+  F_assetprobe_report.json — **8/8 verdict APPLIED** (L1 load, L2 resolve,
+  L3 submit "appendModel wrote N verts", L4 pose delta > 0):
+      vanguard_base_rig/attack_cutter_light  2352 verts, pose delta 165.695
+      vanguard_base_rig/walk                 2352 verts, pose delta 199.573
+      char_lineman/attack                   1842 verts, pose delta 240.723
+      kiln_warden/shield_bash                1494 verts, pose delta 96.500
+      wpn_rim_caster_mk1 (held weapon rig)  1080 verts, "n/a (no driver expected)"
+      bramble_sentinel/root_burst           2730 verts, pose delta 56.943
+      foundry_furnace_lord/Attack_Jaw_Crusher_Clap 1380 verts, delta 91.583
+      valkor_boss/crucible_sweep            3564 verts, pose delta 112.9999
+- --observe-scene capture (ObserveScene.java CLI: --observe-scene=<scene.json>,
+  keys name/seed/ticks/frames/entity/clip/thirdPerson/held/playerAction/
+  playerWeapon/playerClip, :15-25): scene F_scene_kiln_bash.json
+  (kiln_warden + shield_bash). Result (F_run_kiln_bash.log:117,203 and
+  F_observe_kiln_bash.json):
+      "[observe-scene] booted: entity=kiln_warden (id 711540569) … forcedClip=
+       shield_bash eventsAuthored=4 -> run 60 ticks, capture, exit 0"
+      "[observe-scene] capture written … (frames=32, clipEvents=4,
+       eventsAuthored=4) - exiting 0"
+  => 4 events authored, 4 dispatched in order at the authored ticks:
+      telegraph_hum @t0.30 (tick 20, frame 10), then kiln_shield_bash +
+      guard_block + kiln_bash_camera @t0.60 (tick 40, frame 20)
+      (F_observe_kiln_bash.json "clipEvents" array). The camera event's
+      trauma is VISIBLE in the same capture: frame 21 cameraTrauma=0.095
+      (event strength 0.25, kiln_warden.json shield_bash camera
+      'strength': 0.25; drain path BoxmodelMob.java:162-164 -> MobManager.java:
+      634-638 -> state.fx.addTrauma).
+- PLAYER lane dispatch (F_observe_wpn_fp/tp.json): forced clip "attack" ->
+  attack_cutter_light (3 authored events: sfx slash t=0.14 params.sfx=
+  swing_slash; hit cut_light t=0.16 bone hand_r socket grip_r; fx trail t=0.16
+  params.fx=cutter_trail). Ring recorded 24 events over 22 frames =
+  4 playthroughs x 3 events x 2 lane cursors — BOTH cursors record every event
+  (AnimRuntime.advanceSim records at :150-152, advancePres at :186-188) while
+  each lane DISPATCHES only its own half (gameplay :154-156, cosmetic :190-192),
+  and play() re-arms a finished non-loop clip (AnimRuntime.java:93-99), giving
+  4 plays in the 2.0 s probe window (clip duration 0.42 s, max key t).
+  Real-attack path also proven live: "[observe-scene] playerAction
+  'light_attack' at tick 3 -> light(cutter_light_1)" (F_run_wpn_fp.log:127).
+- Validator (boot artifact asset_report.json, copied as
+  F_asset_report_boot.json): 36 findings, 17 ERROR — animation-relevant ones:
+      kiln_warden clip 'telegraph_overhead_slam' animates bone 'arm_r' which
+      does not exist (track silently dropped)
+      valkor_boss 'gantry_slam_active' arm_r + body, 'crucible_sweep' arm_r,
+      'ingot_hurl' arm_r — nonexistent-bone tracks dropped
+      evac_tram_car 'Tableau_17_40' loops with duration 0 (frozen pose)
+      13 entity model keys unresolved -> warning rigs (matches boot log
+      "[gfx] unresolved model key: …" F_boot_clean.log:47-63)
+      13 mach_* placeholder models carry no clips (static props)
+
+F3 VERDICT: PASS with named exceptions — inventory 281 models / 376 clips /
+480 events; dispatch proven end-to-end for both mob and player lanes; 4 clips
+carry dropped tracks (nonexistent bones) and 2 rigs stand on placeholder/warning
+rigs (13+13), all visible in the shipped validator report.
+
+--------------------------------------------------------------------------------
+F4. THE WEAPON BRIDGE — FP vs TP, paired captures
+--------------------------------------------------------------------------------
+The observe tool HAS an FP/TP mode: ObserveScene scene key "thirdPerson"
+(ObserveScene.java:23,130-132 -> renderer.thirdPerson at :244). PAIRED runs,
+identical except thirdPerson false/true, both pinning held="cutter_blade"
+(id 1112), playerAction=light_attack (playerWeapon=crucible_vacuum_forge),
+playerClip="attack" (F_scene_wpn_fp.json / F_scene_wpn_tp.json).
+
+FP capture (F_observe_wpn_fp.json, 22 frames — every frame):
+    rigSubmitted=false, handSubmitted=true, handSocketUsed=true,
+    equippedItem=1112, equippedItemKey="cutter_blade",
+    skipReason="first-person:body-not-drawn",
+    fpClipName="fp_swing" at frames 2-6 with fpClipTimeMs 0->400 during the
+    attack, "fp_idle" otherwise; playerClipName=null;
+    heldOrientationSource=null (the FP lane records no rig matrix — the
+    viewmodel is swing/bob driven).
+  => A held weapon IS drawn in first person, every frame, through
+     Renderer.java:3198 gate (`var16 != null && !this.thirdPerson`) ->
+     renderHand :3227 -> HandRenderer.renderHand (:883/:887) ->
+     renderWeaponRig for WEAPON-category items (:901-909, headModelFor at
+     HandRenderer.java:449) -> flush -> draw.
+
+TP capture (F_observe_wpn_tp.json, 22 frames — every frame):
+    rigSubmitted=true, handSubmitted=true, skipReason=null  (BOTH lanes
+    submitted = the G1 PASS state; Observe.java:611-613 returns null only
+    when nothing was skipped),
+    equippedItemKey="cutter_blade",
+    playerClipName="attack_cutter_light" advancing 17 -> 2117 ms,
+    heldOrientationSource="bone_matrix" on EVERY frame,
+    heldTip tracing the attack ARC: [2.196,64.577,0.033] -> [2.801,66.341,
+    -0.240] -> [2.418,66.173,-0.078] -> … -> settling [1.628,65.625,0.779]
+    (tip moves >1.2 blocks horizontally and ~1.8 blocks vertically through
+    the swing — impossible under the legacy body-yaw path).
+  => A held weapon IS drawn in third person through the bone-matrix lane.
+
+boneMatrixInto: present AND consumed:
+  - defined: DesignBridge.java:1679 ("public float[] boneMatrixInto(…)")
+  - consumed: Renderer.java:4751-4753
+      "if (rGrip != null) { rMat = this.designBridge.boneMatrixInto(rRigKey,
+       rSocketName, …, this.tpHandMatrix); }"
+    then rMat drives the held draw: renderBoxmodelEntityMatrix :4771-4772
+    (family/head weapon boxmodel), appendHeldBlockCube/appendHeldItemCube
+    matrix overloads :4781-4787; the telemetry at :4797-4802 flips
+    heldOrientationSource "bone_matrix" vs "body_yaw"; held-tip ray :4807-4818.
+  - the math is battery-proven (HeadlessTest w2 checks :581-606) and the live
+    capture above shows heldOrientationSource=bone_matrix per frame.
+- Weapon-bridge manifest cross-check: src/main/resources/data/
+  weapon_bridge_manifest.json enumerates the 10 families (7 MELEE + 3 RANGED
+  incl. cavitation_implosion_bell with modelStatus "fallback-declared" and
+  resolver NONE); WB-01..06 checks exist in EngineR2Checks.java:136-147
+  ("WB-01: the manifest enumerates the seven melee + three ranged families…",
+   "WB-02: every manifest model key agrees with the live WeaponLoadout
+   resolvers…", "WB-03: every resolved model key is a real boxmodel
+   document"). NOT re-run this audit (battery forbidden); the WB gates'
+  existence verified by reading.
+- Honest limitation: cutter_blade is a canon HEAD (id 1112 -> headModelFor ->
+  "wpn_rim_caster_mk1", WeaponLoadout.java:70-95). The 10 FSM family weapons
+  have no item ids in items.json (32 keys, none of the 10 family names), so a
+  family-weapon HELD capture is not possible without an inventory grant; the
+  family MODEL path is what WB-02/03 pin, and the TP held dispatch code for it
+  is Renderer.java:4759-4777 (familyWeaponModel).
+
+F4 VERDICT: PASS — both camera lanes draw the held weapon, every frame, with
+the exact observe fields; boneMatrixInto is live. FP records no orientation
+source by design (viewmodel), stated honestly.
+
+--------------------------------------------------------------------------------
+F5. FEEL PROBE (W6 claim: "fixed-capacity feel probe at the 11 feel sites
+    (build only)")
+--------------------------------------------------------------------------------
+- FeelProbe.java:51  "public static final boolean ENABLED = false;"  (final,
+  compile-time), :53 LANES = 11, CAPACITY = 4096.
+- Recording sites (all guarded `if (bf.debug.FeelProbe.ENABLED)` — dead code):
+    CombatClock.java:111-112 (hitstop), InputController.java:1199-1201 (input),
+    CombatFx.java:76-77 (camera), AnimRuntime.java:171-173 (pose),
+    AudioBus.java:130-132 (audio), MobManager.java:1673-1674 (damage),
+    Player.java:225-226 + 234-235 (stamina, 2 sites one lane) and :706-707
+    (poise), PlayerActions.java:527-529 (action-start) and :643-645
+    (active-frame), Combat.java:234-235 (hit-resolve).
+  => 11 lanes, 11 note methods, 12 guarded call sites.
+- Dump command: flush(dir) exists (FeelProbe.java:153-188, writes
+  feel_probe.json) — but `grep FeelProbe.flush src/main/java` => ZERO call
+  sites; resetForTest (:193-197) also has zero callers.
+- Baseline table anywhere in the tree? `find … -iname "*feel*"` over
+  blockforge/{docs,evidence} => no feel_probe.json, no baseline table; the only
+  mentions of the probe are the R23 round report claim and the zip's source
+  listing (docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md:15 "the feel
+  probe built at all eleven sites (W6)" + :118-119 "BUILD ONLY (baseline table
+  is Round 4)").
+- Claim-vs-tree note: the R23 README/report say ELEVEN sites; the FeelProbe
+  javadoc says "the twelve feel sites" (:30-31) but explains the twelfth lane
+  (frame-boundary timing) is deliberately Observe's, not duplicated (:44-45).
+  Both stated; implementation is 11 lanes = the claim.
+
+F5 STATUS LINE: **built, never consumed, baseline NOT_MEASURED** — the probe
+is present at 11 lanes, ENABLED=false makes every site dead code, nothing calls
+flush(), and no baseline table exists anywhere in the tree. Matches the
+author's own "BUILD ONLY (Round 4)" claim; the R23 README's "feel probe at the
+11 feel sites" is therefore TRUE but carries zero runtime evidence.
+
+--------------------------------------------------------------------------------
+F6. VFX — banks, provenance, live telemetry
+--------------------------------------------------------------------------------
+- The ONLY vfx bank in the entire /home/z/my-project tree:
+    src/main/resources/vfx/strata_nature_v2.vfx.json
+    sha256 801c12a445b994512229625d1c36589c3d4058823ba6a6560e0db9ce64f25f5f
+  Its own header (line 5) says: "R20.2 default nature bank (2026.12.19-4).
+  **Engine-authored stand-in**: the studio's v2 bank drops in beside this one".
+  5 effects: leaves_fall / spores_drift / mist_floor (ambient), chop_hit /
+  rustle_burst (impact).
+- STUDIO bank: does NOT exist anywhere (Glob **/*.vfx.json across
+  /home/z/my-project => exactly 1 hit, the engine default). The loader's
+  "classpath extras (studio drops)" slot hardcodes
+  vfx/strata_nature_ambient_leaves.vfx.json (NatureFx.java:163-171) — also
+  absent. => Shipped VFX v2 content is 100% ENGINE-AUTHORED DEFAULTS.
+- Release zip cross-ref: A5_unzip_l_R23_full.txt lines 1268-1271 — exactly 2
+  "vfx/" entries (dir + strata_nature_v2.vfx.json, 1868 B) and 2 "sfx/" entries
+  (dir + strata_nature_sfx_v2.sfx.json, 1774 B). The extracted tree hashes are
+  byte-identical to disk (sha256 match, build/audit_extract/…). => The v2 bank
+  DID ship in STRATA_R23_ROUND3.zip; there is no studio v2 bank on disk that
+  failed to ship — it was never authored/delivered.
+- Loader/runtime: NatureFx.ensureLoaded (:137-232, classpath default + ./vfx
+  coexist, over-cap clamp + ErrorLedger), refreshAmbient from the tree
+  provenance anchors (:285-326, MAX_EMITTERS=64, QUAD_CAP=256, PEAK_CAP=512,
+  CULL_CAP=96 at :52-55), tick (:330-379) spawning through the live particle
+  list (Particles.spawnNature :205-222), wired in Main.java:2226-2232
+  (refresh every ~2 s of sim; per-frame emission).
+- Chop impact wired to real input: InputController.java:1242-1255 — a break on
+  a tree-material block (NatureFx.isTreeBlock :387-402, 9 block ids) fires
+  NatureFx.chopImpact (:406-431: chips burst + 4 slow leaves) and the v2 chop
+  SFX cue BESIDE the untouched v1 "break" cue.
+- Nature showcase mode 3 run (`bf.Main --seconds 40 --rd 4 --nature-showcase`
+  with STRATA_NATURE_MODE=3 — the documented CLI, Main.java:1698-1710):
+    F_run_nature_mode3.log:117
+      "[nature-boot] [nature] LIT - built. /nature mode 0..3 switches the
+       display. S4 is POST-1.0 (showcase-only). fxv2: banks=1 ambient=3
+       impact=2 emitters=28 quads=0 peak=0 cullSuspends=0 impacts=0"
+    :118 "[nature-boot] display mode 3: FX CULL RADII"
+  => 1 bank, 3 ambient + 2 impact effects, **28 live emitters** at showcase
+  boot (tree anchors near the camera), quads/peak/cullSuspends read 0 at the
+  enter-instant (emission is per-frame after enter).
+  Steady-state quads-live/peak telemetry exists only in the /vfx+HUD channels
+  (CommandDispatcher.java:538-539, NatureShowcase.hudLines :288-289) — not on
+  stdout; NOT_RUN headless (no key injector). Honest limitation, stated.
+- DEAD effect: "rustle_burst" (bank impact effect) has NO trigger anywhere
+  (grep rustle_burst over src/main/java => only the bank file). Loaded, never
+  spawned. (chop_hit is spawned by chopImpact; the 3 ambients by refreshAmbient.)
+
+F6 VERDICT: VFX v2 = IMPORTED + SHIPPED + VISIBLE (28 emitters live at boot,
+chop impact wired to input, drawn through the unchanged point-sprite particle
+pass Renderer.java:3031-3039 -> Particles.render -> glDrawArrays(GL_POINTS)
+:188) — but the bank is ENGINE-AUTHORED STAND-IN, not studio content, one of
+its 5 effects is never triggered, and the model-level fx recipe bank is
+unconsumed (see F8).
+
+--------------------------------------------------------------------------------
+F7. SFX — banks, recipes, voices, the 13 signature cues
+--------------------------------------------------------------------------------
+- v2 bank: src/main/resources/sfx/strata_nature_sfx_v2.sfx.json
+    sha256 b19aad7801998cea13cf1a4e8050ad803dd074a3a21572671a5264d7eabefde5
+    header: "R20.2 default NATURE SFX v2 bank … The studio's sfx.v2 bank drops
+    in beside this one" => ENGINE-AUTHORED DEFAULT. "voices": 6. 4 recipes:
+    nature_chop_cedar, nature_chop_canopy, nature_rustle, nature_stilt_drip.
+  In the zip (byte-identical). No studio sfx.v2 bank anywhere (Glob => 1 file).
+- Routing: Synth.synthesize consults the v2 table FIRST (Synth.java:55-64);
+  the loader refuses a recipe claiming a live v1 cue's name (SfxV2.java:
+  123-128, SYSTEM error) — "block_break" stays v1.
+- v1: CueBank.TABLE registers ~90 cue kinds -> native synth clips
+  (CueBank.java:36-157); Synth's v1 switch carries ~150 real cases.
+- Live triggers for v2 recipes: ONLY nature_chop_cedar
+  (InputController.java:1250). nature_chop_canopy / nature_rustle /
+  nature_stilt_drip have NO call site — loaded, never played.
+- Voice/clipping telemetry: SfxV2.telemetryLine (SfxV2.java:228-230,
+  "recipes/rendered/voices/peak/clipEvents"); AudioBus keeps a rolling 1-s
+  voice window (AudioBus.java:96-125). On THIS host there is no audio device:
+    F_boot_clean.log:83 "[audio] OpenAL unavailable (no OpenAL device) -
+    audio stays silent this session"
+  => live voice/clip telemetry NOT_RUN headless; dispatch path is otherwise
+  wired (AudioBus.play :127-166 -> backend.play :164). Prior claim (R20
+  report): "renders byte-identical twice; … 0 clipEvents on shipped gains" —
+  battery NOT re-run by F (forbidden); stated as prior claim.
+- THE 13 SIGNATURE CUES (the studio-authored vanguard rig batch — the 13
+  distinct cue names vanguard_base_rig.json authors in its clip events,
+  "W1 (vanguard batch 2026-12-17)" per CueBank.java:115-157). Each checked
+  against CueBank.java + Synth.java:
+    1.  swing_slash   PRESENT — designed case Synth.java:238 + CueBank:134
+    2.  thrust_whoosh PRESENT — designed case Synth.java:243 + CueBank:135
+    3.  maul_thud     PRESENT — designed case Synth.java:248 + CueBank:136
+    4.  parry_clang   PRESENT — designed case Synth.java:112 + CueBank:137
+    5.  shot_crack    PRESENT — designed case Synth.java:253 + CueBank:138
+    6.  dodge_whoosh  PRESENT — designed case Synth.java:257 + CueBank:139
+    7.  swap_click    PRESENT — alias -> hotbar_switch (CueBank:123)
+    8.  death_thud    PRESENT — alias -> jump_land     (CueBank:125)
+    9.  item_blip     PRESENT — alias -> ui_click      (CueBank:153)
+    10. jump_push      PRESENT — alias -> gasp + real "gasp" case
+                                  (CueBank:154, Synth:284)
+    11. land_thump    PRESENT — alias -> jump_land     (CueBank:155)
+    12. smash_boom    PRESENT — alias -> heavy_slam    (CueBank:156)
+    13. swim_stroke   PRESENT — alias -> water_stroke  (CueBank:157)
+  => 13/13 PRESENT, ZERO fall to the blip fallback. The 6 designed voices are
+  the WO2 "sfx_bank delivery 20261219" (Synth.java:229-236: "six sfx.json
+  recipes … the delivered WAV is the verification reference, not a shipped
+  asset").
+  Full corpus honesty: the rigs author 29 DISTINCT cue names in total — the
+  vanguard 13 above, plus 15 NPC sfx_* cues (sfx_brass_chime … sfx_valve_turn,
+  incl. sfx_player_hurt, sfx_swing_heavy) and valkor's "slam". ALL PRESENT as
+  real Synth cases (sfx_* block Synth.java:384-413; "slam" CueBank:63 ->
+  heavy_slam). No authored cue name in the corpus hits the blip fallback.
+- WO2 designed voices present: swing_slash, thrust_whoosh, maul_thud,
+  parry_clang, shot_crack, dodge_whoosh (Synth.java:112, 238-260).
+
+F7 VERDICT: cue coverage PASS (13/13 signature cues + 29/29 corpus names all
+present as real synth cases); v2 bank IMPORTED+SHIPPED but ENGINE-AUTHORED
+with 3 of 4 recipes never triggered; AUDIBILITY = NOT_RUN on this host (no
+OpenAL device — silent session, dispatch proven to AudioBus.backend.play).
+
+--------------------------------------------------------------------------------
+F8. DRAW PATH — clip event to pixels, link by link
+--------------------------------------------------------------------------------
+CHAIN (player lane, one attack):
+ 1. AUTHORED: vanguard_base_rig.json animations.attack_cutter_light.events =
+    [sfx slash t=0.14 params.sfx=swing_slash; hit cut_light t=0.16 bone=hand_r
+    socket=grip_r; fx trail t=0.16 params.fx=cutter_trail].
+ 2. PARSED: DesignBridge parses clips + events (events sorted by t,
+    DesignBridge.java:1354-1357; ease grammar :1216-1236; the model fx recipe
+    bank into Model.fx :1391-1408).
+ 3. PLAYED: Main.java:2175-2179 play + advanceSim(50.0) on the 20 TPS sim
+    clock; Main.java:2302 advancePres(PresentClock.poseDt()) per frame;
+    AnimRuntime.advanceSim dispatches GAMEPLAY-lane events (:143-156) and
+    advancePres the COSMETIC lane (:180-193), exactly-once via cursor+action id.
+ 4. SINK: AnimRuntime.DefaultSink.onClipEvent (AnimRuntime.java:431-472):
+      "sfx"     -> state.audio.play(world, cue, x,y,z)  :442-447
+                   -> AudioBus.play (AudioBus.java:127-166; kind->clip variant
+                   resolution :135-144, occlusion :146, voice window :163,
+                   backend.play :164) -> Synth.render (Synth.java:32-47) ->
+                   v2 recipe first (:55-64) or the v1 case switch -> OpenAL.
+      "camera"  -> state.fx.addTrauma(min(0.5, strength)) :449-453
+                   -> GameState.fx (the trauma authority, EngineR2Checks.java:
+                   231-239 binding) -> CameraFeedback -> view-matrix shake ->
+                   the SAME frame's render (measured: kiln capture f21
+                   cameraTrauma=0.095 after the 0.25-strength event).
+      "fx"      -> particles.burst(world, x, y, z, 39, count) :456-461.
+      "footstep"-> footstep_stone (player SUPPRESSED, suppressFootstepAudio
+                   true from Main.java:1732; mob lane keeps the clip route).
+      "message" -> EMPTY no-op :469-470.
+ 5. PARTICLES TO PIXELS: Particles.burst (Particles.java:72-92) -> live list
+    (cap 2048) -> per-frame update Main.java:2220 -> Renderer.render
+    Renderer.java:3031-3039 (particleShader.bind, uVP/uRes/uCamPos) ->
+    Particles.render (Particles.java:169-194) -> glDrawArrays(GL_POINTS=0, 0,
+    count) :188 (+ Observe.countDraw :189).
+ 6. MOB LANE (parallel, not via AnimRuntime): BoxmodelMob.pose (:169-196) ->
+    fireClipCosmeticEvents (:131-167) consumes ONLY "sfx" (queueCue :161,
+    drained by MobManager.java:627-638 -> audio.play + fx.addTrauma) — mob
+    camera events reach the same trauma authority; proven live by the kiln
+    capture.
+WHERE IT BREAKS / STUBS / DEAD CODE (all citations above plus):
+  a. The model fx RECIPE BANK is parsed but has ZERO consumers: Model.fx is
+     filled at DesignBridge.java:1407 and never read (grep for any `.fx.get`
+     over src/main/java => none). DefaultSink's fx case computes the recipe
+     NAME (var13, AnimRuntime.java:457) and then IGNORES it, bursting a
+     generic block-39 particle cloud (:459). The vanguard's 14 authored fx
+     recipes (cutter_trail colors #eae6df/#32e6ff count 5 life 0.22 …) and
+     the corpus's 140 fx events therefore degrade to a generic burst; MOB
+     fx events are dropped ENTIRELY (BoxmodelMob handles only sfx+camera,
+     :160-165). The master-register gap "fx objects have no runtime
+     consumer" (docs/STRATA_MASTER_ENGINEERING_REGISTER.md:575) is STILL
+     OPEN for named fx recipes.
+  b. Gameplay-lane clip events (hit 32 / window 22 / telegraph 36 /
+     projectile 2 = 92 across the corpus) are dispatched by the PLAYER lane
+     into DefaultSink.gameplay — which Main deliberately leaves NULL
+     (Main.java:1726-1730 comment: "the gameplay listener stays NULL …
+     MobManager/DangerVolume/PlayerActions keep the damage authority");
+     the mob lane never dispatches them. They are recorded in observe
+     (telemetry) and consumed by NOTHING. Deliberate R15 separation, but it
+     means clip-authored hit sockets/damage/radius (e.g. cut_light
+     socket=grip_r dmg=9.0 radius=2.2) are decorative.
+  c. AttackDefs.Event schedules (attacks.json) are parsed + validated
+     (AttackDefs.java:207-211, :512-520 canon-grammar check) and NEVER
+     dispatched (no consumer of def.events anywhere in bf/entity|bf/game).
+  d. "message" events: 23 authored, all designer annotations, consumed by
+     nothing (AnimRuntime.java:469-470 no-op; mob lane drops them).
+  e. SfxV2 recipes nature_chop_canopy/nature_rustle/nature_stilt_drip and
+     NatureFx effect rustle_burst: loaded, never triggered (F6/F7).
+  f. FeelProbe: build-only dead code, no baseline (F5).
+  g. Probe-only note: with a FORCED one-shot clip held longer than its
+     duration, the AnimRuntime event lane re-arms and re-fires its cosmetic
+     events every ~0.42 s while the visible TP body pose CLAMPS at the final
+     keyframe (two separate clocks: Renderer.thirdPersonPose tpClipTime
+     clamps, Renderer.java:4649-4670 "one-shot combat clips clamp";
+     AnimRuntime presTime re-arms, AnimRuntime.java:93-99). Measured 4
+     playthroughs in the 2 s capture. In live play the FSM action window
+     ends the clip selection, so this is a probe-context property — recorded
+     honestly, not claimed as a shipped bug.
+
+F8 VERDICT: the chain clip-event -> dispatcher -> sink -> audio/particles/
+camera -> draw call is REAL and measured end-to-end (drawCalls grow 17->128,
+tris 0->46,480 in the kiln capture; particle pass draws every frame). The
+named-fx-recipe link and the clip-gameplay-event link are the two genuine
+stubs in the chain; message + 3 v2 recipes + rustle_burst are dead content.
+
+--------------------------------------------------------------------------------
+PER-SUBSYSTEM GATE VERDICTS
+--------------------------------------------------------------------------------
+ANIMATION: AUTHORED yes (268 docs, 138 with clips, 376 clips, 480 events) ->
+IMPORTED yes (281 models/0 rejected; 0 unknown eases; 8/8 asset-probe APPLIED
+with non-zero pose deltas) -> SHIPPED yes (byte-identical in R23 zip) ->
+VISIBLE yes under llvmpipe (TP body bone_matrix arc + FP fp_swing viewmodel +
+trauma shake in observe fields). DIED AT: nothing — it is visible. Open:
+4 clips carry dropped tracks (valkor_boss x3, kiln_warden x1); 26 mobs/machines
+stand on placeholder or warning rigs; player clip hit events non-authoritative
+by design; the shutdown SIGSEGV (libstrata_rml.so) ends every session.
+
+VFX: AUTHORED — engine stand-in only (studio bank never delivered; its own
+header admits it) -> IMPORTED yes (banks=1, 5 effects, 28 emitters at
+showcase boot) -> SHIPPED yes (byte-identical in zip) -> VISIBLE yes
+(ambient emitters tick through the live particle pass; chop impact wired to
+real input). DIED AT: nothing for the v2 nature bank; the MODEL FX RECIPE
+lane died at IMPORTED (parsed, never consumed); rustle_burst died at VISIBLE
+(never triggered). Open: steady-state quads/peak telemetry is console/HUD
+only; real-GPU look NOT_RUN.
+
+SFX: AUTHORED — v2 bank engine stand-in; the WO2 six designed voices ARE
+studio-delivered recipes re-authored as synth cases -> IMPORTED yes
+(recipes=4, collision-refusal live) -> SHIPPED yes -> VISIBLE **NOT_RUN on
+this host** (no OpenAL device: "audio stays silent this session"; the
+dispatch chain itself is proven to backend.play). DIED AT: VISIBLE could not
+be tested (hardware), which is a NOT_RUN, not a FAIL. Open: 3 of 4 v2
+recipes never trigger; the 13/13 signature cues + 29/29 corpus cues all
+exist as real cases (parity law holds by reading; the R18 battery that pins
+it was not re-run).
+
+NOT_RUN (this audit): full HeadlessTest battery (2253/0 x3 claim), TreeStyleGate
+(4 fixture-failures claim), WB-01..06 gate execution, GLGate rmlui battery,
+live voice/clip telemetry, steady-state FX quads/peak, any real-GPU session,
+audibility of any cue.
+
+FILES WRITTEN
+  evidence/audit/F_anim_fx_sfx.txt                (this file)
+  evidence/audit/raw/F_boot_clean.log             clean boot, 226 lines
+  evidence/audit/raw/F_hs_err_shutdown_crash.log  JVM crash log (RmlUi teardown)
+  evidence/audit/raw/F_hs_err_kiln_run.log        crash log for the kiln run
+  evidence/audit/raw/F_asset_report_boot.json     shipped validator report (36 findings)
+  evidence/audit/raw/F_scene_kiln_bash.json / F_scene_wpn_fp.json / F_scene_wpn_tp.json
+  evidence/audit/raw/F_run_kiln_bash.log / F_run_wpn_fp.log / F_run_wpn_tp.log
+  evidence/audit/raw/F_observe_kiln_bash.json / F_observe_wpn_fp.json / F_observe_wpn_tp.json
+  evidence/audit/raw/F_assetprobe_spec.json / F_assetprobe_report.json
+  evidence/audit/raw/F_run_assetprobe.log / F_run_nature_mode3.log
+Probe side effects (noted honestly): observe_captures/F_* (copied to raw/),
+saves/strata.db session writes, asset_report.json + hs_err_pid*.log in the
+repo root (crash logs copied into raw/), work dirs untouched. CAUTION for the
+lead: every game boot ALSO rewrites the git-TRACKED runtime configs
+blockforge/settings.json and blockforge/controls.json (diff vs HEAD: preset
+"ultra"->"custom" + new display rows; DEBUG_VIEW key 299->80) — `git diff
+blockforge/controls.json | head -3` shows it; these are runtime-written files
+tracked by git, and the write happens on every exit of any JVM run (mine and
+other agents' — pids hs_err 4405/7255 are not F's). The tree is shared with
+concurrent auditors, so attribution of the latest config-write is not clean;
+F's own runs (6 JVM boots, 15:26-15:36) necessarily rewrote them too.
+================================================================================

@@ -43,9 +43,9 @@ public final class ItemIcons {
       "fold_axis_singularity",
       "wpn_fold_frame"
    );
-   private static final Map<Integer, IconSpec> SPECS = new HashMap<>();
-   private static final Map<String, List<Cube>> MODELS = new HashMap<>();
-   private static final Map<String, List<IconQuad>> GEOMETRY = new HashMap<>();
+   private static final Map<Integer, ItemIcons.IconSpec> SPECS = new HashMap<>();
+   private static final Map<String, List<ItemIcons.Cube>> MODELS = new HashMap<>();
+   private static final Map<String, List<ItemIcons.IconQuad>> GEOMETRY = new HashMap<>();
 
    /** v5.9.1 PHASE 2: MK-II / MK-III head icons - the canon heads (Cutter/
     * Pike/Maul) render their family's mk2/mk3 boxmodels with a tier accent so
@@ -53,8 +53,8 @@ public final class ItemIcons {
     * icon. Returns the model key actually rendered (null = plain icon). */
    public static String drawMk(Ui2D var0, float var1, float var2, float var3, int var4, int var5) {
       if (var5 <= 1) {
-         IconSpec var6 = specOf(var4);
-         if (var6.kind == Kind.CUBE) {
+         ItemIcons.IconSpec var6 = specOf(var4);
+         if (var6.kind == ItemIcons.Kind.CUBE) {
             draw(var0, var1, var2, var3, var4, bf.game.BlockRegistry.get().def(var4).layerTop, bf.game.BlockRegistry.get().def(var4).layerSide, -1);
          } else {
             draw(var0, var1, var2, var3, var4, -1, -1, layerOf(var4));
@@ -67,11 +67,11 @@ public final class ItemIcons {
             draw(var0, var1, var2, var3, var4, -1, -1, layerOf(var4));
             return null;
          } else {
-            List<IconQuad> var9 = modelGeometry(var8);
+            List<ItemIcons.IconQuad> var9 = modelGeometry(var8);
             if (var9 != null) {
                float var10 = var5 >= 3 ? 0.55F : 0.35F;
 
-               for (IconQuad var11 : var9) {
+               for (ItemIcons.IconQuad var11 : var9) {
                   var0.quadRaw(
                      var1 + var11.xy[0] * var3,
                      var2 + var11.xy[1] * var3,
@@ -99,11 +99,11 @@ public final class ItemIcons {
    }
 
    private static int layerOf(int var0) {
-      Tools.Def var1 = Tools.def(var0);
+      bf.game.Tools.Def var1 = bf.game.Tools.def(var0);
       if (var1 != null) {
          return var1.layer;
       } else {
-         ItemRegistry.ItemDef var2 = ItemRegistry.get().def(var0);
+         bf.game.ItemRegistry.ItemDef var2 = bf.game.ItemRegistry.get().def(var0);
          return var2 != null ? var2.layer : -1;
       }
    }
@@ -112,8 +112,8 @@ public final class ItemIcons {
       return Math.min(1.0F, var0 + var1);
    }
 
-   public static IconSpec specOf(int var0) {
-      IconSpec var1 = SPECS.get(var0);
+   public static ItemIcons.IconSpec specOf(int var0) {
+      ItemIcons.IconSpec var1 = SPECS.get(var0);
       if (var1 == null) {
          var1 = resolve(var0);
          SPECS.put(var0, var1);
@@ -130,7 +130,7 @@ public final class ItemIcons {
          return 0;
       } else {
          for (Object var6 : var5) {
-            IconQuad var7 = (IconQuad)var6;
+            ItemIcons.IconQuad var7 = (ItemIcons.IconQuad)var6;
             var0.quadRaw(
                var1 + var7.xy[0] * var3,
                var2 + var7.xy[1] * var3,
@@ -153,7 +153,7 @@ public final class ItemIcons {
    }
 
    /** v5.9.1: cached projected geometry for an arbitrary boxmodel key. */
-   public static List<IconQuad> modelGeometry(String var0) {
+   public static List<ItemIcons.IconQuad> modelGeometry(String var0) {
       String var1 = "M:" + var0;
       List var2 = GEOMETRY.get(var1);
       if (var2 == null) {
@@ -164,15 +164,15 @@ public final class ItemIcons {
       return var2;
    }
 
-   public static List<IconQuad> geometry(int var0) {
-      IconSpec var1 = specOf(var0);
-      if (var1.kind == Kind.CUBE) {
+   public static List<ItemIcons.IconQuad> geometry(int var0) {
+      ItemIcons.IconSpec var1 = specOf(var0);
+      if (var1.kind == ItemIcons.Kind.CUBE) {
          return List.of();
       } else {
-         String var2 = var1.kind == Kind.MODEL ? "M:" + var1.modelKey : "G:" + var1.glyphKey + ":" + var0;
+         String var2 = var1.kind == ItemIcons.Kind.MODEL ? "M:" + var1.modelKey : "G:" + var1.glyphKey + ":" + var0;
          List var3 = GEOMETRY.get(var2);
          if (var3 == null) {
-            var3 = var1.kind == Kind.MODEL ? projectModel(var1.modelKey) : glyph(var0, var1.glyphKey);
+            var3 = var1.kind == ItemIcons.Kind.MODEL ? projectModel(var1.modelKey) : glyph(var0, var1.glyphKey);
             GEOMETRY.put(var2, var3);
          }
 
@@ -181,15 +181,15 @@ public final class ItemIcons {
    }
 
    public static void draw(Ui2D var0, float var1, float var2, float var3, int var4, int var5, int var6, int var7) {
-      IconSpec var8 = specOf(var4);
-      if (var8.kind == Kind.CUBE) {
+      ItemIcons.IconSpec var8 = specOf(var4);
+      if (var8.kind == ItemIcons.Kind.CUBE) {
          if (var7 >= 0 && var5 < 0 && var6 < 0) {
             var0.iconFlat(var1, var2, var3, var7);
          } else {
             var0.icon(var1, var2, var3, var5, var6);
          }
       } else {
-         for (IconQuad var10 : geometry(var4)) {
+         for (ItemIcons.IconQuad var10 : geometry(var4)) {
             float[] var11 = new float[8];
 
             for (int var12 = 0; var12 < 4; var12++) {
@@ -202,18 +202,18 @@ public final class ItemIcons {
       }
    }
 
-   private static IconSpec resolve(int var0) {
+   private static ItemIcons.IconSpec resolve(int var0) {
       if (var0 >= 1000) {
          Tools.Def var4 = Tools.def(var0);
          if (var4 != null) {
-            return new IconSpec(var0, Kind.GLYPH, null, glyphKeyForTool(var4));
+            return new ItemIcons.IconSpec(var0, ItemIcons.Kind.GLYPH, null, glyphKeyForTool(var4));
          } else {
             ItemRegistry.ItemDef var5 = ItemRegistry.get().def(var0);
             // v6.0 EGGS: every runtime egg_* item paints the egg glyph - this
             // sits BEFORE the generic CONSUMABLE->potion fallthrough that used
             // to render spawn eggs as potion bottles.
             if (var5 != null && var5.key.startsWith("egg_")) {
-               return new IconSpec(var0, Kind.GLYPH, null, "egg");
+               return new ItemIcons.IconSpec(var0, ItemIcons.Kind.GLYPH, null, "egg");
             }
 
             if (var5 != null && ItemRegistry.get().category(var0) == ItemRegistry.Category.WEAPON) {
@@ -221,7 +221,7 @@ public final class ItemIcons {
                if (var6 != null) {
                   for (String var7 : new String[]{var6 + "_mk1", var6 + "_mk1_copy"}) {
                      if (loadModel(var7) != null) {
-                        return new IconSpec(var0, Kind.MODEL, var7, null);
+                        return new ItemIcons.IconSpec(var0, ItemIcons.Kind.MODEL, var7, null);
                      }
                   }
                }
@@ -236,13 +236,13 @@ public final class ItemIcons {
             if (var5 != null && var0 >= bf.game.ArmorRegistry.ARMOR_BASE) {
                bf.game.ArmorRegistry.Piece var8 = bf.game.ArmorRegistry.pieceFor(var0);
                if (var8 != null && loadModel(var8.key) != null) {
-                  return new IconSpec(var0, Kind.MODEL, var8.key, null);
+                  return new ItemIcons.IconSpec(var0, ItemIcons.Kind.MODEL, var8.key, null);
                }
             }
 
             return var5 != null
-               ? new IconSpec(var0, Kind.GLYPH, null, glyphKeyForItem(var5.key, var5.category))
-               : new IconSpec(var0, Kind.CUBE, null, null);
+               ? new ItemIcons.IconSpec(var0, ItemIcons.Kind.GLYPH, null, glyphKeyForItem(var5.key, var5.category))
+               : new ItemIcons.IconSpec(var0, ItemIcons.Kind.CUBE, null, null);
          }
       } else {
          String var1 = Blocks.key(var0);
@@ -250,11 +250,11 @@ public final class ItemIcons {
          if ("machine".equals(var2)) {
             String var3 = var1 != null && !var1.isEmpty() ? var1 : null;
             if (var3 != null && loadModel(var3) != null) {
-               return new IconSpec(var0, Kind.MODEL, var3, null);
+               return new ItemIcons.IconSpec(var0, ItemIcons.Kind.MODEL, var3, null);
             }
          }
 
-         return new IconSpec(var0, Kind.CUBE, null, null);
+         return new ItemIcons.IconSpec(var0, ItemIcons.Kind.CUBE, null, null);
       }
    }
 
@@ -298,7 +298,7 @@ public final class ItemIcons {
       }
    }
 
-   private static List<Cube> loadModel(String var0) {
+   private static List<ItemIcons.Cube> loadModel(String var0) {
       List var1 = MODELS.get(var0);
       if (var1 != null) {
          return var1;
@@ -346,7 +346,7 @@ public final class ItemIcons {
                               }
                            }
 
-                           var20.add(new Cube(arr(var11.getAsJsonArray("origin")), arr(var11.getAsJsonArray("size")), var12));
+                           var20.add(new ItemIcons.Cube(arr(var11.getAsJsonArray("origin")), arr(var11.getAsJsonArray("size")), var12));
                         }
                      }
                   }
@@ -369,8 +369,8 @@ public final class ItemIcons {
       return new float[]{var0.get(0).getAsFloat(), var0.get(1).getAsFloat(), var0.get(2).getAsFloat()};
    }
 
-   private static List<IconQuad> projectModel(String var0) {
-      List<IconQuad> var1 = new ArrayList();
+   private static List<ItemIcons.IconQuad> projectModel(String var0) {
+      List<ItemIcons.IconQuad> var1 = new ArrayList();
       projectModelInto(var0, 0.0F, var1);
       return var1;
    }
@@ -380,7 +380,7 @@ public final class ItemIcons {
     * around the model Y axis first (degrees). Writes into the CALLER-OWNED
     * out list (cleared + refilled) so the per-frame render path allocates
     * nothing; the model load itself stays cached in MODELS/GEOMETRY. */
-   public static List<IconQuad> modelGeometryRotated(String var0, float var1, List<IconQuad> var2) {
+   public static List<ItemIcons.IconQuad> modelGeometryRotated(String var0, float var1, List<ItemIcons.IconQuad> var2) {
       var2.clear();
       projectModelInto(var0, var1, var2);
       return var2;
@@ -389,23 +389,23 @@ public final class ItemIcons {
    /** S3: item-level rotating preview. MODEL kinds yaw-rotate; GLYPH kinds
     *  return their STATIC cached geometry (glyphs read better unrotated);
     *  CUBE kinds return null (the caller paints the atlas block tile). */
-   public static List<IconQuad> geometryRotated(int var0, float var1, List<IconQuad> var2) {
-      IconSpec var3 = specOf(var0);
-      if (var3.kind == Kind.MODEL) {
+   public static List<ItemIcons.IconQuad> geometryRotated(int var0, float var1, List<ItemIcons.IconQuad> var2) {
+      ItemIcons.IconSpec var3 = specOf(var0);
+      if (var3.kind == ItemIcons.Kind.MODEL) {
          return modelGeometryRotated(var3.modelKey, var1, var2);
       } else {
-         return var3.kind == Kind.GLYPH ? geometry(var0) : null;
+         return var3.kind == ItemIcons.Kind.GLYPH ? geometry(var0) : null;
       }
    }
 
-   private static void projectModelInto(String modelKey, float yawDeg, List<IconQuad> out) {
-      List<Cube> cubes = loadModel(modelKey);
+   private static void projectModelInto(String modelKey, float yawDeg, List<ItemIcons.IconQuad> out) {
+      List<ItemIcons.Cube> cubes = loadModel(modelKey);
       if (cubes == null || cubes.isEmpty()) {
          return;
       }
       float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
       float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
-      for (Cube c : cubes) {
+      for (ItemIcons.Cube c : cubes) {
          minX = Math.min(minX, c.x0);
          minY = Math.min(minY, c.y0);
          minZ = Math.min(minZ, c.z0);
@@ -425,15 +425,15 @@ public final class ItemIcons {
       float cx = (minX + maxX) / 2.0F;
       float cz = (minZ + maxZ) / 2.0F;
       float cy = (minY + maxY) / 2.0F;
-      ArrayList<Cube> sorted = new ArrayList<>(cubes);
-      for (Cube c : sorted) {
+      ArrayList<ItemIcons.Cube> sorted = new ArrayList<>(cubes);
+      for (ItemIcons.Cube c : sorted) {
          // painter order from the rotated depth of the cube's first corner
          float dx = c.x0 - cx;
          float dz = c.z0 - cz;
          c.sortKey = (dx * cos - dz * sin) + (dx * sin + dz * cos) + c.y0;
       }
       sorted.sort((a, b) -> Float.compare(a.sortKey, b.sortKey));
-      for (Cube c : sorted) {
+      for (ItemIcons.Cube c : sorted) {
          float[][] p = new float[8][];
          for (int i = 0; i < 8; i++) {
             int corner = i & 3;
@@ -451,9 +451,9 @@ public final class ItemIcons {
                (rx + rz) * 0.5F + dy
             };
          }
-         out.add(new IconQuad(quad(p[4], p[5], p[6], p[7]), c.r * 1.15F + 0.03F, c.g * 1.15F + 0.03F, c.b * 1.15F + 0.03F, 1.0F));
-         out.add(new IconQuad(quad(p[0], p[4], p[7], p[3]), c.r * 0.62F, c.g * 0.62F, c.b * 0.62F, 1.0F));
-         out.add(new IconQuad(quad(p[1], p[2], p[6], p[5]), c.r * 0.4F, c.g * 0.4F, c.b * 0.4F, 1.0F));
+         out.add(new ItemIcons.IconQuad(quad(p[4], p[5], p[6], p[7]), c.r * 1.15F + 0.03F, c.g * 1.15F + 0.03F, c.b * 1.15F + 0.03F, 1.0F));
+         out.add(new ItemIcons.IconQuad(quad(p[0], p[4], p[7], p[3]), c.r * 0.62F, c.g * 0.62F, c.b * 0.62F, 1.0F));
+         out.add(new ItemIcons.IconQuad(quad(p[1], p[2], p[6], p[5]), c.r * 0.4F, c.g * 0.4F, c.b * 0.4F, 1.0F));
       }
    }
 
@@ -461,7 +461,7 @@ public final class ItemIcons {
       return new float[]{var0[0] + 0.5F, -var0[1] + 0.5F, var1[0] + 0.5F, -var1[1] + 0.5F, var2[0] + 0.5F, -var2[1] + 0.5F, var3[0] + 0.5F, -var3[1] + 0.5F};
    }
 
-   private static List<IconQuad> glyph(int var0, String var1) {
+   private static List<ItemIcons.IconQuad> glyph(int var0, String var1) {
       float[] var2 = new float[]{0.55F, 0.55F, 0.58F};
       float[] var3 = new float[]{0.78F, 0.6F, 0.29F};
       int var4 = -1;
@@ -563,7 +563,7 @@ public final class ItemIcons {
     * tick sits top-left, and 3 diagonal speckle dots in the accent (or the
     * egg's spot color) sit in the upper third. 19 quads; the 0.055 rim is
     * ~1 px at the 16 px hotbar, ~2 px at the 40 px inventory slot. */
-   private static void egg(List<IconQuad> var0, float[] var1, float[] var2, String var3) {
+   private static void egg(List<ItemIcons.IconQuad> var0, float[] var1, float[] var2, String var3) {
       float[] var4 = var3 != null ? hex(var3) : var2;
       float[] var5 = new float[]{0.16F, 0.34F, 0.58F, 0.58F, 0.54F, 0.46F, 0.36F};
 
@@ -581,8 +581,8 @@ public final class ItemIcons {
       rect(var0, 0.62F, 0.315F, 0.07F, 0.055F, var4);
    }
 
-   private static void rect(List<IconQuad> var0, float var1, float var2, float var3, float var4, float[] var5) {
-      var0.add(new IconQuad(new float[]{var1, var2, var1 + var3, var2, var1 + var3, var2 + var4, var1, var2 + var4}, var5[0], var5[1], var5[2], 1.0F));
+   private static void rect(List<ItemIcons.IconQuad> var0, float var1, float var2, float var3, float var4, float[] var5) {
+      var0.add(new ItemIcons.IconQuad(new float[]{var1, var2, var1 + var3, var2, var1 + var3, var2 + var4, var1, var2 + var4}, var5[0], var5[1], var5[2], 1.0F));
    }
 
    /** v6.0 EGGS: channel-clamped scale+lift tint (shade(c, 0.62, 0) darkens a
@@ -595,7 +595,7 @@ public final class ItemIcons {
       };
    }
 
-   private static void handle(List<IconQuad> var0, float[] var1) {
+   private static void handle(List<ItemIcons.IconQuad> var0, float[] var1) {
       for (int var2 = 0; var2 < 6; var2++) {
          float var3 = (float)var2 / 6.0F;
          float var4 = (float)(var2 + 1) / 6.0F;
@@ -603,10 +603,10 @@ public final class ItemIcons {
       }
    }
 
-   private static void box(List<IconQuad> var0, float var1, float var2, float var3, float var4, float[] var5) {
-      var0.add(new IconQuad(new float[]{var1, var2, var1 + var3, var2, var1 + var3, var2 + var4, var1, var2 + var4}, var5[0], var5[1], var5[2], 1.0F));
+   private static void box(List<ItemIcons.IconQuad> var0, float var1, float var2, float var3, float var4, float[] var5) {
+      var0.add(new ItemIcons.IconQuad(new float[]{var1, var2, var1 + var3, var2, var1 + var3, var2 + var4, var1, var2 + var4}, var5[0], var5[1], var5[2], 1.0F));
       var0.add(
-         new IconQuad(
+         new ItemIcons.IconQuad(
             new float[]{var1, var2 + var4 - 0.03F, var1 + var3, var2 + var4 - 0.03F, var1 + var3, var2 + var4, var1, var2 + var4},
             var5[0] * 0.55F,
             var5[1] * 0.55F,
@@ -616,9 +616,9 @@ public final class ItemIcons {
       );
    }
 
-   private static void ingot(List<IconQuad> var0, float var1, float var2, float[] var3, float[] var4) {
+   private static void ingot(List<ItemIcons.IconQuad> var0, float var1, float var2, float[] var3, float[] var4) {
       var0.add(
-         new IconQuad(
+         new ItemIcons.IconQuad(
             new float[]{var1 + 0.05F, var2 + 0.07F, var1 + 0.25F, var2 + 0.07F, var1 + 0.25F, var2 + 0.18F, var1 + 0.05F, var2 + 0.18F},
             var4[0],
             var4[1],
@@ -627,12 +627,12 @@ public final class ItemIcons {
          )
       );
       var0.add(
-         new IconQuad(
+         new ItemIcons.IconQuad(
             new float[]{var1 + 0.05F, var2 + 0.07F, var1, var2 + 0.18F, var1 + 0.2F, var2 + 0.3F, var1 + 0.25F, var2 + 0.18F}, var3[0], var3[1], var3[2], 1.0F
          )
       );
       var0.add(
-         new IconQuad(
+         new ItemIcons.IconQuad(
             new float[]{var1 + 0.05F, var2 + 0.18F, var1, var2 + 0.18F, var1, var2 + 0.3F, var1 + 0.05F, var2 + 0.3F},
             var3[0] * 0.6F,
             var3[1] * 0.6F,
@@ -641,7 +641,7 @@ public final class ItemIcons {
          )
       );
       var0.add(
-         new IconQuad(
+         new ItemIcons.IconQuad(
             new float[]{var1 + 0.25F, var2 + 0.18F, var1 + 0.2F, var2 + 0.3F, var1 + 0.05F, var2 + 0.3F, var1 + 0.05F, var2 + 0.18F},
             var3[0] * 0.75F,
             var3[1] * 0.75F,
@@ -651,8 +651,8 @@ public final class ItemIcons {
       );
    }
 
-   private static void diamond(List<IconQuad> var0, float var1, float var2, float var3, float[] var4) {
-      var0.add(new IconQuad(new float[]{var1 - var3, var2, var1, var2 - var3, var1 + var3, var2, var1, var2 + var3}, var4[0], var4[1], var4[2], 1.0F));
+   private static void diamond(List<ItemIcons.IconQuad> var0, float var1, float var2, float var3, float[] var4) {
+      var0.add(new ItemIcons.IconQuad(new float[]{var1 - var3, var2, var1, var2 - var3, var1 + var3, var2, var1, var2 + var3}, var4[0], var4[1], var4[2], 1.0F));
    }
 
    private static float[] cyan() {
@@ -716,11 +716,11 @@ public final class ItemIcons {
 
    public static final class IconSpec {
       public final int itemId;
-      public final Kind kind;
+      public final ItemIcons.Kind kind;
       public final String modelKey;
       public final String glyphKey;
 
-      IconSpec(int var1, Kind var2, String var3, String var4) {
+      IconSpec(int var1, ItemIcons.Kind var2, String var3, String var4) {
          this.itemId = var1;
          this.kind = var2;
          this.modelKey = var3;

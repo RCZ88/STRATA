@@ -1,0 +1,2 @@
+total FLORA_PROP_MODELS: 48
+entries with NO base/species in region_flora.json: 0

@@ -65,6 +65,10 @@ public final class HandRenderer {
    private int headModelMk = -1;
    /** Set by Main each frame: the mk level of the held weapon stack. */
    public int heldMk = 1;
+   /** R25 (R24 W-C/W-E): the micro-refinement temper rank of the held stack
+    *  (the +0..+20 calibration ladder folded into the four bands in fives),
+    *  set by Main next to heldMk - drives the temper glow + chime pitch. */
+   public int heldRefineRank;
    private double tA;
    private double tB;
    private double tC;

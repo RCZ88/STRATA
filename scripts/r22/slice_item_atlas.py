@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 ASSETS = os.path.join(ROOT, 'design', 'rmlui_prod_assets')
 OUT = os.path.join(ROOT, 'src', 'main', 'resources', 'rmlui_prod', 'tex', 'items')
-ATLAS = 1024
+ATLAS = 2048  # R23 W1: matches the 2048 atlas of the full-registry capture
 CELL = 64
 
 from PIL import Image

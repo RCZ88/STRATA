@@ -122,7 +122,7 @@ public final class SfxV2 {
                   String name = ro.has("name") ? ro.get("name").getAsString() : "?";
                   // routing law for audio: a v2 recipe may never take a v1
                   // cue's name (that would silently replace v1 playback).
-                  if (CueBank.TABLE.containsKey(name) || Synth.rendersNatively(name)) {
+                  if (bf.audio.CueBank.TABLE.containsKey(name) || Synth.rendersNatively(name)) {
                      ErrorLedger.report(ErrorLedger.Kind.SYSTEM, "sfx", name,
                         "a v2 recipe claims the name of a LIVE v1 cue - refused (v1 playback is never shadowed)");
                      continue;

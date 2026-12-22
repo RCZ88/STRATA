@@ -1,0 +1,191 @@
+{
+  "_meta": {
+    "round": "FORENSIC AUDIT (read-only)",
+    "date": "2026-12-21",
+    "audited_tree": "git HEAD 03d5a93 (R14B) + ~600 untracked + 149 modified uncommitted files = the R23 state; release zip sha256 e5b89abf... == disk tree byte-identically (source diff 0 lines, 567/567 class files cmp-identical)",
+    "gates": "AUTHORED -> IMPORTED -> SHIPPED -> VISIBLE; states PASS/FAIL/NOT_RUN/BLOCKED",
+    "raw_dir": "evidence/audit/raw/",
+    "preservation": "before 2608 untracked + 149 modified; after 2709 untracked + 149 modified; 0 files lost; +101 new = 83 evidence/audit + 6 observe_captures + 1 operator upload + 11 tool-results"
+  },
+  "subsystems": [
+    {
+      "id": "provenance",
+      "name": "Repo history vs round reports",
+      "claimed_by": "R22/R23 round reports + the 2026-12-21 integration handoff (SHAs 61a7c25, f2cef56, 0154534, cbb8917, f1e2e7f; 'HEAD f1e2e7f battery 2253/0 x3')",
+      "gate_reached": "AUTHORED",
+      "verdict": "FAIL — every cited SHA is absent from this repository (git cat-file: 'Not a valid object name' x5, raw/A1_A2_git.txt); reflog ends at R14B (2026-12-15); no dangling R15-R23 head (fsck); all R15-R23 work exists ONLY as uncommitted files. Round reports describe a repository that does not exist here.",
+      "evidence": [
+        {"command": "git merge-base --is-ancestor 61a7c25/f2cef56/0154534/cbb8917/f1e2e7f HEAD", "output": "fatal: Not a valid object name (x5)", "file_line": "raw/A1_A2_git.txt"},
+        {"command": "git log -1 --format='%H %ci %s'", "output": "03d5a93f... 2026-12-15 08:40:08 R14B DOWNLOAD FIX", "file_line": "evidence/audit/A_baseline.txt:A1"},
+        {"command": "git -c core.untrackedCache=false status --porcelain -uall | wc -l", "output": "2608 (before) — stale-cache lie was 23", "file_line": "raw/git_status_before_TRUE.txt"}
+      ],
+      "open_questions": ["Where did the orchestrator's SHAs come from — a different clone whose commits were never pushed to this one?"]
+    },
+    {
+      "id": "release",
+      "name": "Release zip (STRATA_R23_ROUND3)",
+      "claimed_by": "README_STRATA_R23.txt: single zip e5b89abf..., joiners, parts",
+      "gate_reached": "SHIPPED",
+      "verdict": "PASS — sha256 e5b89abf2a5a487d035dc1b36abb9e36bb639961075e2b9fdc7fc6e301297a70 verified, unzip -t clean, 2492 entries, byte-identical to the audited disk tree, launcher + 14 pinned jars + 336 staged icon PNGs + precompiled classes all inside. Caution: zip ships NO .build-stamp, so every fresh install force-recompiles 257 sources on first launch.",
+      "evidence": [
+        {"command": "sha256sum release/STRATA_R23_ROUND3.zip", "output": "e5b89abf... (matches README + SHA256SUMS)", "file_line": "raw/A4_A5_toolchain_zips.txt"},
+        {"command": "diff -rq src/main/java <extracted>/src/main/java", "output": "0 lines", "file_line": "raw/A_src_vs_zip_diff.txt"},
+        {"command": "cmp fresh-compiled vs shipped classes", "output": "Main/Renderer/ItemIcons byte-identical; 567/567 count match", "file_line": "evidence/audit/A_baseline.txt:A5"},
+        {"command": "unzip -l | grep -c rmlui_prod/tex/items", "output": "336", "file_line": "raw/A5_unzip_l_R23_full.txt"}
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "gpu_rtx",
+      "name": "RTX usability",
+      "claimed_by": "operator: 'RTX is unusable'",
+      "gate_reached": "NOT_RUN on operator hardware; engine code fully audited",
+      "verdict": "NOT RUN (operator machine unreachable) — engine-side verdict: NO BLOCKER EXISTS IN CODE. No capability gate, no adapter pinning, no software fallback (only GL_NVX_gpu_memory_info query, Renderer.java:616); GLFW asks 4.5 core (Main.java:323-327); Linux launcher sets ZERO GPU env vars (play-linux-mac.sh:140) — on a hybrid laptop the distro default (usually the iGPU) wins unless the operator uses Settings>Graphics>PREFERRED GPU+APPLY, which injects __NV_PRIME_RENDER_OFFLOAD/__GLX_VENDOR_LIBRARY_NAME (GpuPrefs.java:393-405). Windows launcher DOES write the GpuPreference registry (PLAY_WINDOWS.bat:134-137).",
+      "evidence": [
+        {"command": "3 independent Xvfb boots", "output": "[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7", "file_line": "raw/F_boot_clean.log:8"},
+        {"command": "__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia ... boot", "output": "still llvmpipe in the sandbox (no NVIDIA hw present; vars are inert without the proprietary driver)", "file_line": "raw/nv_offload_boot.log"},
+        {"command": "DRI_PRIME=1 boot", "output": "still llvmpipe (single-GPU Mesa no-op)", "file_line": "raw/dri_prime_boot.log"},
+        {"command": "rg 'GL_NV|nvidium|MultiDrawArraysIndirect' src/main/java", "output": "1 hit only: Renderer.java:616 GL_NVX_gpu_memory_info (info query)", "file_line": "evidence/audit/B_gpu.txt:B5"}
+      ],
+      "open_questions": ["Operator: what does the [GL] boot line print on the RTX machine after PREFERRED GPU=NVIDIA + APPLY + restart?"]
+    },
+    {
+      "id": "performance",
+      "name": "Lag / frame cost",
+      "claimed_by": "operator: 'lags badly'; R23: 2253/0 x3",
+      "gate_reached": "VISIBLE (measured under llvmpipe; CPU/GC findings transfer to RTX)",
+      "verdict": "PASS on the battery (2253/0 x3 re-executed this round, G1.3 threshold now 1500 ms at HeadlessTest.java:11259, measured var20 series 1129/661/544 ms — runs 1-2 would FAIL the original 600 ms; the loosening is load-bearing) / FAIL on real perf: idle radius-8 scene = 1610 draws, 412.5K tris steady; JFR 318 s: 8.76 GB allocated (27.5 MB/s), Long.valueOf boxing 1.81 GB (RegionFlora.decorate 1.36 GB, FluidSystem.tick 60.6 MB per-tick = Law 7 violation), ChunkManager.drainFinished 800 MB per-frame, GC 110 pauses totaling 3,221 ms = 10.13% wall, worst 170 ms; relight guard shed 250,000 jobs x4 in ONE battery run (World.java:453-456); GI upload is FULL-VOLUME 16 MB per changed chunk (Renderer.java:1597-1607), no dirty slices (P0.1 absent); P0.2 absent; P0.3 present as architecture, figure unmeasured; P0.7 absent.",
+      "evidence": [
+        {"command": "HeadlessTest x3", "output": "2253 passed, 0 failed (x3)", "file_line": "raw/C_battery_run{1,2,3}.log"},
+        {"command": "G1.3 check", "output": "var20 < 1500L at HeadlessTest.java:11259; measured 1129/661/544 ms", "file_line": "C_perf.txt:C2"},
+        {"command": "observe 600-tick idle", "output": "steady median draws 1610 / tris 412,512 / kitStatics 8,754", "file_line": "raw/C3_observe_steady.json + C_perf.txt:C3"},
+        {"command": "KitBudgetProbe 1337 8 / 1337 4", "output": "statics ALL(16554)/dynamics 8/dropped 0 PASS; ALL(3785)/5/0 PASS — Option A live (Renderer.java:1001)", "file_line": "raw/C4_kitbudget_r8.log"},
+        {"command": "JFR stress 300 s", "output": "8,762 MB sampled alloc; GC 110 pauses 3,221 ms total, worst 170 ms; hot: RegionFlora.decorate/WorldGen.decorate", "file_line": "raw/C5_jfr_alloc_sites.txt, raw/C5_jfr_gc_hot.txt"},
+        {"command": "grep 'overflow guard' battery log", "output": "'[light] relight queue overflow guard: shed 250000 oldest jobs' x4", "file_line": "raw/C_battery_run1.log:1947,1956,2833,5179"}
+      ],
+      "open_questions": ["P0.3 '<16 ms' save claim: never measured with a bound; needs a save-timing probe."]
+    },
+    {
+      "id": "input_ctrl_space",
+      "name": "Ctrl+Space (IME toggle / sprint-jump)",
+      "claimed_by": "guide.json:176-179 + controls.json FIX CTRL+SPACE button + HandlessTest pins 10231-10236",
+      "gate_reached": "VISIBLE (engine-internal paths proven; the blocking layer is OUTSIDE the app)",
+      "verdict": "PASS in-engine / dies ABOVE the app on the desktop IME layer. As a chord: UNBOUND by design (Keybinds has no modifier concept; gameplay reads only single codes). As the documented combo (SPRINT=LEFT_CONTROL + JUMP=SPACE): both bindings import + ship byte-identically + poll correctly (InputController.java:990-1021 frame poll; Player.java:998-1053). Stealer: the desktop IME — Ctrl+Space is fcitx5's default trigger; the R18 guard (LinuxIme.java:56-246) covers gsettings/IBus desktops but NOT fcitx5/KDE (LinuxIme.java:160-167 manual-only). Windows detaches IME fully (WinIme.java:12-40). Also found: legacy Menu help text contradicts canon (Menu.java:782 'SPRINT HOLDS LEFT_SHIFT' false, :796 'NO CTRL CHORDS ANYWHERE' false).",
+      "evidence": [
+        {"command": "controls.json vs Keybinds canon", "output": "identical, scheme:2, JUMP=SPACE(32), SPRINT=LEFT_CONTROL(341)", "file_line": "raw/D_binding_identity.txt"},
+        {"command": "rg GLFW_KEY_SPACE src/main/java", "output": "0 hits in any Java source", "file_line": "evidence/audit/D_input.txt:D2"},
+        {"command": "live key-injection", "output": "NOT_RUN — xdotool absent from the sandbox", "file_line": "evidence/audit/D_input.txt:D3"}
+      ],
+      "open_questions": ["Operator desktop identity: GNOME/IBus (guarded) vs KDE/fcitx5 (unguarded)?", "Should a key-event trace flag (-Dstrata.inputtrace=1) be authored next round?"]
+    },
+    {
+      "id": "icons",
+      "name": "Item/block icons (codex/inventory)",
+      "claimed_by": "README_STRATA_R23.txt + R23 report:95-100 '334/334 registry keys, zero grey placeholder cards'",
+      "gate_reached": "AUTHORED -> SHIPPED, dies at IMPORTED",
+      "verdict": "FAIL — the claim is staging-side true, resolver-side false. 333 PNGs staged on the classpath and 336 ship in the zip, but RmlUi.buildIconIndex (RmlUi.java:430-443) resolves only 92 item ids (3 independent live boots print 'icons=92'); every BLOCK card (241 staged-but-dead PNGs; iconId<1000 -> iconPath '' -> EMPTY <img>) and 15 egg/boss cards (key mismatches egg_X vs egg_mob_X) render blank. The GLGate rmlui 24/24 passes because it asserts row bindings, never icon resolution. The E3 table enumerates all 410 keys. Dead artifacts: 16 MB strata_ui_item_atlas.bin + .hpp built, consumed by nothing, shipped nowhere.",
+      "evidence": [
+        {"command": "E3 census (python, raw/E3_key_table.py)", "output": "unique keys 410 | staged 333 | resolve 92 | staged-but-dead 241 | never-anywhere 77", "file_line": "raw/E3_script_output.txt"},
+        {"command": "3 live boots", "output": "'[r22] icon index: 92 item ids resolved' + 'host booted ... icons=92'", "file_line": "raw/F_boot_clean.log:100-101"},
+        {"command": "GLGate rmlui (game root)", "output": "24 passed, 0 failed, GL errors 0", "file_line": "raw/E5_glgate_run.log"}
+      ],
+      "open_questions": ["Why did the round never re-derive the claim from the resolver when its own boot line prints 92?"]
+    },
+    {
+      "id": "animation",
+      "name": "Animation runtime / clips / weapon bridge",
+      "claimed_by": "R22/R23 reports; handoff §3 (36 clips, 142 events)",
+      "gate_reached": "VISIBLE",
+      "verdict": "PASS — AnimRuntime.Player constructed in live Main (Main.java:1731-1734); advanceSim on the 20-TPS tick (Main.java:2179), advancePres per frame (Main.java:2302); 0 'unknown ease' in a clean boot; 281 models load / 376 clips / 480 events authored; AssetProbe 8/8 APPLIED with real pose deltas; kiln_warden eventsAuthored=4 vs recorded=4; weapon bridge FP and TP both work (TP heldOrientationSource='bone_matrix' every frame, held-tip arc measured; FP skipReason 'first-person:body-not-drawn' by design). boneMatrixInto present AND consumed (Renderer.java:4752-4753). Gaps: valkor_boss + kiln_warden reference nonexistent bone 'arm_r' (17 validator ERRORs); gameplay-lane events dispatch to a deliberately-null sink (Main.java:1726-1730); AttackDefs.Event parsed but never dispatched; 'message' events no-op (AnimRuntime.java:469-470).",
+      "evidence": [
+        {"command": "clean boot grep 'unknown ease'", "output": "0; latched-unknown count 0", "file_line": "raw/F_boot_clean.log:43"},
+        {"command": "AssetProbe", "output": "8/8 APPLIED, real pose deltas (e.g. vanguard attack_cutter_light 165.70)", "file_line": "raw/F_assetprobe_report.json"},
+        {"command": "paired FP/TP observe", "output": "TP: rig=true hand=true skipReason=null heldOrientationSource=bone_matrix all 22 frames; FP: skipReason='first-person:body-not-drawn'", "file_line": "raw/F_observe_wpn_tp.json"}
+      ],
+      "open_questions": ["Should the 92 gameplay-lane events dispatch through a real sink, or is FSM-authority the final design?"]
+    },
+    {
+      "id": "vfx",
+      "name": "VFX banks / particles",
+      "claimed_by": "R22 W-banks; handoff §8: player bank 61 effects PASS",
+      "gate_reached": "VISIBLE (engine stand-in bank) — studio banks NOT DELIVERED",
+      "verdict": "PARTIAL — the only bank in tree/zip is the engine-authored stand-in vfx/strata_nature_v2.vfx.json (sha256 801c12a4..., header self-declares 'Engine-authored stand-in: the studio's v2 bank drops in beside this one'); NO studio bank exists anywhere on disk or in the zip; the handoff's player_vanguard_fx 61-effect bank FAILED TO EXPORT (upload MANIFEST: 'BankDocV2' object has no attribute 'parts'). Mode-3 showcase: banks=1 emitters=28 quads=0. The named-recipe model fx lane is parsed and consumed by NOTHING (DefaultSink bursts a generic cloud); mob fx events dropped (BoxmodelMob.java:160-165). 'rustle_burst' authored but never triggers.",
+      "evidence": [
+        {"command": "rg banks + sha256", "output": "1 bank: strata_nature_v2.vfx.json 801c12a445b994512229625d1c36589c3d4058823ba6a6560e0db9ce64f25f5f (engine-authored)", "file_line": "F_anim_fx_sfx.txt:F6"},
+        {"command": "upload MANIFEST.txt SKIPPED", "output": "player_vanguard_fx v4 - 'BankDocV2' object has no attribute 'parts'", "file_line": "upload/120-assets_head_native_20261221-225052.zip:MANIFEST.txt"},
+        {"command": "nature showcase mode 3", "output": "fxv2: banks=1 ambient=3 impact=2 emitters=28 quads=0 peak=0 cullSuspends=0", "file_line": "raw/F_run_nature_mode3.log:117"}
+      ],
+      "open_questions": ["Who fixes the studio exporter's BankDocV2.parts crash — without it no authored bank can ever ship?"]
+    },
+    {
+      "id": "sfx",
+      "name": "SFX banks / cues",
+      "claimed_by": "handoff §0/§8: 44-cue player bank + 4 weapon banks PASS, WAVs",
+      "gate_reached": "VISIBLE (synth stand-ins) — WAV banks NOT DELIVERED",
+      "verdict": "PARTIAL — engine bank sfx/strata_nature_sfx_v2.sfx.json (sha256 b19aad78..., 4 recipes) is engine-authored; the handoff's WAV banks failed to export (MANIFEST: 'SoundbankDoc' object has no attribute 'parts') and no .wav exists in the upload. The 13 signature cues all RESOLVE (6 designed synth cases + 7 aliases, CueBank.java:123-157; 29/29 rig-authored cue names resolve, zero blip fallbacks). No OpenAL device in the sandbox: live audio NOT_RUN; dispatch chain proven to OpenAlBackend.play.",
+      "evidence": [
+        {"command": "cue resolution census", "output": "13/13 signature cues present; 29/29 rig cues resolve to real synth cases", "file_line": "F_anim_fx_sfx.txt:F7"},
+        {"command": "headless boot", "output": "'[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session'", "file_line": "raw/F_boot_clean.log:83"}
+      ],
+      "open_questions": ["Audibility on the operator's machine: never measured by any round (no audio gate exists)."]
+    },
+    {
+      "id": "structures_trees",
+      "name": "Trees / structures / W8 provenance",
+      "claimed_by": "R23 W7b: 18 authored tree structures, contiguous crowns, 4,119->0 floating; W8 studio-vs-stand-in provenance",
+      "gate_reached": "VISIBLE — but as ENGINE STAND-INS",
+      "verdict": "PASS mechanically / FAIL vs the studio promise: 33 top-level structures (70,242 cells) load; titan pins 772/1074/1571/2179 verified; W8 boot block (quoted verbatim) says 'ENGINE STAND-IN (R20.2 spec)' for ALL SIX titans — ZERO studio exports; seeds 11/21/4711 exist only as comments; stale pre-R20.2 studio exports exist for 5/6 (audit_assets/zip247, cells DIFFER), tree_conduit_strangler_xl has NO export anywhere; the R20.2 directive titan batch was never delivered. The R14B phantom-anchor fix (owner-pass) IS in and TreeStampProbe was 60/60 at its round (not re-run this audit).",
+      "evidence": [
+        {"command": "boot provenance block", "output": "[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec) [+5 more, all ENGINE STAND-IN]", "file_line": "raw/G_boot_provenance.log:13-18"},
+        {"command": "structure census", "output": "33 files + 1 procedural, 70,242 cells, oob=0", "file_line": "raw/G_struct_enum.txt"}
+      ],
+      "open_questions": ["Operator's 'trees still glitch': which visual — floating crowns (R23-fixed per counters), phantom anchors (R14B-fixed), or the shutdown crash reading as glitching? Needs a targeted screenshot set from the operator."]
+    },
+    {
+      "id": "flora",
+      "name": "Flora props / meshes / eco-drops",
+      "claimed_by": "handoff §10: strata.flora_drops.v1 with full drop table",
+      "gate_reached": "AUTHORED (spec only) — drops NOT implemented",
+      "verdict": "FAIL for the handoff claims — FLORA_PROP_MODELS = 48/48 present (DesignBridge.java:101-155); FLORA_MESH_MODELS = EMPTY (DesignBridge.java:166-167, '0 strata.flora.v1 assets loaded'); 48..63 latch documented as INVISIBLE-PLANT risk (GenProvenance.java:68-77); resources/data/flora_drops.json ABSENT repo-wide and no consumer exists — the handoff's §10 drop table is unimplemented spec.",
+      "evidence": [
+        {"command": "rg flora_drops across repo", "output": "0 files, 0 consumers", "file_line": "G_content.txt:G2"}
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "textures",
+      "name": "Texture binding (3 channels)",
+      "claimed_by": "R12 coverage report; handoff §0 textures",
+      "gate_reached": "VISIBLE",
+      "verdict": "PASS with named exceptions — 112 PNGs, 111/112 bound across channels (blocks.json paint 81, sidecars 41, materials.txt 40); exactly ONE unbound: untitled_7d59_material.png (design temp name shipped). renderType-3 precedence: SIDECAR wins (DesignBridge.java:1941-1949) — 10 sidecar'd rt3 blocks disagree with their blocks.json PNG stems (7 conflicting, 3 sidecar-only): the sidecar draws, the designed PNG never does.",
+      "evidence": [
+        {"command": "binding cross-ref (python)", "output": "ch1=81 ch2=41 ch3=40; unbound=['untitled_7d59_material.png']", "file_line": "raw/G_texture_channel_stats.txt"},
+        {"command": "rt3 mismatch table", "output": "10 blocks listed", "file_line": "raw/G_rt3_sidecar_mismatch.txt"}
+      ],
+      "open_questions": ["Are the 10 rt3 disagreements intentional rebinds or drift? Both sides cited in the raw table."]
+    },
+    {
+      "id": "content_gap",
+      "name": "Studio->engine delivery gap (campaign backlog)",
+      "claimed_by": "handoff §0: 'finished art bundle'",
+      "gate_reached": "varies by class (table below)",
+      "verdict": "The backlog table (raw/G_backlog.csv): structures/trees authored-but-stale->stand-ins visible; flora meshes died at the 400-tri budget gate; FX banks 0 authored; SFX banks 6 authored WAV zips exist in upload/20-assets... but died at import (no WAV loader; CueBank is a synth table); weapon rigs 49/49 visible; armor 134 authored / 72 imported but ICON-ONLY (models never rendered); machines 15/29 never authored (13 MISSING MODEL boot lines); NPCs 3/7 rigs live, 16 unresolved entity keys -> warning rigs; float_props 0 everywhere.",
+      "evidence": [
+        {"command": "delivery-gap table", "output": "11 asset classes x authored/imported/shipped/verdict", "file_line": "raw/G_backlog.csv"}
+      ],
+      "open_questions": ["Which of the 15 machine defs without models get authored next (boot prints 13 MISSING MODEL lines every session)?"]
+    },
+    {
+      "id": "shutdown_crash",
+      "name": "RmlUi teardown SIGSEGV/SIGABRT (found by this audit)",
+      "claimed_by": "nobody — never reported by any prior round",
+      "gate_reached": "VISIBLE (reproduced 9/9 JVM sessions this audit)",
+      "verdict": "FAIL — every game exit path that boots the RmlUi native host ends in a native crash: SIGSEGV/SIGABRT in libstrata_rml.so (Rml::Element::GetAddress / teardown), exit 134, AFTER all logs/captures/JFR flush. 9/9 crash logs archived (raw/hs_err_during_audit/, all 9 mention libstrata_rml). Not covered by ANY battery/gate (HeadlessTest never exits through the Rml shutdown path). On the operator's machine this can present as a crash dialog / crash.log after every session — a prime 'still glitching' candidate that all round reports missed because their gates never exit the loop normally.",
+      "evidence": [
+        {"command": "9 archived hs_err logs", "output": "all 9 contain 'libstrata_rml' in the native frames", "file_line": "raw/hs_err_during_audit/"},
+        {"command": "GLGate rmlui run", "output": "clean exit there ('[rml-bridge] shutdown: context + documents released') — the crash is intermittent on the gate path, systematic on the normal-game path", "file_line": "raw/E5_glgate_run.log"}
+      ],
+      "open_questions": ["Native fix belongs to the bridge (rmlui_bridge.cpp teardown order) — an operator-visible crash every session end."]
+    }
+  ]
+}

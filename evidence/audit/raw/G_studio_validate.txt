@@ -1,0 +1,30 @@
+=== studio validate (error_overview) ===
+{
+ "ok": true,
+ "total": 0,
+ "assets": [],
+ "folders": []
+}
+
+=== full project inventory (get_bootstrap_state) ===
+total projects: 4
+asset=coffee_mug | folder= | track=prop | head=m1 | status=PASS | errors=0 | tag=v1
+asset=floodlight_pylon | folder= | track=auto | head=c1012a6 | status=PASS | errors=0 | tag=v1
+asset=rusted_iron | folder= | track=texture | head=t1 | status=PASS | errors=0 | tag=v1
+asset=stalker_mob | folder= | track=model | head=c2 | status=PASS | errors=0 | tag=v2
+
+=== six tree heads lookup (the canon tree/titan structures) ===
+tree_sluice_cedar_xl -> NOT IN THIS STUDIO WORKSPACE
+tree_spire_cypress_xl -> NOT IN THIS STUDIO WORKSPACE
+tree_cinder_banyan_xl -> NOT IN THIS STUDIO WORKSPACE
+tree_abyssal_mangrove_xl -> NOT IN THIS STUDIO WORKSPACE
+tree_conduit_strangler_xl -> NOT IN THIS STUDIO WORKSPACE
+tree_rift_helix_banyan_xl -> NOT IN THIS STUDIO WORKSPACE
+
+=== exports on disk for the six tree heads (audit_assets/zip247) ===
+tree_sluice_cedar_xl -> ['zip247/tree_sluice_cedar_xl/tree_sluice_cedar_xl_v2.structure.json']
+tree_spire_cypress_xl -> ['zip247/tree_spire_cypress_xl/tree_spire_cypress_xl_v2.structure.json']
+tree_cinder_banyan_xl -> ['zip247/tree_cinder_banyan_xl/tree_cinder_banyan_xl_v2.structure.json']
+tree_abyssal_mangrove_xl -> ['zip247/tree_abyssal_mangrove_xl/tree_abyssal_mangrove_xl_v2.structure.json']
+tree_conduit_strangler_xl -> NO EXPORT on disk
+tree_rift_helix_banyan_xl -> ['zip247/tree_rift_helix_banyan_xl/tree_rift_helix_banyan_xl_v2.structure.json']

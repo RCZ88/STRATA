@@ -1,0 +1,100 @@
+$ rg -n 'GLFW_KEY_SPACE|KEY_SPACE' src/main/java (java sources)
+(no matches)
+
+$ rg -n 'GLFW_KEY_SPACE|KEY_SPACE' src/main/resources
+(no matches)
+
+$ rg -n --type java -i 'ctrl' src/main/java (full)
+src/main/java/bf/util/LinuxIme.java:21: * HWND (imm32 ImmAssociateContext) so OS hotkeys like Ctrl+Space stop
+src/main/java/bf/util/LinuxIme.java:28: * Fedora ships Ctrl+Space as a live switch-input-source/ibus trigger by
+src/main/java/bf/util/LinuxIme.java:32: * game's canon scheme holds LEFT CTRL (sprint) + SPACE (jump) constantly,
+src/main/java/bf/util/LinuxIme.java:36: *   2. STRIP the entries that are exactly Ctrl+Space (Primary+space in GTK
+src/main/java/bf/util/LinuxIme.java:38: *      so input switching stays available — just not on Ctrl+Space while
+src/main/java/bf/util/LinuxIme.java:55:   /** schema | key pairs that can carry the Ctrl+Space hijack */
+src/main/java/bf/util/LinuxIme.java:67:   public static final int CLEAN = 2;    // nothing carried ctrl+space
+src/main/java/bf/util/LinuxIme.java:136:      // 1) snapshot + find ctrl+space entries
+src/main/java/bf/util/LinuxIme.java:144:         boolean hadCtrlSpace = false;
+src/main/java/bf/util/LinuxIme.java:148:            if (isPlainCtrlSpace(entry)) {
+src/main/java/bf/util/LinuxIme.java:149:               hadCtrlSpace = true;
+src/main/java/bf/util/LinuxIme.java:154:         if (hadCtrlSpace) {
+src/main/java/bf/util/LinuxIme.java:165:            System.out.println("[ime-linux] (or System Settings > Shortcuts > Input Method: clear the Ctrl+Space trigger)");
+src/main/java/bf/util/LinuxIme.java:181:            System.out.println("[ime-linux] guarded " + s[0] + " " + s[1] + ": removed Ctrl+Space -> " + s[2]);
+src/main/java/bf/util/LinuxIme.java:268:         case ACTIVE -> "OS HOTKEY GUARD ACTIVE - Ctrl+Space stripped from the desktop input switcher (restores on exit)";
+src/main/java/bf/util/LinuxIme.java:269:         case CLEAN -> "OS HOTKEY GUARD CLEAN - no desktop binding carries Ctrl+Space";
+src/main/java/bf/util/LinuxIme.java:277:   /** '<Control>space' / '<Primary>space' / 'Control+space' == exactly Ctrl+Space */
+src/main/java/bf/util/LinuxIme.java:278:   public static boolean isPlainCtrlSpace(String token) {
+src/main/java/bf/util/WinIme.java:33:               System.out.println("[ime] Windows IME detached from the game window - OS hotkeys like Ctrl+Space no longer fire in-game");
+src/main/java/bf/game/InputController.java:93:   /** v5.9.1: Linux IME (ibus/fcitx) grabs CTRL+SPACE as the input-method
+src/main/java/bf/game/InputController.java:352:                           // R14 C2: caret keys + ctrl A/C/V/X/Z/Y consumed by
+src/main/java/bf/game/Keybinds.java:339:      // v5.6.3: CANON CONTROL LAW (Track 1). Left Ctrl = SPRINT (ground + flight
+src/main/java/bf/game/Keybinds.java:370:         System.out.println("[keybinds] control scheme v2 (canon): LEFT CTRL = sprint, LEFT SHIFT = crouch/descend"
+src/main/java/bf/ui/Console.java:44:   /** R14 C2: keyboard editing chords (arrows/home/end + ctrl A/C/V/X/Z/Y).
+src/main/java/bf/gfx/SettingsLayout.java:14:   public static final float CTRL_H = 28.0F;
+src/main/java/bf/ui/CommandDispatcher.java:756:                     this.console.say("keybinds (canon: LEFT CTRL = sprint, LEFT SHIFT = crouch/descend, SPACE = jump/ascend):");
+src/main/java/bf/ui/prod/Screens.java:1687:            // R18 W1: re-run the Fedora Ctrl+Space guard on demand and
+src/main/java/bf/ui/prod/Screens.java:1692:                        ? "NO CONFLICTING DESKTOP BINDING FOUND" : "CTRL+SPACE GUARD APPLIED");
+src/main/java/bf/ui/kit/KitText.java:13: *   Home/End: line edges      Ctrl+A: select all
+src/main/java/bf/ui/kit/KitText.java:14: *   Ctrl+C / Ctrl+X: copy / cut selection (clipboard via the host bridge)
+src/main/java/bf/ui/kit/KitText.java:15: *   Ctrl+V: paste at the caret (filtered to length and printable chars)
+src/main/java/bf/ui/kit/KitText.java:16: *   Ctrl+Z / Ctrl+Y: undo / redo (one-level ring, deliberate and bounded)
+src/main/java/bf/ui/kit/KitText.java:77:        boolean ctrl = (mods & 2) != 0;   // GLFW_MOD_CONTROL
+src/main/java/bf/ui/kit/KitText.java:104:                if (ctrl) {
+src/main/java/bf/ui/Menu.java:796:         {"p", "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE, SO IBUS/FCTITX IME USERS NEVER LOSE A KEY."},
+src/main/java/bf/debug/R14Checks.java:104:            tf.key(65, 0, 2); // ctrl+A
+src/main/java/bf/debug/R14Checks.java:105:            check("r14 kittext: ctrl+A selects all", tf.selStart() == 0 && tf.selEnd() == 11);
+src/main/java/bf/debug/R14Checks.java:107:            check("r14 kittext: ctrl+C copies the selection", clipBox[0].equals("hello world"));
+src/main/java/bf/debug/R14Checks.java:111:            tf.paste(); // ctrl+V path
+src/main/java/bf/debug/R14Checks.java:113:            tf.key(90, 0, 2); // ctrl+Z undo
+src/main/java/bf/debug/R14Checks.java:114:            check("r14 kittext: ctrl+Z undoes the paste", tf.text().isEmpty());
+src/main/java/bf/debug/R14Checks.java:635:            c.key(65, 2); // ctrl+A
+src/main/java/bf/debug/R14Checks.java:636:            c.key(67, 2); // ctrl+C
+src/main/java/bf/debug/R14Checks.java:637:            check("r14 console: ctrl+A + ctrl+C copies the whole line",
+src/main/java/bf/debug/R14Checks.java:641:            c.key(86, 2); // ctrl+V
+src/main/java/bf/debug/R14Checks.java:642:            check("r14 console: ctrl+V pastes at the caret",
+src/main/java/bf/debug/R18Checks.java:15: *   w1LinuxImeChecks()   — the Fedora Ctrl+Space desktop guard
+src/main/java/bf/debug/R18Checks.java:49:    * The Fedora Ctrl+Space guard against a FAKE gsettings store — proves
+src/main/java/bf/debug/R18Checks.java:81:         // -- 1) unit laws: the ctrl+space recognizer
+src/main/java/bf/debug/R18Checks.java:82:         check("r18/w1: recognizer takes <Control>space", LinuxIme.isPlainCtrlSpace("<Control>space"));
+src/main/java/bf/debug/R18Checks.java:83:         check("r18/w1: recognizer takes <Primary>space (GTK alias)", LinuxIme.isPlainCtrlSpace("<Primary>space"));
+src/main/java/bf/debug/R18Checks.java:84:         check("r18/w1: recognizer takes Control+space (ibus style)", LinuxIme.isPlainCtrlSpace("Control+space"));
+src/main/java/bf/debug/R18Checks.java:85:         check("r18/w1: recognizer REJECTS <Control><Shift>space", !LinuxIme.isPlainCtrlSpace("<Control><Shift>space"));
+src/main/java/bf/debug/R18Checks.java:86:         check("r18/w1: recognizer REJECTS <Super>space", !LinuxIme.isPlainCtrlSpace("<Super>space"));
+src/main/java/bf/debug/R18Checks.java:102:         check("r18/w1: switch-input-source-backward UNTOUCHED (shift chord is not plain ctrl+space)",
+src/main/java/bf/debug/R18Checks.java:121:         // -- 4) clean desktop: no ctrl+space anywhere
+src/main/java/bf/debug/R18Checks.java:124:         check("r18/w1: desktop without ctrl+space -> CLEAN", LinuxIme.applyGuard(script.toString(), restoreFile, 1L, dead, false) == LinuxIme.CLEAN);
+src/main/java/bf/debug/R18Checks.java:139:         // ^ the guard restored ['Hiragana'] (not a ctrl+space entry), the
+src/main/java/bf/debug/W3WaterChecks.java:325:      WaterOxygenAndTraversal.WaterOxygenController ctrl =
+src/main/java/bf/debug/W3WaterChecks.java:327:      boolean first = ctrl.tryConsumeHeavyWaterCell(25.0f, 60.0f);
+src/main/java/bf/debug/W3WaterChecks.java:329:            first && ctrl.getActiveHeavyWaterBufferDepthM() == 25.0f);
+src/main/java/bf/debug/W3WaterChecks.java:330:      boolean reConsume = ctrl.tryConsumeHeavyWaterCell(25.0f, 60.0f);
+src/main/java/bf/debug/W3WaterChecks.java:332:            !reConsume && ctrl.getActiveHeavyWaterBufferDepthM() == 25.0f);
+src/main/java/bf/debug/W3WaterChecks.java:335:      while (ctrl.getActiveHeavyWaterBufferDepthM() > 0.0f && ticksUsed < 1300) {
+src/main/java/bf/debug/W3WaterChecks.java:336:         ctrl.tickHeavyWaterBuffer(0.05f);
+src/main/java/bf/debug/W3WaterChecks.java:341:            ctrl.getActiveHeavyWaterBufferDepthM() == 0.0f && ticksUsed >= 1180 && ticksUsed <= 1260);
+src/main/java/bf/debug/W3WaterChecks.java:342:      boolean afterExpiry = ctrl.tryConsumeHeavyWaterCell(25.0f, 60.0f);
+src/main/java/bf/debug/GLGate.java:1656:         float ctrlDiff = regionDiffRatio(floraShotWith, without, w / 2 - 420, h / 2 - 40);
+src/main/java/bf/debug/GLGate.java:1669:            + " controlRegionDiff=" + String.format("%.3f%%", ctrlDiff * 100.0F)
+src/main/java/bf/debug/GLGate.java:1674:               + String.format("%.2f%%", plantDiff * 100.0F) + " vs control " + String.format("%.2f%%", ctrlDiff * 100.0F) + ")");
+src/main/java/bf/debug/GLGate.java:1677:               + String.format("%.2f%%", plantDiff * 100.0F) + " vs control " + String.format("%.2f%%", ctrlDiff * 100.0F) + ")");
+src/main/java/bf/debug/HeadlessTest.java:337:      // Ctrl+Space guard — docs/STRATA_CFB_002_R18_OPS_PLAN.md
+src/main/java/bf/debug/HeadlessTest.java:6551:         // v5.6.3 canon control law (Track 1): LEFT CTRL = sprint is the one
+src/main/java/bf/debug/HeadlessTest.java:6552:         // deliberate Ctrl bind; everything else movement-related must stay off
+src/main/java/bf/debug/HeadlessTest.java:6553:         // Ctrl so OS shortcuts (Ctrl+W, Ctrl+Q...) are never shadowed.
+src/main/java/bf/debug/HeadlessTest.java:6565:         check("p9 keybinds: only SPRINT sits on Ctrl - no other movement action does", var52);
+src/main/java/bf/debug/HeadlessTest.java:6567:            "p9 keybinds: canon law - sprint = LEFT_CTRL, sneak = LEFT_SHIFT, jump = SPACE",
+src/main/java/bf/debug/HeadlessTest.java:10231:            "keybinds: defaults are the canon control law (LEFT CTRL sprint / LEFT SHIFT sneak / SPACE jump)",
+src/main/java/bf/debug/HeadlessTest.java:11520:         // v5.6.3 (canon Track 1) flight contract - SPRINT (LEFT CTRL) BOOSTS fly speed
+src/main/java/bf/debug/HeadlessTest.java:11523:            "g2.4 flight: holding SPRINT (LEFT CTRL) while flying does NOT descend (vy="
+src/main/java/bf/water/WaterA1ContractTest.java:96:            WaterOxygenController ctrl = new WaterOxygenController();
+src/main/java/bf/water/WaterA1ContractTest.java:105:                ctrl.tickHeavyWaterBuffer(0.05f);
+src/main/java/bf/water/WaterA1ContractTest.java:110:                        ctrl.getActiveHeavyWaterBufferDepthM(), ctrl.heavyWaterSuppressesTier2Step, pr);
+src/main/java/bf/water/WaterA1ContractTest.java:111:                ctrl.tick(sink, reg, idx, tier, true, cr.undertowActive, 1, 4, pr.o2DrainMult, 0.05f, or);
+src/main/java/bf/water/WaterA1ContractTest.java:114:                        true, ctrl.heavyWaterRemainingSec, cr.undertowActive,
+src/main/java/bf/water/WaterA1ContractTest.java:124:        WaterOxygenController ctrl = new WaterOxygenController();
+src/main/java/bf/water/WaterA1ContractTest.java:128:            ctrl.tick(sink, reg, idx, WaterRegion.TIER_1_SUBMERGED, true, false,
+src/main/java/bf/entity/Player.java:996:      // v5.6.3 (canon Track 1): sprint (LEFT CTRL) boosts FLIGHT speed too - previously flying ignored
+src/main/java/bf/Main.java:356:            // R18 W1: the Linux twin — strips Ctrl+Space from the Fedora
+src/main/java/bf/Main.java:1664:            System.out.println("WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist");
+src/main/java/bf/Main.java:1675:            // v5.9.1: Linux IME hotkey warning - fcitx/ibus grab CTRL+SPACE
+src/main/java/bf/Main.java:1680:                     + " CTRL+SPACE is likely the IME hotkey: sprint-jump will not fire while the IME owns it."
+src/main/java/bf/Main.java:1683:               state.toast("IME OWNS CTRL+SPACE: SPRINT-JUMP WITH RIGHT-SHIFT+SPACE, OR FREE THE HOTKEY (IBUS-SETUP / FCITX5-CONFIGTOOL)");

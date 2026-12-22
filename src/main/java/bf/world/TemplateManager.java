@@ -22,8 +22,8 @@ import java.util.stream.Stream;
 
 public final class TemplateManager {
    private static final TemplateManager INSTANCE = new TemplateManager();
-   private final List<Template> templates = new ArrayList<>();
-   public Template selected;
+   private final List<TemplateManager.Template> templates = new ArrayList<>();
+   public TemplateManager.Template selected;
    public int ghostRot;
    public int ghostYOffset;
    public int[] ghostAt;
@@ -39,7 +39,7 @@ public final class TemplateManager {
       for (String var4 : new String[]{"hydro_power_station", "foundry_smelter_bay", "perimeter_floodlight_tower", "starter_workshop"}) {
          try (InputStream var5 = TemplateManager.class.getResourceAsStream("/templates/" + var4 + ".json")) {
             if (var5 != null) {
-               Template var6 = this.parse(new String(var5.readAllBytes(), StandardCharsets.UTF_8));
+               TemplateManager.Template var6 = this.parse(new String(var5.readAllBytes(), StandardCharsets.UTF_8));
                if (var6 != null) {
                   var6.key = var4;
                   var6.name = var4;
@@ -58,7 +58,7 @@ public final class TemplateManager {
             try (Stream<Path> var15 = Files.list(var14)) {
                var15.filter(var0 -> var0.toString().endsWith(".json")).forEach(var1 -> {
                   try {
-                     Template var2 = this.parse(Files.readString(var1));
+                     TemplateManager.Template var2 = this.parse(Files.readString(var1));
                      if (var2 != null) {
                         this.templates.add(var2);
                      }
@@ -76,7 +76,7 @@ public final class TemplateManager {
    private String keys() {
       StringBuilder var1 = new StringBuilder();
 
-      for (Template var3 : this.templates) {
+      for (TemplateManager.Template var3 : this.templates) {
          if (var1.length() > 0) {
             var1.append(", ");
          }
@@ -87,10 +87,10 @@ public final class TemplateManager {
       return var1.toString();
    }
 
-   private Template parse(String var1) {
+   private TemplateManager.Template parse(String var1) {
       try {
          JsonObject var2 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
-         Template var3 = new Template();
+         TemplateManager.Template var3 = new TemplateManager.Template();
          if (var2.has("key")) {
             var3.key = var2.get("key").getAsString();
          }
@@ -124,12 +124,12 @@ public final class TemplateManager {
       }
    }
 
-   public List<Template> all() {
+   public List<TemplateManager.Template> all() {
       return this.templates;
    }
 
-   public Template templateByKey(String var1) {
-      for (Template var3 : this.templates) {
+   public TemplateManager.Template templateByKey(String var1) {
+      for (TemplateManager.Template var3 : this.templates) {
          if (var3.key.equals(var1)) {
             return var3;
          }
@@ -138,13 +138,13 @@ public final class TemplateManager {
       return null;
    }
 
-   public static Template fromLandmark(World var0, String var1) {
+   public static TemplateManager.Template fromLandmark(World var0, String var1) {
       if (var0 != null && var0.gen.landmarks != null) {
          StructureLoader.Landmark var2 = var0.gen.landmarks.get(var1);
          if (var2 == null) {
             return null;
          } else {
-            Template var3 = new Template();
+            TemplateManager.Template var3 = new TemplateManager.Template();
             var3.key = var2.key;
             var3.name = var2.key;
             var3.w = var2.w;
@@ -177,7 +177,7 @@ public final class TemplateManager {
          case "list":
             StringBuilder var28 = new StringBuilder("templates: ");
 
-            for (Template var34 : this.all()) {
+            for (TemplateManager.Template var34 : this.all()) {
                var28.append(var34.key)
                   .append(var34.builtin ? "*" : "")
                   .append(" (")
@@ -208,7 +208,7 @@ public final class TemplateManager {
                      return "bad name";
                   }
 
-                  Template var30 = this.capture(this.sel1, this.sel2, var2);
+                  TemplateManager.Template var30 = this.capture(this.sel1, this.sel2, var2);
                   if (var30 == null) {
                      return "region capture failed";
                   }
@@ -244,9 +244,9 @@ public final class TemplateManager {
             if (var1.length < 3) {
                return "/template load <name>";
             } else {
-               Template var24 = null;
+               TemplateManager.Template var24 = null;
 
-               for (Template var32 : this.all()) {
+               for (TemplateManager.Template var32 : this.all()) {
                   if (var32.key.equals(var1[2].toLowerCase())) {
                      var24 = var32;
                      break;
@@ -284,7 +284,7 @@ public final class TemplateManager {
             }
 
             Object[] var8 = this.undo.pop();
-            Template var9 = (Template)var8[5];
+            TemplateManager.Template var9 = (TemplateManager.Template)var8[5];
             int var10 = (Integer)var8[3];
             int var11 = (Integer)var8[4];
             int var12 = (Integer)var8[0];
@@ -316,7 +316,7 @@ public final class TemplateManager {
       }
    }
 
-   private Template capture(int[] var1, int[] var2, World var3) {
+   private TemplateManager.Template capture(int[] var1, int[] var2, World var3) {
       int var4 = Math.min(var1[0], var2[0]);
       int var5 = Math.max(var1[0], var2[0]);
       int var6 = Math.max(1, Math.min(var1[1], var2[1]));
@@ -324,7 +324,7 @@ public final class TemplateManager {
       int var8 = Math.min(var1[2], var2[2]);
       int var9 = Math.max(var1[2], var2[2]);
       if (var5 - var4 <= 48 && var7 - var6 <= 48 && var9 - var8 <= 48) {
-         Template var10 = new Template();
+         TemplateManager.Template var10 = new TemplateManager.Template();
          var10.w = var5 - var4 + 1;
          var10.h = var7 - var6 + 1;
          var10.d = var9 - var8 + 1;
@@ -347,7 +347,7 @@ public final class TemplateManager {
       }
    }
 
-   private String serialize(Template var1) {
+   private String serialize(TemplateManager.Template var1) {
       JsonObject var2 = new JsonObject();
       var2.addProperty("key", var1.key);
       var2.addProperty("name", var1.name);
@@ -406,7 +406,7 @@ public final class TemplateManager {
       if (this.selected == null) {
          return "no template selected (/template load <name>)";
       } else {
-         Template var5 = this.selected;
+         TemplateManager.Template var5 = this.selected;
          int var6 = 0;
 
          for (int[] var8 : var5.cells) {
@@ -441,7 +441,7 @@ public final class TemplateManager {
       }
    }
 
-   public Map<Integer, int[]> materialsNeeded(Template var1, PlayerInventory var2) {
+   public Map<Integer, int[]> materialsNeeded(TemplateManager.Template var1, PlayerInventory var2) {
       HashMap<Integer, int[]> var3 = new HashMap<>();
 
       for (int[] var5 : var1.cells) {

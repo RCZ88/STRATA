@@ -151,7 +151,7 @@ public final class StructureLoader {
    );
    private final WorldGen gen;
    private final World world;
-   private final List<Landmark> landmarks = new ArrayList<>();
+   private final List<StructureLoader.Landmark> landmarks = new ArrayList<>();
    private long stampCount;
    private long foundationCells;
    private long carvedCells;
@@ -239,7 +239,7 @@ public final class StructureLoader {
          StringBuilder r9err = new StringBuilder();
 
          try {
-            Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class), r9err);
+            StructureLoader.Landmark var23 = this.parse((JsonObject)var1.fromJson(var21, JsonObject.class), r9err);
             if (var23 != null && var23.count > 0) {
                this.landmarks.add(var23);
             } else if (r9err.length() > 0) {
@@ -273,7 +273,7 @@ public final class StructureLoader {
       // documented fallback behaviour, but the count is reported at load.
       int r9authored = 0;
 
-      for (Landmark r9lm : this.landmarks) {
+      for (StructureLoader.Landmark r9lm : this.landmarks) {
          if (r9lm.hasAuthoredPlacement()) {
             r9authored++;
          }
@@ -296,7 +296,7 @@ public final class StructureLoader {
       // ROUND 10 report's limitations).
       int r10litCells = 0;
 
-      for (Landmark r10lm : this.landmarks) {
+      for (StructureLoader.Landmark r10lm : this.landmarks) {
          for (int r10i = 0; r10i < r10lm.count; r10i++) {
             if (r10lm.cellLight[r10i] > 0) {
                r10litCells++;
@@ -314,7 +314,7 @@ public final class StructureLoader {
       // studio blockform exports (seeds 11/21/4711) replace the engine
       // stand-ins (1104/3304/3307/6604 - R20.2 spec; 2204/4404 - mesh-species
       // conversion) under the SAME key, and this line flips to STUDIO EXPORT.
-      for (Landmark w8lm : this.landmarks) {
+      for (StructureLoader.Landmark w8lm : this.landmarks) {
          if (!w8lm.key.startsWith("tree_") || !w8lm.key.endsWith("_xl")) {
             continue;
          }
@@ -336,7 +336,7 @@ public final class StructureLoader {
 
       ArrayList var19 = new ArrayList();
 
-      for (Landmark var24 : this.landmarks) {
+      for (StructureLoader.Landmark var24 : this.landmarks) {
          var19.add(var24.key);
       }
 
@@ -383,7 +383,7 @@ public final class StructureLoader {
     *    the structure key, the material id, the alias and the texture in the
     *    reason, plus the fix (Rule 19: never default, never block-35).
     * Returns null with a reason in varErr on any violation. */
-   public Landmark parse(JsonObject var1, StringBuilder varErr) {
+   public StructureLoader.Landmark parse(JsonObject var1, StringBuilder varErr) {
       String varFmt = var1.has("format") && var1.get("format").isJsonPrimitive() && !var1.get("format").isJsonNull()
          ? var1.get("format").getAsString() : null;
       if (!"strata.structure.v1".equals(varFmt)) {
@@ -395,7 +395,7 @@ public final class StructureLoader {
          return null;
       }
 
-      Landmark var2 = new Landmark();
+      StructureLoader.Landmark var2 = new StructureLoader.Landmark();
       var2.key = var1.has("name") ? var1.get("name").getAsString() : "structure";
       var2.name = var2.key;
       var2.schemaVersion = varFmt;
@@ -774,12 +774,12 @@ public final class StructureLoader {
       return var2;
    }
 
-   public List<Landmark> all() {
+   public List<StructureLoader.Landmark> all() {
       return this.landmarks;
    }
 
-   public Landmark get(String var1) {
-      for (Landmark var3 : this.landmarks) {
+   public StructureLoader.Landmark get(String var1) {
+      for (StructureLoader.Landmark var3 : this.landmarks) {
          if (var3.key.equals(var1)) {
             return var3;
          }
@@ -789,12 +789,12 @@ public final class StructureLoader {
    }
 
    public int[] locateNear(String var1, int var2, int var3) {
-      Placement var4 = this.regionPlacement(var2, var3);
+      StructureLoader.Placement var4 = this.regionPlacement(var2, var3);
       return var4 != null && var4.landmark.key.equals(var1) ? new int[]{var4.ax, var4.ay, var4.az} : null;
    }
 
    public int[] spawnAnchor() {
-      Placement var1 = this.regionPlacement(0, 0);
+      StructureLoader.Placement var1 = this.regionPlacement(0, 0);
       return var1 == null ? null : new int[]{var1.ax, var1.ay, var1.az, var1.landmark != null ? 1 : 0};
    }
 
@@ -813,8 +813,8 @@ public final class StructureLoader {
    /** v5.9.1: public provenance accessor - the placement for a region (primary
    * landmark, falling back to the secondary waypost), used by the debug hover
    * tags (GenProvenance). */
-   public Placement placementForRegion(int var1, int var2) {
-      Placement var3 = this.regionPlacement(var1, var2);
+   public StructureLoader.Placement placementForRegion(int var1, int var2) {
+      StructureLoader.Placement var3 = this.regionPlacement(var1, var2);
       return var3 != null ? var3 : this.regionPlacementSecondary(var1, var2);
    }
 
@@ -828,7 +828,7 @@ public final class StructureLoader {
 
       for (int var6 = -1; var6 <= 1; var6++) {
          for (int var7 = -1; var7 <= 1; var7++) {
-            Placement var8 = this.regionPlacement(var4 + var6, var5 + var7);
+            StructureLoader.Placement var8 = this.regionPlacement(var4 + var6, var5 + var7);
             if (var8 == null) {
                var8 = this.regionPlacementSecondary(var4 + var6, var5 + var7);
             }
@@ -842,7 +842,7 @@ public final class StructureLoader {
       return null;
    }
 
-   private boolean placementCovers(Placement var1, int var2, int var3, int var4) {
+   private boolean placementCovers(StructureLoader.Placement var1, int var2, int var3, int var4) {
       return var2 >= var1.ax
          && var2 < var1.ax + var1.landmark.w
          && var4 >= var1.az
@@ -851,7 +851,7 @@ public final class StructureLoader {
          && var3 <= var1.ay + var1.landmark.h + 2;
    }
 
-   private Placement regionPlacement(int var1, int var2) {
+   private StructureLoader.Placement regionPlacement(int var1, int var2) {
       Rng var3 = Rng.seed2(this.world.seed, 22471, var1, var2);
       boolean var4 = var1 == 0 && var2 == 0;
       // v5.8: 0.85 -> 0.95 - every 176 m region now almost always gets its
@@ -859,7 +859,7 @@ public final class StructureLoader {
       if (!var4 && !var3.chance(0.95)) {
          return null;
       } else {
-         Landmark var5 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
+         StructureLoader.Landmark var5 = this.landmarks.get(Math.floorMod(var3.nextInt(), this.landmarks.size()));
          if (var4) {
             int var6 = Math.floorMod(var3.nextInt(), this.landmarks.size());
             var5 = this.landmarks.get(var6);
@@ -923,9 +923,9 @@ public final class StructureLoader {
             // ------------------------------------------------------------
             int varSt = this.gen.getStratumAt(var7 + var5.w / 2, var8 + var5.d / 2);
             if (!landmarkAllowedIn(var5.key, varSt, var24)) {
-               ArrayList<Landmark> varScoped = new ArrayList<>();
+               java.util.ArrayList<StructureLoader.Landmark> varScoped = new java.util.ArrayList<>();
 
-               for (Landmark varLm : this.landmarks) {
+               for (StructureLoader.Landmark varLm : this.landmarks) {
                   if (landmarkAllowedIn(varLm.key, varSt, var24)) {
                      varScoped.add(varLm);
                   }
@@ -969,7 +969,7 @@ public final class StructureLoader {
             if (var25 + var5.h + 2 >= 256) {
                return null;
             } else {
-               Placement var26 = new Placement();
+               StructureLoader.Placement var26 = new StructureLoader.Placement();
                var26.landmark = var5;
                var26.ax = var7;
                var26.ay = var25;
@@ -989,7 +989,7 @@ public final class StructureLoader {
 
       for (int var7 = -1; var7 <= 1; var7++) {
          for (int var8 = -1; var8 <= 1; var8++) {
-            Placement var9 = this.regionPlacement(var5 + var7, var6 + var8);
+            StructureLoader.Placement var9 = this.regionPlacement(var5 + var7, var6 + var8);
             if (var9 != null && this.intersectsChunk(var9, var3, var4)) {
                this.stampIntersection(var9, var1);
             }
@@ -1004,7 +1004,7 @@ public final class StructureLoader {
             // whole decorate() pass - any chunk decorating inside such a region
             // crashed. Null primary = nothing stamped = no overlap with it, so
             // the secondary waypost is allowed through unchanged.
-            Placement var10 = this.regionPlacementSecondary(var5 + var7, var6 + var8);
+            StructureLoader.Placement var10 = this.regionPlacementSecondary(var5 + var7, var6 + var8);
             if (var10 != null && this.intersectsChunk(var10, var3, var4) && (var9 == null || !this.intersectsChunk(var9, var3, var4))) {
                this.stampIntersection(var10, var1);
             }
@@ -1012,7 +1012,7 @@ public final class StructureLoader {
       }
    }
 
-   private Placement regionPlacementSecondary(int var1, int var2) {
+   private StructureLoader.Placement regionPlacementSecondary(int var1, int var2) {
       Rng var3 = Rng.seed2(this.world.seed, 22473, var1, var2);
       if (var3.chance(0.4)) {
          // STAGE-3A: the waypost anchor is rolled FIRST (fixed <= 24 spread,
@@ -1041,9 +1041,9 @@ public final class StructureLoader {
             } else {
                int var15 = var11 / var12.length;
                int varSt = this.gen.getStratumAt(var7 + 12, var8 + 12);
-               ArrayList<Landmark> varScoped = new ArrayList<>();
+               java.util.ArrayList<StructureLoader.Landmark> varScoped = new java.util.ArrayList<>();
 
-               for (Landmark varLm : this.landmarks) {
+               for (StructureLoader.Landmark varLm : this.landmarks) {
                   if (varLm.w <= 24 && varLm.d <= 24 && landmarkAllowedIn(varLm.key, varSt, var15)) {
                      varScoped.add(varLm);
                   }
@@ -1052,7 +1052,7 @@ public final class StructureLoader {
                if (varScoped.isEmpty()) {
                   return null;
                } else {
-                  Landmark var4 = varScoped.get(Math.floorMod(var3.nextInt(), varScoped.size()));
+                  StructureLoader.Landmark var4 = varScoped.get(Math.floorMod(var3.nextInt(), varScoped.size()));
                   // the final waypost re-grounds on its own footprint
                   var9 = Integer.MAX_VALUE;
                   var10 = Integer.MIN_VALUE;
@@ -1078,7 +1078,7 @@ public final class StructureLoader {
                         if (var16 + var4.h + 2 >= 256) {
                            return null;
                         } else {
-                           Placement var17 = new Placement();
+                           StructureLoader.Placement var17 = new StructureLoader.Placement();
                            var17.landmark = var4;
                            var17.ax = var7;
                            var17.ay = var16;
@@ -1101,9 +1101,9 @@ public final class StructureLoader {
    * the chunk are skipped - call this once per chunk the footprint touches.
    * Rides the full structure path (volume clear + foundation pillars + terrain
    * fusing) so region flora never floats. */
-   public boolean stampFlora(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   public boolean stampFlora(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
       if (var1 != null && var2 != null) {
-         Placement var6 = new Placement();
+         StructureLoader.Placement var6 = new StructureLoader.Placement();
          var6.landmark = var1;
          var6.ax = var3;
          var6.ay = var4;
@@ -1116,12 +1116,12 @@ public final class StructureLoader {
       }
    }
 
-   private boolean intersectsChunk(Placement var1, int var2, int var3) {
+   private boolean intersectsChunk(StructureLoader.Placement var1, int var2, int var3) {
       return var1.ax < var2 + 16 && var1.ax + var1.landmark.w > var2 && var1.az < var3 + 16 && var1.az + var1.landmark.d > var3;
    }
 
    public String spawnAt(String var1, int var2, int var3, int var4) {
-      Landmark var5 = this.get(var1);
+      StructureLoader.Landmark var5 = this.get(var1);
       if (var5 == null) {
          return "unknown structure (try /stamp list)";
       } else {
@@ -1133,7 +1133,7 @@ public final class StructureLoader {
             for (int var10 = Math.floorDiv(var7, 16); var10 <= Math.floorDiv(var7 + var5.d - 1, 16); var10++) {
                Chunk var11 = this.world.chunk(var9, var10);
                if (var11 != null) {
-                  Placement var12 = new Placement();
+                  StructureLoader.Placement var12 = new StructureLoader.Placement();
                   var12.landmark = var5;
                   var12.ax = var6;
                   var12.ay = var3;
@@ -1154,7 +1154,7 @@ public final class StructureLoader {
     * same authored-anchor math RegionFlora.stampOne uses. The showcase's S2
     * mangrove stamps here with an explicit waterline-derived Y. */
    public String spawnAtAnchored(String var1, int var2, int var3, int var4) {
-      Landmark var5 = this.get(var1);
+      StructureLoader.Landmark var5 = this.get(var1);
       if (var5 == null) {
          return "unknown structure: " + var1;
       } else {
@@ -1166,7 +1166,7 @@ public final class StructureLoader {
             for (int var10 = Math.floorDiv(var7, 16); var10 <= Math.floorDiv(var7 + var5.d - 1, 16); var10++) {
                Chunk var11 = this.world.chunk(var9, var10);
                if (var11 != null) {
-                  Placement var12 = new Placement();
+                  StructureLoader.Placement var12 = new StructureLoader.Placement();
                   var12.landmark = var5;
                   var12.ax = var6;
                   var12.ay = var3;
@@ -1186,7 +1186,7 @@ public final class StructureLoader {
       }
    }
 
-   private void stampIntersection(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void stampIntersection(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
       boolean var6 = false;
 
       for (int[] var8 : this.world.landmarkBoxes) {
@@ -1200,7 +1200,7 @@ public final class StructureLoader {
          this.world.landmarkBoxes.add(new int[]{var3 - 6, var5 - 6, var3 + var1.w + 6, var5 + var1.d + 6});
       }
 
-      Placement var9 = new Placement();
+      StructureLoader.Placement var9 = new StructureLoader.Placement();
       var9.landmark = var1;
       var9.ax = var3;
       var9.ay = var4;
@@ -1209,7 +1209,7 @@ public final class StructureLoader {
       this.stampIntersection(var9, var2);
    }
 
-   private void stampIntersection(Placement var1, Chunk var2) {
+   private void stampIntersection(StructureLoader.Placement var1, Chunk var2) {
       this.stampIntersection(var1, var2, false);
    }
 
@@ -1219,7 +1219,7 @@ public final class StructureLoader {
     * support columns adapt down, the terrain is never modified) - and return
     * how many template cells THIS chunk actually wrote (0 = no intersection
     * here), for the headless battery's full-footprint accounting. */
-   public long stampCampSocket(Placement var1, Chunk var2) {
+   public long stampCampSocket(StructureLoader.Placement var1, Chunk var2) {
       return this.stampIntersection(var1, var2, false);
    }
 
@@ -1234,8 +1234,8 @@ public final class StructureLoader {
     * block (the structure adapting down, not the terrain changing).
     * STAGE-3A: returns the number of template cells this chunk wrote (0
     * when the footprint misses the chunk) - void callers ignore it. */
-   private long stampIntersection(Placement var1, Chunk var2, boolean floraMode) {
-      Landmark var3 = var1.landmark;
+   private long stampIntersection(StructureLoader.Placement var1, Chunk var2, boolean floraMode) {
+      StructureLoader.Landmark var3 = var1.landmark;
       int var4 = var1.ax;
       int var5 = var1.ay;
       int var6 = var1.az;
@@ -1420,7 +1420,7 @@ public final class StructureLoader {
       return varWritten;
    }
 
-   private void placeFixtures(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void placeFixtures(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var1.w;
       int var7 = var1.d;
       String var8 = var1.key;
@@ -1485,7 +1485,7 @@ public final class StructureLoader {
       this.placeArchitecturalLighting(var1, var2, var3, var4, var5);
    }
 
-   private void placeArchitecturalLighting(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void placeArchitecturalLighting(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var1.w;
       int var7 = var1.d;
       this.stampCellIfAir(var2, var3 + var6 / 2, var4 + 1, var5 + 1, 103);
@@ -1574,8 +1574,8 @@ public final class StructureLoader {
       return var0 + "," + var2 + "," + var4;
    }
 
-   private Landmark buildHydroSubstation() {
-      Landmark var1 = new Landmark();
+   private StructureLoader.Landmark buildHydroSubstation() {
+      StructureLoader.Landmark var1 = new StructureLoader.Landmark();
       var1.key = "hydro_substation";
       var1.name = "Hydro Substation";
       var1.w = 13;
@@ -1695,7 +1695,7 @@ public final class StructureLoader {
       this.registerBossArena(var1, "bramble_sentinel", var2 + 6, var3 + 1, var4 + 6);
    }
 
-   private void preBakeValidation(Landmark var1, Chunk var2, int var3, int var4, int var5) {
+   private void preBakeValidation(StructureLoader.Landmark var1, Chunk var2, int var3, int var4, int var5) {
       int var6 = var2.cx * 16 + 8;
       int var7 = var2.cz * 16 + 8;
       this.world.structural.validateNow(var6, var4 + var1.h / 2, var7);
@@ -1825,7 +1825,7 @@ public final class StructureLoader {
    * battery walks placementForRegion's results across strata, and a public
    * method returning a package-private type was a latent API bug anyway). */
    public static final class Placement {
-      public Landmark landmark;
+      public StructureLoader.Landmark landmark;
       public int ax;
       public int ay;
       public int az;

@@ -1,0 +1,437 @@
+E3 ICON KEY CROSS-CHECK - auditor E, STRATA R23 ROUND3 (read-only)
+staged?      = PNG exists at src/main/resources/rmlui_prod/tex/items/<key>.png (334 PNGs on disk)
+resolves?    = key lands in ItemRegistry.defs (RmlUi.buildIconIndex RmlUi.java:430-443) AND staged
+             = non-empty iconPath() at runtime -> the only icons the RmlUi host can ever show
+format: [section] key | staged? | resolves-at-runtime? | note
+
+[items.json] stick | staged=YES | resolves=YES | 
+[items.json] coal | staged=YES | resolves=YES | 
+[items.json] strata_core | staged=YES | resolves=YES | 
+[items.json] archive_tablet | staged=YES | resolves=YES | 
+[items.json] crushed_ferric | staged=YES | resolves=YES | 
+[items.json] crushed_cupric | staged=YES | resolves=YES | 
+[items.json] ferric_billet | staged=YES | resolves=YES | 
+[items.json] cupric_billet | staged=YES | resolves=YES | 
+[items.json] copper_pickaxe | staged=YES | resolves=YES | 
+[items.json] copper_axe | staged=YES | resolves=YES | 
+[items.json] copper_shovel | staged=YES | resolves=YES | 
+[items.json] wooden_sword | staged=YES | resolves=YES | 
+[items.json] stone_sword | staged=YES | resolves=YES | 
+[items.json] copper_sword | staged=YES | resolves=YES | 
+[items.json] iron_sword | staged=YES | resolves=YES | 
+[items.json] diamond_sword | staged=YES | resolves=YES | 
+[items.json] potion_lesser | staged=YES | resolves=YES | 
+[items.json] potion_standard | staged=YES | resolves=YES | 
+[items.json] potion_enhanced | staged=YES | resolves=YES | 
+[items.json] mag_boots | staged=YES | resolves=YES | 
+[items.json] cutter_blade | staged=YES | resolves=YES | 
+[items.json] arc_pike | staged=YES | resolves=YES | 
+[items.json] breaker_maul | staged=YES | resolves=YES | 
+[items.json] thermal_cell | staged=YES | resolves=YES | 
+[items.json] arc_cell | staged=YES | resolves=YES | 
+[items.json] lumen_cell | staged=YES | resolves=YES | 
+[items.json] wardens_lamp | staged=YES | resolves=YES | 
+[items.json] dynamo_core_relic | staged=YES | resolves=YES | 
+[items.json] abyssal_lens | staged=YES | resolves=YES | 
+[items.json] resonance_keystone | staged=YES | resolves=YES | 
+[items.json] reshape_chisel | staged=YES | resolves=YES | 
+[items.json] aqueduct_blueprint | staged=YES | resolves=YES | 
+[blocks.json] grass | staged=YES | resolves=NO | BLOCK id 1 - never in ItemRegistry.defs
+[blocks.json] dirt | staged=YES | resolves=NO | BLOCK id 2 - never in ItemRegistry.defs
+[blocks.json] stone | staged=YES | resolves=NO | BLOCK id 3 - never in ItemRegistry.defs
+[blocks.json] cobblestone | staged=YES | resolves=NO | BLOCK id 4 - never in ItemRegistry.defs
+[blocks.json] sand | staged=YES | resolves=NO | BLOCK id 5 - never in ItemRegistry.defs
+[blocks.json] log | staged=YES | resolves=NO | BLOCK id 6 - never in ItemRegistry.defs
+[blocks.json] leaves | staged=YES | resolves=NO | BLOCK id 7 - never in ItemRegistry.defs
+[blocks.json] planks | staged=YES | resolves=NO | BLOCK id 8 - never in ItemRegistry.defs
+[blocks.json] water | staged=YES | resolves=NO | BLOCK id 9 - never in ItemRegistry.defs
+[blocks.json] glass | staged=YES | resolves=NO | BLOCK id 10 - never in ItemRegistry.defs
+[blocks.json] bedrock | staged=YES | resolves=NO | BLOCK id 11 - never in ItemRegistry.defs
+[blocks.json] coal_ore | staged=YES | resolves=NO | BLOCK id 12 - never in ItemRegistry.defs
+[blocks.json] iron_ore | staged=YES | resolves=NO | BLOCK id 13 - never in ItemRegistry.defs
+[blocks.json] gold_ore | staged=YES | resolves=NO | BLOCK id 14 - never in ItemRegistry.defs
+[blocks.json] diamond_ore | staged=YES | resolves=NO | BLOCK id 15 - never in ItemRegistry.defs
+[blocks.json] redstone_ore | staged=YES | resolves=NO | BLOCK id 16 - never in ItemRegistry.defs
+[blocks.json] lapis_ore | staged=YES | resolves=NO | BLOCK id 17 - never in ItemRegistry.defs
+[blocks.json] copper_ore | staged=YES | resolves=NO | BLOCK id 18 - never in ItemRegistry.defs
+[blocks.json] emerald_ore | staged=YES | resolves=NO | BLOCK id 19 - never in ItemRegistry.defs
+[blocks.json] gravel | staged=YES | resolves=NO | BLOCK id 20 - never in ItemRegistry.defs
+[blocks.json] snow_grass | staged=YES | resolves=NO | BLOCK id 21 - never in ItemRegistry.defs
+[blocks.json] glowstone | staged=YES | resolves=NO | BLOCK id 22 - never in ItemRegistry.defs
+[blocks.json] brick | staged=YES | resolves=NO | BLOCK id 23 - never in ItemRegistry.defs
+[blocks.json] deepslate | staged=YES | resolves=NO | BLOCK id 24 - never in ItemRegistry.defs
+[blocks.json] granite | staged=YES | resolves=NO | BLOCK id 25 - never in ItemRegistry.defs
+[blocks.json] diorite | staged=YES | resolves=NO | BLOCK id 26 - never in ItemRegistry.defs
+[blocks.json] andesite | staged=YES | resolves=NO | BLOCK id 27 - never in ItemRegistry.defs
+[blocks.json] sandstone | staged=YES | resolves=NO | BLOCK id 28 - never in ItemRegistry.defs
+[blocks.json] red_sand | staged=YES | resolves=NO | BLOCK id 29 - never in ItemRegistry.defs
+[blocks.json] clay | staged=YES | resolves=NO | BLOCK id 30 - never in ItemRegistry.defs
+[blocks.json] ice | staged=YES | resolves=NO | BLOCK id 31 - never in ItemRegistry.defs
+[blocks.json] snow_block | staged=YES | resolves=NO | BLOCK id 32 - never in ItemRegistry.defs
+[blocks.json] obsidian | staged=YES | resolves=NO | BLOCK id 33 - never in ItemRegistry.defs
+[blocks.json] mossy_cobble | staged=YES | resolves=NO | BLOCK id 34 - never in ItemRegistry.defs
+[blocks.json] stone_bricks | staged=YES | resolves=NO | BLOCK id 35 - never in ItemRegistry.defs
+[blocks.json] lantern | staged=YES | resolves=NO | BLOCK id 36 - never in ItemRegistry.defs
+[blocks.json] amethyst | staged=YES | resolves=NO | BLOCK id 37 - never in ItemRegistry.defs
+[blocks.json] copper_block | staged=YES | resolves=NO | BLOCK id 38 - never in ItemRegistry.defs
+[blocks.json] iron_block | staged=YES | resolves=NO | BLOCK id 39 - never in ItemRegistry.defs
+[blocks.json] tall_grass | staged=YES | resolves=NO | BLOCK id 40 - never in ItemRegistry.defs
+[blocks.json] poppy | staged=YES | resolves=NO | BLOCK id 41 - never in ItemRegistry.defs
+[blocks.json] dandelion | staged=YES | resolves=NO | BLOCK id 42 - never in ItemRegistry.defs
+[blocks.json] blue_orchid | staged=YES | resolves=NO | BLOCK id 43 - never in ItemRegistry.defs
+[blocks.json] podzol | staged=YES | resolves=NO | BLOCK id 44 - never in ItemRegistry.defs
+[blocks.json] spruce_log | staged=YES | resolves=NO | BLOCK id 45 - never in ItemRegistry.defs
+[blocks.json] spruce_leaves | staged=YES | resolves=NO | BLOCK id 46 - never in ItemRegistry.defs
+[blocks.json] spruce_planks | staged=YES | resolves=NO | BLOCK id 47 - never in ItemRegistry.defs
+[blocks.json] acacia_log | staged=YES | resolves=NO | BLOCK id 48 - never in ItemRegistry.defs
+[blocks.json] acacia_leaves | staged=YES | resolves=NO | BLOCK id 49 - never in ItemRegistry.defs
+[blocks.json] acacia_planks | staged=YES | resolves=NO | BLOCK id 50 - never in ItemRegistry.defs
+[blocks.json] terracotta | staged=YES | resolves=NO | BLOCK id 51 - never in ItemRegistry.defs
+[blocks.json] red_terracotta | staged=YES | resolves=NO | BLOCK id 52 - never in ItemRegistry.defs
+[blocks.json] orange_terracotta | staged=YES | resolves=NO | BLOCK id 53 - never in ItemRegistry.defs
+[blocks.json] yellow_terracotta | staged=YES | resolves=NO | BLOCK id 54 - never in ItemRegistry.defs
+[blocks.json] vine | staged=YES | resolves=NO | BLOCK id 55 - never in ItemRegistry.defs
+[blocks.json] lily_pad | staged=YES | resolves=NO | BLOCK id 56 - never in ItemRegistry.defs
+[blocks.json] cactus | staged=YES | resolves=NO | BLOCK id 57 - never in ItemRegistry.defs
+[blocks.json] sugar_cane | staged=YES | resolves=NO | BLOCK id 58 - never in ItemRegistry.defs
+[blocks.json] pumpkin | staged=YES | resolves=NO | BLOCK id 59 - never in ItemRegistry.defs
+[blocks.json] melon | staged=YES | resolves=NO | BLOCK id 60 - never in ItemRegistry.defs
+[blocks.json] hay_bale | staged=YES | resolves=NO | BLOCK id 61 - never in ItemRegistry.defs
+[blocks.json] wool_white | staged=YES | resolves=NO | BLOCK id 62 - never in ItemRegistry.defs
+[blocks.json] wool_red | staged=YES | resolves=NO | BLOCK id 63 - never in ItemRegistry.defs
+[blocks.json] wool_blue | staged=YES | resolves=NO | BLOCK id 64 - never in ItemRegistry.defs
+[blocks.json] concrete_white | staged=YES | resolves=NO | BLOCK id 65 - never in ItemRegistry.defs
+[blocks.json] concrete_black | staged=YES | resolves=NO | BLOCK id 66 - never in ItemRegistry.defs
+[blocks.json] prismarine | staged=YES | resolves=NO | BLOCK id 67 - never in ItemRegistry.defs
+[blocks.json] sea_lantern | staged=YES | resolves=NO | BLOCK id 68 - never in ItemRegistry.defs
+[blocks.json] coral_pink | staged=YES | resolves=NO | BLOCK id 69 - never in ItemRegistry.defs
+[blocks.json] coral_blue | staged=YES | resolves=NO | BLOCK id 70 - never in ItemRegistry.defs
+[blocks.json] kelp | staged=YES | resolves=NO | BLOCK id 71 - never in ItemRegistry.defs
+[blocks.json] seagrass | staged=YES | resolves=NO | BLOCK id 72 - never in ItemRegistry.defs
+[blocks.json] dead_bush | staged=YES | resolves=NO | BLOCK id 73 - never in ItemRegistry.defs
+[blocks.json] fern | staged=YES | resolves=NO | BLOCK id 74 - never in ItemRegistry.defs
+[blocks.json] lava | staged=YES | resolves=NO | BLOCK id 75 - never in ItemRegistry.defs
+[blocks.json] birch_log | staged=YES | resolves=NO | BLOCK id 76 - never in ItemRegistry.defs
+[blocks.json] birch_leaves | staged=YES | resolves=NO | BLOCK id 77 - never in ItemRegistry.defs
+[blocks.json] birch_planks | staged=YES | resolves=NO | BLOCK id 78 - never in ItemRegistry.defs
+[blocks.json] cherry_log | staged=YES | resolves=NO | BLOCK id 79 - never in ItemRegistry.defs
+[blocks.json] cherry_leaves | staged=YES | resolves=NO | BLOCK id 80 - never in ItemRegistry.defs
+[blocks.json] moss_block | staged=YES | resolves=NO | BLOCK id 81 - never in ItemRegistry.defs
+[blocks.json] mud | staged=YES | resolves=NO | BLOCK id 82 - never in ItemRegistry.defs
+[blocks.json] packed_mud | staged=YES | resolves=NO | BLOCK id 83 - never in ItemRegistry.defs
+[blocks.json] mycelium | staged=YES | resolves=NO | BLOCK id 84 - never in ItemRegistry.defs
+[blocks.json] basalt | staged=YES | resolves=NO | BLOCK id 85 - never in ItemRegistry.defs
+[blocks.json] blackstone | staged=YES | resolves=NO | BLOCK id 86 - never in ItemRegistry.defs
+[blocks.json] tuff | staged=YES | resolves=NO | BLOCK id 87 - never in ItemRegistry.defs
+[blocks.json] calcite | staged=YES | resolves=NO | BLOCK id 88 - never in ItemRegistry.defs
+[blocks.json] dripstone_block | staged=YES | resolves=NO | BLOCK id 89 - never in ItemRegistry.defs
+[blocks.json] red_sandstone | staged=YES | resolves=NO | BLOCK id 90 - never in ItemRegistry.defs
+[blocks.json] smooth_stone | staged=YES | resolves=NO | BLOCK id 91 - never in ItemRegistry.defs
+[blocks.json] coal_block | staged=YES | resolves=NO | BLOCK id 92 - never in ItemRegistry.defs
+[blocks.json] gold_block | staged=YES | resolves=NO | BLOCK id 93 - never in ItemRegistry.defs
+[blocks.json] diamond_block | staged=YES | resolves=NO | BLOCK id 94 - never in ItemRegistry.defs
+[blocks.json] emerald_block | staged=YES | resolves=NO | BLOCK id 95 - never in ItemRegistry.defs
+[blocks.json] lapis_block | staged=YES | resolves=NO | BLOCK id 96 - never in ItemRegistry.defs
+[blocks.json] redstone_block | staged=YES | resolves=NO | BLOCK id 97 - never in ItemRegistry.defs
+[blocks.json] wheat | staged=YES | resolves=NO | BLOCK id 98 - never in ItemRegistry.defs
+[blocks.json] cornflower | staged=YES | resolves=NO | BLOCK id 99 - never in ItemRegistry.defs
+[blocks.json] white_tulip | staged=YES | resolves=NO | BLOCK id 100 - never in ItemRegistry.defs
+[blocks.json] mushroom_red | staged=YES | resolves=NO | BLOCK id 101 - never in ItemRegistry.defs
+[blocks.json] mushroom_brown | staged=YES | resolves=NO | BLOCK id 102 - never in ItemRegistry.defs
+[blocks.json] torch | staged=YES | resolves=NO | BLOCK id 103 - never in ItemRegistry.defs
+[blocks.json] packed_ice | staged=YES | resolves=NO | BLOCK id 104 - never in ItemRegistry.defs
+[blocks.json] blue_ice | staged=YES | resolves=NO | BLOCK id 105 - never in ItemRegistry.defs
+[blocks.json] mossy_stone_bricks | staged=YES | resolves=NO | BLOCK id 106 - never in ItemRegistry.defs
+[blocks.json] cracked_stone_bricks | staged=YES | resolves=NO | BLOCK id 107 - never in ItemRegistry.defs
+[blocks.json] workbench | staged=YES | resolves=NO | BLOCK id 108 - never in ItemRegistry.defs
+[blocks.json] monolith_plating | staged=YES | resolves=NO | BLOCK id 109 - never in ItemRegistry.defs
+[blocks.json] rubble | staged=YES | resolves=NO | BLOCK id 110 - never in ItemRegistry.defs
+[blocks.json] weathered_iron | staged=YES | resolves=NO | BLOCK id 111 - never in ItemRegistry.defs
+[blocks.json] cut_timber | staged=YES | resolves=NO | BLOCK id 112 - never in ItemRegistry.defs
+[blocks.json] poured_concrete | staged=YES | resolves=NO | BLOCK id 113 - never in ItemRegistry.defs
+[blocks.json] pressure_glass | staged=YES | resolves=NO | BLOCK id 114 - never in ItemRegistry.defs
+[blocks.json] hazard_enamel | staged=YES | resolves=NO | BLOCK id 115 - never in ItemRegistry.defs
+[blocks.json] wet_soot | staged=YES | resolves=NO | BLOCK id 116 - never in ItemRegistry.defs
+[blocks.json] abyssal_chitin | staged=YES | resolves=NO | BLOCK id 117 - never in ItemRegistry.defs
+[blocks.json] hydro_turbine | staged=YES | resolves=NO | BLOCK id 118 - never in ItemRegistry.defs
+[blocks.json] relay_pylon | staged=YES | resolves=NO | BLOCK id 119 - never in ItemRegistry.defs
+[blocks.json] ore_crusher | staged=YES | resolves=NO | BLOCK id 120 - never in ItemRegistry.defs
+[blocks.json] thermal_smelter | staged=YES | resolves=NO | BLOCK id 121 - never in ItemRegistry.defs
+[blocks.json] oxidized_copper | staged=YES | resolves=NO | BLOCK id 122 - never in ItemRegistry.defs
+[blocks.json] brushed_brass | staged=YES | resolves=NO | BLOCK id 123 - never in ItemRegistry.defs
+[blocks.json] soot_basalt_steel | staged=YES | resolves=NO | BLOCK id 124 - never in ItemRegistry.defs
+[blocks.json] spire_ceramic | staged=YES | resolves=NO | BLOCK id 125 - never in ItemRegistry.defs
+[blocks.json] rubble_skirt | staged=YES | resolves=NO | BLOCK id 126 - never in ItemRegistry.defs
+[blocks.json] sediment_fill | staged=YES | resolves=NO | BLOCK id 127 - never in ItemRegistry.defs
+[blocks.json] broken_edge_block | staged=YES | resolves=NO | BLOCK id 128 - never in ItemRegistry.defs
+[blocks.json] embedded_fragment | staged=YES | resolves=NO | BLOCK id 129 - never in ItemRegistry.defs
+[blocks.json] optic_cyan | staged=YES | resolves=NO | BLOCK id 130 - never in ItemRegistry.defs
+[blocks.json] floodlight_tower | staged=YES | resolves=NO | BLOCK id 131 - never in ItemRegistry.defs
+[blocks.json] arc_brazier | staged=YES | resolves=NO | BLOCK id 132 - never in ItemRegistry.defs
+[blocks.json] conveyor_belt | staged=YES | resolves=NO | BLOCK id 133 - never in ItemRegistry.defs
+[blocks.json] capacitor_bank | staged=YES | resolves=NO | BLOCK id 134 - never in ItemRegistry.defs
+[blocks.json] blast_furnace | staged=YES | resolves=NO | BLOCK id 135 - never in ItemRegistry.defs
+[blocks.json] dynamo_core | staged=YES | resolves=NO | BLOCK id 136 - never in ItemRegistry.defs
+[blocks.json] waterwheel_gen | staged=YES | resolves=NO | BLOCK id 137 - never in ItemRegistry.defs
+[blocks.json] foundry_riveted_steel | staged=YES | resolves=NO | BLOCK id 138 - never in ItemRegistry.defs
+[blocks.json] rusted_pipes | staged=YES | resolves=NO | BLOCK id 139 - never in ItemRegistry.defs
+[blocks.json] conduit_trim | staged=YES | resolves=NO | BLOCK id 140 - never in ItemRegistry.defs
+[blocks.json] worn_timber_beam | staged=YES | resolves=NO | BLOCK id 141 - never in ItemRegistry.defs
+[blocks.json] cushioned_bulkhead | staged=YES | resolves=NO | BLOCK id 142 - never in ItemRegistry.defs
+[blocks.json] oxidized_copper_plate | staged=YES | resolves=NO | BLOCK id 143 - never in ItemRegistry.defs
+[blocks.json] untitled_7d59 | staged=YES | resolves=NO | BLOCK id 144 - never in ItemRegistry.defs
+[blocks.json] untitled_a874 | staged=YES | resolves=NO | BLOCK id 145 - never in ItemRegistry.defs
+[blocks.json] optic_glass | staged=YES | resolves=NO | BLOCK id 146 - never in ItemRegistry.defs
+[blocks.json] archived_tablet | staged=YES | resolves=NO | BLOCK id 147 - never in ItemRegistry.defs
+[blocks.json] weathered_basalt | staged=YES | resolves=NO | BLOCK id 148 - never in ItemRegistry.defs
+[blocks.json] layered_slate | staged=YES | resolves=NO | BLOCK id 149 - never in ItemRegistry.defs
+[blocks.json] waterwheel_generator | staged=YES | resolves=NO | BLOCK id 150 - never in ItemRegistry.defs
+[blocks.json] wall_sconce | staged=YES | resolves=NO | BLOCK id 151 - never in ItemRegistry.defs
+[blocks.json] ceiling_lamp | staged=YES | resolves=NO | BLOCK id 152 - never in ItemRegistry.defs
+[blocks.json] highbay_sodium_panel | staged=YES | resolves=NO | BLOCK id 153 - never in ItemRegistry.defs
+[blocks.json] forge_hearth_grate | staged=YES | resolves=NO | BLOCK id 154 - never in ItemRegistry.defs
+[blocks.json] arc_conduit_core | staged=YES | resolves=NO | BLOCK id 155 - never in ItemRegistry.defs
+[blocks.json] bulkhead_cage_lamp | staged=YES | resolves=NO | BLOCK id 156 - never in ItemRegistry.defs
+[blocks.json] voltage_strip_panel | staged=YES | resolves=NO | BLOCK id 157 - never in ItemRegistry.defs
+[blocks.json] corridor_sconce_block | staged=YES | resolves=NO | BLOCK id 158 - never in ItemRegistry.defs
+[blocks.json] smolder_slag_vent | staged=YES | resolves=NO | BLOCK id 159 - never in ItemRegistry.defs
+[blocks.json] gloom_vein_stone | staged=YES | resolves=NO | BLOCK id 160 - never in ItemRegistry.defs
+[blocks.json] hazard_guide_trim | staged=YES | resolves=NO | BLOCK id 161 - never in ItemRegistry.defs
+[blocks.json] industrial_floor_grate | staged=YES | resolves=NO | BLOCK id 162 - never in ItemRegistry.defs
+[blocks.json] barred_vent_screen | staged=YES | resolves=NO | BLOCK id 163 - never in ItemRegistry.defs
+[blocks.json] mossed_concrete | staged=YES | resolves=NO | BLOCK id 164 - never in ItemRegistry.defs
+[blocks.json] tilted_slab_concrete | staged=YES | resolves=NO | BLOCK id 165 - never in ItemRegistry.defs
+[blocks.json] shelf_loam | staged=YES | resolves=NO | BLOCK id 166 - never in ItemRegistry.defs
+[blocks.json] river_cobble | staged=YES | resolves=NO | BLOCK id 167 - never in ItemRegistry.defs
+[blocks.json] buttress_cedar_log | staged=YES | resolves=NO | BLOCK id 168 - never in ItemRegistry.defs
+[blocks.json] cedar_canopy_plate | staged=YES | resolves=NO | BLOCK id 169 - never in ItemRegistry.defs
+[blocks.json] bramble_vine | staged=YES | resolves=NO | BLOCK id 170 - never in ItemRegistry.defs
+[blocks.json] sluice_gate_steel | staged=YES | resolves=NO | BLOCK id 171 - never in ItemRegistry.defs
+[blocks.json] ash_soil | staged=YES | resolves=NO | BLOCK id 172 - never in ItemRegistry.defs
+[blocks.json] slag_crust | staged=YES | resolves=NO | BLOCK id 173 - never in ItemRegistry.defs
+[blocks.json] hex_bench_basalt | staged=YES | resolves=NO | BLOCK id 174 - never in ItemRegistry.defs
+[blocks.json] frozen_titanium | staged=YES | resolves=NO | BLOCK id 175 - never in ItemRegistry.defs
+[blocks.json] cooled_ingot | staged=YES | resolves=NO | BLOCK id 176 - never in ItemRegistry.defs
+[blocks.json] coolant_pipe | staged=YES | resolves=NO | BLOCK id 177 - never in ItemRegistry.defs
+[blocks.json] cinder_glass | staged=YES | resolves=NO | BLOCK id 178 - never in ItemRegistry.defs
+[blocks.json] trench_silt | staged=YES | resolves=NO | BLOCK id 179 - never in ItemRegistry.defs
+[blocks.json] riveted_hull_plate | staged=YES | resolves=NO | BLOCK id 180 - never in ItemRegistry.defs
+[blocks.json] pressure_hull_bulkhead | staged=YES | resolves=NO | BLOCK id 181 - never in ItemRegistry.defs
+[blocks.json] abyssal_kelp | staged=YES | resolves=NO | BLOCK id 182 - never in ItemRegistry.defs
+[blocks.json] vent_basalt | staged=YES | resolves=NO | BLOCK id 183 - never in ItemRegistry.defs
+[blocks.json] voidsteel_nodule_ore | staged=YES | resolves=NO | BLOCK id 184 - never in ItemRegistry.defs
+[blocks.json] mirror_panel | staged=YES | resolves=NO | BLOCK id 185 - never in ItemRegistry.defs
+[blocks.json] spire_ceramic_tile | staged=YES | resolves=NO | BLOCK id 186 - never in ItemRegistry.defs
+[blocks.json] cloud_moss | staged=YES | resolves=NO | BLOCK id 187 - never in ItemRegistry.defs
+[blocks.json] mag_rail_plate | staged=YES | resolves=NO | BLOCK id 188 - never in ItemRegistry.defs
+[blocks.json] buried_conduit | staged=YES | resolves=NO | BLOCK id 189 - never in ItemRegistry.defs
+[blocks.json] grid_lamp | staged=YES | resolves=NO | BLOCK id 190 - never in ItemRegistry.defs
+[blocks.json] grid_lamp_off | staged=YES | resolves=NO | BLOCK id 191 - never in ItemRegistry.defs
+[blocks.json] charter_lamp | staged=YES | resolves=NO | BLOCK id 192 - never in ItemRegistry.defs
+[blocks.json] mach_rotary_drill | staged=YES | resolves=NO | BLOCK id 193 - never in ItemRegistry.defs
+[blocks.json] mach_fluid_pump_refinery | staged=YES | resolves=NO | BLOCK id 194 - never in ItemRegistry.defs
+[blocks.json] mach_jaw_crusher | staged=YES | resolves=NO | BLOCK id 195 - never in ItemRegistry.defs
+[blocks.json] mach_blast_furnace | staged=YES | resolves=NO | BLOCK id 196 - never in ItemRegistry.defs
+[blocks.json] mach_assembler | staged=YES | resolves=NO | BLOCK id 197 - never in ItemRegistry.defs
+[blocks.json] arc_calibration_lathe | staged=YES | resolves=NO | BLOCK id 198 - never in ItemRegistry.defs
+[blocks.json] mach_robotics_bay | staged=YES | resolves=NO | BLOCK id 199 - never in ItemRegistry.defs
+[blocks.json] mach_waterwheel_gen | staged=YES | resolves=NO | BLOCK id 200 - never in ItemRegistry.defs
+[blocks.json] mach_steam_geothermal | staged=YES | resolves=NO | BLOCK id 201 - never in ItemRegistry.defs
+[blocks.json] mach_optical_relay_solar | staged=YES | resolves=NO | BLOCK id 202 - never in ItemRegistry.defs
+[blocks.json] mach_aether_reactor | staged=YES | resolves=NO | BLOCK id 203 - never in ItemRegistry.defs
+[blocks.json] mach_battery_bank | staged=YES | resolves=NO | BLOCK id 204 - never in ItemRegistry.defs
+[blocks.json] mach_hv_relay_transformer | staged=YES | resolves=NO | BLOCK id 205 - never in ItemRegistry.defs
+[blocks.json] mach_floodlight_pylon | staged=YES | resolves=NO | BLOCK id 206 - never in ItemRegistry.defs
+[blocks.json] mach_protocol_stash | staged=YES | resolves=NO | BLOCK id 207 - never in ItemRegistry.defs
+[blocks.json] mach_research_terminal | staged=YES | resolves=NO | BLOCK id 208 - never in ItemRegistry.defs
+[blocks.json] abyssal_seabed_rock | staged=YES | resolves=NO | BLOCK id 209 - never in ItemRegistry.defs
+[blocks.json] spire_ceramic_slab | staged=YES | resolves=NO | BLOCK id 210 - never in ItemRegistry.defs
+[blocks.json] spire_ceramic_trim | staged=YES | resolves=NO | BLOCK id 211 - never in ItemRegistry.defs
+[blocks.json] spire_carbon_truss | staged=YES | resolves=NO | BLOCK id 212 - never in ItemRegistry.defs
+[blocks.json] rift_shear_rock | staged=YES | resolves=NO | BLOCK id 213 - never in ItemRegistry.defs
+[blocks.json] buttress_cedar_root | staged=YES | resolves=NO | BLOCK id 214 - never in ItemRegistry.defs
+[blocks.json] iron_pine_trunk | staged=YES | resolves=NO | BLOCK id 215 - never in ItemRegistry.defs
+[blocks.json] iron_pine_needle | staged=YES | resolves=NO | BLOCK id 216 - never in ItemRegistry.defs
+[blocks.json] cable_kelp_stem | staged=YES | resolves=NO | BLOCK id 217 - never in ItemRegistry.defs
+[blocks.json] kelp_glow_tip | staged=YES | resolves=NO | BLOCK id 218 - never in ItemRegistry.defs
+[blocks.json] tuning_fork_vane | staged=YES | resolves=NO | BLOCK id 219 - never in ItemRegistry.defs
+[blocks.json] us_floor_grate_deck | staged=YES | resolves=NO | BLOCK id 220 - never in ItemRegistry.defs
+[blocks.json] copper_busbar_outcrop | staged=YES | resolves=NO | BLOCK id 221 - never in ItemRegistry.defs
+[blocks.json] slag_crystal_spire | staged=YES | resolves=NO | BLOCK id 222 - never in ItemRegistry.defs
+[blocks.json] gloom_fracture_bramble | staged=YES | resolves=NO | BLOCK id 223 - never in ItemRegistry.defs
+[blocks.json] field_tether_stake | staged=YES | resolves=NO | BLOCK id 224 - never in ItemRegistry.defs
+[blocks.json] catenary_power_pylon | staged=YES | resolves=NO | BLOCK id 225 - never in ItemRegistry.defs
+[blocks.json] oscilloscope_field_console | staged=YES | resolves=NO | BLOCK id 226 - never in ItemRegistry.defs
+[blocks.json] camp_sentry_turret | staged=YES | resolves=NO | BLOCK id 227 - never in ItemRegistry.defs
+[blocks.json] camp_transformer_box | staged=YES | resolves=NO | BLOCK id 228 - never in ItemRegistry.defs
+[blocks.json] orbital_loot_pod | staged=YES | resolves=NO | BLOCK id 229 - never in ItemRegistry.defs
+[blocks.json] brass_gimbal_block | staged=YES | resolves=NO | BLOCK id 230 - never in ItemRegistry.defs
+[blocks.json] cast_concrete_brut | staged=YES | resolves=NO | BLOCK id 231 - never in ItemRegistry.defs
+[blocks.json] mirror_panel_upright | staged=YES | resolves=NO | BLOCK id 232 - never in ItemRegistry.defs
+[blocks.json] moss_concrete_deck | staged=YES | resolves=NO | BLOCK id 233 - never in ItemRegistry.defs
+[blocks.json] aqueduct_vine_curtain | staged=YES | resolves=NO | BLOCK id 234 - never in ItemRegistry.defs
+[blocks.json] bracket_shelf_fungus | staged=YES | resolves=NO | BLOCK id 235 - never in ItemRegistry.defs
+[blocks.json] quarry_basalt_bench | staged=YES | resolves=NO | BLOCK id 236 - never in ItemRegistry.defs
+[blocks.json] soot_steel_plate | staged=YES | resolves=NO | BLOCK id 237 - never in ItemRegistry.defs
+[blocks.json] brushed_brass_casing | staged=YES | resolves=NO | BLOCK id 238 - never in ItemRegistry.defs
+[blocks.json] pressurized_coolant_pipe | staged=YES | resolves=NO | BLOCK id 239 - never in ItemRegistry.defs
+[blocks.json] vitrified_slag_block | staged=YES | resolves=NO | BLOCK id 240 - never in ItemRegistry.defs
+[blocks.json] flora_prop | staged=YES | resolves=NO | BLOCK id 241 - never in ItemRegistry.defs
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk1_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk1_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk1_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk1_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk2_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk2_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk2_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk2_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk3_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk3_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk3_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_bathysphere_mk3_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk1_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk1_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk1_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk1_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk2_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk2_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk2_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk2_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk3_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk3_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk3_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_charter_shift_mk3_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk1_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk1_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk1_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk1_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk2_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk2_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk2_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk2_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk3_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk3_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk3_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_kiln_breaker_mk3_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk1_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk1_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk1_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk1_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk2_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk2_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk2_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk2_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk3_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk3_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk3_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_solis_loom_mk3_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk1_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk1_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk1_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk1_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk2_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk2_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk2_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk2_legs | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk3_boots | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk3_chest | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk3_head | staged=YES | resolves=YES | 
+[armor (ArmorRegistry SHIPPED, pattern-registered)] armor_vanguard_sluice_mk3_legs | staged=YES | resolves=YES | 
+[armor (SHIPPED but NOT pattern-registered -> never in defs)] armor_charter_shift_mk3 | staged=NO | resolves=NO | no runtime item id
+[armor (SHIPPED but NOT pattern-registered -> never in defs)] armor_kiln_breaker_bulwark | staged=NO | resolves=NO | no runtime item id
+[armor (SHIPPED but NOT pattern-registered -> never in defs)] armor_kiln_breaker_bulwark_preview | staged=NO | resolves=NO | no runtime item id
+[weapons.json] kinetic_rim_caster | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] seam_pinner | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] induction_arc_bola | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] crucible_vacuum_forge | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] hydraulic_anvil_clamp | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] cavitation_implosion_bell | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] ballast_winch_pendulum | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] heliostat_prism_loom | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] harmonic_gyro_vane | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[weapons.json] fold_axis_singularity | staged=NO | resolves=NO | registered id 5000+ (defs) but no PNG captured
+[egg defs (EggRegistry)] egg_mob_husk | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_grazer | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_cinder | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_stalker | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_valkor | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_gloom_stalker | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_iron_colossus | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_feral_automaton | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_critter_45a1 | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_moss_stalker | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_gloom_lurker | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_slag_hound | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_kiln_warden | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_valkor_iron_colossus | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_ophir_leviathan | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_solis_zero | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_bramble_sentinel | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_wildlife_cinder_beetle | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_weld_hound | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_rusted_scuttler | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_conduit_eel | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_pressure_crab | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_prism_wraith | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_loom_knight | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_moss_stag | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_lantern_ray | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_cloud_glider | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_npc | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_furnace_foreman_k9 | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_mob_bathysphere_warden | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_bramble_sentinel | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_valkor | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_valkor_iron_colossus | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_valkor_boss | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_ophir | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_ophir_abyssal_leviathan | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_solis_zero | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_solis_zero_broken_relay | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_boss_kiln_warden | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_blast_hall_04 | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_habitat_theta_7 | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_outpost_field_workshop | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_security_gatehouse_bunker | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_industrial_kiln_foundry | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_perimeter_watchtower | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_raider_camp_outpost | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_ruined_gloom_vault | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_hydro_substation | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_hydro_power_station | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_starter_workshop | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_perimeter_floodlight_tower | staged=NO | resolves=NO | no PNG captured
+[egg defs (EggRegistry)] egg_structure_foundry_smelter_bay | staged=NO | resolves=NO | no PNG captured
+[guide.json codex card (topic weapons: ?)] arc_calibration_lathe | staged=YES | resolves=NO | guide key is a BLOCK -> iconId<1000 -> iconPath "" -> EMPTY <img>
+[guide.json codex card (topic light: ?)] field_tether_stake | staged=YES | resolves=NO | guide key is a BLOCK -> iconId<1000 -> iconPath "" -> EMPTY <img>
+[guide.json mob card (topic enemies: MOSS STALKER)] egg_moss_stalker | staged=NO | resolves=NO | asked key 'egg_moss_stalker' NOT registered; registered egg key is 'egg_mob_moss_stalker' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: GLOOM LURKER)] egg_gloom_lurker | staged=NO | resolves=NO | asked key 'egg_gloom_lurker' NOT registered; registered egg key is 'egg_mob_gloom_lurker' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: SLAG HOUND)] egg_slag_hound | staged=NO | resolves=NO | asked key 'egg_slag_hound' NOT registered; registered egg key is 'egg_mob_slag_hound' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: KILN WARDEN)] egg_kiln_warden | staged=NO | resolves=NO | asked key 'egg_kiln_warden' NOT registered; registered egg key is 'egg_mob_kiln_warden' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: MOSS STAG)] egg_moss_stag | staged=NO | resolves=NO | asked key 'egg_moss_stag' NOT registered; registered egg key is 'egg_mob_moss_stag' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: CINDER BEETLE)] egg_cinder_beetle | staged=NO | resolves=NO | asked key 'egg_cinder_beetle' NOT registered; registered egg key is 'egg_mob_wildlife_cinder_beetle' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: LANTERN RAY)] egg_lantern_ray | staged=NO | resolves=NO | asked key 'egg_lantern_ray' NOT registered; registered egg key is 'egg_mob_lantern_ray' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: CLOUD GLIDER)] egg_cloud_glider | staged=NO | resolves=NO | asked key 'egg_cloud_glider' NOT registered; registered egg key is 'egg_mob_cloud_glider' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: BRAMBLE SENTINEL)] egg_bramble_sentinel | staged=NO | resolves=NO | asked key 'egg_bramble_sentinel' NOT registered; registered egg key is 'egg_mob_bramble_sentinel' -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: VALKOR, IRON COLOSSUS)] egg_valkor,_iron_colossus | staged=NO | resolves=NO | asked key 'egg_valkor,_iron_colossus' NOT registered; registered egg key is None -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: OPHIR, ABYSSAL LEVIATHAN)] egg_ophir,_abyssal_leviathan | staged=NO | resolves=NO | asked key 'egg_ophir,_abyssal_leviathan' NOT registered; registered egg key is None -> badge fallback (hasIcon=0)
+[guide.json mob card (topic enemies: SOLIS-ZERO)] egg_solis-zero | staged=NO | resolves=NO | asked key 'egg_solis-zero' NOT registered; registered egg key is None -> badge fallback (hasIcon=0)
+
+==== TOTALS ====
+unique keys checked: 410
+staged PNGs: 334
+keys staged: 333
+keys that RESOLVE at runtime (non-empty iconPath): 92
+keys staged but NEVER resolve (dead weight): 241
+keys not staged and not resolved: 77
+
+-- resolves (92) --
+abyssal_lens, aqueduct_blueprint, arc_cell, arc_pike, archive_tablet, armor_bathysphere_mk1_boots, armor_bathysphere_mk1_chest, armor_bathysphere_mk1_head, armor_bathysphere_mk1_legs, armor_bathysphere_mk2_boots, armor_bathysphere_mk2_chest, armor_bathysphere_mk2_head, armor_bathysphere_mk2_legs, armor_bathysphere_mk3_boots, armor_bathysphere_mk3_chest, armor_bathysphere_mk3_head, armor_bathysphere_mk3_legs, armor_charter_shift_mk1_boots, armor_charter_shift_mk1_chest, armor_charter_shift_mk1_head, armor_charter_shift_mk1_legs, armor_charter_shift_mk2_boots, armor_charter_shift_mk2_chest, armor_charter_shift_mk2_head, armor_charter_shift_mk2_legs, armor_charter_shift_mk3_boots, armor_charter_shift_mk3_chest, armor_charter_shift_mk3_head, armor_charter_shift_mk3_legs, armor_kiln_breaker_mk1_boots, armor_kiln_breaker_mk1_chest, armor_kiln_breaker_mk1_head, armor_kiln_breaker_mk1_legs, armor_kiln_breaker_mk2_boots, armor_kiln_breaker_mk2_chest, armor_kiln_breaker_mk2_head, armor_kiln_breaker_mk2_legs, armor_kiln_breaker_mk3_boots, armor_kiln_breaker_mk3_chest, armor_kiln_breaker_mk3_head, armor_kiln_breaker_mk3_legs, armor_solis_loom_mk1_boots, armor_solis_loom_mk1_chest, armor_solis_loom_mk1_head, armor_solis_loom_mk1_legs, armor_solis_loom_mk2_boots, armor_solis_loom_mk2_chest, armor_solis_loom_mk2_head, armor_solis_loom_mk2_legs, armor_solis_loom_mk3_boots, armor_solis_loom_mk3_chest, armor_solis_loom_mk3_head, armor_solis_loom_mk3_legs, armor_vanguard_sluice_mk1_boots, armor_vanguard_sluice_mk1_chest, armor_vanguard_sluice_mk1_head, armor_vanguard_sluice_mk1_legs, armor_vanguard_sluice_mk2_boots, armor_vanguard_sluice_mk2_chest, armor_vanguard_sluice_mk2_head, armor_vanguard_sluice_mk2_legs, armor_vanguard_sluice_mk3_boots, armor_vanguard_sluice_mk3_chest, armor_vanguard_sluice_mk3_head, armor_vanguard_sluice_mk3_legs, breaker_maul, coal, copper_axe, copper_pickaxe, copper_shovel, copper_sword, crushed_cupric, crushed_ferric, cupric_billet, cutter_blade, diamond_sword, dynamo_core_relic, ferric_billet, iron_sword, lumen_cell, mag_boots, potion_enhanced, potion_lesser, potion_standard, reshape_chisel, resonance_keystone, stick, stone_sword, strata_core, thermal_cell, wardens_lamp, wooden_sword
+
+-- staged but NEVER resolve (241): ALL blocks.json keys --
+abyssal_chitin, abyssal_kelp, abyssal_seabed_rock, acacia_leaves, acacia_log, acacia_planks, amethyst, andesite, aqueduct_vine_curtain, arc_brazier, arc_calibration_lathe, arc_conduit_core, archived_tablet, ash_soil, barred_vent_screen, basalt, bedrock, birch_leaves, birch_log, birch_planks, blackstone, blast_furnace, blue_ice, blue_orchid, bracket_shelf_fungus, bramble_vine, brass_gimbal_block, brick, broken_edge_block, brushed_brass, brushed_brass_casing, bulkhead_cage_lamp, buried_conduit, buttress_cedar_log, buttress_cedar_root, cable_kelp_stem, cactus, calcite, camp_sentry_turret, camp_transformer_box, capacitor_bank, cast_concrete_brut, catenary_power_pylon, cedar_canopy_plate, ceiling_lamp, charter_lamp, cherry_leaves, cherry_log, cinder_glass, clay, cloud_moss, coal_block, coal_ore, cobblestone, concrete_black, concrete_white, conduit_trim, conveyor_belt, coolant_pipe, cooled_ingot, copper_block, copper_busbar_outcrop, copper_ore, coral_blue, coral_pink, cornflower, corridor_sconce_block, cracked_stone_bricks, cushioned_bulkhead, cut_timber, dandelion, dead_bush, deepslate, diamond_block, diamond_ore, diorite, dirt, dripstone_block, dynamo_core, embedded_fragment, emerald_block, emerald_ore, fern, field_tether_stake, floodlight_tower, flora_prop, forge_hearth_grate, foundry_riveted_steel, frozen_titanium, glass, gloom_fracture_bramble, gloom_vein_stone, glowstone, gold_block, gold_ore, granite, grass, gravel, grid_lamp, grid_lamp_off, hay_bale, hazard_enamel, hazard_guide_trim, hex_bench_basalt, highbay_sodium_panel, hydro_turbine, ice, industrial_floor_grate, iron_block, iron_ore, iron_pine_needle, iron_pine_trunk, kelp, kelp_glow_tip, lantern, lapis_block, lapis_ore, lava, layered_slate, leaves, lily_pad, log, mach_aether_reactor, mach_assembler, mach_battery_bank, mach_blast_furnace, mach_floodlight_pylon, mach_fluid_pump_refinery, mach_hv_relay_transformer, mach_jaw_crusher, mach_optical_relay_solar, mach_protocol_stash, mach_research_terminal, mach_robotics_bay, mach_rotary_drill, mach_steam_geothermal, mach_waterwheel_gen, mag_rail_plate, melon, mirror_panel, mirror_panel_upright, monolith_plating, moss_block, moss_concrete_deck, mossed_concrete, mossy_cobble, mossy_stone_bricks, mud, mushroom_brown, mushroom_red, mycelium, obsidian, optic_cyan, optic_glass, orange_terracotta, orbital_loot_pod, ore_crusher, oscilloscope_field_console, oxidized_copper, oxidized_copper_plate, packed_ice, packed_mud, planks, podzol, poppy, poured_concrete, pressure_glass, pressure_hull_bulkhead, pressurized_coolant_pipe, prismarine, pumpkin, quarry_basalt_bench, red_sand, red_sandstone, red_terracotta, redstone_block, redstone_ore, relay_pylon, rift_shear_rock, river_cobble, riveted_hull_plate, rubble, rubble_skirt, rusted_pipes, sand, sandstone, sea_lantern, seagrass, sediment_fill, shelf_loam, slag_crust, slag_crystal_spire, sluice_gate_steel, smolder_slag_vent, smooth_stone, snow_block, snow_grass, soot_basalt_steel, soot_steel_plate, spire_carbon_truss, spire_ceramic, spire_ceramic_slab, spire_ceramic_tile, spire_ceramic_trim, spruce_leaves, spruce_log, spruce_planks, stone, stone_bricks, sugar_cane, tall_grass, terracotta, thermal_smelter, tilted_slab_concrete, torch, trench_silt, tuff, tuning_fork_vane, untitled_7d59, untitled_a874, us_floor_grate_deck, vent_basalt, vine, vitrified_slag_block, voidsteel_nodule_ore, voltage_strip_panel, wall_sconce, water, waterwheel_gen, waterwheel_generator, weathered_basalt, weathered_iron, wet_soot, wheat, white_tulip, wool_blue, wool_red, wool_white, workbench, worn_timber_beam, yellow_terracotta
+
+-- not staged, never resolve (77): weapons + eggs --
+armor_charter_shift_mk3, armor_kiln_breaker_bulwark, armor_kiln_breaker_bulwark_preview, ballast_winch_pendulum, cavitation_implosion_bell, crucible_vacuum_forge, egg_boss_bramble_sentinel, egg_boss_kiln_warden, egg_boss_ophir, egg_boss_ophir_abyssal_leviathan, egg_boss_solis_zero, egg_boss_solis_zero_broken_relay, egg_boss_valkor, egg_boss_valkor_boss, egg_boss_valkor_iron_colossus, egg_bramble_sentinel, egg_cinder_beetle, egg_cloud_glider, egg_gloom_lurker, egg_kiln_warden, egg_lantern_ray, egg_mob_bathysphere_warden, egg_mob_bramble_sentinel, egg_mob_cinder, egg_mob_cloud_glider, egg_mob_conduit_eel, egg_mob_critter_45a1, egg_mob_feral_automaton, egg_mob_furnace_foreman_k9, egg_mob_gloom_lurker, egg_mob_gloom_stalker, egg_mob_grazer, egg_mob_husk, egg_mob_iron_colossus, egg_mob_kiln_warden, egg_mob_lantern_ray, egg_mob_loom_knight, egg_mob_moss_stag, egg_mob_moss_stalker, egg_mob_npc, egg_mob_ophir_leviathan, egg_mob_pressure_crab, egg_mob_prism_wraith, egg_mob_rusted_scuttler, egg_mob_slag_hound, egg_mob_solis_zero, egg_mob_stalker, egg_mob_valkor, egg_mob_valkor_iron_colossus, egg_mob_weld_hound, egg_mob_wildlife_cinder_beetle, egg_moss_stag, egg_moss_stalker, egg_ophir,_abyssal_leviathan, egg_slag_hound, egg_solis-zero, egg_structure_blast_hall_04, egg_structure_foundry_smelter_bay, egg_structure_habitat_theta_7, egg_structure_hydro_power_station, egg_structure_hydro_substation, egg_structure_industrial_kiln_foundry, egg_structure_outpost_field_workshop, egg_structure_perimeter_floodlight_tower, egg_structure_perimeter_watchtower, egg_structure_raider_camp_outpost, egg_structure_ruined_gloom_vault, egg_structure_security_gatehouse_bunker, egg_structure_starter_workshop, egg_valkor,_iron_colossus, fold_axis_singularity, harmonic_gyro_vane, heliostat_prism_loom, hydraulic_anvil_clamp, induction_arc_bola, kinetic_rim_caster, seam_pinner
+
+-- armor SHIPPED-but-unregistered: armor_charter_shift_mk3, armor_kiln_breaker_bulwark, armor_kiln_breaker_bulwark_preview

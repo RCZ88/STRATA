@@ -1,0 +1,12 @@
+comment: ['R23 W5 (WB-01): the weapon-bridge manifest for the seven 1.0 melee', 'and three ranged FSM families. The battery cross-checks every model', 'key through the LIVE WeaponLoadout resolvers + DesignBridge, so the', 'manifest can never silently drift from the engine. cavitation_implosion_', 'bell carries NO boxmodel yet: reported here (fallback-declared), never', 'silently claimed (WB-05).']
+family entries: 10
+  {'key': 'ballast_winch_pendulum', 'name': 'Ballast Winch-Pendulum', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'cavitation_implosion_bell', 'name': 'Cavitation Implosion Bell', 'tier': 'RANGED', 'release': 'post1.0', 'projectile': 'cavitation_pulse', 'resolver': 'NONE'}
+  {'key': 'crucible_vacuum_forge', 'name': 'Crucible Vacuum-Forge', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'fold_axis_singularity', 'name': 'Fold-Axis Singularity Frame', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'harmonic_gyro_vane', 'name': 'Harmonic Gyro-Vane', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'heliostat_prism_loom', 'name': 'Heliostat Prism-Loom', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'hydraulic_anvil_clamp', 'name': 'Hydraulic Anvil-Clamp', 'tier': 'MELEE', 'release': '1.0', 'projectile': '', 'resolver': 'headModelFor'}
+  {'key': 'induction_arc_bola', 'name': 'Induction Arc-Bola', 'tier': 'MELEE', 'release': 'post1.0', 'projectile': '', 'resolver': 'familyWeaponModel'}
+  {'key': 'kinetic_rim_caster', 'name': 'Kinetic Rim-Caster', 'tier': 'RANGED', 'release': '1.0', 'projectile': 'rim_disc', 'resolver': 'headModelFor'}
+  {'key': 'seam_pinner', 'name': 'Seam-Pinner', 'tier': 'RANGED', 'release': '1.0', 'projectile': 'seam_pin', 'resolver': 'headModelFor'}

@@ -47,7 +47,7 @@ public final class Chunk {
    public final int[] height = new int[256];
    public final byte[] biome = new byte[256];
    public final boolean[] noFeature = new boolean[256];
-   public Stage stage = Stage.EMPTY;
+   public Chunk.Stage stage = Chunk.Stage.EMPTY;
    public volatile boolean meshDirty = true;
    public boolean lightDirty = true;
    public long lastTouch;

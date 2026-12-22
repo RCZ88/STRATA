@@ -44,7 +44,7 @@ public final class Player extends Entity {
    public int breakY;
    public int breakZ;
    public boolean breaking;
-   public Mode mode = Mode.SURVIVAL;
+   public Player.Mode mode = Player.Mode.SURVIVAL;
    public volatile boolean lanternOn;
    public boolean magBoots;
    public boolean magBootStepped;
@@ -115,7 +115,7 @@ public final class Player extends Entity {
    public int healCharges = 3;
    /** v5.9.1 PHASE 3: the 4-slot equipment panel (armor.json driven). */
    public final bf.item.Equipment equipment = new bf.item.Equipment();
-   public final HazardSystem hazards = new HazardSystem();
+   public final bf.entity.HazardSystem hazards = new bf.entity.HazardSystem();
    public int healChannelTicks = -1;
    public int parryTicks;
    public boolean blocking;
@@ -185,26 +185,26 @@ public final class Player extends Entity {
    }
 
    public boolean isCreative() {
-      return this.mode == Mode.CREATIVE;
+      return this.mode == Player.Mode.CREATIVE;
    }
 
    public boolean isSurvival() {
-      return this.mode == Mode.SURVIVAL;
+      return this.mode == Player.Mode.SURVIVAL;
    }
 
-   public String setMode(Mode var1) {
+   public String setMode(Player.Mode var1) {
       if (var1 == this.mode) {
          return "already in " + var1;
       } else {
          this.mode = var1;
          this.breaking = false;
          this.breakProgress = 0.0;
-         if (var1 == Mode.SURVIVAL) {
+         if (var1 == Player.Mode.SURVIVAL) {
             this.flying = false;
             this.vy = 0.0;
          }
 
-         return var1 == Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
+         return var1 == Player.Mode.CREATIVE ? "CREATIVE" : "SURVIVAL";
       }
    }
 

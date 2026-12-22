@@ -1,0 +1,17 @@
+{
+  "name": "F_anim_assets",
+  "seed": 1337,
+  "settleFrames": 6,
+  "frames": 180,
+  "warmupFrames": 40,
+  "assets": [
+    {"kind": "boxmodel", "key": "vanguard_base_rig", "clip": "attack_cutter_light", "label": "player TP rig + light attack clip"},
+    {"kind": "boxmodel", "key": "vanguard_base_rig", "clip": "walk", "label": "player TP rig + walk loop clip"},
+    {"kind": "boxmodel", "key": "char_lineman", "clip": "attack", "label": "fallback lineman rig + legacy attack clip"},
+    {"kind": "boxmodel", "key": "kiln_warden", "clip": "shield_bash", "label": "mob rig + shield_bash clip"},
+    {"kind": "boxmodel", "key": "wpn_rim_caster_mk1", "label": "held cutter head weapon rig (FP/TP hand lane)"},
+    {"kind": "boxmodel", "key": "bramble_sentinel", "clip": "root_burst", "label": "boss rig + root_burst clip"},
+    {"kind": "boxmodel", "key": "foundry_furnace_lord", "clip": "Attack_Jaw_Crusher_Clap", "label": "boss rig + jaw crusher clap clip"},
+    {"kind": "boxmodel", "key": "valkor_boss", "clip": "crucible_sweep", "label": "boss rig + crucible sweep clip"}
+  ]
+}

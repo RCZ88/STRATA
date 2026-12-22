@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 
 public final class StrataLayout {
-   private final List<Stratum> strata = new ArrayList<>();
+   private final List<StrataLayout.Stratum> strata = new ArrayList<>();
    private final long seed;
    private final double ringBlend;
    private final Noise nSlab;
@@ -36,7 +36,7 @@ public final class StrataLayout {
 
    public static StrataLayout load(long var0) {
       double var2 = 60.0;
-      List<Stratum> var4 = new ArrayList<>();
+      List<StrataLayout.Stratum> var4 = new ArrayList<>();
 
       try (InputStream var5 = StrataLayout.class.getResourceAsStream("/worldgen/strata_layout.json")) {
          if (var5 == null) {
@@ -50,7 +50,7 @@ public final class StrataLayout {
 
          for (JsonElement var8 : var6.getAsJsonArray("strata")) {
             JsonObject var9 = var8.getAsJsonObject();
-            Stratum var10 = new Stratum();
+            StrataLayout.Stratum var10 = new StrataLayout.Stratum();
             var10.id = var9.get("id").getAsInt();
             var10.name = var9.has("name") ? var9.get("name").getAsString() : "";
             var10.rInner = var9.get("rInner").getAsInt();
@@ -140,17 +140,17 @@ public final class StrataLayout {
 
       var4.sort((var0x, var1) -> Integer.compare(var0x.rInner, var1.rInner));
       StrataLayout var23 = new StrataLayout(var0, var2);
-      var23.strata.addAll((Collection<? extends Stratum>)var4);
+      var23.strata.addAll((Collection<? extends StrataLayout.Stratum>)var4);
       return var23;
    }
 
-   private static List<Stratum> defaultStrata() {
+   private static List<StrataLayout.Stratum> defaultStrata() {
       ArrayList var0 = new ArrayList();
       double[][] var1 = new double[][]{{1.0, 0.0, 900.0}, {2.0, 900.0, 2100.0}, {3.0, 1200.0, 2600.0}, {4.0, 2100.0, 3200.0}, {5.0, 3200.0, 100000.0}};
       String[] var2 = new String[]{"Overgrown Shelf", "Ashen Foundry Basin", "Abyssal Trench", "Fractured Spire", "Rift Strata"};
 
       for (double[] var6 : var1) {
-         Stratum var7 = new Stratum();
+         StrataLayout.Stratum var7 = new StrataLayout.Stratum();
          var7.id = (int)var6[0];
          var7.name = var2[var7.id - 1];
          var7.rInner = (int)var6[1];
@@ -169,23 +169,23 @@ public final class StrataLayout {
       return this.strata.size();
    }
 
-   public Stratum stratum(int var1) {
+   public StrataLayout.Stratum stratum(int var1) {
       return this.strata.get(Math.clamp((long)var1, 0, this.strata.size() - 1));
    }
 
-   public List<Stratum> all() {
+   public List<StrataLayout.Stratum> all() {
       return this.strata;
    }
 
    public int ringStratum(double var1) {
-      for (Stratum var4 : this.strata) {
+      for (StrataLayout.Stratum var4 : this.strata) {
          if (!var4.trenchOnly && var1 >= (double)var4.rInner && var1 < (double)var4.rOuter) {
             return var4.id;
          }
       }
 
       for (int var5 = this.strata.size() - 1; var5 >= 0; var5--) {
-         Stratum var6 = this.strata.get(var5);
+         StrataLayout.Stratum var6 = this.strata.get(var5);
          if (!var6.trenchOnly) {
             return var6.id;
          }
@@ -197,7 +197,7 @@ public final class StrataLayout {
    private int ringIndex(double var1) {
       int var3 = 0;
 
-      for (Stratum var5 : this.strata) {
+      for (StrataLayout.Stratum var5 : this.strata) {
          if (!var5.trenchOnly) {
             if (var1 >= (double)var5.rInner && var1 < (double)var5.rOuter) {
                return var3;
@@ -210,10 +210,10 @@ public final class StrataLayout {
       return Math.max(0, var3 - (var3 > 0 ? 1 : 0));
    }
 
-   private Stratum ringRecord(int var1) {
+   private StrataLayout.Stratum ringRecord(int var1) {
       int var2 = 0;
 
-      for (Stratum var4 : this.strata) {
+      for (StrataLayout.Stratum var4 : this.strata) {
          if (!var4.trenchOnly) {
             if (var2 == var1) {
                return var4;
@@ -226,8 +226,8 @@ public final class StrataLayout {
       return null;
    }
 
-   private Stratum stratumById(int var1) {
-      for (Stratum var3 : this.strata) {
+   private StrataLayout.Stratum stratumById(int var1) {
+      for (StrataLayout.Stratum var3 : this.strata) {
          if (var3.id == var1) {
             return var3;
          }
@@ -258,13 +258,13 @@ public final class StrataLayout {
    public double shape(int var1, int var2, double var3) {
       double var5 = Math.hypot((double)var1, (double)var2);
       int var7 = this.ringIndex(var5);
-      Stratum var8 = this.ringRecord(var7);
+      StrataLayout.Stratum var8 = this.ringRecord(var7);
       if (var8 == null) {
          return var3;
       } else {
          double var9 = this.shapeFor(var8, var1, var2, var3);
          if (var7 > 0) {
-            Stratum var11 = this.ringRecord(var7 - 1);
+            StrataLayout.Stratum var11 = this.ringRecord(var7 - 1);
             double var12 = (double)var11.rOuter;
             if (var5 < var12 + this.ringBlend) {
                double var14 = ss(var12 - this.ringBlend, var12 + this.ringBlend, var5);
@@ -273,7 +273,7 @@ public final class StrataLayout {
          }
 
          if (var5 > (double)var8.rOuter - this.ringBlend) {
-            Stratum var16 = this.ringRecord(var7 + 1);
+            StrataLayout.Stratum var16 = this.ringRecord(var7 + 1);
             if (var16 != null) {
                double var18 = ss((double)var8.rOuter - this.ringBlend, (double)var8.rOuter + this.ringBlend, var5);
                var9 = lerp(var9, this.shapeFor(var16, var1, var2, var3), var18);
@@ -290,7 +290,7 @@ public final class StrataLayout {
       }
    }
 
-   private double shapeFor(Stratum var1, int var2, int var3, double var4) {
+   private double shapeFor(StrataLayout.Stratum var1, int var2, int var3, double var4) {
       if (var1 == null) {
          return var4;
       } else {
@@ -355,7 +355,7 @@ public final class StrataLayout {
       }
    }
 
-   private double spireLift(Stratum var1, int var2, int var3) {
+   private double spireLift(StrataLayout.Stratum var1, int var2, int var3) {
       double var4 = 1.0 / var1.spireCell;
       double var6 = (double)var2 * var4;
       double var8 = (double)var3 * var4;
@@ -370,12 +370,12 @@ public final class StrataLayout {
       return lerp(lerp(var16, var18, var12), lerp(var20, var22, var12), var14);
    }
 
-   private double cellLift(Stratum var1, int var2, int var3) {
+   private double cellLift(StrataLayout.Stratum var1, int var2, int var3) {
       Rng var4 = Rng.seed2(this.cellHashSeed, 20849, var2, var3);
       return var4.nextDouble() * var1.spireLiftMax;
    }
 
-   private double ribLift(Stratum var1, int var2, int var3) {
+   private double ribLift(StrataLayout.Stratum var1, int var2, int var3) {
       if (!(var1.ribCell <= 0.0) && !(var1.ribDensity <= 0.0)) {
          int var4 = (int)Math.floor((double)var2 / var1.ribCell);
          int var5 = (int)Math.floor((double)var3 / var1.ribCell);
@@ -406,12 +406,12 @@ public final class StrataLayout {
    }
 
    public double ribLiftAt(int var1, int var2) {
-      Stratum var3 = this.stratumById(this.stratumAt(var1, var2));
+      StrataLayout.Stratum var3 = this.stratumById(this.stratumAt(var1, var2));
       return var3 == null ? 0.0 : this.ribLift(var3, var1, var2);
    }
 
    public double trenchMask(int var1, int var2, double var3) {
-      Stratum var5 = this.stratumById(3);
+      StrataLayout.Stratum var5 = this.stratumById(3);
       if (var5 != null && var5.trenchSectorsDeg.length != 0) {
          if (!(var3 < (double)(var5.rInner - 40)) && !(var3 > (double)(var5.rOuter + 40))) {
             double var6 = ss((double)(var5.rInner - 40), (double)(var5.rInner + 40), var3)
@@ -449,7 +449,7 @@ public final class StrataLayout {
    }
 
    private double trenchFloor(int var1, int var2) {
-      Stratum var3 = this.stratumById(3);
+      StrataLayout.Stratum var3 = this.stratumById(3);
       double var4 = this.nTrenchFloor.fbm2((double)(var1 / var3.trenchFloorWavelength), (double)(var2 / var3.trenchFloorWavelength), 45, 2) * 0.5 + 0.5;
       return (double)var3.trenchFloorMin + (double)(var3.trenchFloorMax - var3.trenchFloorMin) * var4;
    }

@@ -1,0 +1,23 @@
+?? blockforge/asset_report.json
+?? blockforge/docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md
+?? blockforge/evidence/
+?? upload/20-assets_head_mapped_20261219-002602.zip
+?? "upload/Pasted Content_1797430515555.txt"
+?? "upload/Pasted Content_1797526129870.txt"
+?? "upload/Pasted Content_1797587555228.txt"
+?? upload/Qwen_html_20261216_4e6p0nln8.html
+?? upload/Qwen_html_20261216_smc6wx8u8.html
+?? upload/Qwen_html_20261216_zpu9kopcr.html
+?? upload/RMLUI_DESIGN_IMPLEMENTATION_PROMPT.md
+?? upload/STRATA-Character-batch_2026-12-17_2346_vanguard_base_rig_head_json_20261218-003242.zip
+?? upload/STRATA_ui_prototypes.zip
+?? upload/pasted_image_1797439860790.png
+?? upload/pasted_image_1797836063434.png
+?? upload/pasted_image_1797836089837.png
+?? upload/pasted_image_1797836293298.png
+?? upload/r1.zip
+?? upload/strata_designbridge_2026.12.16-6(1).zip
+?? upload/strata_spec_01_armor_protections.md
+?? upload/strata_spec_02_enemies_bosses_ai.md
+?? upload/strata_spec_03_weapons_charms_combat.md
+?? upload/vanguard_base_rig_v6_bundle.zip

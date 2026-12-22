@@ -1,0 +1,125 @@
+SECTION A — BASELINE & PROVENANCE
+=================================
+All commands run 2026-12-21, cwd /home/z/my-project (git repo root; the game lives in blockforge/).
+
+A1 HEAD
+------
+command: git log -1 --format='%H %ci %s'
+output : 03d5a93f1fe0fc37da82bfc36a08118208fde671 2026-12-15 08:40:08 +0000 R14B DOWNLOAD FIX (...)
+command: git log --oneline -12
+output : 03d5a93 R14B DOWNLOAD FIX / 1a33e43 R14B PERF+FINAL RELEASE / ad1ee06 R14B RELEASE /
+         bb4abf3 R14B P2+P4 / 96e0f84 R14B P2 (tree corruption root cause) / 3a6920a R14B P1 /
+         6b6bf37 R14B gates / 9f32194 R14B P0 / 238334d 2a846bfd-... / 320f300 R14 SPLIT /
+         8880247 R14 RECOVERY / 200257b 44127ea8-...
+raw: evidence/audit/raw/A1_A2_git.txt
+
+A2 ANCESTRY — THE ROUND REPORTS DESCRIBE A DIFFERENT TREE
+---------------------------------------------------------
+command (x5): git cat-file -t <sha>; git merge-base --is-ancestor <sha> HEAD
+  61a7c25  -> fatal: Not a valid object name / exit 128  (ABSENT)
+  f2cef56  -> fatal: Not a valid object name / exit 128  (ABSENT)
+  0154534  -> fatal: Not a valid object name / exit 128  (ABSENT)
+  cbb8917  -> fatal: Not a valid object name / exit 128  (ABSENT)
+  f1e2e7f  -> fatal: Not a valid object name / exit 128  (ABSENT)
+FINDING: every SHA cited by the R22/R23 round reports (and by the newest integration
+handoff, which claims "HEAD f1e2e7f, battery 2253/0 x3") does not exist in this repository.
+command: git reflog --date=iso | tail
+output : reflog begins 2026-12-09; every recorded commit is Round 8..R14B. No later entries.
+command: git fsck --lost-found
+output : 3 dangling commits: 4889cba + dac9edf (WIP stashes on 3a6920a, R14B-era) and
+         257c1cc ("ROUND 9 baseline"). NONE is a lost R15-R23 head.
+VERDICT: R15..R23 were NEVER COMMITTED. All of that work exists only as uncommitted
+working-tree files (see A3). Round reports that cite SHAs for "the current tree" are
+describing a repository state that does not exist here.
+
+A3 WORKING TREE — TRUE COUNTS
+-----------------------------
+command: git status --porcelain | wc -l
+output : 23   <-- STALE untracked-cache lie; the fast count suppressed untracked dirs.
+command: git -c core.untrackedCache=false status --porcelain -uall | wc -l
+output : 2608 (BEFORE the audit; raw/git_status_before_TRUE.txt)
+  ~1568 blockforge/native  (RmlUi 6.0 vendored sources - untracked)
+  ~600  blockforge/src     (R15-R23 source files: R22Checks.java, AnimRuntime.java,
+                            bf/ui/rml/RmlUi.java, ObserveScene.java, vfx/ bank, ... )
+  125  blockforge/evidence
+  123  blockforge/design
+  123  blockforge/docs R22/R23 reports + untracked upload/ + scripts/r2x + download/archive
+command: git -c core.untrackedCache=false status --porcelain | grep -cv '^??'
+output : 149 MODIFIED TRACKED FILES (Main.java, Renderer.java, 18 structures/*.json,
+         ui_documents/prod/*.json, shaders, materials.txt, settings/controls, ...)
+=> the R15-R23 feature work is UNCOMMITTED MODIFICATIONS on top of tracked R14B files.
+PRESERVATION NOTE: audit JVM boots (by design of the engine) rewrite runtime state files
+(settings.json preset ultra->custom/DEBUG_VIEW, controls.json == canon defaults, logs/,
+shader_cache/*.bin). These files were ALREADY modified-vs-HEAD before the audit began
+(they are in the 149). No tracked file was reverted or deleted by the audit.
+
+A4 TOOLCHAIN — WIPED AND RE-RESTORED THIS ROUND
+-----------------------------------------------
+java -version : openjdk 21.0.13.1 (system JRE, /usr/bin/java) — javac NOT installed system-wide
+sandbox facts : 2 CPUs, 3.9 GB RAM, no sudo, no lspci/nvidia-smi/glxinfo/xdotool
+tools/        : GONE (gitignored, pruned by recycle). Re-fetched this round:
+  Adoptium Temurin JDK 21.0.13.1+2 (sha256 bb8a93f9... verified against the Adoptium API)
+  -> /home/z/my-project/tools/jdk-21.0.13.1+2 (matches the R14 pin).
+lib/*.jar     : GONE (gitignored). Restored FROM THE SHIPPED R23 ZIP ITSELF
+  (build/audit_extract/STRATA_R23_ROUND3/lib) and pin-verified:
+  command: (cd lib && sha256sum -c scripts/r14/lib_jars.sha256) -> 14x "OK", jars=14
+  (LWJGL 3.3.3 x5 pairs, gson 2.10.1, joml 1.10.5, sqlite-jdbc 3.42.0.0, brigadier 1.0.18)
+lib/native/libstrata_rml.so : present (restored from zip; 0 consumers diff vs zip = identical)
+raw: evidence/audit/raw/A4_A5_toolchain_zips.txt
+
+A5 THE RELEASE
+---------------
+Two zips in blockforge/release/:
+  STRATA_R23_ROUND3.zip        sha256 e5b89abf2a5a487d035dc1b36abb9e36bb639961075e2b9fdc7fc6e301297a70
+                              57,044,579 bytes  unzip -t: "No errors detected"
+  STRATA_R22_STAGE3B_UI_FIX.zip sha256 4746acda8622accfb77f68f6ad27d6ab50517dd0a4c336242d7b01a80386d939
+                              10,353,299 bytes  unzip -t: "No errors detected"
+The R23 zip's sha matches download/STRATA_R23_SHA256.txt line 1 and README_STRATA_R23.txt
+line 18 -> the operator-facing release IS this zip.
+download/ additionally holds STRATA_R23_ROUND3.zip.part000..002 + joiners (19.4 MB chunks)
+and the older R14 chunked tier (.001..024).
+
+R23 ZIP CONTENTS (unzip -l, raw/A5_unzip_l_R23_full.txt, 2144 lines):
+  boxmodels/        346 entries   structures/   36    textures/   114
+  vfx/                2 entries   sfx/           2    flora/      40
+  rmlui*           376 entries   rmlui_prod/tex/items PNG icons: 336
+  build/classes    588 entries (.class files SHIPPED PRE-COMPILED)
+  lib/*.jar         14 entries + lib/native/libstrata_rml.so
+  scripts/r23, r22, r14, r20 + capture_item_atlas.py + compile_only.sh
+  docs/r23_evidence/: floating_before/after JSONs, sway capture, tree captures,
+                      icons/strata_ui_atlas_sheet.png (467,058 bytes evidence sheet)
+STAGED ICONS: PRESENT — 336 rmlui_prod/tex/items/*.png shipped on the runtime classpath.
+STUDIO STRUCTURE EXPORTS: ABSENT — all 36 structures/*.json are ENGINE STAND-INS
+  (W8 provenance prints "ENGINE STAND-IN" for every titan; see G_content.txt).
+V2 FX/SFX BANKS: PRESENT as ENGINE-AUTHORED stand-ins
+  (src/main/resources/vfx/strata_nature_v2.vfx.json + sfx/strata_nature_sfx_v2.sfx.json;
+   headers self-describe as "Engine-authored stand-in: the studio's v2 bank drops in
+   beside this one"). NO studio-authored bank exists anywhere in tree or zip (F/G audits).
+NO .build-stamp inside build/classes -> the shipped launcher will FORCE A FULL RECOMPILE
+from the shipped sources on the operator's machine on first launch (play-linux-mac.sh:88).
+
+R23 ZIP == THIS DISK TREE, PROVEN:
+  command: diff -rq src/main/java <zip>/src/main/java
+  output : 0 lines (raw/A_src_vs_zip_diff.txt)
+  command: javac (fresh compile) vs shipped build/classes -> 567 .class files both,
+           Main.class / Renderer.class / ItemIcons.class byte-identical (cmp).
+  => what we audit on disk IS what the operator runs.
+
+A6 THE LAUNCHER — WHAT THE OPERATOR ACTUALLY RUNS
+-------------------------------------------------
+play-linux-mac.sh (shipped in zip):
+  CP="build/classes:src/main/resources:lib/*" (line 28)
+  final: exec java -Xmx3G -cp "$CP" bf.Main   (line 140)
+  NO GPU environment variables are set anywhere in the Linux launcher.
+  self-heal: rebuilds all classes when .build-stamp != STRATA-1.0.2 (lines 88-130)
+  (zip ships NO .build-stamp -> EVERY fresh install recompiles from source first).
+PLAY_WINDOWS.bat:
+  set CP=build\classes;src\main\resources;lib\* (line 8)
+  GPU: writes HKCU\...\UserGpuPreferences GpuPreference=2 for the FULL java/javaw paths
+  (lines 134-137), then: "%JAVAPATH%" -Xmx3G -cp "%CP%" bf.Main (line 151)
+In-game GPU selector (Settings > Graphics, R14 P0.6 / Round 10):
+  GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD -> env {__NV_PRIME_RENDER_OFFLOAD=1,
+  __GLX_VENDOR_LIBRARY_NAME=nvidia} injected into a RESTARTED child process only
+  (GpuPrefs.java:393-405); activeInCurrentProcess() checks the live env (408-421).
+  Windows: HIGH_PERFORMANCE -> "NVIDIA DRIVER: OS GPU PREFERENCE PATH (NO PRIME PROBE)" (:315)
+raw: evidence/audit/raw/A4_A5_toolchain_zips.txt

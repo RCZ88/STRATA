@@ -1,0 +1,164 @@
+== rmlui/keybind.rml (prototype doc, full) ==
+     1	<rml>
+     2	    <head>
+     3	        <link type="text/rcss" href="theme.rcss"/>
+     4	        <title>STRATA - Controls</title>
+     5	    </head>
+     6	    <body data-model="ui">
+     7	        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+     8	            <div class="panel-elevated" style="width: 720px; padding: 22px 26px;">
+     9	                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+    10	                    <div class="h1">CONTROLS</div>
+    11	                    <div class="small">click a key chip to rebind · GAMEPAD: A select · B back</div>
+    12	                </div>
+    13	                <div class="spacer-v"/>
+    14	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    15	                    <div class="row-label">Move forward</div>
+    16	                    <span class="hud-chip" id="kb-forward">W</span>
+    17	                </div>
+    18	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    19	                    <div class="row-label">Jump</div>
+    20	                    <span class="hud-chip" id="kb-jump">SPACE</span>
+    21	                </div>
+    22	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    23	                    <div class="row-label">Sprint</div>
+    24	                    <span class="hud-chip" id="kb-sprint">RIGHT CTRL</span>
+    25	                </div>
+    26	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    27	                    <div class="row-label">Inventory</div>
+    28	                    <span class="hud-chip" id="kb-inventory">E</span>
+    29	                </div>
+    30	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    31	                    <div class="row-label">Pause</div>
+    32	                    <span class="hud-chip" id="kb-pause">ESC</span>
+    33	                </div>
+    34	                <div class="row" style="display: flex; align-items: center; gap: 10px;">
+    35	                    <div class="row-label">Third person</div>
+    36	                    <span class="hud-chip" id="kb-view">F5</span>
+    37	                </div>
+    38	                <div class="spacer-v"/>
+    39	                <div style="display: flex; justify-content: space-between;">
+    40	                    <span class="small">CONFLICTS ARE REJECTED: rebinding to an in-use key shows a warning and keeps the old bind.</span>
+    41	                    <span style="display: inline-flex; gap: 6px;">
+    42	                        <button class="btn" onclick="UiProto:resetKeybinds">RESET ALL</button>
+    43	                        <button class="btn btn-primary" onclick="UiProto:closeKeybinds">DONE</button>
+    44	                    </span>
+    45	                </div>
+    46	            </div>
+    47	        </div>
+    48	    </body>
+    49	</rml>
+
+== ui_documents/prod/controls.json kb section (lines 150-201) ==
+     1	       "text": "kb.rebindHint"
+     2	      }
+     3	     },
+     4	     {
+     5	      "type": "text",
+     6	      "text": "",
+     7	      "classes": [
+     8	       "small"
+     9	      ],
+    10	      "style": {
+    11	       "color": "critJammed",
+    12	       "shrink": 0
+    13	      },
+    14	      "bind": {
+    15	       "text": "kb.conflicts"
+    16	      }
+    17	     },
+    18	     {
+    19	      "type": "row",
+    20	      "style": {
+    21	       "justify": "between",
+    22	       "alignCross": "center",
+    23	       "dir": "row",
+    24	       "gap": 10,
+    25	       "shrink": 0
+    26	      },
+    27	      "children": [
+    28	       {
+    29	        "type": "text",
+    30	        "text": "",
+    31	        "bind": {
+    32	         "text": "kb.imeGuard"
+    33	        },
+    34	        "classes": [
+    35	         "small"
+    36	        ]
+    37	       },
+    38	       {
+    39	        "type": "button",
+    40	        "text": "FIX CTRL+SPACE",
+    41	        "action": "kb.imefix",
+    42	        "classes": [
+    43	         "btn"
+    44	        ],
+    45	        "style": {
+    46	         "w": 150,
+    47	         "h": 28,
+    48	         "fontSize": 10
+    49	        }
+    50	       }
+    51	      ]
+    52	     },
+
+== guide.json ctrl+space sections ==
+     1	    },
+     2	    {
+     3	     "h": "ALT FREES THE MOUSE"
+     4	    },
+     5	    {
+     6	     "p": "TAP AND RELEASE ALT TO FREE THE MOUSE POINTER - ANY HOLD LENGTH WORKS. ALT+WHEEL IS THE FRACTIONAL BLOCK-HEIGHT COMBO WHILE A SHAPE IS HELD, AND THAT COMBO NEVER FREES THE POINTER. CLICK OR TAP ALT AGAIN TO RECAPTURE."
+     7	    },
+     8	    {
+     9	     "h": "CTRL+SPACE = SPRINT JUMP"
+    10	    },
+    11	    {
+    12	     "p": "HOLD CTRL (SPRINT) AND PRESS SPACE TO SPRINT-JUMP. ON LINUX, IBUS/FCITX CAN GRAB CTRL+SPACE AS THE IME HOTKEY BEFORE THE GAME SEES IT - SEE THE INPUT HELP (LINUX) TOPIC FOR THE FIX."
+    13	    }
+    14	   ]
+    15	  {
+    16	   "id": "input",
+    17	   "title": "INPUT HELP (LINUX)",
+    18	   "entries": [
+    19	    {
+    20	     "h": "CTRL+SPACE (SPRINT JUMP)"
+    21	    },
+    22	    {
+    23	     "p": "HOLD CTRL + PRESS SPACE. IF NOTHING HAPPENS, YOUR DESKTOP IME OWNS THE CHORD: FCITX5 DEFAULTS TO CTRL+SPACE AS ITS TOGGLE AND GRABS IT BEFORE ANY GAME SEES IT. FIX: FCITX5-CONFIGTOOL > GLOBAL OPTIONS > TRIGGER INPUT METHOD > CHANGE THE HOTKEY; OR IBUS-SETUP > KEYBOARD SHORTCCTS. ALTERNATIVELY REBIND SPRINT IN ESC > CONTROLS."
+    24	    },
+    25	    {
+    26	     "h": "ALT AND THE MOUSE POINTER"
+    27	    },
+    28	    {
+    29	     "p": "TAP ALT TO FREE THE POINTER (ANY HOLD LENGTH), TAP ALT OR CLICK TO RECAPTURE. IF A WINDOW MANAGER ATE THE RELEASE (GNOME ALT+DRAG), THE GAME NOTICES WITHIN 300MS AND FREES THE POINTER ANYWAY. ALT+WHEEL (BLOCK HEIGHT) NEVER FREES THE POINTER."
+    30	    },
+    31	    {
+
+== Menu.java legacy guide text (stale sprint doc) ==
+     1	   private String[][] guideBody(int var1) {
+     2	      return switch (Math.floorMod(var1, GUIDE_TOPICS.length)) {
+     3	         case 0 -> new String[][]{
+     4	         {"h", "HOW TO SURVIVE THE STRATA"},
+     5	         {"p", "MINE ORE, CRUSH IT, SMELT IT, FORGE TOOLS. NIGHTS SPAWN HUSKS - SLAY THEM FOR XP. QUESTS ON THE TOP RIGHT LEVEL YOU UP AND LEVELS HEAL YOU."},
+     6	         {"h", "MOVEMENT"},
+     7	         {
+     8	               "p",
+     9	               "FORWARD/BACK/LEFT/RIGHT MOVE. JUMP JUMPS (1.27 BLOCKS). SPRINT HOLDS LEFT_SHIFT (RIGHT_SHIFT ALSO WORKS). SNEAK CROUCHES. DODGE GIVES I-FRAMES. FLY IS CREATIVE-ONLY (SHIFT DESCENDS WHILE FLYING)."
+    10	         },
+    11	         {"h", "COMBAT"},
+    12	         {
+    13	               "p",
+    14	               "ATTACK (LEFT MOUSE) MINES AND FIGHTS. USE (RIGHT MOUSE) PLACES AND OPERATES MACHINES. CRITS: FALLING STRIKES OR SPRINT STRIKES DEAL 1.75X. STAGGERED MOBS TAKE 1.5X RIPOSTE DAMAGE."
+    15	         }
+    16	      };
+    17	         case 1 -> new String[][]{
+    18	         {"h", "EVERY CONTROL, ONE PLACE"},
+    19	         {
+    20	               "p",
+    21	               "THE CONTROLS SCREEN LISTS EVERY LIVE BIND. PRESS ESC TO OPEN THE MENU, CHOOSE CONTROLS, THEN REBIND KEYS TO REMAP ANYTHING - THE SAME TABLE PERSISTS TO CONTROLS.JSON."
+    22	         },
+    23	         {"p", "DEFAULTS ARE LINUX-SAFE: NO CTRL CHORDS ANYWHERE, SO IBUS/FCTITX IME USERS NEVER LOSE A KEY."},
+    24	         {"p", "DEBUG: F3 PERF OVERLAY, F4 PROFILER GRAPHS, F9 PERF DUMP, F10 DEBUG VIEW, F2 SCREENSHOT, F11 FULLSCREEN, F1 HIDE HUD."}
+    25	      };

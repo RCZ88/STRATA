@@ -44,12 +44,12 @@ public final class Stage3AChecks {
     * with a read-through blockforge symlink, so source reads fall back to
     * blockforge/<path> (HeadlessTest.readText's law). */
    private static String readText(String path) throws Exception {
-      Path var1 = Path.of(path);
-      if (!Files.exists(var1)) {
-         var1 = Path.of("blockforge", path);
+      java.nio.file.Path var1 = java.nio.file.Path.of(path);
+      if (!java.nio.file.Files.exists(var1)) {
+         var1 = java.nio.file.Path.of("blockforge", path);
       }
 
-      return Files.readString(var1);
+      return java.nio.file.Files.readString(var1);
    }
 
    public static void run(long var0) {
@@ -353,24 +353,24 @@ public final class Stage3AChecks {
    private static void stage3aScopingChecks(World var1) {
       // D1. the scope law, table-level
       check("stage3a scope: blast_hall_04 is pinned to the Under-Shelf band (surface, never Y >= 54)",
-            StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 53)
-            && !StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 54)
-            && !StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 80)
-            && !StructureLoader.landmarkAllowedIn("blast_hall_04", 3, 30)
-            && !StructureLoader.landmarkAllowedIn("blast_hall_04", 4, 30));
+            bf.world.gen.StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 53)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 54)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("blast_hall_04", 1, 80)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("blast_hall_04", 3, 30)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("blast_hall_04", 4, 30));
       check("stage3a scope: the surface cohort is stratum-pinned (S1 camps / S2 industry / S5 rift flora)",
-            StructureLoader.landmarkAllowedIn("habitat_theta_7", 1, 80)
-            && !StructureLoader.landmarkAllowedIn("habitat_theta_7", 2, 80)
-            && StructureLoader.landmarkAllowedIn("industrial_kiln_foundry", 2, 80)
-            && !StructureLoader.landmarkAllowedIn("industrial_kiln_foundry", 1, 80)
-            && StructureLoader.landmarkAllowedIn("tree_rift_helix_banyan_m", 5, 80)
-            && !StructureLoader.landmarkAllowedIn("tree_rift_helix_banyan_m", 1, 80));
+            bf.world.gen.StructureLoader.landmarkAllowedIn("habitat_theta_7", 1, 80)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("habitat_theta_7", 2, 80)
+            && bf.world.gen.StructureLoader.landmarkAllowedIn("industrial_kiln_foundry", 2, 80)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("industrial_kiln_foundry", 1, 80)
+            && bf.world.gen.StructureLoader.landmarkAllowedIn("tree_rift_helix_banyan_m", 5, 80)
+            && !bf.world.gen.StructureLoader.landmarkAllowedIn("tree_rift_helix_banyan_m", 1, 80));
       check("stage3a scope: the flora canon mirrors region_flora.json (cedar=S1, banyan=S2, mangrove=S3, cypress=S4)",
-            StructureLoader.landmarkAllowedIn("tree_sluice_cedar_m", 1, 80)
-            && StructureLoader.landmarkAllowedIn("tree_cinder_banyan_m", 2, 80)
-            && StructureLoader.landmarkAllowedIn("tree_abyssal_mangrove_m", 3, 80)
-            && StructureLoader.landmarkAllowedIn("tree_spire_cypress_m", 4, 80)
-            && StructureLoader.stratumScopeOf("tree_conduit_strangler_m").equals("under"));
+            bf.world.gen.StructureLoader.landmarkAllowedIn("tree_sluice_cedar_m", 1, 80)
+            && bf.world.gen.StructureLoader.landmarkAllowedIn("tree_cinder_banyan_m", 2, 80)
+            && bf.world.gen.StructureLoader.landmarkAllowedIn("tree_abyssal_mangrove_m", 3, 80)
+            && bf.world.gen.StructureLoader.landmarkAllowedIn("tree_spire_cypress_m", 4, 80)
+            && bf.world.gen.StructureLoader.stratumScopeOf("tree_conduit_strangler_m").equals("under"));
 
       // D2. the behavioral law: across a radial sweep of regions spanning all
       //     five strata, EVERY primary placement is in-scope at its own
@@ -388,7 +388,7 @@ public final class Stage3AChecks {
             if (var9 != null) {
                var2++;
                int var10 = var1.gen.getStratumAt(var9.ax + var9.landmark.w / 2, var9.az + var9.landmark.d / 2);
-               boolean var11 = StructureLoader.landmarkAllowedIn(var9.landmark.key, var10, var9.medianY);
+               boolean var11 = bf.world.gen.StructureLoader.landmarkAllowedIn(var9.landmark.key, var10, var9.medianY);
                var4 &= var11;
                if (!var11) {
                   var3++;
@@ -396,7 +396,7 @@ public final class Stage3AChecks {
 
                if ("blast_hall_04".equals(var9.landmark.key)) {
                   var5 = true;
-                  if (var9.medianY + 1 >= StructureLoader.UNDER_SHELF_Y) {
+                  if (var9.medianY + 1 >= bf.world.gen.StructureLoader.UNDER_SHELF_Y) {
                      var6 = true;
                   }
                }

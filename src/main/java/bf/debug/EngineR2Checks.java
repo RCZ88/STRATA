@@ -643,9 +643,9 @@ public final class EngineR2Checks {
 
       // R2-d costs
       check("G-A4.6: the R2-d stamina costs are canon (dash 22 / roll 26 / air-dash 30 / lunge 18)",
-         Player.DASH_STAMINA == 22.0F && Player.ROLL_STAMINA == 26.0F
-            && Player.AIR_DASH_STAMINA == 30.0F
-            && Player.WATER_LUNGE_STAMINA == 18.0F);
+         bf.entity.Player.DASH_STAMINA == 22.0F && bf.entity.Player.ROLL_STAMINA == 26.0F
+            && bf.entity.Player.AIR_DASH_STAMINA == 30.0F
+            && bf.entity.Player.WATER_LUNGE_STAMINA == 18.0F);
 
       // regen: 18/s (0.9/tick) after the 600 ms (12-tick) delay
       p.stamina = 50.0F;
@@ -703,13 +703,13 @@ public final class EngineR2Checks {
       boolean refused = p.dodge(1.0, 0.0);
       check("G-A4.7: a zero-stamina dash is REFUSED",
          !refused && p.refusalSeq == seqBefore + 1L && hookFired[0] == 1
-            && p.lastRefusalVerb == Player.VERB_DASH);
+            && p.lastRefusalVerb == bf.entity.Player.VERB_DASH);
       p.rollTicks = 0;
       p.dodgeTicks = 0;
       boolean rollRefused = p.roll(1.0, 0.0);
       check("G-A4.7: a zero-stamina roll is REFUSED (distinct lane tick)",
          !rollRefused && p.refusalSeq == seqBefore + 2L && hookFired[0] == 2
-            && p.lastRefusalVerb == Player.VERB_ROLL);
+            && p.lastRefusalVerb == bf.entity.Player.VERB_ROLL);
       p.onVerbRefused = null;
    }
 

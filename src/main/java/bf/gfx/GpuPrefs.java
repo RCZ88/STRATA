@@ -11,10 +11,10 @@ import java.util.Map;
 public final class GpuPrefs {
    public static final String REG_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
    private static final Path FILE = Path.of("gpu_prefs.json");
-   private static volatile Pref cached;
-   private static volatile LinuxGpu cachedLinux;
+   private static volatile GpuPrefs.Pref cached;
+   private static volatile GpuPrefs.LinuxGpu cachedLinux;
 
-   public static int gpuPreference(Pref var0) {
+   public static int gpuPreference(GpuPrefs.Pref var0) {
       return switch (var0) {
          case SYSTEM_DEFAULT -> 0;
          case POWER_SAVING -> 1;
@@ -22,7 +22,7 @@ public final class GpuPrefs {
       };
    }
 
-   public static String label(Pref var0) {
+   public static String label(GpuPrefs.Pref var0) {
       return switch (var0) {
          case SYSTEM_DEFAULT -> "SYSTEM DEFAULT";
          case POWER_SAVING -> "POWER SAVING (INTEGRATED)";
@@ -55,8 +55,8 @@ public final class GpuPrefs {
       }
    }
 
-   public static boolean showIntegratedBanner(String var0, Pref var1) {
-      return looksIntegrated(var0) && var1 != Pref.HIGH_PERFORMANCE;
+   public static boolean showIntegratedBanner(String var0, GpuPrefs.Pref var1) {
+      return looksIntegrated(var0) && var1 != GpuPrefs.Pref.HIGH_PERFORMANCE;
    }
 
    public static String bannerText(String var0) {
@@ -65,7 +65,7 @@ public final class GpuPrefs {
          + " - AN INTEGRATED ADAPTER. SET PREFERRED GPU = HIGH PERFORMANCE AND PRESS SAVE + RESTART TO APPLY, OR USE THE STRATA LAUNCHER (NVIDIA/AMD EXPORT STUB).";
    }
 
-   public static List<String> registryCommand(String var0, Pref var1) {
+   public static List<String> registryCommand(String var0, GpuPrefs.Pref var1) {
       ArrayList var2 = new ArrayList();
       var2.add("reg");
       var2.add("add");
@@ -106,7 +106,7 @@ public final class GpuPrefs {
       }
    }
 
-   public static String applyToRegistry(String var0, Pref var1) {
+   public static String applyToRegistry(String var0, GpuPrefs.Pref var1) {
       if (!isWindows()) {
          return "GPU preference is a Windows feature - this machine (" + System.getProperty("os.name") + ") keeps the system default.";
       } else {
@@ -169,11 +169,11 @@ public final class GpuPrefs {
       }
    }
 
-   public static Pref load() {
+   public static GpuPrefs.Pref load() {
       if (cached != null) {
          return cached;
       } else {
-         Pref var0 = Pref.SYSTEM_DEFAULT;
+         GpuPrefs.Pref var0 = GpuPrefs.Pref.SYSTEM_DEFAULT;
 
          try {
             if (Files.exists(FILE)) {
@@ -182,7 +182,7 @@ public final class GpuPrefs {
                // second line; the Windows pref stays the first line.
                String var2 = var1.split("\n")[0].trim();
 
-               for (Pref var5 : Pref.values()) {
+               for (GpuPrefs.Pref var5 : GpuPrefs.Pref.values()) {
                   if (var5.name().equalsIgnoreCase(var2)) {
                      var0 = var5;
                   }
@@ -200,14 +200,14 @@ public final class GpuPrefs {
     *  "DETECTED ADAPTERS" row (separate from the live GL renderer, which is
     *  reported from the actual context). Linux reads /sys/class/drm; Windows
     *  shells wmic. Returns a human list; empty = enumeration unavailable. */
-   public static List<String> enumerateAdapters() {
-      ArrayList<String> out = new ArrayList<>();
+   public static java.util.List<String> enumerateAdapters() {
+      java.util.ArrayList<String> out = new java.util.ArrayList<>();
       if (!isWindows()) {
          try {
-            Path drm = Path.of("/sys/class/drm");
+            java.nio.file.Path drm = java.nio.file.Path.of("/sys/class/drm");
             if (Files.isDirectory(drm)) {
-               try (java.util.stream.Stream<Path> cards = Files.list(drm)) {
-                  for (Path card : (Iterable<Path>) cards.filter(p -> {
+               try (java.util.stream.Stream<java.nio.file.Path> cards = Files.list(drm)) {
+                  for (java.nio.file.Path card : (Iterable<java.nio.file.Path>) cards.filter(p -> {
                      String n = p.getFileName().toString();
                      return n.startsWith("card") && !n.contains("-");
                   })::iterator) {
@@ -260,8 +260,8 @@ public final class GpuPrefs {
       if (isWindows()) {
          return true;
       } else {
-         LinuxGpu mode = loadLinux();
-         return mode == LinuxGpu.SYSTEM_DEFAULT || mode.activeInCurrentProcess();
+         GpuPrefs.LinuxGpu mode = loadLinux();
+         return mode == GpuPrefs.LinuxGpu.SYSTEM_DEFAULT || mode.activeInCurrentProcess();
       }
    }
 
@@ -319,7 +319,7 @@ public final class GpuPrefs {
          : "NVIDIA DRIVER: NOT AVAILABLE - OFFLOAD STAYS LOCKED TO AUTO";
    }
 
-   public static void save(Pref var0) {
+   public static void save(GpuPrefs.Pref var0) {
       cached = var0;
 
       try {
@@ -330,17 +330,17 @@ public final class GpuPrefs {
 
    /** ROUND 10: the Linux/hybrid GPU selection (in-game toggle). The chosen
     * mode's env vars are injected into the restart child process. */
-   public static LinuxGpu loadLinux() {
+   public static GpuPrefs.LinuxGpu loadLinux() {
       if (cachedLinux != null) {
          return cachedLinux;
       } else {
-         LinuxGpu var0 = LinuxGpu.SYSTEM_DEFAULT;
+         GpuPrefs.LinuxGpu var0 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
 
          try {
             if (Files.exists(FILE)) {
                String[] var1 = Files.readString(FILE).trim().split("\n");
                if (var1.length >= 2) {
-                  for (LinuxGpu var5 : LinuxGpu.values()) {
+                  for (GpuPrefs.LinuxGpu var5 : GpuPrefs.LinuxGpu.values()) {
                      if (var5.name().equalsIgnoreCase(var1[1].trim())) {
                         var0 = var5;
                      }
@@ -355,7 +355,7 @@ public final class GpuPrefs {
       }
    }
 
-   public static void saveLinux(LinuxGpu var0) {
+   public static void saveLinux(GpuPrefs.LinuxGpu var0) {
       cachedLinux = var0;
 
       try {

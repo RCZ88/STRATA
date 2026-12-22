@@ -1,0 +1,42 @@
+region_flora.json distinct keys: 49
+FLORA_PROP_MODELS entries: 48
+in a spawn plan: 10
+NOT in any spawn plan: 38
+   flora_sluice_siphon_reed_2
+   flora_sluice_siphon_reed_3
+   flora_capacitor_bracket_shelf_2
+   flora_capacitor_bracket_shelf_3
+   calciform_commuter_grove_2
+   calciform_commuter_grove_3
+   calciform_cinder_choir_pillar_2
+   calciform_cinder_choir_pillar_3
+   litho_slag_dendrite_spire_2
+   litho_slag_dendrite_spire_3
+   litho_bellows_vent_reed_2
+   litho_bellows_vent_reed_3
+   calciform_pressure_bloom_diver_2
+   calciform_pressure_bloom_diver_3
+   flora_cable_kelp_stalk_2
+   flora_cable_kelp_stalk_3
+   litho_siphon_glass_chimney_2
+   litho_siphon_glass_chimney_3
+   flora_pipe_coral_lattice_fan_2
+   flora_pipe_coral_lattice_fan_3
+   calciform_refracted_chorus_stele_2
+   calciform_refracted_chorus_stele_3
+   anomaly_prism_lattice_arbor_2
+   anomaly_prism_lattice_arbor_3
+   litho_resonant_tuning_spire_2
+   litho_resonant_tuning_spire_3
+   anomaly_cloud_moss_bramble_2
+   anomaly_cloud_moss_bramble_3
+   calciform_wall_graft_listener_2
+   calciform_wall_graft_listener_3
+   flora_conduit_mycelium_column_2
+   flora_conduit_mycelium_column_3
+   flora_substation_arc_fern_2
+   flora_substation_arc_fern_3
+   calciform_unspooled_architect_2
+   calciform_unspooled_architect_3
+   litho_shear_obsidian_lotus_2
+   litho_shear_obsidian_lotus_3

@@ -65,7 +65,7 @@ final class R20NatureChecks {
          int wetStamps = 0;
          int dryViolations = 0;
          int flareMismatches = 0;
-         List<bf.world.gen.RegionFlora.Anchor> mangroveAnchors = new java.util.ArrayList<>();
+         java.util.List<bf.world.gen.RegionFlora.Anchor> mangroveAnchors = new java.util.ArrayList<>();
          if (wedgeX != Integer.MIN_VALUE) {
             int cx = Math.floorDiv(wedgeX, 16);
             int cz = Math.floorDiv(wedgeZ, 16);

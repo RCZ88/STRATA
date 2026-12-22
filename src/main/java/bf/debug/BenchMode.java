@@ -123,7 +123,7 @@ public final class BenchMode {
                 if (now - phaseStart > 4.0) {
                     System.out.println("[bench] warmup done, measuring "
                         + measureSeconds + "s (orbiting, flying camera)");
-                    Main.perfStats().reset(); // clean window
+                    bf.Main.perfStats().reset(); // clean window
                     phase = 2;
                     phaseStart = now;
                     frameIdx = 0;
@@ -289,14 +289,14 @@ public final class BenchMode {
     private static void report(World w, ChunkManager manager) {
         bf.gfx.FrameStats fs = Main.perfStats();
         System.out.println("=========== [bench] REPORT ===========");
-        System.out.printf(Locale.ROOT,
+        System.out.printf(java.util.Locale.ROOT,
             "[bench] scenario=%s seed=%d frames=%d setupMs=%.1f%n",
             scenario, w.seed, frameIdx, setupNanos / 1e6);
         System.out.println("[bench] " + fs.summaryLine());
-        System.out.printf(Locale.ROOT,
+        System.out.printf(java.util.Locale.ROOT,
             "[bench] gpu sections %.3fms (terrain %.3f + water %.3f + post %.3f)%n",
             Main.gpuTotalMs(), Main.gpuTerrainMs(), Main.gpuWaterMs(), Main.gpuPostMs());
-        System.out.printf(Locale.ROOT,
+        System.out.printf(java.util.Locale.ROOT,
             "[bench] draws=%d tris=%d visibleChunks=%d meshedChunks=%d worldChunks=%d%n",
             Main.lastRendererDraws(), Main.lastRendererTris(),
             Main.lastRendererVisible(), Main.lastRendererMeshed(), w.map.size());

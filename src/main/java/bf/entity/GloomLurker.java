@@ -15,7 +15,7 @@ public final class GloomLurker extends BoxmodelMob {
    private double retreatZ;
 
    public GloomLurker(double var1, double var3, double var5, Rng var7) {
-      super(Kind.GLOOM_LURKER, var1, var3, var5, var7);
+      super(Mob.Kind.GLOOM_LURKER, var1, var3, var5, var7);
    }
 
    @Override

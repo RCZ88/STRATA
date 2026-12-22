@@ -6,15 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Acoustics {
-   private static final Mat STONE = new Mat(0.85F, 1.0F);
-   private static final Mat METAL = new Mat(0.9F, 0.95F);
-   private static final Mat GLASS = new Mat(0.8F, 0.65F);
-   private static final Mat WOOD = new Mat(0.45F, 0.55F);
-   private static final Mat DIRT = new Mat(0.25F, 0.75F);
-   private static final Mat FOLIAGE = new Mat(0.1F, 0.35F);
-   private static final Mat OPEN = new Mat(0.0F, 0.05F);
+   private static final Acoustics.Mat STONE = new Acoustics.Mat(0.85F, 1.0F);
+   private static final Acoustics.Mat METAL = new Acoustics.Mat(0.9F, 0.95F);
+   private static final Acoustics.Mat GLASS = new Acoustics.Mat(0.8F, 0.65F);
+   private static final Acoustics.Mat WOOD = new Acoustics.Mat(0.45F, 0.55F);
+   private static final Acoustics.Mat DIRT = new Acoustics.Mat(0.25F, 0.75F);
+   private static final Acoustics.Mat FOLIAGE = new Acoustics.Mat(0.1F, 0.35F);
+   private static final Acoustics.Mat OPEN = new Acoustics.Mat(0.0F, 0.05F);
 
-   public static Mat acousticAt(int var0) {
+   public static Acoustics.Mat acousticAt(int var0) {
       if (var0 <= 0) {
          return OPEN;
       } else {
@@ -90,8 +90,8 @@ public final class Acoustics {
       }
    }
 
-   public static ReverbProbe probe(World var0, double var1, double var3, double var5, double var7, double var9, double var11) {
-      ReverbProbe var13 = new ReverbProbe();
+   public static Acoustics.ReverbProbe probe(World var0, double var1, double var3, double var5, double var7, double var9, double var11) {
+      Acoustics.ReverbProbe var13 = new Acoustics.ReverbProbe();
       var13.directOcclusion = directOcclusion(var0, var1, var3, var5, var7, var9, var11);
       var13.directBlocked = var13.directOcclusion > 1.8F;
       double var14 = 0.0;
@@ -189,10 +189,10 @@ public final class Acoustics {
       int var9 = (int)Math.floor(var3);
       int var10 = (int)Math.floor(var5);
       int var11 = var0.getBlock(var8, var9, var10);
-      Mat var12 = acousticAt(var11 <= 0 ? -1 : var11);
+      Acoustics.Mat var12 = acousticAt(var11 <= 0 ? -1 : var11);
       var7.add("acoustics @ " + var8 + "," + var9 + "," + var10);
       var7.add("  listener cell occl=" + String.format("%.2f", var12.occlusion) + " reflect=" + String.format("%.2f", var12.reflectivity));
-      ReverbProbe var13 = probe(var0, var1, var3 + 0.2, var5, var1, var3, var5);
+      Acoustics.ReverbProbe var13 = probe(var0, var1, var3 + 0.2, var5, var1, var3, var5);
       var7.add("  room slot=" + var13.slot + " energy=" + String.format("%.2f", var13.energy) + " directOccl=" + String.format("%.2f", var13.directOcclusion));
       var7.add("  reverb slots: 0=tight 1=hall 2=cavern 3=chasm");
       return var7;

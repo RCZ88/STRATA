@@ -12,7 +12,7 @@ public final class SolisZeroBrokenRelay extends BoxmodelMob {
    public boolean attackLanded;
 
    public SolisZeroBrokenRelay(double var1, double var3, double var5, Rng var7) {
-      super(Kind.SOLIS_ZERO, var1, var3, var5, var7);
+      super(Mob.Kind.SOLIS_ZERO, var1, var3, var5, var7);
       // STRATA 1.0 PHASE 6: 12 mirror petals, broken only by reflected light
       BossSubPart.attach(this, "solis_zero");
    }

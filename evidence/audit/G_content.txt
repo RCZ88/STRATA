@@ -1,0 +1,377 @@
+# SECTION G — CONTENT PIPELINE AUDIT (auditor G, read-only)
+# Date: 2026-12-21 (sandbox time). Repo: /home/z/my-project/blockforge @ git HEAD 03d5a93 "R14B";
+# R15-R23 work is untracked-tree state. Toolchain: /home/z/my-project/tools/jdk-21.0.13.1+2.
+# All commands run from /home/z/my-project/blockforge unless noted. Gates: PASS/FAIL/NOT_RUN/BLOCKED.
+
+===============================================================================
+G1 — STRUCTURES: inventory + W8 boot provenance
+===============================================================================
+
+METHOD. Static enumeration of every src/main/resources/structures/*.json
+(name / declared size / cells / seed / verdict rule) via
+evidence/audit/raw/G_struct_enum.py -> raw/G_struct_enum.txt.
+Verdict rule quoted from the loader source (NOT invented):
+
+  src/main/java/bf/world/gen/StructureLoader.java:321-331
+    if (!w8lm.hasSeed)            w8prov = "UNKNOWN SEED (authoring gap)";
+    else if (seed==1104||3304||3307||6604) w8prov = "ENGINE STAND-IN (R20.2 2026.12.19-2 spec)";
+    else if (seed==2204||4404)    w8prov = "ENGINE STAND-IN (mesh-species conversion)";
+    else                          w8prov = "STUDIO EXPORT (drop-in swap in effect)";
+  Seed capture: StructureLoader.java:402-409 ("R23 W8 (studio-export intake, read-only):
+    studio exports carry seeds 11/21/4711; engine stand-ins carry 1104/3304/3307/6604/2204/4404").
+  The report prints ONLY tree_*_xl keys (StructureLoader.java:317-318).
+
+INVENTORY (33 top-level + 1 retired; total top-level cells 70,242; all cells
+box-clamped, oob=0 for every file — see raw/G_struct_enum.txt for the full table):
+
+  Trees (6 families x _m/_l/_xl = 18) — cells/seed:
+    tree_sluice_cedar      m 90/1102   l 307/1103   xl 772/1104  [24,28,24]
+    tree_spire_cypress     m 130/4402  l 356/4403   xl 954/4404  [28,26,20]
+    tree_cinder_banyan     m 131/2202  l 468/2203   xl 834/2204  [26,24,22]
+    tree_abyssal_mangrove  m 118/3302  l 446/3303   xl 1074/3304 [28,26,28]
+    tree_conduit_strangler m 124/5502  l 433/5503   xl 1571/3307 [26,30,26]
+    tree_rift_helix_banyan m 87/6602   l 221/6603   xl 2179/6604 [31,31,31]
+  Non-tree structures (15):
+    blast_hall_04 12394/2204; habitat_theta_7 13741/9631; industrial_kiln_foundry
+    10088/7311; outpost_field_workshop 3063/4107; perimeter_watchtower 2083/8401;
+    raider_camp_outpost 5459/9503; ruined_gloom_vault 6796/10607;
+    security_gatehouse_bunker 5757/6209; flora_conduit_mycelium_column 31/5501;
+    flora_rebar_weeping_cedar 188/1101; flora_wind_iron_pine 82/2202;
+    litho_resonant_tuning_spire 48/4403; litho_siphon_glass_chimney 59/3301;
+    litho_slag_dendrite_spire 70/2201; anomaly_prism_lattice_arbor 88/4401
+  Retired (structures/retired/): tree_sluice_cedar_xl_19x_24x26x18.json 823 cells/1104
+    — byte-identical (cells+materials) to the OLD studio export
+    audit_assets/zip247/tree_sluice_cedar_xl/tree_sluice_cedar_xl_v2.structure.json
+    (verified by direct JSON diff; only addition = authored "placement" block).
+
+STAND-IN vs STUDIO EXPORT (applying the loader rule to every file):
+  ALL SIX tree_*_xl  = ENGINE STAND-IN (4x "R20.2 spec", 2x "mesh-species conversion").
+  ZERO files carry seeds 11/21/4711; `rg -l "\"seed\": 4711" audit_assets/` -> no hits;
+  seeds 11/21/4711 exist ONLY as comments/expectations (StructureLoader.java:314,403;
+  HeadlessTest.java:923,934; round report line 47).
+  Non-xl tree files + non-tree structures carry other seeds (1102..10607) which the
+  W8 rule would call "STUDIO EXPORT" if they were tree_*_xl — the boot report does NOT
+  print them (rule at StructureLoader.java:318).
+
+BOOT PROVENANCE — run verbatim (Xvfb :94, llvmpipe; full log raw/G_boot_provenance.log,
+515 lines; JAVA_EXIT=134 after a later SIGSEGV in the native UI bridge — see note at
+end of G5). The boot line "[structures] authored placement metadata: 33/34" (log line 11)
+and the block, lines 13-18 QUOTED VERBATIM:
+
+  [structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+  [structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+  [structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+  [structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+  [structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+  [structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+
+  Also at boot (log line 19): "[structures] 34 landmarks loaded: [ ...33 files...,
+  hydro_substation]" — hydro_substation is PROCEDURAL (R20 report §1.1 "34 keys + the
+  procedural hydro_substation"), hence 33/34 placement metadata.
+  Line 12: "[structures] authored light channel: 816 cells carry light 1-15".
+  Battery pin of the six stand-in seeds: HeadlessTest.java:924-934 ("w8: titan provenance
+  captured (4 R20.2 stand-in seeds + cinder/cypress stand-ins)").
+
+PRIOR CLAIM vs TREE:
+  README_STRATA_R23.txt:4-5 "exact titan pins kept (772/1074/1571/2179)" -> CONFIRMED
+  (static table + boot provenance agree). Round report line 12 "4,119 floating canopy
+  cells -> 0" is claimed measured by scripts/r23/count_floating_crowns.py; I did NOT
+  rerun it (out of G scope, no mutation allowed) -> NOT_RUN, claim restated.
+  W7b says "18 authored tree structures rebuilt" — the rebuilds were done ENGINE-SIDE
+  (scripts/r20/generate_titans.py per STRATA_R20_NATURE_ROUND_REPORT.md:108-111 "the
+  studio files were absent, so all four were authored in-repo"; W7b bands by
+  scripts/r23/fix_crown_bands.py) — NOT studio re-exports.
+
+G1 GATE: PASS for inventory+provenance (every shipped titan is an ENGINE STAND-IN;
+the promised studio-export swap has never shipped).
+
+===============================================================================
+G2 — FLORA: model tables, variant bands, the 48..63 latch, eco-drops
+===============================================================================
+
+FLORA_PROP_MODELS — src/main/java/bf/gfx/DesignBridge.java:101-155, EXACTLY 48 entries:
+  6 _s saplings (tree_sluice_cedar_s, tree_cinder_banyan_s, tree_abyssal_mangrove_s,
+  tree_spire_cypress_s, tree_conduit_strangler_s, tree_rift_helix_banyan_s)
+  + 22 ground species x _2/_3 growth stages (38 entries: flora_sluice_siphon_reed_2/3,
+  ... litho_shear_obsidian_lotus_3)
+  + 4 R20.2-CONVERTED species at variants 44..47 (flora_grove_duskcap_fern,
+  flora_ashen_bloomthorn_shrub, flora_cap_shelf_mosslet, flora_cedar_refinery_stand —
+  comment at :146-150 "the four former FLORA_MESH species, converted to boxmodel props").
+  All 48 exist as boxmodels/*.json (verified raw/G_flora_prop_models_census.txt: 48
+  declared, 48 on disk, 0 missing).
+
+FLORA_MESH_MODELS — DesignBridge.java:166-167: EMPTY ARRAY ("This band is now EMPTY");
+  FLORA_MESH_VARIANT_BASE = 48 (DesignBridge.java:169-172: "moved from 44 to 48
+  because the four converted species own 44..47 as BOXMODEL props").
+  Boot confirms (raw/G_boot_provenance.log line 43):
+  "[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded".
+  The 4 organic sources survive only in resources/flora/ (4 species json +
+  _reference/ + _retired_mesh/ + _manifest.txt; manifest: "The organic band is EMPTY
+  until an under-cap organic species ships").
+
+THE 48..63 FALLBACK LATCH (quoted):
+  GenProvenance.java:68-77 — "W5d (A3/T1): band 48..63 resolves NO species in either
+  table - the tag falls back to the generic flora_prop (and the draw path renders
+  nothing). LATCH-3 WARN so the head-room band is never silent again" ... prints
+  "[provenance] WARN (n/3) flora_prop carrier ... resolves NO species (boxmodel table
+  0..43, mesh band 44..47, band 48..63 = head-room) - falling back to the generic
+  'flora_prop' tag (no geometry - INVISIBLE PLANT risk)." (hover path)
+  Renderer.java:3966-3979 — "W5d (A3/T1): the dead flora band 48..63 resolves null in
+  BOTH species tables ... LATCH-3 WARN ... resolved fallback key 'flora_prop' has NO
+  geometry = INVISIBLE PLANT. Fix the spawner/save data, or author the variant."
+  (draw path, KIT_FLORA_FALLBACK_WARNED)
+  RegionFlora.java:795-797 — stamping covers "the boxmodel table (0..43) and the
+  organic strata.flora.v1 mesh band (44..63) - so mesh species stamp the same way";
+  carrier stamped at :802-806 (FLORA_PROP block, variant << 6).
+  HeadlessTest.java:672 pins "w2: band 48..63 still routes to the generic flora_prop
+  (50/63 -> 'flora_prop' ... RESOLVED_NOT_DRAWN)".
+  Because FLORA_MESH_MODELS is EMPTY, any variant 48..63 draws NOTHING (head-room band).
+
+ECO-DROPS (flora_drops.json):
+  ABSENT. `find /home/z/my-project -name "flora_drops*"` -> NO file anywhere (only doc
+  mentions: blockforge/docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md:48 "S11
+  flora_drops.json ABSENT (no harvest handler can consume it)" and upload paste).
+  `rg "flora_drops" blockforge/src/` -> exit 1 (zero source consumers). resources/data/
+  contains ONLY water_regions.json + weapon_bridge_manifest.json (ls).
+  VERDICT: never authored, never delivered, nothing consumes it. Round-report S11 claim
+  CONFIRMED unchanged in R23 tree.
+
+G2 GATE: PASS (tables + latch verified; mesh band empty by design; eco-drops absent).
+
+===============================================================================
+G3 — TEXTURES: three binding channels, unbound PNGs, renderType-3 precedence
+===============================================================================
+
+Script raw/G_texture_binding.py -> raw/G_texture_binding.txt (+ channel stats
+raw/G_texture_channel_stats.txt). Channels defined by the loader code:
+  ch1 blocks.json: only paint=="png" faces carry a PNG stem — BlockRegistry.java:580
+     `this.png = var1.has("texture") && this.paint.equals("png") ? ... : null`;
+     baked into BLOCK_TEXTURE_LAYERS at Atlas.java:1223-1224.
+  ch2 sidecars: boxmodels/materials/*.json "texture"/"textureAsset" slots
+     (strata.materials.v1; 75 sidecars; "75 strata.materials.v1 manifests loaded" —
+     boot log line 42).
+  ch3 materials.txt: 40 stems; Atlas.java:1192-1196 bakes a stem ONLY if
+     textures/<stem>.png loads ("materialStemList" reads textures/materials.txt:
+     Atlas.java:1474-1518).
+
+COUNTS (112 PNGs on disk in src/main/resources/textures/):
+  ch1 blocks.json png-paint: 81 distinct stems bound, 81/81 exist on disk, 0 dangling.
+  ch2 sidecars: 41 distinct stems (from 75 sidecar files), 41/41 exist, 0 dangling.
+  ch3 materials.txt: 40 stems, 40/40 exist, 0 dangling.
+  UNION: 111 of 112 bound. UNBOUND: exactly ONE — untitled_7d59_material.png
+    (referenced by none of the three channels; repo-wide rg finds it only in
+    scripts/v59_verify.py, scripts/v59_registry_rewrite.py,
+    scripts/round12/out/inventory.json). Note: sibling stems untitled_7d59 and
+    untitled_model_7d59 ARE bound via blocks.json (design-side temp names shipped).
+  Exclusive counts: ch1-only 61; ch2-only 0 (every sidecar stem is also in ch1/ch3);
+  ch3-only 7 (spillway_water_{horizontal,surface,vertical}, vanguard_{core,mech,plate,shell});
+  all-three 8 (abyssal_chitin, brushed_brass, cast_iron_plate, cut_timber,
+  mirror_reflector, pressure_glass, shadow_steel, warm_lantern_glass).
+  Zip cross-check: 114 textures/ entries in STRATA_R23_ROUND3.zip
+  (raw/A5_unzip_l_R23_full.txt count) = 112 PNG + materials.txt + dir entry -> zip
+  matches disk.
+
+RENDERTYPE-3 (KIT-DRAWN) PRECEDENCE — the sidecar WINS; quoted decision tree,
+DesignBridge.java:1935-1963 resolveModelMaterials:
+  1941-1949: if a strata.materials.v1 sidecar maps the cuboid's hexColor to a stem
+             and Atlas.textureLayerAny(stem) >= 0 -> that stem draws (SIDECAR FIRST);
+  1950-1956: else the cuboid's material -> materialBlockKey -> blocks.json def layers
+             (blockBinding);
+  1957-1962: else block 3 fallback.
+  Precedence rationale, DesignBridge.java:701-715 (ENG-T2 comment): "kit blocks never
+  go through the chunk mesher, so their blocks.json PNG binding is UNREACHABLE;
+  resolveModelMaterials applies the strata.materials.v1 SIDECAR first ... every drawn
+  canopy plate is a TIMBER DECK while cedar_canopy_plate_surface.png sits baked in the
+  atlas, unused" (the R15 defect). collectKitCells only admits renderType==3 blocks to
+  the kit path (Renderer.java:883-891).
+
+  DOES IT MATCH THE DESIGNED PNG? For the four canopy kit blocks the sidecars were
+  REPOINTED to the SAME stem blocks.json names (verified by direct compare,
+  raw/G_sidecar_vs_block.txt): cedar_canopy_plate->cedar_canopy_plate_surface,
+  bramble_vine->bramble_vine_surface, abyssal_kelp->abyssal_kelp_surface,
+  cloud_moss->cloud_moss_surface -> MATCH (S9a "ZERO mismatches" CONFIRMED for these
+  four; runtime pin HeadlessTest.java:853-860 "engt2: cedar_canopy_plate ... won=
+  ... -> cedar_canopy_plate_surface (the needle texture, not the timber deck)").
+  BUT 10 other sidecar'd block keys DISAGREE with their blocks.json png stems
+  (raw/G_sidecar_vs_block.txt), all renderType 3, where the SIDECAR stem draws and the
+  blocks.json PNG never does for the kit: buried_conduit (sidecar
+  foundry_riveted_steel+shadow_steel vs cast_concrete_brut), cooled_ingot
+  (cast_iron_plate+shadow_steel vs cooled_ingot_top/_side), grid_lamp
+  (foundry_riveted_steel+shadow_steel vs warm_lantern_glass), grid_lamp_off (... vs
+  loom_optic_socket), mag_rail_plate (foundry_riveted_steel+shadow_steel vs
+  cast_iron_plate), charter_lamp (brushed_brass+warm_lantern_glass vs
+  warm_lantern_glass), mirror_panel_upright (brushed_brass vs mirror_reflector);
+  three more (brass_gimbal_block, coolant_pipe, sluice_gate_steel) are sidecar-ONLY
+  (no blocks.json png stem exists at all). Whether each sidecar is the newer authored
+  truth or a leftover misbinding is NOT decided by static files — flagged as an open
+  question (runtime winner is observable via DesignBridge.materialPrecedenceReport,
+  AssetProbe path NOT_RUN this session).
+
+G3 GATE: PASS (112/112 accounted; 1 unbound PNG named; precedence quoted).
+
+===============================================================================
+G4 — STUDIO STATE: validate run, totals, top offenders, the six tree heads
+===============================================================================
+
+THE VALIDATE COMMAND. The studio's validate is the runbook "validate" step —
+designbridge/studio/runbook.py:1065-1073 "_check_validate ... Automated diagnostics ...
+compile status, error counts, failing assets per folder, unbound colour slots, track
+mismatches" — backed by designbridge/studio/storage/library.py:121-174 error_overview()
+("Every failing head revision, counted at every scope ... the same error counts the
+repair prompt is built from"; rows carry name/folder/track/errors). Per-asset CLI
+checks exist as designbridge.py {prompt,check,build,guide,selftest,tokens,serve},
+structurebridge.py {check,build,reauthor}, florabridge.py {check,build,preview,selftest},
+dbcheck.py (per-document numbers+views).
+
+WORKSPACE REALITY (measured, not assumed): the campaign studio store is ABSENT from
+this disk. `find /home/z/my-project /tmp -name studio.db` finds exactly ONE workspace:
+/tmp/my-project/work/round3/studio_ws/ — a 4-asset DEMO workspace (coffee_mug,
+floodlight_pylon, rusted_iron, stalker_mob). No projects/ tree anywhere else. The
+studio side survives in this repo only as CODE (designbridge/, 52 tracked files) plus
+EXTRACTED EXPORTS (audit_assets/zip247 = 226 asset dirs from
+upload/247-assets_head_json_20261205-131158.zip; zip108 = 98 dirs from
+108-assets_head_json_20261205-130934.zip; zip83 = 83 texture dirs from
+83-assets_head_png_20261205-125951.zip) and upload/20-assets_head_mapped_20261219-002602.zip
++ STRATA-Character-batch vanguard zips.
+
+RUN (raw/G_studio_validate.py -> raw/G_studio_validate.txt; the original workspace was
+COPIED to /tmp/studio_ws_G_audit first — zero writes to the original):
+  studio validate (error_overview): {"ok": true, "total": 0, "assets": [], "folders": []}
+    -> 0 failing assets, 0 errors (all four demo heads PASS: coffee_mug prop PASS,
+       floodlight_pylon auto PASS, rusted_iron texture PASS, stalker_mob model PASS).
+  Toolchain health: designbridge.py selftest -> EXIT 0 "all good: 11 solids built and
+  measured, 9 bad designs correctly rejected, 200 random outlines tessellated exactly"
+  (raw/G_db_selftest.txt); florabridge.py selftest -> EXIT 0 "PASS (2860 tris, 6 parts)"
+  (raw/G_flora_selftest.txt). => The studio tooling RUNS in this sandbox.
+  CAMPAIGN-SCOPE validate (total failing assets / total errors / TOP-20 by error count
+  with folder+track): BLOCKED — the campaign asset store (studio.db + projects/) is not
+  on this disk; only the 4-asset demo workspace exists. Exact blocker documented above;
+  the 0/0 numbers are the demo workspace's, not the campaign's.
+
+THE SIX TREE HEADS (canon tree/titan structures):
+  In the (only) studio workspace: NONE of the six exists (lookup printed
+  "NOT IN THIS STUDIO WORKSPACE" for all six — raw/G_studio_validate.txt).
+  Studio EXPORTS on disk (audit_assets/zip247, the 2026-12-05 batch):
+    tree_sluice_cedar_xl      v2 [24,26,18]  seed 1104  823 cells  (== retired 19x file)
+    tree_spire_cypress_xl     v2 [28,26,20]  seed 4404  954 cells
+    tree_cinder_banyan_xl     v2 [26,24,22]  seed 2204  834 cells
+    tree_abyssal_mangrove_xl  v2 [26,28,24]  seed 3304  840 cells
+    tree_rift_helix_banyan_xl v2 [24,26,22]  seed 6604  979 cells
+    tree_conduit_strangler_xl  ** NO EXPORT ANYWHERE ON DISK **
+  vs SHIPPED (W7b/R20.2-era band rebuilds): 772/[24,28,24], 954/[28,26,20],
+  834/[26,24,22], 1074/[28,26,28], 2179/[31,31,31], 1571/[26,30,26].
+  Only cells of cinder/cypress keep the export's COUNT (834/954) but the CELLS
+  DIFFER (direct JSON diff: "cells identical: False") — W7b band language moved cells.
+  So: the six heads are NOT current studio exports; 5/6 have STALE (pre-R20.2) studio
+  exports whose own seeds (1104/3304/2204/6604/4404) are exactly the seeds the engine
+  labels "ENGINE STAND-IN"; the R20.2 directive's studio batch
+  (round_2026_12_19_2_titans_blockform/) was NEVER DELIVERED
+  (STRATA_R20_NATURE_ROUND_REPORT.md:7-15 "CRITICAL PROVENANCE ... were NOT delivered
+  to this sandbox").
+
+G4 GATE: PARTIAL — validate tooling RUNS and reported 0/0 on the only workspace
+present; campaign-scope validate BLOCKED (store absent); six tree heads: exported
+stale for 5/6, absent for conduit_strangler_xl, none shipped — shipped titans are
+engine stand-ins (ties to G1).
+
+===============================================================================
+G5 — THE DELIVERY GAP: authored vs imported vs shipped (the backlog)
+===============================================================================
+
+Method: authored = studio-side artifacts on disk (audit_assets/zip* = extracted
+upload batches; upload/ zips; designbridge code; /tmp demo ws). Imported = files in
+blockforge/src/main/resources. Shipped = raw/A5_unzip_l_R23_full.txt (STRATA_R23_ROUND3.zip
+== this tree, byte-identical per lead). Runtime = raw/G_boot_provenance.log (my boot).
+
+CLASS                     | AUTHORED (studio side, cited)                     | IMPORTED (engine resources, cited)            | SHIPPED | RUNTIME | WHERE IT DIED
+--------------------------|----------------------------------------------------|------------------------------------------------|---------|---------|--------------
+Structures (trees/litho)  | 24 structure-track exports in zip247 (2026-12-05); R20.2 titan batch round_2026_12_19_2_titans_blockform/ NEVER delivered (R20 report :7-15) | 33 top-level json (34 landmarks incl. procedural hydro_substation; boot line 19); rebuilt ENGINE-side by scripts/r20/generate_titans.py + scripts/r23/fix_crown_bands.py | YES - 36 structures/ zip entries | Stamped (RegionFlora 5 plans, boot :20-21); all 6 titans ENGINE STAND-IN | DELIVERY (studio->repo) + REBUILD happened engine-side
+Flora props (boxmodels)   | 48/48 declared in FLORA_PROP_MODELS; 10 stage models NEWLY AUTHORED engine-side R11 ("original authoring sources DO NOT EXIST" - docs/FLORA_PIPELINE.md:104-117) | 48/48 boxmodels on disk (G_flora_prop_models_census.txt) | YES (within 346 boxmodels/) | VISIBLE (carrier 241, bands 0..47) | nowhere (closed R11) - only band 48..63 is empty head-room
+Flora meshes (organic)    | 4 species authored (resources/flora/ + _reference + _retired_mesh; zip247 lineage) | 0 loaded - "ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded" (boot :43); FLORA_MESH_MODELS EMPTY | YES (16 flora/ zip entries - as retired/reference) | INVISIBLE as meshes (converted to boxmodel props 44..47) | BUDGET GATE (400-tri/15,600-float cap; R20 report 1.2: 1,956..3,904 tris = 4.9-9.8x over)
+FX banks (strata.vfx.v2)  | TRACK exists (designbridge/studio/vfxbank.py); ZERO authored bank assets on disk (no *vfx* files in upload/audit_assets) | 1 bank: vfx/strata_nature_v2.vfx.json - self-declared "Engine-authored stand-in: the studio's v2 bank drops in beside this one" | YES (2 vfx/ zip entries = dir + stand-in) | stand-in bank active (NatureFx) | DELIVERY (studio bank never arrived) - engine wrote the default
+SFX banks                 | 6 AUTHORED bank zips in upload/20-assets_head_mapped_20261219-002602.zip: swing_slash, thrust_whoosh, maul_thud, parry_clang, shot_crack, dodge_whoosh (each = WAV + sfx.json, verified by opening swing_slash_v1_sfx_bank.zip: 20,330-byte swing_slash.wav + sfx.json cues) | 1 bank: sfx/strata_nature_sfx_v2.sfx.json ("The studio's sfx.v2 bank drops in beside this one") - the 6 authored banks NOT imported | NO - zip ships only the 2 stand-in bank entries (A5 :1268-1271) | audio silent in sandbox (OpenAL unavailable, boot :84); SfxV2 loads v2 recipes only; CueBank (bf/audio/CueBank.java:25-40) is a hardcoded synth table, NO WAV-bank loader | IMPORT GATE (authored v1 WAV banks have no consumer; never copied into resources/sfx/)
+Weapon rigs               | 49 wpn_* export dirs in zip247 + Mk II-IV batch (classification: "39 weapon Mk II-IV model") | 49 wpn boxmodels + wpn_* sidecars + data/weapon_bridge_manifest.json (10 families: 7 melee + 3 ranged; 3 are release 1.0) | YES (49 boxmodels/wpn_*) | VISIBLE for 1.0 families (WB-01..06 green per round report); cavitation_implosion_bell carries NO boxmodel - "fallback-declared, never silently claimed" (manifest comment) | post-1.0 families: DESIGN GATE; the bell: AUTHORING gap
+Armor sets                | 134 armor_* export dirs in zip247/zip108 (incl. _copy duplicates) | 72 armor boxmodels + armor.json 60 pieces (5 sets x MK I-III x 4 slots) + 5 BROKEN keys (armor.json "broken": armor_charter_shift_mk1, mk2, +3 _copy keys; comment: "The 10 pieces originally flagged broken failed the DesignBridge re-export ... the five _copy keys remain broken") | YES (72 in zip) | MODELS NEVER RENDERED - classification: 67 armor = "armor item (icon tint only - model itself never rendered)"; boot :3 "[armor] armor.json overlay: 60 pieces, 5 broken keys" | RENDER-USE (icon-only) + 5 pieces still broken-hidden
+Machines                  | ZERO studio exports for the 15 missing rigs (find over zip247/zip108/zip83 -> NONE for all 15 mach_* keys) | machines.json 29 defs; 14 rigs on disk; 15 MISSING (raw/G_machine_rigs.txt) | YES (14 rigs in zip) | 13 "[designbridge] MISSING MODEL 'mach_*' - rendering an animated placeholder rig" at boot (:26-41); asset_report entityCoverage missing=12; 17 ERROR findings | AUTHORING (never authored anywhere) -> runtime placeholder
+NPCs (story + mobs)       | vanguard_base_rig v4/v6 (upload character-batch + head-mapped zip) - authored+head-mapped | story/npcs.json 7 NPCs; boxmodels for only 3 (npc_relay_surveyor, npc_sluice_keeper, npc_unit_1740); vanguard_base_rig.json imported (154,129 bytes, zip :1197) | YES (3 npc rigs + vanguard) | "[story] NPCs 1/7 live, props 11/23 placed" (boot :86); 16 unresolved entity model keys at boot (raw/G_unresolved_entities.txt): npc_kaelen, npc_unit_07, npc_okafor, npc_sol_remnant, npc, husk, husk_king, grazer, cinder, stalker, critter_45a1, bathysphere_warden, furnace_foreman_k9, ophir_leviathan, twin_relay_warden, twin_relay_wardens -> warning rigs | AUTHORING/IMPORT for 4/7 story NPCs + most ambient mobs
+float_props               | ZERO on disk (not in zip247/zip108/zip83, not in upload, not in the demo ws; rg over repo: only "NOT DELIVERED" statements) | 0 (no resources/float_props/ - `ls` fails) | NO - 0 entries in zip (rg float_props A5 -> 0) | NatureShowcase.java:237-238 "float_props/: NOT DELIVERED to this repo - 0 model-track float props placed"; HeadlessTest r20.2 pins the honest-absent line (R20NatureChecks.java:291-292) | DELIVERY (studio folder never arrived)
+Eco-drops (flora_drops)   | NONE (G2)                                          | NONE (resources/data/ = water_regions.json + weapon_bridge_manifest.json only) | NO      | no consumer (grep exit 1) | AUTHORING+DELIVERY
+Textures                  | 83-dir png batch (zip83) + 6 vanguard textures (head-mapped zip) | 112 PNGs; 111/112 bound by the 3 channels; 1 unbound (untitled_7d59_material) | YES (114 entries) | VISIBLE (atlas bake) | 23 "unwired_textures" in audit_assets/final_classification.json (historical); current unbound = 1
+UI/RML + icons            | blockforge/design/rmlui_design 120 files + rmlui_prod_assets 3 (atlas sheet/bin/hpp) | resources/rmlui_prod 17 .rml docs + fonts | YES | "[r22] icon index: 92 item ids resolved to captured icons ... docs=14 icons=92" (boot :93-94) | none outstanding in-engine; NOTE: README claims "334 staged icons" (registry keys) while the RmlUi host reports 92 resolved ITEM ids - both stated, different counters
+
+Engine-side self-report at my boot: "[assets] validator: 36 findings ->
+asset_report.json" (raw/G_asset_report_boot.json): errors=17, warnings=1,
+entityCoverage checked=36 missing=12, eggIcons 53/53 ok. Top engine findings:
+valkor_boss.json 4 clip-bone errors, kiln_warden.json 1, evac_tram_car.json 1 warn,
+12 entity-model-not-found errors (mob/NPC keys above).
+
+SIDE OBSERVATION (new, from my boot): after ~90 s in the RmlUi menu the JVM
+HARD-CRASHED: SIGSEGV in libstrata_rml.so, frame "Rml::Element::GetAddress[abi:cxx11]
+(bool, bool) const+0x17" — crash log preserved raw/G_hs_err_pid3829.log (moved from
+blockforge/hs_err_pid3829.log which the JVM wrote during my probe; the file was
+relocated to raw/ to keep the tree clean). This is a native UI-bridge crash under
+Xvfb/llvmpipe, NOT seen by the battery (which never runs the RmlUi host this long).
+Flagging to the lead: reproducible crash path, may relate to the operator's
+"still glitches" reports.
+
+===============================================================================
+VERDICTS PER ASSET CLASS (AUTHORED -> IMPORTED -> SHIPPED -> VISIBLE; where it died)
+===============================================================================
+1. Structures/trees:        AUTHORED(stale 2026-12-05 exports, 5/6 titans) -> NOT
+   re-imported (R20.2 batch never delivered) -> SHIPPED as ENGINE REBUILDS ->
+   VISIBLE. Died at: DELIVERY (studio->repo); shipped state = stand-ins by design.
+2. Flora props:             AUTHORED+engine-authored -> IMPORTED 48/48 -> SHIPPED ->
+   VISIBLE. Nowhere (closed R11).
+3. Flora meshes:            AUTHORED 4 species -> converted -> INVISIBLE as meshes.
+   Died at: BUDGET GATE (400-tri cap).
+4. FX banks:                TRACK ONLY authored-side; engine stand-in shipped+visible.
+   Died at: DELIVERY.
+5. SFX banks:               AUTHORED 6 bank zips -> NOT imported -> NOT shipped ->
+   silent. Died at: IMPORT/CONVERSION (no WAV-bank consumer).
+6. Weapon rigs:             AUTHORED 49 -> IMPORTED 49 -> SHIPPED -> VISIBLE (1.0
+   families). post-1.0 gated by design; cavitation bell rig never authored.
+7. Armor sets:              AUTHORED 134 -> IMPORTED 72+60 stats -> SHIPPED -> ICON-ONLY
+   (models never rendered); 5 keys still broken. Died at: RENDER-USE (+5 pieces).
+8. Machines:                14/29 authored rigs -> imported -> shipped -> VISIBLE;
+   15/29 never authored anywhere -> runtime placeholder rigs. Died at: AUTHORING.
+9. NPCs/mobs:               3/7 story NPC rigs imported+shipped; 4/7 + most ambient
+   mobs unresolved (16 keys -> warning rigs); vanguard character rig imported.
+   Died at: AUTHORING/IMPORT.
+10. float_props:            NOT AUTHORED on this disk / NOT delivered / NOT shipped /
+    NOT visible. Died at: DELIVERY (R20.2 directive folder never arrived).
+11. Eco-drops:              NOT AUTHORED / ABSENT / no consumer. Died at: AUTHORING.
+12. Textures:               AUTHORED -> IMPORTED 112 -> SHIPPED -> VISIBLE; 1 unbound
+    PNG (untitled_7d59_material).
+13. UI/RML:                 AUTHORED(design side) -> IMPORTED -> SHIPPED -> VISIBLE;
+    counter discrepancy 334(registry claim) vs 92(RmlUi item icons) noted.
+
+OPEN QUESTIONS
+- Where is the campaign studio store? (Only a 4-asset demo ws exists at
+  /tmp/my-project/work/round3/studio_ws.) Campaign-scope validate = BLOCKED on it.
+- The 10 non-canopy sidecar-vs-blocks.json stem disagreements (7 conflicting, 3
+  sidecar-only): authored truth or leftover misbindings? Runtime winner observable via
+  DesignBridge.materialPrecedenceReport / AssetProbe (NOT_RUN this session).
+- 15 vs 13: static cross-ref finds 15 machine defs without boxmodels
+  (mach_hv_relay_transformer, mach_floodlight_pylon included); boot printed 13
+  MISSING MODEL lines — the two extra ids take a different runtime path; worth a look.
+- The RmlUi native SIGSEGV (libstrata_rml.so) seen ~90 s into an Xvfb menu session —
+  is this known? It is outside the battery's coverage.
+- untitled_7d59 / untitled_model_7d59 / untitled_7d59_material: design-side temp names
+  shipped into blocks.json; the _material PNG is fully unbound — rename or delete.
+
+RAW ARTIFACTS WRITTEN (all under evidence/audit/raw/, prefix G_):
+  G_struct_enum.py/.txt        - structure inventory (33+retired, sizes/cells/seeds)
+  G_boot_provenance.log        - full 515-line Xvfb boot log (W8 block at :13-18)
+  G_hs_err_pid3829.log         - JVM SIGSEGV crash report (relocated from repo root)
+  G_asset_report_boot.json     - engine asset_report.json produced at boot (relocated)
+  G_flora_constants.txt        - FLORA_PROP_MODELS/FLORA_MESH_MODELS extraction + pins
+  G_flora_prop_models_census.txt, G_region_flora_keys.txt, G_region_flora_keys2.txt
+  G_texture_binding.py/.txt    - 112-PNG x 3-channel cross-reference
+  G_texture_channel_stats.txt  - exclusive/overlap counts
+  G_sidecar_vs_block.txt, G_rt3_sidecar_mismatch.txt - sidecar vs blocks.json compare
+  G_machine_rigs.txt           - 29 defs vs on-disk rigs (14 ok / 15 missing)
+  G_missing_models.txt, G_unresolved_entities.txt, G_missing_machines_in_exports.txt
+  G_weapon_manifest.txt        - 10 weapon families dump
+  G_classification_census.txt   - final_classification.json census (248 rows: 107/141)
+  G_studio_validate.py/.txt    - studio validate run (demo ws) + six-tree-head lookup
+  G_db_selftest.txt, G_flora_selftest.txt - studio toolchain selftests (both PASS)

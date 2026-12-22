@@ -1,0 +1,1 @@
+all good: 11 solids built and measured, 9 bad designs correctly rejected, 200 random outlines tessellated exactly

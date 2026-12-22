@@ -13,7 +13,7 @@ public final class OphirAbyssalLeviathan extends BoxmodelMob {
    public boolean attackLanded;
 
    public OphirAbyssalLeviathan(double var1, double var3, double var5, Rng var7) {
-      super(Kind.OPHIR_LEVIATHAN, var1, var3, var5, var7);
+      super(Mob.Kind.OPHIR_LEVIATHAN, var1, var3, var5, var7);
       // STRATA 1.0 PHASE 6: 6 dorsal capacitors, each live one halves Arc
       BossSubPart.attach(this, "ophir");
    }

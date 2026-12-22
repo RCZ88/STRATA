@@ -17,8 +17,8 @@ public final class Synth {
     * recipe name is NOT a v1 clip (synthesize consults the v2 table first),
     * so the probe answers false for v2 recipes - the routing law's proof. */
    public static boolean rendersNatively(String cue) {
-      SfxV2.ensureLoaded();
-      if (SfxV2.recipe(cue) != null) {
+      bf.audio.SfxV2.ensureLoaded();
+      if (bf.audio.SfxV2.recipe(cue) != null) {
          return false; // a v2 recipe, not a v1 clip
       }
       lastFallback = null;
@@ -57,10 +57,10 @@ public final class Synth {
       // cue never reaches the v1 switch, and the loader already refuses any
       // recipe name that would shadow a live v1 clip (SYSTEM error). v1
       // playback below this line is bit-identical to before.
-      SfxV2.ensureLoaded();
-      SfxV2.Recipe r20r = SfxV2.recipe(var0);
+      bf.audio.SfxV2.ensureLoaded();
+      bf.audio.SfxV2.Recipe r20r = bf.audio.SfxV2.recipe(var0);
       if (r20r != null) {
-         return SfxV2.render(r20r);
+         return bf.audio.SfxV2.render(r20r);
       }
       Random var1 = new Random((long)hash(var0));
       switch (var0) {

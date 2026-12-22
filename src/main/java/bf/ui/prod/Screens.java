@@ -907,7 +907,7 @@ public final class Screens {
 
         // owned compatible pieces, deduped by id, sorted mk-desc
         Map<Integer, Integer> owned = new LinkedHashMap<>();
-        for (int i = 0; i < PlayerInventory.SIZE; i++) {
+        for (int i = 0; i < bf.game.PlayerInventory.SIZE; i++) {
             var st = s.inventory().get(i);
             if (st.isEmpty()) continue;
             var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
@@ -1325,7 +1325,7 @@ public final class Screens {
                 ? rt.gpuName.toUpperCase() + " (VENDOR " + rt.glVendor.toUpperCase() + ")"
                 : "GL CONTEXT NOT UP YET";
             setIfChanged("disp.gpuActive", "ACTIVE NOW: " + active);
-            List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
+            java.util.List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
             setIfChanged("disp.gpuDetected", "DETECTED ADAPTERS: "
                 + (adapters.isEmpty() ? "ENUMERATION UNAVAILABLE ON THIS PLATFORM" : String.join(" | ", adapters)));
             setIfChanged("disp.gpuSaved", bf.gfx.GpuPrefs.savedModeLabel());
@@ -1388,7 +1388,7 @@ public final class Screens {
                 if ("machine".equals(Ui.current())
                     && s.state() != null && s.state().machineOpen) {
                     s.state().machineOpen = false;
-                    MachineScreens.close();
+                    bf.ui.prod.MachineScreens.close();
                 }
                 switch (action) {
                     case "nav.close" -> Ui.pop();
@@ -1700,13 +1700,25 @@ public final class Screens {
 
             // ---- settings apply/revert/reset
             case "set.apply" -> {
-                List<String> failures = bf.gfx.SettingsRegistry.apply();
+                java.util.List<String> failures = bf.gfx.SettingsRegistry.apply();
                 if (failures.isEmpty()) {
                     s.toast("SETTINGS APPLIED");
                     Ui.notify("SETTINGS", "APPLIED");
                 } else {
                     s.toast("APPLY FAILED: " + failures.get(0) + " (ROLLED BACK)");
                     Ui.notify("SETTINGS", "FAILED: " + failures.get(0));
+                }
+                // R25: the display-mode family (window mode / resolution /
+                // refresh / monitor) is deliberately excluded from the plain
+                // apply (SettingsRegistry.apply SKIPS it) - it owns the
+                // 12-second confirmation transaction. Previously there was
+                // NO path from these rows to the transaction at all, so the
+                // operator's fullscreen/resolution/refresh changes silently
+                // did nothing. Now APPLY offers the transaction whenever the
+                // family carries staged changes.
+                if (bf.gfx.SettingsRegistry.displayFamilyPendingChanges()) {
+                    Ui.beginDisplayConfirm();
+                    s.toast("DISPLAY MODE CANDIDATE LIVE - KEEP OR REVERT WITHIN 12S");
                 }
             }
             case "set.applyDisplay" -> Ui.beginDisplayConfirm();
@@ -1816,7 +1828,7 @@ public final class Screens {
                 : pendingNum);
             m.put("min", st.min instanceof Number nMin ? nMin.doubleValue() : 0);
             m.put("max", st.max instanceof Number nMax ? nMax.doubleValue() : 0);
-            m.put("step", 1);
+            m.put("step", st.step); // R25: the row's real step (was hardcoded 1)
             m.put("selected", st.type == bf.gfx.SettingsRegistry.Type.OPTION
                 ? Math.max(0, st.options.indexOf(String.valueOf(st.pending))) : -1);
             if (st.options != null && !st.options.isEmpty()) {
@@ -1841,15 +1853,18 @@ public final class Screens {
      * (toggle flip / option label / slider value) instead of a KitElement.
      * ONE source of truth for the staging side effects.
      */
-    public static void onSettingValue(String settingId, Class<?> type, Object rawValue) {
+    public static void onSettingValue(String settingId, java.lang.Class<?> type, Object rawValue) {
         bf.gfx.SettingsRegistry.Setting st = bf.gfx.SettingsRegistry.byId(settingId);
         if (st == null) return;
         Object v = switch (st.type) {
             case BOOL -> Boolean.TRUE.equals(st.pending) ? Boolean.FALSE : Boolean.TRUE;
             case NUMBER -> {
                 double d = rawValue instanceof Number n ? n.doubleValue() : 0;
-                // registry values are quantized to their step (same as KitApp round-trip)
-                yield (double) Math.round(d);
+                // R25: quantize to the row's own step grid (was Math.round on
+                // EVERY slider - exposure/tpDistance/tpShoulder could never
+                // hold fractional values, and any slider dragged to 0.49
+                // snapped to 0). The step is registry truth, not a guess.
+                yield st.snapToStep(d);
             }
             case OPTION -> rawValue == null ? null : String.valueOf(rawValue);
             default -> null;

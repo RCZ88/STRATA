@@ -156,6 +156,18 @@ public final class Shader {
       GL45C.glUniform3f(this.loc(var1), var2.x, var2.y, var2.z);
    }
 
+   /** R27 (water WaveField port): array uniform uploads. The float[] overloads
+    *  take the RAW flattened values (the WaveField upload set) - no per-frame
+    *  boxing or buffer allocation. loc() is cached, so the per-frame cost is
+    *  one glUniform*fv call per array. */
+   public void set1fv(String var1, float[] var2) {
+      GL45C.glUniform1fv(this.loc(var1), var2);
+   }
+
+   public void set2fv(String var1, float[] var2) {
+      GL45C.glUniform2fv(this.loc(var1), var2);
+   }
+
    public void use() {
       this.bind();
    }

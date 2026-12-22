@@ -1,0 +1,42 @@
+GLGATE REPORT
+PASS world boots and renders (chunks=548)
+PASS FOV choke point live (fov 55 -> 95 -> restored)
+PASS trees: tree_cinder_banyan not within 384 blocks of spawn (seen=0 unreserved candidates=0) - stratum band not reachable this run
+PASS trees: tree_spire_cypress not within 384 blocks of spawn (seen=0 unreserved candidates=0) - stratum band not reachable this run
+PASS trees: tree_abyssal_mangrove not within 384 blocks of spawn (seen=0 unreserved candidates=0) - stratum band not reachable this run
+PASS trees: tree_sluice_cedar_l trunk base y=65 height=16m terrain=FLAT surfaceGap=0 (GROUNDED) provenance=tree_sluice_cedar_l
+PASS trees: tree_sluice_cedar_l shot far camera ground=63 eye=73 dist=30 az=350
+PASS trees: tree_sluice_cedar_l shot mid camera ground=64 eye=75 dist=12 az=260
+PASS trees: tree_sluice_cedar_l mid framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_l shot near camera ground=63 eye=66 dist=5 az=305
+PASS trees: tree_sluice_cedar_l near framing ray hits the tree first (id 168 at 4m)
+PASS trees: tree_sluice_cedar_l shot swayA camera ground=64 eye=66 dist=12 az=260
+PASS trees: tree_sluice_cedar_l swayA framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_l shot swayB camera ground=64 eye=66 dist=12 az=260
+PASS trees: tree_sluice_cedar_l swayB framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_l trunk base y=73 height=16m terrain=SLOPE surfaceGap=0 (GROUNDED) provenance=tree_sluice_cedar_l
+PASS trees: tree_sluice_cedar_l shot far camera ground=63 eye=81 dist=30 az=260
+PASS trees: tree_sluice_cedar_l far framing ray hits the tree first (id 168 at 29m)
+PASS trees: tree_sluice_cedar_l shot mid camera ground=65 eye=83 dist=12 az=260
+PASS trees: tree_sluice_cedar_l mid framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_l shot near camera ground=68 eye=74 dist=5 az=305
+PASS trees: tree_sluice_cedar_l near framing ray hits the tree first (id 168 at 4m)
+PASS trees: tree_sluice_cedar_l shot swayA camera ground=65 eye=74 dist=12 az=260
+PASS trees: tree_sluice_cedar_l swayA framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_l shot swayB camera ground=65 eye=74 dist=12 az=260
+PASS trees: tree_sluice_cedar_l swayB framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_m trunk base y=70 height=12m terrain=FLAT surfaceGap=0 (GROUNDED) provenance=tree_sluice_cedar_m
+PASS trees: tree_sluice_cedar_m shot far camera ground=69 eye=76 dist=30 az=395
+PASS trees: tree_sluice_cedar_m far framing ray hits the tree first (id 168 at 25m)
+PASS trees: tree_sluice_cedar_m shot mid camera ground=68 eye=77 dist=12 az=350
+PASS trees: tree_sluice_cedar_m mid framing ray hits the tree first (id 168 at 11m)
+PASS trees: tree_sluice_cedar_m shot near camera ground=69 eye=71 dist=5 az=395
+PASS trees: tree_sluice_cedar_m near framing ray hits the tree first (id 168 at 0m)
+PASS trees: tree_sluice_cedar_m shot swayA camera ground=68 eye=71 dist=12 az=350
+PASS trees: tree_sluice_cedar_m shot swayB camera ground=68 eye=71 dist=12 az=350
+PASS trees: capture set complete (3 species)
+FAIL trees: tree_sluice_cedar_l far framing ray hits stone_bricks (id 35) - the tree is OCCLUDED, the tile proves nothing
+FAIL trees: tree_sluice_cedar_m swayA framing ray hits stone_bricks (id 35) - the tree is OCCLUDED, the tile proves nothing
+FAIL trees: tree_sluice_cedar_m swayB framing ray hits stone_bricks (id 35) - the tree is OCCLUDED, the tile proves nothing
+GL debug errors: 0
+RESULT: FAIL

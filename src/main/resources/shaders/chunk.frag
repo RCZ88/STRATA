@@ -70,6 +70,11 @@ uniform float uUnderDepth;
 uniform int uCheap;      // 1 = software renderer: skip per-pixel noise
 uniform int uGhost;      // 1 = reconstruction ghost overlay pass
 uniform int uStressVis = 1;   // G1.2: 0 = structural veins/darkening OFF (the hazard is opt-in)
+// R25 (R24 W-E, handoff §5 Axis 2): the held weapon's micro-refinement
+// temper glow, 0.00/0.33/0.66/1.00 by rank. Set ONLY around the first-person
+// hand/viewmodel draw (handVpActive); every other chunk/kit/entity draw
+// carries 0.0, so terrain and mobs are visually untouched.
+uniform float u_refinementGlow = 0.0;
 uniform sampler2D uSceneTex;   // Phase 8: opaque scene color (glass refraction)
 uniform float uGlass;         // Phase 8: 1 during the translucent (glass) pass
 uniform float uPom;          // Phase 8: parallax occlusion mapping strength
@@ -494,6 +499,13 @@ void main() {
         glassCol += uSunColor * 0.18 * sunVis * max(dot(Ns, u_sunDir), 0.0);  // pane sun glint
         fragColor = vec4(mix(glassCol, color, pane * 0.35), clamp(pane + gfres * 0.30, 0.10, 0.92));
         return;
+    }
+
+    // R25: the refinement temper sheen on the held-weapon viewmodel only -
+    // a soft emissive lift on the albedo edges, scaled by the temper rank.
+    if (u_refinementGlow > 0.001) {
+        float temperEdge = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+        color += albedo * temperEdge * u_refinementGlow * 0.55;
     }
 
     fragColor = vec4(color, 1.0);

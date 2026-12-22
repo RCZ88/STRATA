@@ -6,7 +6,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class InputBuffer {
    public static final double WINDOW_SEC = 0.15;
-   private final double[] pressAt = new double[Action.values().length];
+   private final double[] pressAt = new double[InputBuffer.Action.values().length];
    private DoubleSupplier clock = () -> GLFW.glfwGetTime();
 
    public InputBuffer() {
@@ -17,15 +17,15 @@ public final class InputBuffer {
       this.clock = var1;
    }
 
-   public void press(Action var1) {
+   public void press(InputBuffer.Action var1) {
       this.pressAt[var1.ordinal()] = this.clock.getAsDouble();
    }
 
-   public boolean pending(Action var1) {
+   public boolean pending(InputBuffer.Action var1) {
       return this.clock.getAsDouble() - this.pressAt[var1.ordinal()] <= 0.15;
    }
 
-   public boolean consume(Action var1) {
+   public boolean consume(InputBuffer.Action var1) {
       if (this.pending(var1)) {
          this.pressAt[var1.ordinal()] = -1.0E9;
          return true;

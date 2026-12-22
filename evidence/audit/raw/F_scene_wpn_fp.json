@@ -1,0 +1,12 @@
+{
+  "name": "F_wpn_fp",
+  "seed": 1337,
+  "ticks": 40,
+  "frames": 500,
+  "thirdPerson": false,
+  "held": "cutter_blade",
+  "playerAction": "light_attack",
+  "playerActionAtTick": 3,
+  "playerWeapon": "crucible_vacuum_forge",
+  "playerClip": "attack"
+}

@@ -1,0 +1,357 @@
+block	air	0	0	false	
+block	grass	0	0	false	
+block	dirt	0	0	false	
+block	stone	0	0	false	
+block	cobblestone	0	0	false	
+block	sand	0	0	false	
+block	log	0	0	false	
+block	leaves	0	0	false	
+block	planks	0	0	false	
+block	water	0	0	false	
+block	glass	0	0	false	
+block	bedrock	0	0	false	
+block	coal_ore	0	0	false	
+block	iron_ore	0	0	false	
+block	gold_ore	0	0	false	
+block	diamond_ore	0	0	false	
+block	redstone_ore	0	0	false	
+block	lapis_ore	0	0	false	
+block	copper_ore	0	0	false	
+block	emerald_ore	0	0	false	
+block	gravel	0	0	false	
+block	snow_grass	0	0	false	
+block	glowstone	0	0	false	
+block	brick	0	0	false	
+block	deepslate	0	0	false	
+block	granite	0	0	false	
+block	diorite	0	0	false	
+block	andesite	0	0	false	
+block	sandstone	0	0	false	
+block	red_sand	0	0	false	
+block	clay	0	0	false	
+block	ice	0	0	false	
+block	snow_block	0	0	false	
+block	obsidian	0	0	false	
+block	mossy_cobble	0	0	false	
+block	stone_bricks	0	0	false	
+block	lantern	0	0	false	
+block	amethyst	0	0	false	
+block	copper_block	0	0	false	
+block	iron_block	0	0	false	
+block	tall_grass	0	0	false	
+block	poppy	0	0	false	
+block	dandelion	0	0	false	
+block	blue_orchid	0	0	false	
+block	podzol	0	0	false	
+block	spruce_log	0	0	false	
+block	spruce_leaves	0	0	false	
+block	spruce_planks	0	0	false	
+block	acacia_log	0	0	false	
+block	acacia_leaves	0	0	false	
+block	acacia_planks	0	0	false	
+block	terracotta	0	0	false	
+block	red_terracotta	0	0	false	
+block	orange_terracotta	0	0	false	
+block	yellow_terracotta	0	0	false	
+block	vine	0	0	false	
+block	lily_pad	0	0	false	
+block	cactus	0	0	false	
+block	sugar_cane	0	0	false	
+block	pumpkin	0	0	false	
+block	melon	0	0	false	
+block	hay_bale	0	0	false	
+block	wool_white	0	0	false	
+block	wool_red	0	0	false	
+block	wool_blue	0	0	false	
+block	concrete_white	0	0	false	
+block	concrete_black	0	0	false	
+block	prismarine	0	0	false	
+block	sea_lantern	0	0	false	
+block	coral_pink	0	0	false	
+block	coral_blue	0	0	false	
+block	kelp	0	0	false	
+block	seagrass	0	0	false	
+block	dead_bush	0	0	false	
+block	fern	0	0	false	
+block	lava	0	0	false	
+block	birch_log	0	0	false	
+block	birch_leaves	0	0	false	
+block	birch_planks	0	0	false	
+block	cherry_log	0	0	false	
+block	cherry_leaves	0	0	false	
+block	moss_block	0	0	false	
+block	mud	0	0	false	
+block	packed_mud	0	0	false	
+block	mycelium	0	0	false	
+block	basalt	0	0	false	
+block	blackstone	0	0	false	
+block	tuff	0	0	false	
+block	calcite	0	0	false	
+block	dripstone_block	0	0	false	
+block	red_sandstone	0	0	false	
+block	smooth_stone	0	0	false	
+block	coal_block	0	0	false	
+block	gold_block	0	0	false	
+block	diamond_block	0	0	false	
+block	emerald_block	0	0	false	
+block	lapis_block	0	0	false	
+block	redstone_block	0	0	false	
+block	wheat	0	0	false	
+block	cornflower	0	0	false	
+block	white_tulip	0	0	false	
+block	mushroom_red	0	0	false	
+block	mushroom_brown	0	0	false	
+block	torch	0	0	false	
+block	packed_ice	0	0	false	
+block	blue_ice	0	0	false	
+block	mossy_stone_bricks	0	0	false	
+block	cracked_stone_bricks	0	0	false	
+block	workbench	0	0	false	
+block	monolith_plating	0	0	false	
+block	rubble	0	0	false	
+block	weathered_iron	0	0	false	
+block	cut_timber	0	0	false	
+block	poured_concrete	0	0	false	
+block	pressure_glass	0	0	false	
+block	hazard_enamel	0	0	false	
+block	wet_soot	0	0	false	
+block	abyssal_chitin	0	0	false	
+block	hydro_turbine	0	0	false	
+block	relay_pylon	0	0	false	
+block	ore_crusher	0	0	false	
+block	thermal_smelter	0	0	false	
+block	oxidized_copper	0	0	false	
+block	brushed_brass	0	0	false	
+block	soot_basalt_steel	0	0	false	
+block	spire_ceramic	0	0	false	
+block	rubble_skirt	0	0	false	
+block	sediment_fill	0	0	false	
+block	broken_edge_block	0	0	false	
+block	embedded_fragment	0	0	false	
+block	optic_cyan	0	0	false	
+block	floodlight_tower	0	0	false	
+block	arc_brazier	0	0	false	
+block	conveyor_belt	0	0	false	
+block	capacitor_bank	0	0	false	
+block	blast_furnace	0	0	false	
+block	dynamo_core	0	0	false	
+block	waterwheel_gen	0	0	false	
+block	foundry_riveted_steel	0	0	false	
+block	rusted_pipes	0	0	false	
+block	conduit_trim	0	0	false	
+block	worn_timber_beam	0	0	false	
+block	cushioned_bulkhead	0	0	false	
+block	oxidized_copper_plate	0	0	false	
+block	untitled_7d59	0	0	false	
+block	untitled_a874	0	0	false	
+block	optic_glass	0	0	false	
+block	archived_tablet	0	0	false	
+block	weathered_basalt	0	0	false	
+block	layered_slate	0	0	false	
+block	waterwheel_generator	0	0	false	
+block	wall_sconce	0	0	false	
+block	ceiling_lamp	0	0	false	
+block	highbay_sodium_panel	0	0	false	
+block	forge_hearth_grate	0	0	false	
+block	arc_conduit_core	0	0	false	
+block	bulkhead_cage_lamp	0	0	false	
+block	voltage_strip_panel	0	0	false	
+block	corridor_sconce_block	0	0	false	
+block	smolder_slag_vent	0	0	false	
+block	gloom_vein_stone	0	0	false	
+block	hazard_guide_trim	0	0	false	
+block	industrial_floor_grate	0	0	false	
+block	barred_vent_screen	0	0	false	
+block	mossed_concrete	0	0	false	
+block	tilted_slab_concrete	0	0	false	
+block	shelf_loam	0	0	false	
+block	river_cobble	0	0	false	
+block	buttress_cedar_log	0	0	false	
+block	cedar_canopy_plate	0	0	false	
+block	bramble_vine	0	0	false	
+block	sluice_gate_steel	0	0	false	
+block	ash_soil	0	0	false	
+block	slag_crust	0	0	false	
+block	hex_bench_basalt	0	0	false	
+block	frozen_titanium	0	0	false	
+block	cooled_ingot	0	0	false	
+block	coolant_pipe	0	0	false	
+block	cinder_glass	0	0	false	
+block	trench_silt	0	0	false	
+block	riveted_hull_plate	0	0	false	
+block	pressure_hull_bulkhead	0	0	false	
+block	abyssal_kelp	0	0	false	
+block	vent_basalt	0	0	false	
+block	voidsteel_nodule_ore	0	0	false	
+block	mirror_panel	0	0	false	
+block	spire_ceramic_tile	0	0	false	
+block	cloud_moss	0	0	false	
+block	mag_rail_plate	0	0	false	
+block	buried_conduit	0	0	false	
+block	grid_lamp	0	0	false	
+block	grid_lamp_off	0	0	false	
+block	charter_lamp	0	0	false	
+block	mach_rotary_drill	0	0	false	
+block	mach_fluid_pump_refinery	0	0	false	
+block	mach_jaw_crusher	0	0	false	
+block	mach_blast_furnace	0	0	false	
+block	mach_assembler	0	0	false	
+block	arc_calibration_lathe	0	0	false	
+block	mach_robotics_bay	0	0	false	
+block	mach_waterwheel_gen	0	0	false	
+block	mach_steam_geothermal	0	0	false	
+block	mach_optical_relay_solar	0	0	false	
+block	mach_aether_reactor	0	0	false	
+block	mach_battery_bank	0	0	false	
+block	mach_hv_relay_transformer	0	0	false	
+block	mach_floodlight_pylon	0	0	false	
+block	mach_protocol_stash	0	0	false	
+block	mach_research_terminal	0	0	false	
+block	abyssal_seabed_rock	0	0	false	
+block	spire_ceramic_slab	0	0	false	
+block	spire_ceramic_trim	0	0	false	
+block	spire_carbon_truss	0	0	false	
+block	rift_shear_rock	0	0	false	
+block	buttress_cedar_root	0	0	false	
+block	iron_pine_trunk	0	0	false	
+block	iron_pine_needle	0	0	false	
+block	cable_kelp_stem	0	0	false	
+block	kelp_glow_tip	0	0	false	
+block	tuning_fork_vane	0	0	false	
+block	us_floor_grate_deck	0	0	false	
+block	copper_busbar_outcrop	0	0	false	
+block	slag_crystal_spire	0	0	false	
+block	gloom_fracture_bramble	0	0	false	
+block	field_tether_stake	0	0	false	
+block	catenary_power_pylon	0	0	false	
+block	oscilloscope_field_console	0	0	false	
+block	camp_sentry_turret	0	0	false	
+block	camp_transformer_box	0	0	false	
+block	orbital_loot_pod	0	0	false	
+block	brass_gimbal_block	0	0	false	
+block	cast_concrete_brut	0	0	false	
+block	mirror_panel_upright	0	0	false	
+block	moss_concrete_deck	0	0	false	
+block	aqueduct_vine_curtain	0	0	false	
+block	bracket_shelf_fungus	0	0	false	
+block	quarry_basalt_bench	0	0	false	
+block	soot_steel_plate	0	0	false	
+block	brushed_brass_casing	0	0	false	
+block	pressurized_coolant_pipe	0	0	false	
+block	vitrified_slag_block	0	0	false	
+block	flora_prop	0	0	false	
+item	stick	1100	0	true	stick
+item	coal	1101	0	true	coal
+item	strata_core	1102	0	true	strata_core
+item	archive_tablet	1103	0	true	archive_tablet
+item	crushed_ferric	1104	0	true	crushed_ferric
+item	crushed_cupric	1105	0	true	crushed_cupric
+item	ferric_billet	1106	0	true	ferric_billet
+item	cupric_billet	1107	0	true	cupric_billet
+item	copper_pickaxe	1016	0	true	copper_pickaxe
+item	copper_axe	1017	0	true	copper_axe
+item	copper_shovel	1018	0	true	copper_shovel
+item	wooden_sword	1003	0	true	wooden_sword
+item	stone_sword	1007	0	true	stone_sword
+item	copper_sword	1019	0	true	copper_sword
+item	iron_sword	1011	0	true	iron_sword
+item	diamond_sword	1015	0	true	diamond_sword
+item	potion_lesser	1108	0	true	potion_lesser
+item	potion_standard	1109	0	true	potion_standard
+item	potion_enhanced	1110	0	true	potion_enhanced
+item	mag_boots	1111	0	true	mag_boots
+item	cutter_blade	1112	0	true	cutter_blade
+item	arc_pike	1113	0	true	arc_pike
+item	breaker_maul	1114	0	true	breaker_maul
+item	thermal_cell	1115	0	true	thermal_cell
+item	arc_cell	1116	0	true	arc_cell
+item	lumen_cell	1117	0	true	lumen_cell
+item	wardens_lamp	1118	0	true	wardens_lamp
+item	dynamo_core_relic	1119	0	true	dynamo_core_relic
+item	abyssal_lens	1120	0	true	abyssal_lens
+item	resonance_keystone	1121	0	true	resonance_keystone
+item	reshape_chisel	1020	0	true	reshape_chisel
+item	aqueduct_blueprint	1122	0	true	aqueduct_blueprint
+armor	armor_vanguard_sluice_mk1_head	3050	0	true	armor_vanguard_sluice_mk1_head
+armor	armor_vanguard_sluice_mk1_chest	3049	0	true	armor_vanguard_sluice_mk1_chest
+armor	armor_vanguard_sluice_mk1_legs	3051	0	true	armor_vanguard_sluice_mk1_legs
+armor	armor_vanguard_sluice_mk1_boots	3048	0	true	armor_vanguard_sluice_mk1_boots
+armor	armor_vanguard_sluice_mk2_head	3054	0	true	armor_vanguard_sluice_mk2_head
+armor	armor_vanguard_sluice_mk2_chest	3053	0	true	armor_vanguard_sluice_mk2_chest
+armor	armor_vanguard_sluice_mk2_legs	3055	0	true	armor_vanguard_sluice_mk2_legs
+armor	armor_vanguard_sluice_mk2_boots	3052	0	true	armor_vanguard_sluice_mk2_boots
+armor	armor_vanguard_sluice_mk3_head	3058	0	true	armor_vanguard_sluice_mk3_head
+armor	armor_vanguard_sluice_mk3_chest	3057	0	true	armor_vanguard_sluice_mk3_chest
+armor	armor_vanguard_sluice_mk3_legs	3059	0	true	armor_vanguard_sluice_mk3_legs
+armor	armor_vanguard_sluice_mk3_boots	3056	0	true	armor_vanguard_sluice_mk3_boots
+armor	armor_kiln_breaker_mk1_head	3026	0	true	armor_kiln_breaker_mk1_head
+armor	armor_kiln_breaker_mk1_chest	3025	0	true	armor_kiln_breaker_mk1_chest
+armor	armor_kiln_breaker_mk1_legs	3027	0	true	armor_kiln_breaker_mk1_legs
+armor	armor_kiln_breaker_mk1_boots	3024	0	true	armor_kiln_breaker_mk1_boots
+armor	armor_kiln_breaker_mk2_head	3030	0	true	armor_kiln_breaker_mk2_head
+armor	armor_kiln_breaker_mk2_chest	3029	0	true	armor_kiln_breaker_mk2_chest
+armor	armor_kiln_breaker_mk2_legs	3031	0	true	armor_kiln_breaker_mk2_legs
+armor	armor_kiln_breaker_mk2_boots	3028	0	true	armor_kiln_breaker_mk2_boots
+armor	armor_kiln_breaker_mk3_head	3034	0	true	armor_kiln_breaker_mk3_head
+armor	armor_kiln_breaker_mk3_chest	3033	0	true	armor_kiln_breaker_mk3_chest
+armor	armor_kiln_breaker_mk3_legs	3035	0	true	armor_kiln_breaker_mk3_legs
+armor	armor_kiln_breaker_mk3_boots	3032	0	true	armor_kiln_breaker_mk3_boots
+armor	armor_bathysphere_mk1_head	3002	0	true	armor_bathysphere_mk1_head
+armor	armor_bathysphere_mk1_chest	3001	0	true	armor_bathysphere_mk1_chest
+armor	armor_bathysphere_mk1_legs	3003	0	true	armor_bathysphere_mk1_legs
+armor	armor_bathysphere_mk1_boots	3000	0	true	armor_bathysphere_mk1_boots
+armor	armor_bathysphere_mk2_head	3006	0	true	armor_bathysphere_mk2_head
+armor	armor_bathysphere_mk2_chest	3005	0	true	armor_bathysphere_mk2_chest
+armor	armor_bathysphere_mk2_legs	3007	0	true	armor_bathysphere_mk2_legs
+armor	armor_bathysphere_mk2_boots	3004	0	true	armor_bathysphere_mk2_boots
+armor	armor_bathysphere_mk3_head	3010	0	true	armor_bathysphere_mk3_head
+armor	armor_bathysphere_mk3_chest	3009	0	true	armor_bathysphere_mk3_chest
+armor	armor_bathysphere_mk3_legs	3011	0	true	armor_bathysphere_mk3_legs
+armor	armor_bathysphere_mk3_boots	3008	0	true	armor_bathysphere_mk3_boots
+armor	armor_solis_loom_mk1_head	3038	0	true	armor_solis_loom_mk1_head
+armor	armor_solis_loom_mk1_chest	3037	0	true	armor_solis_loom_mk1_chest
+armor	armor_solis_loom_mk1_legs	3039	0	true	armor_solis_loom_mk1_legs
+armor	armor_solis_loom_mk1_boots	3036	0	true	armor_solis_loom_mk1_boots
+armor	armor_solis_loom_mk2_head	3042	0	true	armor_solis_loom_mk2_head
+armor	armor_solis_loom_mk2_chest	3041	0	true	armor_solis_loom_mk2_chest
+armor	armor_solis_loom_mk2_legs	3043	0	true	armor_solis_loom_mk2_legs
+armor	armor_solis_loom_mk2_boots	3040	0	true	armor_solis_loom_mk2_boots
+armor	armor_solis_loom_mk3_head	3046	0	true	armor_solis_loom_mk3_head
+armor	armor_solis_loom_mk3_chest	3045	0	true	armor_solis_loom_mk3_chest
+armor	armor_solis_loom_mk3_legs	3047	0	true	armor_solis_loom_mk3_legs
+armor	armor_solis_loom_mk3_boots	3044	0	true	armor_solis_loom_mk3_boots
+armor	armor_charter_shift_mk1_head	3014	0	true	armor_charter_shift_mk1_head
+armor	armor_charter_shift_mk1_chest	3013	0	true	armor_charter_shift_mk1_chest
+armor	armor_charter_shift_mk1_legs	3015	0	true	armor_charter_shift_mk1_legs
+armor	armor_charter_shift_mk1_boots	3012	0	true	armor_charter_shift_mk1_boots
+armor	armor_charter_shift_mk2_head	3018	0	true	armor_charter_shift_mk2_head
+armor	armor_charter_shift_mk2_chest	3017	0	true	armor_charter_shift_mk2_chest
+armor	armor_charter_shift_mk2_legs	3019	0	true	armor_charter_shift_mk2_legs
+armor	armor_charter_shift_mk2_boots	3016	0	true	armor_charter_shift_mk2_boots
+armor	armor_charter_shift_mk3_head	3022	0	true	armor_charter_shift_mk3_head
+armor	armor_charter_shift_mk3_chest	3021	0	true	armor_charter_shift_mk3_chest
+armor	armor_charter_shift_mk3_legs	3023	0	true	armor_charter_shift_mk3_legs
+armor	armor_charter_shift_mk3_boots	3020	0	true	armor_charter_shift_mk3_boots
+guide	strata_core	1102	0	true	strata_core
+guide	archive_tablet	1103	0	true	archive_tablet
+guide	mossed_concrete	0	0	false	
+guide	slag_crust	0	0	false	
+guide	abyssal_kelp	0	0	false	
+guide	spire_ceramic_tile	0	0	false	
+guide	cutter_blade	1112	0	true	cutter_blade
+guide	arc_pike	1113	0	true	arc_pike
+guide	breaker_maul	1114	0	true	breaker_maul
+guide	armor_kiln_breaker_mk1_chest	3025	0	true	armor_kiln_breaker_mk1_chest
+guide	mach_jaw_crusher	0	0	false	
+guide	mach_blast_furnace	0	0	false	
+guide	mach_waterwheel_gen	0	0	false	
+guide	mach_hv_relay_transformer	0	0	false	
+guide	mach_floodlight_pylon	0	0	false	
+guide	arc_calibration_lathe	0	0	false	
+guide	buried_conduit	0	0	false	
+guide	orbital_loot_pod	0	0	false	
+guide	mirror_panel	0	0	false	
+guide	mag_rail_plate	0	0	false	
+guide	charter_lamp	0	0	false	
+guide	grid_lamp	0	0	false	
+guide	field_tether_stake	0	0	false	

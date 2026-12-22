@@ -12,7 +12,7 @@ import org.lwjgl.opengl.GL45C;
 public final class Particles {
    private static final int MAX = 2048;
    private static final int FLOATS = 8;
-   private final List<P> live = new ArrayList<>();
+   private final List<Particles.P> live = new ArrayList<>();
    private final Atlas atlas;
    private int vao;
    private int vbo;
@@ -73,7 +73,7 @@ public final class Particles {
       float[] var7 = this.tileColor(var5);
 
       for (int var8 = 0; var8 < var6 && this.live.size() < 2048; var8++) {
-         P var9 = new P();
+         Particles.P var9 = new Particles.P();
          var9.x = (double)var2 + 0.15 + Math.random() * 0.7;
          var9.y = (double)var3 + 0.15 + Math.random() * 0.7;
          var9.z = (double)var4 + 0.15 + Math.random() * 0.7;
@@ -91,11 +91,49 @@ public final class Particles {
       }
    }
 
+   /** R27 (KING TIDE §1.3 - the linger beat): directional voxel chips.
+   *  The linger must encode DIRECTION + MATERIAL or be cut (the spec's own
+   *  ruling) - this emitter launches material-coloured chips AWAY FROM THE
+   *  IMPACT NORMAL (weight 0.70 along the normal + 0.30 isotropic jitter,
+   *  the same split the camera trauma translation bias uses), and heavy
+   *  connects give them a BOUNCING floor contact (restitution 0.42, one or
+   *  two visible hops) so a heavy read lingers >= 600 ms with readable
+   *  motion instead of a static dust cloud. */
+   public void chips(World world, double x, double y, double z, int materialId,
+                     double nx, double ny, double nz, int count, boolean heavy) {
+      float[] col = this.tileColor(materialId);
+      double dirW = heavy ? 0.70 : 0.60;
+      double speed = heavy ? 2.6 : 1.6;
+      for (int i = 0; i < count && this.live.size() < MAX; i++) {
+         P p = new P();
+         p.x = x + (Math.random() - 0.5) * 0.3;
+         p.y = y + (Math.random() - 0.5) * 0.3;
+         p.z = z + (Math.random() - 0.5) * 0.3;
+         // isotropic unit jitter (rejection-free approx on a cube, normalised)
+         double jx = Math.random() - 0.5, jy = Math.random() - 0.5, jz = Math.random() - 0.5;
+         double jl = Math.sqrt(jx * jx + jy * jy + jz * jz) + 1e-9;
+         jx /= jl; jy /= jl; jz /= jl;
+         double sp = speed * (0.55 + Math.random() * 0.9);
+         p.vx = (nx * dirW + jx * (1.0 - dirW)) * sp;
+         p.vy = (ny * dirW + jy * (1.0 - dirW)) * sp + (heavy ? 1.1 : 0.45);
+         p.vz = (nz * dirW + jz * (1.0 - dirW)) * sp;
+         float shade = 0.85F + (float) Math.random() * 0.3F;
+         p.r = col[0] * shade;
+         p.g = col[1] * shade;
+         p.b = col[2] * shade;
+         p.size = (heavy ? 2.6F : 2.0F) + (float) Math.random() * 1.8F;
+         p.maxLife = heavy ? 0.85 + Math.random() * 0.45 : 0.5 + Math.random() * 0.3;
+         p.life = p.maxLife;
+         p.bounce = heavy;
+         this.live.add(p);
+      }
+   }
+
    public void dust(World var1, double var2, double var4, double var6, int var8) {
       float[] var9 = this.tileColor(var8 > 0 ? var8 : 2);
 
       for (int var10 = 0; var10 < 2 && this.live.size() < 2048; var10++) {
-         P var11 = new P();
+         Particles.P var11 = new Particles.P();
          var11.x = var2 + (Math.random() - 0.5) * 0.7;
          var11.y = var4 + 0.03;
          var11.z = var6 + (Math.random() - 0.5) * 0.7;
@@ -114,7 +152,7 @@ public final class Particles {
 
    public void splash(World var1, double var2, double var4, double var6, int var8) {
       for (int var9 = 0; var9 < var8 && this.live.size() < 2048; var9++) {
-         P var10 = new P();
+         Particles.P var10 = new Particles.P();
          var10.x = var2 + (Math.random() - 0.5) * 0.8;
          var10.y = var4 + 0.05;
          var10.z = var6 + (Math.random() - 0.5) * 0.8;
@@ -133,7 +171,7 @@ public final class Particles {
 
    public void update(World var1, float var2) {
       for (int var3 = this.live.size() - 1; var3 >= 0; var3--) {
-         P var4 = this.live.get(var3);
+         Particles.P var4 = this.live.get(var3);
          var4.life -= (double)var2;
          if (var4.life <= 0.0) {
             this.live.remove(var3);
@@ -148,10 +186,20 @@ public final class Particles {
             }
 
             if (var1.isSolidAt((int)Math.floor(var4.x), (int)Math.floor(var7), (int)Math.floor(var4.z))) {
-               var4.vy = 0.0;
-               var4.vx *= 0.6;
-               var4.vz *= 0.6;
-               var7 = var4.y;
+               if (var4.bounce && var4.vy < -0.35) {
+                  // R27 §1.3: a heavy-connect chip HOPS off the floor
+                  // (restitution 0.42) - the bouncing directional debris the
+                  // spec's linger beat requires; non-bounce keeps the rest.
+                  var4.vy = -var4.vy * 0.42;
+                  var4.vx *= 0.72;
+                  var4.vz *= 0.72;
+                  var7 = var4.y; // park on the surface this tick, fly next
+               } else {
+                  var4.vy = 0.0;
+                  var4.vx *= 0.6;
+                  var4.vz *= 0.6;
+                  var7 = var4.y;
+               }
             }
 
             if (var1.isSolidAt((int)Math.floor(var4.x), (int)Math.floor(var4.y), (int)Math.floor(var9))) {
@@ -172,7 +220,7 @@ public final class Particles {
          this.buf.clear();
 
          for (int var10 = 0; var10 < this.count; var10++) {
-            P var11 = this.live.get(var10);
+            Particles.P var11 = this.live.get(var10);
             this.buf.putFloat((float)var11.x).putFloat((float)var11.y).putFloat((float)var11.z);
             this.buf.putFloat(var11.r).putFloat(var11.g).putFloat(var11.b);
             this.buf.putFloat(var11.size).putFloat((float)(var11.life / var11.maxLife));
@@ -204,7 +252,7 @@ public final class Particles {
     * (2048) and look are untouched; v2 owns rates, palettes, envelopes. */
    public void spawnNature(double var1, double var3, double var5, double var7, double var9, double var11, float var13, float var14, float var15, float var16, double var17) {
       if (this.live.size() < 2048) {
-         P var19 = new P();
+         Particles.P var19 = new Particles.P();
          var19.x = var1;
          var19.y = var3;
          var19.z = var5;
@@ -244,5 +292,7 @@ public final class Particles {
       float size;
       double life;
       double maxLife;
+      /** R27 §1.3: heavy-connect chips bounce off the floor (see update()). */
+      boolean bounce;
    }
 }
