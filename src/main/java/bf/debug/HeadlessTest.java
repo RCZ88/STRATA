@@ -394,6 +394,52 @@ public final class HeadlessTest {
       // (velocity anchor / idle hold / combat anchor / snap), the whisker
       // spring-arm, and the wired-contract source scans.
       R27Checks.run();
+      // R28 (the live-defect round): the blur stack, the water hole, the
+      // rain lens, the UI selection fix, the TP camera distance/spring,
+      // the place/glide/climb actions, and the wood/texture glitch set.
+      R28Checks.run();
+      // R32 (the four-regression round): the water-body eligibility mask
+      // (the "every surface is one ocean" fix - FLAT/RIPPLING/FLOWING/
+      // SWELL/BREAKING classification, the corner crack law, the masked
+      // CPU/GPU single-evaluation contract) and the inventory icon chain
+      // (the empty-slot presentation + the missing-asset diagnostic
+      // fallback, pinned by R32IconChecks).
+      R32WaterChecks.run();
+      R32IconChecks.run();
+      // R33 (the LAMPWORK UI system round): the mockup-derived v2 theme
+      // pipeline (Marcellus, token flatten, kit repaint, motifs), the
+      // binding census after the restyle, the R32 overflow-law survival,
+      // and the perf continuation (relight coalescing + the live
+      // relight_dropped metric wiring).
+      R33Checks.run();
+      // R33B (the performance round, docs/R33B_ENGINE_ROUND_DESIGN.md):
+      // Sodium-concept application - dirty-subregion GI uploads (28 MB ->
+      // ~458 KB per dirty chunk, never-drop budget) + the boxing purge
+      // (SurfaceNets / RegionFlora / ElectricalSystem primitive maps) +
+      // the honest ChunkManager rejection row.
+      R33BChecks.run();
+      // R33D (the R1 five-clip evasion promotion, design doc section 2):
+      // KingTide.DODGE_TABLE is the LIVE input authority now - backstep /
+      // dodge_l / dodge_r / roll_forward / slide, each with its authored
+      // duration, absolute i-frame window, cost and ease-curve distance.
+      R33DChecks.run();
+      // R33C (rain wetness + puddles, design doc section 3): the world's
+      // response to rain - WetnessSystem accumulation/drying/puddle laws +
+      // the uWetTex shader wiring + the graphics.rainWetness row.
+      R33CChecks.run();
+      // R33E (the settings-apply law, design doc section 4): every registry
+      // row carries a proven live consumer + the apply plumbing probe + the
+      // NVIDIA/PRIME configuration surface pins.
+      R33EChecks.run();
+      // R35 (the main-character round, docs/R35_DESIGN_CHARACTER_SYSTEM.md):
+      // the delivered native-bundle imports (vein_walker, runeblade) parse
+      // + retarget + render through the REAL appendModel lane; the
+      // CharacterRigs registry + selection persistence + fallback chain +
+      // scale law; the character-select screen wiring (doc census + action
+      // routing + entry buttons + the debug C-key); the SFX/VFX proof
+      // (Synth renders the WO2 cues non-silent; the fx bank recipes + clip
+      // events all resolve on every selectable rig).
+      R35Checks.run();
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
@@ -556,13 +602,19 @@ public final class HeadlessTest {
                && vg.clips.containsKey("backstep") && vg.clips.containsKey("guard") && vg.clips.containsKey("climb")
                && vg.clips.containsKey("swim") && vg.clips.containsKey("use_item") && vg.clips.containsKey("smash")
                && vg.clips.containsKey("parry_riposte"));
+         // R28 W6: the three authored action clips + creative flight pose.
+         check("r28 assets: v6 rig carries the R28 action clips (item_place one-shot w/ 3 events, glide+fly loops)",
+            vg != null && vg.clips.containsKey("item_place") && vg.clips.containsKey("fly")
+               && vg.clips.containsKey("glide")
+               && !vg.clips.get("item_place").loop && vg.clips.get("item_place").events.size() == 3
+               && vg.clips.get("glide").loop && vg.clips.get("fly").loop);
          check("wo2/assets: v6 is a SUPERSET of the shipped W1 clips (no clip regression)",
             vg != null && vg.clips.containsKey("attack_cutter_light") && vg.clips.containsKey("attack_cutter_heavy")
                && vg.clips.containsKey("attack_pike_thrust") && vg.clips.containsKey("attack_maul_heavy")
                && vg.clips.containsKey("dodge") && vg.clips.containsKey("parry") && vg.clips.containsKey("death"));
-         check("wo2/assets: the delivered sidecar binds (2 slots as delivered) + all 6 textures bake",
+         check("wo2/assets: the delivered sidecar binds (R35: the new native-bundle delivery upgraded it 2 -> 5 slots) + all 6 textures bake",
             db2.materialManifest("vanguard_base_rig") != null
-               && db2.materialManifest("vanguard_base_rig").size() == 2
+               && db2.materialManifest("vanguard_base_rig").size() == 5
                && Atlas.textureLayerAny("vanguard_shell") >= 0 && Atlas.textureLayerAny("vanguard_plate") >= 0
                && Atlas.textureLayerAny("vanguard_brass") >= 0 && Atlas.textureLayerAny("vanguard_visor") >= 0
                && Atlas.textureLayerAny("vanguard_core") >= 0 && Atlas.textureLayerAny("vanguard_mech") >= 0);
@@ -10521,11 +10573,18 @@ public final class HeadlessTest {
          // walks the whole list instead of pinning the old count.
          // WO2 (asset delivery 20261219): 34 -> 40. The six vanguard_* body
          // textures (head-mapped v6 rig sidecar) joined the stem list.
+         // R33 (native-head asset delivery 20261225): 40 -> 48. The eight
+         // delivered 16x16 material tiles (wpn_abyssal_teal, wpn_brushed_brass,
+         // wpn_cast_concrete_brut, wpn_cedar_heartwood, wpn_oxidized_copper,
+         // wpn_soot_basalt_steel, wpn_steel_shadow, wpn_titanium_silver) from
+         // the 114-assets_head_native bundle joined materials.txt.
          int varBakedNow = Atlas.materialLayersBaked();
          check(
-            "part1: all material-layer stems bake standalone (14 shipped + 20 ROUND 12 + 6 WO2 vanguard tiles) (" + varBakedNow + ")",
-            varBakedNow == 40 && Atlas.materialLayer("wpn_brass") >= 0 && Atlas.materialLayer("wpn_glow_cyan") >= 0
+            "part1: all material-layer stems bake standalone (14 shipped + 20 ROUND 12 + 6 WO2 vanguard + 8 R33 native-head tiles) (" + varBakedNow + ")",
+            varBakedNow == 48 && Atlas.materialLayer("wpn_brass") >= 0 && Atlas.materialLayer("wpn_glow_cyan") >= 0
                && Atlas.materialLayer("vanguard_visor") >= 0 && Atlas.materialLayer("vanguard_shell") >= 0
+               && Atlas.materialLayer("wpn_abyssal_teal") >= 0 && Atlas.materialLayer("wpn_cedar_heartwood") >= 0
+               && Atlas.materialLayer("wpn_soot_basalt_steel") >= 0 && Atlas.materialLayer("wpn_titanium_silver") >= 0
          );
          check("part1: PNG dimensions routed safely (16x16 RGBA - the luma-synthesized PBR fallback stays active)", var0.companionTilesLoaded() == 1);
 
@@ -15708,14 +15767,19 @@ public final class HeadlessTest {
          bf.ui.GuideData.IconDraw var13 = bf.ui.GuideData.iconDraw("cutter_blade");
          bf.ui.GuideData.IconDraw var14 = bf.ui.GuideData.iconDraw("arc_calibration_lathe");
          check(
-            "codex icons: draw descriptors resolve (jaw crusher CUBE #"
+            "codex icons: draw descriptors resolve (jaw crusher boxmodel #"
                + var12.id
                + ", cutter blade WEAPON #"
                + var13.id
                + ", lathe WEAPON #"
                + var14.id
                + ")",
-            var12.kind == bf.ui.GuideData.IconDraw.CUBE
+            // W8: the jaw crusher shipped its real boxmodel (W8 machine-rig
+            // wave), so its descriptor upgrades CUBE -> WEAPON/MODEL - the
+            // same ItemIcons boxmodel projection the lathe (198) draws
+            // through (GuideData.java: canon machines with a boxmodel are
+            // WEAPON descriptors).
+            var12.kind == bf.ui.GuideData.IconDraw.WEAPON
                && var12.id == bf.game.Blocks.idOf("mach_jaw_crusher")
                && var13.kind == bf.ui.GuideData.IconDraw.WEAPON
                && var13.id >= 1

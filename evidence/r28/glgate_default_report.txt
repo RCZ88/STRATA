@@ -1,0 +1,24 @@
+R28 GL GATE REPORT - default render battery (STRATA_GLGATE_MODE unset)
+Date: 2026-12-22 | tree: commit fa06f59 | battery 2403/0
+
+PASS  world boots and renders (chunks=581)
+PASS  FOV choke point live (fov 75 -> 95 -> restored)
+PASS  boss bramble_sentinel RENDERS (diff 98.62%, verts 13140)
+PASS  boss valkor_iron_colossus RENDERS (diff 12.12%, verts 14652)
+PASS  boss ophir RENDERS (diff 26.47%, verts 14904)
+PASS  boss solis_zero RENDERS (diff 15.99%, verts 14148)
+PASS  boss kiln_warden RENDERS (diff 2.83%, verts 12708)
+PASS  boss furnace_foreman_k9 RENDERS (diff 7.44%, verts 12348)
+PASS  boss bathysphere_warden RENDERS (diff 2.08%, verts 12924)
+PASS  boss twin_relay_wardens RENDERS (diff 5.39%, verts 14688)
+PASS  machines registered in grid (1107 cells) - machines=0 fixed
+PASS  machine meshes render (40236 verts)
+PASS  machine sizes differ by data (height spread 7.18 blocks)
+PASS  machine UI opens with instructions (block Thermal Smelter)
+PASS  settings FOV slider clickable (fov 75 -> 100 via menu path)
+PASS  settings panel renders open
+PASS  light blocks emit strong light (blockLight 11 near lamp)
+PASS  flora: worldgen-stamped organic carrier at (12,66,17) variant 44 decodes to 'flora_grove_duskcap_fern' (block 241)
+PASS  flora: the organic strata.flora.v1 mesh RENDERS in-game (plant-region diff 6.66% vs control 6.76%)
+PASS  flora: the carrier and its shape variant were restored (world left as generated)
+=== GLGATE: 20 passed, 0 failed, GL errors 0 ===

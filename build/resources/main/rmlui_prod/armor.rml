@@ -3,7 +3,7 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>ARMOR</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
         <!-- FIELD SURVEY // LIVING GRID - RIG & EQUIPMENT (design/rmlui_design/13_armor_character)
              Fitting frame + rig rack + protection telemetry over the live
@@ -16,187 +16,234 @@
              label, s3 = icon path, i0 = empty flag. Packed armor.picker
              rows: s0 = piece name, s3 = icon path, i0 = selected flag.   -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+            <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
+                 ribbon + right contextual telemetry. Tabs route the REAL
+                 nav.* actions (Screens.java already maps all six). -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+            <button class="v6-tab v6-tab--on" data-action="nav.armor">RIG &amp; LOADOUT</button>
+            <button class="v6-tab" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+            <button class="v6-tab" data-action="nav.character">CHARACTER</button>
+            <button class="v6-tab" data-action="nav.codex">CODEX</button>
+            <button class="v6-tab" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">VANGUARD RIG // A-IX</span>
+            </div>
+            <!-- R33 strata rail: the five strata diamonds (Rift/Spire/Trench/
+                 Foundry/Shelf), Shelf lamp-lit - the v3 bus-rail signature,
+                 scaled into the shell margin. Decorative only. -->
+            <div class="st-rail">
+                <div class="st-rail-node" style="top: 0dp;"/>
+                <div class="st-rail-node" style="top: 25%;"/>
+                <div class="st-rail-node" style="top: 50%;"/>
+                <div class="st-rail-node" style="top: 75%;"/>
+                <div class="st-rail-node st-rail-node--on" style="top: auto; bottom: 0dp;"/>
+            </div>
+
             <!-- topbar -->
             <div class="st-topbar">
                 <span class="st-topbar-kicker">FIELD SURVEY</span>
                 <span class="st-topbar-title">RIG &amp; EQUIPMENT</span>
-                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div class="st-band" style="width: 60dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
             </div>
             <!-- content: left fitting frame + rig rack, right telemetry + compare -->
-            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16px; padding: 14px 0; overflow: hidden;">
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
                 <!-- left: the live paperdoll rect + the four canonical rig slots -->
-                <div class="u-col" style="width: 300px; flex-shrink: 0; row-gap: 12px;">
+                <div class="u-col" style="width: 300dp; flex-shrink: 0; row-gap: 12dp;">
                     <span class="microlabel">FITTING FRAME — LIVE PAPERDOLL</span>
                     <!-- the engine renders the true 3D paperdoll INTO this rect;
                          the element itself must stay empty -->
-                    <div id="doll-area" class="st-panel--inset" style="width: 260px; height: 320px;"/>
+                    <div id="doll-area" class="st-panel--inset" style="width: 260dp; height: 320dp;"/>
                     <span class="micro">GL PAPERDOLL — COMPOSITED FROM THE LIVE BOXMODEL</span>
-                    <span class="microlabel" style="margin-top: 8px;">RIG RACK — 4 SLOTS · CLICK TO FIT</span>
-                    <div data-for="r : armor_slots" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
+                    <span class="microlabel" style="margin-top: 8dp;">RIG RACK — 4 SLOTS · CLICK TO FIT</span>
+                    <div data-for="r : armor_slots" class="u-col" style="flex-shrink: 0; row-gap: 6dp;">
                         <div class="st-row" data-action="armor_slotClick" data-attr-data-index="it_index">
-                            <div style="width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
-                                <img class="slot-icon" style="margin: 0; width: 32px; height: 32px;" data-attr-src="r.s3"/>
+                            <div style="width: 40dp; height: 40dp; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(17, 20, 24, 0.72); border: 1dp #d4a65638;">
+                                <img class="slot-icon" style="margin: 0; width: 32dp; height: 32dp;" data-attr-src="r.s3" data-if="r.s3 != ''"/>
                             </div>
-                            <div class="u-col" style="flex-grow: 1; row-gap: 2px;">
+                            <div class="u-col" style="flex-grow: 1; row-gap: 2dp;">
                                 <span class="microlabel">{{r.s1}}</span>
                                 <span class="micro" data-if="r.i0 == 1">{{r.s0}}</span>
-                                <span class="display" style="font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;" data-if="r.i0 == 0">{{r.s0}}</span>
+                                <span class="display" style="font-size: 13dp; font-weight: 600; letter-spacing: 0.06em; color: #eae6df;" data-if="r.i0 == 0">{{r.s0}}</span>
                             </div>
+                            <!-- R28 F4 restore: the per-slot unequip the router kept
+                                 (Screens armor.unequip reads data-index = slot).
+                                 The row itself still opens the FITTING PICKER
+                                 (armor.slotClick); the button is its own action
+                                 element so the bridge walk stops here - clicking
+                                 it never opens the picker. Hidden while the slot
+                                 is empty (r.i0 == 1). -->
+                            <button class="st-btn st-btn--sm st-btn--ghost" data-if="r.i0 == 0" data-action="armor_unequip" data-attr-data-index="it_index" style="flex-shrink: 0;">UNEQUIP</button>
                         </div>
                     </div>
                 </div>
                 <!-- right: protection telemetry, hazard immunities, compare -->
-                <div class="st-scroll u-col" style="flex-grow: 1; row-gap: 10px; padding-right: 6px; overflow-y: auto;">
+                <div class="st-scroll u-col" style="flex-grow: 1; row-gap: 10dp; padding-right: 6dp; overflow-y: auto;">
                     <span class="microlabel">PROTECTION TELEMETRY</span>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">HULL</span>
                             <span class="st-metric-value">{{armor_hp}}</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">DEFENSE</span>
                             <span class="st-metric-value">{{armor_defense}}</span>
                         </div>
                     </div>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">DR CAP 0.75</span>
                             <span class="st-metric-value st-metric-value--teal">{{armor_dr}}</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">POISE ×1.25 SET BONUS</span>
                             <span class="st-metric-value st-metric-value--amber">{{armor_poise}}</span>
                         </div>
                     </div>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">ARMOR SET</span>
                             <span class="st-metric-value">{{armor_set}}</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">SET PIECES</span>
                             <span class="st-metric-value">{{armor_setPieces}}</span>
                         </div>
                     </div>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">GRID LOAD</span>
                             <span class="st-metric-value">{{armor_gridLoad}}</span>
                         </div>
                         <!-- the held line: only when the cursor actually carries a piece -->
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;" data-if="armor_held != ''">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;" data-if="armor_held != ''">
                             <span class="microlabel">HELD</span>
                             <span class="st-metric-value">{{armor_held}}</span>
                         </div>
                     </div>
-                    <span class="microlabel" style="margin-top: 4px;">HAZARD IMMUNITIES</span>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <span class="microlabel" style="margin-top: 4dp;">HAZARD IMMUNITIES</span>
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">GLOOM</span>
                             <span class="st-metric-value st-metric-value--teal">{{armor_hazGloom}}</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">PRESSURE</span>
                             <span class="st-metric-value st-metric-value--teal">{{armor_hazPressure}}</span>
                         </div>
                     </div>
-                    <div class="u-row" style="column-gap: 8px;">
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                    <div class="u-row" style="column-gap: 8dp;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">THERMAL</span>
                             <span class="st-metric-value st-metric-value--teal">{{armor_hazThermal}}</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                             <span class="microlabel">THIN AIR</span>
                             <span class="st-metric-value st-metric-value--teal">{{armor_hazThinAir}}</span>
                         </div>
                     </div>
                     <!-- COMPARE: the selected candidate against the worn piece
                          (deltas arrive pre-formatted from the engine) -->
-                    <div class="st-panel st-panel--glass u-col" data-if="armor_cmpName != ''" style="margin-top: 4px; padding: 14px; row-gap: 10px;">
+                    <div class="st-panel st-panel--glass u-col" data-if="armor_cmpName != ''" style="margin-top: 4dp; padding: 14dp; row-gap: 10dp;">
                         <span class="microlabel">COMPARE — CANDIDATE VS WORN</span>
-                        <span class="display" style="font-size: 16px; font-weight: 700; letter-spacing: 0.08em; color: #ECE4D3;">{{armor_cmpName}}</span>
-                        <div class="u-row" style="column-gap: 8px;">
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <span class="display" style="font-size: 16dp; font-weight: 700; letter-spacing: 0.08em; color: #eae6df;">{{armor_cmpName}}</span>
+                        <div class="u-row" style="column-gap: 8dp;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">DEF</span>
-                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15px;">{{armor_cmpDef}}</span>
+                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15dp;">{{armor_cmpDef}}</span>
                             </div>
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">DR</span>
-                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15px;">{{armor_cmpDr}}</span>
+                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15dp;">{{armor_cmpDr}}</span>
                             </div>
                         </div>
-                        <div class="u-row" style="column-gap: 8px;">
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="u-row" style="column-gap: 8dp;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">POISE</span>
-                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15px;">{{armor_cmpPoise}}</span>
+                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15dp;">{{armor_cmpPoise}}</span>
                             </div>
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">MK</span>
-                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15px;">{{armor_cmpMk}}</span>
+                                <span class="st-metric-value st-metric-value--teal" style="font-size: 15dp;">{{armor_cmpMk}}</span>
                             </div>
                         </div>
-                        <div class="u-row" style="column-gap: 8px;">
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="u-row" style="column-gap: 8dp;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">GLOOM</span>
-                                <span class="st-metric-value" style="font-size: 15px;">{{armor_cmpHazGloom}}</span>
+                                <span class="st-metric-value" style="font-size: 15dp;">{{armor_cmpHazGloom}}</span>
                             </div>
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">PRESSURE</span>
-                                <span class="st-metric-value" style="font-size: 15px;">{{armor_cmpHazPressure}}</span>
+                                <span class="st-metric-value" style="font-size: 15dp;">{{armor_cmpHazPressure}}</span>
                             </div>
                         </div>
-                        <div class="u-row" style="column-gap: 8px;">
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                        <div class="u-row" style="column-gap: 8dp;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">THERMAL</span>
-                                <span class="st-metric-value" style="font-size: 15px;">{{armor_cmpHazThermal}}</span>
+                                <span class="st-metric-value" style="font-size: 15dp;">{{armor_cmpHazThermal}}</span>
                             </div>
-                            <div class="st-metric" style="flex-grow: 1; padding: 8px 12px;">
+                            <div class="st-metric" style="flex-grow: 1; padding: 8dp 12dp;">
                                 <span class="microlabel">THIN AIR</span>
-                                <span class="st-metric-value" style="font-size: 15px;">{{armor_cmpHazThinAir}}</span>
+                                <span class="st-metric-value" style="font-size: 15dp;">{{armor_cmpHazThinAir}}</span>
                             </div>
                         </div>
-                        <div class="st-metric" style="padding: 8px 12px;">
+                        <div class="st-metric" style="padding: 8dp 12dp;">
                             <span class="microlabel">SET</span>
-                            <span class="st-metric-value st-metric-value--amber" style="font-size: 15px;">{{armor_cmpSet}}</span>
+                            <span class="st-metric-value st-metric-value--amber" style="font-size: 15dp;">{{armor_cmpSet}}</span>
                         </div>
                     </div>
                 </div>
             </div>
             <!-- footer: cross-nav only; fitting is per-slot (no unequip-all) -->
             <div class="st-footer">
-                <span class="micro">CLICK A RIG SLOT TO FIT — SELECT A PIECE TO COMPARE</span>
+                <span class="micro">CLICK A RIG SLOT TO FIT · UNEQUIP RETURNS A WORN PIECE TO THE PACK</span>
                 <div style="flex-grow: 1;"/>
                 <button class="st-btn" data-action="nav.character" id="btn-character">CHARACTER</button>
+                <!-- R29 FIX (orphan handler wired): Screens kept a full
+                     armor.equipHeld implementation (equip ONE piece off the
+                     cursor stack, lossless swap) but NO element emitted it
+                     after the Kit-host era. The footer now exposes it. -->
+                <button class="st-btn" data-action="armor_equipHeld" id="btn-equip-held">EQUIP HELD</button>
                 <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close">CLOSE</button>
             </div>
         </div>
         <!-- ARMOR FITTING PICKER: scrim + modal, driven by armor.pickerOpen.
              Rows carry the FILTERED list position in data-index; EQUIP runs
-             the authoritative equip; the empty state is the engine's own
+             the authoritative equip; UNEQUIP SLOT (R28 F4 restore, the Kit
+             armor doc control) clears the fitted slot back to the pack
+             (Screens armor.unequipSlot); the empty state is the engine's own
              honest notice (published only when the slot has no candidates). -->
-        <div class="st-scrim" data-if="armor_pickerOpen == 1"/>
-        <div class="st-modal u-col" style="row-gap: 14px;" data-if="armor_pickerOpen == 1">
-            <div class="u-col" style="row-gap: 4px;">
+        <!-- R29 FIX (modal close affordance): the scrim had no action, so
+             clicking outside the picker did nothing and ESC popped the whole
+             armor screen. Scrim click now dismisses through the real
+             armor.pickerClose action (which also clears the COMPARE card). -->
+        <div class="st-scrim" data-if="armor_pickerOpen == 1" data-action="armor_pickerClose"/>
+        <div class="st-modal u-col" style="row-gap: 14dp;" data-if="armor_pickerOpen == 1">
+            <div class="u-col" style="row-gap: 4dp;">
                 <span class="microlabel">ARMOR FITTING PICKER</span>
                 <h2>{{armor_pickerTitle}}</h2>
             </div>
-            <div class="st-scroll" style="max-height: 264px; overflow-y: auto;">
-                <div data-for="r : armor_picker" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
+            <div class="st-scroll" style="max-height: 264dp; overflow-y: auto;">
+                <div data-for="r : armor_picker" class="u-col" style="flex-shrink: 0; row-gap: 6dp;">
                     <div class="st-row" data-action="armor_pickSelect" data-attr-data-index="it_index" data-class-st-row--sel="r.i0 == 1">
-                        <div style="width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
-                            <img class="slot-icon" style="margin: 0; width: 32px; height: 32px;" data-attr-src="r.s3"/>
+                        <div style="width: 40dp; height: 40dp; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(17, 20, 24, 0.72); border: 1dp #d4a65638;">
+                            <img class="slot-icon" style="margin: 0; width: 32dp; height: 32dp;" data-attr-src="r.s3" data-if="r.s3 != ''"/>
                         </div>
-                        <span class="display" style="flex-grow: 1; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;">{{r.s0}}</span>
+                        <span class="display" style="flex-grow: 1; font-size: 13dp; font-weight: 600; letter-spacing: 0.06em; color: #eae6df;">{{r.s0}}</span>
                     </div>
                 </div>
             </div>
-            <div class="st-empty" data-if="armor_pickerEmpty != ''" style="padding: 20px;">
+            <div class="st-empty" data-if="armor_pickerEmpty != ''" style="padding: 20dp;">
                 <span class="micro micro--amber">{{armor_pickerEmpty}}</span>
             </div>
-            <div class="u-row" style="column-gap: 12px;">
+            <div class="u-row" style="column-gap: 12dp;">
                 <button class="st-btn st-btn--primary" data-action="armor_equipSelected" id="btn-equip-selected" style="flex-grow: 1;">EQUIP SELECTED</button>
+                <button class="st-btn" data-action="armor_unequipSlot" id="btn-unequip-slot" style="flex-grow: 1;">UNEQUIP SLOT</button>
                 <button class="st-btn st-btn--quiet" data-action="armor_pickerClose" id="btn-picker-close">CLOSE</button>
             </div>
         </div>

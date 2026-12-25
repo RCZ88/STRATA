@@ -3,7 +3,7 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>CONTROLS</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
         <!-- FIELD SURVEY // LIVING GRID - CONTROLS (design/rmlui_design/10_controls)
              The keybinds screen bound to the REAL Keybinds registry: one
@@ -14,12 +14,28 @@
              (kbCaptureKey, ESC cancels) - this document only presents the
              live state through the authoritative kb.* model paths.       -->
         <!-- ================================================================ -->
-        <div style="display: flex; flex-direction: column; width: 960px; height: 640px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+        <div style="display: flex; flex-direction: column; width: 960dp; height: 640dp; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+            <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
+                 ribbon + right contextual telemetry. Tabs route the REAL
+                 nav.* actions (Screens.java already maps all six). -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+            <button class="v6-tab" data-action="nav.armor">RIG &amp; LOADOUT</button>
+            <button class="v6-tab" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+            <button class="v6-tab" data-action="nav.character">CHARACTER</button>
+            <button class="v6-tab" data-action="nav.codex">CODEX</button>
+            <button class="v6-tab v6-tab--on" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">CONTROLS &amp; RADIALS</span>
+            </div>
             <!-- header (search-less) -->
             <div class="st-topbar">
                 <div class="st-topbar-kicker">FIELD SURVEY</div>
                 <div class="st-topbar-title">CONTROLS</div>
-                <div class="st-band" style="width: 80px; height: 6px;"/>
+                <div class="st-band" style="width: 80dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
                 <div class="st-pill st-pill--warn">
                     <span class="led led--warn"/>
@@ -32,21 +48,21 @@
                 </div>
             </div>
             <!-- rebind capture state: live hint + the engine's capture note -->
-            <div class="st-panel--inset u-row" style="margin: 14px 20px 0 20px; gap: 12px; padding: 10px 16px;" data-if="kb_rebindHint != ''">
+            <div class="st-panel--inset u-row" style="margin: 14dp 20dp 0 20dp; gap: 12dp; padding: 10dp 16dp;" data-if="kb_rebindHint != ''">
                 <span class="microlabel">REBIND</span>
                 <span class="micro micro--amber">{{kb_rebindHint}}</span>
                 <div style="flex-grow: 1;"/>
                 <span class="microlabel" data-if="kb_rebindHint != ''">PRESS ANY KEY - ESC CANCELS</span>
             </div>
             <!-- IME guard status line -->
-            <div class="u-row" style="margin: 8px 20px 0 20px;">
+            <div class="u-row" style="margin: 8dp 20dp 0 20dp;">
                 <span class="microlabel">{{kb_imeGuard}}</span>
             </div>
             <!-- the keybind rows (registry-driven, scrolling) -->
-            <div class="st-scroll u-col" style="flex-grow: 1; margin: 12px 20px 14px 20px; gap: 6px; overflow-y: auto;">
+            <div class="st-scroll u-col" style="flex-grow: 1; margin: 12dp 20dp 14dp 20dp; gap: 6dp; overflow-y: auto;">
                 <div data-for="r : kb_rows" style="flex-shrink: 0;">
                     <div class="st-row" data-action="kb_rebind" data-attr-data-index="it_index" data-class-st-row--crit="r.i0 == 1" data-class-st-row--sel="r.i1 == 1">
-                        <span class="mono" style="flex-grow: 1; font-size: 13px;">{{r.s0}}</span>
+                        <span class="mono" style="flex-grow: 1; font-size: 13dp;">{{r.s0}}</span>
                         <span class="keycap" data-class-keycap--crit="r.i0 == 1" data-class-keycap--amber="r.i1 == 1">{{r.s1}}</span>
                     </div>
                 </div>

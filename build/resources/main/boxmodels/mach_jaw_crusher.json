@@ -1,0 +1,326 @@
+{
+  "name": "Jaw Crusher",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -18,
+            0,
+            -15
+          ],
+          "size": [
+            36,
+            4,
+            30
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -18,
+            4,
+            -13
+          ],
+          "size": [
+            3,
+            16,
+            24
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            15,
+            4,
+            -13
+          ],
+          "size": [
+            3,
+            16,
+            24
+          ],
+          "color": "#3a3f45"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "hopper",
+      "pivot": [
+        0,
+        20,
+        -1
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -15,
+            20,
+            -12
+          ],
+          "size": [
+            30,
+            3,
+            22
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -10,
+            23,
+            -8
+          ],
+          "size": [
+            20,
+            3,
+            14
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -6,
+            26,
+            -4
+          ],
+          "size": [
+            12,
+            3,
+            8
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -4,
+            29,
+            -2
+          ],
+          "size": [
+            8,
+            3,
+            5
+          ],
+          "color": "#2a2d33"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "jaw_l",
+      "pivot": [
+        -6,
+        8,
+        -10
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6,
+            6,
+            -9
+          ],
+          "size": [
+            3,
+            10,
+            18
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -3,
+            14,
+            -8
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#8a6a30"
+        },
+        {
+          "origin": [
+            -3,
+            14,
+            -1
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "jaw_r",
+      "pivot": [
+        6,
+        8,
+        -10
+      ],
+      "cubes": [
+        {
+          "origin": [
+            3,
+            6,
+            -9
+          ],
+          "size": [
+            3,
+            10,
+            18
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            0,
+            14,
+            -8
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#8a6a30"
+        },
+        {
+          "origin": [
+            0,
+            14,
+            -1
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "base"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        16,
+        4,
+        13
+      ]
+    },
+    "feed_in": {
+      "bone": "hopper",
+      "offset": [
+        0,
+        12,
+        1
+      ]
+    },
+    "extract_out": {
+      "bone": "base",
+      "offset": [
+        -14,
+        6,
+        13
+      ]
+    }
+  },
+  "animations": {
+    "crush_idle": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "jaw_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.5,
+          "bone": "jaw_l",
+          "rot": [
+            0,
+            7,
+            0
+          ]
+        },
+        {
+          "t": 1.0,
+          "bone": "jaw_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "jaw_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "jaw_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.5,
+          "bone": "jaw_r",
+          "rot": [
+            0,
+            -7,
+            0
+          ]
+        },
+        {
+          "t": 1.0,
+          "bone": "jaw_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "jaw_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

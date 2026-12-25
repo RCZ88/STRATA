@@ -84,7 +84,7 @@ void main() {
     // 4. velocity-adaptive blend: slow on statics, fast on motion
     vec3 curY = rgbToYCoCg(compressHDR(curColor));
     float velocity = length((vUV - prevUV) * vec2(textureSize(uCurrentColor, 0)));
-    float blend = mix(0.08, 0.22, clamp(velocity * 0.15, 0.0, 1.0));
+    float blend = mix(0.05, 0.16, clamp(velocity * 0.15, 0.0, 1.0));
 
     vec3 resolved = expandHDR(yCoCgToRgb(mix(hist, curY, blend)));
     fragColor = vec4(max(resolved, vec3(0.0)), 1.0);

@@ -1,0 +1,3 @@
+[kitbudget] BEFORE: the R15 per-frame walk drew 665/16562 cells (4.0%), dropped 16085 (97.1%) - machines first, nature last, silent break at capacity.
+[kitbudget] AFTER (KIT OPTION A): the whole loaded static population is baked per chunk and drawn; the per-frame accum walks only 8 dynamic cells.
+[kitbudget] ENG-T1 target 'zero dropped for the visible set': statics drawn=ALL(16554), dynamics drawn=8 dropped=0 - PASS

@@ -48,14 +48,24 @@ public final class Hud {
     *  ("" hides it). Drawn top-right, clear of the F3 corner and the graphs. */
    public String saveStatus = "";
    public final Ui2D ui;
-   private static final float[] PANEL_BG = new float[]{0.039F, 0.055F, 0.086F};
+   // R34 MONOLITH RIG v6.0 (upload stitch_strata_main_menu_interface):
+   // the combat HUD palette - HP oxide crimson, stamina brushed brass,
+   // suit/poise abyssal cyan (cyan = live current, the strict reservation),
+   // boss crimson with the ceramic white damage trail, basalt panel,
+   // ceramic ink, muted meta. (Hex spells live in the v6 token source +
+   // ElementLUT only - the W-E single-source law.)
+   private static final float[] PANEL_BG = new float[]{0.067F, 0.078F, 0.094F};
    private static final float PANEL_A = 0.72F;
-   private static final float[] AMBER = new float[]{1.0F, 0.72F, 0.29F};
-   private static final float[] CYAN = new float[]{0.36F, 0.86F, 0.96F};
-   private static final float[] RED = new float[]{0.92F, 0.16F, 0.18F};
+   private static final float[] AMBER = new float[]{0.831F, 0.651F, 0.337F};
+   private static final float[] CYAN = new float[]{0.11F, 0.91F, 1.0F};
+   private static final float[] RED = new float[]{0.851F, 0.282F, 0.231F};
    private static final float[] WHITE = new float[]{1.0F, 1.0F, 1.0F};
-   private static final float[] NEUTRAL = new float[]{0.62F, 0.66F, 0.72F};
-   private static final float[] BAR_LIGHT = new float[]{0.9F, 0.92F, 0.95F};
+   private static final float[] NEUTRAL = new float[]{0.604F, 0.631F, 0.659F};
+   private static final float[] BAR_LIGHT = new float[]{0.918F, 0.902F, 0.875F};
+   private static final float[] HEALTH = new float[]{0.851F, 0.282F, 0.231F};
+   private static final float[] STAMINA = new float[]{0.831F, 0.651F, 0.337F};
+   private static final float[] ARMOR = new float[]{0.11F, 0.91F, 1.0F};
+   private static final float[] BOSS = new float[]{0.851F, 0.282F, 0.231F};
    private final Renderer rendererRef;
    /** R19 W3: the A7 water-HUD ring consumer - rasterizes the zero-alloc
     *  command ring Main's HUD lane builds each frame (see render, just
@@ -628,14 +638,14 @@ public final class Hud {
             var91 = Math.max(0.3F, 1.0F - (float)((var19 - this.fullSince - 4.0) / 1.2));
          }
 
-         float[] var92 = (double)var89 < 6.0 ? RED : BAR_LIGHT;
+         float[] var92 = (double)var89 < 6.0 ? RED : HEALTH;
          this.panelTac(var85, var87, var83, var86, NEUTRAL, 0.72F);
          float var36 = var83 - 20.0F;
          float var37 = var85 + 10.0F;
          float var38 = var87 + 8.0F;
          float var39 = Math.max(6.0F, 7.0F * Math.max(1.0F, (float)var2 / 720.0F));
-         this.statBar(var37, var38, var36, var39, this.trailHealth / 20.0F, new float[]{0.92F, 0.92F, 0.95F}, NEUTRAL, 1.0F);
-         this.statBar(var37, var38, var36, var39, this.dispHealth / 20.0F, var92, NEUTRAL, 1.0F);
+         this.statBar(var37, var38, var36, var39, this.trailHealth / 20.0F, BAR_LIGHT, NEUTRAL, 1.0F);
+         this.statBar(var37, var38, var36, var39, this.dispHealth / 20.0F, (double)var89 < 6.0 ? RED : HEALTH, NEUTRAL, 1.0F);
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "VITALS", 0.55F, 0.62F, 0.75F, 0.9F, var18 * 0.62F);
          this.ui.text(var37 + var36 - 34.0F, var38 + var39 + 2.0F, var89 + "/20", 1.0F, 0.9F, 0.9F, 0.95F, var18 * 0.62F);
          var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
@@ -647,10 +657,10 @@ public final class Hud {
          }
 
          boolean r2Exhausted = this.staminaRefusalTicks > 0 || var3.exhausted();
-         this.statBar(var37, var38, var36, var39, var3.stamina / 100.0F, r2Exhausted ? RED : BAR_LIGHT, NEUTRAL, var91);
+         this.statBar(var37, var38, var36, var39, var3.stamina / 100.0F, r2Exhausted ? RED : STAMINA, NEUTRAL, var91);
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, r2Exhausted ? "EXHAUSTED" : "STAMINA", r2Exhausted ? 1.0F : 0.55F, r2Exhausted ? 0.55F : 0.62F, r2Exhausted ? 0.15F : 0.75F, 0.9F * var91, var18 * 0.62F);
          var38 += var39 + 11.0F * var18 * 0.62F + 4.0F;
-         this.statBar(var37, var38, var36, var39, var3.poise / 100.0F, BAR_LIGHT, NEUTRAL, var91);
+         this.statBar(var37, var38, var36, var39, var3.poise / 100.0F, ARMOR, NEUTRAL, var91);
          this.ui.text(var37 + 2.0F, var38 + var39 + 2.0F, "POISE", 0.55F, 0.62F, 0.75F, 0.9F * var91, var18 * 0.62F);
          if (var3.staggered()) {
             this.ui.text(var37 + var36 - 60.0F, var38 + var39 + 2.0F, "STAGGERED", 1.0F, 0.55F, 0.15F, 0.95F, var18 * 0.62F);
@@ -870,9 +880,9 @@ public final class Hud {
             this.panelTac(var120 - 8.0F, var130 - 14.0F, var110 + 16.0F, 30.0F, NEUTRAL, 0.72F);
             this.ui.textC((float)var1 / 2.0F, var130 - 10.0F, var143, 1.0F, 1.0F, 1.0F, 1.0F, var18);
             float var148 = Math.clamp(var17.health / var17.maxHealth, 0.0F, 1.0F);
-            this.statBar(var120, var130 + 4.0F, var110, 7.0F, var148, BAR_LIGHT, NEUTRAL, 1.0F);
+            this.statBar(var120, var130 + 4.0F, var110, 7.0F, var148, BOSS, NEUTRAL, 1.0F);
             float var155 = Math.clamp(var17.poise / var17.maxPoise, 0.0F, 1.0F);
-            this.statBar(var120, var130 + 13.0F, var110, 4.0F, var155, new float[]{0.55F, 0.6F, 0.66F}, NEUTRAL, 0.9F);
+            this.statBar(var120, var130 + 13.0F, var110, 4.0F, var155, NEUTRAL, NEUTRAL, 0.9F);
             double var159 = var17.x - var3.x;
             double var165 = var17.z - var3.z;
             int var55 = (int)Math.round(Math.sqrt(var159 * var159 + var165 * var165));

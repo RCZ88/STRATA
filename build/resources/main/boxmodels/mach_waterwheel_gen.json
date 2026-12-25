@@ -1,0 +1,262 @@
+{
+  "name": "Waterwheel Generator",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -17,
+            0,
+            -11
+          ],
+          "size": [
+            34,
+            4,
+            22
+          ],
+          "color": "#8c8982"
+        },
+        {
+          "origin": [
+            9,
+            4,
+            -6
+          ],
+          "size": [
+            8,
+            8,
+            12
+          ],
+          "color": "#3a3f45"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "wheel",
+      "pivot": [
+        0,
+        14,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1,
+            13,
+            -6
+          ],
+          "size": [
+            2,
+            2,
+            16
+          ],
+          "color": "#8a6a30"
+        },
+        {
+          "origin": [
+            -3,
+            11,
+            -3
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -8,
+            25,
+            -2
+          ],
+          "size": [
+            16,
+            3,
+            8
+          ],
+          "color": "#6b5436"
+        },
+        {
+          "origin": [
+            -8,
+            0,
+            -2
+          ],
+          "size": [
+            16,
+            3,
+            8
+          ],
+          "color": "#6b5436"
+        },
+        {
+          "origin": [
+            -14,
+            12,
+            -2
+          ],
+          "size": [
+            3,
+            4,
+            8
+          ],
+          "color": "#6b5436"
+        },
+        {
+          "origin": [
+            11,
+            12,
+            -2
+          ],
+          "size": [
+            3,
+            4,
+            8
+          ],
+          "color": "#6b5436"
+        },
+        {
+          "origin": [
+            -10,
+            24,
+            -5
+          ],
+          "size": [
+            20,
+            2,
+            2
+          ],
+          "color": "#2a2d33"
+        },
+        {
+          "origin": [
+            -10,
+            2,
+            -5
+          ],
+          "size": [
+            20,
+            2,
+            2
+          ],
+          "color": "#2a2d33"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "sluice",
+      "pivot": [
+        0,
+        8,
+        -11
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -12,
+            24,
+            -11
+          ],
+          "size": [
+            24,
+            3,
+            8
+          ],
+          "color": "#6b5436"
+        },
+        {
+          "origin": [
+            -11,
+            27,
+            -10
+          ],
+          "size": [
+            22,
+            1,
+            6
+          ],
+          "color": "#2a6f8a"
+        },
+        {
+          "origin": [
+            6,
+            20,
+            -10
+          ],
+          "size": [
+            2,
+            4,
+            6
+          ],
+          "color": "#3a3f45"
+        }
+      ],
+      "parent": "base"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        13,
+        8,
+        3
+      ]
+    },
+    "fluid_intake": {
+      "bone": "sluice",
+      "offset": [
+        -8,
+        19,
+        1
+      ]
+    }
+  },
+  "animations": {
+    "wheel_turn": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "wheel",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.2,
+          "bone": "wheel",
+          "rot": [
+            0,
+            0,
+            -180
+          ]
+        },
+        {
+          "t": 2.4,
+          "bone": "wheel",
+          "rot": [
+            0,
+            0,
+            -360
+          ]
+        }
+      ]
+    }
+  }
+}

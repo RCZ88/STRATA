@@ -147,3 +147,30 @@ walk 1.06 / run 2.46 / sprint 4.0 m/s (§2.3 starts; the live locomotion tuning 
 | sway gain / spring / clamp | `SWAY_GAIN_DEG_PER_RAD_S` / `SWAY_SPRING_RATE` / `SWAY_MAX_DEG` | 0.90 / 14 /s / 4.5° | 0.5..1.4 / 8..20 / 3..6 | weapon should trail a flick and settle in ~2 s — never oscillate |
 
 **Pull these first:** body spins while idle → raise `BODY_YAW_MOVE_ANCHOR_MS` (the idle hold wins); camera rubber-bands after orbit → lower `ORBIT_RECENTER_RATE`; weapon jelly → raise `SWAY_SPRING_RATE` or lower the gain; camera clips corners sideways → raise `WHISKER_LATERAL_M` toward the sphere radius.
+
+## R28 additions (the live-defect round — W1/W2/W3/W5/W6/TX, all battery-pinned in R28Checks)
+
+| Lever | Where | R27 value | R28 value | Why it moved |
+|---|---|---|---|---|
+| default boom | `FeelSettings.tpDistance` / row `camera.tpDistance` | 3.2 (row 2..5) | **5.0 (row 3.0..8.0)** | the operator's "camera too close" report; 5 m frames the character with room to read ahead |
+| zoom law | `ZOOM_MIN_M` / `ZOOM_MAX_M` | 1.6 / 6.5 | **3.0 / 8.0** | the wheel envelope must equal the row's law (the wheel undercut the row min) |
+| arm floor | `ARM_MIN_M` | 0.5 | **1.2** | 0.5 m from the EYE anchor sits inside the head/shoulder volume — the camera clipped the player |
+| collision pull-in | `Renderer.tpArmDist` (NEW) | one-frame teleport | **sprung 28/s in, 12/s out** | doorway pop + wall teleport; never clips (retract > extend) |
+| boom easing timebase | `tpBoomDist` alpha | tick partial (saturates ≤240 fps) | **`PresentClock.frameDt()`** | the authored 12/28 rates never actually eased |
+| default fov (fixture) | `settings.json` | 55 (row minimum) | **75** | fov 55 at 3 m filled 56% of screen height with character |
+| atlas default tier | `Atlas.qualityTierFromSettings` | 1 (TRILINEAR) | **0 (CRISP: NEAREST mag + NEAREST_MIPMAP_LINEAR)** | LINEAR magnification smeared the 16px pixel art (the blur report) |
+| RCAS native strength | `Renderer` (rcasShader uSharpness) | 0.12 | **0.20** | the old value was a smear next to genuine FSR1 RCAS |
+| TAA history blend | `taa.frag` | mix(0.08, 0.22, vel) | **mix(0.05, 0.16, vel)** | 0.92 static history softened fresh profiles |
+| POM texel budget | `chunk.frag` | 0.045 UV (≈0.72 texel) | **0.022** | 16px pixel art; crack overlay POM off entirely |
+| sway predicate | `Mesher` (AO slot 2.0) | every cutout r0 block | **non-solid plants + `_leaves` canopies only** | solid trunks wobbled ±2.75 cm against rigid shapes — shearing slits |
+| solid wood classification | `blocks.json` 214/215/219/221/222 | cutout, opacity 1 | **opaque, opacity 15** | trunk blocks rendered in the discard pass, leaked light, lost AO |
+| kit sway marker | `KIT_SWAY_AO_MARKER` | 3.0 (±8.25 cm) | **2.4 (±3.9 cm); mag-rail cells rigid** | crown sheared against the trunk |
+| water alpha | `water.frag` | fresnel-only 0.55/0.22 floor | **+ depth term `0.55 + dBelow*0.045`, floor 0.35** | "the planet through glass" — the floor at any depth |
+| water extinction | `water.frag` | fixed ×(0.62,0.82,0.86) tint | **Beer-Lambert exp(-d·(0.34,0.14,0.10))** | real per-channel absorption on the transmitted scene |
+| underwater ceiling | `water.frag` (uCamUnder==1) | sky through the underside | **dive-tint ceiling + Snell window, alpha ≥0.53** | the surface is a ceiling from below, not a window |
+| droplet clock | `post.frag` uRainTime (NEW) | ubo frame count (frozen) | **wall-clock `rainClock`** | drops slid once per 50-170 s |
+| glide clamp | `Player.GLIDE_FALL_CLAMP_BPT` | — | **-0.055 b/t (~1.1 m/s)** | hold-JUMP fall control; stamina 1.6/s |
+| climb set | `Player.climbAdjacent` | — | **vine 55 + bramble_vine 170** (mag-rail keeps 188/193) | the authored climbable surfaces |
+| place pose window | `PlayerActions.placeStartMs` | — | **500 ms one-shot** | the item_place reach-and-press |
+
+**Pull these first (R28):** scene too dark under trees → the trunk light-blocking is new and honest — tune `opacity` per block if a species must glow; water too dense in shallows → lower the depth term's 0.045 slope, not the 0.55 base; glide too floaty → `-0.055` toward `-0.08`; camera still close indoors → `ARM_MIN_M` up (never below 1.2 near-plane math); place pose clips combat → shorten the 500 ms window in `classify`.

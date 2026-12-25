@@ -90,6 +90,10 @@ uniform float uCSM;           // 1 = CSM path on (default), 0 = legacy/none
 
 // ---- Phase 7: GTAO (screen-space ambient occlusion) ----
 uniform sampler2D uGTAO;
+uniform sampler2D uWetTex;   // R33C: the 128x128 region wet/puddle column store (RG8)
+uniform vec2  uWetRegion;   // region origin (world XZ)
+uniform float uWetOn;       // 1 = the rain-wetness pipeline is on
+uniform float uRain;        // R33C: live rain 0..1 (ripple amplitude)
 
 out vec4 fragColor;
 
@@ -244,7 +248,7 @@ void main() {
             vec3 vt = vec3(dot(V, T), dot(V, B), dot(V, N));
             vec2 dir = vt.xy / max(abs(vt.z), 0.4);
             float h0 = texture(uHeight, vec3(vUV, vLayer)).r;
-            pomUV = vUV - dir * (h0 * 2.0 - 1.0) * 0.045 * pomFade;
+            pomUV = vUV - dir * (h0 * 2.0 - 1.0) * 0.022 * pomFade;
         }
     }
     base = blockSampleAt(uAlbedo, pomUV);
@@ -257,6 +261,24 @@ void main() {
     // alpha cutout
     if (base.a < 0.4) discard;
     vec3 albedo = base.rgb;
+
+    // ---- R33C: RAIN WETNESS (uWetTex region column store) ----
+    // Straight-down rain law: only UP-facing, non-glass fragments wet.
+    // R = column wetness 0..1 (darken + gloss), G = puddle depth (the
+    // runoff-minimum mask the CPU wetness sim gates by wet^2).
+    float wetness = 0.0;
+    float puddleDepth = 0.0;
+    if (uWetOn > 0.5 && vNormal.y > 0.55 && uGlass < 0.5) {
+        ivec2 wc = ivec2(floor(vPos.xz) - uWetRegion);
+        wc = clamp(wc, ivec2(0), ivec2(127));
+        vec2 wp = texelFetch(uWetTex, wc, 0).rg;
+        wetness = wp.r;
+        puddleDepth = wp.g;
+    }
+    if (wetness > 0.004) {
+        albedo *= 1.0 - 0.32 * wetness;              // the wet-look darkening
+        roughness = mix(roughness, 0.055, wetness);  // ...and the sheen
+    }
 
     float camDist = length(uCamPos - vPos);
 
@@ -397,6 +419,26 @@ void main() {
     // races across the monolith floor - Valkor's slam made visible
     if (vShock > 0.01) {
         color += vec3(0.55, 0.16, 0.02) * vShock * 0.9;
+    }
+
+    // ---- R33C: PUDDLE MIRROR ----
+    // Runoff minima become sky-and-sun mirrors with animated rain-ripple
+    // normals. The env reflection is the SAME sky gradient composite the
+    // water pass uses (fog->ambient + sun glint), so puddles and ponds
+    // agree; the Fresnel-weighted mix keeps grazing angles mirror-bright.
+    if (puddleDepth > 0.004 && uWetOn > 0.5) {
+        vec2 ruv = vPos.xz * 1.7;
+        float rt = u_time;
+        float r1 = sin(ruv.x * 5.1 + rt * 9.0) + sin(ruv.y * 4.3 - rt * 7.3);
+        float r2 = sin((ruv.x + ruv.y) * 6.7 + rt * 11.0) * 0.5;
+        float ramp = 0.010 * (0.35 + uRain);
+        vec3 ripN = normalize(vec3((r1 + r2) * ramp, 1.0, (r1 - r2) * ramp));
+        vec3 R = reflect(-V, ripN);
+        float upR = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 env = mix(uFogColor, uSkyAmbient * 1.15, pow(upR, 0.7));
+        env += uSunColor * pow(max(dot(R, u_sunDir), 0.0), 220.0) * 1.6;
+        float mir = puddleDepth * (0.55 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 2.0));
+        color = mix(color, env, clamp(mir, 0.0, 0.9));
     }
 
     // distance fog with sun-direction scattering

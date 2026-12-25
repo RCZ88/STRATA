@@ -25,7 +25,10 @@ import java.util.Map.Entry;
 
 public final class ElectricalSystem {
    private final Map<String, ElectricalSystem.MachineDef> machineDefs = new HashMap<>();
-   private final Map<Integer, ElectricalSystem.MachineDef> machineById = new HashMap<>();
+   // R33B Ticket 3 (boxing purge): machineDef(int) probes from electrical
+   // ticks boxed an Integer per lookup (audit: electrical ticks = a named
+   // Long.valueOf/boxing site). Primitive map, int keys widen to long.
+   private final bf.util.LongObjMap<ElectricalSystem.MachineDef> machineById = new bf.util.LongObjMap<>(64);
    private final Set<Integer> gridBlocks = new HashSet<>();
    private final Set<Integer> gridLampIds = new HashSet<>();
    private int turbineId = -1;

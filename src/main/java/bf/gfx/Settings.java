@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -99,6 +100,15 @@ public final class Settings {
 
    public boolean bool(String var1) {
       return this.flags.getOrDefault(var1, true);
+   }
+
+   /** R32: explicit-default read. Keys whose registry row default is FALSE
+    * (POM is the shipped case) must not inherit the legacy missing-key TRUE
+    * default - on a fresh install the engine ran POM ON while the settings
+    * row honestly showed OFF, and the first APPLY flipped it "by itself".
+    * The row default and the engine default now agree bit-for-bit. */
+   public boolean bool(String var1, boolean var2) {
+      return this.flags.getOrDefault(var1, var2);
    }
 
    public void set(String var1, boolean var2) {
@@ -258,7 +268,7 @@ public final class Settings {
       var2.bloomHigh = this.bloomTier() >= 2;
       var2.bloomIntensity = this.bloomIntensity();
       var2.sharpenStrength = this.sharpenStrength();
-      var1.pom = this.bool("pom");
+      var1.pom = this.bool("pom", false);   // R32: matches the graphics.pom row default (was the missing-key TRUE)
       // v5.9.1: the v5.8 live-only toggles are persisted settings now.
       var2.taa = this.bool("taa");
       var2.sharpen = this.bool("sharpen");
@@ -327,6 +337,20 @@ public final class Settings {
             }
          }
       } catch (Exception var5) {
+         // R29 FIX (promised recovery): a settings.json that fails to parse
+         // used to be silently swallowed (empty catch) while the class docs
+         // claimed a quarantine path existed - nothing ever called it. The
+         // corrupt copy is now moved aside VISIBLY so the player's file is
+         // recoverable by hand and the next save() writes a clean file.
+         try {
+            if (java.nio.file.Files.exists(FILE)) {
+               java.nio.file.Files.move(FILE, java.nio.file.Path.of("settings.json.corrupt"),
+                  java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+               System.err.println("[settings] settings.json failed to parse - moved to settings.json.corrupt, defaults restored");
+            }
+         } catch (Exception quarantineError) {
+            System.err.println("[settings] settings.json failed to parse AND quarantine failed: " + quarantineError);
+         }
       }
 
       this.migrateQualityTiers();
@@ -387,7 +411,24 @@ public final class Settings {
 
          var1.addProperty("preset", this.presetName);
          var1.addProperty("scalePct", this.scalePct);
-         Files.writeString(FILE, new Gson().toJson(var1));
+         // R31 ATOMIC WRITE (R31_DESIGN_DATABASE.md section 8): the old
+         // Files.writeString(FILE, ...) truncated first - a kill mid-write
+         // (the R30 boot-interrupt hazard, lived during the uiScale battery)
+         // left a torn settings.json. The whole payload is serialized to a
+         // string FIRST, written to a sibling temp file, then swapped in
+         // with an atomic POSIX rename: a crash leaves either the complete
+         // old file or the complete new file, never a torn one.
+         String var8 = new Gson().toJson(var1);
+         Path var9 = Path.of("settings.json.tmp");
+         Files.writeString(var9, var8);
+
+         try {
+            Files.move(var9, FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+         } catch (java.nio.file.AtomicMoveNotSupportedException var10) {
+            // exotic filesystem: still land the complete file, just not
+            // atomically - strictly better than the old truncate+write.
+            Files.move(var9, FILE, StandardCopyOption.REPLACE_EXISTING);
+         }
       } catch (Exception var4) {
       }
    }

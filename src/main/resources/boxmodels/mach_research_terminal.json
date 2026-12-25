@@ -1,0 +1,305 @@
+{
+  "name": "Research Terminal",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -10,
+            0,
+            -9
+          ],
+          "size": [
+            20,
+            2,
+            18
+          ],
+          "color": "#2a2d33"
+        },
+        {
+          "origin": [
+            -8,
+            2,
+            -7
+          ],
+          "size": [
+            16,
+            4,
+            14
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "console",
+      "pivot": [
+        0,
+        6,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -10,
+            6,
+            -6
+          ],
+          "size": [
+            20,
+            9,
+            12
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -11,
+            15,
+            -7
+          ],
+          "size": [
+            22,
+            2,
+            14
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -11,
+            17,
+            -7
+          ],
+          "size": [
+            22,
+            1,
+            14
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -11,
+            6,
+            -6
+          ],
+          "size": [
+            1,
+            9,
+            12
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            10,
+            6,
+            -6
+          ],
+          "size": [
+            1,
+            9,
+            12
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "screen",
+      "pivot": [
+        0,
+        15,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2,
+            15,
+            3
+          ],
+          "size": [
+            4,
+            3,
+            4
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -8,
+            18,
+            5
+          ],
+          "size": [
+            16,
+            12,
+            2
+          ],
+          "color": "#0a1418"
+        },
+        {
+          "origin": [
+            -6,
+            20,
+            7.2
+          ],
+          "size": [
+            12,
+            8,
+            0.6
+          ],
+          "color": "#32e6ff"
+        },
+        {
+          "origin": [
+            -6,
+            28,
+            7.2
+          ],
+          "size": [
+            12,
+            1,
+            0.6
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "console"
+    },
+    {
+      "name": "antenna",
+      "pivot": [
+        9,
+        17,
+        5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            9,
+            17,
+            3
+          ],
+          "size": [
+            1,
+            10,
+            1
+          ],
+          "color": "#8a6a30"
+        },
+        {
+          "origin": [
+            8,
+            19,
+            2
+          ],
+          "size": [
+            3,
+            4,
+            3
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            8.5,
+            27,
+            2.5
+          ],
+          "size": [
+            2,
+            2,
+            2
+          ],
+          "color": "#32e6ff"
+        }
+      ],
+      "parent": "console"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        9,
+        1,
+        8
+      ]
+    }
+  },
+  "animations": {
+    "scan_idle": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "screen",
+          "rot": [
+            -2,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 2.0,
+          "bone": "screen",
+          "rot": [
+            2,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 4.0,
+          "bone": "screen",
+          "rot": [
+            -2,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "antenna",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 2.0,
+          "bone": "antenna",
+          "rot": [
+            0,
+            180,
+            0
+          ]
+        },
+        {
+          "t": 4.0,
+          "bone": "antenna",
+          "rot": [
+            0,
+            360,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -284,8 +284,10 @@ public final class R21Checks {
 
    // ================================================================ E
    static void textureQualityChecks() {
-      check("r21/textures: the default texture-quality tier is TRILINEAR (1)",
-         bf.gfx.Atlas.qualityTierFromSettings() == 1);
+      // R28 W1: the default tier is now CRISP (0) — TRILINEAR (LINEAR mag)
+      // smeared the 16px pixel art; the operator's blur report.
+      check("r21/textures: the default texture-quality tier is CRISP (0)",
+         bf.gfx.Atlas.qualityTierFromSettings() == 0);
       bf.gfx.Atlas.applyTextureQualityLive(0);
       check("r21/textures: the CRISP tier stores live (headless-safe, no GL)",
          bf.gfx.Atlas.qualityTierActive() == 0);

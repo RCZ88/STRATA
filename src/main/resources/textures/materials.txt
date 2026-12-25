@@ -38,3 +38,12 @@ vanguard_brass
 vanguard_visor
 vanguard_core
 vanguard_mech
+
+wpn_abyssal_teal
+wpn_brushed_brass
+wpn_cast_concrete_brut
+wpn_cedar_heartwood
+wpn_oxidized_copper
+wpn_soot_basalt_steel
+wpn_steel_shadow
+wpn_titanium_silver

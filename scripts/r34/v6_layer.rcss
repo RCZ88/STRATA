@@ -1,0 +1,464 @@
+
+/* ------------------------------------------------------------------ v6 layer (R34)
+   MONOLITH RIG UI v6.0 component vocabulary (upload:
+   stitch_strata_main_menu_interface - strata_full_ui_ux_specification_
+   ai_replication_guide.md + strata_monolith_rig_ui_v6.0.md).
+
+   Ported laws (RmlUi divergences documented, per the spec's own
+   RmlUi & Production Porting Rules):
+   - Chamfers: clip-path has no RCSS form; the spec's chamfer-panel /
+     chamfer-sm are served by the frozen ninepatch panel cells (top-right
+     + bottom-left 45-degree cuts - the exact v6 geometry) and by
+     border-radius: 0 with brass micro-brackets (.v6-brk).
+   - backdrop-filter: served by the glass alpha channel (the .st-panel--
+     glass law; RmlUi has no blur - documented since the R22 mapping).
+   - Tailwind utilities map to semantic .v6-* classes; the 4/8px gutter
+     grid is the sp scale (4/8/16/24/32dp == gutter-xs/sm/md/lg/xl).
+   - Typography: font-display = Cinzel (600), font-body = Space Grotesk,
+     font-label voice = JetBrains Mono (tabular figures come with the
+     face; .v6-num marks the tabular counters).                            */
+
+/* ---- shared app shell (header ribbon + footer legend) ---- */
+.v6-shell {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+}
+.v6-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--sp-6);
+    padding: var(--sp-5) var(--sp-8) var(--sp-4) var(--sp-8);
+    border-bottom: 1dp #22272E;
+    flex-shrink: 0;
+}
+.v6-header-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-4);
+}
+.v6-tab {
+    display: inline-block;
+    padding: 0 0 var(--sp-1) 0;
+    font-family: var(--font-body);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    cursor: pointer;
+    border-bottom: 2dp rgba(0, 0, 0, 0);
+}
+.v6-tab:hover { color: var(--ink); }
+.v6-tab--on {
+    color: #F2D08B;
+    border-bottom: 2dp #F2D08B;
+}
+.v6-keycap {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.08em;
+    color: var(--ink-dim);
+    background-color: #0B0D10;
+    border: 1dp #3A414A;
+}
+.v6-header-tel {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+.v6-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--sp-2) var(--sp-8) var(--sp-4) var(--sp-8);
+    border-top: 1dp #22272E;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    flex-shrink: 0;
+}
+
+/* ---- iron-well metric cells (the recessed slot wells) ---- */
+.v6-well {
+    display: block;
+    padding: var(--sp-2);
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+}
+.v6-well--hot {
+    border-color: #D4A656;
+    border-left: 2dp #D4A656;
+}
+.v6-well-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+.v6-well-value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    letter-spacing: 0.06em;
+    color: var(--ink);
+}
+.v6-well-value--teal { color: #1CE8FF; }
+.v6-well-value--gold { color: #F2D08B; }
+.v6-well-value--violet { color: #D9BDFF; }
+.v6-num { font-family: var(--font-mono); letter-spacing: 0.04em; }
+
+/* ---- hairline tapered dividers (brass->metal->transparent) ---- */
+.v6-hairline {
+    display: block;
+    height: 1dp;
+    background-color: rgba(0, 0, 0, 0);
+    decorator: linear-gradient(90deg, rgba(212, 166, 86, 0.75), rgba(58, 65, 74, 0.6) 55%, rgba(58, 65, 74, 0.0));
+}
+.v6-hairline--center {
+    decorator: linear-gradient(90deg, rgba(58, 65, 74, 0.0), rgba(58, 65, 74, 0.85) 50%, rgba(58, 65, 74, 0.0));
+}
+
+/* ---- stratigraphic core bars (4 geological strata gradients) ---- */
+.v6-strata-track {
+    display: block;
+    height: 6dp;
+    background-color: #111418;
+    border: 1dp #22272E;
+    overflow: hidden;
+}
+.v6-strata-shelf {
+    display: block;
+    height: 100%;
+    background-color: rgba(212, 166, 86, 0.92);
+    decorator: linear-gradient(90deg, rgba(212, 166, 86, 0.92), rgba(128, 114, 72, 0.85) 55%, rgba(52, 68, 56, 0.9));
+}
+.v6-strata-foundry {
+    display: block;
+    height: 100%;
+    background-color: rgba(196, 118, 54, 0.82);
+    decorator: linear-gradient(90deg, rgba(196, 118, 54, 0.82), rgba(112, 64, 38, 0.78) 60%, rgba(44, 34, 32, 0.9));
+}
+.v6-strata-trench {
+    display: block;
+    height: 100%;
+    background-color: rgba(28, 178, 198, 0.75);
+    decorator: linear-gradient(90deg, rgba(28, 178, 198, 0.75), rgba(20, 92, 112, 0.8) 60%, rgba(18, 36, 46, 0.92));
+}
+.v6-strata-spire {
+    display: block;
+    height: 100%;
+    background-color: rgba(234, 230, 223, 0.82);
+    decorator: linear-gradient(90deg, rgba(234, 230, 223, 0.82), rgba(154, 161, 168, 0.65) 60%, rgba(58, 65, 74, 0.85));
+}
+
+/* ---- stepped voxel micro-brackets (brass corner notches) ---- */
+.v6-brk {
+    position: absolute;
+    width: 4dp;
+    height: 4dp;
+    background-color: #D4A656;
+}
+
+/* ---- main-menu command rail (brass left indicator) ---- */
+.v6-cmd {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: var(--sp-2) var(--sp-4);
+    text-align: left;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+}
+.v6-cmd .v6-cmd-title {
+    display: block;
+    font-family: var(--font-body);
+    font-size: var(--fs-h3);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink);
+}
+.v6-cmd .v6-cmd-sub {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: var(--ink-dim);
+}
+.v6-cmd-ind {
+    position: absolute;
+    left: 0dp;
+    top: 4dp;
+    bottom: 4dp;
+    width: 2dp;
+    background-color: #F2D08B;
+}
+.v6-cmd:hover .v6-cmd-title { color: #F2D08B; }
+.v6-cmd:hover .v6-cmd-ind { background-color: #D4A656; }
+.v6-cmd--on .v6-cmd-title { color: #F2D08B; }
+.v6-cmd--on .v6-cmd-ind {
+    background-color: #F2D08B;
+    box-shadow: 0dp 0dp 10dp 0dp rgba(242, 208, 139, 0.55);
+}
+.v6-cmd--exit .v6-cmd-title { color: var(--ink-dim); }
+.v6-cmd--exit:hover .v6-cmd-title { color: var(--ink); }
+.v6-cmd--exit:hover .v6-cmd-ind { background-color: #D9483B; }
+
+/* ---- the 260px stratigraphic gauge panel ---- */
+.v6-gauge {
+    width: 260dp;
+    padding: var(--sp-4);
+    background-color: rgba(17, 20, 24, 0.8);
+    border: 1dp #22272E;
+}
+
+/* ---- sealed / locked lane (dashed rift violet) ---- */
+.v6-sealed {
+    padding: var(--sp-2);
+    background-color: #0B0D10;
+    border: 1dp rgba(143, 92, 217, 0.7);
+}
+.v6-sealed-label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #D9BDFF;
+}
+
+/* ---- relay status pill (cyan live dot) ---- */
+.v6-relay {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-2);
+    padding: var(--sp-1) var(--sp-4);
+    background-color: rgba(17, 20, 24, 0.85);
+    border: 1dp #22272E;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: var(--ink);
+}
+.v6-relay-dot {
+    width: 6dp;
+    height: 6dp;
+    background-color: #1CE8FF;
+}
+
+/* ---- inventory slot cells (iron well + rarity pip + durability) ---- */
+.v6-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 72dp;
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+}
+.v6-cell--sel {
+    border: 2dp #D4A656;
+    box-shadow: 0dp 0dp 12dp 0dp rgba(212, 166, 86, 0.28);
+}
+.v6-pip {
+    position: absolute;
+    top: 6dp;
+    left: 6dp;
+    width: 6dp;
+    height: 6dp;
+    background-color: #1CE8FF;
+}
+.v6-pip--brass { background-color: #D4A656; }
+.v6-pip--gold { background-color: #F2D08B; }
+.v6-cell-count {
+    position: absolute;
+    bottom: 4dp;
+    right: 6dp;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    color: var(--ink);
+}
+.v6-cell-dur {
+    position: absolute;
+    bottom: 4dp;
+    left: 4dp;
+    right: 4dp;
+    height: 2dp;
+    background-color: #D4A656;
+}
+
+/* ---- filter chips (brass active container) ---- */
+.v6-chip {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+    cursor: pointer;
+}
+.v6-chip:hover { color: var(--ink); border-color: #3A414A; }
+.v6-chip--on {
+    color: #583C00;
+    background-color: #D4A656;
+    border-color: #D4A656;
+}
+
+/* ---- segmented quality selector ---- */
+.v6-seg {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-1);
+    padding: var(--sp-1);
+    background-color: #111418;
+    border: 1dp #22272E;
+}
+.v6-seg > button {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+}
+.v6-seg > button:hover { color: var(--ink); }
+.v6-seg > button.sel {
+    color: #583C00;
+    background-color: #D4A656;
+}
+
+/* ---- tier badges (Mk.I right-aligned) ---- */
+.v6-badge {
+    display: inline-block;
+    padding: 2dp var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: #F2D08B;
+    background-color: #0B0D10;
+    border: 1dp #D4A656;
+}
+
+/* ---- category rail (settings / codex index: brass left border) ---- */
+.v6-railnode {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-2);
+    width: 100%;
+    padding: var(--sp-2);
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-left: 2dp rgba(0, 0, 0, 0);
+    cursor: pointer;
+}
+.v6-railnode:hover { background-color: #0B0D10; }
+.v6-railnode--on {
+    color: #F2D08B;
+    background-color: #0B0D10;
+    border-left: 2dp #D4A656;
+}
+
+/* ---- section kicker (label-md voice, brass) ---- */
+.v6-kicker {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #D4A656;
+}
+
+/* ---- v6 primary action button (brass container + pale-gold hairline) ----
+   The spec's button-primary: bg dark-primary-container #D4A656, ink
+   #583C00, chamfer-sm, hover -> pale gold. Applied as a variant of the
+   proven .st-btn so every existing data-action button inherits it. */
+.st-btn.st-btn--primary.v6-btn-primary {
+    background-color: #D4A656;
+    border-color: #F2D08B;
+    color: #583C00;
+    font-weight: 600;
+}
+.st-btn.st-btn--primary.v6-btn-primary:hover {
+    background-color: #F2D08B;
+    border-color: #F2D08B;
+    color: #583C00;
+}
+.st-btn.st-btn--primary.v6-btn-primary:active {
+    background-color: #D4A656;
+    color: #422C00;
+}
+
+/* ---- dangerous quiet action (SAVE & QUIT crimson frame) ---- */
+.v6-btn-crimson {
+    background-color: rgba(143, 16, 13, 0.35) !important;
+    border-color: rgba(217, 72, 59, 0.7) !important;
+    color: #FFB4AA !important;
+}
+.v6-btn-crimson:hover {
+    background-color: #8F100D !important;
+    border-color: #D9483B !important;
+    color: #FFDAD5 !important;
+}
+
+/* ---- drafting backdrop (48px architectural grid over basalt) ---- */
+.v6-draft {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    background-color: #111418;
+    z-index: 0;
+}
+.v6-draft-grid {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    opacity: 0.2;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: linear-gradient(90deg, rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp), linear-gradient(rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp);
+    background-size: 48dp 48dp;
+}
+.v6-draft-veil {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    background-color: rgba(0, 0, 0, 0);
+    decorator: radial-gradient(circle at 72% 38%, rgba(212, 166, 86, 0.14), rgba(143, 92, 217, 0.08) 38%, rgba(17, 20, 24, 0.96) 78%);
+}

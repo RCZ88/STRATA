@@ -18,13 +18,22 @@ layout(location = 3) in float aEmis;
 layout(location = 4) in float aLvl;   // flow level 0..1 (1 = full source)
 layout(location = 5) in float aFlowX; // Phase 8: dominant outflow dir (-1..1)
 layout(location = 6) in float aFlowZ;
+// R32 (water-body eligibility, the "every surface is one ocean" fix):
+// per-corner values baked by Mesher.liquidCells through
+// bf.water.WaterEligibility - the mask is a MESH-TIME attribute computed
+// identically on both sides of every chunk border (the R21 crack law), so
+// gating displacement with it can never split a shared quad.
+layout(location = 7) in float aGeoWeight;  // 0 = flat (shore/puddle/river bed face), 1 = open swell
+layout(location = 8) in float aWaterState; // 0=FLAT 1=RIPPLING 2=FLOWING 3=SWELL 4=BREAKING
 
 uniform mat4 uVP;
 // R21 WAVES: master amplitude. 0.0 = flat legacy water (BF_WATER_WAVES_OFF
 // or the settings row), 1.0 = full living surface. Any displacement is a
 // pure function of (world x, z, time) - shared vertices between
 // neighbouring quads compute the identical value, so the surface can
-// never crack at block seams.
+// never crack at block seams. R32: the SETTINGS row may enable the wave
+// SYSTEM; the per-body mask below decides whether a surface actually
+// displaces (a puddle never heaves, a pond ripples, an ocean swells).
 uniform float uWaveAmp = 0.0;
 // STAGE-3A (region water identity): the authored REGION curl
 // (WaterRegionRegistry curlAmpMs / curlWaveLenM / curlFreqHz at the camera,
@@ -54,6 +63,11 @@ uniform float uCurlFreq = 0.06;    // Hz (the temporal frequency)
 // the CPU buoyancy evaluates only the field (stacking the curl broke the
 // single-evaluation contract by up to 0.35 m in the trench). The curl keeps
 // owning the whole surface exactly as authored on the NO-FIELD path.
+// R32 ELIGIBILITY: the field is THE surface for the FETCH-ELIGIBLE body it
+// belongs to - masked cells (aGeoWeight ~ 0: puddles, ponds, rivers, the
+// shoreline fringe) take ZERO Gerstner displacement; FLOWING bodies keep
+// their channel churn below (the CPU buoyancy authority never evaluated
+// flowing sheets, so the field contract is untouched).
 uniform float uWfMaster = 0.0;      // 1.0 = the Gerstner field is live
 uniform vec2  uWfDir[8];            // unit direction per wave
 uniform float uWfK[8];             // wave number k = 2*PI/lambda
@@ -89,6 +103,16 @@ float wfWrapPi(float x) {
     return r > 3.141592653589793 ? r - twoPi : r;  // (-pi, pi]
 }
 
+// R32: the per-state micro-life weight. FLAT (isolated cells, tiny puddles)
+// gets ZERO geometric motion; RIPPLING (ponds) rides the flow churn at 40%;
+// FLOWING (rivers/falls) and SWELL/BREAKING ride it fully. Interpolates
+// smoothly across quad corners (state is corner-averaged by the mesher).
+float r32RippleWeight(float s) {
+    float w = smoothstep(0.5, 1.0, s) * 0.4;   // FLAT -> RIPPLING (0.40)
+    w += smoothstep(1.5, 2.0, s) * 0.6;        // RIPPLING -> FLOWING (1.0)
+    return w;
+}
+
 out vec3 vPos;
 out float vSky;
 out float vBlk;
@@ -97,19 +121,26 @@ out float vLvl;
 out vec2 vFlow;
 out vec2 vWfSlope;   // R27: the Gerstner field's analytic dY/dXZ (normal fold)
 out float vWfY;      // R27: the Gerstner height at this vertex (debug/parity)
+out float vGeoWeight;   // R32: the eligibility mask (foam/normal gates in frag)
+out float vWaterState;  // R32: the 5-state body classification
 
 void main() {
     vec3 p = aPos;
     vWfSlope = vec2(0.0);
     vWfY = 0.0;
+    vGeoWeight = aGeoWeight;
+    vWaterState = aWaterState;
     if (aEmis < 0.5) { // water only - lava keeps its slow thick churn
         float flowMag = clamp(length(vec2(aFlowX, aFlowZ)), 0.0, 1.0);
         if (uWaveAmp > 0.0) {
-            // ---- R27: the Gerstner field (the CPU authority's own waves).
+            // ---- R27: the Gerstner field (the CPU authority's waves).
             // Same sum, same trig, same prewrapped phases -> the visible
             // surface IS the buoyancy surface. Gated by uWfMaster (the field
-            // is installed + waves on); thin sheets keep their film scaling.
-            if (uWfMaster > 0.5) {
+            // is installed + waves on) AND the R32 eligibility mask; thin
+            // sheets keep their film scaling. Masked cells fall through to
+            // zero displacement (puddles stay glass-still) - the flow lane
+            // below re-adds only the channel churn where water MOVES.
+            if (uWfMaster > 0.5 && aGeoWeight > 0.001) {
                 float gy = 0.0;
                 float dydx = 0.0;
                 float dydz = 0.0;
@@ -123,6 +154,12 @@ void main() {
                     dydz += uWfAmp[i] * uWfK[i] * uWfDir[i].y * c;
                 }
                 float film = 0.35 + 0.65 * aLvl;
+                // R32: the mask scales height AND slope together so the
+                // frag's normal fold and the geometry stay coherent as the
+                // swell damps to zero at the shoreline.
+                gy *= aGeoWeight;
+                dydx *= aGeoWeight;
+                dydz *= aGeoWeight;
                 vWfY = gy;
                 vWfSlope = vec2(dydx, dydz);
                 p.y += gy * film;
@@ -139,6 +176,8 @@ void main() {
             // the shelf's 48 m ripple reads gentle next to the trench's heavy
             // 64 m rollers. All wavelengths stay far above the 1 m vertex
             // grid (min 48 / 5.6 = 8.6 m), so shared quads never crack.
+            // R32: the region rollers scale by the eligibility mask - a
+            // courtyard pond no longer rolls the trench's 35 cm swell.
             if (uWfMaster < 0.5) {
             float t = u_time;
             float k1 = 6.2831853 / uCurlWaveLen;
@@ -159,8 +198,26 @@ void main() {
                         + cos(p.z * 1.75 + t * (1.05 + flowMag * 1.2)) * (0.020 + flowMag * 0.022);
             // thin flow sheets sit lower and shimmer less
             float film = 0.35 + 0.65 * aLvl;
-            p.y += (swell + churn) * uWaveAmp * film;
+            // R32 (the per-body mask): the region swell only displaces
+            // fetch-eligible bodies; the channel churn rides the state's
+            // micro-life weight (puddles dead still, ponds at 40%, rivers
+            // full) - never a flat global boolean again.
+            p.y += (swell * aGeoWeight + churn * r32RippleWeight(aWaterState)) * uWaveAmp * film;
             } // end of the no-field curl path (the R6 single-evaluation gate)
+            // ---- R32 (the flow lane): when the Gerstner field owns the
+            // surface, FLOWING bodies (rivers, spill lips, fall sources)
+            // keep their channel churn - the flow shimmer is a CA-derived
+            // property of the cell, not ocean swell, and the CPU buoyancy
+            // authority never evaluated flowing sheets (single-evaluation
+            // law intact). Everything else (puddle/pond/shore fringe) stays
+            // perfectly still on this path.
+            else if (uWfMaster > 0.5 && aWaterState > 1.5 && aWaterState < 2.5) {
+                float t = u_time;
+                float churn = sin(p.x * 1.35 + t * (1.35 + flowMag * 1.6)) * (0.020 + flowMag * 0.026)
+                            + cos(p.z * 1.75 + t * (1.05 + flowMag * 1.2)) * (0.020 + flowMag * 0.022);
+                float film = 0.35 + 0.65 * aLvl;
+                p.y += churn * uWaveAmp * film;
+            }
         } else {
             // legacy path (kill-switch): the original bob only
             float flowAmp = 0.020 + (1.0 - aLvl) * 0.035 + flowMag * 0.02;

@@ -5,7 +5,906 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="b8a7ec3f-f793-4290-b86b-de81c00fb7f9" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/MANIFEST_R33.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/R33_CONTINUATION_PLAN.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/R33_DESIGN_UI_V2.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/R33_README_INSTALL.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/R33_REPORT.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/bench_chain.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/bench_chain2.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/bench_frames_r33.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/bench_r33.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/bench_report_r33.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_armor_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_character_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_codex_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_confirm_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_controls_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_crafting_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_inventory_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_machine_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_main_menu_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_settings_after_click_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_sim_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_stage3a_fog_S1_overgrown_shelf.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_stage3a_fog_S2_ashen_foundry_basin.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_stage3a_fog_S3_abyssal_trench_air.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_stage3a_fog_S3_abyssal_trench_dive.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r22_stage3a_fog_S4_fractured_spire.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r27_settings_scrolled_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28_camera_exposure_07_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28_inventory_slot_cycle_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28_settings_filtered_taa_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28_settings_shadowquality_off_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28_settings_taa_flipped_true_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r28b_inventory_rmb_shift_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r30_inventory_tooltip_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r30_inventory_ui200_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r30_pause_ui100_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r30_pause_ui200_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r30_settings_ui200_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_1080/r31_inventory_sort_1920x1080.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_armor_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_camera_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_character_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_codex_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_confirm_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_controls_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_crafting_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_inventory_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_machine_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_main_menu_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_settings_after_click_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_sim_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_stage3a_fog_S1_overgrown_shelf.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_stage3a_fog_S2_ashen_foundry_basin.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_stage3a_fog_S3_abyssal_trench_air.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_stage3a_fog_S3_abyssal_trench_dive.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r22_stage3a_fog_S4_fractured_spire.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r27_settings_scrolled_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28_camera_exposure_07_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28_inventory_slot_cycle_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28_settings_filtered_taa_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28_settings_shadowquality_off_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28_settings_taa_flipped_true_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r28b_inventory_rmb_shift_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r30_inventory_tooltip_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r30_inventory_ui200_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r30_pause_ui100_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r30_pause_ui200_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r30_settings_ui200_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_720/r31_inventory_sort_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/glgate_00_world.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_armor_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_audio_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_camera_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_character_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_codex_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_confirm_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_controls_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_crafting_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_display_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_graphics_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_inventory_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_machine_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_main_menu_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_pause_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_settings_after_click_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_sim_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_stage3a_fog_S1_overgrown_shelf.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_stage3a_fog_S2_ashen_foundry_basin.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_stage3a_fog_S3_abyssal_trench_air.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_stage3a_fog_S3_abyssal_trench_dive.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r22_stage3a_fog_S4_fractured_spire.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r27_settings_scrolled_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28_camera_exposure_07_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28_inventory_slot_cycle_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28_settings_filtered_taa_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28_settings_shadowquality_off_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28_settings_taa_flipped_true_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r28b_inventory_rmb_shift_1280x720.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r30_inventory_tooltip_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r30_inventory_ui200_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r30_pause_ui100_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r30_pause_ui200_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r30_settings_ui200_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/captures_800/r31_inventory_sort_800x600.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/glgate_r33_1280x720.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/glgate_r33_1920x1080.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/glgate_r33_800x600.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/headless_final_r33.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/kitbudget_r33.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/evidence/r33/xvfb_bench.log" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/scripts/r33/make_overlay_zip.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R33Checks.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/fonts/MANIFEST.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/fonts/Marcellus-Regular.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tooltip.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.2/executionHistory/executionHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.2/executionHistory/executionHistory.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.2/executionHistory/executionHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.2/executionHistory/executionHistory.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/fileHashes.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/fileHashes.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/fileHashes.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.2/fileHashes/resourceHashesCache.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/asset_report.json" beforeDir="false" afterPath="$PROJECT_DIR$/asset_report.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$10.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$10.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$11.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$11.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$12.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$12.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$13.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$13.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$2.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$3.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$3.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$4.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$4.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$5.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$5.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$6.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$6.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$7.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$7.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$8.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$8.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main$9.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main$9.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/Main.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/Main.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/combat/KingTide$DodgeClip.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/combat/KingTide$DodgeClip.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/combat/KingTide.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/combat/KingTide.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/BenchMode.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/BenchMode.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/GLGate$GameSettingsProbe.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/GLGate$GameSettingsProbe.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/GLGate$MainGlErrors.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/GLGate$MainGlErrors.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/GLGate.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/GLGate.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$10.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$10.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$11.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$11.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$12.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$12.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$13.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$13.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$14.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$14.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$15.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$15.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$2.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$3.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$3.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$4.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$4.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$5.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$5.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$6.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$6.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$7.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$7.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$8.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$8.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$9.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$9.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$TestHost.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest$TestHost.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/HeadlessTest.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R14Checks$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R14Checks$2.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R14Checks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R14Checks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R15Checks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R15Checks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R21Checks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R21Checks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R25Checks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R25Checks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/debug/R27Checks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/debug/R27Checks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/BoxmodelMob.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/BoxmodelMob.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/Player$Mode.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/Player$Mode.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/Player.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/Player.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions$State.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions$State.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/entity/PlayerActions.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/Blocks.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/Blocks.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/InputController$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/InputController$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/InputController$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/InputController$2.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/InputController.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/InputController.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/Keybinds$InputAction.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/Keybinds$InputAction.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/game/PlayerInventory.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/game/PlayerInventory.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$DefaultSink.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$DefaultSink.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$Player.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$Player.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$PoseBlender.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime$PoseBlender.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/AnimRuntime.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Atlas$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Atlas$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Atlas.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Atlas.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Bone.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Bone.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Clip.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Clip.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$ClipEvent.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$ClipEvent.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Cuboid.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Cuboid.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$MaterialPrecedence.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$MaterialPrecedence.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Model.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Model.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$ShakeExtra.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$ShakeExtra.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$SpinExtra.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$SpinExtra.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Track.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Track.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Visual.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge$Visual.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/DesignBridge.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/FeelSettings.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/FeelSettings.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Hud.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Hud.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$MachineAnim.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$MachineAnim.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$Mesh.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$Mesh.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$Rtx.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer$Rtx.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Renderer.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/Settings.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/Settings.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/SettingsRegistry$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/SettingsRegistry$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/SettingsRegistry.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/SettingsRegistry.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/ThirdPersonFeel.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/ThirdPersonFeel.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/gfx/VertexFormat.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/gfx/VertexFormat.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/item/WeaponLoadout.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/item/WeaponLoadout.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/phys/Physics$MoveResult.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/phys/Physics$MoveResult.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/phys/Physics.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/phys/Physics.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/kit/DisplayService.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/kit/DisplayService.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp$Notify.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp$Notify.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp$Services.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp$Services.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/kit/KitApp.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/prod/MachineScreens$Live.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/prod/MachineScreens$Live.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/prod/MachineScreens.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/prod/MachineScreens.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/prod/Screens$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/prod/Screens$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/prod/Screens.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/prod/Screens.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/ui/rml/RmlUi.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/ui/rml/RmlUi.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/water/WaveField.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/water/WaveField.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/Chunk$Stage.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/Chunk$Stage.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/Chunk.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/Chunk.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ChunkManager$MeshResult.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ChunkManager$MeshResult.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ChunkManager.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ChunkManager.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$GridListener.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$GridListener.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$MachineDef.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$MachineDef.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$MachineState.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$MachineState.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$Recipe.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem$Recipe.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ElectricalSystem.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/FluidSystem.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/FluidSystem.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/Mesher$Buf.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/Mesher$Buf.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/Mesher$BufSet.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/Mesher$BufSet.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/Mesher.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/Mesher.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher$Box.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher$Box.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher$FormDef.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher$FormDef.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/ShapeMesher.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets$MesherExtras.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets$MesherExtras.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets$MesherHeight.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets$MesherHeight.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/SurfaceNets.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/World$CellBoxScratch.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/World$CellBoxScratch.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/World$DensityField.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/World$DensityField.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/World$LightScratch.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/World$LightScratch.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/World.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/World.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Anchor.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Anchor.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Cand.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Cand.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Entry.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Entry.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Override.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Override.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Plan.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora$Plan.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/RegionFlora.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader$Landmark.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader$Landmark.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader$Placement.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader$Placement.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/gen/StructureLoader.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$ChunkExtras.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$ChunkExtras.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$ChunkImage.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$ChunkImage.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$MachineRow.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager$MachineRow.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager.class" beforeDir="false" afterPath="$PROJECT_DIR$/build/classes/bf/world/save/SaveManager.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/generated/sources/headers/java/main/bf_ui_rml_RmlUi.h" beforeDir="false" afterPath="$PROJECT_DIR$/build/generated/sources/headers/java/main/bf_ui_rml_RmlUi.h" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/blocks.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/blocks.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/_manifest.txt" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/_manifest.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/grid_lamp.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/grid_lamp.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/mirror_panel_upright.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/mirror_panel_upright.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/vanguard_base_rig.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/materials/vanguard_base_rig.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/vanguard_base_rig.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/vanguard_base_rig.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk2_rams_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk2_rams_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk3_core_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk3_core_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk4a_shears_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk4a_shears_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk4b_forgefoot_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_anvil_clamp_mk4b_forgefoot_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk2_forks_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk2_forks_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk3_cage_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk3_cage_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk4a_snare_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk4a_snare_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk4b_faraday_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_arc_bola_mk4b_faraday_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk2_flukes_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk2_flukes_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk3_hydrojets_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk3_hydrojets_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk4a_drogue_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk4a_drogue_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk4b_plummet_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_ballast_pendulum_mk4b_plummet_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk2_rings_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk2_rings_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk3_fins_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk3_fins_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk4a_depthloom_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk4a_depthloom_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk4b_breacher_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_cavitation_bell_mk4b_breacher_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk2_gimbal_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk2_gimbal_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk3_crown_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk3_crown_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk4a_collapseloom.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk4a_collapseloom.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk4b_gateslit.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_fold_frame_mk4b_gateslit.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk2_halo_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk2_halo_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk3_chimes_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk3_chimes_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk4a_shearfork_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk4a_shearfork_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk4b_halosaw_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_gyro_vane_mk4b_halosaw_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk2_carousel.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk2_carousel.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk3_petals.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk3_petals.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk4a_laserloom.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk4a_laserloom.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk4b_cruciblelens.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_prism_loom_mk4b_cruciblelens.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk2_gyro.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk2_gyro.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk3_arch.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk3_arch.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk4a_claw.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk4a_claw.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk4b_guillotine.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_rim_caster_mk4b_guillotine.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk2_cap.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk2_cap.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk3_collar.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk3_collar.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk4a_rung_array.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk4a_rung_array.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk4b_piledriver.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_seam_pinner_mk4b_piledriver.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk2_crucible.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk2_crucible.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk3_thrusters.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk3_thrusters.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk4a_extruder.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/boxmodels/wpn_vacuum_forge_mk4a_extruder.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/data/weapon_bridge_manifest.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/data/weapon_bridge_manifest.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_ashen_bloomthorn_shrub.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_ashen_bloomthorn_shrub.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_cap_shelf_mosslet.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_cap_shelf_mosslet.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_cedar_refinery_stand.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_cedar_refinery_stand.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_grove_duskcap_fern.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_reference/flora_grove_duskcap_fern.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_ashen_bloomthorn_shrub.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_ashen_bloomthorn_shrub.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_cap_shelf_mosslet.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_cap_shelf_mosslet.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_cedar_refinery_stand.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_cedar_refinery_stand.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_grove_duskcap_fern.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/flora/_retired_mesh/flora_grove_duskcap_fern.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/fonts/JetBrainsMono-Regular.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/fonts/JetBrainsMono-Regular.ttf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/fonts/SpaceGrotesk-Medium.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/fonts/SpaceGrotesk-Medium.ttf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/items.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/items.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/armor.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/armor.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/boot.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/boot.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/character.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/character.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/codex.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/codex.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/confirm.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/confirm.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/controls.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/controls.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/crafting.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/crafting.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/ghost.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/ghost.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/inventory.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/inventory.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/machine.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/machine.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/main_menu.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/main_menu.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/pause.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/pause.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/settings.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/settings.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/src/strata.src.rcss" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/src/strata.src.rcss" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/strata.rcss" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/strata.rcss" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/div-amber.png" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/div-amber.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/div-teal.png" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/div-teal.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/hairline.png" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/hairline.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/kit.png" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/kit.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/strata-band.png" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/tex/strata-band.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/rmlui_prod/toasts.rml" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/rmlui_prod/toasts.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/chunk.frag" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/chunk.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/chunk.vert" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/chunk.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/post.frag" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/post.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/prepass.vert" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/prepass.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/rain.vert" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/rain.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/taa.frag" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/taa.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/water.frag" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/water.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/shaders/water.vert" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/shaders/water.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_l.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_l.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_m.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_m.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_xl.json" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/structures/tree_rift_helix_banyan_xl.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/resources/main/textures/materials.txt" beforeDir="false" afterPath="$PROJECT_DIR$/build/resources/main/textures/materials.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Acoustics$Mat.class.uniqueId85" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Acoustics$ReverbProbe.class.uniqueId155" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Acoustics.class.uniqueId194" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AnimRuntime$DefaultSink.class.uniqueId109" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AnimRuntime$EventSink.class.uniqueId88" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AnimRuntime$Player.class.uniqueId376" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AnimRuntime$PoseBlender.class.uniqueId111" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AnimRuntime.class.uniqueId50" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AssetProbe$Asset.class.uniqueId102" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AssetProbe.class.uniqueId366" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AssetValidator$Finding.class.uniqueId120" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AssetValidator.class.uniqueId220" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Atlas$1.class.uniqueId98" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Atlas.class.uniqueId131" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs$Def.class.uniqueId108" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs$Event.class.uniqueId316" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs$MovementType.class.uniqueId343" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs$Shape.class.uniqueId20" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs$Window.class.uniqueId93" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AttackDefs.class.uniqueId174" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AudioBus$Backend.class.uniqueId163" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AudioBus$SilentBackend.class.uniqueId216" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AudioBus$SoundKind.class.uniqueId248" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/AudioBus.class.uniqueId344" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BallisticProjectile$Pool.class.uniqueId41" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BallisticProjectile.class.uniqueId353" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Barks$Bark.class.uniqueId26" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Barks$DoubleSupplierCompat.class.uniqueId150" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Barks$Line.class.uniqueId31" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Barks.class.uniqueId136" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BenchMode$PlayerRef.class.uniqueId382" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BenchMode.class.uniqueId237" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BlueprintGhostManager$Cause.class.uniqueId159" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BlueprintGhostManager.class.uniqueId27" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BootOverlay.class.uniqueId151" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossArenaController$ArenaDef.class.uniqueId86" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossArenaController.class.uniqueId125" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossPhases$Encounter.class.uniqueId173" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossPhases$Phase.class.uniqueId364" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossPhases.class.uniqueId345" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossSubPart$PartDef.class.uniqueId182" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossSubPart$PartState.class.uniqueId268" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossSubPart$Route.class.uniqueId233" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BossSubPart.class.uniqueId180" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BoxmodelMob.class.uniqueId196" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BrambleSentinel.class.uniqueId259" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BrigadierCommands$ValidIdArgument.class.uniqueId256" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/BrigadierCommands.class.uniqueId57" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CampSpawner.class.uniqueId34" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CampSystem.class.uniqueId32" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CampaignStateMachine$Milestone.class.uniqueId66" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CampaignStateMachine.class.uniqueId341" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ChunkManager$MeshResult.class.uniqueId186" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ChunkManager.class.uniqueId46" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$1.class.uniqueId251" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$Element.class.uniqueId240" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$Element.class.uniqueId61" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$Fx.class.uniqueId94" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$Hit.class.uniqueId79" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$PoiseState.class.uniqueId215" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$Result.class.uniqueId330" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat$StatusSet.class.uniqueId75" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat.class.uniqueId283" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Combat.class.uniqueId314" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CombatClock$Action.class.uniqueId271" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CombatClock$TimestampedInput.class.uniqueId133" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CombatClock.class.uniqueId270" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CombatFx.class.uniqueId383" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CommandDispatcher$Host.class.uniqueId265" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CommandDispatcher.class.uniqueId373" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crafting$EraListener.class.uniqueId14" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crafting$Recipe.class.uniqueId209" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crafting$Station.class.uniqueId58" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crafting.class.uniqueId201" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crit$Result.class.uniqueId29" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crit$Tier.class.uniqueId357" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Crit.class.uniqueId137" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/CueBank.class.uniqueId45" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DangerVolume$1.class.uniqueId372" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DangerVolume$Manager.class.uniqueId110" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DangerVolume$State.class.uniqueId127" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DangerVolume.class.uniqueId288" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DensityField.class.uniqueId327" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DensityField.class.uniqueId60" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Bone.class.uniqueId320" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Clip.class.uniqueId118" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$ClipEvent.class.uniqueId369" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Cuboid.class.uniqueId324" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$MaterialPrecedence.class.uniqueId304" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Model.class.uniqueId332" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$ShakeExtra.class.uniqueId236" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$SpinExtra.class.uniqueId377" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Track.class.uniqueId63" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge$Visual.class.uniqueId36" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DesignBridge.class.uniqueId149" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DropPodBlockEntity$PodDef.class.uniqueId84" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/DropPodBlockEntity.class.uniqueId157" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EggRegistry$Egg.class.uniqueId68" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EggRegistry$Kind.class.uniqueId184" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EggRegistry.class.uniqueId275" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ElectricalSystem$GridListener.class.uniqueId263" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ElectricalSystem$MachineDef.class.uniqueId130" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ElectricalSystem$MachineState.class.uniqueId21" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ElectricalSystem$Recipe.class.uniqueId97" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ElectricalSystem.class.uniqueId67" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EliteMob$TwinLink.class.uniqueId197" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EliteMob.class.uniqueId188" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain$AttackRef.class.uniqueId334" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain$BrainDef.class.uniqueId340" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain$BrainStates.class.uniqueId361" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain$State.class.uniqueId44" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain$VolumeSpawner.class.uniqueId212" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EnemyBrain.class.uniqueId308" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Enhancement$GridTrip.class.uniqueId278" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Enhancement$LatheTier.class.uniqueId231" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Enhancement$OpResult.class.uniqueId69" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Enhancement$Stat.class.uniqueId166" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Enhancement.class.uniqueId339" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/EntityManager.class.uniqueId83" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FallingBlockEntity$ImpactHandler.class.uniqueId47" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FallingBlockEntity.class.uniqueId384" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FeelSettings.class.uniqueId134" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FeralAutomaton.class.uniqueId183" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FloraMesh$Builder.class.uniqueId103" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FloraMesh$FPart.class.uniqueId189" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FloraMesh$St.class.uniqueId107" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FloraMesh.class.uniqueId333" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/FluidSystem.class.uniqueId199" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GLGate$GameSettingsProbe.class.uniqueId224" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GLGate$MainGlErrors.class.uniqueId273" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GLGate.class.uniqueId378" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GameSettings$Live.class.uniqueId213" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GameSettings$SimpleLive.class.uniqueId114" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GameSettings.class.uniqueId171" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GameState.class.uniqueId285" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GamepadNav.class.uniqueId9" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GenProvenance.class.uniqueId55" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GloomLurker.class.uniqueId365" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GloomStalker.class.uniqueId162" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/GridSeedProbe.class.uniqueId72" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HandRenderer.class.uniqueId370" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HazardSystem.class.uniqueId39" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$1.class.uniqueId172" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$10.class.uniqueId99" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$11.class.uniqueId56" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$12.class.uniqueId80" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$13.class.uniqueId198" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$14.class.uniqueId355" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$15.class.uniqueId30" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$2.class.uniqueId359" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$3.class.uniqueId221" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$4.class.uniqueId227" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$5.class.uniqueId234" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$6.class.uniqueId223" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$7.class.uniqueId358" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$8.class.uniqueId175" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$9.class.uniqueId315" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest$TestHost.class.uniqueId375" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HeadlessTest.class.uniqueId25" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HitReactions$Reaction.class.uniqueId328" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HitReactions.class.uniqueId168" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Hud.class.uniqueId2" beforeDir="false" afterPath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Hud.class.uniqueId2" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudA7ContractTest.class.uniqueId280" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudA7Controller$HudObserveBuffer.class.uniqueId193" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudA7Controller.class.uniqueId360" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudAccessibility$1.class.uniqueId269" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudAccessibility$HudColorRemapper.class.uniqueId70" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudAccessibility.class.uniqueId317" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudImmersionState.class.uniqueId249" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HudStatusGlyphs.class.uniqueId379" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HydroField$Sample.class.uniqueId204" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/HydroField.class.uniqueId92" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/InputController$1.class.uniqueId296" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/InputController$2.class.uniqueId152" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/InputController$Host.class.uniqueId91" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/InputController.class.uniqueId352" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Inventory$Grid.class.uniqueId222" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Inventory.class.uniqueId18" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/IronColossus.class.uniqueId119" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemEntity.class.uniqueId138" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$1.class.uniqueId95" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$Capacitor.class.uniqueId267" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$Category.class.uniqueId229" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$ItemDef.class.uniqueId73" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$Potion.class.uniqueId336" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry$Weapon.class.uniqueId33" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ItemRegistry.class.uniqueId90" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Journal$Rec.class.uniqueId208" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Journal.class.uniqueId7" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KilnWarden.class.uniqueId214" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitApp$DesignBridgeHandle.class.uniqueId305" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitApp$Notify.class.uniqueId82" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitApp$Services.class.uniqueId207" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitApp.class.uniqueId124" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitBudgetProbe.class.uniqueId307" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitDraw.class.uniqueId141" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitHost$TooltipBox.class.uniqueId164" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/KitHost.class.uniqueId342" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/LegacyMachineUpgrader.class.uniqueId261" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/LightLaw.class.uniqueId106" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MachineEntity.class.uniqueId24" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MachineScreens$Live.class.uniqueId297" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MachineScreens.class.uniqueId71" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MachineSizeProbe.class.uniqueId252" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MacroPrefabStamper.class.uniqueId255" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$1.class.uniqueId318" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$10.class.uniqueId303" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$11.class.uniqueId200" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$12.class.uniqueId381" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$13.class.uniqueId217" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$2.class.uniqueId146" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$3.class.uniqueId329" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$4.class.uniqueId117" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$5.class.uniqueId254" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$6.class.uniqueId281" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$7.class.uniqueId176" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$8.class.uniqueId356" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main$9.class.uniqueId239" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Main.class.uniqueId272" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Menu$1.class.uniqueId309" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Menu$Entry.class.uniqueId242" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Menu$Host.class.uniqueId264" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Menu$Page.class.uniqueId40" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Menu.class.uniqueId192" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MeshSnapshot.class.uniqueId323" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Mesher$Buf.class.uniqueId122" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Mesher$BufSet.class.uniqueId293" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Mesher.class.uniqueId121" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Mob$Kind.class.uniqueId165" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Mob.class.uniqueId337" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobManager$1.class.uniqueId226" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobManager$BossDef.class.uniqueId51" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobManager$PendingSpawn.class.uniqueId115" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobManager.class.uniqueId203" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobRenderer$1.class.uniqueId206" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MobRenderer.class.uniqueId8" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/MossStalker.class.uniqueId100" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NatureFx$Bank.class.uniqueId154" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NatureFx$Effect.class.uniqueId245" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NatureFx$Emitter.class.uniqueId225" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NatureFx.class.uniqueId202" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NatureShowcase.class.uniqueId148" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NightDebtSystem.class.uniqueId260" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NpcEntity.class.uniqueId294" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NpcManager$NpcDef.class.uniqueId169" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/NpcManager.class.uniqueId49" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Observe.class.uniqueId76" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ObserveScene.class.uniqueId313" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/OpenAlBackend.class.uniqueId349" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/OphirAbyssalLeviathan.class.uniqueId235" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/P9Probe.class.uniqueId143" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PaperDollRenderer$Attach.class.uniqueId17" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PaperDollRenderer.class.uniqueId302" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Particles$P.class.uniqueId147" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Particles.class.uniqueId326" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PathFinder.class.uniqueId243" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PhaseTimer.class.uniqueId62" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Physics$MoveResult.class.uniqueId10" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Physics$Scratch.class.uniqueId11" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Physics.class.uniqueId374" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PhysicsProbe.class.uniqueId266" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Player$Mode.class.uniqueId3" beforeDir="false" afterPath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Player$Mode.class.uniqueId3" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Player.class.uniqueId276" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PlayerActions$1.class.uniqueId368" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PlayerActions$ActiveSample.class.uniqueId167" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PlayerActions$State.class.uniqueId250" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PlayerActions.class.uniqueId244" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PresentClock.class.uniqueId16" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ProcessRunner.class.uniqueId74" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ProfilerOverlay.class.uniqueId145" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Projectile.class.uniqueId64" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PropPlacer$PropDef.class.uniqueId205" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PropPlacer$PropEntity.class.uniqueId160" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/PropPlacer.class.uniqueId19" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R14Checks$1.class.uniqueId101" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R14Checks$2.class.uniqueId335" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R14Checks.class.uniqueId52" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R15Checks.class.uniqueId54" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R16Checks.class.uniqueId253" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R17Checks.class.uniqueId246" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R18Checks.class.uniqueId48" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R20NatureChecks.class.uniqueId228" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R21Checks.class.uniqueId65" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/R22Checks.class.uniqueId126" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Raycast$Hit.class.uniqueId38" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Raycast.class.uniqueId298" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora$Anchor.class.uniqueId362" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora$Cand.class.uniqueId238" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora$Entry.class.uniqueId219" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora$Override.class.uniqueId290" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora$Plan.class.uniqueId43" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionFlora.class.uniqueId144" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionSectorState$Sector.class.uniqueId292" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RegionSectorState.class.uniqueId81" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RelayLogs$LogEntry.class.uniqueId310" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RelayLogs.class.uniqueId104" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Renderer$1.class.uniqueId295" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Renderer$MachineAnim.class.uniqueId262" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Renderer$Mesh.class.uniqueId257" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Renderer$Rtx.class.uniqueId156" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Renderer.class.uniqueId279" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RigBindProbe.class.uniqueId258" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RmlUi.class.uniqueId338" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RuinGenerator$Template$Loot.class.uniqueId28" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RuinGenerator$Template.class.uniqueId354" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/RuinGenerator.class.uniqueId87" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SaveManager$ChunkExtras.class.uniqueId142" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SaveManager$ChunkImage.class.uniqueId319" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SaveManager$MachineRow.class.uniqueId116" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SaveManager.class.uniqueId195" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Screens$1.class.uniqueId312" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Screens.class.uniqueId274" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SectorDrawdownSystem$Reservoir.class.uniqueId284" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SectorDrawdownSystem.class.uniqueId331" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SelfTest.class.uniqueId181" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SentryBolt.class.uniqueId321" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Settings.class.uniqueId301" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SettingsRegistry$1.class.uniqueId299" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SettingsRegistry$Setting.class.uniqueId158" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SettingsRegistry$Type.class.uniqueId5" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SettingsRegistry.class.uniqueId325" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SfxV2$Layer.class.uniqueId210" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SfxV2$Recipe.class.uniqueId123" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SfxV2.class.uniqueId347" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SlagHound.class.uniqueId190" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SolisZeroBrokenRelay.class.uniqueId170" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SpatialProbe.class.uniqueId112" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SpawnTables$Def.class.uniqueId177" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SpawnTables.class.uniqueId105" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Stage3AChecks.class.uniqueId282" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StarterMachineSpawner.class.uniqueId15" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StrataMob.class.uniqueId286" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StrataProbe.class.uniqueId247" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructuralSystem$Listener.class.uniqueId218" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructuralSystem$LongFifo.class.uniqueId12" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructuralSystem$LongFloatMap.class.uniqueId187" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructuralSystem$LongIntMap.class.uniqueId371" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructuralSystem.class.uniqueId232" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructureLoader$Landmark.class.uniqueId139" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructureLoader$Placement.class.uniqueId161" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/StructureLoader.class.uniqueId77" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SurfaceNets$MesherExtras.class.uniqueId113" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SurfaceNets$MesherHeight.class.uniqueId287" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/SurfaceNets.class.uniqueId78" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TemplateManager$Template.class.uniqueId59" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TemplateManager.class.uniqueId135" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TerritorySystem.class.uniqueId185" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TpLandmarkProbe$1.class.uniqueId211" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TpLandmarkProbe.class.uniqueId289" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TreeStampProbe.class.uniqueId13" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/TreeStyleGate.class.uniqueId311" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui$1.class.uniqueId35" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui$2.class.uniqueId42" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui$Host.class.uniqueId351" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui$Toast.class.uniqueId96" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui.class.uniqueId37" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Ui2D.class.uniqueId363" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/UiProto$LegacyMenuBridge.class.uniqueId291" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/UiProto$Mode.class.uniqueId89" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/UiProto$ProdHost.class.uniqueId350" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/UiProto.class.uniqueId346" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Valkor$Phase.class.uniqueId140" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Valkor.class.uniqueId230" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/ValkorIronColossus.class.uniqueId6" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/W3WaterChecks.class.uniqueId179" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WaterRuntime.class.uniqueId367" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WeatherSystem.class.uniqueId322" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WeldHound.class.uniqueId380" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/Wildlife.class.uniqueId128" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorksiteProbe.class.uniqueId23" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/World$CellBoxScratch.class.uniqueId300" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/World$ChunkMemo.class.uniqueId348" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/World$DensityField.class.uniqueId129" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/World$LightScratch.class.uniqueId191" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/World.class.uniqueId277" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldGen$Building.class.uniqueId153" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldGen$WaterPlane.class.uniqueId241" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldGen.class.uniqueId132" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldStateLedger$Entry.class.uniqueId22" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldStateLedger$Listener.class.uniqueId53" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/WorldStateLedger.class.uniqueId306" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/compileTransaction/stash-dir/bf_ui_rml_RmlUi.h.uniqueId178" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/tmp/compileJava/previous-compilation-data.bin" beforeDir="false" afterPath="$PROJECT_DIR$/build/tmp/compileJava/previous-compilation-data.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/crash.log" beforeDir="false" afterPath="$PROJECT_DIR$/crash.log" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/design/rmlui_design/00_design_system/tokens.css" beforeDir="false" afterPath="$PROJECT_DIR$/design/rmlui_design/00_design_system/tokens.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_atlas_sheet.png" beforeDir="false" afterPath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_atlas_sheet.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_item_atlas.bin" beforeDir="false" afterPath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_item_atlas.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_item_data.hpp" beforeDir="false" afterPath="$PROJECT_DIR$/design/rmlui_prod_assets/strata_ui_item_data.hpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/KING_TIDE_TUNING.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/KING_TIDE_TUNING.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/native/libstrata_rml.so" beforeDir="false" afterPath="$PROJECT_DIR$/lib/native/libstrata_rml.so" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/logs/latest_perf.log" beforeDir="false" afterPath="$PROJECT_DIR$/logs/latest_perf.log" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/native/rmlui_bridge.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/native/rmlui_bridge.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/play-linux-mac.sh" beforeDir="false" afterPath="$PROJECT_DIR$/play-linux-mac.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/saves/strata.db" beforeDir="false" afterPath="$PROJECT_DIR$/saves/strata.db" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/saves/strata.db-shm" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/saves/strata.db-wal" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/r22/build_rml_bridge.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/r22/build_rml_bridge.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/r22/gen_design.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/r22/gen_design.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/r23/compile_only.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/r23/compile_only.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/settings.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/Main.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/Main.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/combat/KingTide.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/combat/KingTide.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/BenchMode.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/BenchMode.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/GLGate.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/GLGate.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/HeadlessTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/HeadlessTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/R14Checks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R14Checks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/R15Checks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R15Checks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/R21Checks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R21Checks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/R25Checks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R25Checks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/debug/R27Checks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/debug/R27Checks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/entity/BoxmodelMob.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/entity/BoxmodelMob.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/entity/Player.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/entity/Player.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/entity/PlayerActions.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/entity/PlayerActions.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/game/Blocks.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/game/Blocks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/game/InputController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/game/InputController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/game/Keybinds.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/game/Keybinds.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/game/PlayerInventory.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/game/PlayerInventory.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/AnimRuntime.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/AnimRuntime.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/Atlas.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/Atlas.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/DesignBridge.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/DesignBridge.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/FeelSettings.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/FeelSettings.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/Hud.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/Hud.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/Renderer.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/Renderer.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/Settings.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/Settings.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/SettingsRegistry.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/SettingsRegistry.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/ThirdPersonFeel.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/ThirdPersonFeel.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/gfx/VertexFormat.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/gfx/VertexFormat.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/item/WeaponLoadout.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/item/WeaponLoadout.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/phys/Physics.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/phys/Physics.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/ui/kit/DisplayService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/ui/kit/DisplayService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/ui/kit/KitApp.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/ui/kit/KitApp.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/ui/prod/MachineScreens.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/ui/prod/MachineScreens.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/ui/prod/Screens.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/ui/prod/Screens.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/ui/rml/RmlUi.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/ui/rml/RmlUi.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/water/WaveField.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/water/WaveField.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/Chunk.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/Chunk.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/ChunkManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/ChunkManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/ElectricalSystem.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/ElectricalSystem.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/FluidSystem.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/FluidSystem.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/Mesher.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/Mesher.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/ShapeMesher.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/ShapeMesher.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/SurfaceNets.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/SurfaceNets.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/World.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/World.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/gen/RegionFlora.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/gen/RegionFlora.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/gen/StructureLoader.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/gen/StructureLoader.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bf/world/save/SaveManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bf/world/save/SaveManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/blocks.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/blocks.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/_manifest.txt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/_manifest.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/grid_lamp.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/grid_lamp.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/mirror_panel_upright.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/mirror_panel_upright.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/vanguard_base_rig.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/materials/vanguard_base_rig.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/vanguard_base_rig.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/vanguard_base_rig.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk2_rams_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk2_rams_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk3_core_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk3_core_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk4a_shears_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk4a_shears_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk4b_forgefoot_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_anvil_clamp_mk4b_forgefoot_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk2_forks_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk2_forks_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk3_cage_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk3_cage_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk4a_snare_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk4a_snare_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk4b_faraday_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_arc_bola_mk4b_faraday_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk2_flukes_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk2_flukes_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk3_hydrojets_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk3_hydrojets_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk4a_drogue_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk4a_drogue_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk4b_plummet_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_ballast_pendulum_mk4b_plummet_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk2_rings_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk2_rings_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk3_fins_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk3_fins_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk4a_depthloom_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk4a_depthloom_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk4b_breacher_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_cavitation_bell_mk4b_breacher_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk2_gimbal_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk2_gimbal_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk3_crown_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk3_crown_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk4a_collapseloom.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk4a_collapseloom.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk4b_gateslit.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_fold_frame_mk4b_gateslit.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk1_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk1_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk2_halo_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk2_halo_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk3_chimes_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk3_chimes_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk4a_shearfork_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk4a_shearfork_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk4b_halosaw_copy.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_gyro_vane_mk4b_halosaw_copy.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk2_carousel.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk2_carousel.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk3_petals.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk3_petals.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk4a_laserloom.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk4a_laserloom.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk4b_cruciblelens.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_prism_loom_mk4b_cruciblelens.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk2_gyro.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk2_gyro.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk3_arch.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk3_arch.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk4a_claw.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk4a_claw.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk4b_guillotine.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_rim_caster_mk4b_guillotine.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk2_cap.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk2_cap.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk3_collar.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk3_collar.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk4a_rung_array.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk4a_rung_array.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk4b_piledriver.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_seam_pinner_mk4b_piledriver.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk1.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk1.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk2_crucible.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk2_crucible.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk3_thrusters.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk3_thrusters.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk4a_extruder.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/boxmodels/wpn_vacuum_forge_mk4a_extruder.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/data/weapon_bridge_manifest.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/data/weapon_bridge_manifest.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_ashen_bloomthorn_shrub.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_ashen_bloomthorn_shrub.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_cap_shelf_mosslet.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_cap_shelf_mosslet.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_cedar_refinery_stand.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_cedar_refinery_stand.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_grove_duskcap_fern.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/flora/_retired_mesh/flora_grove_duskcap_fern.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/fonts/JetBrainsMono-Regular.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/fonts/JetBrainsMono-Regular.ttf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/fonts/SpaceGrotesk-Medium.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/fonts/SpaceGrotesk-Medium.ttf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/items.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/items.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/MANIFEST.txt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/MANIFEST.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/armor.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/armor.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/boot.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/boot.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/character.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/character.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/codex.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/codex.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/confirm.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/confirm.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/controls.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/controls.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/crafting.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/crafting.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/ghost.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/ghost.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/inventory.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/inventory.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/machine.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/machine.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/main_menu.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/main_menu.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/pause.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/pause.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/settings.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/settings.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/src/strata.src.rcss" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/src/strata.src.rcss" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/strata.rcss" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/strata.rcss" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/div-amber.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/div-amber.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/div-teal.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/div-teal.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/hairline.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/hairline.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/kit.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/kit.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/strata-band.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/tex/strata-band.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/rmlui_prod/toasts.rml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/rmlui_prod/toasts.rml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/chunk.frag" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/chunk.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/chunk.vert" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/chunk.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/post.frag" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/post.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/prepass.vert" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/prepass.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/rain.vert" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/rain.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/taa.frag" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/taa.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/water.frag" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/water.frag" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/shaders/water.vert" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/shaders/water.vert" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_l.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_l.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_m.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_m.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_xl.json" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/structures/tree_rift_helix_banyan_xl.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/textures/materials.txt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/textures/materials.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

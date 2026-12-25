@@ -9,6 +9,12 @@
       "texture": "brushed_brass",
       "textureAsset": "brushed_brass",
       "target": "block"
+    },
+    {
+      "color": "#EAE6DF",
+      "texture": "mirror_reflector",
+      "textureAsset": "mirror_reflector",
+      "target": "block"
     }
   ]
 }

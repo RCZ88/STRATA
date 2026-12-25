@@ -1,6 +1,7 @@
 package bf.gfx;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -75,6 +76,15 @@ public final class AnimRuntime {
 
       public void sink(EventSink var0) {
          this.sink = var0;
+      }
+
+      /** R35: the rig key this runtime currently drives (the Main tick
+       * compares it with Renderer.playerRigKey() and REBINDS when the
+       * character selection or the debug C-key cycle switched rigs at
+       * runtime - a stale owner would keep firing the old rig's clip
+       * events). */
+      public String ownerKey() {
+         return this.ownerKey;
       }
 
       public long actionId() {
@@ -188,10 +198,49 @@ public final class AnimRuntime {
             }
 
             if (!isGameplayEvent(var4.type) && this.sink != null) {
+               // R28 W4 (A5b, FX CHAIN FIX, hop 1): an fx event consumes its
+               // AUTHORED name (params.fx) and its OWN bone/socket anchor,
+               // so the runtime hands the DefaultSink the firing context
+               // right before the dispatch: the live bridge (the rig's fx
+               // recipe bank) and the clip pose AT the fire instant,
+               // evaluated into a REUSED map (cleared once per action
+               // instance, never per event - Law 7). Same-file handoff: the
+               // EventSink signature is UNTOUCHED, the exactly-once cursor
+               // walk above is UNTOUCHED, and every other sink (gameplay
+               // listeners, the batteries' lambdas) keeps its exact
+               // behavior.
+               if ("fx".equals(var4.type) && this.sink instanceof DefaultSink w4ds) {
+                  w4ds.fx_bridge = this.bridge;
+                  w4ds.fx_modelKey = this.ownerKey;
+                  w4ds.fx_pose = this.w4FxPose();
+               }
+
                this.sink.onClipEvent(var4, this.ownerKey, this.clipName, this.actionId);
             }
          }
 
+      }
+
+      /** R28 W4 (A5b): the pose an fx event anchors against - the clip
+       * evaluated at the fire instant into a buffer owned by THIS player
+       * and reused forever (cleared ONCE per action instance so a bone
+       * that left the new clip can never leak its old transform; Law 7:
+       * zero allocation per event in steady state). */
+      private final Map<String, float[]> w4FxPoseBuf = new HashMap<>();
+      private String w4FxPoseClip = "";
+
+      private Map<String, float[]> w4FxPose() {
+         if (!this.clipName.equals(this.w4FxPoseClip)) {
+            this.w4FxPoseBuf.clear();
+            this.w4FxPoseClip = this.clipName;
+         }
+
+         DesignBridge.Clip var1 = this.clipRef();
+         if (var1 != null) {
+            DesignBridge.evalClip(var1, (float)this.presTimeSec, this.w4FxPoseBuf);
+         }
+
+         return this.w4FxPoseBuf;
       }
 
       private DesignBridge.Clip clipRef() {
@@ -393,6 +442,276 @@ public final class AnimRuntime {
       return new double[]{alloc[0], alloc[1], alloc[2], a0, a1, a2, r0, r1, r2, into[0], into[1], into[2]};
    }
 
+   // ------------------------------------------------------------------
+   // R28 W4 (A5b, FX CHAIN FIX): the shared fx-event resolver + emitter.
+   // The chain audit found both consumer hops dead: the player-lane
+   // DefaultSink fetched the authored name and dropped it (a generic
+   // 39-particle burst at entity center+1, whatever the clip asked for),
+   // and BoxmodelMob's event dispatch had no "fx" branch at all - so
+   // 116/141 corpus fx events spawned nothing. Both lanes now resolve
+   // through HERE: the model's fx recipe bank (DesignBridge.Model.fx,
+   // parsed since R15 but dead until this round) supplies
+   // count/color/color2/size/life/kind, and the EVENT's own socket (bone
+   // fallback) anchors the spawn through the same socketWorldInto the
+   // held-item grip uses. No recipe AND no resolvable anchor = today's
+   // exact generic burst (never lost). The downstream particle lane is
+   // untouched: spawnNature (the R20.2 additive entry, same P record,
+   // same 2048 budget, same update/draw) and burst() for the generic.
+   //
+   // Law 7 audit of the new per-event path: zero string work (names
+   // were latched by the DesignBridge parse; recipe hexes parse ONCE
+   // per (model, fx name) into a static latch), zero scratch allocation
+   // (the FxSpawn + double[3] are consumer-owned and reused; the pose
+   // map rides the reused buffers). The one socket resolve per ANCHORED
+   // event is socketWorldInto - the same resolver the held-item grip
+   // pays per frame.
+   // ------------------------------------------------------------------
+
+   /** the RESOLVED fx request - consumer-owned and REUSED (Law 7: one
+   * per DefaultSink / per BoxmodelMob, never allocated per event). */
+   public static final class FxSpawn {
+      public String fxName = "";
+      /** the model's fx bank carried this name */
+      public boolean hasRecipe;
+      /** the event's socket/bone resolved to a world position */
+      public boolean anchored;
+      /** particles to spawn */
+      public int count;
+      /** recipe color (rgb 0..1) */
+      public float r = 0.6F, g = 0.6F, b = 0.6F;
+      /** recipe color2 (a copy of color when not authored) */
+      public float r2 = 0.6F, g2 = 0.6F, b2 = 0.6F;
+      /** particle size in px ("size" recipe param) */
+      public float size = 2.4F;
+      /** particle life in seconds ("life" recipe param) */
+      public double life = 0.7;
+      /** authored motion shape ("kind" recipe param) */
+      public String kind = "burst";
+      /** the resolved world anchor */
+      public double x, y, z;
+   }
+
+   /** resolve one fx event into `out` (reused, caller-owned). Always fills
+   * the full descriptor: hasRecipe=false means the generic fallback - the
+   * caller's spawn call then re-emits today's material-39 burst, just
+   * repositioned to the event's anchor when one resolved. */
+   public static void resolveFx(DesignBridge bridge, String modelKey, String fxName,
+      DesignBridge.ClipEvent ev, double ex, double ey, double ez, float yawDeg, float posScale,
+      Map<String, float[]> pose, FxSpawn out, double[] scratch) {
+      out.fxName = fxName != null ? fxName : "";
+      out.hasRecipe = false;
+      out.anchored = false;
+      // the EVENT's own anchor first: socket (the author's explicit attach
+      // point), else bone; the fallback stays today's entity center+1.
+      out.x = ex;
+      out.y = ey + 1.0;
+      out.z = ez;
+      String w4anchor = ev != null ? (ev.socket != null ? ev.socket : ev.bone) : null;
+      if (w4anchor != null && !w4anchor.isEmpty() && bridge != null && scratch != null) {
+         double[] w4p = bridge.socketWorldInto(modelKey, w4anchor, ex, ey, ez, yawDeg, pose, posScale, scratch);
+         if (w4p != null) {
+            out.x = w4p[0];
+            out.y = w4p[1];
+            out.z = w4p[2];
+            out.anchored = true;
+         }
+      }
+
+      // the model's fx bank (DesignBridge.Model.fx - parsed, now consumed)
+      java.util.Map<String, Object> w4rec = null;
+      if (bridge != null && out.fxName != null && !out.fxName.isEmpty()) {
+         DesignBridge.Model w4m = bridge.model(modelKey);
+         w4rec = w4m != null ? w4m.fx.get(out.fxName) : null;
+      }
+
+      int w4evCount = ev != null ? (int)ev.paramD("count", 10.0) : 10;
+      if (w4rec == null) {
+         // no recipe: TODAY'S generic burst (material-39 look + the exact
+         // count law), repositioned to the resolved anchor.
+         out.count = Math.max(4, w4evCount);
+         out.r = out.g = out.b = out.r2 = out.g2 = out.b2 = 0.6F;
+         out.size = 2.4F;
+         out.life = 0.7;
+         out.kind = "generic";
+         return;
+      }
+
+      out.hasRecipe = true;
+      Object w4c = w4rec.get("count");
+      out.count = w4c instanceof Number var5
+         ? Math.max(1, Math.min(64, var5.intValue())) : Math.max(1, w4evCount);
+      Object w4s = w4rec.get("size");
+      out.size = w4s instanceof Number var6 ? Math.max(0.4F, var6.floatValue()) : 2.4F;
+      Object w4l = w4rec.get("life");
+      out.life = w4l instanceof Number var7 ? Math.max(0.05, var7.doubleValue()) : 0.7;
+      Object w4k = w4rec.get("kind");
+      out.kind = w4k instanceof String var8 && !var8.isEmpty() ? var8 : "burst";
+      float[] w4col = w4RecipeColors(modelKey, out.fxName, w4rec); // latched once (Law 7)
+      out.r = w4col[0];
+      out.g = w4col[1];
+      out.b = w4col[2];
+      out.r2 = w4col[3];
+      out.g2 = w4col[4];
+      out.b2 = w4col[5];
+   }
+
+   /** the recipe's hex pair, parsed ONCE per (model, fx name) and latched
+   * (Law 7 - steady-state events do zero string work). float[6] = r,g,b of
+   * "color", then r,g,b of "color2" (color copied when color2 is absent,
+   * so the per-particle alternation collapses to a single tint). */
+   private static final Map<String, Map<String, float[]>> W4_FX_COLORS = new HashMap<>();
+
+   private static float[] w4RecipeColors(String var0, String var1, java.util.Map<String, Object> var2) {
+      Map<String, float[]> var3 = W4_FX_COLORS.get(var0);
+      if (var3 == null) {
+         var3 = new HashMap<>();
+         W4_FX_COLORS.put(var0, var3);
+      }
+
+      float[] var4 = var3.get(var1);
+      if (var4 == null) {
+         float[] var5 = w4Hex(var2.get("color"), 0.6F, 0.6F, 0.6F);
+         float[] var6 = var2.get("color2") != null
+            ? w4Hex(var2.get("color2"), var5[0], var5[1], var5[2]) : var5;
+         var4 = new float[]{var5[0], var5[1], var5[2], var6[0], var6[1], var6[2]};
+         var3.put(var1, var4);
+      }
+
+      return var4;
+   }
+
+   /** "#rrggbb" -> rgb 0..1; anything malformed falls back to the given
+   * default tint (the same gray the particle lane uses for unknown
+   * materials). */
+   private static float[] w4Hex(Object var0, float var1, float var2, float var3) {
+      if (var0 instanceof String var4 && var4.length() >= 7 && var4.charAt(0) == '#') {
+         try {
+            int var6 = Integer.parseInt(var4.substring(1, 7), 16);
+            return new float[]{(float)(var6 >> 16 & 0xFF) / 255.0F,
+               (float)(var6 >> 8 & 0xFF) / 255.0F,
+               (float)(var6 & 0xFF) / 255.0F};
+         } catch (NumberFormatException var7) {
+         }
+      }
+
+      return new float[]{var1, var2, var3};
+   }
+
+   /** emit the resolved fx through the EXISTING particle lane. The recipe
+   * path spawns through Particles.spawnNature (the R20.2 additive entry:
+   * the same P record, 2048 budget, update + GL_POINTS draw as burst);
+   * the no-recipe path re-emits TODAY'S material-39 burst at the resolved
+   * anchor. Returns the particle count pushed.
+   *
+   * NOTE: burst()'s World argument is unused by the existing
+   * implementation (particles never collide at spawn), so a null world -
+   * the mob lane has no World reference at event time - passes through
+   * untouched. */
+   public static int spawnResolvedFx(Particles var0, bf.world.World var1, FxSpawn var2) {
+      if (var0 == null || var2 == null || var2.count <= 0) {
+         return 0;
+      } else if (!var2.hasRecipe) {
+         var0.burst(var1, (int)Math.floor(var2.x), (int)Math.floor(var2.y), (int)Math.floor(var2.z), 39, var2.count);
+         return var2.count;
+      }
+
+      int var3 = 0;
+
+      for (int var4 = 0; var4 < var2.count && var0.live() < 2048; var4++) {
+         double var5 = Math.random() - 0.5;
+         double var7 = Math.random() - 0.5;
+         double var9 = Math.random() - 0.5;
+         double var11 = var2.x + var5 * 0.3;
+         double var13 = var2.y + var7 * 0.3;
+         double var15 = var2.z + var9 * 0.3;
+         double var17;
+         double var19;
+         double var21;
+         float var23 = var2.size;
+         double var25 = var2.life;
+         String var27 = var2.kind;
+         if ("flash".equals(var27) || "aura".equals(var27) || "muzzle".equals(var27)) {
+            // one bright lingering point (or a tight cluster): near-zero
+            // velocity, the authored size, the authored short life
+            var17 = var5 * 0.04;
+            var19 = var7 * 0.04;
+            var21 = var9 * 0.04;
+            var23 = var2.size * 2.0F;
+         } else if ("ring".equals(var27)) {
+            // a horizontal radial pulse off the anchor
+            double var28 = Math.random() * Math.PI * 2.0;
+            double var30 = 1.1 + Math.random() * 1.1;
+            var17 = Math.cos(var28) * var30;
+            var21 = Math.sin(var28) * var30;
+            var19 = 0.1 + Math.random() * 0.15;
+            var11 = var2.x;
+            var13 = var2.y;
+            var15 = var2.z;
+         } else if ("smoke".equals(var27)) {
+            var17 = var5 * 0.06;
+            var21 = var9 * 0.06;
+            var19 = 0.25 + Math.random() * 0.2;
+            var25 = var2.life * 1.4;
+            var23 = var2.size * 1.2F;
+         } else if ("spark".equals(var27)) {
+            double var32 = Math.sqrt(var5 * var5 + var7 * var7 + var9 * var9) + 1.0E-9;
+            double var34 = 1.6 + Math.random() * 1.6;
+            var17 = var5 / var32 * var34;
+            var21 = var9 / var32 * var34;
+            var19 = var7 / var32 * var34 + 0.35;
+         } else if ("debris".equals(var27)) {
+            double var36 = Math.random() * Math.PI * 2.0;
+            double var38 = 1.2 + Math.random() * 1.4;
+            var17 = Math.cos(var36) * var38;
+            var21 = Math.sin(var36) * var38;
+            var19 = 0.8 + Math.random() * 0.6;
+         } else if ("trail".equals(var27) || "beam".equals(var27)) {
+            // R28 W4 DEFERRED: the trail/beam RIBBON geometry system is
+            // NOT built this pass (a half-built ribbon would be worse than
+            // none - see the W4 report's deferred list). The named fx emits
+            // a dense, near-still, short-lived cluster AT the socket so
+            // every authored trail event is VISIBLE and correctly anchored.
+            var17 = var5 * 0.1;
+            var19 = var7 * 0.1;
+            var21 = var9 * 0.1;
+            var23 = var2.size * 0.8F;
+            var25 = var2.life * 0.9;
+         } else {
+            // "burst"/"projectile"/unknown: the up-fanned puff
+            var17 = var5 * 1.2;
+            var19 = 0.4 + Math.random() * 0.6;
+            var21 = var9 * 1.2;
+         }
+
+         float var40 = 0.85F + (float)Math.random() * 0.3F;
+         float var42 = ((var4 & 1) == 0 ? var2.r : var2.r2) * var40;
+         float var43 = ((var4 & 1) == 0 ? var2.g : var2.g2) * var40;
+         float var44 = ((var4 & 1) == 0 ? var2.b : var2.b2) * var40;
+         var0.spawnNature(var11, var13, var15, var17, var19, var21, var42, var43, var44,
+            var23 * (0.85F + (float)Math.random() * 0.3F), var25 * (0.75 + Math.random() * 0.5));
+         var3++;
+      }
+
+      return var3;
+   }
+
+   /** R28 W4 (A5b): the anchor's yaw in the socketWorldInto convention
+   * (toDegrees(-yaw) - the exact conversion MobRenderer/Renderer apply).
+   * Entity declares no yaw; Player and Mob each own one. */
+   static float w4AnchorYawDeg(bf.entity.Entity var0) {
+      float var1 = var0 instanceof bf.entity.Player var2 ? var2.yaw
+         : var0 instanceof bf.entity.Mob var3 ? var3.yaw : 0.0F;
+      return (float)Math.toDegrees(-(double)var1);
+   }
+
+   /** R28 W4 (A5b): the rig scale for socket math - the vanguard TP body
+   * renders at the 28/34 frame scale (PaperDollRenderer's exact
+   * rBodyScale), every other rig at 1.0. */
+   static float w4ScaleFor(String var0) {
+      return var0 != null && var0.equals(PaperDollRenderer.PLAYER_TP_RIG)
+         ? PaperDollRenderer.PLAYER_TP_RIG_SCALE : 1.0F;
+   }
+
    /** S6/S5 consumers: the DEFAULT runtime sink - real audio, real
     * particles, real camera impulse. Every canon cosmetic type has a
     * genuine consumer here (the historical "SFX bank reader / FX
@@ -414,6 +733,30 @@ public final class AnimRuntime {
        * they still record in observe - only the player's duplicate AUDIO
        * is suppressed. */
       public final boolean suppressFootstepAudio;
+      /** R28 W4 (A5b, FX CHAIN FIX): the fx-event context the AnimRuntime
+       * Player pushes just before dispatching an fx event (same-file
+       * handoff - the EventSink interface is UNTOUCHED, so every existing
+       * sink keeps compiling and behaving). Null/empty when this sink is
+       * driven by anything else: the fx branch then falls back to today's
+       * generic burst. fx_pose is the REUSED per-player pose buffer
+       * evaluated at the fire instant (Law 7). */
+      DesignBridge fx_bridge;
+      String fx_modelKey;
+      Map<String, float[]> fx_pose;
+      /** R28 W4 (A5b): reused resolve + spawn scratch - zero steady-state
+       * allocation per fx event (Law 7). */
+      private final FxSpawn w4fx = new FxSpawn();
+      private final double[] w4scratch = new double[3];
+      /** R28 W4 (A5b) probe surface: the last RESOLVED fx request this sink
+       * consumed (authored name, world anchor, recipe flag, particle
+       * count) + the total fx events handled. Written every fx event;
+       * the R28 battery pins the named path, the anchoring and the
+       * exactly-once law through these. */
+      public String lastFxName;
+      public double lastFxX, lastFxY, lastFxZ;
+      public int lastFxCount;
+      public boolean lastFxHasRecipe;
+      public int fxEventCount;
 
       public DefaultSink(bf.game.GameState var0, bf.world.World var1, bf.entity.Entity var2, Particles var3) {
          this(var0, var1, var2, var3, false);
@@ -454,9 +797,38 @@ public final class AnimRuntime {
                   break;
                }
                case "fx": {
-                  String var13 = var0.paramS("fx", var0.name);
-                  if (this.state != null) {
-                     this.particles.burst(this.world, (int)Math.floor(var5), (int)Math.floor(var7), (int)Math.floor(var9), 39, Math.max(4, (int)var0.paramD("count", 10.0)));
+                  // R28 W4 (A5b, FX CHAIN FIX, hop 1): the AUTHORED name
+                  // (params.fx, e.g. "cutter_trail") was fetched into a
+                  // local and DROPPED here before - every fx event spawned
+                  // the same material-39 burst at entity center+1, whatever
+                  // the clip asked for. Now the name routes: the rig model's
+                  // fx bank (DesignBridge.Model.fx, parsed since R15 but
+                  // dead until this round) drives count/color/color2/size/
+                  // life/kind, and the EVENT's own socket (bone fallback)
+                  // anchors the spawn through the same socketWorldInto the
+                  // held-item grip uses - the pose rides fx_pose, pushed by
+                  // the Player right above the dispatch. No recipe and no
+                  // resolvable anchor = today's exact generic burst (never
+                  // lost). The state gate became the particles gate it
+                  // always implied: the branch uses the particle system,
+                  // not the GameState.
+                  String w4fxName = var0.paramS("fx", var0.name);
+                  this.fxEventCount++;
+                  if (this.particles != null) {
+                     String w4key = this.fx_modelKey != null ? this.fx_modelKey : var1;
+                     double w4ex = this.anchor != null ? this.anchor.x : 0.0;
+                     double w4ey = this.anchor != null ? this.anchor.y : 0.0;
+                     double w4ez = this.anchor != null ? this.anchor.z : 0.0;
+                     resolveFx(this.fx_bridge, w4key, w4fxName, var0, w4ex, w4ey, w4ez,
+                        w4AnchorYawDeg(this.anchor), w4ScaleFor(w4key), this.fx_pose,
+                        this.w4fx, this.w4scratch);
+                     this.lastFxName = this.w4fx.fxName;
+                     this.lastFxX = this.w4fx.x;
+                     this.lastFxY = this.w4fx.y;
+                     this.lastFxZ = this.w4fx.z;
+                     this.lastFxCount = this.w4fx.count;
+                     this.lastFxHasRecipe = this.w4fx.hasRecipe;
+                     spawnResolvedFx(this.particles, this.world, this.w4fx);
                   }
                   break;
                }

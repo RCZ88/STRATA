@@ -194,6 +194,35 @@ public:
     }
     bool LogMessage(Rml::Log::Type type, const Rml::String& message) override {
         const char* tag = type == Rml::Log::LT_ERROR ? "ERROR" : (type == Rml::Log::LT_WARNING ? "WARN" : "INFO");
+        // STRATA R27: aggregate the leaked-element address-chain flood at the
+        // LOG layer too (belt + braces with the instancer-side gate). The dump
+        // prints one line per leaked element, each beginning with 4 spaces and
+        // carrying a full parent chain - a 100k-line console flood. When a
+        // chain line arrives we count and drop it; the dump footer emits the
+        // single summary. STRATA_RML_LEAK_DUMP=1 passes everything through
+        // unchanged for diagnostics.
+        static const char* leak_env = std::getenv("STRATA_RML_LEAK_DUMP");
+        static const bool leak_full = leak_env && leak_env[0] == '1';
+        if (!leak_full) {
+            static bool in_leak_dump = false;
+            static long suppressed = 0;
+            if (!in_leak_dump && message.rfind("--- Found ", 0) == 0) {
+                in_leak_dump = true;
+                suppressed = 0;
+                fprintf(stderr, "[rml-bridge][%s] %s\n", tag, message.c_str());
+                return true;
+            }
+            if (in_leak_dump) {
+                if (message == "------") {
+                    in_leak_dump = false;
+                    fprintf(stderr, "[rml-bridge][%s] (leak address chain: %ld line(s) aggregated)\n",
+                        "WARN", suppressed);
+                } else {
+                    suppressed++;
+                }
+                return true;
+            }
+        }
         fprintf(stderr, "[rml-bridge][%s] %s\n", tag, message.c_str());
         return true;
     }
@@ -470,6 +499,10 @@ static JavaVM* g_vm = nullptr;
 static jclass g_proto_class = nullptr;   // bf.ui.prototype.RmlHost
 static jclass g_prod_class = nullptr;    // bf.ui.rml.RmlUi
 static std::vector<Rml::EventListener*> g_listeners;
+// R25 (W-N): set when Rml::Initialise succeeded, cleared by the ONE shared
+// full-shutdown below. Guards against a second Rml::Shutdown() (crashes) and
+// lets either host's nShutdown finish the whole teardown idempotently.
+static bool g_rml_initialized = false;
 
 // When >0, event forwarding from programmatic sets is suppressed (the
 // Java side sets control values itself and must not receive its own echo).
@@ -487,6 +520,28 @@ static int g_suppress_forward = 0;
 // further down; forward-declared here so the release protocol lives in
 // exactly one place.)
 static void rml_bridge_release_state();
+
+/** R25 (W-N): the ONE full teardown for the shared bridge. Closes every
+ *  named document through the live context, drops every cached pointer,
+ *  then runs Rml::Shutdown() so all remaining contexts, documents, data
+ *  models and elements are destroyed while the caller's GL context is
+ *  still current. After this the element pools are empty, so the .so's
+ *  static destructors at process exit find NOTHING to walk - this kills
+ *  both the leaked-element WARN flood (one address-chain line per element)
+ *  and the exit SIGSEGV that followed it. Idempotent: a second call is a
+ *  no-op, so RmlHost.shutdown() + RmlUi.shutdown() can never double-shut. */
+static void rml_bridge_full_shutdown() {
+    if (!g_rml_initialized) return;
+    g_rml_initialized = false;
+    if (g_context) {
+        for (auto& kv : g_docs) {
+            if (kv.second) kv.second->Close();
+        }
+    }
+    rml_bridge_release_state();
+    Rml::Shutdown();
+    fprintf(stderr, "[rml-bridge] shutdown: documents closed, Rml::Shutdown done\n");
+}
 
 // ---------------------------------------------------------------------------
 // Prototype click forwarding (R13 harness, unchanged semantics).
@@ -655,6 +710,22 @@ public:
             if (button == 2) return;
         }
 
+        // R28-verify F2 (VERIFY & COMPLETE round): forward the press-time
+        // modifier state with every event. Upstream RmlUi splits the
+        // modifier into booleans ("shift_key"/"ctrl_key"/"alt_key"/
+        // "meta_key"); repack into the GLFW bit convention the Java UI
+        // layer speaks (SHIFT=1, CONTROL=2, ALT=4, SUPER=8 - the same bits
+        // RmlUi's key_modifier_state uses, so both worlds agree). Without
+        // this the bridge dropped modifiers entirely: the inventory's
+        // SHIFT-CLICK QUICK-MOVE (Screens.clickInvSlot's `mods & 1`)
+        // was unreachable in the production host - the footer advertised an
+        // interaction no input could trigger.
+        int mods = 0;
+        if (e.GetParameter<int>("shift_key", 0)) mods |= 1;
+        if (e.GetParameter<int>("ctrl_key", 0)) mods |= 2;
+        if (e.GetParameter<int>("alt_key", 0)) mods |= 4;
+        if (e.GetParameter<int>("meta_key", 0)) mods |= 8;
+
         // STAGE-3A FIX (the SETTINGS-click bug): this listener lives on the
         // DOCUMENT ROOT, so during the bubble phase GetCurrentElement() is
         // the root - walking up from it found no data-action and every
@@ -704,14 +775,14 @@ public:
         if (!g_vm || !g_prod_class) return;
         if (g_vm->GetEnv((void**)&env, JNI_VERSION_1_8) != JNI_OK || !env) return;
         jmethodID m = env->GetStaticMethodID(g_prod_class, "onUiEvent",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;III)V");
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)V");
         if (!m) return;
         jstring jdoc = env->NewStringUTF(doc.c_str());
         jstring jid = env->NewStringUTF(elId.c_str());
         jstring jaction = env->NewStringUTF(action.c_str());
         jstring jvalue = env->NewStringUTF(value.c_str());
         env->CallStaticVoidMethod(g_prod_class, m, jdoc, jid, jaction, jvalue,
-                                  (jint)index, (jint)type, (jint)button);
+                                  (jint)index, (jint)type, (jint)button, (jint)mods);
         env->DeleteLocalRef(jdoc);
         env->DeleteLocalRef(jid);
         env->DeleteLocalRef(jaction);
@@ -875,6 +946,7 @@ Java_bf_ui_prototype_RmlHost_nInit(JNIEnv* env, jclass cls, jint width, jint hei
     Rml::SetSystemInterface(&g_system);
     Rml::SetRenderInterface(&g_render);
     if (!Rml::Initialise()) return -2;
+    g_rml_initialized = true;
 
     g_live_fonts.push_back(slurp(g_data_dir + "/fonts/DejaVuSans.ttf"));
     g_live_fonts.push_back(slurp(g_data_dir + "/fonts/DejaVuSans-Bold.ttf"));
@@ -1089,14 +1161,11 @@ Java_bf_ui_prototype_RmlHost_nResize(JNIEnv*, jclass, jint w, jint h) {
 
 JNIEXPORT void JNICALL
 Java_bf_ui_prototype_RmlHost_nShutdown(JNIEnv*, jclass) {
-    // STAGE-2 FIX: same release protocol as the production host (the two
-    // hosts share these globals through one .so).
-    if (g_context) {
-        for (auto& kv : g_docs) {
-            if (kv.second) kv.second->Close();
-        }
-    }
-    rml_bridge_release_state();
+    // R25 (W-N): the prototype host used to close documents but NEVER ran
+    // Rml::Shutdown(), so every R13-harness process leaked its whole element
+    // pool to the static-destructor leak dump at exit. Both hosts now share
+    // the one guarded full teardown.
+    rml_bridge_full_shutdown();
     fprintf(stderr, "[rml-bridge] shutdown: context + documents released\n");
 }
 
@@ -1115,6 +1184,7 @@ Java_bf_ui_rml_RmlUi_nInit(JNIEnv* env, jclass cls, jint width, jint height,
         rml_bridge_release_state();
         return -2;
     }
+    g_rml_initialized = true;
 
     if (!g_context) {
         g_context = Rml::CreateContext("strata", Rml::Vector2i(width, height));
@@ -1293,7 +1363,8 @@ Java_bf_ui_rml_RmlUi_nDebugScrollInfo(JNIEnv* env, jclass, jstring j_doc) {
             n_scrollers++;
             out += "[scroll " + e->GetTagName() + (e->GetId().empty() ? "" : "#" + e->GetId())
                  + " scrollH=" + std::to_string((int)e->GetScrollHeight())
-                 + " clientH=" + std::to_string((int)e->GetClientHeight());
+                 + " clientH=" + std::to_string((int)e->GetClientHeight())
+                 + " scrollTop=" + std::to_string((int)e->GetScrollTop());
             Rml::Element* sb = nullptr;
             for (int i = 0; i < e->GetNumChildren(true); i++) {
                 Rml::Element* c = e->GetChild(i);
@@ -1544,6 +1615,16 @@ Java_bf_ui_rml_RmlUi_nMouseButtonDown(JNIEnv*, jclass, jint button) {
     if (g_context) g_context->ProcessMouseButtonDown(button, 0);
 }
 
+// R28-verify F2: the modifier-aware press path - the Java host's
+// mouseDown(button, mods) receives GLFW modifier bits from the input
+// controller, and RmlUi's key_modifier_state uses the SAME bit layout
+// (shift=1<<0, ctrl=1<<1, alt=1<<2, meta=1<<3), so the state passes through
+// verbatim and rides the event into ProdForwardListener's mods packing.
+JNIEXPORT void JNICALL
+Java_bf_ui_rml_RmlUi_nMouseButtonDownMods(JNIEnv*, jclass, jint button, jint mods) {
+    if (g_context) g_context->ProcessMouseButtonDown(button, (int)mods);
+}
+
 JNIEXPORT void JNICALL
 Java_bf_ui_rml_RmlUi_nMouseButtonUp(JNIEnv*, jclass, jint button) {
     if (g_context) g_context->ProcessMouseButtonUp(button, 0);
@@ -1644,23 +1725,12 @@ Java_bf_ui_rml_RmlUi_nIsPointOverUi(JNIEnv*, jclass, jint x, jint y) {
 
 JNIEXPORT void JNICALL
 Java_bf_ui_rml_RmlUi_nShutdown(JNIEnv*, jclass) {
-    // STAGE-2 FIX: unload documents through the live context, then release
-    // every cached pointer (process-exit path; keeps state consistent if a
-    // shutdown is ever followed by more JNI traffic in the same process).
-    if (g_context) {
-        for (auto& kv : g_docs) {
-            if (kv.second) kv.second->Close();
-        }
-    }
-    rml_bridge_release_state();
-    // STAGE-3A FIX (the post-report hs_err SIGSEGV): without a full Rml::Shutdown
-    // the ~2200 live elements outlive the gate's System.exit and the .so's static
-    // teardown walks their freed parent chains (Rml::Element::GetAddress+0x17,
-    // si_addr this+0x38) - the identical crash every rmlui-mode gate run left
-    // behind, including the archived Stage-2 evidence run. The official
-    // shutdown destroys the contexts (and with them every element + data
-    // model), so the static-time leak detector finds nothing to walk.
-    Rml::Shutdown();
+    // R25 (W-N): the guarded full teardown (documents -> cached pointers ->
+    // Rml::Shutdown, exactly once). Without it the ~2200 live elements
+    // outlived the process and the .so's static element-pool destructor
+    // walked their freed parent chains (Rml::Element::GetAddress+0x17) -
+    // the leaked-element WARN flood plus the 9/9-session exit SIGSEGV.
+    rml_bridge_full_shutdown();
     fprintf(stderr, "[rml-bridge] shutdown: context + documents released\n");
 }
 

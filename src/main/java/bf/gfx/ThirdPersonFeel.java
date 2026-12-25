@@ -59,12 +59,17 @@ public final class ThirdPersonFeel {
     // ==========================================================================
     /** zoom step per wheel notch (m). */
     public static final float ZOOM_STEP_M = 0.4F;
-    /** hard boom floor (m) - the ARM_MIN the sphere sweep also enforces. */
-    public static final float ZOOM_MIN_M = 1.6F;
-    /** hard boom ceiling (m). */
-    public static final float ZOOM_MAX_M = 6.5F;
-    /** the spring-arm's own minimum (m) - the near-clip safety floor. */
-    public static final float ARM_MIN_M = 0.5F;
+    /** hard boom floor (m) - R28 W5: 1.6 -> 3.0 so wheel zoom matches the
+     *  tpDistance row's min (the old 1.6 let the wheel undercut the row). */
+    public static final float ZOOM_MIN_M = 3.0F;
+    /** hard boom ceiling (m) - R28 W5: 6.5 -> 8.0 (the row's max). */
+    public static final float ZOOM_MAX_M = 8.0F;
+    /** the spring-arm's own minimum (m) - the near-clip safety floor.
+     *  R28 W5: 0.5 -> 1.2: 0.5 m from the EYE anchor sits inside the
+     *  character's head/shoulder volume; 1.2 m keeps the 0.28 m camera
+     *  sphere + 0.06 near plane outside it, so the camera can never clip
+     *  into the player at close range. */
+    public static final float ARM_MIN_M = 1.2F;
     /** combat zoom multiplier (boom * this while in an owned attack state). */
     public static final float COMBAT_ZOOM_MULT = 0.75F;
 

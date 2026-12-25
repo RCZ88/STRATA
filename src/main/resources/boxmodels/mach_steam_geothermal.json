@@ -1,0 +1,314 @@
+{
+  "name": "Steam Geothermal Bore",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -18,
+            0,
+            -18
+          ],
+          "size": [
+            36,
+            4,
+            36
+          ],
+          "color": "#8c8982"
+        },
+        {
+          "origin": [
+            -6,
+            4,
+            -6
+          ],
+          "size": [
+            12,
+            3,
+            12
+          ],
+          "color": "#2a2d33"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "vent_stack",
+      "pivot": [
+        0,
+        7,
+        -10
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4,
+            7,
+            -14
+          ],
+          "size": [
+            8,
+            22,
+            8
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -5,
+            12,
+            -15
+          ],
+          "size": [
+            10,
+            2,
+            10
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -5,
+            20,
+            -15
+          ],
+          "size": [
+            10,
+            2,
+            10
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -2,
+            9,
+            -15
+          ],
+          "size": [
+            4,
+            4,
+            1
+          ],
+          "color": "#ff6a1a"
+        },
+        {
+          "origin": [
+            -5,
+            29,
+            -15
+          ],
+          "size": [
+            10,
+            2,
+            10
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "turbine",
+      "pivot": [
+        10,
+        7,
+        4
+      ],
+      "cubes": [
+        {
+          "origin": [
+            6,
+            4,
+            0
+          ],
+          "size": [
+            12,
+            10,
+            14
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            10,
+            12,
+            -8
+          ],
+          "size": [
+            2,
+            2,
+            10
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "rotor",
+      "pivot": [
+        12,
+        15,
+        7
+      ],
+      "cubes": [
+        {
+          "origin": [
+            10,
+            14,
+            5
+          ],
+          "size": [
+            4,
+            3,
+            4
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            15,
+            15,
+            6
+          ],
+          "size": [
+            5,
+            1,
+            2
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            4,
+            15,
+            6
+          ],
+          "size": [
+            5,
+            1,
+            2
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            11,
+            15,
+            10
+          ],
+          "size": [
+            2,
+            1,
+            5
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            11,
+            15,
+            2
+          ],
+          "size": [
+            2,
+            1,
+            5
+          ],
+          "color": "#5a5f66"
+        }
+      ],
+      "parent": "turbine"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        16,
+        4,
+        16
+      ]
+    }
+  },
+  "animations": {
+    "geyser_idle": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "vent_stack",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.5,
+          "bone": "vent_stack",
+          "pos": [
+            0,
+            1.5,
+            0
+          ]
+        },
+        {
+          "t": 1.0,
+          "bone": "vent_stack",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 2.0,
+          "bone": "vent_stack",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "rotor",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.0,
+          "bone": "rotor",
+          "rot": [
+            0,
+            180,
+            0
+          ]
+        },
+        {
+          "t": 2.0,
+          "bone": "rotor",
+          "rot": [
+            0,
+            360,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

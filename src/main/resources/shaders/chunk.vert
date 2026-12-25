@@ -73,7 +73,7 @@ void main() {
     vNormal = aNormal;
     vSky = aSky;
     vBlk = aBlk;
-    vAO = min(aAO, 1.0);
+    vAO = (aAO > 6.0) ? aAO : min(aAO, 1.0);   // R28: the stress/power band (8..23) passes through for chunk.frag's decoder (was clamped dead)
     vEmis = aEmis;
     vShock = shock;
     gl_Position = uVP * vec4(p, 1.0);

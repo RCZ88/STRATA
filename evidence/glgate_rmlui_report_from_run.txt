@@ -1,0 +1,68 @@
+GLGATE REPORT
+PASS world boots and renders (chunks=508)
+PASS FOV choke point live (fov 55 -> 95 -> restored)
+PASS rmlui: RmlUi production host booted (rmlui: init=223.4ms render-ema=NaNms push=0.01ms keys=10 fb=1280x1080 dpi=1.00 stack=0)
+PASS rmlui: pause layout proven (resume button box 396x45)
+PASS rmlui: settings rows registry-driven (15 graphics rows in the model)
+PASS rmlui: confirm NO clicked through the native event path
+PASS rmlui: SETTINGS button click navigated to the graphics tab
+PASS r27 scroll: the settings list wheels down (scrollTop 0 -> 478, native wheel path live)
+PASS rmlui: APPLY clicked through the native path
+PASS rmlui: hotbar rows bound (9 slots)
+PASS rmlui: pack rows bound (36 slots)
+PASS rmlui: machine block located at -2,49,-6 - driving the real engine open path
+PASS rmlui: machine workspace bound through the engine path (WATERWHEEL GENERATOR / IDLE)
+PASS rmlui: machine CLOSE click cleared the engine flag (no bounce-back)
+PASS rmlui: fixture files restored after the battery
+PASS rmlui stage3a: the water program resolves the region curl uniforms (uCurlAmp/uCurlWaveLen/uCurlFreq) + the uCamUnder gate
+PASS rmlui stage3a: both fog-bearing shaders declare u_glassAndChamfer (the Gloom-ZONE density carrier, UBO 0/1 untouched)
+PASS rmlui stage3a: the binding-2 biome atmosphere block is a live GL buffer
+PASS r28 value-chain: set_row.toggle flipped the graphics.taa pending false -> true (bridge id -> onSettingValue -> stage)
+PASS r28 value-chain: the flip reached the LIVE renderer (renderer.rtx.taa false -> true)
+PASS r28 value-chain: the stage->apply law left the registry in sync
+PASS r28 value-chain: the pushed row carries the new value (value=1 valueText=true)
+PASS r28 value-chain: the flip PERSISTED to settings.json ("taa":true observed on disk)
+PASS r28 value-chain: the reverse toggle restored taa (pending false, renderer.rtx.taa false)
+PASS r28 slider: set_row.slider staged exposure 0.717 -> 0.7000000000000001 (quantized onto the row's 0.05 step grid)
+PASS r28 slider: the staged exposure reached the LIVE tone map (renderer.rtx.exposure 1.00 -> 0.70)
+PASS r28 slider: the pushed camera row reads 0.70 (valueText bound to the staged value)
+PASS r28 slider: the staged exposure PERSISTED to settings.json ("exposure":0.7* on disk)
+PASS r28 slider: exposure restored through the same path (1.00)
+PASS r28 option: set_row.option staged graphics.shadowQuality HIGH -> OFF (the option button's data-value)
+PASS r28 option: the tier reached the LIVE renderer (renderer.rtx.shadows=false)
+PASS r28 option: the pushed row selected index 0 (OFF - the option highlight channel)
+PASS r28 option: the tier PERSISTED to settings.json ("shadowQualityIdx":0.0 on disk)
+PASS r28 option: shadow quality restored (HIGH, renderer.rtx.shadows=true)
+PASS r28 inventory: the hotbar slot click LIFTED the stack through the native slot action (held 12x Hewn Rod, slot emptied - no dupe)
+PASS r28 inventory: the pack slot click PLACED the held stack (slot 9 = 12x through the filtered-row index path)
+PASS r28 inventory: the click SELECTED the slot - the analysis panel bound Hewn Rod (inv.selIcon=1100)
+PASS r28 inventory: the full move cycle conserved the count exactly (15 items, no dupes/loss)
+PASS r28b rmb: the RIGHT-CLICK SPLIT lifted half (held 4, slot keeps 4) through the true right-button forward
+PASS r28b rmb: the RIGHT-CLICK PLACE-ONE dropped exactly one (slot2=1, held 3)
+PASS r28b shift: SHIFT-CLICK QUICK-MOVED the hotbar stack to the pack through the forwarded modifier (count conserved)
+PASS r31 sort: SORT PACK consolidated 4 -> 1 probe stacks (reorder + merge); per-id totals + gear identity conserved; hotbar bit-identical
+PASS r31 hotbar keys: key 2 PLACED the held stack on hotbar slot 1 through inv.hk.2 (21x, totals conserved)
+PASS r31 hotbar keys: key 1 MERGED 21 into hotbar slot 0 (dynamic room law, remainder=0, totals conserved)
+PASS r31 hotbar keys: an empty hand leaves the keys inert (dead-key law; slots 0/2 unchanged)
+PASS r31 atomic settings: two live saves landed atomically (no .tmp left, settings.json complete JSON)
+PASS r28 search: the search box holds the typed term natively (search-set value="taa")
+PASS r28 search: ui_search filtered the graphics rows (15 -> 1 rows; 1/15 registry rows match "taa")
+PASS r28 search: clearing the box restored the full list (15 rows)
+PASS r28 fixture: settings.json/controls.json restored after the value-change battery
+PASS r30 uiscale: 100% -> density 1.0000 == cappedDensity(1.0) at 1024x768
+PASS r30 uiscale: 200% -> density 1.0417 == cappedDensity(2.0) at 1024x768 (the window cap law holds)
+PASS r30 uiscale: the UI REALLY scaled (btn-continue 380.0px -> 396.0px, x1.042)
+PASS r30 uiscale: no overflow at density 1.0417 (btn box 75,148 396x45 inside 1024x768)
+PASS r30 uiscale: fixture uiScale (150%) restored + settings.json bytes put back
+PASS r30 tooltip: hover through the REAL native mouse path lit the slot tooltip (probe="Hewn Rod|RAW MATERIAL / CARGO|MATERIAL|1")
+PASS r30 tooltip: mouseout hid the tooltip (probe="Hewn Rod|RAW MATERIAL / CARGO|MATERIAL|0")
+PASS r30 tooltip: capture taken with the tooltip lit (r30_inventory_tooltip_1024x768.png)
+PASS rmlui stage3a: S1_overgrown_shelf fog UBO reads back the authored palette (0.663/0.761/0.722 a=1.00)
+PASS rmlui stage3a: the shelf renders the authored gentle ripple (curl 0.05m @ 48m @ 0.06Hz)
+PASS rmlui stage3a: S2_ashen_foundry_basin fog UBO reads back the authored palette (0.180/0.141/0.129 a=1.60)
+PASS rmlui stage3a: S3_abyssal_trench_air fog UBO reads back the authored palette (0.275/0.322/0.361 a=2.20)
+PASS rmlui stage3a: S4_fractured_spire fog UBO reads back the authored palette (0.847/0.886/0.933 a=0.60)
+PASS rmlui stage3a: S3_abyssal_trench_dive fog UBO reads back the authored palette (0.165/0.204/0.235 a=1.50)
+PASS rmlui stage3a: the trench dive renders the authored rollers (curl 0.35m @ 64m @ 0.08Hz)
+GL debug errors: 0
+RESULT: PASS

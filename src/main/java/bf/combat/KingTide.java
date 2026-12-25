@@ -112,11 +112,23 @@ public final class KingTide {
     public static final float[] POISE_POOLS = {100.0F, 60.0F, 120.0F, 180.0F, 300.0F};
 
     // ==========================================================================
-    // 1.4 DODGE — the R1-brief table, pinned. The LIVE engine windows are the
-    // A4 canon (CombatClock: dash 400 ms [100,300), Q-roll 500 ms [120,360));
-    // the brief's five-clip table is recorded here so the two contracts can
-    // be diffed, and the playback-invariance law is enforced by the battery.
+    // 1.4 DODGE — the R1-brief table, pinned. R33B: the table is promoted
+    // from recorded data to the LIVE evasion authority (docs/R33B_ENGINE_ROUND_DESIGN.md
+    // section 2) - PlayerActions routes every dodge-family input to one of
+    // these clips, and Player.dodgeClip executes the per-clip duration,
+    // absolute i-frame window, stamina cost and ease-curve displacement.
+    // The legacy R2-d executors (Player.dodge/roll/airDash) stay as the
+    // pinned compat surface their batteries encode.
     // ==========================================================================
+    /** R33B: stable clip indices for the live router (PlayerActions).
+     * BACKSTEP = the no-input/back evade, DODGE_L/R = strafe, ROLL_FWD =
+     * the forward roll, SLIDE = the sprint-forward slide evade. */
+    public static final int CLIP_BACKSTEP = 0;
+    public static final int CLIP_DODGE_LEFT = 1;
+    public static final int CLIP_DODGE_RIGHT = 2;
+    public static final int CLIP_ROLL_FWD = 3;
+    public static final int CLIP_SLIDE = 4;
+
     public static final class DodgeClip {
         public final String name;
         public final int durationTicks;
@@ -140,6 +152,56 @@ public final class KingTide {
         /** §1.3: the window is ABSOLUTE ticks - never scaled by playback. */
         public boolean invulnerableAt(int tick) {
             return tick >= iframeStartTick && tick < iframeEndTick;
+        }
+
+        /** R33B (design doc section 2): the clip's normalized displacement
+         * ease d(u), u in [0,1] - d(0)=0, d(1)=1, monotone. Integrating the
+         * per-tick deltas D*(d(u)-d(u_prev)) reproduces the clip's authored
+         * distance EXACTLY (no drift, no rounding accumulation).
+         *  - backstep / dodge_l / dodge_r / roll_forward: the R1 curves
+         *    (ease-out quadratic / smoothstep / ease-out cubic);
+         *  - slide: piecewise sqrt(0..0.3) -> linear(0.3..0.8) ->
+         *    ease-out(0.8..1) with C1-continuous slopes (c = 1.25*sqrt(0.3)
+         *    solves the 2*(1-v2) == m continuity system exactly). */
+        public float ease(float u) {
+            if (u <= 0.0F) {
+                return 0.0F;
+            }
+            if (u >= 1.0F) {
+                return 1.0F;
+            }
+            switch (this.name) {
+                case "backstep":
+                    return 1.0F - (1.0F - u) * (1.0F - u);
+                case "dodge_left":
+                case "dodge_right":
+                    return u * u * (3.0F - 2.0F * u);
+                case "roll_forward":
+                    float e = 1.0F - u;
+                    return 1.0F - e * e * e;
+                case "slide": {
+                    final float a = 0.3F, b = 0.8F;
+                    // C1 continuity at BOTH knots: sqrt slope c/(2*sqrt(a))
+                    // == linear slope m, and m == 2*(1-v2)/(1-b) at b (the
+                    // 1/(1-b) chain-rule term) - solving gives
+                    // c = 10*sqrt(a)/(3 + 10*a) = 5*sqrt(0.3)/3 exactly.
+                    final float c = 5.0F * (float) Math.sqrt(a) / 3.0F;
+                    final float s = (float) Math.sqrt(a);
+                    if (u < a) {
+                        return c * (float) Math.sqrt(u);
+                    }
+                    final float v1 = c * s;
+                    final float m = c / (2.0F * s);
+                    if (u < b) {
+                        return v1 + m * (u - a);
+                    }
+                    final float v2 = v1 + m * (b - a);
+                    final float w = (u - b) / (1.0F - b);
+                    return v2 + (1.0F - v2) * (1.0F - (1.0F - w) * (1.0F - w));
+                }
+                default:
+                    return u;
+            }
         }
     }
 

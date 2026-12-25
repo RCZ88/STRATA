@@ -351,8 +351,31 @@ public final class WaveField {
 
     /** one-shot height query (allocates nothing; uses the field's scratch). */
     public double heightAt(double worldX, double worldZ, double tSec) {
+        // R32 (found by the masked-height determinism check): publish the
+        // phases FIRST. evaluate64() publishes them internally, but the
+        // Newton inversion in sample() runs BEFORE that - the first query
+        // after any time jump recovered its undisplaced origin against the
+        // PREVIOUS publish's phases (a one-frame-stale buoyancy surface).
+        publishPhases(tSec);
         sample(worldX, worldZ, tSec, scratch);
         return scratch.y;
+    }
+
+    /**
+     * R32 (water-body eligibility): the MASKED height query. Consumers that
+     * know their water body's eligibility (boats, the swim lane, probes) pass
+     * the per-cell geometric weight; an ineligible body (a puddle, a pond, a
+     * river, the shoreline fringe) reads the flat base level, exactly like
+     * the GPU's `gy *= aGeoWeight`. The linear scale matches water.vert
+     * bit-for-bit, so the single-evaluation law holds on the masked path
+     * too. The UNMASKED heightAt stays for the F3 debug overlay, which
+     * intentionally reads the raw analytic field (documented difference).
+     */
+    public double heightAt(double worldX, double worldZ, double tSec, float geoWeight) {
+        if (geoWeight <= 0.001F) {
+            return 0.0;
+        }
+        return heightAt(worldX, worldZ, tSec) * (double)geoWeight;
     }
 
     // ==========================================================================

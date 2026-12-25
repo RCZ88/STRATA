@@ -1,0 +1,318 @@
+{
+  "name": "Aether Reactor",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -17,
+            0,
+            -17
+          ],
+          "size": [
+            34,
+            4,
+            34
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -13,
+            4,
+            -13
+          ],
+          "size": [
+            26,
+            2,
+            26
+          ],
+          "color": "#2a2d33"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "torus",
+      "pivot": [
+        0,
+        17,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -13,
+            15,
+            9
+          ],
+          "size": [
+            26,
+            4,
+            6
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -13,
+            15,
+            -15
+          ],
+          "size": [
+            26,
+            4,
+            6
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            9,
+            15,
+            -13
+          ],
+          "size": [
+            6,
+            4,
+            26
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -15,
+            15,
+            -13
+          ],
+          "size": [
+            6,
+            4,
+            26
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            8,
+            14,
+            8
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -14,
+            14,
+            -14
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -11,
+            17,
+            11
+          ],
+          "size": [
+            22,
+            1,
+            1
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -11,
+            17,
+            -16
+          ],
+          "size": [
+            22,
+            1,
+            1
+          ],
+          "color": "#c79a4b"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "core",
+      "pivot": [
+        0,
+        10,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4,
+            6,
+            -4
+          ],
+          "size": [
+            8,
+            18,
+            8
+          ],
+          "color": "#32e6ff"
+        },
+        {
+          "origin": [
+            -2,
+            8,
+            -2
+          ],
+          "size": [
+            4,
+            14,
+            4
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -1.5,
+            24,
+            -1.5
+          ],
+          "size": [
+            3,
+            3,
+            3
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "emitter",
+      "pivot": [
+        0,
+        17,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1,
+            15,
+            3
+          ],
+          "size": [
+            2,
+            2,
+            6
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -1,
+            15,
+            -9
+          ],
+          "size": [
+            2,
+            2,
+            6
+          ],
+          "color": "#c79a4b"
+        }
+      ],
+      "parent": "torus"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        15,
+        4,
+        15
+      ]
+    }
+  },
+  "animations": {
+    "aether_spin": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "core",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.25,
+          "bone": "core",
+          "rot": [
+            0,
+            180,
+            0
+          ]
+        },
+        {
+          "t": 2.5,
+          "bone": "core",
+          "rot": [
+            0,
+            360,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "torus",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.25,
+          "bone": "torus",
+          "pos": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "t": 2.5,
+          "bone": "torus",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

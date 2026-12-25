@@ -44,10 +44,19 @@ void main() {
     world.xz += wind * (c.y * len) * -0.0;
 
     // soft fade near the ring edge so drops never pop in
+    // R28 W3: (a) the near-camera fade now starts at 45% of the ring (was
+    // 32% — the old fade-in began at 9.6 m, so the space right in front of
+    // the player looked dry); (b) per-drop density: a drop whose hash is
+    // above the storm intensity goes fully transparent, so light rain is
+    // actually sparse and storms actually thicken; (c) head/tail alpha
+    // gradient along the streak (c.y): bright head, fading tail — the old
+    // constant-alpha quad read as a flat harsh needle.
     float d = distance(world.xz, uCamPos.xz);
-    float fade = 1.0 - smoothstep(span * 0.32, span * 0.5, d);
+    float fade = 1.0 - smoothstep(span * 0.45, span * 0.5, d);
     fade *= 0.55 + 0.45 * hash1(float(id) * 91.7 + 5.0);
-    vAlpha = uAmount * fade * (1.0 - uIndoor);
+    fade *= step(h2, 0.25 + 0.75 * uAmount);
+    float headTail = 0.35 + 0.65 * c.y;
+    vAlpha = uAmount * fade * headTail * (1.0 - uIndoor);
 
     gl_Position = uVP * vec4(world, 1.0);
 }

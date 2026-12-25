@@ -71,7 +71,12 @@ public final class PlayerActions {
       KNOCKBACK,
       KNOCKDOWN,
       DEATH,
-      RELIC;
+      RELIC,
+      // R28 W6: the three authored action postures + creative flight.
+      PLACE,
+      GLIDE,
+      CLIMB,
+      FLY;
    }
 
    public static final double TICK_MS = CombatClock.TICK_MS;
@@ -88,6 +93,9 @@ public final class PlayerActions {
    private State state = State.IDLE;
    private State prevActionState = State.IDLE;
    private double ageMs = 0.0;
+   /** R28 W6a: sim-clock stamp of the place-pose one-shot (ageMs only
+    * advances inside owned attack states, so PLACE tracks its own window). */
+   private double placeStartMs = -1.0;
    private AttackDefs.Def currentAttack;
    private String currentWeaponKey;
    private double chargeBonus = 0.0;
@@ -317,10 +325,18 @@ public final class PlayerActions {
       }
    }
 
-   /** roll/backstep request routed THROUGH the legacy Player.dodge (the
-    * R2-d dash executor: cost 22, 400 ms, i-frames [100,300)); neutral
-    * input becomes a backstep. R2/T3: the DIRECTIONAL state is DASH now -
-    * ROLL is the Q-hold verb's own 500 ms executor (see tryRoll). */
+   /** roll/backstep request - R33B (design doc section 2): the R1
+    * FIVE-CLIP routing law, live. KingTide.DODGE_TABLE is the authority:
+    *   neutral tap        -> BACKSTEP  (clip 0: 6t, [0,4) i-frames, cost 10, 0.9 m)
+    *   backward tap       -> BACKSTEP  (clip 0, input direction)
+    *   strafe tap         -> DASH      (clips 1/2: 8t, [0,6), cost 14, 1.4 m)
+    *   forward tap        -> ROLL      (clip 3: 12t, [1,10), cost 18, 2.6 m;
+    *                         water/air falls back to the side dodge - the
+    *                         pinned dash-stroke law, EngineR2Checks G-A4.5)
+    *   sprint+forward tap -> SLIDE     (clip 4: 12t, [2,9), cost 20, 3.2 m)
+    * The legacy Player.dodge executor (cost 22, 400 ms, [100,300)) stays
+    * untouched as the pinned compat surface; it is no longer the live
+    * input path. */
    public boolean tryDodge(Player var0, double var1, double var3) {
       if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
          return false;
@@ -330,31 +346,55 @@ public final class PlayerActions {
          } else {
             double var7 = Math.sqrt(var1 * var1 + var3 * var3);
             this.lastDodgeWasBackstep = var7 < 1.0E-4;
+            // the facing basis (yaw): fwd = (sin, -cos), right = (-fwdZ, fwdX)
+            double varFwdX = Math.sin((double) var0.yaw);
+            double varFwdZ = -Math.cos((double) var0.yaw);
+            double varRightX = -varFwdZ;
+            double varRightZ = varFwdX;
+            boolean varFired = false;
+            int varClip = -1;
             if (this.lastDodgeWasBackstep) {
-               // backward hop: same dodge authority, reversed direction
-               double var9 = Math.sin(var0.yaw);
-               double var11 = -Math.cos(var0.yaw);
-               if (var0.dodge(-var9, -var11)) {
-                  // WO2 §4: the camera moment fires from the executor hook so
-                  // every dodge path (live input OR programmatic) shares it.
-                  if (var0.onDodge != null) {
-                     var0.onDodge.accept(Boolean.TRUE);
+               // neutral tap = backstep (clip 0), backward-facing direction
+               varFired = var0.dodgeClip(bf.combat.KingTide.CLIP_BACKSTEP, -varFwdX, -varFwdZ);
+               varClip = bf.combat.KingTide.CLIP_BACKSTEP;
+            } else {
+               double varFwdness = (var1 * varFwdX + var3 * varFwdZ) / var7;
+               double varLateral = (var1 * varRightX + var3 * varRightZ) / var7;
+               int varSideClip = varLateral >= 0.0
+                   ? bf.combat.KingTide.CLIP_DODGE_RIGHT : bf.combat.KingTide.CLIP_DODGE_LEFT;
+               if (varFwdness > 0.5) {
+                  if (var0.sprint) {
+                     varFired = var0.dodgeClip(bf.combat.KingTide.CLIP_SLIDE, var1, var3);
+                     varClip = bf.combat.KingTide.CLIP_SLIDE;
+                  } else {
+                     varFired = var0.dodgeClip(bf.combat.KingTide.CLIP_ROLL_FWD, var1, var3);
+                     varClip = bf.combat.KingTide.CLIP_ROLL_FWD;
+                     if (!varFired) {
+                        varFired = var0.dodgeClip(varSideClip, var1, var3);
+                        varClip = varSideClip;
+                     }
                   }
-
-                  this.endOwnedAttack("dodge-cancel");
-                  this.state = State.BACKSTEP;
-                  this.ageMs = 0.0;
-                  return true;
+               } else if (varFwdness < -0.5) {
+                  varFired = var0.dodgeClip(bf.combat.KingTide.CLIP_BACKSTEP, var1, var3);
+                  varClip = bf.combat.KingTide.CLIP_BACKSTEP;
+               } else {
+                  varFired = var0.dodgeClip(varSideClip, var1, var3);
+                  varClip = varSideClip;
                }
+            }
 
-               return false;
-            } else if (var0.dodge(var1, var3)) {
+            if (varFired) {
+               // WO2 §4: the camera moment fires from the executor hook so
+               // every dodge path (live input OR programmatic) shares it.
                if (var0.onDodge != null) {
-                  var0.onDodge.accept(Boolean.FALSE);
+                  var0.onDodge.accept(varClip == bf.combat.KingTide.CLIP_BACKSTEP ? Boolean.TRUE : Boolean.FALSE);
                }
 
                this.endOwnedAttack("dodge-cancel");
-               this.state = State.DASH;
+               this.state = varClip == bf.combat.KingTide.CLIP_BACKSTEP ? State.BACKSTEP
+                   : varClip == bf.combat.KingTide.CLIP_ROLL_FWD ? State.ROLL
+                   : varClip == bf.combat.KingTide.CLIP_SLIDE ? State.SLIDE
+                   : State.DASH;
                this.ageMs = 0.0;
                return true;
             } else {
@@ -364,17 +404,18 @@ public final class PlayerActions {
       }
    }
 
-   /** R2/T3 (ruling R2-d): the Q-hold ROLL - its OWN 500 ms executor
-    * (Player.roll: 26 stamina, i-frames [120,360)). The same commitment
-    * gates as the dash (stagger/death/attack cancel-window); the executor
-    * itself refuses airborne/water/in-slide. Camera moment via the
-    * Main-bound onRoll hook. */
+   /** R2/T3 (ruling R2-d) + R33B: the Q-hold ROLL now fires the R1
+    * roll_forward clip (12t, i-frames [1,10), cost 18, 2.6 m ease-out
+    * cubic) - the same commitment gates as every dodge-family verb. The
+    * legacy Player.roll executor (500 ms, [120,360), cost 26) stays as
+    * the pinned compat surface its batteries encode. Camera moment via
+    * the Main-bound onRoll hook. */
    public boolean tryRoll(Player var0, double var1, double var3) {
       if (var0.staggerTicks > 0 || var0.deathTick >= 0) {
          return false;
       } else if (this.inOwnedAttackState() && !this.canCancelInto(State.ROLL) && !this.canCancelInto(State.BACKSTEP)) {
          return false;
-      } else if (var0.roll(var1, var3)) {
+      } else if (var0.dodgeClip(bf.combat.KingTide.CLIP_ROLL_FWD, var1, var3)) {
          double var7 = Math.sqrt(var1 * var1 + var3 * var3);
          int dir = var7 < 1.0E-4 ? -1 : 1;
          if (var0.onRoll != null) {
@@ -619,6 +660,16 @@ public final class PlayerActions {
       return null;
    }
 
+   /** R28 W6a: the place-block pose state - a 500 ms one-shot upper-body
+    * reach-and-press (the authored item_place clip). Non-owned: it never
+    * cancels attacks/dodges, any owned request overrides it, and classify
+    * releases it when the window elapses. */
+   public void beginPlace() {
+      if (this.state == State.DEATH || this.state == State.STAGGER) return;
+      this.placeStartMs = this.simNowMs;
+      this.state = State.PLACE;
+   }
+
    // ------------------------------------------------------------------- tick
    /** authoritative 20 TPS step. nowMs = CombatClock-domain time (ms). */
    public void tick(Player var0, double var1) {
@@ -698,6 +749,14 @@ public final class PlayerActions {
             this.state = State.STAGGER;
          }
       } else {
+         // R28 W6a: the place-block pose holds for its 500 ms one-shot
+         // window on the sim clock, then falls through to the mirrors.
+         if (this.state == State.PLACE) {
+            if (this.placeStartMs >= 0.0 && this.simNowMs - this.placeStartMs <= 500.0) {
+               return;
+            }
+            this.state = State.IDLE;
+         }
          if (var0.staggerTicks > 0) {
             this.state = State.STAGGER;
          } else if (var0.parryTicks > 0) {
@@ -709,7 +768,24 @@ public final class PlayerActions {
          } else if (var0.rollTicks > 0) {
             this.state = State.ROLL;
          } else if (var0.dodgeTicks > 0) {
-            this.state = this.lastDodgeWasBackstep ? State.BACKSTEP : State.DASH;
+            // R33B: the live dodge speaks KingTide clips - classify by the
+            // OWNING clip (backstep/roll/slide/dash); the legacy executors
+            // (clipIdx < 0) keep the lastDodgeWasBackstep law.
+            this.state = var0.dodgeClipIdx == bf.combat.KingTide.CLIP_BACKSTEP ? State.BACKSTEP
+                : var0.dodgeClipIdx == bf.combat.KingTide.CLIP_ROLL_FWD ? State.ROLL
+                : var0.dodgeClipIdx == bf.combat.KingTide.CLIP_SLIDE ? State.SLIDE
+                : this.lastDodgeWasBackstep ? State.BACKSTEP : State.DASH;
+         } else if (var0.climbing) {
+            // R28 W6c: the climb posture mirrors the climbing flag the tick's
+            // climb branch re-asserts every tick (chain-head reset law).
+            this.state = State.CLIMB;
+         } else if (var0.gliding) {
+            // R28 W6b: same mirror law for the hold-to-glide posture.
+            this.state = State.GLIDE;
+         } else if (var0.flying) {
+            // R28 W6b: creative flight finally gets its authored fly pose
+            // (was classified as grounded -> idle).
+            this.state = State.FLY;
          } else if (var0.blocking) {
             this.state = State.GUARD;
          } else if (var0.hurtFlash > 0 && this.state != State.HIT_REACTION) {

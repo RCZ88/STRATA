@@ -1,0 +1,36 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "wpn_anvil_clamp",
+ "note": "R33 native-head import: palette slots from the delivered materials.json; undelivered stems alias to shipped textures (import_head_native_assets.py).",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#22252A",
+   "texture": "shadow_steel",
+   "textureAsset": "shadow_steel",
+   "target": "weapon",
+   "sourceTexture": "armor_s2_forge_shadow"
+  },
+  {
+   "color": "#4D8A74",
+   "texture": "wpn_oxidized_copper",
+   "textureAsset": "wpn_oxidized_copper",
+   "target": "weapon",
+   "sourceTexture": "wpn_oxidized_copper"
+  },
+  {
+   "color": "#6B4A2A",
+   "texture": "wpn_cedar_heartwood",
+   "textureAsset": "wpn_cedar_heartwood",
+   "target": "weapon",
+   "sourceTexture": "wpn_cedar_heartwood"
+  },
+  {
+   "color": "#C9D4DE",
+   "texture": "wpn_titanium_silver",
+   "textureAsset": "wpn_titanium_silver",
+   "target": "weapon",
+   "sourceTexture": "wpn_titanium_silver"
+  }
+ ]
+}

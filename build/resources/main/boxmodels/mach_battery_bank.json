@@ -1,0 +1,332 @@
+{
+  "name": "Battery Bank",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -17,
+            0,
+            -13
+          ],
+          "size": [
+            34,
+            3,
+            26
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "rack",
+      "pivot": [
+        0,
+        3,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -17,
+            3,
+            -11
+          ],
+          "size": [
+            2,
+            22,
+            22
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            15,
+            3,
+            -11
+          ],
+          "size": [
+            2,
+            22,
+            22
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -15,
+            8,
+            -11
+          ],
+          "size": [
+            30,
+            2,
+            22
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -15,
+            14,
+            -11
+          ],
+          "size": [
+            30,
+            2,
+            22
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -15,
+            20,
+            -11
+          ],
+          "size": [
+            30,
+            2,
+            22
+          ],
+          "color": "#5a5f66"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "cells",
+      "pivot": [
+        0,
+        10,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -13,
+            10,
+            -9
+          ],
+          "size": [
+            12,
+            4,
+            18
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            1,
+            10,
+            -9
+          ],
+          "size": [
+            12,
+            4,
+            18
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -13,
+            16,
+            -9
+          ],
+          "size": [
+            12,
+            4,
+            18
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            1,
+            16,
+            -9
+          ],
+          "size": [
+            12,
+            4,
+            18
+          ],
+          "color": "#c79a4b"
+        }
+      ],
+      "parent": "rack"
+    },
+    {
+      "name": "charge_glow",
+      "pivot": [
+        0,
+        5,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -12,
+            6,
+            11
+          ],
+          "size": [
+            8,
+            1,
+            1
+          ],
+          "color": "#ffb830"
+        },
+        {
+          "origin": [
+            -12,
+            12,
+            11
+          ],
+          "size": [
+            8,
+            1,
+            1
+          ],
+          "color": "#ffb830"
+        },
+        {
+          "origin": [
+            -12,
+            18,
+            11
+          ],
+          "size": [
+            8,
+            1,
+            1
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "rack"
+    },
+    {
+      "name": "busbar",
+      "pivot": [
+        0,
+        26,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -14,
+            26,
+            -3
+          ],
+          "size": [
+            28,
+            2,
+            6
+          ],
+          "color": "#b54a26"
+        },
+        {
+          "origin": [
+            -12,
+            28,
+            -2
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            9,
+            28,
+            -2
+          ],
+          "size": [
+            3,
+            3,
+            4
+          ],
+          "color": "#c79a4b"
+        }
+      ],
+      "parent": "rack"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        15,
+        3,
+        11
+      ]
+    },
+    "power_out": {
+      "bone": "busbar",
+      "offset": [
+        0,
+        3,
+        0
+      ]
+    }
+  },
+  "animations": {
+    "charge_pulse_idle": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "charge_glow",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.6,
+          "bone": "charge_glow",
+          "pos": [
+            0,
+            0,
+            0.5
+          ]
+        },
+        {
+          "t": 1.2,
+          "bone": "charge_glow",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 2.4,
+          "bone": "charge_glow",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

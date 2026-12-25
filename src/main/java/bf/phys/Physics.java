@@ -235,6 +235,25 @@ public final class Physics {
       var10.stepped = var20 != null;
       Aabb var23 = var19.offsetInto(0.0, -0.02, 0.0, sc.next());
       var10.onGround = collides(var0, var23, var8, var11);
+      // Grounding used to be a binary 0.02 m overlap test. At seams between
+      // slabs, plates and rotated kit shapes, floating-point placement could
+      // leave the feet a few centimetres above the next valid top for one
+      // tick, then touching it on the next tick. Player.onGround toggled and
+      // Main treated every toggle as a landing, repeatedly feeding the camera
+      // landing spring (the reported permanent shake).
+      //
+      // Snap only while moving down/stationary and only when a nearby surface
+      // is actually within 0.08 m. This is a grounding tolerance, not a
+      // teleport or a step: the same collision refinement places the AABB at
+      // the exact non-penetrating contact point.
+      if (!var10.onGround && var15 <= 0.0) {
+         Aabb var24 = var19.offsetInto(0.0, -0.08, 0.0, sc.next());
+         if (collides(var0, var24, var8, var11)) {
+            var19 = refine(var0, var19, 0.0, -0.08, 0.0, var8, var11, sc);
+            var10.y = var19.y1;
+            var10.onGround = true;
+         }
+      }
       return var10;
    }
 

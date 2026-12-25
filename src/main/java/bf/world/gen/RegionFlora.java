@@ -256,7 +256,11 @@ public final class RegionFlora {
          // winning anchor stamps in EVERY footprint chunk. Cross-stratum
          // phantom stamps (a neighbor stratum's candidates stamped through
          // this chunk's plan) are gone with it.
-         java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> passMemo = new java.util.HashMap<>();
+         // R33B Ticket 3 (boxing purge): the owner pass is a PURE function of
+      // (seed, cx, cz) - memoized here per decorate() call with a PRIMITIVE
+      // long map (the old HashMap<Long, List<Cand>> boxed every 3x3 probe;
+      // decoration was a named Long.valueOf hot site in the audit).
+      bf.util.LongObjMap<java.util.List<RegionFlora.Cand>> passMemo = new bf.util.LongObjMap<>(16);
 
          for (int var10 = -1; var10 <= 1; var10++) {
             for (int var11 = -1; var11 <= 1; var11++) {
@@ -282,7 +286,7 @@ public final class RegionFlora {
     *  many neighbor decorates ask for it. Capped; cleared wholesale when the
     *  cap is hit (chunk passes are cheap to recompute and worlds regenerate
     *  far less than 4096 chunks between flushes in practice). */
-   private final java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> passCache = new java.util.HashMap<>();
+   private final bf.util.LongObjMap<java.util.List<RegionFlora.Cand>> passCache = new bf.util.LongObjMap<>(512);
    private static final int PASS_CACHE_CAP = 4096;
 
    /** The owner chunk's accepted candidate pass: the exact rng stream the old
@@ -290,9 +294,9 @@ public final class RegionFlora {
     *  override, then the greedy Chebyshev-14 filter. Deterministic and
     *  identical for every caller. */
    private java.util.List<RegionFlora.Cand> ownerPass(
-      java.util.Map<Long, java.util.List<RegionFlora.Cand>> memo, int var1, int var2
+      bf.util.LongObjMap<java.util.List<RegionFlora.Cand>> memo, int var1, int var2
    ) {
-      Long key = (long)var1 << 32 | var2 & 0xFFFFFFFFL;
+      long key = (long)var1 << 32 | var2 & 0xFFFFFFFFL;
       java.util.List<RegionFlora.Cand> hit = memo.get(key);
       if (hit != null) return hit;
       hit = this.passCache.get(key);
@@ -450,8 +454,8 @@ public final class RegionFlora {
     *  provenanceAt/NEARBY/debug gates all read this, so the debug answers can
     *  no longer report phantom trees. */
    private RegionFlora.Anchor[] acceptedAnchorsNear(int var1, int var2) {
-      java.util.HashMap<Long, java.util.List<RegionFlora.Cand>> memo = new java.util.HashMap<>();
-      java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
+      bf.util.LongObjMap<java.util.List<RegionFlora.Cand>> memo = new bf.util.LongObjMap<>(16);
+      bf.util.LongOpenHashSet seen = new bf.util.LongOpenHashSet();
       ArrayList<RegionFlora.Anchor> out = new ArrayList<>();
 
       for (int dx = -1; dx <= 1; dx++) {
@@ -460,7 +464,7 @@ public final class RegionFlora {
             if (pass == null) continue;
 
             for (RegionFlora.Cand c : pass) {
-               Long id = (long)c.x << 32 | c.z & 0xFFFFFFFFL;
+               long id = (long)c.x << 32 | c.z & 0xFFFFFFFFL;
                if (seen.add(id)) {
                   out.add(new RegionFlora.Anchor(c.x, c.z, c.e.key));
                }

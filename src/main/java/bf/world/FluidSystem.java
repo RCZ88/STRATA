@@ -1,9 +1,7 @@
 package bf.world;
 
 import bf.game.Blocks;
-import java.util.HashSet;
 import java.util.PriorityQueue;
-import java.util.Set;
 
 public final class FluidSystem {
    private final World world;
@@ -17,7 +15,16 @@ public final class FluidSystem {
          return var3 != var4 ? Integer.compare(var4, var3) : Long.compare(var0[1], var1x[1]);
       }
    });
-   private final Set<Long> fluidScheduled = new HashSet<>();
+   /** R28-verify L7 (JFR finding): the scheduled-cell membership set was a
+    * boxed HashSet<Long>, so every scheduled check, every schedule and every
+    * per-tick dequeue allocated a Long.valueOf - the fluid tick runs every
+    * simulation tick with a live fluid queue (the gate log holds 1,648
+    * queued cells), making this a genuine per-tick hot-path allocation.
+    * Swapped for the project's primitive open-addressed set (bf.util), same
+    * membership semantics, zero boxing. The PriorityQueue<long[]> enqueue
+    * allocation stays: it is event-driven (one array per scheduled cell at
+    * edit time), not per-tick. */
+   private final bf.util.LongOpenHashSet fluidScheduled = new bf.util.LongOpenHashSet();
    private long fluidTick;
    public long movedMass;
    private static final int[][] DIAG4 = new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};

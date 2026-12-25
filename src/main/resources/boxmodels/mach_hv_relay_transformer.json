@@ -1,0 +1,331 @@
+{
+  "name": "HV Relay Transformer",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -17,
+            0,
+            -14
+          ],
+          "size": [
+            34,
+            4,
+            28
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -14,
+            4,
+            -11
+          ],
+          "size": [
+            28,
+            2,
+            22
+          ],
+          "color": "#2a2d33"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "tank",
+      "pivot": [
+        0,
+        6,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -12,
+            6,
+            -9
+          ],
+          "size": [
+            24,
+            13,
+            18
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -14,
+            8,
+            -7
+          ],
+          "size": [
+            2,
+            9,
+            14
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            12,
+            8,
+            -7
+          ],
+          "size": [
+            2,
+            9,
+            14
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -9,
+            8,
+            9
+          ],
+          "size": [
+            18,
+            9,
+            1
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "coil_l",
+      "pivot": [
+        -7,
+        19,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9,
+            19,
+            -3
+          ],
+          "size": [
+            5,
+            8,
+            6
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -10,
+            27,
+            -4
+          ],
+          "size": [
+            7,
+            2,
+            8
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -8,
+            29,
+            -2
+          ],
+          "size": [
+            3,
+            4,
+            4
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -7,
+            33,
+            -1
+          ],
+          "size": [
+            2,
+            2,
+            2
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "tank"
+    },
+    {
+      "name": "coil_r",
+      "pivot": [
+        7,
+        19,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            4,
+            19,
+            -3
+          ],
+          "size": [
+            5,
+            8,
+            6
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            3,
+            27,
+            -4
+          ],
+          "size": [
+            7,
+            2,
+            8
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            5,
+            29,
+            -2
+          ],
+          "size": [
+            3,
+            4,
+            4
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            5,
+            33,
+            -1
+          ],
+          "size": [
+            2,
+            2,
+            2
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "tank"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        15,
+        4,
+        12
+      ]
+    },
+    "power_out": {
+      "bone": "base",
+      "offset": [
+        -15,
+        4,
+        12
+      ]
+    }
+  },
+  "animations": {
+    "hv_hum": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "coil_l",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "coil_l",
+          "pos": [
+            0,
+            0.6,
+            0
+          ]
+        },
+        {
+          "t": 0.8,
+          "bone": "coil_l",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "coil_l",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "coil_r",
+          "pos": [
+            0,
+            0.6,
+            0
+          ]
+        },
+        {
+          "t": 0.4,
+          "bone": "coil_r",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.8,
+          "bone": "coil_r",
+          "pos": [
+            0,
+            0.6,
+            0
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "coil_r",
+          "pos": [
+            0,
+            0.6,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

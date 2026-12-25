@@ -1,0 +1,25 @@
+# fonts staging manifest (R29 FIX): packaged builds stage fonts from this list because
+# stageTree("fonts") falls back to MANIFEST.txt when the dev resource tree is absent.
+# Regenerate after adding font faces (mirrors rmlui_prod/MANIFEST.txt).
+fonts/Barlow-Bold.ttf
+fonts/Barlow-Medium.ttf
+fonts/Barlow-Regular.ttf
+fonts/Barlow-SemiBold.ttf
+fonts/ChakraPetch-Bold.ttf
+fonts/ChakraPetch-Medium.ttf
+fonts/ChakraPetch-Regular.ttf
+fonts/ChakraPetch-SemiBold.ttf
+fonts/DejaVuSans-Bold.ttf
+fonts/DejaVuSans.ttf
+fonts/IBMPlexMono-Medium.ttf
+fonts/IBMPlexMono-Regular.ttf
+fonts/IBMPlexMono-SemiBold.ttf
+fonts/Inter-Regular.ttf
+fonts/JetBrainsMono-Regular.ttf
+fonts/MANIFEST.txt
+fonts/NotoSansSC-Regular.ttf
+fonts/OFL-Inter.txt
+fonts/OFL-JetBrains.txt
+fonts/OFL-SpaceGrotesk.txt
+fonts/OFL.txt
+fonts/SpaceGrotesk-Medium.ttf

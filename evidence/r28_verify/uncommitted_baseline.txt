@@ -1,0 +1,659 @@
+ M blockforge/PLAY_WINDOWS.bat
+ M blockforge/controls.json
+ M blockforge/lib/native/libstrata_rml.so
+ M blockforge/native/rmlui_bridge.cpp
+ M blockforge/play-linux-mac.sh
+ M blockforge/settings.json
+ M blockforge/src/main/java/bf/CombatClock.java
+ M blockforge/src/main/java/bf/Main.java
+ M blockforge/src/main/java/bf/audio/AudioBus.java
+ M blockforge/src/main/java/bf/audio/Synth.java
+ M blockforge/src/main/java/bf/debug/BootProbe.java
+ M blockforge/src/main/java/bf/debug/GLGate.java
+ M blockforge/src/main/java/bf/debug/HeadlessTest.java
+ M blockforge/src/main/java/bf/debug/R14Checks.java
+ M blockforge/src/main/java/bf/entity/BoxmodelMob.java
+ M blockforge/src/main/java/bf/entity/BrambleSentinel.java
+ M blockforge/src/main/java/bf/entity/Combat.java
+ M blockforge/src/main/java/bf/entity/EliteMob.java
+ M blockforge/src/main/java/bf/entity/FeralAutomaton.java
+ M blockforge/src/main/java/bf/entity/GloomLurker.java
+ M blockforge/src/main/java/bf/entity/GloomStalker.java
+ M blockforge/src/main/java/bf/entity/IronColossus.java
+ M blockforge/src/main/java/bf/entity/KilnWarden.java
+ M blockforge/src/main/java/bf/entity/Mob.java
+ M blockforge/src/main/java/bf/entity/MobManager.java
+ M blockforge/src/main/java/bf/entity/MossStalker.java
+ M blockforge/src/main/java/bf/entity/OphirAbyssalLeviathan.java
+ M blockforge/src/main/java/bf/entity/Player.java
+ M blockforge/src/main/java/bf/entity/SlagHound.java
+ M blockforge/src/main/java/bf/entity/SolisZeroBrokenRelay.java
+ M blockforge/src/main/java/bf/entity/StrataMob.java
+ M blockforge/src/main/java/bf/entity/Valkor.java
+ M blockforge/src/main/java/bf/entity/ValkorIronColossus.java
+ M blockforge/src/main/java/bf/entity/Wildlife.java
+ M blockforge/src/main/java/bf/game/ArmorRegistry.java
+ M blockforge/src/main/java/bf/game/Combat.java
+ M blockforge/src/main/java/bf/game/CombatFx.java
+ M blockforge/src/main/java/bf/game/Crafting.java
+ M blockforge/src/main/java/bf/game/EggRegistry.java
+ M blockforge/src/main/java/bf/game/GameState.java
+ M blockforge/src/main/java/bf/game/InputController.java
+ M blockforge/src/main/java/bf/game/ItemRegistry.java
+ M blockforge/src/main/java/bf/game/Keybinds.java
+ M blockforge/src/main/java/bf/game/PlayerInventory.java
+ M blockforge/src/main/java/bf/game/WeaponMk.java
+ M blockforge/src/main/java/bf/gfx/AssetValidator.java
+ M blockforge/src/main/java/bf/gfx/Atlas.java
+ M blockforge/src/main/java/bf/gfx/DesignBridge.java
+ M blockforge/src/main/java/bf/gfx/DynamicLights.java
+ M blockforge/src/main/java/bf/gfx/FloraMesh.java
+ M blockforge/src/main/java/bf/gfx/FrameStats.java
+ M blockforge/src/main/java/bf/gfx/GcMonitor.java
+ M blockforge/src/main/java/bf/gfx/GpuPrefs.java
+ M blockforge/src/main/java/bf/gfx/HandRenderer.java
+ M blockforge/src/main/java/bf/gfx/Hud.java
+ M blockforge/src/main/java/bf/gfx/ItemIcons.java
+ M blockforge/src/main/java/bf/gfx/MobRenderer.java
+ M blockforge/src/main/java/bf/gfx/PaperDollRenderer.java
+ M blockforge/src/main/java/bf/gfx/Particles.java
+ M blockforge/src/main/java/bf/gfx/ProfilerOverlay.java
+ M blockforge/src/main/java/bf/gfx/Renderer.java
+ M blockforge/src/main/java/bf/gfx/Settings.java
+ M blockforge/src/main/java/bf/gfx/SettingsRegistry.java
+ M blockforge/src/main/java/bf/gfx/Shader.java
+ M blockforge/src/main/java/bf/gfx/ShaderUniformManager.java
+ M blockforge/src/main/java/bf/gfx/Ui2D.java
+ M blockforge/src/main/java/bf/item/Equipment.java
+ M blockforge/src/main/java/bf/item/WeaponLoadout.java
+ M blockforge/src/main/java/bf/phys/Aabb.java
+ M blockforge/src/main/java/bf/phys/Physics.java
+ M blockforge/src/main/java/bf/phys/Raycast.java
+ M blockforge/src/main/java/bf/phys/StructuralSystem.java
+ M blockforge/src/main/java/bf/ui/CommandDispatcher.java
+ M blockforge/src/main/java/bf/ui/Inventory.java
+ M blockforge/src/main/java/bf/ui/kit/DisplayService.java
+ M blockforge/src/main/java/bf/ui/kit/KitApp.java
+ M blockforge/src/main/java/bf/ui/kit/KitDocument.java
+ M blockforge/src/main/java/bf/ui/kit/KitDraw.java
+ M blockforge/src/main/java/bf/ui/kit/KitFont.java
+ M blockforge/src/main/java/bf/ui/kit/KitLayout.java
+ M blockforge/src/main/java/bf/ui/kit/KitStyle.java
+ M blockforge/src/main/java/bf/ui/prod/Screens.java
+ M blockforge/src/main/java/bf/ui/prototype/RmlHost.java
+ M blockforge/src/main/java/bf/world/BlueprintGhostManager.java
+ M blockforge/src/main/java/bf/world/Chunk.java
+ M blockforge/src/main/java/bf/world/ChunkManager.java
+ M blockforge/src/main/java/bf/world/ElectricalSystem.java
+ M blockforge/src/main/java/bf/world/Mesher.java
+ M blockforge/src/main/java/bf/world/World.java
+ M blockforge/src/main/java/bf/world/WorldGen.java
+ M blockforge/src/main/java/bf/world/gen/CampSpawner.java
+ M blockforge/src/main/java/bf/world/gen/GenProvenance.java
+ M blockforge/src/main/java/bf/world/gen/RegionFlora.java
+ M blockforge/src/main/java/bf/world/gen/StructureLoader.java
+ M blockforge/src/main/java/bf/world/save/SaveManager.java
+ M blockforge/src/main/resources/blocks.json
+ M blockforge/src/main/resources/boxmodels/_manifest.txt
+ M blockforge/src/main/resources/boxmodels/bramble_sentinel.json
+ M blockforge/src/main/resources/boxmodels/char_lineman.json
+ M blockforge/src/main/resources/boxmodels/kiln_warden.json
+ M blockforge/src/main/resources/boxmodels/materials/abyssal_kelp.json
+ M blockforge/src/main/resources/boxmodels/materials/bramble_vine.json
+ M blockforge/src/main/resources/boxmodels/materials/cedar_canopy_plate.json
+ M blockforge/src/main/resources/boxmodels/materials/cloud_moss.json
+ M blockforge/src/main/resources/boxmodels/ophir_abyssal_leviathan.json
+ M blockforge/src/main/resources/boxmodels/solis_zero_broken_relay.json
+ M blockforge/src/main/resources/boxmodels/valkor.json
+ M blockforge/src/main/resources/boxmodels/valkor_boss.json
+ M blockforge/src/main/resources/flora/_manifest.txt
+ M blockforge/src/main/resources/items.json
+ M blockforge/src/main/resources/shaders/chunk.frag
+ M blockforge/src/main/resources/shaders/chunk.vert
+ M blockforge/src/main/resources/shaders/post.frag
+ M blockforge/src/main/resources/shaders/prepass.vert
+ M blockforge/src/main/resources/shaders/rain.vert
+ M blockforge/src/main/resources/shaders/shadow.vert
+ M blockforge/src/main/resources/shaders/taa.frag
+ M blockforge/src/main/resources/shaders/water.frag
+ M blockforge/src/main/resources/shaders/water.vert
+ M blockforge/src/main/resources/structures/tree_abyssal_mangrove_l.json
+ M blockforge/src/main/resources/structures/tree_abyssal_mangrove_m.json
+ M blockforge/src/main/resources/structures/tree_abyssal_mangrove_xl.json
+ M blockforge/src/main/resources/structures/tree_cinder_banyan_l.json
+ M blockforge/src/main/resources/structures/tree_cinder_banyan_m.json
+ M blockforge/src/main/resources/structures/tree_cinder_banyan_xl.json
+ M blockforge/src/main/resources/structures/tree_conduit_strangler_l.json
+ M blockforge/src/main/resources/structures/tree_conduit_strangler_m.json
+ M blockforge/src/main/resources/structures/tree_rift_helix_banyan_l.json
+ M blockforge/src/main/resources/structures/tree_rift_helix_banyan_m.json
+ M blockforge/src/main/resources/structures/tree_rift_helix_banyan_xl.json
+ M blockforge/src/main/resources/structures/tree_sluice_cedar_l.json
+ M blockforge/src/main/resources/structures/tree_sluice_cedar_m.json
+ M blockforge/src/main/resources/structures/tree_sluice_cedar_xl.json
+ M blockforge/src/main/resources/structures/tree_spire_cypress_l.json
+ M blockforge/src/main/resources/structures/tree_spire_cypress_m.json
+ M blockforge/src/main/resources/structures/tree_spire_cypress_xl.json
+ M blockforge/src/main/resources/textures/materials.txt
+ M blockforge/src/main/resources/ui_documents/prod/armor.json
+ M blockforge/src/main/resources/ui_documents/prod/audio.json
+ M blockforge/src/main/resources/ui_documents/prod/character.json
+ M blockforge/src/main/resources/ui_documents/prod/codex.json
+ M blockforge/src/main/resources/ui_documents/prod/confirm.json
+ M blockforge/src/main/resources/ui_documents/prod/controls.json
+ M blockforge/src/main/resources/ui_documents/prod/crafting.json
+ M blockforge/src/main/resources/ui_documents/prod/display.json
+ M blockforge/src/main/resources/ui_documents/prod/graphics.json
+ M blockforge/src/main/resources/ui_documents/prod/inventory.json
+ M blockforge/src/main/resources/ui_documents/prod/main_menu.json
+ M blockforge/src/main/resources/ui_documents/prod/pause.json
+ M blockforge/src/main/resources/ui_kit_styles.json
+ M blockforge/src/main/resources/ui_theme.json
+ M blockforge/src/main/resources/worldgen/asset_registry.json
+ M blockforge/src/main/resources/worldgen/region_flora.json
+ M controls.json
+ M designbridge/designbridge.py
+ M designbridge/florabridge.py
+ M designbridge/structurebridge.py
+ M designbridge/studio/README_STUDIO.md
+ M designbridge/studio/compile_bridge.py
+ M designbridge/studio/config.py
+ M designbridge/studio/context.py
+ M designbridge/studio/dsl.py
+ M designbridge/studio/guides.py
+ M designbridge/studio/http_api.py
+ M designbridge/studio/mcp.py
+ M designbridge/studio/palette.py
+ M designbridge/studio/payload.py
+ M designbridge/studio/prompts.py
+ M designbridge/studio/prompts_batch.py
+ M designbridge/studio/roles.py
+ M designbridge/studio/runbook.py
+ M designbridge/studio/settings_ai.py
+ M designbridge/studio/soundbank.py
+ M designbridge/studio/storage/__init__.py
+ M designbridge/studio/storage/artdir.py
+ M designbridge/studio/storage/base.py
+ M designbridge/studio/storage/clipboard.py
+ M designbridge/studio/storage/compile.py
+ M designbridge/studio/storage/exports.py
+ M designbridge/studio/storage/intake.py
+ M designbridge/studio/storage/library.py
+ M designbridge/studio/storage/meta.py
+ M designbridge/studio/storage/projects.py
+ M designbridge/studio/storage/scopes.py
+ M designbridge/studio/storage/textures.py
+ M designbridge/studio/storage/vcs.py
+ M designbridge/studio/storage/worlds.py
+ M designbridge/studio/styles.py
+ M designbridge/studio/util.py
+ M designbridge/studio/vfxbank.py
+ M logs/latest_perf.log
+ M scripts/run_headless.sh
+ M settings.json
+ M shader_cache/22a07d14bd27ad0f4e94f569b528b0b56d4ca3d37b999306d0a33f053d6abbbb.bin
+ M shader_cache/c1cc387c38e4b22b70442d22511721470307b157e936a47a252d8c5396aab577.bin
+?? CONTEXT_HANDOFF.md
+?? CONTEXT_HANDOFF.md.r21.bak
+?? asset_report.json
+?? backup_r27/
+?? backup_r28/
+?? blockforge/asset_report.json
+?? blockforge/design/
+?? blockforge/docs/ENGINE_ROUND1_W1W4_REPORT.md
+?? blockforge/docs/KING_TIDE_HANDOFF.md
+?? blockforge/docs/KING_TIDE_RECON.md
+?? blockforge/docs/KING_TIDE_ROUND_REPORT.md
+?? blockforge/docs/KING_TIDE_ROUND_REPORT_R27.md
+?? blockforge/docs/KING_TIDE_ROUND_REPORT_R27B.md
+?? blockforge/docs/KING_TIDE_TUNING.md
+?? blockforge/docs/R24_INTEGRATION_PLAN.md
+?? blockforge/docs/R27_FOUR_GATE_AUDIT.md
+?? blockforge/docs/R28_LIVE_DEFECTS_ROUND_REPORT.md
+?? blockforge/docs/STAGE2_HYGIENE_ROUND_REPORT.md
+?? blockforge/docs/STAGE2_TEXTURE_INVENTORY.md
+?? blockforge/docs/STRATA_R21_ENGINE_FIXES_ROUND_REPORT.md
+?? blockforge/docs/STRATA_R22_STAGE3B_UI_ROUND_REPORT.md
+?? blockforge/docs/STRATA_R23_ROUND3_TREES_ICONS_ROUND_REPORT.md
+?? blockforge/docs/STRATA_R25_ROUND_REPORT.md
+?? blockforge/docs/STRATA_R27B_GAP_ANALYSIS.md
+?? blockforge/evidence/
+?? blockforge/native/deps/
+?? blockforge/native/fonts/
+?? blockforge/native/probe_scroll
+?? blockforge/native/probe_scroll.cpp
+?? blockforge/native/probe_scroll.rml
+?? blockforge/native/strata_probe.rcss
+?? blockforge/observe_captures/
+?? blockforge/release/
+?? blockforge/scripts/
+?? blockforge/src/main/java/bf/audio/CueBank.java
+?? blockforge/src/main/java/bf/audio/SfxV2.java
+?? blockforge/src/main/java/bf/combat/
+?? blockforge/src/main/java/bf/debug/AssetProbe.java
+?? blockforge/src/main/java/bf/debug/EngineR2Checks.java
+?? blockforge/src/main/java/bf/debug/ErrorLedger.java
+?? blockforge/src/main/java/bf/debug/FeelProbe.java
+?? blockforge/src/main/java/bf/debug/KingTideChecks.java
+?? blockforge/src/main/java/bf/debug/KitBudgetProbe.java
+?? blockforge/src/main/java/bf/debug/NatureShowcase.java
+?? blockforge/src/main/java/bf/debug/Observe.java
+?? blockforge/src/main/java/bf/debug/ObserveScene.java
+?? blockforge/src/main/java/bf/debug/R15Checks.java
+?? blockforge/src/main/java/bf/debug/R16Checks.java
+?? blockforge/src/main/java/bf/debug/R17Checks.java
+?? blockforge/src/main/java/bf/debug/R18Checks.java
+?? blockforge/src/main/java/bf/debug/R20NatureChecks.java
+?? blockforge/src/main/java/bf/debug/R21Checks.java
+?? blockforge/src/main/java/bf/debug/R22Checks.java
+?? blockforge/src/main/java/bf/debug/R25Checks.java
+?? blockforge/src/main/java/bf/debug/R27AtlasAlpha.java
+?? blockforge/src/main/java/bf/debug/R27Checks.java
+?? blockforge/src/main/java/bf/debug/R27TreeMaterials.java
+?? blockforge/src/main/java/bf/debug/R28Checks.java
+?? blockforge/src/main/java/bf/debug/Stage3AChecks.java
+?? blockforge/src/main/java/bf/debug/TpLandmarkProbe.java
+?? blockforge/src/main/java/bf/debug/TreeStyleGate.java
+?? blockforge/src/main/java/bf/debug/W3WaterChecks.java
+?? blockforge/src/main/java/bf/entity/BossPhases.java
+?? blockforge/src/main/java/bf/entity/DangerVolume.java
+?? blockforge/src/main/java/bf/entity/EnemyBrain.java
+?? blockforge/src/main/java/bf/entity/HitReactions.java
+?? blockforge/src/main/java/bf/entity/PathFinder.java
+?? blockforge/src/main/java/bf/entity/PlayerActions.java
+?? blockforge/src/main/java/bf/game/AttackDefs.java
+?? blockforge/src/main/java/bf/game/FloraDrops.java
+?? blockforge/src/main/java/bf/game/Progression.java
+?? blockforge/src/main/java/bf/game/SimSettings.java
+?? blockforge/src/main/java/bf/gfx/AnimEases.java
+?? blockforge/src/main/java/bf/gfx/AnimRuntime.java
+?? blockforge/src/main/java/bf/gfx/CameraFeedback.java
+?? blockforge/src/main/java/bf/gfx/FeelSettings.java
+?? blockforge/src/main/java/bf/gfx/NatureFx.java
+?? blockforge/src/main/java/bf/gfx/PlayerFeel.java
+?? blockforge/src/main/java/bf/gfx/PresentClock.java
+?? blockforge/src/main/java/bf/gfx/ThirdPersonFeel.java
+?? blockforge/src/main/java/bf/ui/Ui.java
+?? blockforge/src/main/java/bf/ui/a7/
+?? blockforge/src/main/java/bf/ui/prod/MachineScreens.java
+?? blockforge/src/main/java/bf/ui/rml/
+?? blockforge/src/main/java/bf/util/LinuxIme.java
+?? blockforge/src/main/java/bf/util/LongIntMap.java
+?? blockforge/src/main/java/bf/util/LongObjMap.java
+?? blockforge/src/main/java/bf/util/LongOpenHashSet.java
+?? blockforge/src/main/java/bf/util/LongRing.java
+?? blockforge/src/main/java/bf/water/
+?? blockforge/src/main/resources/attacks.json
+?? blockforge/src/main/resources/boxmodels/flora_ashen_bloomthorn_shrub.json
+?? blockforge/src/main/resources/boxmodels/flora_cap_shelf_mosslet.json
+?? blockforge/src/main/resources/boxmodels/flora_cedar_refinery_stand.json
+?? blockforge/src/main/resources/boxmodels/flora_grove_duskcap_fern.json
+?? blockforge/src/main/resources/boxmodels/materials/vanguard_base_rig.json
+?? blockforge/src/main/resources/boxmodels/vanguard_base_rig.json
+?? blockforge/src/main/resources/data/
+?? blockforge/src/main/resources/enemy_ai.json
+?? blockforge/src/main/resources/flora/_retired_mesh/
+?? blockforge/src/main/resources/fonts/Barlow-Bold.ttf
+?? blockforge/src/main/resources/fonts/Barlow-Medium.ttf
+?? blockforge/src/main/resources/fonts/Barlow-Regular.ttf
+?? blockforge/src/main/resources/fonts/Barlow-SemiBold.ttf
+?? blockforge/src/main/resources/fonts/ChakraPetch-Bold.ttf
+?? blockforge/src/main/resources/fonts/ChakraPetch-Medium.ttf
+?? blockforge/src/main/resources/fonts/ChakraPetch-Regular.ttf
+?? blockforge/src/main/resources/fonts/ChakraPetch-SemiBold.ttf
+?? blockforge/src/main/resources/fonts/IBMPlexMono-Medium.ttf
+?? blockforge/src/main/resources/fonts/IBMPlexMono-Regular.ttf
+?? blockforge/src/main/resources/fonts/IBMPlexMono-SemiBold.ttf
+?? blockforge/src/main/resources/fonts/Inter-Regular.ttf
+?? blockforge/src/main/resources/fonts/JetBrainsMono-Regular.ttf
+?? blockforge/src/main/resources/fonts/OFL-Inter.txt
+?? blockforge/src/main/resources/fonts/OFL-JetBrains.txt
+?? blockforge/src/main/resources/fonts/OFL-SpaceGrotesk.txt
+?? blockforge/src/main/resources/fonts/OFL.txt
+?? blockforge/src/main/resources/fonts/SpaceGrotesk-Medium.ttf
+?? blockforge/src/main/resources/progression.json
+?? blockforge/src/main/resources/rmlui_prod/
+?? blockforge/src/main/resources/sfx/
+?? blockforge/src/main/resources/structures/retired/
+?? blockforge/src/main/resources/structures/tree_conduit_strangler_xl.json
+?? blockforge/src/main/resources/textures/vanguard_brass.png
+?? blockforge/src/main/resources/textures/vanguard_core.png
+?? blockforge/src/main/resources/textures/vanguard_mech.png
+?? blockforge/src/main/resources/textures/vanguard_plate.png
+?? blockforge/src/main/resources/textures/vanguard_shell.png
+?? blockforge/src/main/resources/textures/vanguard_visor.png
+?? blockforge/src/main/resources/ui_documents/prod/camera.json
+?? blockforge/src/main/resources/ui_documents/prod/sim.json
+?? blockforge/src/main/resources/vfx/
+?? blockforge/test_fixtures/
+?? designbridge/.gitignore
+?? designbridge/ACTION_MATRIX.md
+?? designbridge/APP_STATE_SPEC.md
+?? designbridge/CHANGELOG.md
+?? designbridge/COMMIT_LOG.md
+?? designbridge/COMPILATION_SYSTEM_SPEC.md
+?? designbridge/CONTEXT_PROMPT.md
+?? designbridge/EXTRA_SPECIFICATION.md
+?? designbridge/FEATURE_SOLUTIONS.md
+?? designbridge/FLORA_PLAYBOOK.md
+?? designbridge/FLORA_SYNTAX_REFERENCE.md
+?? designbridge/GEOMETRY_GUIDE.md
+?? designbridge/GRAMMAR_NOTES.md
+?? designbridge/JSON_FORMATS.md
+?? designbridge/MCP_SETUP.md
+?? designbridge/ORIENTATION_AND_STAMP_ROTATION.md
+?? designbridge/PHYSICS_REFERENCE.md
+?? designbridge/PROMPT_FOR_NEXT_AI.md
+?? designbridge/QA_REPORT.md
+?? designbridge/README.md
+?? designbridge/RESTORE_YOUR_DATA.md
+?? designbridge/ROADMAP.md
+?? designbridge/STACKING_GRID_SPEC.md
+?? designbridge/STUDIO_README.md
+?? designbridge/TECHNICAL_AUDIT_FLORA.md
+?? designbridge/checks/
+?? designbridge/docs/
+?? designbridge/ledger/
+?? designbridge/mcp_server.py
+?? designbridge/requirements.txt
+?? designbridge/selfcheck/
+?? designbridge/studio/botany.py
+?? designbridge/studio/errors.py
+?? designbridge/studio/fx2_eval.py
+?? designbridge/studio/perf.py
+?? designbridge/studio/prompt_manuals.py
+?? designbridge/studio/readops.py
+?? designbridge/studio/selfcheck.py
+?? designbridge/studio/sessionloop.py
+?? designbridge/studio/storage/actions.py
+?? designbridge/studio/storage/scopebatch.py
+?? designbridge/studio/storage/sessions.py
+?? designbridge/studio/storage/uistate.py
+?? designbridge/studio/strict.py
+?? designbridge/studio/telemetry.py
+?? designbridge/studio/vault.py
+?? designbridge/studio/vfx2.py
+?? designbridge/studio_server.py
+?? designbridge/ui/
+?? download/CONTEXT_HANDOFF.md
+?? download/KING_TIDE_HANDOFF.md
+?? download/KING_TIDE_RECON.md
+?? download/KING_TIDE_ROUND_REPORT.md
+?? download/KING_TIDE_ROUND_REPORT_R27.md
+?? download/KING_TIDE_ROUND_REPORT_R27B.md
+?? download/KING_TIDE_TUNING.md
+?? download/R27_FOUR_GATE_AUDIT.md
+?? download/R28_LIVE_DEFECTS_ROUND_REPORT.md
+?? download/README_STRATA_R23.txt
+?? download/SHA256SUMS
+?? download/STRATA_R23_JOIN_LINUX_MAC.sh
+?? download/STRATA_R23_JOIN_WINDOWS.bat
+?? download/STRATA_R23_ROUND3.zip.part000
+?? download/STRATA_R23_ROUND3.zip.part001
+?? download/STRATA_R23_ROUND3.zip.part002
+?? download/STRATA_R23_SHA256.txt
+?? download/STRATA_R25_ROUND_REPORT.md
+?? download/STRATA_R26_KING_TIDE_JOIN_LINUX_MAC.sh
+?? download/STRATA_R26_KING_TIDE_JOIN_WINDOWS.bat
+?? download/STRATA_R26_KING_TIDE_chunk_00.bin
+?? download/STRATA_R26_KING_TIDE_chunk_01.bin
+?? download/STRATA_R26_KING_TIDE_chunk_02.bin
+?? download/STRATA_R26_KING_TIDE_chunk_03.bin
+?? download/STRATA_R26_KING_TIDE_chunk_04.bin
+?? download/STRATA_R26_KING_TIDE_chunk_05.bin
+?? download/STRATA_R26_KING_TIDE_chunk_06.bin
+?? download/STRATA_R26_KING_TIDE_chunk_07.bin
+?? download/STRATA_R26_KING_TIDE_chunk_08.bin
+?? download/STRATA_R26_KING_TIDE_chunk_09.bin
+?? download/STRATA_R26_KING_TIDE_chunk_10.bin
+?? download/STRATA_R26_KING_TIDE_chunk_11.bin
+?? download/STRATA_R26_KING_TIDE_chunk_12.bin
+?? download/STRATA_R26_KING_TIDE_chunk_13.bin
+?? download/STRATA_R26_KING_TIDE_chunk_14.bin
+?? download/STRATA_R26_KING_TIDE_chunk_15.bin
+?? download/STRATA_R26_KING_TIDE_chunk_16.bin
+?? download/STRATA_R26_KING_TIDE_chunk_17.bin
+?? download/STRATA_R26_KING_TIDE_chunk_18.bin
+?? download/STRATA_R26_KING_TIDE_chunk_19.bin
+?? download/STRATA_R26_KING_TIDE_chunk_20.bin
+?? download/STRATA_R26_KING_TIDE_chunk_21.bin
+?? download/STRATA_R26_KING_TIDE_chunk_22.bin
+?? download/STRATA_R26_KING_TIDE_chunk_23.bin
+?? download/STRATA_R26_KING_TIDE_chunk_24.bin
+?? download/STRATA_R26_KING_TIDE_chunk_25.bin
+?? download/STRATA_R26_KING_TIDE_chunk_26.bin
+?? download/STRATA_R26_KING_TIDE_chunk_27.bin
+?? download/STRATA_R26_KING_TIDE_chunk_28.bin
+?? download/STRATA_R26_KING_TIDE_chunk_29.bin
+?? download/STRATA_R27B_GAP_ANALYSIS.md
+?? download/STRATA_R27B_JOIN_LINUX_MAC.sh
+?? download/STRATA_R27B_JOIN_WINDOWS.bat
+?? download/STRATA_R27B_chunk_00.bin
+?? download/STRATA_R27B_chunk_01.bin
+?? download/STRATA_R27B_chunk_02.bin
+?? download/STRATA_R27B_chunk_03.bin
+?? download/STRATA_R27B_chunk_04.bin
+?? download/STRATA_R27B_chunk_05.bin
+?? download/STRATA_R27B_chunk_06.bin
+?? download/STRATA_R27B_chunk_07.bin
+?? download/STRATA_R27B_chunk_08.bin
+?? download/STRATA_R27B_chunk_09.bin
+?? download/STRATA_R27B_chunk_10.bin
+?? download/STRATA_R27B_chunk_11.bin
+?? download/STRATA_R27B_chunk_12.bin
+?? download/STRATA_R27B_chunk_13.bin
+?? download/STRATA_R27B_chunk_14.bin
+?? download/STRATA_R27B_chunk_15.bin
+?? download/STRATA_R27B_chunk_16.bin
+?? download/STRATA_R27B_chunk_17.bin
+?? download/STRATA_R27B_chunk_18.bin
+?? download/STRATA_R27B_chunk_19.bin
+?? download/STRATA_R27B_chunk_20.bin
+?? download/STRATA_R27B_chunk_21.bin
+?? download/STRATA_R27B_chunk_22.bin
+?? download/STRATA_R27B_chunk_23.bin
+?? download/STRATA_R27B_chunk_24.bin
+?? download/STRATA_R27B_chunk_25.bin
+?? download/STRATA_R27B_chunk_26.bin
+?? download/STRATA_R27B_chunk_27.bin
+?? download/STRATA_R27B_chunk_28.bin
+?? download/STRATA_R27B_chunk_29.bin
+?? download/STRATA_R27B_chunk_30.bin
+?? download/STRATA_R27B_chunk_31.bin
+?? download/STRATA_R27B_chunk_32.bin
+?? download/STRATA_R27B_chunk_33.bin
+?? download/STRATA_R27B_chunk_34.bin
+?? download/STRATA_R27B_chunk_35.bin
+?? download/STRATA_R27_KING_TIDE_V2_JOIN_LINUX_MAC.sh
+?? download/STRATA_R27_KING_TIDE_V2_JOIN_WINDOWS.bat
+?? download/STRATA_R27_KING_TIDE_V2_chunk_00.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_01.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_02.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_03.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_04.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_05.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_06.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_07.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_08.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_09.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_10.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_11.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_12.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_13.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_14.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_15.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_16.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_17.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_18.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_19.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_20.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_21.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_22.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_23.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_24.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_25.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_26.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_27.bin
+?? download/STRATA_R27_KING_TIDE_V2_chunk_28.bin
+?? download/STRATA_R28_LIVE_DEFECTS_JOIN_LINUX_MAC.sh
+?? download/STRATA_R28_LIVE_DEFECTS_JOIN_WINDOWS.bat
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_00.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_01.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_02.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_03.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_04.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_05.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_06.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_07.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_08.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_09.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_10.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_11.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_12.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_13.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_14.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_15.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_16.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_17.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_18.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_19.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_20.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_21.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_22.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_23.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_24.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_25.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_26.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_27.bin
+?? download/STRATA_R28_LIVE_DEFECTS_chunk_28.bin
+?? download/round_2026_12_21_4_bank_playback/
+?? logs/glgate_r28.log
+?? logs/glgate_r28_rmlui.log
+?? logs/glgate_rmlui_verify.log
+?? logs/kt_battery_run2.log
+?? logs/kt_battery_run3.log
+?? logs/kt_battery_run4.log
+?? logs/kt_battery_v1.log
+?? logs/kt_battery_v2.log
+?? logs/kt_glgate_rmlui.log
+?? logs/kt_glgate_rmlui_v2.log
+?? logs/kt_glgate_trees.log
+?? logs/kt_glgate_trees_v2.log
+?? logs/perf_20261221_115909.log
+?? logs/r25_baseline_battery.log
+?? logs/r25_battery_v3.log
+?? logs/r25_full_battery.log
+?? logs/r25_round_battery.log
+?? logs/rmlui_gate_a.log
+?? logs/rmlui_gate_b.log
+?? logs/rmlui_gate_c.log
+?? logs/rmlui_gate_d.log
+?? logs/rmlui_gate_e.log
+?? logs/rmlui_gate_f.log
+?? logs/rmlui_gate_g.log
+?? logs/rmlui_gate_g2.log
+?? logs/rmlui_gate_h.log
+?? logs/studio_server_verify.log
+?? logs/uiproto_test.log
+?? observe_captures/
+?? scripts/GlEnumProbe.java
+?? scripts/alpha_audit.py
+?? scripts/capture_item_atlas.py
+?? scripts/probe_datafor.cpp
+?? scripts/r20/
+?? scripts/r22_fix_docs.py
+?? scripts/r23/
+?? scripts/r25_add_eco_items.py
+?? scripts/r25_paint_eco_icons.py
+?? scripts/r26/
+?? scripts/r27/
+?? scripts/r27_shot_forensics.py
+?? scripts/r27b/
+?? scripts/r28/
+?? scripts/r28_restore.py
+?? scripts/r2_build_test.sh
+?? scripts/run_gl.sh
+?? scripts/run_headless_stage3a.sh
+?? scripts/stage2/
+?? scripts/stage2_texture_audit.py
+?? shader_cache/03b3a61faba3e0e72bbc4f84c988e90fc16f730517718884e74a74cabc1463e1.bin
+?? shader_cache/3c6dabc028b0c7fa3de3619b80da8fa816d52481493672bc211f499658dfc39d.bin
+?? shader_cache/6cf91c3ea0b2aea873b8a5fda7258986b4b7232045a83b0b3b46336be46a4172.bin
+?? shader_cache/7f3fd26d1835299225a023b4252971bf274211b76b863290946ec8c986c0dca8.bin
+?? shader_cache/b0531b55599f9f2c09ecc40a78775511d900698b00d8b78ad8f0e1b060c76b3d.bin
+?? shader_cache/d9487da5f80eea851c9abc86386aae1dbcdf860c0676864dade63e38373e6429.bin
+?? tool-results/bash_1797772514953_cff71b0f475a.txt
+?? tool-results/bash_1797783590861_884226caf20d.txt
+?? tool-results/bash_1797923425825_a2774f3a9cda.txt
+?? tool-results/bash_1797923567057_6de490dbd7c2.txt
+?? tool-results/grep_1797866410781_bcee93c7ba5f.txt
+?? tool-results/grep_1797866455884_bcf633d75a98.txt
+?? tool-results/read_1797745654193_166e178919e8.txt
+?? tool-results/read_1797745657381_ce5d1c902fcd.txt
+?? tool-results/read_1797751648870_0a093e3c9197.txt
+?? tool-results/read_1797751651663_59f76f43bc0f.txt
+?? tool-results/read_1797759858157_a027ff6885e9.txt
+?? tool-results/read_1797759875367_3bb95d654654.txt
+?? tool-results/read_1797772513221_cff71b0f475a.txt
+?? tool-results/read_1797825473252_17313ec6c9e9.txt
+?? tool-results/read_1797825477887_4df39ae20055.txt
+?? tool-results/read_1797825673421_4da6b7385e14.txt
+?? tool-results/read_1797836329555_85a3f3213d86.txt
+?? tool-results/read_1797836332102_bde5d1a284c5.txt
+?? tool-results/read_1797866302244_802c4a40e87b.txt
+?? tool-results/read_1797866304569_61de6047e6d3.txt
+?? tool-results/read_1797866310770_750a2e3db01a.txt
+?? tool-results/read_1797866331637_ed9185e79a61.txt
+?? tool-results/read_1797866613288_2079894b7784.txt
+?? tool-results/read_1797868142208_802c4a40e87b.txt
+?? tool-results/read_1797868145276_61de6047e6d3.txt
+?? tool-results/read_1797871754242_2d61ce90df02.txt
+?? tool-results/read_1797871767832_772d38be046d.txt
+?? tool-results/read_1797873099729_e90cf0c60d49.txt
+?? tool-results/read_1797873102245_6ef30aaa6c30.txt
+?? tool-results/read_1797923539914_eff739c88ed4.txt
+?? tool-results/read_1797923540386_fb18c3ecd427.txt
+?? tool-results/read_1797923548162_8771b4634967.txt
+?? tool-results/read_1797923551855_71631bf92128.txt
+?? tool-results/read_1797923555430_f20d60ab5b31.txt
+?? tool-results/read_1797923564363_6de490dbd7c2.txt
+?? tool-results/read_1797923571979_4d5df36c0217.txt
+?? tool-results/read_1797946351116_4d5df36c0217.txt
+?? tool-results/read_1797946353723_be6b55a90463.txt
+?? tool-results/read_1797946522407_a10be5b0cbe6.txt
+?? tool-results/read_1797946936133_2d61ce90df02.txt
+?? tool-results/read_1797946958656_77d4906e8b01.txt
+?? tool-results/read_1797947032875_f20d60ab5b31.txt
+?? tool-results/read_1797953264766_a729a31e8f6f.txt
+?? tool-results/read_1797953274301_c610895acff3.txt
+?? tool-results/read_1797953275715_8bc37791edb0.txt
+?? upload/120-assets_head_native_20261221-225052.zip
+?? upload/20-assets_head_mapped_20261219-002602.zip
+?? "upload/Pasted Content_1797430515555.txt"
+?? "upload/Pasted Content_1797526129870.txt"
+?? "upload/Pasted Content_1797587555228.txt"
+?? "upload/Pasted Content_1797868791096.txt"
+?? "upload/Pasted Content_1797871938926.txt"
+?? upload/Qwen_html_20261216_4e6p0nln8.html
+?? upload/Qwen_html_20261216_smc6wx8u8.html
+?? upload/Qwen_html_20261216_zpu9kopcr.html
+?? upload/RMLUI_DESIGN_IMPLEMENTATION_PROMPT.md
+?? upload/STRATA-Character-batch_2026-12-17_2346_vanguard_base_rig_head_json_20261218-003242.zip
+?? "upload/STRATA_ Folder Structure, Stratum Regions, Section 5 Weapons & Image Slots (Append-Ready).md"
+?? upload/STRATA_ui_prototypes.zip
+?? "upload/all the rs.txt"
+?? upload/all_bs.txt
+?? upload/pasted_image_1797439860790.png
+?? upload/pasted_image_1797836063434.png
+?? upload/pasted_image_1797836089837.png
+?? upload/pasted_image_1797836293298.png
+?? upload/pasted_image_1797944950475.png
+?? upload/pasted_image_1797945892738.png
+?? upload/r1.zip
+?? "upload/selfcheck (3).zip"
+?? upload/strata_designbridge_2026.12.16-6(1).zip
+?? upload/strata_designbridge_2026.12.21-4.zip
+?? upload/strata_spec_01_armor_protections.md
+?? upload/strata_spec_02_enemies_bosses_ai.md
+?? upload/strata_spec_03_weapons_charms_combat.md
+?? upload/vanguard_base_rig_v6_bundle.zip

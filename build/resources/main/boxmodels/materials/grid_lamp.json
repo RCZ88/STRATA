@@ -15,6 +15,12 @@
       "texture": "foundry_riveted_steel",
       "textureAsset": "foundry_riveted_steel",
       "target": "block"
+    },
+    {
+      "color": "#FFB830",
+      "texture": "warm_lantern_glass",
+      "textureAsset": "warm_lantern_glass",
+      "target": "block"
     }
   ]
 }

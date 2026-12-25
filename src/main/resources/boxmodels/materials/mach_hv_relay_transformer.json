@@ -1,0 +1,56 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "mach_hv_relay_transformer",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#22252A",
+      "texture": "shadow_steel",
+      "textureAsset": "shadow_steel",
+      "target": "block"
+    },
+    {
+      "color": "#2A2D33",
+      "texture": "wet_soot_recess",
+      "textureAsset": "wet_soot_recess",
+      "target": "block"
+    },
+    {
+      "color": "#3A3F45",
+      "texture": "foundry_riveted_steel",
+      "textureAsset": "foundry_riveted_steel",
+      "target": "block"
+    },
+    {
+      "color": "#5A5F66",
+      "texture": "cast_iron_plate",
+      "textureAsset": "cast_iron_plate",
+      "target": "block"
+    },
+    {
+      "color": "#8A6A30",
+      "texture": "transformer_coil_face",
+      "textureAsset": "transformer_coil_face",
+      "target": "block"
+    },
+    {
+      "color": "#C79A4B",
+      "texture": "brushed_brass",
+      "textureAsset": "brushed_brass",
+      "target": "block"
+    },
+    {
+      "color": "#EAE6DF",
+      "texture": "spire_ceramic_tile",
+      "textureAsset": "spire_ceramic_tile",
+      "target": "block"
+    },
+    {
+      "color": "#FFB830",
+      "texture": "warm_lantern_glass",
+      "textureAsset": "warm_lantern_glass",
+      "target": "block"
+    }
+  ]
+}

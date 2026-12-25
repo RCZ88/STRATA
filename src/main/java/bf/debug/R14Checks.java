@@ -210,7 +210,12 @@ final class R14Checks {
                 // rendered double on the CAMERA tab, the operator's "settings
                 // UI is overloaded" report; the R21 pin enshrined the inflated
                 // 52/20-camera count). Honest schema: 15 + 9 + 5 + 3 + 11 = 43.
-                g == 15 && d == 9 && a == 5 && sim == 3 && cam == 11 && all.size() == 43);
+                // R33 added graphics.reducedMotion (the motion accessibility
+                // row): 16 graphics, schema 44.
+                // R33C added graphics.rainWetness (the wet world response
+                // row - live consumer uWetOn + WetnessSystem gate): 17
+                // graphics, schema 45.
+                g == 17 && d == 9 && a == 5 && sim == 3 && cam == 11 && all.size() == 45);
             // R25: no row id may ever appear twice in ORDER (the duplicate
             // registration class is now also loud at boot - this pins it).
             java.util.Set<String> seenIds = new java.util.HashSet<>();
@@ -219,8 +224,8 @@ final class R14Checks {
                 if (seenIds.contains(st.id)) dupes = true;
                 seenIds.add(st.id);
             }
-            check("r25 registry: no duplicate row ids in the ordered schema (43 unique)",
-                !dupes && seenIds.size() == 43);
+            check("r25 registry: no duplicate row ids in the ordered schema (45 unique)",
+                !dupes && seenIds.size() == 45);
             // R25: fractional rows carry honest steps so sliders can hold
             // their authored values (exposure 0.05 / tpDistance 0.1 / tpShoulder 0.02)
             check("r25 registry: fractional camera rows carry real steps "
@@ -379,7 +384,10 @@ final class R14Checks {
                     || bf.ui.kit.KitApp.heldStack().isEmpty()));
             // RMB split-half via the authoritative op
             bf.ui.prod.Screens.onAction("inv.packSlot", null, 0, 0, 0); // lift the stack
-            bf.ui.prod.Screens.onAction("inv.packSlot", null, 1, 2, 0); // RMB: place ONE
+            // R28-verify F1 PIN MIGRATION: drove button=2 ("RMB") before -
+            // a value no real input could produce. GLFW right = 1; the RmlUi
+            // core + bridge now forward the true right-click index.
+            bf.ui.prod.Screens.onAction("inv.packSlot", null, 1, 1, 0); // RMB: place ONE
             check("r14 inv: RMB places exactly one item",
                 inv.get(10).count == 1 && bf.ui.kit.KitApp.heldStack() != null
                 && bf.ui.kit.KitApp.heldStack().count == 11);

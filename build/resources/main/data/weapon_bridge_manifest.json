@@ -143,7 +143,9 @@
    "declaredClipFallback": {
     "attack": "attack_cutter_light",
     "attack_2": "attack_cutter_heavy"
-   }
+   },
+   "notes": [],
+   "r33HeldNote": "R33: the family rigs are the HELD art (muzzle -Z law), refreshed from the delivered native bundle. The ladder keys (ladderImports lane) are standing Y-up display art - imported, live, never held viewmodels."
   },
   {
    "key": "induction_arc_bola",
@@ -183,7 +185,9 @@
    "declaredClipFallback": {
     "attack": "attack_cutter_light",
     "attack_2": "attack_cutter_heavy"
-   }
+   },
+   "notes": [],
+   "r33HeldNote": "R33: the family rigs are the HELD art (muzzle -Z law), refreshed from the delivered native bundle. The ladder keys (ladderImports lane) are standing Y-up display art - imported, live, never held viewmodels."
   },
   {
    "key": "seam_pinner",
@@ -203,7 +207,145 @@
    "declaredClipFallback": {
     "attack": "attack_cutter_light",
     "attack_2": "attack_cutter_heavy"
+   },
+   "notes": [],
+   "r33HeldNote": "R33: the family rigs are the HELD art (muzzle -Z law), refreshed from the delivered native bundle. The ladder keys (ladderImports lane) are standing Y-up display art - imported, live, never held viewmodels."
+  }
+ ],
+ "ladderImports": [
+  {
+   "key": "kinetic_rim_caster",
+   "name": "Rim Caster ladder (cutter)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "imported",
+   "assetNote": "R33: the native OBJ export was delivered and converted (import_head_native_assets.py, exact box recovery; colours by art precedent). Every mk key now names a real boxmodel.",
+   "models": {
+    "mk1": "wpn_cutter_mk1",
+    "mk2": "wpn_cutter_mk2",
+    "mk3": "wpn_cutter_mk3",
+    "mk4": "wpn_cutter_mk4"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
    }
+  },
+  {
+   "key": "seam_pinner",
+   "name": "Seam Pinner ladder (pike)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "imported",
+   "assetNote": "R33: the native OBJ export was delivered and converted (import_head_native_assets.py, exact box recovery; colours by art precedent). Every mk key now names a real boxmodel.",
+   "models": {
+    "mk1": "wpn_pike_mk1",
+    "mk2": "wpn_pike_mk2",
+    "mk3": "wpn_pike_mk3",
+    "mk4": "wpn_pike_mk4"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  },
+  {
+   "key": "hydraulic_anvil_clamp",
+   "name": "Anvil Clamp ladder (maul)",
+   "tier": "MELEE",
+   "release": "1.0",
+   "importStatus": "imported",
+   "assetNote": "R33: the native OBJ export was delivered and converted (import_head_native_assets.py, exact box recovery; colours by art precedent). Every mk key now names a real boxmodel.",
+   "models": {
+    "mk1": "wpn_maul_mk1",
+    "mk2": "wpn_maul_mk2",
+    "mk3": "wpn_maul_mk3",
+    "mk4": "wpn_maul_mk4"
+   },
+   "modelStatus": "resolved",
+   "missingModels": [],
+   "authoredClip": "",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   }
+  }
+ ],
+ "headImports": [
+  {
+   "key": "wpn_head_cutter_blade",
+   "importStatus": "imported",
+   "modelStatus": "resolved",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   },
+   "assetNote": "R33: delivered and converted from the native head export (import_head_native_assets.py)."
+  },
+  {
+   "key": "wpn_head_arc_pike",
+   "importStatus": "imported",
+   "modelStatus": "resolved",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   },
+   "assetNote": "R33: delivered and converted from the native head export (import_head_native_assets.py)."
+  },
+  {
+   "key": "wpn_head_breaker_maul",
+   "importStatus": "imported",
+   "modelStatus": "resolved",
+   "resolver": "headModelFor",
+   "declaredClipFallback": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "jump": "jump",
+    "guard": "guard",
+    "parry": "parry",
+    "attack": "attack_cutter_light",
+    "attack_2": "attack_cutter_heavy"
+   },
+   "assetNote": "R33: delivered and converted from the native head export (import_head_native_assets.py)."
   }
  ]
 }

@@ -1,0 +1,36 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "vein_walker",
+ "note": "R35 native-head import: palette slots from the delivered materials.json; undelivered stems alias to shipped textures (scripts/r35/import_character_bundle.py).",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#232832",
+   "texture": "wpn_gunmetal_deep",
+   "textureAsset": "wpn_gunmetal_deep",
+   "target": "block",
+   "sourceTexture": "armor_s0_dark_steel"
+  },
+  {
+   "color": "#9e5b28",
+   "texture": "wpn_copper_ox",
+   "textureAsset": "wpn_copper_ox",
+   "target": "block",
+   "sourceTexture": "armor_s1_oxidized_copper"
+  },
+  {
+   "color": "#c68e33",
+   "texture": "brushed_brass",
+   "textureAsset": "brushed_brass",
+   "target": "block",
+   "sourceTexture": "brushed_brass"
+  },
+  {
+   "color": "#ff8c00",
+   "texture": "wpn_glow_thermal",
+   "textureAsset": "wpn_glow_thermal",
+   "target": "block",
+   "sourceTexture": "armor_s2_thermal_ember"
+  }
+ ]
+}

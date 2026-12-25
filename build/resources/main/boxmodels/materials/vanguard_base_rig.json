@@ -1,20 +1,38 @@
 {
-  "format": "strata.materials.v1",
-  "asset": "vanguard_base_rig",
-  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
-  "tileVoxels": 16,
-  "slots": [
-    {
-      "color": "#8C8982",
-      "texture": "vanguard_visor",
-      "textureAsset": "vanguard_visor",
-      "target": "block"
-    },
-    {
-      "color": "#C79A4B",
-      "texture": "vanguard_brass",
-      "textureAsset": "vanguard_brass",
-      "target": "block"
-    }
-  ]
+ "format": "strata.materials.v1",
+ "asset": "vanguard_base_rig",
+ "note": "R35: upgraded to the delivered 5-slot palette (shell/mech/core/plate/brass) from the vanguard_base_rig_copy_f302 materials.json.",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#22252A",
+   "texture": "vanguard_shell",
+   "textureAsset": "vanguard_shell",
+   "target": "block"
+  },
+  {
+   "color": "#2F3338",
+   "texture": "vanguard_mech",
+   "textureAsset": "vanguard_mech",
+   "target": "block"
+  },
+  {
+   "color": "#32E6FF",
+   "texture": "vanguard_core",
+   "textureAsset": "vanguard_core",
+   "target": "block"
+  },
+  {
+   "color": "#8C8982",
+   "texture": "vanguard_plate",
+   "textureAsset": "vanguard_plate",
+   "target": "block"
+  },
+  {
+   "color": "#C79A4B",
+   "texture": "vanguard_brass",
+   "textureAsset": "vanguard_brass",
+   "target": "block"
+  }
+ ]
 }

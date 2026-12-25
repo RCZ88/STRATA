@@ -310,6 +310,50 @@ public final class SaveManager {
       }
    }
 
+   // R30 (R29 report 7.8): player-profile meta keys are GLOBAL k/v, so a boot
+   // into a seed that differs from the last-saved world applies the OTHER
+   // world's position/inventory/rig. The fix is additive: every PLAYER key is
+   // now written BOTH globally (the legacy law - last-played UX + old readers
+   // keep working) AND seed-scoped ("p<seed>.<key>"); the restore side reads
+   // the seed-scoped profile for the world being booted and falls back to the
+   // legacy globals only when they belong to that seed. World/db-level keys
+   // (schema, seed, clock, weather, saved_at) stay global-only.
+   static final java.util.Set<String> META_WORLD_ONLY_KEYS = java.util.Set.of(
+      "schema_version", "seed", "day_time", "weather", "weather_intensity",
+      "weather_auto", "saved_at");
+
+   static String playerMetaKey(long seed, String key) {
+      return "p" + seed + "." + key;
+   }
+
+   private void putPlayerMeta(long var1, String var2, String var3) throws Exception {
+      this.putMeta(var2, var3);
+      this.putMeta(playerMetaKey(var1, var2), var3);
+   }
+
+   /** R30: the seed-scoped player profile for var1. Legacy global keys are
+    * used as the base ONLY when they were written for this seed (meta.seed ==
+    * var1); seed-scoped keys always win. A world that was never saved under
+    * R30 AND is not the last-saved world yields an EMPTY profile (fresh
+    * spawn) instead of a foreign world's player. */
+   public Map<String, String> readPlayerMeta(long var1) {
+      Map<String, String> var2 = this.readMeta();
+      HashMap<String, String> var3 = new HashMap<>();
+      String var4 = var2.get("seed");
+      if (var4 != null && var4.equals(Long.toString(var1))) {
+         var3.putAll(var2);
+      }
+
+      String var5 = playerMetaKey(var1, "");
+      for (Entry<String, String> var6 : var2.entrySet()) {
+         if (((String)var6.getKey()).startsWith(var5)) {
+            var3.put(((String)var6.getKey()).substring(var5.length()), var6.getValue());
+         }
+      }
+
+      return var3;
+   }
+
    public void savePlayer(World var1, Player var2, PlayerInventory var3, int var4) {
       if (this.available()) {
          try {
@@ -319,36 +363,42 @@ public final class SaveManager {
             this.putMeta("weather", var1.weather.name());
             this.putMeta("weather_intensity", Float.toString(var1.weather.intensity));
             this.putMeta("weather_auto", Boolean.toString(var1.weather.autoCycle));
+            // R30: every PLAYER key is dual-written - legacy global + seed-scoped
+            long var0x = var1.seed;
             // STRATA 1.0 STUCK-SAVE GUARD: never persist a position below the
             // world floor (bedrock region / void lip). A player stuck at the
             // origin-bottom would otherwise poison every future boot; keep the
             // last valid meta position and let the restore-side heal handle it.
             if (var2.y >= 4.0) {
-               this.putMeta("px", Double.toString(var2.x));
-               this.putMeta("py", Double.toString(var2.y));
-               this.putMeta("pz", Double.toString(var2.z));
+               this.putPlayerMeta(var0x, "px", Double.toString(var2.x));
+               this.putPlayerMeta(var0x, "py", Double.toString(var2.y));
+               this.putPlayerMeta(var0x, "pz", Double.toString(var2.z));
             } else {
                System.out.println("[save] player is below the world floor (y=" + var2.y + ") - keeping the last valid saved position");
             }
-            this.putMeta("yaw", Float.toString(var2.yaw));
-            this.putMeta("pitch", Float.toString(var2.pitch));
-            this.putMeta("health", Integer.toString(var2.health));
-            this.putMeta("air", Integer.toString(var2.air));
-            this.putMeta("xp", Integer.toString(var2.xp));
-            this.putMeta("level", Integer.toString(var2.level));
-            this.putMeta("gamemode", var2.isCreative() ? "creative" : "survival");
-            this.putMeta("flying", Boolean.toString(var2.flying));
-            this.putMeta("stamina", Float.toString(var2.stamina));
-            this.putMeta("poise", Float.toString(var2.poise));
+            this.putPlayerMeta(var0x, "yaw", Float.toString(var2.yaw));
+            this.putPlayerMeta(var0x, "pitch", Float.toString(var2.pitch));
+            this.putPlayerMeta(var0x, "health", Integer.toString(var2.health));
+            this.putPlayerMeta(var0x, "air", Integer.toString(var2.air));
+            this.putPlayerMeta(var0x, "xp", Integer.toString(var2.xp));
+            this.putPlayerMeta(var0x, "level", Integer.toString(var2.level));
+            this.putPlayerMeta(var0x, "gamemode", var2.isCreative() ? "creative" : "survival");
+            this.putPlayerMeta(var0x, "flying", Boolean.toString(var2.flying));
+            this.putPlayerMeta(var0x, "stamina", Float.toString(var2.stamina));
+            this.putPlayerMeta(var0x, "poise", Float.toString(var2.poise));
             // R15 (S10): additive, old-save-compatible unlock persistence
-            this.putMeta(bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var2.unlocks));
-            this.putMeta("selected_slot", Integer.toString(var4));
+            this.putPlayerMeta(var0x, bf.game.Progression.SAVE_KEY, bf.game.Progression.encode(var2.unlocks));
+            this.putPlayerMeta(var0x, "selected_slot", Integer.toString(var4));
+            // R30 PARITY: the sync path never persisted the worn rig (only the
+            // async capturePlayerMeta did) - a sync save silently dropped the
+            // equipment. Same key + codec as the async path.
+            this.putPlayerMeta(var0x, "equipped", var2.equipment.encoded());
             if (var3 != null) {
                // S6: SIZE 45 - old saves get "-" (empty) for the new slots
                // through the getOrDefault read path (additive-safe).
                for (int var5 = 0; var5 < bf.game.PlayerInventory.SIZE; var5++) {
                   ItemStack var6 = var3.get(var5);
-                  this.putMeta("inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
+                  this.putPlayerMeta(var0x, "inv_" + var5, var6.isEmpty() ? "-" : var6.itemId + "," + var6.count + "," + var6.durability + "," + var6.maxDurability);
                }
             }
 
@@ -365,7 +415,15 @@ public final class SaveManager {
    }
 
    public List<ItemStack> readInventory() {
-      Map<String, String> var1 = this.readMeta();
+      return this.readInventoryFrom(this.readMeta());
+   }
+
+   /** R30: the seed-scoped inventory (the world being booted). */
+   public List<ItemStack> readInventory(long var1) {
+      return this.readInventoryFrom(this.readPlayerMeta(var1));
+   }
+
+   private List<ItemStack> readInventoryFrom(Map<String, String> var1) {
       if (!var1.containsKey("inv_0")) {
          return null;
       } else {
@@ -393,8 +451,15 @@ public final class SaveManager {
    }
 
    public int readSelectedSlot() {
-      Map<String, String> var1 = this.readMeta();
+      return this.readSelectedSlotFrom(this.readMeta());
+   }
 
+   /** R30: the seed-scoped selected slot (the world being booted). */
+   public int readSelectedSlot(long var1) {
+      return this.readSelectedSlotFrom(this.readPlayerMeta(var1));
+   }
+
+   private int readSelectedSlotFrom(Map<String, String> var1) {
       try {
          return Math.floorMod(Integer.parseInt(var1.getOrDefault("selected_slot", "0")), 9);
       } catch (NumberFormatException var3) {
@@ -406,7 +471,15 @@ public final class SaveManager {
     * ("head,chest,legs,feet"). Null = the save predates equipment persistence
     * (nothing worn on restore - exactly the old behavior). */
    public int[] readEquipment() {
-      Map<String, String> var1 = this.readMeta();
+      return this.readEquipmentFrom(this.readMeta());
+   }
+
+   /** R30: the seed-scoped worn rig (the world being booted). */
+   public int[] readEquipment(long var1) {
+      return this.readEquipmentFrom(this.readPlayerMeta(var1));
+   }
+
+   private int[] readEquipmentFrom(Map<String, String> var1) {
       return bf.item.Equipment.decode(var1.get("equipped"));
    }
 
@@ -916,6 +989,11 @@ public final class SaveManager {
          if (var5 != null) {
             for (Entry var16 : var5.entrySet()) {
                putMetaOn(var1, (String)var16.getKey(), (String)var16.getValue());
+               // R30: the async batch writes the seed-scoped twin for every
+               // player key (same law as the sync savePlayer path)
+               if (!META_WORLD_ONLY_KEYS.contains(var16.getKey())) {
+                  putMetaOn(var1, playerMetaKey(var2, (String)var16.getKey()), (String)var16.getValue());
+               }
             }
          }
 

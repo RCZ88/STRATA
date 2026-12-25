@@ -180,8 +180,8 @@ final class R15Checks {
       check("r15: cancel ALLOWED past cancelAfterMs (220 ms = 5 ticks)", var6.canCancelInto(PlayerActions.State.ROLL));
       check("r15: charged attack is NOT a legal cancel target (commitment)", !var6.canCancelInto(PlayerActions.State.CHARGED_ATTACK));
       var6.tryDodge(var3, 0.0, 1.0);
-      check("r15: dodge-cancel left the attack state (R2/T3: directional dodge = DASH)",
-         var3.dodgeTicks > 0 && var6.state() == PlayerActions.State.DASH);
+      check("r15: dodge-cancel left the attack state (R33B: the backward tap fires the R1 backstep clip)",
+         var3.dodgeTicks > 0 && var6.state() == PlayerActions.State.BACKSTEP);
       var6.resetForTest();
       var3.stamina = 100.0F;
 

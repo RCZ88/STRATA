@@ -3,7 +3,7 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>MACHINE</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
         <!-- FIELD SURVEY // LIVING GRID - MACHINE WORKSPACE (design/rmlui_design/15_machines)
              One read-only workspace document for every machine: the controller
@@ -19,12 +19,28 @@
              STANDBY; status is never color-only (LED + text); the per-machine
              motif canvas stays empty until the engine renders one.          -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 1200px; height: 640px; display: flex; flex-direction: column;">
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 960dp; height: 640dp; display: flex; flex-direction: column;">
+            <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
+                 ribbon + right contextual telemetry. Tabs route the REAL
+                 nav.* actions (Screens.java already maps all six). -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+            <button class="v6-tab" data-action="nav.armor">RIG &amp; LOADOUT</button>
+            <button class="v6-tab" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+            <button class="v6-tab" data-action="nav.character">CHARACTER</button>
+            <button class="v6-tab" data-action="nav.codex">CODEX</button>
+            <button class="v6-tab v6-tab--on" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">MACHINE CALIBRATION</span>
+            </div>
             <!-- header: kicker / machine title / live status + draw pills / close -->
             <div class="st-topbar st-mach-header">
                 <span class="st-topbar-kicker">FIELD SURVEY // WORKSPACE</span>
                 <span class="st-mach-title">{{machine_title}}</span>
-                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div class="st-band" style="width: 60dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
                 <!-- status pill: LED + text, class driven by the machine's
                      live cell power (never color-only) -->
@@ -40,14 +56,14 @@
                 <button class="st-btn st-btn--quiet" data-action="nav.close" id="btn-close-top">CLOSE [E]</button>
             </div>
             <!-- middle: process canvas (left) + standby drawer (right) -->
-            <div style="flex-grow: 1; display: flex; column-gap: 16px; padding: 16px; overflow: hidden;">
+            <div style="flex-grow: 1; display: flex; column-gap: 16dp; padding: 16dp; overflow: hidden;">
                 <!-- process canvas: metric instruments ONLY (the design's
                      tanks/slots/controls are not live engine systems and are
                      deliberately absent) -->
-                <div class="mach-canvas" id="mach-canvas" style="display: flex; flex-direction: column; flex-grow: 1; padding: 16px; row-gap: 14px;">
+                <div class="mach-canvas" id="mach-canvas" style="display: flex; flex-direction: column; flex-grow: 1; padding: 16dp; row-gap: 14dp;">
                     <!-- live instruments from the machine.metrics row list -->
-                    <div data-for="r : machine_metrics" class="u-row" style="flex-shrink: 0; flex-wrap: wrap; column-gap: 12px; row-gap: 12px;">
-                        <div class="st-metric" style="flex-grow: 1; min-width: 148px;">
+                    <div data-for="r : machine_metrics" class="u-row" style="flex-shrink: 0; flex-wrap: wrap; column-gap: 12dp; row-gap: 12dp;">
+                        <div class="st-metric" style="flex-grow: 1; min-width: 148dp;">
                             <span class="microlabel">{{r.s0}}</span>
                             <span class="st-metric-value">{{r.s1}}</span>
                         </div>
@@ -57,38 +73,38 @@
                         <div class="fill" data-style-width="(machine_progress01 * 100) + '%'"/>
                     </div>
                     <!-- the active program line -->
-                    <div class="u-row" style="column-gap: 10px;">
+                    <div class="u-row" style="column-gap: 10dp;">
                         <span class="microlabel">PROGRAM</span>
-                        <span class="mono" style="font-size: 13px; color: #ECE4D3;">{{machine_recipe}}</span>
+                        <span class="mono" style="font-size: 13dp; color: #eae6df;">{{machine_recipe}}</span>
                     </div>
                     <!-- reserved: the per-machine process motif (the engine
                          may render it here later - stays EMPTY today) -->
                     <div id="mach-canvas-motif" style="width: 100%; flex-grow: 1;"/>
                 </div>
                 <!-- right drawer: the standby systems + field notes -->
-                <div class="st-panel--inset u-col" style="width: 280px; flex-shrink: 0; padding: 16px; row-gap: 12px;">
+                <div class="st-panel--inset u-col" style="width: 240dp; flex-shrink: 0; padding: 16dp; row-gap: 12dp;">
                     <span class="microlabel">DRAWER // PORTS + HARDWARE</span>
                     <!-- I/O ports: honest standby - no interactive port system
                          is live in the engine (machine.readOnly is always 1) -->
-                    <div class="st-empty" data-if="machine_readOnly == 1" style="padding: 18px;">
+                    <div class="st-empty" data-if="machine_readOnly == 1" style="padding: 18dp;">
                         <span class="micro">I/O PORTS - STANDBY</span>
                         <span class="microlabel" style="text-align: center;">NO INTERACTIVE PORT SYSTEM IS LIVE</span>
                     </div>
                     <!-- hardware modules: honest standby - the 3 BlockEntity
                          hw slots have no live module system behind them -->
-                    <div class="st-empty" data-if="machine_readOnly == 1" style="padding: 18px;">
+                    <div class="st-empty" data-if="machine_readOnly == 1" style="padding: 18dp;">
                         <span class="micro">HARDWARE (3) - STANDBY</span>
                         <span class="microlabel" style="text-align: center;">NO INTERACTIVE HARDWARE SYSTEM IS LIVE</span>
                     </div>
                     <!-- the machine's night-debt contribution, when bound -->
-                    <div class="u-row" data-if="machine_nightDebtLabel != ''" style="column-gap: 8px;">
+                    <div class="u-row" data-if="machine_nightDebtLabel != ''" style="column-gap: 8dp;">
                         <span class="microlabel">NIGHT DEBT</span>
                         <span class="micro micro--amber">{{machine_nightDebtLabel}}</span>
                     </div>
                     <!-- the def's hint / TODO text -->
-                    <div class="u-col" data-if="machine_notes != ''" style="row-gap: 4px;">
+                    <div class="u-col" data-if="machine_notes != ''" style="row-gap: 4dp;">
                         <span class="microlabel">NOTES</span>
-                        <div class="mono" style="font-size: 11px; color: #93A6B0; line-height: 1.6; white-space: pre-line;">{{machine_notes}}</div>
+                        <div class="mono" style="font-size: 11dp; color: #9aa1a8; line-height: 1.6; white-space: pre-line;">{{machine_notes}}</div>
                     </div>
                     <div style="flex-grow: 1;"/>
                 </div>

@@ -118,11 +118,17 @@ public final class Screens {
             case "crafting" -> bindCrafting(s);
             case "armor" -> bindArmor(s);
             case "character" -> bindCharacter(s);
+            case "character_select" -> bindCharacterSelect(s);
             case "controls" -> bindControls(s);
             case "codex" -> bindCodex(s);
             case "graphics", "display", "audio", "sim", "camera" -> bindSettings(s);
             case "confirm" -> bindConfirm();
             case "pause" -> bindPause(s);
+            // R29 FIX: main_menu.rml binds the SAME pause_saveStatus /
+            // pause_version / pause_mode slots as pause.rml, but this switch
+            // had no "main_menu" case - the menu's expedition-status card
+            // rendered blank/stale on every boot.
+            case "main_menu" -> bindPause(s);
             default -> {
             }
         }
@@ -133,7 +139,9 @@ public final class Screens {
         setIfChanged("pause.mode", s.player() != null && s.player().isCreative() ? "CREATIVE" : "SURVIVAL");
         setIfChanged("pause.gamepad", bf.ui.kit.GamepadNav.present()
             ? "PAD: " + bf.ui.kit.GamepadNav.name() : "PAD: -");
-        setIfChanged("pause.version", "STRATA R14");
+        setIfChanged("pause.version", "STRATA R35");
+        // R35: the active operative rig name (main menu + pause readout)
+        setIfChanged("char.activeName", bf.gfx.CharacterRigs.selectedEntry().name());
         // R14B (P0.6): the pause row shows real persistence state
         setIfChanged("pause.saveStatus", s.saveStatus());
     }
@@ -680,7 +688,18 @@ public final class Screens {
     }
 
     /** legacy-parity click semantics, extended with full identity preservation.
-     *  Invariants (HeadlessTest-verified): counts never duplicate or vanish. */
+     *  Invariants (HeadlessTest-verified): counts never duplicate or vanish.
+     *
+     *  R28-verify F1 PIN MIGRATION (documented, VERIFY & COMPLETE round): the
+     *  RMB split/place-one branches used to test `button == 2`, a value NO
+     *  real input could ever produce (GLFW right = 1 in both UI hosts; the
+     *  RmlUi core historically generated Click events only for the primary
+     *  button and the bridge forwarded nothing else) - the footer's
+     *  "RMB SPLIT / PLACE ONE" advertised an interaction that could never
+     *  fire. The core now also clicks the right button and forwards its true
+     *  index, so the branches read `button == 1` = GLFW/RmlUi right.
+     *  Old pin (R14Checks drove 2): semantic label unchanged, driven value
+     *  migrated 2 -> 1, reason recorded here + the round report. */
     private static void clickInvSlot(int slotIndex, int button, int mods) {
         PlayerInventory inv = svcRef.inventory();
         ItemStack slot = inv.get(slotIndex);
@@ -693,7 +712,7 @@ public final class Screens {
         }
         if (held == null || held.isEmpty()) {
             if (!slot.isEmpty()) {
-                if (button == 2) {
+                if (button == 1) {
                     ItemStack half = inv.splitHalf(slotIndex); // authoritative split
                     if (half != null) Ui.setHeld(half, slotIndex);
                 } else {
@@ -704,7 +723,7 @@ public final class Screens {
             }
             return;
         }
-        if (button == 2) {
+        if (button == 1) {
             inv.placeOne(slotIndex, held); // authoritative single-place
             if (held.count <= 0) Ui.setHeld(null, -1);
             return;
@@ -725,6 +744,41 @@ public final class Screens {
         ItemStack swapOut = copyStack(slot);
         writeStack(slot, swapIn);
         Ui.setHeld(swapOut, slotIndex);
+    }
+
+    /** R31 (R31_DESIGN_INVENTORY_UI.md section 6): the 1-9 keys place the
+     *  cursor-held stack on the hotbar. Empty slot -> whole stack placed;
+     *  same item -> merge (remainder stays held); different item -> swap
+     *  (the previous hotbar stack becomes the held stack). All identity
+     *  (durability/mk) travels with its stack. Counts can never duplicate
+     *  or vanish: every branch is a move/merge/swap, same laws as
+     *  clickInvSlot (HeadlessTest/GLGate-proven). */
+    private static void placeHeldOnHotbar(KitApp.Services s, int hotbarSlot) {
+        if (hotbarSlot < 0 || hotbarSlot > 8) return;
+        ItemStack held = Ui.heldStack();
+        if (held == null || held.isEmpty()) return; // dead key with an empty hand
+        PlayerInventory inv = s.inventory();
+        ItemStack slot = inv.get(hotbarSlot);
+        if (slot.isEmpty()) {
+            writeStack(slot, held);
+            Ui.setHeld(null, -1);
+            s.toast("PLACED " + nameOf(held.itemId) + " x" + held.count + " ON BAR SLOT " + (hotbarSlot + 1));
+        } else if (slot.itemId == held.itemId && slot.maxStack() > 1 && slot.count < slot.maxStack()) {
+            int moved = Math.min(slot.maxStack() - slot.count, held.count);
+            slot.count += moved;
+            held.count -= moved;
+            if (held.count <= 0) {
+                Ui.setHeld(null, -1);
+            }
+            s.toast("MERGED x" + moved + " ON BAR SLOT " + (hotbarSlot + 1));
+        } else {
+            // full same-id stack (no room) or a different item: SWAP
+            ItemStack swapIn = copyStack(held);
+            ItemStack swapOut = copyStack(slot);
+            writeStack(slot, swapIn);
+            Ui.setHeld(swapOut, hotbarSlot);
+            s.toast("SWAPPED BAR SLOT " + (hotbarSlot + 1));
+        }
     }
 
     // ===================================================== CRAFTING
@@ -1009,6 +1063,76 @@ public final class Screens {
         List<Map<String, Object>> hotbar = new ArrayList<>(9);
         for (int i = 0; i < 9; i++) hotbar.add(slotMap(s.inventory().get(i), i));
         KitDocument.MODEL.set("char.hotbar", hotbar);
+    }
+
+    // ===================================================== R35 OPERATIVE SELECT
+    /** cached bound-tile count per rig key (recomputed only on selection
+     *  change; materialPrecedenceReport walks every cuboid, too heavy per
+     *  frame). */
+    private static String charselTexKey = "";
+    private static String charselTexText = "-";
+
+    private static void bindCharacterSelect(KitApp.Services s) {
+        bf.gfx.DesignBridge db = s.designBridgeRaw();
+        int sel = bf.gfx.CharacterRigs.selected();
+        List<Map<String, Object>> rows = new ArrayList<>(bf.gfx.CharacterRigs.count());
+        for (int i = 0; i < bf.gfx.CharacterRigs.count(); i++) {
+            bf.gfx.CharacterRigs.Entry e = bf.gfx.CharacterRigs.selectable().get(i);
+            bf.gfx.DesignBridge.Model m = db != null ? db.modelAny(e.key()) : null;
+            String parts = m != null
+                ? m.cuboids.size() + " CUBES / " + m.bones.size() + " BONES"
+                : "NOT LOADED";
+            String clips = m != null
+                ? m.clips.size() + " CLIPS / " + m.fx.size() + " FX"
+                : "-";
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("name", e.name());
+            r.put("label", e.role());
+            r.put("desc", e.origin());
+            r.put("path", parts);
+            r.put("era", e.frameVox() + " VOX FRAME");
+            r.put("badge", clips);
+            r.put("index", i);
+            r.put("selected", i == sel);
+            rows.add(r);
+        }
+        KitDocument.MODEL.set("charsel.models", rows);
+
+        bf.gfx.CharacterRigs.Entry cur = bf.gfx.CharacterRigs.selectedEntry();
+        bf.gfx.DesignBridge.Model m = db != null ? db.modelAny(cur.key()) : null;
+        setIfChanged("charsel.name", cur.name());
+        setIfChanged("charsel.role", cur.role());
+        setIfChanged("charsel.origin", cur.origin());
+        setIfChanged("charsel.mode", s.player() != null && s.player().isCreative() ? "CREATIVE" : "SURVIVAL");
+        setIfChanged("charsel.frame",
+            cur.frameVox() + " VOX // SCALE 28/" + (int) cur.frameVox());
+        setIfChanged("charsel.parts", m != null
+            ? m.cuboids.size() + " CUBES / " + m.bones.size() + " BONES" : "NOT LOADED");
+        setIfChanged("charsel.clips", m != null
+            ? m.clips.size() + " CLIPS / " + m.sockets.size() + " SOCKETS" : "-");
+        // the LIVE bound-tile count (DesignBridge material precedence rows,
+        // cached per rig key; "NOT LOADED" when the model has no sidecar).
+        String texKey = cur.key();
+        if (!texKey.equals(charselTexKey)) {
+            charselTexKey = texKey;
+            int tiles = 0;
+            if (db != null && m != null) {
+                java.util.Set<String> won = new java.util.HashSet<>();
+                for (bf.gfx.DesignBridge.MaterialPrecedence p : db.materialPrecedenceReport(texKey)) {
+                    if (p.wonChannel != null && p.wonChannel.equals("sidecar") && p.resolvedTexture != null) {
+                        won.add(p.resolvedTexture);
+                    }
+                }
+                tiles = won.size();
+            }
+            charselTexText = tiles > 0 ? tiles + " BOUND TILES" : "FLAT LUT";
+        }
+        setIfChanged("charsel.textures", charselTexText);
+        setIfChanged("charsel.description", cur.description());
+        setIfChanged("charsel.note", "ARMOR OVERLAYS: "
+            + (bf.gfx.CharacterRigs.armorAnchorsOn(cur.key()) ? "ANCHORED" : "SKIPPED (FRAME MISMATCH)")
+            + " - GRIP SOCKET: " + bf.gfx.CharacterRigs.gripSocketFor(cur.key()).toUpperCase(Locale.ROOT));
+        KitDocument.MODEL.set("charsel.selectedIndex", sel);
     }
 
     // ===================================================== CONTROLS
@@ -1351,6 +1475,18 @@ public final class Screens {
     }
 
     // ===================================================== CONFIRM
+    /** R29 FIX (modal state hygiene): called by the UI host whenever the
+     *  confirm document leaves the screen stack by ANY exit (ESC, yes,
+     *  no, backdrop navigation). Previously only the YES/NO buttons reset
+     *  the state, so ESC-ing out of a NEW WORLD confirm left
+     *  confirm.isGeneric=1 + pendingConfirm=NEW_WORLD set - and the next
+     *  display-mode confirm rendered the wrong footer (YES/NO instead of
+     *  KEEP/REVERT) with a dead YES that just popped. */
+    public static void resetConfirmState() {
+        pendingConfirm = CONFIRM_NONE;
+        KitDocument.MODEL.set("confirm.isGeneric", false);
+    }
+
     private static void bindConfirm() {
         bf.ui.kit.DisplayService ds = bf.ui.kit.DisplayService.get();
         if (Ui.displayConfirmVisible()) {
@@ -1382,8 +1518,8 @@ public final class Screens {
             // (E/ESC already cleared it on the input path; the click path
             // never did).
             case "nav.close", "nav.pause", "nav.continue", "nav.inventory",
-                 "nav.crafting", "nav.armor", "nav.character", "nav.controls",
-                 "nav.codex", "nav.graphics", "nav.display", "nav.camera",
+                 "nav.crafting", "nav.armor", "nav.character", "nav.characterSelect",
+                 "nav.controls", "nav.codex", "nav.graphics", "nav.display", "nav.camera",
                  "nav.audio", "nav.sim", "nav.mainMenu" -> {
                 if ("machine".equals(Ui.current())
                     && s.state() != null && s.state().machineOpen) {
@@ -1398,6 +1534,7 @@ public final class Screens {
                     case "nav.crafting" -> Ui.show("crafting");
                     case "nav.armor" -> Ui.show("armor");
                     case "nav.character" -> Ui.show("character");
+                    case "nav.characterSelect" -> Ui.show("character_select");
                     case "nav.controls" -> Ui.show("controls");
                     case "nav.codex" -> Ui.show("codex");
                     case "nav.graphics" -> Ui.show("graphics");
@@ -1450,6 +1587,19 @@ public final class Screens {
             //      pack itemIndex => row.slotIndex (S3 filter-safe; falls back
             //      to the identity 9+i layout when the model has no rows);
             //      distinct actions)
+            case "charsel.pick" -> {
+                // R35: a registry card click -> the authoritative CharacterRigs
+                // row (same writer as the debug C-key; Settings atomic save).
+                if (bf.gfx.CharacterRigs.select(itemIndex)) {
+                    bf.gfx.CharacterRigs.Entry e = bf.gfx.CharacterRigs.selectedEntry();
+                    s.toast("OPERATIVE: " + e.name());
+                }
+            }
+            case "charsel.confirm" -> {
+                // R35: DEPLOY - the selection is already persisted by the card
+                // click; confirm returns to the field.
+                Ui.pop();
+            }
             case "inv.hotbarSlot" -> {
                 invSelected = itemIndex;
                 clickInvSlot(itemIndex, button, mods);
@@ -1547,6 +1697,26 @@ public final class Screens {
             case "inv.salvage" -> {
                 salvageSelected(s);
             }
+            // ---- R31 (R31_DESIGN_INVENTORY_UI.md section 5): SORT PACK -
+            // consolidate + order the pack slots 9..44 through the
+            // AUTHORITATIVE sortPack (hotbar untouched, counts preserved).
+            case "inv.sort" -> {
+                int merges = s.inventory().sortPack();
+                if (merges > 0) {
+                    s.toast("PACK SORTED - " + merges + " STACKS CONSOLIDATED");
+                    Ui.notify("SORT", merges + " STACKS MERGED");
+                } else {
+                    s.toast("PACK SORTED");
+                }
+            }
+            // ---- R31 (R31_DESIGN_INVENTORY_UI.md section 6): number keys
+            // 1-9 place the cursor-held stack on hotbar slot N-1
+            // (empty -> place; same id -> merge; different -> swap).
+            case "inv.hk.1", "inv.hk.2", "inv.hk.3", "inv.hk.4", "inv.hk.5",
+                 "inv.hk.6", "inv.hk.7", "inv.hk.8", "inv.hk.9" -> {
+                int hotbarSlot = action.charAt(action.length() - 1) - '1';
+                placeHeldOnHotbar(s, hotbarSlot);
+            }
             case "inv.search" -> {
                 // committed by the textinput release path
             }
@@ -1632,6 +1802,11 @@ public final class Screens {
             case "armor.pickerClose" -> {
                 armorPickerSlot = -1;
                 armorPickerSel = 0;
+                // R29 FIX (stale COMPARE card): bindArmor early-returns while
+                // the picker is closed, so the cmp.* fields kept showing the
+                // last candidate forever. The card keys on cmpName != '' -
+                // clearing it hides the card until the next real compare.
+                KitDocument.MODEL.set("armor.cmpName", "");
             }
             case "armor.unequip" -> {
                 int removed = s.unequipPiece(itemIndex);

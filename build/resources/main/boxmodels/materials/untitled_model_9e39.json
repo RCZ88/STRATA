@@ -1,0 +1,15 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "untitled_model_9e39",
+ "note": "R33 native-head import: palette slots from the delivered materials.json; undelivered stems alias to shipped textures (import_head_native_assets.py).",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#171B20",
+   "texture": "shadow_steel",
+   "textureAsset": "shadow_steel",
+   "target": "weapon",
+   "sourceTexture": "armor_s2_forge_shadow"
+  }
+ ]
+}

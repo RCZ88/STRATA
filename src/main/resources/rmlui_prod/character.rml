@@ -3,7 +3,7 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>CHARACTER</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
         <!-- FIELD SURVEY // LIVING GRID - CHARACTER SHEET (design/rmlui_design/13_armor_character)
              Vitals card + SUIT REPORT on the left, the hotbar snapshot and
@@ -13,21 +13,48 @@
              s1 = count, s3 = icon path) - the list defines no click
              action, so the slots render without data-action.               -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+            <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
+                 ribbon + right contextual telemetry. Tabs route the REAL
+                 nav.* actions (Screens.java already maps all six). -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+            <button class="v6-tab" data-action="nav.armor">RIG &amp; LOADOUT</button>
+            <button class="v6-tab" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+            <button class="v6-tab v6-tab--on" data-action="nav.character">CHARACTER</button>
+            <button class="v6-tab" data-action="nav.codex">CODEX</button>
+            <button class="v6-tab" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">VANGUARD UNIT // A-IX-04</span>
+            </div>
+            <!-- R33 strata rail: the five strata diamonds (Rift/Spire/Trench/
+                 Foundry/Shelf), Shelf lamp-lit - the v3 bus-rail signature,
+                 scaled into the shell margin. Decorative only. -->
+            <div class="st-rail">
+                <div class="st-rail-node" style="top: 0dp;"/>
+                <div class="st-rail-node" style="top: 25%;"/>
+                <div class="st-rail-node" style="top: 50%;"/>
+                <div class="st-rail-node" style="top: 75%;"/>
+                <div class="st-rail-node st-rail-node--on" style="top: auto; bottom: 0dp;"/>
+            </div>
+
             <!-- topbar -->
             <div class="st-topbar">
                 <span class="st-topbar-kicker">FIELD SURVEY</span>
                 <span class="st-topbar-title">CHARACTER</span>
-                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div class="st-band" style="width: 60dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
             </div>
             <!-- content: left vitals + suit report, right hotbar + in hand -->
-            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16px; padding: 14px 0; overflow: hidden;">
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
                 <!-- left: the vitals card + the suit report -->
-                <div class="u-col" style="flex-grow: 1; row-gap: 14px; overflow: hidden;">
-                    <div class="st-panel st-panel--glass u-col" style="row-gap: 10px;">
+                <div class="u-col" style="flex-grow: 1; row-gap: 14dp; overflow: hidden;">
+                    <div class="st-panel st-panel--glass u-col" style="row-gap: 10dp;">
                         <span class="microlabel">VITALS</span>
-                        <div class="u-row" style="column-gap: 10px;">
+                        <div class="u-row" style="column-gap: 10dp;">
                             <div class="st-metric" style="flex-grow: 1;">
                                 <span class="microlabel">HULL</span>
                                 <span class="st-metric-value">{{char_hp}}</span>
@@ -37,7 +64,7 @@
                                 <span class="st-metric-value">{{char_stamina}}</span>
                             </div>
                         </div>
-                        <div class="u-row" style="column-gap: 10px;">
+                        <div class="u-row" style="column-gap: 10dp;">
                             <div class="st-metric" style="flex-grow: 1;">
                                 <span class="microlabel">POISE</span>
                                 <span class="st-metric-value st-metric-value--amber">{{char_poise}}</span>
@@ -47,7 +74,7 @@
                                 <span class="st-metric-value st-metric-value--teal">{{char_dr}}</span>
                             </div>
                         </div>
-                        <div class="u-row" style="column-gap: 10px;">
+                        <div class="u-row" style="column-gap: 10dp;">
                             <div class="st-metric" style="flex-grow: 1;">
                                 <span class="microlabel">DEFENSE</span>
                                 <span class="st-metric-value">{{char_defense}}</span>
@@ -64,20 +91,26 @@
                     </div>
                     <!-- SUIT REPORT: the equipment model's own description,
                          published verbatim (mono, small) -->
-                    <div class="st-panel--inset u-col" style="flex-grow: 1; padding: 14px 16px; row-gap: 8px;">
+                    <div class="st-panel--inset u-col" style="flex-grow: 1; padding: 14dp 16dp; row-gap: 8dp;">
                         <span class="microlabel">SUIT REPORT</span>
-                        <div class="mono" style="font-size: 12px; line-height: 1.6; color: #93A6B0; white-space: pre-line;">{{char_describe}}</div>
+                        <div class="mono" style="font-size: 12dp; line-height: 1.6; color: #9aa1a8; white-space: pre-line;">{{char_describe}}</div>
                     </div>
                 </div>
                 <!-- right: hotbar snapshot + in hand -->
-                <div class="u-col" style="width: 360px; flex-shrink: 0; row-gap: 14px;">
-                    <div class="st-panel st-panel--glass u-col" style="row-gap: 12px;">
+                <div class="u-col" style="width: 360dp; flex-shrink: 0; row-gap: 14dp;">
+                    <div class="st-panel st-panel--glass u-col" style="row-gap: 12dp;">
                         <span class="microlabel">HOTBAR SNAPSHOT — 9 SLOTS</span>
-                        <!-- snapshot only: the list carries no click action -->
-                        <div data-for="r : char_hotbar" style="flex-shrink: 0; display: flex; column-gap: 8px; row-gap: 8px; flex-wrap: wrap;">
-                            <div class="st-slot">
-                                <img class="slot-icon" data-attr-src="r.s3"/>
-                                <span class="slot-count">{{r.s1}}</span>
+                        <!-- snapshot only: the list carries no click action.
+                             R29 FIX (RmlUi data-for law): the flex container is
+                             the PARENT; the data-for div is the repeated item
+                             (the old flex-on-data-for markup stacked the slots
+                             vertically since R22). -->
+                        <div style="display: flex; column-gap: 8dp; row-gap: 8dp; flex-wrap: wrap;">
+                            <div data-for="r : char_hotbar" style="flex-shrink: 0;">
+                                <div class="st-slot" data-event-mouseover="ui_tipTitle=r.s0; ui_tipBody=r.s2; ui_tipTier=r.s4; ui_tipSpec=r.s5; ui_tipX=ev.mouse_x; ui_tipY=ev.mouse_y; ui_tipVisible=(r.s0 != '')" data-event-mouseout="ui_tipVisible=0">
+                                    <img class="slot-icon" data-attr-src="r.s3" data-if="r.s3 != ''"/>
+                                    <span class="slot-count">{{r.s1}}</span>
+                                </div>
                             </div>
                         </div>
                         <span class="micro">SNAPSHOT — MANAGE ITEMS FROM THE CARGO PACK</span>

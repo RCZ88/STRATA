@@ -3,7 +3,7 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>CRAFTING</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
         <!-- FIELD SURVEY // LIVING GRID - CRAFTING (design/rmlui_design/12_crafting)
              CALIBRATION + SCHEMATICS: tag-filtered recipe browser on the
@@ -16,12 +16,39 @@
              de-emphasizes it and the engine's exact reason is spelled from
              craft.detailState, never color-only.                          -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960px; height: 100%; display: flex; flex-direction: column;">
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+            <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
+                 ribbon + right contextual telemetry. Tabs route the REAL
+                 nav.* actions (Screens.java already maps all six). -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+            <button class="v6-tab" data-action="nav.armor">RIG &amp; LOADOUT</button>
+            <button class="v6-tab v6-tab--on" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+            <button class="v6-tab" data-action="nav.character">CHARACTER</button>
+            <button class="v6-tab" data-action="nav.codex">CODEX</button>
+            <button class="v6-tab" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">CALIBRATION LATHE // A-IX</span>
+            </div>
+            <!-- R33 strata rail: the five strata diamonds (Rift/Spire/Trench/
+                 Foundry/Shelf), Shelf lamp-lit - the v3 bus-rail signature,
+                 scaled into the shell margin. Decorative only. -->
+            <div class="st-rail">
+                <div class="st-rail-node" style="top: 0dp;"/>
+                <div class="st-rail-node" style="top: 25%;"/>
+                <div class="st-rail-node" style="top: 50%;"/>
+                <div class="st-rail-node" style="top: 75%;"/>
+                <div class="st-rail-node st-rail-node--on" style="top: auto; bottom: 0dp;"/>
+            </div>
+
             <!-- topbar: kicker, title, bench + era pills -->
             <div class="st-topbar">
                 <span class="st-topbar-kicker">FIELD SURVEY</span>
                 <span class="st-topbar-title">CALIBRATION + SCHEMATICS</span>
-                <div class="st-band" style="width: 60px; height: 6px;"/>
+                <div class="st-band" style="width: 60dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
                 <div class="st-pill">
                     <span class="led"/>
@@ -33,48 +60,54 @@
                 </div>
             </div>
             <!-- tag chips: REAL actions; + the schematic search -->
-            <div class="u-row" style="column-gap: 8px; min-height: 44px; padding: 6px 20px; background-color: rgba(14, 21, 27, 0.92); border-bottom: 1px #C9A35A38;">
+            <div class="u-row" style="column-gap: 8dp; min-height: 44dp; padding: 6dp 20dp; background-color: rgba(17, 20, 24, 0.92); border-bottom: 1dp #d4a65638;">
                 <button class="st-chip" data-action="craft_tag.all" id="tag-all">ALL</button>
                 <button class="st-chip" data-action="craft_tag.basics" id="tag-basics">BASICS</button>
                 <button class="st-chip" data-action="craft_tag.tools" id="tag-tools">TOOLS</button>
                 <button class="st-chip" data-action="craft_tag.light" id="tag-light">LIGHT</button>
                 <button class="st-chip" data-action="craft_tag.grid" id="tag-grid">GRID</button>
+                <!-- R28 F5 restore: the two Kit-host tag chips the production
+                     doc dropped (Kit crafting.json; Screens craft.tag.machines/
+                     special handlers stayed live but unreachable - 5 machines +
+                     4 special recipes were unfilterable). -->
+                <button class="st-chip" data-action="craft_tag.machines" id="tag-machines">MACHINES</button>
+                <button class="st-chip" data-action="craft_tag.special" id="tag-special">SPECIAL</button>
                 <div style="flex-grow: 1;"/>
-                <span class="microlabel" style="margin-right: 6px;">SEARCH</span>
-                <input type="text" id="search-craft" data-action="ui_search" style="width: 220px;" placeholder="SEARCH SCHEMATICS"/>
+                <span class="microlabel" style="margin-right: 6dp;">SEARCH</span>
+                <input type="text" id="search-craft" data-action="ui_search" style="width: 220dp;"/>
             </div>
             <!-- content: recipe browser + workbench details -->
-            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16px; padding: 14px 0; overflow: hidden;">
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
                 <!-- left: the recipe list -->
-                <div class="u-col" style="width: 490px;">
-                    <span class="microlabel" style="margin-bottom: 8px;">FIELD DRAWER RECIPES</span>
+                <div class="u-col" style="width: 490dp;">
+                    <span class="microlabel" style="margin-bottom: 8dp;">FIELD DRAWER RECIPES</span>
                     <div class="st-scroll" style="flex-grow: 1; overflow-y: auto;">
-                        <div data-for="r : craft_recipes" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
-                            <div class="st-row" data-action="craft_select" data-attr-data-index="it_index">
-                                <div style="width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
-                                    <img class="slot-icon" style="margin: 0; width: 32px; height: 32px;" data-attr-src="r.s3"/>
+                        <div data-for="r : craft_recipes" class="u-col" style="flex-shrink: 0; row-gap: 6dp;">
+                            <div class="st-row" data-action="craft_select" data-attr-data-index="it_index" data-event-mouseover="ui_tipTitle=r.s0; ui_tipBody=r.s2; ui_tipTier=r.s4; ui_tipSpec=r.s5; ui_tipX=ev.mouse_x; ui_tipY=ev.mouse_y; ui_tipVisible=1" data-event-mouseout="ui_tipVisible=0">
+                                <div style="width: 40dp; height: 40dp; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(17, 20, 24, 0.72); border: 1dp #d4a65638;">
+                                    <img class="slot-icon" style="margin: 0; width: 32dp; height: 32dp;" data-attr-src="r.s3" data-if="r.s3 != ''"/>
                                 </div>
-                                <div class="u-col" style="flex-grow: 1; row-gap: 2px;">
-                                    <span style="font-family: ChakraPetch; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #ECE4D3;">{{r.s0}}</span>
+                                <div class="u-col" style="flex-grow: 1; row-gap: 2dp;">
+                                    <span style="font-family: ChakraPetch; font-size: 13dp; font-weight: 600; letter-spacing: 0.06em; color: #eae6df;">{{r.s0}}</span>
                                     <span class="micro" data-class-teal="r.s5 == 'READY'" data-class-micro--teal="r.s5 == 'READY'">{{r.s5}}</span>
                                 </div>
                                 <span class="micro">{{r.s4}}</span>
                             </div>
                         </div>
                     </div>
-                    <span class="micro" style="margin-top: 8px; align-self: center;">SELECT A RECIPE · REVIEW ITS REQUIREMENTS · CRAFT</span>
+                    <span class="micro" style="margin-top: 8dp; align-self: center;">SELECT A RECIPE · REVIEW ITS REQUIREMENTS · CRAFT</span>
                 </div>
                 <!-- right: the selected recipe's details -->
-                <div class="st-panel st-panel--glass u-col" style="width: 400px; padding: 16px; row-gap: 10px; overflow: hidden;">
-                    <div class="u-row" style="column-gap: 12px;">
-                        <div style="width: 56px; height: 56px; flex-shrink: 0; background-color: rgba(10, 15, 20, 0.72); border: 1px #39D3C58C;">
+                <div class="st-panel st-panel--glass u-col" style="width: 400dp; padding: 16dp; row-gap: 10dp; overflow: hidden;">
+                    <div class="u-row" style="column-gap: 12dp;">
+                        <div style="width: 56dp; height: 56dp; flex-shrink: 0; background-color: rgba(17, 20, 24, 0.72); border: 1dp #1ce8ff8C;">
                             <!-- craft.detailIcon is the numeric item id (Kit-host
                                  contract); the RmlUi host derives the staged
                                  texture path into craft.detailIconPath -->
-                            <img class="slot-icon" data-attr-src="craft_detailIconPath"/>
+                            <img class="slot-icon" data-attr-src="craft_detailIconPath" data-if="craft_detailIconPath != ''"/>
                         </div>
-                        <div class="u-col" style="flex-grow: 1; row-gap: 4px;">
-                            <span class="display" style="font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #ECE4D3;">{{craft_detailName}}</span>
+                        <div class="u-col" style="flex-grow: 1; row-gap: 4dp;">
+                            <span class="display" style="font-size: 17dp; font-weight: 700; letter-spacing: 0.06em; color: #eae6df;">{{craft_detailName}}</span>
                             <span class="micro micro--teal">{{craft_detailEra}}</span>
                             <span class="micro">{{craft_detailStation}}</span>
                         </div>
@@ -83,22 +116,22 @@
                         <span class="led" data-class-led--ok="craft_canCraft == 1" data-class-led--crit="craft_canCraft == 0"/>
                         <span>{{craft_detailState}}</span>
                     </div>
-                    <div style="font-size: 13px; color: #93A6B0; line-height: 1.5;">{{craft_detailDesc}}</div>
+                    <div style="font-size: 13dp; color: #9aa1a8; line-height: 1.5;">{{craft_detailDesc}}</div>
                     <span class="microlabel">INGREDIENTS — HAVE / NEED</span>
-                    <div class="st-scroll" style="max-height: 176px; overflow-y: auto;">
-                        <div data-for="r : craft_ingredients" class="u-col" style="flex-shrink: 0; row-gap: 6px;">
-                            <div class="st-row" style="min-height: 40px; padding: 4px 12px;">
-                                <div style="width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(10, 15, 20, 0.72); border: 1px #C9A35A38;">
-                                    <img class="slot-icon" style="margin: 0; width: 24px; height: 24px;" data-attr-src="r.s3"/>
+                    <div class="st-scroll" style="max-height: 176dp; overflow-y: auto;">
+                        <div data-for="r : craft_ingredients" class="u-col" style="flex-shrink: 0; row-gap: 6dp;">
+                            <div class="st-row" style="min-height: 40dp; padding: 4dp 12dp;">
+                                <div style="width: 32dp; height: 32dp; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(17, 20, 24, 0.72); border: 1dp #d4a65638;">
+                                    <img class="slot-icon" style="margin: 0; width: 24dp; height: 24dp;" data-attr-src="r.s3" data-if="r.s3 != ''"/>
                                 </div>
-                                <span style="flex-grow: 1; font-size: 13px; color: #ECE4D3;">{{r.s0}}</span>
+                                <span style="flex-grow: 1; font-size: 13dp; color: #eae6df;">{{r.s0}}</span>
                                 <span class="keycap keycap--sm" data-class-crit="r.i0 == 1" data-class-keycap--crit="r.i0 == 1">{{r.s1}}</span>
                             </div>
                         </div>
                     </div>
                     <div style="flex-grow: 1;"/>
                     <!-- honest enable state: the engine's reason, never faked -->
-                    <div class="u-row" data-if="craft_canCraft == 0" style="column-gap: 8px;">
+                    <div class="u-row" data-if="craft_canCraft == 0" style="column-gap: 8dp;">
                         <span class="led led--amber"/>
                         <span class="micro micro--amber">{{craft_detailState}}</span>
                     </div>

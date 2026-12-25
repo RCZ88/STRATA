@@ -116,6 +116,14 @@ public final class Atlas {
    }
 
    public int avgColor(int var1) {
+      // A world/save can contain a valid block definition whose atlas face
+      // was not baked (for example after a registry reload or an incomplete
+      // custom texture entry). The renderer asks for this color while building
+      // the lighting volume; returning a neutral fallback keeps one bad face
+      // from crashing every frame with index -1.
+      if (this.avg == null || var1 < 0 || var1 >= this.avg.length) {
+         return 0xFF808080;
+      }
       return this.avg[var1];
    }
 
@@ -1726,9 +1734,12 @@ public final class Atlas {
    }
 
    // ── R21 TEXTURE QUALITY TIERS ──
-   /** The active tier: 0 = CRISP (nearest), 1 = TRILINEAR (the v5.6 default
-    * * behaviour), 2 = ULTRA ANISO (trilinear + max anisotropy). */
-   private static int qualityTier = 1;
+   /** The active tier: 0 = CRISP (nearest), 1 = TRILINEAR, 2 = ULTRA ANISO.
+    * R28 W1: the DEFAULT is now CRISP (0) — the operator's blur report was
+    * the TRILINEAR default smearing 16px pixel art with LINEAR magnification
+    * on every surface up close. CRISP keeps NEAREST mag + NEAREST_MIPMAP_
+    * LINEAR min: crisp near, mip-stable far, zero aniso shimmer. */
+   private static int qualityTier = 0;
 
    /** Live switch: re-applies the sampling state to the three atlas arrays
     * without a rebake. Safe headless (no GL yet -> stores the tier only). */
@@ -1745,7 +1756,8 @@ public final class Atlas {
    /** Reads the persisted tier from settings.json (or the stored default). */
    public static int qualityTierFromSettings() {
       try {
-         return Math.max(0, Math.min(2, (int) Math.round(Settings.get().num("textureQualityIdx", 1.0))));
+         // R28 W1: default tier 0 (CRISP) — see the class note above.
+         return Math.max(0, Math.min(2, (int) Math.round(Settings.get().num("textureQualityIdx", 0.0))));
       } catch (Throwable t) {
          return qualityTier;
       }
@@ -1795,6 +1807,51 @@ public final class Atlas {
             }
       }
       GL45C.glBindTexture(35866, 0);
+      // R32 (regression A, the blur report): the RUNTIME SAMPLER PROOF.
+      // The tier labels above are intent; this reads the ACTUAL GL state
+      // back off the driver after every upload AND every live tier change,
+      // so the log proves which filter pair the GPU really samples with and
+      // any later clobber (a stray glTexParameteri on the shared array)
+      // becomes visible at the next apply instead of hiding as "blur".
+      logSamplerProof(tex);
+   }
+
+   /** Reads MAG/MIN straight off the texture object (DSA) and logs one
+    * line per array per apply. Mag must be NEAREST (9728) in CRISP.
+    * R32 correction: the getter is glGetTextureParameteri (the DSA
+    * glGetTextureTexParameteriv single-int form) - LWJGL's similarly-named
+    * glGetTexParameteri is the NON-DSA capital-I variant and takes a TARGET
+    * enum, which silently returned 0 on the first gate run. */
+   static void logSamplerProof(int tex) {
+      try {
+         int mag = GL45C.glGetTextureParameteri(tex, 10240);
+         int min = GL45C.glGetTextureParameteri(tex, 10241);
+         int wantMag = qualityTier == 0 ? 9728 : 9729;
+         int wantMin = qualityTier == 0 ? 9986 : 9987;
+         String tierName = qualityTier == 0 ? "CRISP" : (qualityTier == 2 ? "ULTRA_ANISO" : "TRILINEAR");
+         System.out.println("[atlas] sampler-proof tier=" + tierName + "(" + qualityTier + ")"
+            + " " + texLabel(tex) + " mag=" + mag + (mag == wantMag ? "(ok)" : "(CLOBBERED - expected " + wantMag + ")")
+            + " min=" + min + (min == wantMin ? "(ok)" : "(CLOBBERED - expected " + wantMin + ")"));
+      } catch (Throwable t) {
+         // headless / pre-context probes never reach here (tex==0 guard);
+         // a driver without the DSA getter degrades silently, never crashes
+      }
+   }
+
+   private static String texLabel(int tex) {
+      Atlas a = ACTIVE;
+      if (a != null) {
+         if (tex == a.albedoTex) {
+            return "albedo";
+         }
+         if (tex == a.heightTex) {
+            return "height";
+         }
+         if (tex == a.matTex) {
+            return "mat";
+         }
+      }
+      return "tex";
    }
 
    private void applyMipmapSampling() {

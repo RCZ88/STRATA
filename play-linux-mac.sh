@@ -136,5 +136,24 @@ if ! java -cp "$CP" bf.debug.BootProbe lwjgl >/dev/null 2>&1; then
     exit 1
 fi
 
+# ---- R28-verify W6.2: DETERMINISTIC DISCRETE-GPU SELECTION ----------------
+# Hybrid-graphics laptops default the JVM to the power-saving iGPU, which
+# silently caps FSR1/CSM/GTAO throughput. The offload variables MUST be
+# exported BEFORE the JVM starts (they are read by the driver at GL context
+# creation, not per-frame). We set both families:
+#   DRI_PRIME=1                              (Mesa PRIME: render on card1)
+#   __NV_PRIME_RENDER_OFFLOAD=1 + __GLX_VENDOR_LIBRARY_NAME=nvidia
+#                                            (NVIDIA PRIME render offload)
+# Verify in-game: the settings ACTIVE GPU row (or the boot [gfx] log line)
+# must show the discrete adapter (NOT llvmpipe/softpipe/swiftshader and not
+# the iGPU string). The engine already toasts a loud SOFTWARE GL warning
+# (InputController) and auto-disables GI/SSR when it detects software GL.
+if [ -z "$DRI_PRIME" ] && [ -d /sys/class/drm/card1 ]; then
+    export DRI_PRIME=1
+    export __NV_PRIME_RENDER_OFFLOAD=1
+    export __GLX_VENDOR_LIBRARY_NAME=nvidia
+    echo "[gpu] hybrid graphics detected - DRI_PRIME=1 + NVIDIA offload exported before the JVM starts"
+fi
+
 echo "Starting STRATA... (first boot compiles shaders, give it ~30 seconds)"
 exec java -Xmx3G -cp "$CP" bf.Main

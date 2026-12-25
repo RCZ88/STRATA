@@ -69,6 +69,19 @@ public final class World implements BlockView {
    // v6 GC pass: relightQ is an unboxed ring (was ArrayDeque<Long> - one boxed
    // Long per enqueue at 7 per setBlock, polled thousands of times per tick).
    private final LongRing relightQ = new LongRing();
+   // R33 (R32 continuation Ticket 4): relight COALESCING. The BFS re-enqueues
+   // the same cell many times per edit wave (a neighbour change re-schedules
+   // every cell it touched); each ring entry is only a "revisit this cell"
+   // hint because relightCell recomputes from live chunk state, so the
+   // duplicates are pure redundant work. A primitive membership set beside
+   // the ring drops them: one queued revisit per cell, poll-side removal,
+   // shed-side removal (a shed cell may legitimately be re-enqueued later).
+   private final bf.util.LongOpenHashSet relightQueued = new bf.util.LongOpenHashSet();
+   // R33: the honest relight_dropped metric (the BenchMode column was an
+   // honest zero until the World counter existed). Counts EVERY job the
+   // overflow guard shed since world load - the acceptance law is 0 in a
+   // normal session; anything above zero names a real storm.
+   private long relightShedTotal;
    public final FluidSystem fluid = new FluidSystem(this);
    public final StructuralSystem structural = new StructuralSystem(this);
    public final ElectricalSystem electrical = new ElectricalSystem(this);
@@ -388,6 +401,8 @@ public final class World implements BlockView {
       this.gen = new WorldGen(var1);
       this.rewireGen();
       this.relightQ.clear();
+      this.relightQueued.clear();
+      this.relightShedTotal = 0L;
       this.fluid.reset();
       this.voxelDirty.clear();
       this.gravQ.clear();
@@ -445,17 +460,32 @@ public final class World implements BlockView {
 
    public void enqueueRelight(int var1, int var2, int var3) {
       if (var2 >= 0 && var2 < 256 && this.isLoaded(var1, var3)) {
+         long var7 = pack(var1, var2, var3);
          synchronized (this.lightLock) {
-            this.relightQ.add(pack(var1, var2, var3));
+            // R33 coalescing: add() returns false when the cell is already
+            // queued - the revisit hint is redundant by definition.
+            if (!this.relightQueued.add(var7)) {
+               return;
+            }
+            this.relightQ.add(var7);
             if (this.relightQ.size() > 500000) {
                // v5.6: never silently drop lighting updates - shed the oldest half and log loudly
                int var8 = this.relightQ.size() / 2;
                for (int var9 = 0; var9 < var8; var9++) {
-                  this.relightQ.pollLong();
+                  this.relightQueued.remove(this.relightQ.pollLong());
+                  this.relightShedTotal++;
                }
                System.err.println("[light] relight queue overflow guard: shed " + var8 + " oldest jobs (still processing the rest)");
             }
          }
+      }
+   }
+
+   /** R33: total relight jobs shed by the overflow guard since world load
+    * (the honest relight_dropped metric; 0 in a normal session). */
+   public long relightShedTotal() {
+      synchronized (this.lightLock) {
+         return this.relightShedTotal;
       }
    }
 
@@ -631,6 +661,7 @@ public final class World implements BlockView {
 
             while (var7 < var4 && !this.relightQ.isEmpty()) {
                long var9 = this.relightQ.pollLong();
+               this.relightQueued.remove(var9);
                int var11 = unpackX(var9);
                int var12 = unpackY(var9);
                int var13 = unpackZ(var9);

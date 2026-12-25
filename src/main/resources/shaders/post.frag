@@ -23,6 +23,9 @@ uniform float uVignette;
 // ---- R21 WET SCREEN: accumulated lens wetness (0..1). Rises while it
 // rains outdoors, dries out over ~25 s after. uUnder suppresses it ----
 uniform float uRainWet = 0.0;
+// R28 W3: WALL-CLOCK seconds for the droplet lifecycle (the ubo u_time is
+// frame-counted — one tick per frame made the R21 drops effectively frozen).
+uniform float uRainTime = 0.0;
 // ---- STRATA Phase 2A sensory combat uniforms ----
 uniform float uAberrPulse;   // 120 ms chromatic aberration burst after a hit
 uniform int   uDarkOut;      // accessibility: blind = dark dimming (not white flash)
@@ -115,12 +118,18 @@ void main() {
 
     // ---- (r0) R21 WET LENS: rain droplets refract the whole frame ----
     // Computed FIRST so every scene read (aberration, stun blur, tints,
-    // bloom) looks THROUGH the wet glass. droplets: 3 cell layers, each
-    // cell owning one deterministic drop that slides down and re-spawns;
-    // lensGloss carries the glass shadow + sheen applied late (r1).
+    // bloom) looks THROUGH the wet glass. R28 W3 REWORK of the droplet
+    // field (the old one read as flat static noise):
+    //   * wall-clock uRainTime -> drops actually SLIDE (2-8 s per cell)
+    //   * the tail now trails BELOW the slide direction (was above)
+    //   * per-drop INVERTED refraction (a droplet magnifies, not smears)
+    //   * density ramps with the storm (spawn prob + radius grow with wet)
+    //   * a soft 5-tap blur grows behind the whole wet frame
     float lensGloss = 0.0;
+    float r28WetBlur = 0.0;
     if (uRainWet > 0.015 && uUnder == 0) {
         float wet = clamp(uRainWet, 0.0, 1.0);
+        float density = smoothstep(0.015, 0.6, uRainWet);
         vec2 lensOff = vec2(0.0);
         for (int i = 0; i < 3; i++) {
             float cell = 17.0 - float(i) * 4.0;                 // 17 / 13 / 9 cells
@@ -130,22 +139,35 @@ void main() {
             float r1 = hash12(cid + float(i) * 37.7);
             float r2 = hash12(cid.yx + float(i) * 91.3);
             float r3 = hash12(cid + float(i) * 53.1 + 17.0);
-            float drift = fract(u_time * (0.006 + 0.014 * r3) + r1);
-            vec2 dpos = vec2(0.15 + 0.7 * r1, 0.95 - drift * 0.9);
-            float rad = 0.09 + 0.15 * r3;
+            // wall-clock slide: fast drops every ~2 s, slow ones ~8 s,
+            // with an in-back start (anticipation) and a fade-in near birth
+            float slide = fract(uRainTime * (0.12 + 0.38 * r3) + r1);
+            float birth = smoothstep(0.0, 0.08, slide);
+            vec2 dpos = vec2(0.15 + 0.7 * r1, 0.95 - slide * 0.9);
+            float rad = (0.08 + 0.14 * r3) * (0.75 + 0.45 * density);
             vec2 dv = f - dpos;
             float dl = length(dv);
-            float droplet = (1.0 - smoothstep(rad * 0.7, rad, dl)) * step(0.35, r2);
-            lensOff += (dv / max(dl, 1e-4)) * droplet * 0.011 * wet;
+            // spawn probability ramps with the storm: ~30% of cells in
+            // drizzle, ~85% in a downpour (was fixed 35%)
+            float spawn = step(0.70 - 0.55 * density, r2);
+            float droplet = (1.0 - smoothstep(rad * 0.7, rad, dl)) * spawn * birth;
+            // INVERTED refraction: sample mirrored about the drop centre —
+            // a real droplet is a lens, it magnifies what is behind it.
+            // (The old outward push read as a bump-like smudge.)
+            lensOff += (dpos - f) * droplet * (0.055 + 0.035 * r3) * wet;
             lensGloss = max(lensGloss, droplet);
-            // the streak tail the drop leaves as it slides
-            float tail = smoothstep(0.045, 0.0, abs(dv.x))
-                       * step(0.0, dv.y) * (1.0 - smoothstep(0.0, 0.38, dv.y))
-                       * step(0.55, r2);
+            // the streak tail the drop leaves as it slides — BELOW it
+            // (dv.y < 0 is screen-below the drop centre) with a soft head
+            float tail = smoothstep(0.05, 0.0, abs(dv.x))
+                       * step(-dv.y, 0.0) * (1.0 - smoothstep(0.0, 0.42, -dv.y))
+                       * smoothstep(0.30, 0.65, r2) * birth;
             lensGloss = max(lensGloss, tail * 0.55);
-            lensOff.y += tail * 0.0035 * wet;
+            lensOff.y += tail * 0.0045 * wet;
         }
         uv += lensOff;
+        // soft lens blur that grows with the wetness + droplet coverage:
+        // what sells "water on glass" is the slight defocus behind it
+        r28WetBlur = (0.35 * wet + 0.65 * clamp(lensGloss, 0.0, 1.0)) * 2.2e-3;
         fromCenter = uv - 0.5;
     }
 
@@ -153,7 +175,19 @@ void main() {
     float aberr = uAberrPulse * 0.0045;
     vec2 off = normalize(fromCenter + 1e-6) * aberr * length(fromCenter);
     vec3 scene;
-    if (aberr > 0.0001) {
+    if (r28WetBlur > 0.0) {
+        // R28 W3: the wet-lens defocus — a 5-tap poisson blur of the scene
+        // behind the droplet field (cheap: fixed taps, no loops beyond 5)
+        vec2 rb = vec2(r28WetBlur);
+        scene = texture(uScene, uv).rgb * 0.36
+              + texture(uScene, uv + vec2( rb.x,  rb.y)).rgb * 0.16
+              + texture(uScene, uv + vec2(-rb.x,  rb.y)).rgb * 0.16
+              + texture(uScene, uv + vec2( rb.x, -rb.y)).rgb * 0.16
+              + texture(uScene, uv + vec2(-rb.x, -rb.y)).rgb * 0.16;
+        if (aberr > 0.0001) {
+            scene.r = texture(uScene, uv + off).r;
+        }
+    } else if (aberr > 0.0001) {
         scene.r = texture(uScene, uv + off).r;
         scene.g = texture(uScene, uv).g;
         scene.b = texture(uScene, uv - off).b;
@@ -279,9 +313,12 @@ void main() {
     c *= vig;
 
     // ---- (r1) R21 WET LENS: glass shadow + specular sheen on the drops ----
+    // R28 W3: softened (the old flat 0.20 shadow + 0.30 white add read as a
+    // milky haze patch through the AgX curve; the shadow now only darkens
+    // where a droplet actually covers, the sheen is a rim-tinted half).
     if (uRainWet > 0.015 && uUnder == 0) {
-        c *= 1.0 - lensGloss * 0.20;                             // droplet shadow
-        c += vec3(0.85, 0.92, 1.0) * lensGloss * 0.30;           // sheen
+        c *= 1.0 - lensGloss * lensGloss * 0.24;                 // droplet shadow (core-weighted)
+        c += vec3(0.82, 0.90, 1.0) * lensGloss * (1.0 - lensGloss) * 0.45;   // rim sheen, not a flat wash
     }
 
     // ---- R2/T1 (A3): the camera flash - a short warm-white lift on the

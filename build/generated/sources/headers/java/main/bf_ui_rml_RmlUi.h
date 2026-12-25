@@ -21,6 +21,10 @@ extern "C" {
 #define bf_ui_rml_RmlUi_FWD_TEXTINPUT 2L
 #undef bf_ui_rml_RmlUi_FWD_SUBMIT
 #define bf_ui_rml_RmlUi_FWD_SUBMIT 3L
+#undef bf_ui_rml_RmlUi_SHELL_W
+#define bf_ui_rml_RmlUi_SHELL_W 960.0f
+#undef bf_ui_rml_RmlUi_SHELL_H
+#define bf_ui_rml_RmlUi_SHELL_H 640.0f
 /*
  * Class:     bf_ui_rml_RmlUi
  * Method:    nInit
@@ -180,6 +184,14 @@ JNIEXPORT void JNICALL Java_bf_ui_rml_RmlUi_nMouseMoved
  */
 JNIEXPORT void JNICALL Java_bf_ui_rml_RmlUi_nMouseButtonDown
   (JNIEnv *, jclass, jint);
+
+/*
+ * Class:     bf_ui_rml_RmlUi
+ * Method:    nMouseButtonDownMods
+ * Signature: (II)V
+ */
+JNIEXPORT void JNICALL Java_bf_ui_rml_RmlUi_nMouseButtonDownMods
+  (JNIEnv *, jclass, jint, jint);
 
 /*
  * Class:     bf_ui_rml_RmlUi

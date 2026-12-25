@@ -3,62 +3,132 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>PAUSE</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
-        <!-- FIELD SURVEY // LIVING GRID - PAUSE (design/rmlui_design/03_pause)
-             Left command column + right status card over the live world.
+        <!-- MONOLITH RIG UI v6.0 - PAUSE MENU
+             (upload: stitch_strata_main_menu_interface/strata_pause_menu)
+             TOP status strip (suspended kicker + sector + grid telemetry),
+             LEFT command rail (RESUME primary + quick-jump links + MANUAL
+             SAVE + SAVE &amp; QUIT crimson), RIGHT session telemetry card
+             (4 iron-well metrics + objective + autosave law), BOTTOM
+             keybind legend + build version.
+
              All actions are the REAL pause.* / nav.* family; every status
-             value binds the authoritative pause.* model paths.               -->
+             value binds the authoritative pause.* model paths.           -->
         <!-- ================================================================ -->
-        <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
-            <div class="u-row u-gap9" style="width: 880px; align-items: stretch;">
-                <!-- left: command column -->
-                <div class="st-panel u-col" style="width: 420px; gap: 18px;">
-                    <div class="u-col" style="gap: 6px;">
-                        <div class="st-topbar-kicker">FIELD SURVEY</div>
-                        <h1>PAUSED</h1>
-                        <div class="st-band"/>
-                    </div>
-                    <button class="st-menu-btn" data-action="nav.continue" id="btn-continue">RESUME</button>
-                    <button class="st-menu-btn" data-action="pause_new" id="btn-new">NEW WORLD</button>
-                    <button class="st-menu-btn" data-action="pause_save" id="btn-save">SAVE</button>
-                    <button class="st-menu-btn" data-action="nav.graphics" id="btn-settings">SETTINGS</button>
-                    <button class="st-menu-btn" data-action="nav.controls" id="btn-controls">CONTROLS</button>
-                    <button class="st-menu-btn" data-action="nav.codex" id="btn-codex">CODEX</button>
-                    <button class="st-menu-btn" data-action="pause_diagnostics" id="btn-diag">DIAGNOSTICS</button>
-                    <div style="flex-grow: 1;"/>
-                    <button class="st-menu-btn" data-action="nav.mainMenu" id="btn-mainmenu">MAIN MENU</button>
-                    <button class="st-menu-btn" data-action="pause_quit" id="btn-quit" style="color: #FF5F52;">QUIT</button>
+        <div class="v6-shell">
+            <!-- drafting backdrop -->
+            <div class="v6-draft">
+                <div class="v6-draft-grid"/>
+                <div class="v6-draft-veil" style="decorator: radial-gradient(circle at 30% 50%, rgba(212, 166, 86, 0.08), rgba(17, 20, 24, 0.96) 72%);"/>
+            </div>
+            <!-- TOP STATUS STRIP -->
+            <div class="v6-header">
+                <div class="u-row" style="gap: 16dp;">
+                    <span style="width: 10dp; height: 10dp; background-color: #D4A656;"/>
+                    <span class="v6-well-label" style="color: #F2D08B; font-size: var(--fs-mono);">EXPEDITION SUSPENDED // 17:40</span>
                 </div>
-                <!-- right: status card -->
-                <div class="st-panel--glass st-panel u-col" style="flex-grow: 1; gap: 14px;">
-                    <div class="u-col" style="gap: 4px;">
-                        <div class="st-topbar-kicker">OPERATION</div>
-                        <h2>EXPEDITION STATUS</h2>
+                <div class="u-row" style="gap: 16dp;">
+                    <span class="v6-well-label">STRATUM I - OVERGROWN SHELF</span>
+                    <span style="color: #3A414A;">-</span>
+                    <span class="v6-well-label v6-num" style="color: #1CE8FF;">WORLD PAUSED - TELEMETRY LIVE</span>
+                </div>
+            </div>
+            <!-- MAIN: command rail + telemetry -->
+            <div class="u-row" style="flex-grow: 1; align-items: center; justify-content: space-between; padding: 48dp 64dp; column-gap: 32dp; z-index: 10;">
+                <!-- LEFT: command rail -->
+                <div class="u-col" style="width: 420dp; gap: 20dp; flex-shrink: 0;">
+                    <div class="u-col" style="gap: 4dp; border-bottom: 1dp #22272E; padding-bottom: 16dp;">
+                        <span class="v6-kicker">AURELIA-IX // RECLAMATION RIG</span>
+                        <h1>FIELD PAUSE</h1>
                     </div>
-                    <div class="st-metric">
-                        <span class="microlabel">SAVE STATE</span>
-                        <span class="st-metric-value st-metric-value--teal">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
-                    </div>
-                    <div class="u-row" style="gap: 12px;">
-                        <div class="st-metric" style="flex-grow: 1;">
-                            <span class="microlabel">MODE</span>
-                            <span class="st-metric-value" style="font-size: 14px;">{{pause_mode}}</span>
+                    <div class="u-col" style="gap: 8dp;">
+                        <button class="st-btn st-btn--primary v6-btn-primary" data-action="nav.continue" id="btn-continue" style="display: flex; justify-content: space-between; align-items: center; text-align: left; width: 100%;">
+                            <span>RESUME EXPEDITION</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro);">[ESC]</span>
+                        </button>
+                        <button class="st-btn st-btn--block" data-action="pause_new" id="btn-new" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>NEW WORLD</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">RECLAMATION</span>
+                        </button>
+                        <button class="st-btn st-btn--block" data-action="nav.graphics" id="btn-settings" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>SYSTEM SETTINGS</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">[O]</span>
+                        </button>
+                        <!-- R35: the operative-rig screen (the delivered
+                             native-bundle main characters + the authored
+                             rigs; the debug C-key writes the same row). -->
+                        <button class="st-btn st-btn--block" data-action="nav.characterSelect" id="btn-charsel" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>OPERATIVE RIG</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">{{char_activeName}}</span>
+                        </button>
+                        <button class="st-btn st-btn--block" data-action="nav.controls" id="btn-controls" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>CONTROLS</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">KEYBINDS</span>
+                        </button>
+                        <button class="st-btn st-btn--block" data-action="nav.codex" id="btn-codex" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>FIELD CODEX</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">[J]</span>
+                        </button>
+                        <button class="st-btn st-btn--block" data-action="pause_diagnostics" id="btn-diag" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                            <span>DIAGNOSTICS</span>
+                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">SURVEY</span>
+                        </button>
+                        <div style="border-top: 1dp #22272E; margin-top: 8dp; padding-top: 8dp;" class="u-col">
+                            <button class="st-btn st-btn--block" data-action="pause_save" id="btn-save" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                                <span style="color: #F2D08B;">MANUAL SAVE</span>
+                                <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
+                            </button>
+                            <button class="st-btn st-btn--block" data-action="nav.mainMenu" id="btn-mainmenu" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 8dp;">
+                                <span>SAVE &amp; QUIT TO MENU</span>
+                                <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">CONFIRMED</span>
+                            </button>
+                            <button class="st-btn st-btn--block v6-btn-crimson" data-action="pause_quit" id="btn-quit" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 8dp;">
+                                <span>QUIT TO DESKTOP</span>
+                                <span class="v6-num" style="font-size: var(--fs-mono-micro);">[Q]</span>
+                            </button>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1;">
-                            <span class="microlabel">INPUT</span>
-                            <span class="st-metric-value" style="font-size: 14px;">{{pause_gamepad}}</span>
-                        </div>
-                    </div>
-                    <div class="st-panel--inset" style="padding: 12px;">
-                        <span class="microlabel">BUILD</span>
-                        <div class="mono" style="font-size: 13px; margin-top: 4px;">{{pause_version}}</div>
-                    </div>
-                    <div class="u-row" style="gap: 8px;">
-                        <span class="led led--amber"/>
-                        <span class="micro">WORLD PAUSED - TELEMETRY LIVE</span>
                     </div>
                 </div>
+                <!-- RIGHT: session telemetry card -->
+                <div class="v6-gauge" style="width: 400dp; position: relative;">
+                    <span class="v6-brk" style="top: 0dp; left: 0dp;"/>
+                    <span class="v6-brk" style="bottom: 0dp; right: 0dp;"/>
+                    <div class="u-row" style="justify-content: space-between; border-bottom: 1dp #22272E; padding-bottom: 8dp;">
+                        <span class="v6-well-label" style="color: var(--ink);">SESSION TELEMETRY</span>
+                        <span class="v6-well-label" style="color: #F2D08B;">MODE {{pause_mode}}</span>
+                    </div>
+                    <div class="u-row" style="gap: 8dp; margin-top: 16dp;">
+                        <div class="v6-well" style="flex-grow: 1;">
+                            <span class="v6-well-label">SAVE STATE</span>
+                            <span class="v6-well-value v6-num">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
+                        </div>
+                        <div class="v6-well" style="flex-grow: 1;">
+                            <span class="v6-well-label">INPUT</span>
+                            <span class="v6-well-value v6-num">{{pause_gamepad}}</span>
+                        </div>
+                    </div>
+                    <div class="v6-well" style="margin-top: 8dp;">
+                        <span class="v6-well-label">BUILD</span>
+                        <span class="v6-well-value v6-num">{{pause_version}}</span>
+                    </div>
+                    <div class="v6-well" style="margin-top: 8dp;">
+                        <span class="v6-well-label" style="color: #D4A656;">WORLD STATE</span>
+                        <span class="v6-well-value" style="font-family: var(--font-body); font-size: var(--fs-micro); line-height: 1.5;">SIMULATION HELD AT 20 TPS - AUTOSAVE ACTIVE. TELEMETRY READS LIVE THROUGH THE SUSPENDED FRAME.</span>
+                    </div>
+                    <div class="u-row" style="justify-content: space-between; border-top: 1dp #22272E; margin-top: 16dp; padding-top: 8dp;">
+                        <span class="v6-well-label">WORLD PAUSED</span>
+                        <div class="u-row" style="gap: 8dp;">
+                            <span class="led led--amber"/>
+                            <span class="v6-well-label v6-num" style="color: #1CE8FF;">TELEMETRY LIVE</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- BOTTOM KEYBIND FOOTER -->
+            <div class="v6-footer">
+                <span>[W/S] NAVIGATE - [ENTER] SELECT - [ESC] RESUME EXPEDITION</span>
+                <span class="v6-num">STRATA {{pause_version}}</span>
             </div>
         </div>
     </body>

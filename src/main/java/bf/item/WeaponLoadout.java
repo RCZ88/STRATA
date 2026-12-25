@@ -65,8 +65,14 @@ public final class WeaponLoadout {
    }
 
    /** The boxmodel key for a head at a mark level (mk clamped 1..3 in 1.0).
-    * The mk2/mk3 rigs are the artist's named exports on disk (gyro/arch,
-    * cap/collar, rams/core) - resolved by exact file key. */
+    * The HELD art is the artist's family-rig exports (muzzle at -Z, the
+    * HandRenderer emitCuboidRifle law) - REFRESHED in R33 from the delivered
+    * native bundle with fixed geometry (import_head_native_assets.py).
+    * The delivered ladder keys (wpn_cutter/pike/maul_mk1..4) and head-item
+    * keys (wpn_head_*) are STANDING Y-up display art (35-51 vox tall, floor
+    * y=0) - live on disk for the lathe showcase / icon lanes, never wired as
+    * held viewmodels (a Y-up model in the hand is the held-flagpole bug the
+    * ROUND 10 fix documents). */
    public static String headModelFor(int var0, int var1) {
       String var2 = headFamily(var0);
       if (var2 == null) {

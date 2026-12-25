@@ -1,0 +1,126 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>OPERATIVE SELECT</title>
+    </head>
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+        <!-- ================================================================ -->
+        <!-- R35 OPERATIVE SELECT - the main-character screen.
+
+             The delivered DesignBridge native bundle (vein_walker,
+             runeblade_vanguard) joined the authored rigs (vanguard_base_rig,
+             char_lineman) as SELECTABLE THIRD-PERSON PLAYER BODIES.
+
+             LEFT: the registry cards (charsel.models rows: s0 name, s1 role,
+             s2 origin, s3 parts, s4 frame, s5 sockets; i1 = the live
+             selection). RIGHT: the live detail card (charsel.* model paths
+             pushed by Screens.bindCharacterSelect from the REAL
+             DesignBridge parse stats) + DEPLOY button.
+
+             Clicking a card routes charsel.pick (data-index) which
+             CharacterRigs.select persists to settings.json - the same row
+             the debug C-key cycle writes. The st-row SEL class flag marks
+             the live selection; the reduced-motion class law rides the body
+             attribute like every production screen.                        -->
+        <!-- ================================================================ -->
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+            <!-- v6 app-shell header: the six-screen tab ribbon (same nav as
+                 every production screen; this screen sits under CHARACTER) -->
+            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+                <div class="v6-header-nav">
+                    <span class="v6-keycap">[Q]</span>
+                    <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
+                    <button class="v6-tab" data-action="nav.armor">RIG &amp; LOADOUT</button>
+                    <button class="v6-tab" data-action="nav.crafting">FORGE &amp; CRAFT</button>
+                    <button class="v6-tab v6-tab--on" data-action="nav.character">CHARACTER</button>
+                    <button class="v6-tab" data-action="nav.codex">CODEX</button>
+                    <button class="v6-tab" data-action="nav.graphics">SYSTEM</button>
+                    <span class="v6-keycap">[E]</span>
+                </div>
+                <span class="v6-header-tel">OPERATIVE SELECT // A-IX-04</span>
+            </div>
+            <!-- R33 strata rail: the five strata diamonds, Shelf lamp-lit.
+                 Decorative only. -->
+            <div class="st-rail">
+                <div class="st-rail-node" style="top: 0dp;"/>
+                <div class="st-rail-node" style="top: 25%;"/>
+                <div class="st-rail-node" style="top: 50%;"/>
+                <div class="st-rail-node" style="top: 75%;"/>
+                <div class="st-rail-node st-rail-node--on" style="top: auto; bottom: 0dp;"/>
+            </div>
+            <!-- topbar -->
+            <div class="st-topbar">
+                <span class="st-topbar-kicker">FIELD ROSTER</span>
+                <span class="st-topbar-title">OPERATIVE SELECT</span>
+                <div class="st-band" style="width: 60dp; height: 6dp;"/>
+                <div style="flex-grow: 1;"/>
+                <span class="st-topbar-kicker v6-num">RIG {{charsel_selectedIndex}}</span>
+            </div>
+            <!-- content: left registry cards, right live detail -->
+            <div style="flex-grow: 1; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
+                <!-- LEFT: the selectable registry (st-row cards; click = pick) -->
+                <div class="u-col" style="width: 480dp; row-gap: 6dp; overflow: hidden;">
+                    <div data-for="r : charsel_models" style="flex-shrink: 0;">
+                        <div class="st-row" data-action="charsel_pick" data-attr-data-index="it_index" data-class-st-row--sel="r.i1 == 1" style="padding: 8dp 12dp;">
+                            <div class="u-col" style="row-gap: 2dp; flex-grow: 1;">
+                                <div class="u-row" style="column-gap: 8dp;">
+                                    <span class="display" style="font-size: 15dp; font-weight: 600; color: #F2D08B;">{{r.s0}}</span>
+                                    <span class="st-chip">{{r.s1}}</span>
+                                </div>
+                                <span class="micro v6-num" style="font-size: 10dp; color: #9AA1A8;">{{r.s2}} // {{r.s3}}</span>
+                            </div>
+                            <div class="u-col" style="align-items: flex-end; row-gap: 2dp;">
+                                <span class="micro v6-num" style="font-size: 10dp; color: #9AA1A8;">{{r.s4}}</span>
+                                <span class="micro v6-num" style="font-size: 10dp; color: #6B7480;">{{r.s5}}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- RIGHT: the live detail card + deploy -->
+                <div class="u-col" style="flex-grow: 1; row-gap: 14dp; overflow: hidden;">
+                    <div class="st-panel st-panel--glass u-col" style="row-gap: 10dp;">
+                        <div class="u-row" style="justify-content: space-between;">
+                            <span class="microlabel">ACTIVE OPERATIVE</span>
+                            <span class="st-chip st-chip--teal">{{charsel_mode}}</span>
+                        </div>
+                        <span class="display" style="font-size: 24dp; font-weight: 600; color: #F2D08B;">{{charsel_name}}</span>
+                        <span class="micro" style="font-size: 11dp; color: #9AA1A8;">{{charsel_role}} // {{charsel_origin}}</span>
+                        <div class="v6-hairline"/>
+                        <div class="u-row" style="column-gap: 10dp;">
+                            <div class="st-metric" style="flex-grow: 1;">
+                                <span class="microlabel">FRAME</span>
+                                <span class="st-metric-value st-metric-value--teal">{{charsel_frame}}</span>
+                            </div>
+                            <div class="st-metric" style="flex-grow: 1;">
+                                <span class="microlabel">PARTS</span>
+                                <span class="st-metric-value">{{charsel_parts}}</span>
+                            </div>
+                        </div>
+                        <div class="u-row" style="column-gap: 10dp;">
+                            <div class="st-metric" style="flex-grow: 1;">
+                                <span class="microlabel">ANIMATION</span>
+                                <span class="st-metric-value st-metric-value--amber">{{charsel_clips}}</span>
+                            </div>
+                            <div class="st-metric" style="flex-grow: 1;">
+                                <span class="microlabel">MATERIALS</span>
+                                <span class="st-metric-value">{{charsel_textures}}</span>
+                            </div>
+                        </div>
+                        <div class="v6-hairline"/>
+                        <p class="micro" style="font-size: 11dp; color: #9AA1A8; line-height: 16dp;">{{charsel_description}}</p>
+                        <p class="micro v6-num" style="font-size: 9dp; color: #6B7480;">{{charsel_note}}</p>
+                        <button class="st-btn st-btn--primary st-btn--block" data-action="charsel_confirm" id="btn-deploy">
+                            <span>DEPLOY OPERATIVE</span>
+                        </button>
+                        <span class="micro v6-num" style="font-size: 9dp; color: #6B7480;">DEBUG: [C] CYCLES THE RIG IN THE FIELD</span>
+                    </div>
+                </div>
+            </div>
+            <!-- footer -->
+            <div class="v6-footer" style="padding: 8dp 20dp;">
+                <span class="v6-well-label v6-num">SELECTION PERSISTS TO SETTINGS - THE DEBUG C-KEY WRITES THE SAME ROW</span>
+                <span class="v6-well-label">CHARSEL R35</span>
+            </div>
+        </div>
+    </body>
+</rml>

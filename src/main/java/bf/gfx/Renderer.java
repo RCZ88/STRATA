@@ -64,7 +64,14 @@ public final class Renderer {
    private float camFlash;
    /** R18 W4: the smoothed TP boom distance (eases at 12/s toward the
     * camera.tpDistance target, tightens 25% in combat). */
-   public double tpBoomDist = 3.2;
+   // R28 W5: 5.0 default + the smoothed collision arm (see the whisker block).
+   public double tpBoomDist = 5.0;
+   /** R28 W5: the SPRUNG collision arm - eases toward the whisker-safe distance
+    * (retract fast, extend slow) so a wall no longer teleports the camera in
+    * one frame and doorways no longer pop. Never below ARM_MIN_M. */
+   public double tpArmDist = 5.0;
+   /** R28 W1: change-gated boot/apply log of the internal render resolution. */
+   private int lastLoggedSceneW = -1, lastLoggedSceneH = -1, lastLoggedFboW = -1, lastLoggedFboH = -1;
    /** R27 BRIEF E: the third-person free-orbit + zoom + body-facing state.
     * ALL of it is PRESENTATION-ONLY - the 20 TPS sim never reads a field here
     * (player.yaw stays the aim/attack authority; the battery pins the seam).
@@ -129,7 +136,7 @@ public final class Renderer {
     * are noted from the static kit pass every frame.
     * Sway marker law: AO slot in (1.5, 6.0) -> amt = (AO - 1.5) * 0.55;
     * wind-axis amplitude = 0.055 * amt blocks. */
-   static final float KIT_SWAY_AO_MARKER = 3.0F;
+   static final float KIT_SWAY_AO_MARKER = 2.4F;
    static final float KIT_SWAY_AMT = (KIT_SWAY_AO_MARKER - 1.5F) * 0.55F;
    static final float KIT_SWAY_WIND_AXIS_AMPLITUDE = 0.055F * KIT_SWAY_AMT;
    private float windDirX = 0.83F;
@@ -313,6 +320,31 @@ public final class Renderer {
    private final Set<Long> regionDirty = new HashSet<>();
    private final Set<Long> regionAll = new HashSet<>();
    private final ArrayDeque<Long> rebuildBacklog = new ArrayDeque<>();
+
+   // =====================================================================
+   // R33B Ticket 5: dirty-subregion GI uploads (GiUploadPlanner). One
+   // 16x256x16 slab per chunk uploads at ~458 KB instead of re-shipping
+   // the whole 28 MB volume per dirty chunk; budget 4 chunks/frame;
+   // leftovers stay queued, NEVER dropped. BF_GI_FULLUPLOAD=1 reverts.
+   // =====================================================================
+   private final ByteBuffer subVox = ByteBuffer.allocateDirect(GiUploadPlanner.CHUNK * GiUploadPlanner.HEIGHT * GiUploadPlanner.CHUNK).order(ByteOrder.nativeOrder());
+   private final ByteBuffer subLit = ByteBuffer.allocateDirect(GiUploadPlanner.CHUNK * GiUploadPlanner.HEIGHT * GiUploadPlanner.CHUNK * 2).order(ByteOrder.nativeOrder());
+   private final ByteBuffer subCol = ByteBuffer.allocateDirect(GiUploadPlanner.CHUNK * GiUploadPlanner.HEIGHT * GiUploadPlanner.CHUNK * 4).order(ByteOrder.nativeOrder());
+
+   // R33C: the wetness region store (RG8, 128x128 = 32 KB) + the 16x16
+   // subregion slab (512 B) that rides the SAME Ticket-5 grant.
+   private int wetTex;
+   private final ByteBuffer wetData = ByteBuffer.allocateDirect(128 * 128 * 2).order(ByteOrder.nativeOrder());
+   private final ByteBuffer subWet = ByteBuffer.allocateDirect(16 * 16 * 2).order(ByteOrder.nativeOrder());
+   /** R33C: the live weather rain 0..1, latched once per frame where the
+    * lens-wetness block reads it, consumed by the chunk + water passes. */
+   private float weatherRain;
+   private long giSubBytesTotal;
+   private long giSubChunksTotal;
+   private long giFullUploads;
+   public long giSubBytesShipped() { return this.giSubBytesTotal; }
+   public long giSubChunksShipped() { return this.giSubChunksTotal; }
+   public long giFullUploadCount() { return this.giFullUploads; }
    public float gloom;
    /** R25 (R24 W-E, §5 Axis 2): the held weapon's temper glow 0.00..1.00
    *  (rank x {0, .33, .66, 1.00}), set by Main each frame next to
@@ -616,6 +648,16 @@ public final class Renderer {
       GL45C.glTexImage3D(32879, 0, 32856, 128, 256, 128, 0, 6408, 5121, (ByteBuffer)null);
       GL45C.glTexParameteri(32879, 10241, 9728);
       GL45C.glTexParameteri(32879, 10240, 9728);
+      // R33C: the rain-wetness region texture (R = column wetness,
+      // G = puddle depth; 128x128, region-anchored like the GI volumes).
+      this.wetTex = GL45C.glGenTextures();
+      this.texCountLive++;
+      GL45C.glBindTexture(3553, this.wetTex);
+      GL45C.glTexImage2D(3553, 0, 33323, 128, 128, 0, 33319, 5121, (ByteBuffer)null);
+      GL45C.glTexParameteri(3553, 10241, 9728);
+      GL45C.glTexParameteri(3553, 10240, 9728);
+      GL45C.glTexParameteri(3553, 10242, 33071);
+      GL45C.glTexParameteri(3553, 10243, 33071);
       GL45C.glBindTexture(32879, 0);
       step(var1, "CRACK MESHES + PARTICLES", 24);
       this.buildCrackMeshes();
@@ -1175,6 +1217,10 @@ public final class Renderer {
          return true;
       }
 
+      if (var2 == bf.game.Blocks.MAG_RAIL_PLATE) {
+         return false;
+      }
+
       if (var1 != null && var1.gen != null && var1.gen.regionFlora != null) {
          String var8 = var1.gen.regionFlora.provenanceAt(var5x, var6y, var7z);
          return var8 != null && var8.startsWith("tree_");
@@ -1240,7 +1286,7 @@ public final class Renderer {
          nIboC = this.makeIbo(var4[1]);
          nVaoT = this.makeVao(var4[2], 13, var5, 2);
          nIboT = this.makeIbo(var4[2]);
-         nVaoL = this.makeVao(var4[3], 9, var5, 3);
+         nVaoL = this.makeVao(var4[3], 11, var5, 3);
          nIboL = this.makeIbo(var4[3]);
       } catch (Throwable var9) {
          System.err.println("[render] mesh upload failed for chunk " + var3.cx + "," + var3.cz
@@ -1285,16 +1331,26 @@ public final class Renderer {
       var5.maxX = var5.minX + 16.0F;
       var5.minZ = (float)(var3.cz * 16);
       var5.maxZ = var5.minZ + 16.0F;
+      // R28 W2 (water-hole root cause): the frustum AABB must bound EVERY
+      // drawn buffer, not the opaque one alone. The old opaque-only walk
+      // gave open-water chunks (no opaque geometry) a degenerate [-1,+1] box
+      // and ocean chunks a box that ended at the seabed - the water surface
+      // above it was frustum-culled while on screen (the "hole in the
+      // world"), and if every water chunk got culled the whole water pass
+      // was skipped (water vanished). Buffers: 0/1/2 = 13-float layout,
+      // 3 = the 11-float liquid layout (R32: + eligibility pair); Y is offset +1 in both.
       float var6 = 255.0F;
       float var7 = 0.0F;
-
-      for (int var8 = 0; var8 < var4[0].vn; var8 += 13) {
-         float var9 = var4[0].v[var8 + 1];
-         var6 = Math.min(var6, var9);
-         var7 = Math.max(var7, var9);
+      for (int var8b = 0; var8b < 4; var8b++) {
+         int r28Stride = var8b == 3 ? 11 : 13;
+         for (int var8 = 0; var8 < var4[var8b].vn; var8 += r28Stride) {
+            float var9 = var4[var8b].v[var8 + 1];
+            var6 = Math.min(var6, var9);
+            var7 = Math.max(var7, var9);
+         }
       }
 
-      if (var4[0].vn == 0) {
+      if (var4[0].vn == 0 && var4[1].vn == 0 && var4[2].vn == 0 && var4[3].vn == 0) {
          var6 = 0.0F;
          var7 = 0.0F;
       }
@@ -1337,7 +1393,7 @@ public final class Renderer {
          GL45C.glBufferData(34962, var7, 35044);
          if (var2 == 13) {
             VertexFormat.applyChunkLayout();
-         } else if (var2 == 9) {
+         } else if (var2 == 11) {
             VertexFormat.applyLiquidLayout();
          } else {
             VertexFormat.applyPosLightLayout();
@@ -1479,17 +1535,36 @@ public final class Renderer {
          }
       }
 
+      // R33B Ticket 5 (GiUploadPlanner): the region-move backlog keeps the
+      // legacy FULL-volume upload - the region ORIGIN moved, so content and
+      // origin must ship in phase every frame of the rebuild. Every dirty
+      // path below spends from the same per-frame subregion grant (4 chunks
+      // ~ 1.8 MB); unspent dirty marks STAY QUEUED, never dropped.
+      int giGrant = GiUploadPlanner.FULL_UPLOAD_FORCED
+          ? Integer.MAX_VALUE : GiUploadPlanner.MAX_CHUNKS_PER_FRAME;
+      boolean giSubTouched = false;
+
       if (!var1.voxelDirty.isEmpty()) {
          Iterator var15 = var1.voxelDirty.iterator();
 
          while (var13-- > 0 && var15.hasNext()) {
             Long var17 = (Long)var15.next();
+            // budget BEFORE remove: an unprocessed dirty chunk stays queued
+            if (giGrant <= 0) {
+               break;
+            }
             var15.remove();
             if (!this.rebuildBacklog.contains(var17)) {
                Chunk var11 = var1.map.get(var17);
                if (var11 != null && this.regionContains(var11.cx, var11.cz)) {
-                  this.copyChunkInto(var11);
-                  var14 = true;
+                  giGrant--;
+                  if (GiUploadPlanner.FULL_UPLOAD_FORCED) {
+                     this.copyChunkInto(var11);
+                     var14 = true;
+                  } else {
+                     this.copyAndUploadSubregion(var11);
+                     giSubTouched = true;
+                  }
                }
             }
          }
@@ -1499,25 +1574,43 @@ public final class Renderer {
          this.uploadVox();
          this.regionTouched = true;
       }
+      if (giSubTouched) {
+         this.regionTouched = true;
+      }
 
       int var16 = 0;
 
-      for (Long var19 : this.regionDirty) {
-         if (var16 >= 6) {
-            break;
-         }
+      // R33B correctness fix: the old loop cleared the WHOLE regionDirty set
+      // even when it broke at the 6-chunk cap, silently dropping every mark
+      // past the cap. Iterator + per-entry remove: leftovers stay queued.
+      Iterator var18 = this.regionDirty.iterator();
 
+      while (var18.hasNext() && var16 < 6) {
+         Long var19 = (Long)var18.next();
          Chunk var12 = var1.map.get(var19);
-         if (var12 != null) {
-            this.updateChunkRegion(var1, var12);
+         boolean processed;
+         if (var12 != null && this.regionContains(var12.cx, var12.cz)) {
+            if (giGrant > 0) {
+               giGrant--;
+               this.updateChunkRegion(var1, var12);
+               processed = true;
+            } else {
+               processed = false;
+            }
+         } else {
+            processed = true; // chunk gone / outside the window: nothing to ship
          }
 
-         this.regionAll.add(var19);
-         var16++;
+         if (processed) {
+            var18.remove();
+            this.regionAll.add(var19);
+            var16++;
+         } else {
+            break; // grant spent: the mark stays for the next frame
+         }
       }
 
       if (var16 > 0) {
-         this.regionDirty.clear();
          this.regionTouched = true;
       }
    }
@@ -1552,9 +1645,96 @@ public final class Renderer {
          && var2.cx * 16 < this.regionMinX + 128
          && var2.cz * 16 + 16 > this.regionMinZ
          && var2.cz * 16 < this.regionMinZ + 128) {
-         this.copyChunkInto(var2);
-         this.uploadVox();
+         if (GiUploadPlanner.FULL_UPLOAD_FORCED) {
+            this.copyChunkInto(var2);
+            this.uploadVox();
+         } else {
+            // R33B Ticket 5: one clamped 16x256x16 slab (~458 KB) instead of
+            // a 28 MB full-volume re-upload per dirty chunk.
+            this.copyAndUploadSubregion(var2);
+         }
       }
+   }
+
+   /** R33B Ticket 5: copy ONE chunk's overlap with the region window into
+    *  the persistent 16x256x16 slab (tight w x d layout) and ship it as
+    *  three glTexSubImage3D subregion uploads. The per-cell math is
+    *  byte-identical to copyChunkInto (vox class byte, RG8 light pair,
+    *  RGBA8 atlas average color) - only the destination layout differs. */
+   private void copyAndUploadSubregion(Chunk var1) {
+      GiUploadPlanner.Rect var2 = GiUploadPlanner.rectFor(var1.cx, var1.cz, this.regionMinX, this.regionMinZ);
+      if (var2.empty()) {
+         return;
+      }
+
+      this.subVox.clear();
+      this.subLit.clear();
+      this.subCol.clear();
+
+      for (int var3 = 0; var3 < 256; var3++) {
+         for (int var4 = 0; var4 < var2.d; var4++) {
+            int var5 = var3 * 16 + var2.zSkip + var4;
+
+            for (int var6 = 0; var6 < var2.w; var6++) {
+               int var7 = var5 << 4 | var2.xSkip + var6;
+               int var8 = (var3 * var2.d + var4) * var2.w + var6;
+               int var9 = var1.blocks[var7] & 255;
+               byte var10 = 0;
+               if (var9 != 0) {
+                  if (Blocks.liquid(var9)) {
+                     var10 = 3;
+                  } else if (Blocks.cutout(var9)) {
+                     var10 = 2;
+                  } else if (Blocks.opaque(var9)) {
+                     var10 = 1;
+                  } else {
+                     var10 = 2;
+                  }
+               }
+
+               this.subVox.put(var8, var10);
+               int var11 = var8 * 2;
+               this.subLit.put(var11, var1.skyLight[var7]);
+               this.subLit.put(var11 + 1, var1.blockLight[var7]);
+               int var12 = var8 * 4;
+               if (var9 == 0) {
+                  this.subCol.put(var12, (byte)0).put(var12 + 1, (byte)0).put(var12 + 2, (byte)0).put(var12 + 3, (byte)0);
+               } else {
+                  int var13 = this.atlas.avgColor(Blocks.tiles(var9)[2]);
+                  this.subCol
+                     .put(var12, (byte)(var13 >> 16 & 0xFF))
+                     .put(var12 + 1, (byte)(var13 >> 8 & 0xFF))
+                     .put(var12 + 2, (byte)(var13 & 0xFF))
+                     .put(var12 + 3, (byte)-1);
+               }
+            }
+         }
+      }
+
+      GL45C.glBindTexture(32879, this.voxTex);
+      GL45C.glTexSubImage3D(32879, 0, var2.xOff, 0, var2.zOff, var2.w, 256, var2.d, 36244, 5121, this.subVox);
+      GL45C.glBindTexture(32879, this.litTex);
+      GL45C.glTexSubImage3D(32879, 0, var2.xOff, 0, var2.zOff, var2.w, 256, var2.d, 33319, 5121, this.subLit);
+      GL45C.glBindTexture(32879, this.colTex);
+      GL45C.glTexSubImage3D(32879, 0, var2.xOff, 0, var2.zOff, var2.w, 256, var2.d, 6408, 5121, this.subCol);
+      GL45C.glBindTexture(32879, 0);
+      // R33C: the wetness slab (16x16 RG = 512 B) rides the SAME grant -
+      // a storm front over 81 chunks costs ~41 KB/frame, not 28 MB.
+      this.subWet.clear();
+      for (int varWz = 0; varWz < var2.d; varWz++) {
+         for (int varWx = 0; varWx < var2.w; varWx++) {
+            int varCi = (var2.zSkip + varWz) << 4 | (var2.xSkip + varWx);
+            int varWi = (varWz * var2.w + varWx) * 2;
+            this.subWet.put(varWi, var1.wet[varCi]);
+            this.subWet.put(varWi + 1, var1.puddle[varCi]);
+         }
+      }
+      GL45C.glBindTexture(3553, this.wetTex);
+      GL45C.glTexSubImage2D(3553, 0, var2.xOff, var2.zOff, var2.w, var2.d, 33319, 5121, this.subWet);
+      GL45C.glBindTexture(3553, 0);
+      this.giSubBytesTotal += var2.bytes();
+      this.giSubChunksTotal++;
+      bf.perf.PerfEvents.giUpload(1, var2.bytes(), 0);
    }
 
    private void copyChunkInto(Chunk var1) {
@@ -1608,9 +1788,32 @@ public final class Renderer {
             }
          }
       }
+
+      // R33C: the wetness columns for this chunk land in the region store
+      // (R = wet, G = puddle) at the clamped region offsets - the same
+      // per-column clamps as the voxel loops above.
+      for (int varWz = 0; varWz < 16; varWz++) {
+         int varRz = var3 + varWz;
+         if (varRz < 0 || varRz >= 128) {
+            continue;
+         }
+
+         for (int varWx = 0; varWx < 16; varWx++) {
+            int varRx = var2 + varWx;
+            if (varRx < 0 || varRx >= 128) {
+               continue;
+            }
+
+            int varCi = varWz << 4 | varWx;
+            int varWi = (varRz << 7 | varRx) * 2;
+            this.wetData.put(varWi, var1.wet[varCi]);
+            this.wetData.put(varWi + 1, var1.puddle[varCi]);
+         }
+      }
    }
 
    private void uploadVox() {
+      this.giFullUploads++;
       this.voxData.clear();
       GL45C.glBindTexture(32879, this.voxTex);
       GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 36244, 5121, this.voxData);
@@ -1625,6 +1828,11 @@ public final class Renderer {
       GL45C.glBindTexture(32879, this.colTex);
       GL45C.glTexSubImage3D(32879, 0, 0, 0, 0, 128, 256, 128, 6408, 5121, this.colData);
       GL45C.glBindTexture(32879, 0);
+      // R33C: the wetness region ships with the full volume (region moves).
+      this.wetData.clear();
+      GL45C.glBindTexture(3553, this.wetTex);
+      GL45C.glTexSubImage2D(3553, 0, 0, 0, 128, 128, 33319, 5121, this.wetData);
+      GL45C.glBindTexture(3553, 0);
    }
 
    /**
@@ -1648,6 +1856,9 @@ public final class Renderer {
     * per-stratum ground fog (pushed at the sky pass below).
     */
    private void updateBiomeAtmosphere(World world, double camX, double camY, double camZ, boolean underwater) {
+      // R33C: latch the live rain once per frame (early - the chunk + water
+      // passes + the rain lens all read the same value this frame).
+      this.weatherRain = world != null ? world.weather.rainAmount() : 0.0F;
       float[] out = this.ubo.biomeFogColorDensity;
       biomeFogFor(world != null ? world.gen : null, camX, camY, camZ,
          this.fogColor.x, this.fogColor.y, this.fogColor.z, this.gloom, underwater, out);
@@ -2229,7 +2440,12 @@ public final class Renderer {
          double r27BoomRate = varDistTarget < this.tpBoomDist
             ? (double)bf.gfx.ThirdPersonFeel.BOOM_RETRACT_RATE
             : (double)bf.gfx.ThirdPersonFeel.BOOM_EXTEND_RATE;
-         this.tpBoomDist += (varDistTarget - this.tpBoomDist) * Math.min(1.0D, (double)var3 * r27BoomRate);
+         // R28 W5: the easing timebase is REAL frame dt now - the legacy
+         // tick-partial made the alpha saturate (min(1, .016*12+partial*12))
+         // at every frame rate <= ~240 fps, so every zoom/combat/speed-lag
+         // transition was a 1-frame snap despite the authored rates.
+         double r27FrameDt = (double)bf.gfx.PresentClock.frameDt();
+         this.tpBoomDist += (varDistTarget - this.tpBoomDist) * Math.min(1.0D, r27FrameDt * r27BoomRate);
          double varDist = this.tpBoomDist;
          // look-ahead: the anchor leads real velocity (cap 1.2 m per axis)
          if (cam != null) {
@@ -2257,7 +2473,14 @@ public final class Renderer {
                   Math.max((double)bf.gfx.ThirdPersonFeel.ARM_MIN_M, (double)this.boomSweep[Raycast.SWEEP_DIST]));
             }
          }
-         varDist = varSafeDist;
+         // R28 W5: the collision pull-in is SPRUNG now (retract fast so a
+         // wall can never clip the near plane, extend slow so the release
+         // reads as an ease) instead of the one-frame teleport.
+         double r28ArmRate = varSafeDist < this.tpArmDist
+            ? (double)bf.gfx.ThirdPersonFeel.BOOM_RETRACT_RATE
+            : (double)bf.gfx.ThirdPersonFeel.BOOM_EXTEND_RATE;
+         this.tpArmDist += (varSafeDist - this.tpArmDist) * Math.min(1.0D, r27FrameDt * r28ArmRate);
+         varDist = this.tpArmDist;
 
          // right-shoulder offset: slide the eye along the camera's local
          // right axis, then re-sweep so the offset itself can not clip walls
@@ -2279,6 +2502,19 @@ public final class Renderer {
          var23 -= var43 * varDist;
       }
       this.resize(var6, var7);
+      // R28 W2: the underwater presentation now follows the RENDER CAMERA as
+      // well as the player's head - a spectator/free camera (or the TP boom)
+      // that dips below the surface gets the same dive fog, sky darkening and
+      // post tint instead of a bright "hole". Presentation-only (a render-
+      // side world sample; the 20 TPS sim and Player.air stay authoritative).
+      if (var1 != null) {
+         int r28CamBlk = var1.getBlock((int)Math.floor(var19), (int)Math.floor(var21), (int)Math.floor(var23));
+         if (r28CamBlk == bf.game.Blocks.WATER && var18 == 0) {
+            var18 = 1;
+         } else if (r28CamBlk == bf.game.Blocks.LAVA && var18 == 0) {
+            var18 = 2;
+         }
+      }
       // R20.2 Nature Showcase mode 1: ORTHOGRAPHIC SILHOUETTE - the studio
       // 6 px/cell check (view height = screenH/6 blocks), flat albedo debug
       // channel, ortho projection instead of the game perspective. Mode 2
@@ -2661,6 +2897,11 @@ public final class Renderer {
       GL45C.glBindTexture(35866, this.atlas.albedoTexture());
       this.prepassShader.set("uAlbedo", 0);
       this.prepassShader.set("uVP", this.vp);
+      // R28 (texture-glitch RC#3): the prepass sways by the SAME wind clock +
+      // axis as the color pass - see the prepass.vert note. Without these the
+      // GTAO/GI/SSR depth read a differently-swayed surface every frame.
+      this.prepassShader.set("uWindDir", this.windDirX, this.windDirZ);
+      this.prepassShader.set("uWindPhase", this.windPhase);
 
       for (Renderer.Mesh var105 : var88) {
          if (var105.countO != 0) {
@@ -2705,6 +2946,23 @@ public final class Renderer {
 
       if (var12 != null && var13 != null && !var13.isEmpty()) {
          var12.renderPrepass(var13, this.vp, var3);
+      }
+
+      // R28 (texture-glitch RC#3b): the KIT lane (baked tree canopies,
+      // machine props) finally contributes depth + normals to the prepass -
+      // mirrors drawStaticKitShadow. Without it GTAO/GI/SSR treated every
+      // canopy cell as absent, so their shading detached from the scene
+      // (dark seams that flickered against the swaying crown).
+      GL45C.glDisable(2884);
+      for (Renderer.Mesh var105k : var88) {
+         if (var105k.kitVerts > 0) {
+            GL45C.glBindVertexArray(var105k.kitVao);
+            GL45C.glDrawArrays(4, 0, var105k.kitVerts);
+            bf.debug.Observe.countDraw();
+         }
+      }
+      if (this.cullEnabled) {
+         GL45C.glEnable(2884);
       }
 
       GL45C.glBindFramebuffer(36008, this.gbufferFbo);
@@ -2915,6 +3173,15 @@ public final class Renderer {
       this.chunkShader.set("uAlbedo", 0);
       this.chunkShader.set("uMat", 1);
       this.chunkShader.set("uRT", 2);
+      // R33C: the rain-wetness read (unit 8; albedo 0 / mat 1 / RT 2 /
+      // shadow / GTAO / height / sceneTex 7 all stay put). Pushed on every
+      // chunk-pass variant so opaque + cutout + ghost passes agree.
+      GL45C.glBindTextureUnit(8, this.wetTex);
+      this.chunkShader.set("uWetTex", 8);
+      this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
+      this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
+          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+      this.chunkShader.set("uRain", this.weatherRain);
       this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
       this.chunkShader.set("uVP", this.vp);
       this.chunkShader.set("uCamPos", (float)var19, (float)var21, (float)var23);
@@ -3138,6 +3405,7 @@ public final class Renderer {
          this.waterShader.set("uDepth", 1);
          this.waterShader.set("uRT", 2);
          this.waterShader.set("uRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
+         this.waterShader.set("uRain", this.weatherRain);
          this.waterShader.set("uVP", this.vp);
          this.waterShader.set("uInvVP", this.invVp);
          this.waterShader.set("uCamPos", (float)var19, (float)(var21), (float)var23);
@@ -3390,7 +3658,7 @@ public final class Renderer {
          GL45C.glActiveTexture(33984);
          GL45C.glBindTexture(3553, var140);
          this.rcasShader.set("uTex", 0);
-         this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.12F) * Math.max(0.0F, this.rtx.sharpenStrength));
+         this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.20F) * Math.max(0.0F, this.rtx.sharpenStrength));
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
          bf.debug.Observe.countDraw();
@@ -3432,6 +3700,10 @@ public final class Renderer {
       this.postShader.set("uAdaptOn", this.rtx.eyeAdapt ? 1 : 0);
       // R21 WET SCREEN: the accumulated lens wetness (0 while underwater).
       this.postShader.set("uRainWet", var18 == 0 ? this.rainWetness : 0.0F);
+      // R28 W3: the droplet field runs on the WALL-CLOCK rain clock, not the
+      // frame-counted ubo time (one ubo tick per frame made drops effectively
+      // frozen: one full slide per ~50-170 s at 60 fps).
+      this.postShader.set("uRainTime", this.rainClock);
       this.setPostFxUniforms(var14, var2);
       GL45C.glBindVertexArray(this.fsVao);
       GL45C.glDrawArrays(4, 0, 3);
@@ -3536,6 +3808,15 @@ public final class Renderer {
       this.chunkShader.set("uAlbedo", 0);
       this.chunkShader.set("uMat", 1);
       this.chunkShader.set("uRT", 2);
+      // R33C: the rain-wetness read (unit 8; albedo 0 / mat 1 / RT 2 /
+      // shadow / GTAO / height / sceneTex 7 all stay put). Pushed on every
+      // chunk-pass variant so opaque + cutout + ghost passes agree.
+      GL45C.glBindTextureUnit(8, this.wetTex);
+      this.chunkShader.set("uWetTex", 8);
+      this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
+      this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
+          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+      this.chunkShader.set("uRain", this.weatherRain);
       this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
       this.chunkShader.set("uVP", this.handVpActive ? this.handVp : this.vp);
       this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
@@ -4648,16 +4929,19 @@ public final class Renderer {
    );
    private static final java.util.Set<String> tpWarnedClips = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
-   /** the ACTIVE third-person body rig: the vanguard base rig when it
-    * parses, else char_lineman (one loud warn on the fallback - never a
-    * silent swap). Cached per frame from the design bridge. */
+   /** the ACTIVE third-person body rig: the R35 CharacterRigs selection
+    * (vanguard / vein_walker / runeblade / lineman - the character-select
+    * UI and the debug C-key both write that registry) with the declared
+    * fallback chain: the selected rig when it parses, else vanguard, else
+    * char_lineman (one loud warn on the fallback - never a silent swap).
+    * Cached per frame from the design bridge. */
    private String tpRigKey() {
-      if (this.designBridge != null && this.designBridge.modelAny(PaperDollRenderer.PLAYER_TP_RIG) != null) {
-         return PaperDollRenderer.PLAYER_TP_RIG;
+      if (this.designBridge != null) {
+         return bf.gfx.CharacterRigs.selectedKey(this.designBridge);
       }
       if (tpWarnedClips.add("#tp-rig-fallback")) {
-         System.err.println("[tp-rig] vanguard_base_rig not loadable - the third-person "
-            + "body stays on the char_lineman fallback (fix the boxmodels/vanguard_base_rig.json document)");
+         System.err.println("[tp-rig] no design bridge - the third-person "
+            + "body stays on the char_lineman fallback");
       }
       return PaperDollRenderer.BASE_RIG;
    }
@@ -4727,6 +5011,19 @@ public final class Renderer {
             return "hurt";
          case SPRINT:
             return "run";
+         // R28 W6: the three authored action clips + creative flight.
+         case PLACE:
+            // the authored reach-and-press place pose (0.55 s one-shot,
+            // contact event at 0.30 - the audio/FX ride the existing place
+            // gameplay path; this is the visible body).
+            return "item_place";
+         case GLIDE:
+            return "glide";
+         case CLIMB:
+            // the authored 1.0 s alternating reach loop (grip SFX events).
+            return "climb";
+         case FLY:
+            return "fly";
          case JUMP:
          case FALLING:
          case LANDING:
@@ -4906,13 +5203,14 @@ public final class Renderer {
       // D0.5 OBSERVE: the authoritative TP player clip + cursor (String ref +
       // primitive; proves the W2 lane from any capture).
       bf.debug.Observe.notePlayerClip(this.tpActiveClip, this.tpClipTime * 1000.0F);
-      // W1 (vanguard batch): the body renders on the vanguard base rig at
-      // the 28/34 frame scale so the silhouette stays at the authored
-      // 1.75 m frame AND the armor overlays (authored in the char_lineman
-      // 28-vox frame, scale 1.0) stay aligned with the body.
+      // W1 (vanguard batch): the body renders at the per-rig frame scale
+      // (R35 CharacterRigs.scaleFor: 28/frameHeight vox, the authored
+      // 1.75 m silhouette law - vanguard 28/34, vein_walker 28/36,
+      // runeblade 28/34, lineman 1.0), so the silhouette stays at the
+      // authored frame AND the armor overlays (authored in the
+      // char_lineman 28-vox frame, scale 1.0) stay aligned with the body.
       String rRigKey = this.tpRigKey();
-      boolean rVanguard = rRigKey.equals(PaperDollRenderer.PLAYER_TP_RIG);
-      float rBodyScale = rVanguard ? PaperDollRenderer.PLAYER_TP_RIG_SCALE : 1.0F;
+      float rBodyScale = bf.gfx.CharacterRigs.scaleFor(rRigKey);
       this.renderBoxmodelEntity(var1, rRigKey, var4, var6, var8, var10, var11, 1.0F, rBodyScale);
 
       // W1 FIX (D0.1 Fork A): the held item binds to the LIVE hand socket of
@@ -4930,7 +5228,11 @@ public final class Renderer {
       // block cube; tool/item -> its icon layer, all through the SAME
       // drawAccum path as the body.
       int rHeld = var2.heldItemId;
-      String rSocketName = rVanguard ? "grip_r" : "weapon_hand_r";
+      // R35: the grip socket is a per-rig registry decision (vanguard and
+      // the imports author grip_r; the lineman fallback keeps its dedicated
+      // weapon_hand_r anchor bone, which the production resolver treats as
+      // a socket natively).
+      String rSocketName = bf.gfx.CharacterRigs.gripSocketFor(rRigKey);
       double[] rGrip = null;
       float[] rMat = null;
       if (rHeld > 0) {
@@ -5016,8 +5318,14 @@ public final class Renderer {
          }
       }
 
-      for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
-         this.renderBoxmodelEntity(var1, var13.modelKey, var4, var6, var8, var10, var11, 1.0F, 1.0F);
+      // R35: armor overlays anchor only on rigs that carry the vanguard
+      // anchor bones (head/chest/pelvis/foot_l) - the two native imports
+      // (vein_walker, runeblade) skip the overlays rather than float them
+      // (their frames differ; armor is authored for the vanguard silhouette).
+      if (bf.gfx.CharacterRigs.armorAnchorsOn(rRigKey)) {
+         for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
+            this.renderBoxmodelEntity(var1, var13.modelKey, var4, var6, var8, var10, var11, 1.0F, 1.0F);
+         }
       }
 
    }
@@ -5500,6 +5808,15 @@ public final class Renderer {
          this.chunkShader.set("uAlbedo", 0);
          this.chunkShader.set("uMat", 1);
          this.chunkShader.set("uRT", 2);
+      // R33C: the rain-wetness read (unit 8; albedo 0 / mat 1 / RT 2 /
+      // shadow / GTAO / height / sceneTex 7 all stay put). Pushed on every
+      // chunk-pass variant so opaque + cutout + ghost passes agree.
+      GL45C.glBindTextureUnit(8, this.wetTex);
+      this.chunkShader.set("uWetTex", 8);
+      this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
+      this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
+          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+      this.chunkShader.set("uRain", this.weatherRain);
          this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
          this.chunkShader.set("uVP", this.vp);
          this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
@@ -5555,6 +5872,15 @@ public final class Renderer {
          this.chunkShader.set("uAlbedo", 0);
          this.chunkShader.set("uMat", 1);
          this.chunkShader.set("uRT", 2);
+      // R33C: the rain-wetness read (unit 8; albedo 0 / mat 1 / RT 2 /
+      // shadow / GTAO / height / sceneTex 7 all stay put). Pushed on every
+      // chunk-pass variant so opaque + cutout + ghost passes agree.
+      GL45C.glBindTextureUnit(8, this.wetTex);
+      this.chunkShader.set("uWetTex", 8);
+      this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
+      this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
+          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+      this.chunkShader.set("uRain", this.weatherRain);
          this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
          this.chunkShader.set("uVP", this.vp);
          this.chunkShader.set("uCamPos", (float)this.lastCamX, (float)this.lastCamY, (float)this.lastCamZ);
@@ -6158,6 +6484,10 @@ public final class Renderer {
          int var2 = (int)Math.clamp(var1.breakProgress * 10.0, 0.0, 9.0);
          if (this.crackVao[var2] != 0) {
             this.chunkShader.set("uOffset", var1.breakX, var1.breakY, var1.breakZ);
+            // R28 (texture-glitch RC#6): the crack overlay must not POM-shift
+            // its UVs against the block it reads - the crack lines were
+            // shimmering off the wobbling face while mining.
+            this.chunkShader.set("uPom", 0.0F);
             GL45C.glDisable(2884);
             GL45C.glEnable(3042);
             GL45C.glBlendFunc(770, 771);
@@ -6208,6 +6538,17 @@ public final class Renderer {
          int var3 = this.effectiveScale();
          this.sceneW = Math.max(1, Math.round((float)(var1 * var3) / 100.0F));
          this.sceneH = Math.max(1, Math.round((float)(var2 * var3) / 100.0F));
+         // R28 W1: boot/apply resolution truth, change-gated (never per-frame).
+         if (this.sceneW != this.lastLoggedSceneW || this.sceneH != this.lastLoggedSceneH
+            || this.fboW != this.lastLoggedFboW || this.fboH != this.lastLoggedFboH) {
+            this.lastLoggedSceneW = this.sceneW;
+            this.lastLoggedSceneH = this.sceneH;
+            this.lastLoggedFboW = this.fboW;
+            this.lastLoggedFboH = this.fboH;
+            System.out.println("[gfx] internal render " + this.sceneW + "x" + this.sceneH
+               + " (scale " + var3 + "%) -> window " + this.fboW + "x" + this.fboH
+               + (this.sceneW < this.fboW ? " [FSR1 EASU+RCAS upscale]" : " [native 1:1]"));
+         }
          int var4 = this.softwareGL ? 4 : 2;
          this.rtW = Math.max(1, this.sceneW / var4);
          this.rtH = Math.max(1, this.sceneH / var4);

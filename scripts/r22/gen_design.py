@@ -43,9 +43,9 @@ TOKENS = parse_tokens(os.path.join(DESIGN, 'tokens.css'))
 # live). Per-glyph fallback is a GLOBAL mechanism instead: the 'Strata'
 # family (DejaVu Sans) is registered at boot with fallback_face=true, so
 # every glyph the design faces miss resolves through it.
-TOKENS['font-display'] = 'ChakraPetch'
-TOKENS['font-body'] = 'Barlow'
-TOKENS['font-mono'] = 'IBMPlexMono'
+TOKENS['font-display'] = 'Cinzel'      # R34 MONOLITH RIG v6: monumental serif display
+TOKENS['font-body'] = 'SpaceGrotesk'    # v6: crisp geometric title/body sans
+TOKENS['font-mono'] = 'JetBrainsMono'    # v6: tabular label/telemetry voice
 
 def flat(css_text):
     """Flatten var(--x[, fallback]) references; loop until stable (nested vars)."""
@@ -65,7 +65,7 @@ def flat(css_text):
     return text
 
 # --------------------------------------------------------------------------- colors
-def hex_rgba(spec, default=(14, 21, 27, 255)):
+def hex_rgba(spec, default=(11, 13, 16, 255)):
     spec = spec.strip()
     m = re.match(r'^#([0-9a-fA-F]{6})$', spec)
     if m:
@@ -90,11 +90,60 @@ def hex_rgba(spec, default=(14, 21, 27, 255)):
 
 T = {k: hex_rgba(v) for k, v in TOKENS.items()}
 
-def token_rgba(name, default=(14, 21, 27, 255)):
+def token_rgba(name, default=(11, 13, 16, 255)):
     raw = TOKENS.get(name)
     if raw is None:
         return default
     return hex_rgba(raw)
+
+# --------------------------------------------------------------------------- texture atlas (R33 LAMPWORK)
+def notch_panel(size, notch, fill, edge, inner_glow, cut_tl=True, cut_br=True,
+                fill_alpha_mult=1.0, rivets=None, radial=None):
+    """The v2 STRATA signature: notched corners (TL+BR 45-degree cut),
+    brass hairline edge, 1px top inner shine, optional corner rivets and
+    an optional baked radial wash (the slot-selection lamp glow).
+    Geometry law: the ninepatch inner rect in strata.src.rcss is fixed at
+    (notch, notch, size-notch, size-notch) - the drawing must keep every
+    decorative pixel inside the border band or it would stretch."""
+    w = h = size
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = notch
+    pts = []
+    pts.append((c, 0) if cut_tl else (0, 0))
+    pts.append((w, 0))
+    pts.append((w, h - c) if cut_br else (w, h))
+    pts.append((w - c, h) if cut_br else (0, h))
+    pts.append((0, h))
+    pts.append((0, c) if cut_tl else (0, 0))
+    f = (fill[0], fill[1], fill[2], int(fill[3] * fill_alpha_mult))
+    d.polygon(pts, fill=f)
+    if radial:
+        # baked radial wash: big+faint first, small+bright last (v3 law:
+        # radial-gradient(#f2d59a30, transparent 75%) centred)
+        cx, cy, steps, col = radial
+        half = w / 2.0
+        for i in range(steps, 0, -1):
+            a = int(col[3] * (1.0 - i / steps) ** 2)
+            if a <= 0:
+                continue
+            r = int(i * half / steps)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                      fill=(col[0], col[1], col[2], a))
+    d.line(pts + [pts[0]], fill=edge, width=1)
+    if inner_glow[3] > 0:
+        d.line([(c + 1, 1), (w - 2, 1)], fill=inner_glow, width=1)
+    if rivets:
+        # 2px brass rivets centred in the four 10px corner zones
+        for (rx, ry) in ((5, 5), (w - 5, 5), (5, h - 5), (w - 5, h - 5)):
+            d.ellipse([rx - 1, ry - 1, rx + 1, ry + 1], fill=rivets)
+    return img
+
+# legacy alias (kept: chamfer_panel reads clearer in older comments)
+def chamfer_panel(size, chamfer, fill, edge, inner_glow, cut_tl=True, cut_br=True,
+                  fill_alpha_mult=1.0):
+    return notch_panel(size, chamfer, fill, edge, inner_glow, cut_tl, cut_br,
+                       fill_alpha_mult)
 
 # --------------------------------------------------------------------------- texture atlas
 def chamfer_panel(size, chamfer, fill, edge, inner_glow, cut_tl=True, cut_br=True,
@@ -136,45 +185,119 @@ def brackets(img_size, corner, color, thick=2, inset=0):
     d.line([(b, c), (a, c), (a, e)], fill=color, width=thick)
     return img
 
+def notch_panel(size, notch, fill, edge, inner_glow, cut_tl=True, cut_br=True,
+                fill_alpha_mult=1.0, rivets=None, radial=None):
+    """The v2 STRATA signature (R33 LAMPWORK): notched corners (TL+BR
+    45-degree cut), brass hairline edge, 1px top inner shine, optional
+    corner rivets and an optional baked radial wash (the slot-selection
+    lamp glow). Geometry law: the ninepatch inner rect in
+    strata.src.rcss is fixed at (notch, notch, size-notch, size-notch) -
+    every decorative pixel must stay inside the border band or it
+    stretches with the panel."""
+    w = h = size
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = notch
+    pts = []
+    pts.append((c, 0) if cut_tl else (0, 0))
+    pts.append((w, 0))
+    pts.append((w, h - c) if cut_br else (w, h))
+    pts.append((w - c, h) if cut_br else (0, h))
+    pts.append((0, h))
+    pts.append((0, c) if cut_tl else (0, 0))
+    f = (fill[0], fill[1], fill[2], int(fill[3] * fill_alpha_mult))
+    d.polygon(pts, fill=f)
+    if radial:
+        # baked radial wash: big+faint first, small+bright last
+        # (the v3 law: radial-gradient(#f2d59a30, transparent 75%))
+        cx, cy, steps, col = radial
+        half = w / 2.0
+        for i in range(steps, 0, -1):
+            a = int(col[3] * (1.0 - i / steps) ** 2)
+            if a <= 0:
+                continue
+            r = int(i * half / steps)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                      fill=(col[0], col[1], col[2], a))
+    d.line(pts + [pts[0]], fill=edge, width=1)
+    if inner_glow[3] > 0:
+        d.line([(c + 1, 1), (w - 2, 1)], fill=inner_glow, width=1)
+    if rivets:
+        # 2px brass rivets centred in the four 10px corner zones
+        for (rx, ry) in ((5, 5), (w - 5, 5), (5, h - 5), (w - 5, h - 5)):
+            d.ellipse([rx - 1, ry - 1, rx + 1, ry + 1], fill=rivets)
+    return img
+
+
+# legacy alias: the R22 comment voice still says "chamfer"
+def chamfer_panel(size, chamfer, fill, edge, inner_glow, cut_tl=True, cut_br=True,
+                  fill_alpha_mult=1.0):
+    return notch_panel(size, chamfer, fill, edge, inner_glow, cut_tl, cut_br,
+                       fill_alpha_mult)
+
+
+def draw_band():
+    """strata band motif: 3 stepped strata for the header bands (120x10)."""
+    band = Image.new('RGBA', (120, 10), (0, 0, 0, 0))
+    db = ImageDraw.Draw(band)
+    b1 = token_rgba('brass', (199, 154, 75, 255))
+    b2 = token_rgba('verdigris', (87, 112, 93, 255))
+    b3 = token_rgba('ink-faint', (109, 106, 99, 255))
+    for x in range(120):
+        h = 10 if x % 40 < 14 else (7 if x % 40 < 26 else 4)
+        col = b1 if x % 40 < 14 else (b2 if x % 40 < 26 else b3)
+        db.rectangle([x, 10 - h, x, 10], fill=col)
+    return band
+
+
 def build_atlas():
     os.makedirs(TEX, exist_ok=True)
-    A = 40  # ninepatch cell size (chamfer 10 => inner 10..30)
+    A = 40  # ninepatch cell size (notch 10 => inner 10..30)
     C = 10
-    cells = []
 
-    base = token_rgba('base', (14, 21, 27, 255))
-    surf = token_rgba('surf', (19, 29, 37, 255))
-    glass = token_rgba('glass', (10, 15, 20, 208))
-    hair = token_rgba('hair', (201, 163, 90, 41))
-    hair2 = token_rgba('hair2', (201, 163, 90, 97))
-    glow = token_rgba('panel-inner-glow', (255, 180, 84, 10))
-    amber = token_rgba('amber', (255, 180, 84, 255))
-    amber_hi = token_rgba('amber-hi', (255, 217, 160, 255))
-    teal = token_rgba('teal', (57, 211, 197, 255))
-    raise_ = token_rgba('raise', (26, 39, 49, 255))
+    base = token_rgba('base', (11, 13, 16, 255))
+    surf = token_rgba('surf', (16, 20, 26, 255))
+    glass = token_rgba('glass', (11, 13, 16, 209))
+    hair = token_rgba('hair', (199, 154, 75, 51))
+    hair2 = token_rgba('hair2', (199, 154, 75, 97))
+    glow = token_rgba('panel-inner-glow', (242, 213, 154, 10))
+    amber = token_rgba('amber', (242, 213, 154, 255))
+    amber_hi = token_rgba('amber-hi', (255, 233, 189, 255))
+    teal = token_rgba('teal', (102, 240, 255, 255))
+    raise_ = token_rgba('raise', (21, 26, 33, 255))
+    brass = token_rgba('brass', (199, 154, 75, 255))
+    rivet = (brass[0], brass[1], brass[2], 210)
 
-    # 0: panel base (chamfered)     1: panel glass
-    # 2: panel elevated (hot edge)  3: panel inset (darker, no chamfer)
+    # v6 slot frames: metal-light hairline (#3A414A at 60% - the iron-well
+    # cell border law), replacing the v3 bone hairline
+    hair2_tok = token_rgba('hair2', (58, 65, 74, 255))
+    bone_hair = (hair2_tok[0], hair2_tok[1], hair2_tok[2], 96)
+
+    # 0: panel base (notched)      1: panel glass
+    # 2: panel elevated (hot edge) 3: panel inset (darker, no rivets)
     # 4: focus brackets            5: survey brackets (framed)
-    # 6: slot base                  7: slot selected (amber hair)
-    # 8: toggle track on            9: toggle track off
+    # 6: slot base                 7: slot selected (lamp wash + glow)
+    # 8: toggle track on           9: toggle track off
     # 10: slider track             11: keycap
     W = A * 12
     sheet = Image.new('RGBA', (W, A), (0, 0, 0, 0))
 
-    sheet.paste(chamfer_panel(A, C, base, hair, glow), (0 * A, 0))
-    sheet.paste(chamfer_panel(A, C, glass, hair, glow, fill_alpha_mult=1.0), (1 * A, 0))
-    sheet.paste(chamfer_panel(A, C, surf, hair2, glow), (2 * A, 0))
-    inset = chamfer_panel(A, 2, (10, 15, 20, 140), (51, 69, 79, 160), (0, 0, 0, 0), False, False)
+    sheet.paste(notch_panel(A, C, base, hair, glow, rivets=rivet), (0 * A, 0))
+    sheet.paste(notch_panel(A, C, glass, hair, glow, rivets=rivet), (1 * A, 0))
+    sheet.paste(notch_panel(A, C, surf, hair2, glow, rivets=rivet), (2 * A, 0))
+    inset = notch_panel(A, 2, (9, 11, 14, 150), (58, 61, 66, 170), (0, 0, 0, 0),
+                        False, False)
     sheet.paste(inset, (3 * A, 0))
     sheet.paste(brackets(A, 10, amber_hi, 2), (4 * A, 0))
     sheet.paste(brackets(A, 8, hair2, 1), (5 * A, 0))
-    slot = chamfer_panel(A, 4, (19, 29, 37, 235), (51, 69, 79, 200), (255, 220, 160, 6), False, False)
+    slot = notch_panel(A, 4, (11, 13, 16, 235), bone_hair, (212, 166, 86, 6),
+                       False, False)
     sheet.paste(slot, (6 * A, 0))
-    slot_sel = chamfer_panel(A, 4, (19, 29, 37, 255), amber, amber_hi, False, False)
+    slot_sel = notch_panel(A, 4, (11, 13, 16, 255), amber, amber_hi, False,
+                           False, radial=(A / 2, A / 2, 12, (212, 166, 86, 48)))
     sheet.paste(slot_sel, (7 * A, 0))
 
-    # toggle tracks: pill shape
+    # toggle tracks: pill shape (on = cyan live-current, off = dim steel)
     tw, th = A - 8, 20
     pill = Image.new('RGBA', (A, A), (0, 0, 0, 0))
     dp = ImageDraw.Draw(pill)
@@ -182,27 +305,32 @@ def build_atlas():
     sheet.paste(pill, (8 * A, 0))
     pill2 = Image.new('RGBA', (A, A), (0, 0, 0, 0))
     dp2 = ImageDraw.Draw(pill2)
-    dp2.rounded_rectangle([4, (A - th) // 2, 4 + tw, (A + th) // 2], radius=th // 2, fill=(51, 69, 79, 255))
+    dp2.rounded_rectangle([4, (A - th) // 2, 4 + tw, (A + th) // 2], radius=th // 2, fill=(62, 64, 68, 255))
     sheet.paste(pill2, (9 * A, 0))
 
     # slider track: 6px rounded bar centered
     sl = Image.new('RGBA', (A, A), (0, 0, 0, 0))
     ds = ImageDraw.Draw(sl)
-    ds.rounded_rectangle([4, A // 2 - 3, A - 4, A // 2 + 3], radius=3, fill=(26, 39, 49, 255))
-    ds.rectangle([4, A // 2 - 1, A - 4, A // 2 + 1], fill=(51, 69, 79, 255))
+    ds.rounded_rectangle([4, A // 2 - 3, A - 4, A // 2 + 3], radius=3, fill=(21, 26, 33, 255))
+    ds.rectangle([4, A // 2 - 1, A - 4, A // 2 + 1], fill=(73, 76, 81, 255))
     sheet.paste(sl, (10 * A, 0))
 
     # keycap: raised slab with bevel highlight
-    kc = chamfer_panel(A, 3, raise_, hair, (255, 220, 160, 26), False, False)
+    kc = notch_panel(A, 3, raise_, hair, (242, 213, 154, 26), False, False)
     sheet.paste(kc, (11 * A, 0))
+
+    # strata band FIRST (the sheet must paste the freshly drawn band, not
+    # the previous round's file - an ordering bug inherited from R22)
+    band_img = draw_band()
+    band_img.save(os.path.join(TEX, 'strata-band.png'))
 
     # second row: the atmosphere tiles live in the SAME sheet so the image
     # decorator can address them as sprites (row 2 y=40: band 350..470, grain 480..608)
     sheet = sheet.crop((0, 0, 640, A * 2))
-    design = os.path.join(DESIGN, 'assets', 'textures')
-    grain = Image.open(os.path.join(design, 'grain.png')).convert('RGBA').resize((128, 128))
-    band = Image.open(os.path.join(TEX, 'strata-band.png')).convert('RGBA')
-    sheet.paste(band, (350, 40))
+    sheet.paste(band_img, (350, 40))
+    design_grain = os.path.join(DESIGN, 'assets', 'textures', 'grain.png')
+    grain_src = design_grain if os.path.exists(design_grain) else os.path.join(TEX, 'grain.png')
+    grain = Image.open(grain_src).convert('RGBA').resize((128, 128))
     sheet.paste(grain, (480, 40))
 
     sheet.save(os.path.join(TEX, 'kit.png'))
@@ -213,34 +341,26 @@ def build_atlas():
     dh.line([(0, 0), (7, 0)], fill=hair, width=1)
     hl.save(os.path.join(TEX, 'hairline.png'))
 
-    # amber divider + teal divider
+    # amber divider + cyan-current divider
     for name, col in (('div-amber', amber), ('div-teal', teal)):
         dv = Image.new('RGBA', (6, 2), (0, 0, 0, 0))
         dd = ImageDraw.Draw(dv)
         dd.rectangle([0, 0, 5, 0], fill=col)
         dv.save(os.path.join(TEX, name + '.png'))
 
-    # strata band motif: 3 stepped strata for the header bands (120x10)
-    band = Image.new('RGBA', (120, 10), (0, 0, 0, 0))
-    db = ImageDraw.Draw(band)
-    b1 = token_rgba('brass', (138, 106, 53, 255))
-    b2 = token_rgba('verdigris', (63, 125, 111, 255))
-    b3 = token_rgba('ink-faint', (91, 111, 124, 255))
-    for x in range(120):
-        h = 10 if x % 40 < 14 else (7 if x % 40 < 26 else 4)
-        col = b1 if x % 40 < 14 else (b2 if x % 40 < 26 else b3)
-        db.rectangle([x, 10 - h, x, 10], fill=col)
-    band.save(os.path.join(TEX, 'strata-band.png'))
-
-    # copy the delivered atmosphere tiles
+    # copy the delivered atmosphere tiles when present (design/ was recycled;
+    # the staged copies are the surviving source of truth)
     for tex in ('grain.png', 'grid.png', 'hazard.png'):
         srcp = os.path.join(DESIGN, 'assets', 'textures', tex)
         if os.path.exists(srcp):
             shutil.copy(srcp, os.path.join(TEX, tex))
+        elif os.path.exists(os.path.join(TEX, tex)):
+            print('[gen_design] design texture', tex, 'missing - keeping staged copy')
         else:
             print('[gen_design] WARNING: design texture missing:', tex)
 
     print('[gen_design] texture atlas + tiles ->', TEX)
+
 
 # --------------------------------------------------------------------------- rcss flatten
 def flatten_rcss():

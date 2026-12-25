@@ -40,6 +40,11 @@ public final class ChunkManager {
    public int diagGenDecorated;
    private int lastCx = Integer.MAX_VALUE;
    private int lastCz = Integer.MAX_VALUE;
+   // R33C: the rain-wetness system (owned here because the dirty marks need
+   // the renderer; headless constructions pass renderer == null and the
+   // marks no-op while the wet laws still simulate for the battery).
+   private final WetnessSystem wetness;
+   private long wetnessLastNs;
    // v6 GC pass: reused per-frame scan lists, cached spiral (rebuilt only when
    // the radius changes; absolute coords refreshed in place), hoisted
    // comparators, and a free-memory guard for new gen/mesh job submissions.
@@ -241,6 +246,8 @@ public final class ChunkManager {
       this.radius = var3;
       this.save = var4;
       this.syncMeshing = var5;
+      this.wetness = new WetnessSystem(var1, this);
+      this.wetnessLastNs = System.nanoTime();
    }
 
    public ChunkManager(World var1, int var2) {
@@ -366,6 +373,19 @@ public final class ChunkManager {
 
          PerfTrace.exit(6);
       }
+   }
+
+   /** R33C: a chunk's wet/puddle bytes changed - the re-copy rides the
+    * existing region-dirty path (Ticket-5 grant, <= 4 chunks/frame). */
+   public void markWetDirty(Chunk var1) {
+      if (this.renderer != null) {
+         this.renderer.markRegionDirty(Chunk.key(var1.cx, var1.cz));
+      }
+   }
+
+   /** R33C: the wetness system (settings gate + battery probe access). */
+   public WetnessSystem wetness() {
+      return this.wetness;
    }
 
    public void setRadius(int var1) {
@@ -506,6 +526,12 @@ public final class ChunkManager {
       int var6 = Math.floorDiv((int)Math.floor(var3), 16);
       this.lastCx = var5;
       this.lastCz = var6;
+      // R33C: step the wetness sim at wall-clock cadence (internally
+      // tick-quantized to 20 TPS so the wet/dry laws are tick-exact).
+      long varNow = System.nanoTime();
+      float varDtMs = (varNow - this.wetnessLastNs) * 1.0E-6F;
+      this.wetnessLastNs = varNow;
+      this.wetness.update(Math.min(varDtMs, 250.0F));
       this.drainFinished();
       int evictTarget = (this.radius * 2 + 3) * (this.radius * 2 + 3) + 64;
       if (this.world.map.size() > evictTarget) {

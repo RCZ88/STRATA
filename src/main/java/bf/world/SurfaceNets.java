@@ -2,11 +2,15 @@ package bf.world;
 
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
-import java.util.HashMap;
 
 public final class SurfaceNets {
    private final BlockView w;
-   private final HashMap<Long, int[]> cellVerts = new HashMap<>();
+   // R33B Ticket 3 (boxing purge): the meshing worker's per-cell vertex
+   // memo. Every get/put on this map is per-SURFACE-CELL hot path - the old
+   // HashMap<Long,int[]> boxed a Long per probe (audit: meshing/decoration
+   // were the top Long.valueOf sources). Primitive open-addressing map,
+   // identical semantics (miss = null), zero allocation per probe.
+   private final bf.util.LongObjMap<int[]> cellVerts = new bf.util.LongObjMap<>(1024);
    private final Mesher.Buf opaque;
    private final Mesher.Buf cutout;
    private final int cx;
@@ -24,7 +28,7 @@ public final class SurfaceNets {
       Mesher.Buf var2 = new Mesher.Buf(13);
       Mesher.Buf var3 = new Mesher.Buf(13);
       Mesher.Buf var4 = new Mesher.Buf(13);
-      Mesher.Buf var5 = new Mesher.Buf(9);
+      Mesher.Buf var5 = new Mesher.Buf(11);
       SurfaceNets var6 = new SurfaceNets(var0, var1, var2, var3);
       var6.emit(var2);
       SurfaceNets.MesherExtras.addCutoutCubesAndLiquids(var0, var1, var2, var3, var4, var5);

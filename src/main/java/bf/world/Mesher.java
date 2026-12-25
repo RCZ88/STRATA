@@ -2,6 +2,7 @@ package bf.world;
 
 import bf.game.BlockRegistry;
 import bf.game.Blocks;
+import bf.water.WaterEligibility;
 
 public final class Mesher {
    public static final int[][] FACE_N = new int[][]{{0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
@@ -200,7 +201,19 @@ public final class Mesher {
          float var25 = var18[var22 * 3 + 2];
          float var26 = var24 == 0.0F ? var7 : var8;
          float var27 = vertexAO(var0, var2, var3, var4, var6, var22, var21);
-         float var28 = var5.cutout && var5.renderType == 0 ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
+         // R28 (texture-glitch RC#1 — the "transparent/glitching wood" root
+         // cause): the foliage sway marker used to go to EVERY cutout block
+         // with renderType 0, including SOLID structural trunk/root blocks
+         // (iron_pine_trunk, buttress_cedar_root) and industrial grates —
+         // their cubes wobbled ±2.75 cm per-vertex-phase while the shapes
+         // of the SAME block stayed rigid, opening shearing see-through
+         // slits along every trunk. Sway is now a real predicate: NON-SOLID
+         // plants + genuine leaf canopies only; solid cutout blocks keep
+         // their real AO and stay rigid.
+         boolean r28Sways = var5.cutout && var5.renderType == 0
+            && (!var5.solid
+               || var5.key != null && (var5.key.endsWith("_leaves") || var5.key.equals("leaves")));
+         float var28 = r28Sways ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
          int r10c = ((var22 - r10rot) & 3) * 2;
          float var29 = var19[r10c];
          float var30 = var20 ? var26 - (float)var3 : var19[r10c + 1];
@@ -447,11 +460,26 @@ public final class Mesher {
          float var20 = cornerH(var0, var2, var3, var4, 1, 0, var5, var8);
          float var21 = cornerH(var0, var2, var3, var4, 1, 1, var5, var8);
          float var22 = cornerH(var0, var2, var3, var4, 0, 1, var5, var8);
+         // R32 (water-body eligibility): the per-corner geometric weight +
+         // the 5-state body classification, so the surface displaces ONLY
+         // where the connected body is fetch-eligible (the "one ocean"
+         // regression fix; see bf.water.WaterEligibility). The corner rule
+         // averages the 4 touching cells and forces 0 at any solid, so
+         // shorelines weld to the bank and shared chunk-border vertices
+         // carry identical weights on both sides (the R21 crack law).
+         float wGeo00 = WaterEligibility.cornerGeo(var0, var2, var3, var4, var5);
+         float wGeo01 = WaterEligibility.cornerGeo(var0, var2, var3, var4 + 1, var5);
+         float wGeo11 = WaterEligibility.cornerGeo(var0, var2 + 1, var3, var4 + 1, var5);
+         float wGeo10 = WaterEligibility.cornerGeo(var0, var2 + 1, var3, var4, var5);
+         float wSt00 = WaterEligibility.cornerState(var0, var2, var3, var4, var5);
+         float wSt01 = WaterEligibility.cornerState(var0, var2, var3, var4 + 1, var5);
+         float wSt11 = WaterEligibility.cornerState(var0, var2 + 1, var3, var4 + 1, var5);
+         float wSt10 = WaterEligibility.cornerState(var0, var2 + 1, var3, var4, var5);
          int var23 = var1.vn / var1.vertFloats;
-         var1.vert((float)var2, (float)var3 + var19, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)var2, (float)var3 + var22, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)(var2 + 1), (float)var3 + var21, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)(var2 + 1), (float)var3 + var20, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37);
+         var1.vert((float)var2, (float)var3 + var19, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37, wGeo00, wSt00);
+         var1.vert((float)var2, (float)var3 + var22, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37, wGeo01, wSt01);
+         var1.vert((float)(var2 + 1), (float)var3 + var21, (float)(var4 + 1), (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37, wGeo11, wSt11);
+         var1.vert((float)(var2 + 1), (float)var3 + var20, (float)var4, (float)var10 / 15.0F, (float)var11 / 15.0F, var9, var7, var36, var37, wGeo10, wSt10);
          var1.quad(var23, var23 + 1, var23 + 2, var23 + 3);
       }
 
@@ -506,7 +534,8 @@ public final class Mesher {
                      float var34 = Math.max(var12, bedTopAt(var0, var24, var3, var25)) - (float)var3;
                      float var35 = Math.min(Math.max(var31, var34), var29);
                      if (var35 < var29 - 1.0E-4F) {
-                        liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var35, var27, var28, var32, var33, var9, var7, var36, var37);
+                        // R32: curtain bands are geo=0/state=FLOWING (see liquidSideBand)
+                        liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var35, var27, var28, var32, var33, var9, var7, var36, var37, 0.0F, 2.0F);
                      }
                   }
                }
@@ -526,11 +555,11 @@ public final class Mesher {
 
                float var51 = Math.max(var12, var48);
                if (var51 < (float)var3 - 1.0E-4F) {
-                  liquidSideBand(var1, var2, var3, var4, var45, var51, 0.0F, 0.0F, var49, var50, var9, var7, var36, var37);
+                  liquidSideBand(var1, var2, var3, var4, var45, var51, 0.0F, 0.0F, var49, var50, var9, var7, var36, var37, 0.0F, 2.0F);
                }
 
                if (var47 < var29 - 1.0E-4F) {
-                  liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var47, var27, var28, var49, var50, var9, var7, var36, var37);
+                  liquidSideBand(var1, var2, var3, var4, var45, (float)var3 + var47, var27, var28, var49, var50, var9, var7, var36, var37, 0.0F, 2.0F);
                }
             }
          }
@@ -541,10 +570,12 @@ public final class Mesher {
          int var42 = var0.getSky(var2, var3 - 1, var4);
          int var44 = var0.getBlk(var2, var3 - 1, var4);
          int var46 = var1.vn / var1.vertFloats;
-         var1.vert((float)var2, var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)(var2 + 1), var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)(var2 + 1), var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
-         var1.vert((float)var2, var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37);
+         // R32: the bed face is FLAT by definition - it must never displace
+         // (it would tear away from the terrain floor below it).
+         var1.vert((float)var2, var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37, 0.0F, 0.0F);
+         var1.vert((float)(var2 + 1), var12, (float)var4, (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37, 0.0F, 0.0F);
+         var1.vert((float)(var2 + 1), var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37, 0.0F, 0.0F);
+         var1.vert((float)var2, var12, (float)(var4 + 1), (float)var42 / 15.0F, (float)var44 / 15.0F, var9, var7, var36, var37, 0.0F, 0.0F);
          var1.quad(var46, var46 + 1, var46 + 2, var46 + 3);
       }
    }
@@ -574,8 +605,14 @@ public final class Mesher {
       float var10,
       float var11,
       float var12,
-      float var13
+      float var13,
+      float var23,
+      float var24
    ) {
+      // R32 (water-body eligibility): vertical curtain bands carry
+      // geo=0 + state=FLOWING - a fall face animates with the flow lane
+      // (the frag's flow-aligned normal scroll + aeration foam), NEVER the
+      // horizontal ocean wave function.
       float var14 = var4[0] == 1 ? (float)(var1 + 1) : (float)var1;
       float var15 = var4[1] == 1 ? (float)(var3 + 1) : (float)var3;
       int var16 = var0.vn / var0.vertFloats;
@@ -583,18 +620,18 @@ public final class Mesher {
          boolean var17 = var4[0] == 1;
          float var18 = var17 ? (float)var3 : (float)(var3 + 1);
          float var19 = var17 ? (float)(var3 + 1) : (float)var3;
-         var0.vert(var14, var5, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var14, var5, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var14, (float)var2 + var7, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var14, (float)var2 + var6, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var14, var5, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var14, var5, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var14, (float)var2 + var7, var19, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var14, (float)var2 + var6, var18, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
       } else {
          boolean var20 = var4[1] == 1;
          float var21 = var20 ? (float)var1 : (float)(var1 + 1);
          float var22 = var20 ? (float)(var1 + 1) : (float)var1;
-         var0.vert(var21, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var22, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var22, (float)var2 + var7, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
-         var0.vert(var21, (float)var2 + var6, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13);
+         var0.vert(var21, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var22, var5, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var22, (float)var2 + var7, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
+         var0.vert(var21, (float)var2 + var6, var15, (float)var8 / 15.0F, (float)var9 / 15.0F, var10, var11, var12, var13, var23, var24);
       }
 
       var0.quad(var16, var16 + 1, var16 + 2, var16 + 3);
@@ -690,7 +727,7 @@ public final class Mesher {
 
       // v6 GC pass: fixed-arity vert overloads. Call-site audit: every internal
       // call (Mesher cube/cross/flatQuad = 13 args, liquidCells/liquidSideBand =
-      // 9 args) and every external caller (ShapeMesher x2, SurfaceNets x2, both
+      // 11 args since R32 added the per-corner eligibility pair) and every external caller (ShapeMesher x2, SurfaceNets x2, both
       // 13 args) binds to one of these; the old varargs vert(float...) had zero
       // remaining callers and was removed so no float[13] is allocated per vertex.
       public int vert(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9, float var10, float var11, float var12, float var13) {
@@ -712,9 +749,9 @@ public final class Mesher {
          return var14;
       }
 
-      public int vert(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9) {
-         int var10 = this.vn / this.vertFloats;
-         this.ensureV(9);
+      public int vert(float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8, float var9, float var10, float var11) {
+         int var12 = this.vn / this.vertFloats;
+         this.ensureV(11);
          this.v[this.vn++] = var1;
          this.v[this.vn++] = var2;
          this.v[this.vn++] = var3;
@@ -724,7 +761,9 @@ public final class Mesher {
          this.v[this.vn++] = var7;
          this.v[this.vn++] = var8;
          this.v[this.vn++] = var9;
-         return var10;
+         this.v[this.vn++] = var10;
+         this.v[this.vn++] = var11;
+         return var12;
       }
 
       public Buf(int var1) {
@@ -742,7 +781,7 @@ public final class Mesher {
    // so a pending upload can never be clobbered by the next mesh job. If every
    // set is in flight the lease falls back to fresh (unpooled) Bufs.
    static final class BufSet {
-      final Mesher.Buf[] bufs = new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(9)};
+      final Mesher.Buf[] bufs = new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(11)};
       final java.util.concurrent.atomic.AtomicBoolean inUse = new java.util.concurrent.atomic.AtomicBoolean();
 
       BufSet() {
@@ -779,7 +818,7 @@ public final class Mesher {
          }
       }
 
-      return new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(9)};
+      return new Mesher.Buf[]{new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(13), new Mesher.Buf(11)};
    }
 
    /** Frees a leased Buf set for reuse. Call once the mesh data has been fully consumed. */

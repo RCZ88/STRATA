@@ -171,10 +171,20 @@ public final class SettingsRegistry {
         reg("graphics.waterWaves", "Water waves", Type.BOOL, Boolean.TRUE,
             "Moving swells and chop on every water surface. OFF = the flat legacy water.",
             "waterWaves", false);
+        // R33C: RAIN WETNESS - the world's RESPONSE to rain (WetnessSystem +
+        // the uWetTex region store): surfaces darken and gloss, runoff
+        // puddles form in the low ground with sky-mirror reflections + rain
+        // ripples, open water takes rain chop. Live consumers read the row
+        // every frame (the chunk + water passes and the wetness gate);
+        // BF_WET_OFF=1 remains the kill switch.
+        reg("graphics.rainWetness", "Rain wetness & puddles", Type.BOOL, Boolean.TRUE,
+            "Rain darkens and glosses surfaces, forms reflective runoff puddles, "
+                + "and ripples open water. OFF = the dry legacy look.",
+            "rainWetness", false);
         // TEXTURE QUALITY: the sampling tier of the baked atlas arrays
         // (16x16 tiles). CRISP = retro nearest, TRILINEAR = the v5.6 default,
         // ULTRA ANISO = maximum anisotropic filtering for grazing angles.
-        reg("graphics.textureQuality", "Texture quality", Type.OPTION, "TRILINEAR",
+        reg("graphics.textureQuality", "Texture quality", Type.OPTION, "CRISP",
             List.of("CRISP", "TRILINEAR", "ULTRA ANISO"),
             "How the atlas is sampled: CRISP nearest-neighbour, TRILINEAR mipmapped, "
                 + "ULTRA ANISO adds maximum anisotropy for distant surfaces.",
@@ -182,6 +192,14 @@ public final class SettingsRegistry {
         reg("graphics.vignette", "Vignette", Type.BOOL, Boolean.TRUE,
             "Subtle screen-edge darkening.",
             "vignette", false);
+        // R33 (design doc 2.4): the motion accessibility row. The live
+        // consumer is the RmlUi data model push (ui.reducedMotion) - every
+        // document body carries data-class-reduced-motion so the whole
+        // interface's @keyframes/transitions obey the .reduced-motion law
+        // the same frame the row flips (the flow pulse, hover fades).
+        reg("graphics.reducedMotion", "Reduce interface motion", Type.BOOL, Boolean.FALSE,
+            "Stops UI flow pulses and hover transitions (motion accessibility).",
+            "reducedMotion", false);
 
         // STRATA-1.0.1 CAMERA: the operator-demanded FOV + exposure rows. The
         // persistence keys "fov"/"exposure" are the SAME keys GameSettings has
@@ -224,7 +242,7 @@ public final class SettingsRegistry {
         reg("camera.feelFlash", "Flash safety (photosensitivity)", Type.NUMBER, 100.0, 0.0, 100.0, 1.0,
             "Caps ONLY flashes + roll (strobe safety). Never reduces positional shake.",
             "feelFlashClamp", false);
-        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 3.2, 2.0, 5.0, 0.1,
+        reg("camera.tpDistance", "Third-person distance", Type.NUMBER, 5.0, 3.0, 8.0, 0.1,
             "The F5 third-person boom length (meters).", "tpDistance", false);
         reg("camera.tpShoulder", "Third-person shoulder", Type.NUMBER, 0.32, 0.0, 0.6, 0.02,
             "Right-shoulder offset (meters) so the crosshair owns the screen.", "tpShoulder", false);
@@ -242,7 +260,7 @@ public final class SettingsRegistry {
             "Chunk radius kept loaded and meshed. Higher = farther view, more VRAM.",
             "renderDistance", false);
         reg("display.frameCap", "Frame rate cap", Type.NUMBER, 60.0, 30.0, 240.0,
-            "0 = uncapped. A cap adds stability on hybrid laptops.",
+            "Cap 30-240 FPS. Lower = stabler frame pacing on hybrid laptops.",
             "frameCap", false);
         reg("display.vsync", "VSync", Type.BOOL, Boolean.FALSE,
             "Applies live. Prefer the frame cap for sub-refresh latency.",
@@ -310,7 +328,7 @@ public final class SettingsRegistry {
             "World clock, mob brains and machines idle; the player stays live.",
             "simFreezeTime", false);
         reg("sim.autosaveSec", "Autosave cadence", Type.NUMBER, 60.0, 30.0, 300.0,
-            "Seconds between autosaves (30..300). Off/0 still uses the command.",
+            "Seconds between autosaves (30..300). Use '/autosave off' to disable.",
             "simAutosaveSec", false);
 
         // load persisted values into pending+applied
@@ -545,10 +563,15 @@ public final class SettingsRegistry {
             case NUMBER:
                 if (s.hasNum(st.persistenceKey)) {
                     double v = s.num(st.persistenceKey, ((Double)st.defaultValue));
-                    // UNIT MIGRATION: the legacy GameSettings host wrote the
-                    // masterGain key as a 0..1 fraction; the registry slider is
-                    // 0..100. Values <= 1.0 are fractions -> normalize once.
-                    if ("audio.masterGain".equals(st.id) && v >= 0.0 && v <= 1.0) {
+                    // UNIT MIGRATION + R29 FIX (fraction-unit keys): applyOne()
+                    // persists the CONSUMER FRACTIONS for the percent-scaled
+                    // rows (masterGain, bloom/sharpen, camera.feel* - all
+                    // /100, see their applyOne cases) but the ROW unit is
+                    // percent, so convert on read. Values ABOVE the fraction
+                    // ceiling are raw percent scalars written by the pre-R29
+                    // persist() poison - kept as-is (one re-set heals them).
+                    Double fracCeil = FRACTION_CEILINGS.get(st.persistenceKey);
+                    if (fracCeil != null && v >= 0.0 && v <= fracCeil) {
                         v *= 100.0;
                     }
                     return v;
@@ -563,8 +586,15 @@ public final class SettingsRegistry {
                     // R13 BUG FIX (R14 B2): the key stores a raw ratio (1.25),
                     // not an index; map it to the nearest percentage option or
                     // the row silently showed 100% every boot.
+                    // R29 FIX (unit healing): files written by the old persist()
+                    // hold the PERCENT scalar (125.0) because the OPTION branch
+                    // parsed "125%" straight into nums; readPersisted then
+                    // multiplied by 100 and one APPLY poisoned the next boot to
+                    // 200%. Ratios are <= 5 here - anything bigger is a legacy
+                    // percent, normalized once instead of clamped.
                     if (s.hasNum("uiScale")) {
-                        double pct = Math.round(s.num("uiScale", 1.25) * 100.0);
+                        double raw = s.num("uiScale", 1.25);
+                        double pct = raw <= 5.0 ? Math.round(raw * 100.0) : Math.round(raw);
                         int best = 0;
                         double bestD = Double.MAX_VALUE;
                         for (int i = 0; i < st.options.size(); i++) {
@@ -612,8 +642,12 @@ public final class SettingsRegistry {
         Settings s = Settings.get();
         for (Setting st : BY_ID.values()) {
             if (isDisplayModeFamily(st.id)) {
-                persist(st, s);
+                // R29 FIX (probe-proven): persist() serializes st.applied, so
+                // applied must move to the KEPT pending BEFORE the write - the
+                // old order persisted the PRE-KEEP value and a KEEP'd
+                // borderless mode booted as windowed after every restart.
                 st.applied = st.pending;
+                persist(st, s);
             }
         }
         // force a real write through the public setter (private save() path)
@@ -733,6 +767,9 @@ public final class SettingsRegistry {
             case "camera.tpShoulder" -> s.setNum("tpShoulder", ((Number) st.pending).doubleValue());
             case "camera.tpCombatZoom" -> s.setBool("tpCombatZoom", (Boolean) st.pending);
             case "graphics.renderScale" -> s.setScalePct((int)Math.round((Double)st.pending));
+            // R33: persists through the standard settings.json write; the
+            // live consumer is the RmlUi per-frame model push (the class law).
+            case "graphics.reducedMotion" -> s.setBool("reducedMotion", (Boolean) st.pending);
             case "audio.masterGain" -> s.setNum("masterGain", ((Number)st.pending).doubleValue() / 100.0);
             case "audio.sfxGain" -> s.setNum("audio.sfxGain", ((Number)st.pending).doubleValue());
             case "audio.ambientGain" -> s.setNum("audio.ambientGain", ((Number)st.pending).doubleValue());
@@ -827,13 +864,46 @@ public final class SettingsRegistry {
         }
     }
 
+    /** R29 FIX (unit poisoning - probe-proven): applyOne() persists these
+     *  keys in CONSUMER units (/100 fractions) via setNum, but the registry
+     *  row unit is percent. persist() used to overwrite each key with the
+     *  raw row value afterwards: a 75% camera-shake staged 75.0 into
+     *  feelShakeScale where FeelSettings expects 0..1.5 (7.5x canon - the
+     *  in-session poison), a 1% master booted as 100%, and bloom 1% clamped
+     *  to 2.0. readPersisted converts fraction->percent up to the ceiling
+     *  (max legal fraction per row); persist() skips these keys entirely. */
+    private static final Map<String, Double> FRACTION_CEILINGS = Map.of(
+        "masterGain", 1.0,
+        "bloomIntensity", 2.0,
+        "sharpenStrength", 2.0,
+        "feelShakeScale", 1.5,
+        "feelRollScale", 1.5,
+        "feelFovKickScale", 1.5,
+        "feelBobScale", 1.5,
+        "feelHitstopScale", 1.5,
+        "feelFlashClamp", 1.0);
+
     private static void persist(Setting st, Settings s) {
         switch (st.type) {
             case BOOL -> s.flags.put(st.persistenceKey, (Boolean)st.applied);
-            case NUMBER -> s.nums.put(st.persistenceKey, ((Number)st.applied).doubleValue());
+            case NUMBER -> {
+                if (FRACTION_CEILINGS.containsKey(st.persistenceKey)) {
+                    // R29 FIX: applyOne() already persisted the consumer
+                    // fraction through setNum (which saved); the raw row
+                    // percent here would poison the key (FRACTION_CEILINGS).
+                } else {
+                    s.nums.put(st.persistenceKey, ((Number)st.applied).doubleValue());
+                }
+            }
             case OPTION -> {
                 if ("preset".equals(st.persistenceKey)) {
                     s.presetName = String.valueOf(st.applied);
+                } else if ("uiScale".equals(st.persistenceKey)) {
+                    // R29 FIX: persist the RATIO (1.25) - the same unit
+                    // applyOne writes and readPersisted expects. The old
+                    // fall-through parsed "125%" to 125.0, the next load
+                    // multiplied by 100 and the row booted at 200%.
+                    s.nums.put(st.persistenceKey, uiScaleValue(String.valueOf(st.applied)));
                 } else if (st.persistenceKey.endsWith("Idx")) {
                     s.nums.put(st.persistenceKey, (double) st.options.indexOf(String.valueOf(st.applied)));
                 } else {

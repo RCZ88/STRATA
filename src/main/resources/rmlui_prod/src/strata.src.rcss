@@ -1,5 +1,5 @@
 /* ============================================================================
-   STRATA - FIELD SURVEY // LIVING GRID - RmlUi component kit (source form)
+   STRATA - MONOLITH RIG UI v6.0 - RmlUi component kit (source form)
    ----------------------------------------------------------------------------
    This file uses var(--x) token syntax from the delivered design package
    (00_design_system/tokens.css); scripts/r22/gen_design.py flattens it to
@@ -95,10 +95,10 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
 .u-gap3 { column-gap: var(--sp-3); }
 .u-gap4 { column-gap: var(--sp-4); }
 .u-gap5 { column-gap: var(--sp-5); }
-.u-gap6 { column-gap: 24px; }
-.u-gap7 { column-gap: 28px; }
-.u-gap8 { column-gap: 32px; }
-.u-gap9 { column-gap: 36px; }
+.u-gap6 { column-gap: 24dp; }
+.u-gap7 { column-gap: 28dp; }
+.u-gap8 { column-gap: 32dp; }
+.u-gap9 { column-gap: 36dp; }
 
 /* ------------------------------------------------------------------ panels */
 .st-panel {
@@ -145,23 +145,28 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     line-height: var(--hit);
     min-height: var(--hit);
     padding: 0 var(--sp-5);
-    font-family: var(--font-display);
+    /* R33: controls speak Barlow SemiBold (the v3 mockup's button voice);
+       Marcellus is reserved for the big display moments (wordmark, titles) */
+    font-family: var(--font-body);
     font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink);
     background-color: var(--surf);
-    border: 1px #C9A35A38;
+    border: 1dp #C79A4B38;
     border-radius: var(--r-2);
     cursor: pointer;
     z-index: 25;
     transition: background-color 0.09s cubic-out;
+    tab-index: auto;
+    nav: auto;
 }
 .st-btn:hover {
     background-color: var(--raise);
-    border-color: rgba(201, 163, 90, 0.38);
+    border-color: rgba(212, 166, 86, 0.38);
     color: var(--amber-hi);
+    decorator: linear-gradient(90deg, rgba(242, 208, 139, 0.17), rgba(242, 208, 139, 0.0)) border-box;
 }
 .st-btn:active {
     background-color: rgba(5, 7, 10, 0.8);
@@ -179,32 +184,32 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
 }
 
 .st-btn--primary {
-    background-color: rgba(255, 180, 84, 0.12);
-    border-color: rgba(255, 180, 84, 0.55);
+    background-color: rgba(242, 208, 139, 0.12);
+    border-color: rgba(242, 208, 139, 0.55);
     color: var(--amber);
 }
 .st-btn--primary:hover {
-    background-color: rgba(255, 180, 84, 0.2);
+    background-color: rgba(242, 208, 139, 0.2);
     border-color: var(--amber);
     color: var(--amber-hi);
 }
 .st-btn--danger {
     background-color: var(--danger-fill);
-    border-color: rgba(255, 95, 82, 0.55);
+    border-color: rgba(217, 72, 59, 0.55);
     color: var(--red);
 }
 .st-btn--danger:hover {
-    background-color: rgba(255, 95, 82, 0.22);
+    background-color: rgba(217, 72, 59, 0.22);
     border-color: var(--red);
     color: #FF8F85;
 }
 .st-btn--ghost {
     background-color: rgba(0, 0, 0, 0);
-    border-color: rgba(201, 163, 90, 0.16);
+    border-color: rgba(212, 166, 86, 0.16);
     color: var(--ink-dim);
 }
 .st-btn--ghost:hover {
-    border-color: rgba(201, 163, 90, 0.38);
+    border-color: rgba(212, 166, 86, 0.38);
     color: var(--ink);
 }
 .st-btn--quiet {
@@ -233,12 +238,12 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     width: var(--hit-sm);
     height: var(--hit-sm);
     background-color: var(--glass-3);
-    border: 1px #C9A35A38;
+    border: 1dp #C79A4B38;
     border-radius: var(--r-2);
     color: var(--ink-dim);
     cursor: pointer;
 }
-.st-iconbtn:hover { color: var(--amber); border-color: rgba(201, 163, 90, 0.38); }
+.st-iconbtn:hover { color: var(--amber); border-color: rgba(212, 166, 86, 0.38); }
 
 /* menu list buttons (pause column) */
 .st-menu-btn {
@@ -247,13 +252,13 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     padding: var(--sp-3) var(--sp-5);
     font-family: var(--font-display);
     font-size: var(--fs-label);
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     text-align: left;
     color: var(--ink);
     background-color: rgba(0, 0, 0, 0);
-    border-left: 2px #C9A35A29;
+    border-left: 2dp #C79A4B29;
     border-top-width: 0;
     border-right-width: 0;
     border-bottom-width: 0;
@@ -264,6 +269,7 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     border-left-color: var(--amber);
     background-color: var(--hover-fill);
     color: var(--amber-hi);
+    decorator: linear-gradient(90deg, rgba(242, 208, 139, 0.17), rgba(242, 208, 139, 0.0)) border-box;
 }
 .st-menu-btn:focus { border-left-color: var(--amber); color: var(--amber-hi); }
 
@@ -278,19 +284,19 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     text-transform: uppercase;
     color: var(--ink-dim);
     background-color: rgba(0, 0, 0, 0);
-    border-left: 2px #C9A35A29;
+    border-left: 2dp #C79A4B29;
     border-top-width: 0;
     border-right-width: 0;
     border-bottom-width: 0;
     text-align: left;
     cursor: pointer;
 }
-.st-navitem:hover { color: var(--ink); border-left-color: rgba(201, 163, 90, 0.38); }
+.st-navitem:hover { color: var(--ink); border-left-color: rgba(212, 166, 86, 0.38); }
 .st-navitem:focus { color: var(--amber-hi); border-left-color: var(--amber); }
 /* the selected rail item - data-class-sel toggles the 'sel' class from the
    data model (settings tab, codex topic). Without this rule the active tab
    is invisible (the Stage-3B 'no selection state' defect). */
-.st-navitem.sel { color: var(--amber-hi); border-left-color: var(--amber); background-color: rgba(26, 39, 49, 0.85); }
+.st-navitem.sel { color: var(--amber-hi); border-left-color: var(--amber); background-color: rgba(25, 28, 32, 0.85); }
 
 /* ------------------------------------------------------------------ chips */
 .st-chip {
@@ -306,19 +312,21 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     text-transform: uppercase;
     color: var(--ink-dim);
     background-color: var(--glass-3);
-    border: 1px #C9A35A29;
+    border: 1dp #C79A4B29;
     border-radius: var(--r-1);
     cursor: pointer;
+    tab-index: auto;
+    nav: auto;
 }
-.st-chip:hover { color: var(--ink); border-color: rgba(201, 163, 90, 0.38); }
+.st-chip:hover { color: var(--ink); border-color: rgba(212, 166, 86, 0.38); }
 .st-chip:focus { color: var(--amber); border-color: var(--amber); }
-.st-chip.sel { color: var(--amber-hi); border-color: var(--amber); background-color: rgba(255, 180, 84, 0.08); }
+.st-chip.sel { color: var(--amber-hi); border-color: var(--amber); background-color: rgba(242, 208, 139, 0.08); }
 
 /* ------------------------------------------------------------------ pills (status) */
 .st-pill {
     display: inline-block;
-    min-height: 22px;
-    line-height: 22px;
+    min-height: 22dp;
+    line-height: 22dp;
     padding: 0 var(--sp-3);
     font-family: var(--font-mono);
     font-size: var(--fs-micro);
@@ -326,20 +334,20 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     text-transform: uppercase;
     color: var(--ink-dim);
     background-color: var(--glass-3);
-    border: 1px #C9A35A38;
+    border: 1dp #C79A4B38;
     border-radius: var(--r-1);
 }
 .st-pill--ok     { color: var(--ok);   border-color: rgba(159, 224, 99, 0.4); }
-.st-pill--warn   { color: var(--warn); border-color: rgba(255, 180, 84, 0.4); }
-.st-pill--crit   { color: var(--crit); border-color: rgba(255, 95, 82, 0.45); }
-.st-pill--teal   { color: var(--teal); border-color: rgba(57, 211, 197, 0.4); }
+.st-pill--warn   { color: var(--warn); border-color: rgba(242, 208, 139, 0.4); }
+.st-pill--crit   { color: var(--crit); border-color: rgba(217, 72, 59, 0.45); }
+.st-pill--teal   { color: var(--teal); border-color: rgba(28, 232, 255, 0.4); }
 
 /* the LED dot inside a pill */
 .led {
     display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 3px;
+    width: 6dp;
+    height: 6dp;
+    border-radius: 3dp;
     background-color: var(--ink-faint);
 }
 .led--ok   { background-color: var(--ok); }
@@ -355,13 +363,13 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     column-gap: var(--sp-3);
     min-height: var(--hit);
     padding: var(--sp-2) var(--sp-4);
-    background-color: rgba(19, 29, 37, 0.6);
-    border: 1px #C9A35A1A;
-    border-left: 2px #C9A35A29;
+    background-color: rgba(17, 20, 24, 0.6);
+    border: 1dp #C79A4B1A;
+    border-left: 2dp #C79A4B29;
     cursor: pointer;
     transition: background-color 0.09s cubic-out;
 }
-.st-row:hover { background-color: var(--hover-fill); border-left-color: rgba(201, 163, 90, 0.38); }
+.st-row:hover { background-color: var(--hover-fill); border-left-color: rgba(212, 166, 86, 0.38); decorator: linear-gradient(90deg, rgba(242, 208, 139, 0.17), rgba(242, 208, 139, 0.0)) border-box; }
 .st-row:focus { border-left-color: var(--amber); }
 .st-row--sel {
     background-color: var(--sel-fill);
@@ -371,11 +379,11 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
 
 /* settings row grid */
 .row-label {
-    width: 210px;
-    flex-basis: 210px;
-    font-family: var(--font-display);
+    width: 210dp;
+    flex-basis: 210dp;
+    font-family: var(--font-body);
     font-size: var(--fs-label);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0.06em;
     color: var(--ink);
 }
@@ -386,7 +394,7 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
     color: var(--ink-faint);
 }
 .row-value {
-    width: 56px;
+    width: 56dp;
     font-family: var(--font-mono);
     font-size: var(--fs-mono);
     color: var(--teal);
@@ -397,42 +405,44 @@ h3 { font-size: var(--fs-h3); letter-spacing: 0.08em; }
 .st-toggle {
     display: inline-block;
     width: var(--hit);
-    height: 22px;
+    height: 22dp;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     cursor: pointer;
     decorator: image(tog-off) border-box;
+    tab-index: auto;
+    nav: auto;
 }
 .st-toggle:hover { decorator: image(tog-on) border-box; opacity: 0.8; }
 .st-toggle.on { decorator: image(tog-on) border-box; }
 
 input[type="range"] {
-    width: 220px;
+    width: 220dp;
     /* STAGE-3B: the visual slider height, not the 44px hit target - the
     row provides the touch area. The thumb (sliderbar) needs an EXPLICIT
     width or it collapses (auto width in the widget = no intrinsic size). */
-    height: 16px;
+    height: 16dp;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
 /* the range slider's internal structure (RmlUi WidgetSlider children):
    a steel hairline track + the oxidized-brass thumb + no arrow buttons */
 input[type="range"] slidertrack {
-    height: 6px;
-    background-color: rgba(26, 39, 49, 0.95);
-    border: 1px #C9A35A29;
-    border-radius: 3px;
+    height: 6dp;
+    background-color: rgba(25, 28, 32, 0.95);
+    border: 1dp #C79A4B29;
+    border-radius: 3dp;
 }
 input[type="range"] sliderbar {
-    width: 12px;
-    height: 16px;
+    width: 12dp;
+    height: 16dp;
     background-color: var(--amber);
-    border-radius: 2px;
+    border-radius: 2dp;
 }
 input[type="range"] sliderarrowdec,
 input[type="range"] sliderarrowinc {
-    width: 0px;
-    height: 0px;
+    width: 0dp;
+    height: 0dp;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
@@ -449,12 +459,12 @@ input[type="text"], .st-input {
     font-size: var(--fs-mono);
     color: var(--ink);
     caret-color: var(--amber);
-    background-color: rgba(10, 15, 20, 0.72);
-    border: 1px #C9A35A38;
+    background-color: rgba(9, 11, 14, 0.72);
+    border: 1dp #C79A4B38;
     border-radius: var(--r-2);
 }
 input[type="text"]:focus, .st-input:focus { border-color: var(--amber); }
-input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
+input[type="text"]::selection { background-color: rgba(242, 208, 139, 0.25); }
 
 /* segmented control */
 .st-seg {
@@ -465,17 +475,19 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
     gutters in a settings row - wrap keeps every option readable inside the
     row instead of colliding past the row edge. */
     flex-wrap: wrap;
-    row-gap: 4px;
+    row-gap: 4dp;
     background-color: var(--glass-3);
-    border: 1px #C9A35A29;
+    border: 1dp #C79A4B29;
     border-radius: var(--r-2);
+    tab-index: auto;
+    nav: auto;
 }
 .st-seg > button {
     /* STAGE-3B: inline-block (raw text nodes are dropped inside flex boxes) */
     display: inline-block;
     text-align: center;
-    line-height: 30px;
-    min-height: 30px;
+    line-height: 30dp;
+    min-height: 30dp;
     padding: 0 var(--sp-4);
     font-family: var(--font-mono);
     font-size: var(--fs-micro);
@@ -497,20 +509,20 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 .keycap {
     display: inline-block;
     text-align: center;
-    line-height: 30px;
-    min-width: 40px;
-    min-height: 30px;
+    line-height: 30dp;
+    min-width: 40dp;
+    min-height: 30dp;
     padding: 0 var(--sp-3);
     font-family: var(--font-mono);
     font-size: var(--fs-mono);
     color: var(--ink);
     background-color: var(--raise);
-    border: 1px #C9A35A38;
+    border: 1dp #C79A4B38;
     border-radius: var(--r-1);
 }
-.keycap--sm { min-width: 30px; min-height: 22px; line-height: 22px; font-size: var(--fs-mono-micro); }
-.keycap--crit { color: var(--crit); border-color: rgba(255, 95, 82, 0.5); }
-.keycap--amber { color: var(--amber); border-color: rgba(255, 180, 84, 0.5); }
+.keycap--sm { min-width: 30dp; min-height: 22dp; line-height: 22dp; font-size: var(--fs-mono-micro); }
+.keycap--crit { color: var(--crit); border-color: rgba(217, 72, 59, 0.5); }
+.keycap--amber { color: var(--amber); border-color: rgba(242, 208, 139, 0.5); }
 
 /* F-key hint strip */
 .st-fkeys {
@@ -528,27 +540,31 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 /* ------------------------------------------------------------------ slots */
 .st-slot {
     position: relative;
-    width: 56px;
-    height: 56px;
+    width: 56dp;
+    height: 56dp;
     decorator: ninepatch(slot, slot-inner, 1.0) border-box;
     cursor: pointer;
+    tab-index: auto;
+    nav: auto;
 }
 .st-slot:hover { decorator: ninepatch(panel-hot, panel-hot-inner, 1.0) border-box; }
-.st-slot:focus { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; }
-.st-slot--sel { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; }
+.st-slot:focus { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; box-shadow: 0dp 0dp 26dp 0dp rgba(242, 208, 139, 0.2); }
+/* R33: the v3 selection law - lamp frame + baked radial wash (sprite) +
+   the live 26dp lamp glow (box-shadow, RmlUi 6 GeometryBoxShadow) */
+.st-slot--sel { decorator: ninepatch(slot-sel, slot-sel-inner, 1.0) border-box; box-shadow: 0dp 0dp 26dp 0dp rgba(242, 208, 139, 0.2); }
 
 .slot-icon {
     display: block;
-    width: 44px;
-    height: 44px;
-    margin-left: 6px;
-    margin-top: 6px;
+    width: 44dp;
+    height: 44dp;
+    margin-left: 6dp;
+    margin-top: 6dp;
     pointer-events: none;
 }
 .slot-count {
     position: absolute;
-    right: 4px;
-    bottom: 2px;
+    right: 4dp;
+    bottom: 2dp;
     font-family: var(--font-mono);
     font-size: var(--fs-mono-micro);
     font-weight: 600;
@@ -557,10 +573,10 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 }
 .slot-dur {
     position: absolute;
-    left: 6px;
-    right: 6px;
-    bottom: 4px;
-    height: 2px;
+    left: 6dp;
+    right: 6dp;
+    bottom: 4dp;
+    height: 2dp;
     background-color: var(--ok);
     pointer-events: none;
 }
@@ -572,7 +588,7 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
     gap: var(--sp-1);
     padding: var(--sp-3) var(--sp-4);
     background-color: var(--glass-3);
-    border: 1px #C9A35A1A;
+    border: 1dp #C79A4B1A;
     border-radius: var(--r-3);
 }
 .st-metric-value {
@@ -587,9 +603,9 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 .st-progress {
     display: block;
     width: 100%;
-    height: 6px;
-    background-color: rgba(26, 39, 49, 0.9);
-    border: 1px #C9A35A1F;
+    height: 6dp;
+    background-color: rgba(25, 28, 32, 0.9);
+    border: 1dp #C79A4B1F;
 }
 .st-progress > .fill {
     display: block;
@@ -603,9 +619,9 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 .st-progress > .fill--teal { background-color: var(--teal); }
 .st-progress > .fill--ok { background-color: var(--ok); }
 .st-progress > .fill--crit { background-color: var(--crit); }
-.st-progress--seg > .fill { background-color: rgba(255, 180, 84, 0.9); }
+.st-progress--seg > .fill { background-color: rgba(242, 208, 139, 0.9); }
 
-.st-heat { display: block; width: 100%; height: 8px; background-color: rgba(26, 39, 49, 0.9); }
+.st-heat { display: block; width: 100%; height: 8dp; background-color: rgba(25, 28, 32, 0.9); }
 .st-heat > .fill {
     display: block; height: 100%;
     decorator: linear-gradient(90deg, var(--teal) 0%, var(--amber) 55%, var(--red) 100%);
@@ -615,16 +631,16 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
 .st-tank {
     display: block;
     width: 100%;
-    height: 40px;
-    background-color: rgba(10, 15, 20, 0.7);
-    border: 1px #C9A35A29;
+    height: 40dp;
+    background-color: rgba(9, 11, 14, 0.7);
+    border: 1dp #C79A4B29;
 }
-.st-tank > .fill { display: block; height: 100%; background-color: rgba(57, 211, 197, 0.55); }
+.st-tank > .fill { display: block; height: 100%; background-color: rgba(28, 232, 255, 0.55); }
 
 /* ------------------------------------------------------------------ scroll area */
 .st-scroll {
     overflow: auto;
-    scrollbar-margin: 6px;
+    scrollbar-margin: 6dp;
 }
 
 /* scrollbar law: steel track + oxidized brass thumb. RmlUi scrollbars are
@@ -634,14 +650,14 @@ input[type="text"]::selection { background-color: rgba(255, 180, 84, 0.25); }
    pseudo-class and silently styled NOTHING, leaving the default blue RmlUi
    scrollbars on every list). */
 scrollbarvertical {
-    width: 10px;
-    background-color: rgba(26, 39, 49, 0.55);
-    border: 1px #C9A35A29;
+    width: 10dp;
+    background-color: rgba(25, 28, 32, 0.55);
+    border: 1dp #C79A4B29;
 }
 scrollbarhorizontal {
-    height: 10px;
-    background-color: rgba(26, 39, 49, 0.55);
-    border: 1px #C9A35A29;
+    height: 10dp;
+    background-color: rgba(25, 28, 32, 0.55);
+    border: 1dp #C79A4B29;
 }
 scrollbarvertical slidertrack,
 scrollbarhorizontal slidertrack {
@@ -649,25 +665,25 @@ scrollbarhorizontal slidertrack {
     border-width: 0;
 }
 scrollbarvertical slidertrack {
-    width: 10px;
+    width: 10dp;
 }
 scrollbarhorizontal slidertrack {
-    height: 10px;
+    height: 10dp;
 }
 scrollbarvertical sliderbar {
     /* the thumb needs an EXPLICIT cross size (auto = no intrinsic size) */
-    width: 8px;
-    margin: 1px;
-    min-height: 24px;
-    background-color: #C9A35A;
-    border-radius: 2px;
+    width: 8dp;
+    margin: 1dp;
+    min-height: 24dp;
+    background-color: #C79A4B;
+    border-radius: 2dp;
 }
 scrollbarhorizontal sliderbar {
-    height: 8px;
-    margin: 1px;
-    min-width: 24px;
-    background-color: #C9A35A;
-    border-radius: 2px;
+    height: 8dp;
+    margin: 1dp;
+    min-width: 24dp;
+    background-color: #C79A4B;
+    border-radius: 2dp;
 }
 scrollbarvertical sliderarrowdec,
 scrollbarvertical sliderarrowinc,
@@ -679,9 +695,9 @@ scrollbarhorizontal sliderarrowinc {
     position: absolute;
     top: 0;
     right: 0;
-    width: 6px;
+    width: 6dp;
     height: 100%;
-    background-color: rgba(26, 39, 49, 0.8);
+    background-color: rgba(25, 28, 32, 0.8);
     pointer-events: none;
 }
 
@@ -690,15 +706,15 @@ scrollbarhorizontal sliderarrowinc {
     display: flex;
     align-items: center;
     column-gap: var(--sp-4);
-    height: 48px;
+    height: 48dp;
     padding: 0 var(--sp-5);
-    background-color: rgba(14, 21, 27, 0.92);
-    border-bottom: 1px #C9A35A38;
+    background-color: rgba(11, 13, 16, 0.92);
+    border-bottom: 1dp #C79A4B38;
 }
 .st-topbar-title {
     font-family: var(--font-display);
     font-size: var(--fs-h3);
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--ink);
@@ -715,10 +731,10 @@ scrollbarhorizontal sliderarrowinc {
     display: flex;
     align-items: center;
     column-gap: var(--sp-5);
-    min-height: 52px;
+    min-height: 52dp;
     padding: var(--sp-2) var(--sp-5);
-    background-color: rgba(14, 21, 27, 0.95);
-    border-top: 1px #C9A35A38;
+    background-color: rgba(11, 13, 16, 0.95);
+    border-top: 1dp #C79A4B38;
 }
 
 .st-version {
@@ -731,8 +747,8 @@ scrollbarhorizontal sliderarrowinc {
 /* strata band motif under titles */
 .st-band {
     display: block;
-    width: 120px;
-    height: 10px;
+    width: 120dp;
+    height: 10dp;
     decorator: image(strata-band);
 }
 
@@ -751,7 +767,7 @@ scrollbarhorizontal sliderarrowinc {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 460px;
+    width: 460dp;
     decorator: ninepatch(panel-hot, panel-hot-inner, 1.0) border-box;
     padding: var(--sp-6);
     z-index: 51;
@@ -762,13 +778,13 @@ scrollbarhorizontal sliderarrowinc {
     display: flex;
     align-items: center;
     column-gap: var(--sp-3);
-    width: 336px;
-    min-height: 44px;
+    width: 336dp;
+    min-height: 44dp;
     margin-top: var(--sp-2);
     padding: var(--sp-2) var(--sp-4);
-    background-color: rgba(19, 29, 37, 0.95);
-    border: 1px #C9A35A47;
-    border-left: 3px var(--amber);
+    background-color: rgba(17, 20, 24, 0.95);
+    border: 1dp #C79A4B47;
+    border-left: 3dp var(--amber);
     z-index: 60;
 }
 .st-toast--ok { border-left-color: var(--ok); }
@@ -790,10 +806,10 @@ scrollbarhorizontal sliderarrowinc {
 /* ------------------------------------------------------------------ tooltip */
 .st-tooltip {
     position: absolute;
-    max-width: 320px;
+    max-width: 320dp;
     padding: var(--sp-3) var(--sp-4);
     background-color: rgba(6, 9, 12, 0.96);
-    border: 1px #C9A35A61;
+    border: 1dp #C79A4B61;
     z-index: 70;
 }
 
@@ -802,22 +818,22 @@ scrollbarhorizontal sliderarrowinc {
     display: block;
     width: 100%;
     flex-grow: 1;
-    background-color: rgba(10, 15, 20, 0.5);
-    border: 1px #C9A35A1A;
+    background-color: rgba(9, 11, 14, 0.5);
+    border: 1dp #C79A4B1A;
 }
 .st-mach-header {
     display: flex;
     align-items: center;
     column-gap: var(--sp-4);
-    min-height: 48px;
+    min-height: 48dp;
     padding: var(--sp-2) var(--sp-4);
-    background-color: rgba(19, 29, 37, 0.9);
-    border-bottom: 1px #C9A35A38;
+    background-color: rgba(17, 20, 24, 0.9);
+    border-bottom: 1dp #C79A4B38;
 }
 .st-mach-title {
     font-family: var(--font-display);
     font-size: var(--fs-h3);
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink);
@@ -828,10 +844,10 @@ scrollbarhorizontal sliderarrowinc {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 40dp;
+    height: 40dp;
     background-color: var(--glass-3);
-    border: 1px #C9A35A47;
+    border: 1dp #C79A4B47;
     border-radius: var(--r-1);
     color: var(--ink-dim);
     font-family: var(--font-mono);
@@ -852,10 +868,10 @@ scrollbarhorizontal sliderarrowinc {
 /* skeleton shimmer rows */
 .st-skel {
     display: block;
-    height: 12px;
+    height: 12dp;
     margin: var(--sp-1) 0;
-    background-color: rgba(26, 39, 49, 0.7);
-    border-radius: 2px;
+    background-color: rgba(25, 28, 32, 0.7);
+    border-radius: 2dp;
 }
 
 /* ------------------------------------------------------------------ atmosphere */
@@ -876,4 +892,639 @@ scrollbarhorizontal sliderarrowinc {
 .reduced-motion * {
     transition: none;
     animation: none;
+}
+
+
+/* ================================================================== R33 LAMPWORK motifs
+   The unified identity carriers from the operator mockups (see
+   docs/R33_DESIGN_UI_V2.md section 2.5). Pure style vocabulary: no
+   document's binding attributes depend on these classes. */
+
+/* the Marcellus wordmark + lamp accent (main_menu lockup) */
+.st-wordmark {
+    display: block;
+    font-family: var(--font-display);
+    /* R34 v6: Cinzel is the monumental face and ships at weight 600 (the
+       v6 display-lg/headline-lg law: weight 600, wide tracking) */
+    font-weight: 600;
+    font-size: 72dp;
+    line-height: 1.12;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink);
+}
+.st-wordmark .lamp { color: var(--amber); }
+
+/* the muted expedition subtitle ("AURELIA-IX") */
+.st-sub {
+    display: block;
+    font-family: var(--font-body);
+    font-size: var(--fs-label);
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+
+/* the v3 left-heavy scrim for menu screens over the live world */
+.st-scrim--left {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    decorator: linear-gradient(90deg, rgba(7, 9, 12, 0.97) 0%, rgba(7, 9, 12, 0.92) 55%, rgba(7, 9, 12, 0.78) 100%) border-box;
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* the strata rail: five sector diamonds on a vertical hairline (the v3
+   bus rail, scaled to live INSIDE the 960dp shell margin - never outside
+   it, the GLGate 48dp hotbar-origin law is untouched) */
+.st-rail {
+    position: absolute;
+    top: 72dp;
+    bottom: 72dp;
+    left: 5dp;
+    width: 1dp;
+    background-color: rgba(234, 230, 223, 0.25);
+    pointer-events: none;
+    z-index: 5;
+}
+.st-rail-node {
+    position: absolute;
+    left: -4dp;
+    width: 9dp;
+    height: 9dp;
+    background-color: var(--ink-faint);
+    transform: rotate(45deg);
+}
+.st-rail-node--on { background-color: var(--amber); }
+.st-rail-node--current {
+    background-color: var(--ink);
+    box-shadow: 0dp 0dp 10dp 0dp rgba(242, 208, 139, 0.45);
+}
+
+/* the v3 segmented meter (3dp cells, 10 segments) */
+.st-segmeter { display: flex; column-gap: 3dp; width: 100%; }
+.st-segmeter > i {
+    display: block;
+    flex-grow: 1;
+    height: 3dp;
+    background-color: rgba(234, 230, 223, 0.09);
+}
+.st-segmeter > i.f { background-color: #CFCABD; }
+.st-segmeter > i.f--warn { background-color: var(--warn); }
+.st-segmeter > i.f--crit { background-color: var(--crit); }
+
+/* live-current pulse for flowing-power indicators. GPU-side opacity
+   animation - zero CPU cost, killed by the .reduced-motion law. */
+@keyframes strata-current { from { opacity: 0.55; } to { opacity: 1.0; } }
+.st-flow {
+    display: block;
+    animation: strata-current 0.9s ease-in-out infinite alternate;
+}
+
+/* ------------------------------------------------------------------ keyboard focus
+   R30-D (R29 report 7.4): slots/toggles were plain divs gamepad/keyboard
+   focus could never land on. RmlUi 6.0's own laws now drive them:
+   tab-index:auto -> TAB-reachable (ElementDocument.cpp:625); nav:auto ->
+   the built-in spatial arrow-key navigation with a geometry heuristic
+   (:636-683); ENTER on a focusable object emulates a REAL click (:684+),
+   so the focused slot rides the same ProdForwardListener path as a mouse
+   click. Focused sliders/inputs adjust natively. The :focus visuals were
+   already authored (.st-slot:focus, .st-seg > button:focus, ...). */
+button, input { tab-index: auto; }
+.st-seg > button { nav: auto; }
+
+
+/* ------------------------------------------------------------------ v6 layer (R34)
+   MONOLITH RIG UI v6.0 component vocabulary (upload:
+   stitch_strata_main_menu_interface - strata_full_ui_ux_specification_
+   ai_replication_guide.md + strata_monolith_rig_ui_v6.0.md).
+
+   Ported laws (RmlUi divergences documented, per the spec's own
+   RmlUi & Production Porting Rules):
+   - Chamfers: clip-path has no RCSS form; the spec's chamfer-panel /
+     chamfer-sm are served by the frozen ninepatch panel cells (top-right
+     + bottom-left 45-degree cuts - the exact v6 geometry) and by
+     border-radius: 0 with brass micro-brackets (.v6-brk).
+   - backdrop-filter: served by the glass alpha channel (the .st-panel--
+     glass law; RmlUi has no blur - documented since the R22 mapping).
+   - Tailwind utilities map to semantic .v6-* classes; the 4/8px gutter
+     grid is the sp scale (4/8/16/24/32dp == gutter-xs/sm/md/lg/xl).
+   - Typography: font-display = Cinzel (600), font-body = Space Grotesk,
+     font-label voice = JetBrains Mono (tabular figures come with the
+     face; .v6-num marks the tabular counters).                            */
+
+/* ---- shared app shell (header ribbon + footer legend) ---- */
+.v6-shell {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+}
+.v6-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--sp-6);
+    padding: var(--sp-5) var(--sp-8) var(--sp-4) var(--sp-8);
+    border-bottom: 1dp #22272E;
+    flex-shrink: 0;
+}
+.v6-header-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-4);
+}
+.v6-tab {
+    display: inline-block;
+    padding: 0 0 var(--sp-1) 0;
+    font-family: var(--font-body);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    cursor: pointer;
+    border-bottom: 2dp rgba(0, 0, 0, 0);
+}
+.v6-tab:hover { color: var(--ink); }
+.v6-tab--on {
+    color: #F2D08B;
+    border-bottom: 2dp #F2D08B;
+}
+.v6-keycap {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.08em;
+    color: var(--ink-dim);
+    background-color: #0B0D10;
+    border: 1dp #3A414A;
+}
+.v6-header-tel {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+.v6-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--sp-2) var(--sp-8) var(--sp-4) var(--sp-8);
+    border-top: 1dp #22272E;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    flex-shrink: 0;
+}
+
+/* ---- iron-well metric cells (the recessed slot wells) ---- */
+.v6-well {
+    display: block;
+    padding: var(--sp-2);
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+}
+.v6-well--hot {
+    border-color: #D4A656;
+    border-left: 2dp #D4A656;
+}
+.v6-well-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+.v6-well-value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    letter-spacing: 0.06em;
+    color: var(--ink);
+}
+.v6-well-value--teal { color: #1CE8FF; }
+.v6-well-value--gold { color: #F2D08B; }
+.v6-well-value--violet { color: #D9BDFF; }
+.v6-num { font-family: var(--font-mono); letter-spacing: 0.04em; }
+
+/* ---- hairline tapered dividers (brass->metal->transparent) ---- */
+.v6-hairline {
+    display: block;
+    height: 1dp;
+    background-color: rgba(0, 0, 0, 0);
+    decorator: linear-gradient(90deg, rgba(212, 166, 86, 0.75), rgba(58, 65, 74, 0.6) 55%, rgba(58, 65, 74, 0.0));
+}
+.v6-hairline--center {
+    decorator: linear-gradient(90deg, rgba(58, 65, 74, 0.0), rgba(58, 65, 74, 0.85) 50%, rgba(58, 65, 74, 0.0));
+}
+
+/* ---- stratigraphic core bars (4 geological strata gradients) ---- */
+.v6-strata-track {
+    display: block;
+    height: 6dp;
+    background-color: #111418;
+    border: 1dp #22272E;
+    overflow: hidden;
+}
+.v6-strata-shelf {
+    display: block;
+    height: 100%;
+    background-color: rgba(212, 166, 86, 0.92);
+    decorator: linear-gradient(90deg, rgba(212, 166, 86, 0.92), rgba(128, 114, 72, 0.85) 55%, rgba(52, 68, 56, 0.9));
+}
+.v6-strata-foundry {
+    display: block;
+    height: 100%;
+    background-color: rgba(196, 118, 54, 0.82);
+    decorator: linear-gradient(90deg, rgba(196, 118, 54, 0.82), rgba(112, 64, 38, 0.78) 60%, rgba(44, 34, 32, 0.9));
+}
+.v6-strata-trench {
+    display: block;
+    height: 100%;
+    background-color: rgba(28, 178, 198, 0.75);
+    decorator: linear-gradient(90deg, rgba(28, 178, 198, 0.75), rgba(20, 92, 112, 0.8) 60%, rgba(18, 36, 46, 0.92));
+}
+.v6-strata-spire {
+    display: block;
+    height: 100%;
+    background-color: rgba(234, 230, 223, 0.82);
+    decorator: linear-gradient(90deg, rgba(234, 230, 223, 0.82), rgba(154, 161, 168, 0.65) 60%, rgba(58, 65, 74, 0.85));
+}
+
+/* ---- stepped voxel micro-brackets (brass corner notches) ---- */
+.v6-brk {
+    position: absolute;
+    width: 4dp;
+    height: 4dp;
+    background-color: #D4A656;
+}
+
+/* ---- main-menu command rail (brass left indicator) ---- */
+.v6-cmd {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: var(--sp-2) var(--sp-4);
+    text-align: left;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+}
+.v6-cmd .v6-cmd-title {
+    display: block;
+    font-family: var(--font-body);
+    font-size: var(--fs-h3);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink);
+}
+.v6-cmd .v6-cmd-sub {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: var(--ink-dim);
+}
+.v6-cmd-ind {
+    position: absolute;
+    left: 0dp;
+    top: 4dp;
+    bottom: 4dp;
+    width: 2dp;
+    background-color: #F2D08B;
+}
+.v6-cmd:hover .v6-cmd-title { color: #F2D08B; }
+.v6-cmd:hover .v6-cmd-ind { background-color: #D4A656; }
+.v6-cmd--on .v6-cmd-title { color: #F2D08B; }
+.v6-cmd--on .v6-cmd-ind {
+    background-color: #F2D08B;
+    box-shadow: 0dp 0dp 10dp 0dp rgba(242, 208, 139, 0.55);
+}
+.v6-cmd--exit .v6-cmd-title { color: var(--ink-dim); }
+.v6-cmd--exit:hover .v6-cmd-title { color: var(--ink); }
+.v6-cmd--exit:hover .v6-cmd-ind { background-color: #D9483B; }
+
+/* ---- the 260px stratigraphic gauge panel ---- */
+.v6-gauge {
+    width: 260dp;
+    padding: var(--sp-4);
+    background-color: rgba(17, 20, 24, 0.8);
+    border: 1dp #22272E;
+}
+
+/* ---- sealed / locked lane (dashed rift violet) ---- */
+.v6-sealed {
+    padding: var(--sp-2);
+    background-color: #0B0D10;
+    border: 1dp rgba(143, 92, 217, 0.7);
+}
+.v6-sealed-label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #D9BDFF;
+}
+
+/* ---- relay status pill (cyan live dot) ---- */
+.v6-relay {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-2);
+    padding: var(--sp-1) var(--sp-4);
+    background-color: rgba(17, 20, 24, 0.85);
+    border: 1dp #22272E;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: var(--ink);
+}
+.v6-relay-dot {
+    width: 6dp;
+    height: 6dp;
+    background-color: #1CE8FF;
+}
+
+/* ---- inventory slot cells (iron well + rarity pip + durability) ---- */
+.v6-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 72dp;
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+}
+.v6-cell--sel {
+    border: 2dp #D4A656;
+    box-shadow: 0dp 0dp 12dp 0dp rgba(212, 166, 86, 0.28);
+}
+.v6-pip {
+    position: absolute;
+    top: 6dp;
+    left: 6dp;
+    width: 6dp;
+    height: 6dp;
+    background-color: #1CE8FF;
+}
+.v6-pip--brass { background-color: #D4A656; }
+.v6-pip--gold { background-color: #F2D08B; }
+.v6-cell-count {
+    position: absolute;
+    bottom: 4dp;
+    right: 6dp;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    color: var(--ink);
+}
+.v6-cell-dur {
+    position: absolute;
+    bottom: 4dp;
+    left: 4dp;
+    right: 4dp;
+    height: 2dp;
+    background-color: #D4A656;
+}
+
+/* ---- filter chips (brass active container) ---- */
+.v6-chip {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    background-color: #0B0D10;
+    border: 1dp #22272E;
+    cursor: pointer;
+}
+.v6-chip:hover { color: var(--ink); border-color: #3A414A; }
+.v6-chip--on {
+    color: #583C00;
+    background-color: #D4A656;
+    border-color: #D4A656;
+}
+
+/* ---- segmented quality selector ---- */
+.v6-seg {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-1);
+    padding: var(--sp-1);
+    background-color: #111418;
+    border: 1dp #22272E;
+}
+.v6-seg > button {
+    display: inline-block;
+    padding: var(--sp-1) var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    cursor: pointer;
+}
+.v6-seg > button:hover { color: var(--ink); }
+.v6-seg > button.sel {
+    color: #583C00;
+    background-color: #D4A656;
+}
+
+/* ---- tier badges (Mk.I right-aligned) ---- */
+.v6-badge {
+    display: inline-block;
+    padding: 2dp var(--sp-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.1em;
+    color: #F2D08B;
+    background-color: #0B0D10;
+    border: 1dp #D4A656;
+}
+
+/* ---- category rail (settings / codex index: brass left border) ---- */
+.v6-railnode {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--sp-2);
+    width: 100%;
+    padding: var(--sp-2);
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-left: 2dp rgba(0, 0, 0, 0);
+    cursor: pointer;
+}
+.v6-railnode:hover { background-color: #0B0D10; }
+.v6-railnode--on {
+    color: #F2D08B;
+    background-color: #0B0D10;
+    border-left: 2dp #D4A656;
+}
+
+/* ---- section kicker (label-md voice, brass) ---- */
+.v6-kicker {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-micro);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #D4A656;
+}
+
+/* ---- v6 primary action button (brass container + pale-gold hairline) ----
+   The spec's button-primary: bg dark-primary-container #D4A656, ink
+   #583C00, chamfer-sm, hover -> pale gold. Applied as a variant of the
+   proven .st-btn so every existing data-action button inherits it. */
+.st-btn.st-btn--primary.v6-btn-primary {
+    background-color: #D4A656;
+    border-color: #F2D08B;
+    color: #583C00;
+    font-weight: 600;
+}
+.st-btn.st-btn--primary.v6-btn-primary:hover {
+    background-color: #F2D08B;
+    border-color: #F2D08B;
+    color: #583C00;
+}
+.st-btn.st-btn--primary.v6-btn-primary:active {
+    background-color: #D4A656;
+    color: #422C00;
+}
+
+/* ---- dangerous quiet action (SAVE & QUIT crimson frame) ---- */
+.v6-btn-crimson {
+    background-color: rgba(143, 16, 13, 0.35) !important;
+    border-color: rgba(217, 72, 59, 0.7) !important;
+    color: #FFB4AA !important;
+}
+.v6-btn-crimson:hover {
+    background-color: #8F100D !important;
+    border-color: #D9483B !important;
+    color: #FFDAD5 !important;
+}
+
+/* ---- drafting backdrop (48px architectural grid over basalt) ---- */
+.v6-draft {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    background-color: #111418;
+    z-index: 0;
+}
+.v6-draft-grid {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    opacity: 0.2;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: linear-gradient(90deg, rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp), linear-gradient(rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp);
+    background-size: 48dp 48dp;
+}
+.v6-draft-veil {
+    position: absolute;
+    top: 0dp;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    background-color: rgba(0, 0, 0, 0);
+    decorator: radial-gradient(circle at 72% 38%, rgba(212, 166, 86, 0.14), rgba(143, 92, 217, 0.08) 38%, rgba(17, 20, 24, 0.96) 78%);
+}
+/* ------------------------------------------------------------------ settings overflow law (R32)
+   Regression B fix: "the Settings UI overflows and becomes unusable at
+   different window sizes / UI scales". The 960x640dp settings shell is
+   now size-bounded in settings.rml itself (class st-shell + inline
+   max-width/max-height: 100%), so windows below the density-cap floor
+   (~504x344 at the 0.5 floor in RmlUi.cappedDensity) clamp the shell to
+   the viewport instead of pushing it past the screen edges.
+
+   These rules are scoped to settings-only marker classes (.st-shell /
+   .st-setrow / .st-setfoot) on purpose: .st-row is shared with
+   controls.rml / crafting.rml / armor.rml and .st-footer with the other
+   screens - only settings.rml carries the markers, so every other
+   document keeps its current layout byte-for-byte.
+
+   NOTE (pipeline): this section is token-free (no design var tokens),
+   so the gen_design.py flattener reproduces it verbatim; it is hand-appended
+   to the generated strata.rcss because that file also carries two
+   post-generation banner lines (the R30 px->dp note) a regen would drop.
+   Keep the two copies byte-identical. */
+.st-shell {
+    /* R32 correction: NO overflow property here. overflow:hidden made the
+       shell itself a scroll-container in RmlUi's element walk, which (a)
+       shifted the debugScrollInfo order so the GLGate r27 scrollTop probe
+       read the shell instead of the content list (gate FAIL 0 -> 0), and
+       (b) clipped the footer's bottom border by the shell's 2px rounding
+       excess at non-integer densities (698 scrollH in a 696 box - the same
+       excess R31 had, harmless then because nothing clipped). The bound
+       comes from max-width/max-height + the row/footer wrap laws; the
+       middle row's own overflow:hidden owns the inner clipping. */
+    display: block;
+}
+.st-setrow {
+    /* settings rows wrap instead of pushing the scroll column wider than
+       the clipped viewport (the cut-off-controls defect: nowrap rows
+       with fixed flex bases overflow the st-scroll clip box) */
+    flex-wrap: wrap;
+    row-gap: 6dp;
+    min-width: 0dp;
+}
+.st-setrow .row-help {
+    /* long help shrinks and wraps at word boundaries; break-word force-
+       breaks a single word wider than the whole line (RmlUi 6.0 keyword
+       law: word-break = normal | break-all | break-word) */
+    min-width: 0dp;
+    word-break: break-word;
+}
+.st-setrow .st-slider {
+    /* the slider wrapper must not refuse to shrink either, or the 220dp
+       input inside it pushes the row wide regardless of the input rule */
+    min-width: 0dp;
+}
+.st-setrow input[type="range"] {
+    /* the 220dp slider may shrink under squeeze but stays grabbable */
+    flex-shrink: 1;
+    min-width: 96dp;
+}
+.st-setrow .st-seg {
+    /* option groups wrap inside their own row (.st-seg already has
+       flex-wrap: wrap + row-gap) and can never push the screen wider */
+    min-width: 0dp;
+    max-width: 100%;
+}
+.st-setfoot {
+    /* the pinned footer buttons wrap to a second line at narrow shells
+       instead of overflowing past the CLOSE button */
+    flex-wrap: wrap;
+    row-gap: 4dp;
 }

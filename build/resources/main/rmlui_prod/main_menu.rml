@@ -3,63 +3,151 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>MAIN MENU</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
         <!-- ================================================================ -->
-        <!-- FIELD SURVEY // LIVING GRID - MAIN MENU (design/rmlui_design/02_main_menu)
-             The survey hub opens OVER THE LIVE WORLD: the game keeps
-             rendering the world and the host draws the veil before this
-             document, so the body stays transparent and carries only the
-             centered lockup, the save/world status card and the command
-             menu. Every button routes a REAL action from the nav.* /
-             pause.* family (already routed by the Screens action layer);
-             the status card binds the authoritative pause.* model paths.
-             The NEW WORLD seed entry and the SAVE/QUIT confirmation are
-             owned by the confirm.* family, not this document.            -->
+        <!-- MONOLITH RIG UI v6.0 - MAIN MENU
+             (upload: stitch_strata_main_menu_interface/strata_main_menu)
+             Asymmetric layout: LEFT floating emblem + monumental Cinzel
+             wordmark + 6-item brass-indicator command rail; RIGHT 260px
+             Stratigraphic Core Gauge (5 geological strata bars - the real
+             S1..S5 region canon, Rift Strata sealed post-grid); BOTTOM
+             build version + relay status pill.
+
+             Divergences from the mockup (documented, no fake features):
+             - MULTIPLAYER RELAY is not an engine feature; no dead button
+               is shipped (the relay pill reads LOCAL/AUTONOMOUS instead).
+             - The SVG emblem/backdrop wireframe is composed from the v6
+               stepped micro-brackets + drafting grid (RmlUi has no SVG).
+             Every command routes a REAL nav.*/pause.* action; the status
+             card values bind the authoritative pause.* model paths.     -->
         <!-- ================================================================ -->
-        <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
-            <div class="u-col" style="width: 472px; gap: 24px;">
-                <!-- title lockup: kicker / wordmark (amber A) / strata band -->
-                <div class="u-col" style="gap: 12px;">
-                    <div class="st-topbar-kicker">FIELD SURVEY // THE LIVING GRID</div>
-                    <h1 style="font-size: 56px; letter-spacing: 0.26em;">STR<span style="color: #FFB454;">A</span>TA</h1>
-                    <div class="st-band"/>
-                </div>
-                <!-- save / world status card -->
-                <div class="st-panel st-panel--glass u-col" style="gap: 12px;">
-                    <div class="microlabel">EXPEDITION STATUS</div>
-                    <div class="st-metric">
-                        <span class="microlabel">SAVE STATE</span>
-                        <span class="st-metric-value st-metric-value--teal">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
-                    </div>
-                    <div class="u-row" style="gap: 12px;">
-                        <div class="st-metric" style="flex-grow: 1;">
-                            <span class="microlabel">BUILD</span>
-                            <span class="st-metric-value" style="font-size: 14px;">{{pause_version}}</span>
+        <div class="v6-shell">
+            <!-- drafting backdrop: basalt + 48px architectural grid + brass vignette -->
+            <div class="v6-draft">
+                <div class="v6-draft-grid"/>
+                <div class="v6-draft-veil"/>
+            </div>
+            <!-- MAIN STAGE -->
+            <div class="u-row" style="flex-grow: 1; align-items: center; justify-content: space-between; padding: 48dp 64dp 24dp 64dp; z-index: 10;">
+                <!-- LEFT: emblem + wordmark + command rail -->
+                <div class="u-col" style="width: 520dp; gap: 16dp;">
+                    <div class="u-row" style="gap: 16dp;">
+                        <!-- stepped voxel monolith emblem with the carved S -->
+                        <div style="position: relative; width: 44dp; height: 44dp; border: 1dp #D4A656; background-color: rgba(17, 20, 24, 0.72);">
+                            <span class="v6-brk" style="top: 0dp; left: 0dp;"/>
+                            <span class="v6-brk" style="bottom: 0dp; right: 0dp;"/>
+                            <span class="display" style="position: absolute; top: 4dp; left: 0dp; width: 100%; text-align: center; font-size: 26dp; font-weight: 600; color: #F2D08B;">S</span>
                         </div>
-                        <div class="st-metric" style="flex-grow: 1;">
-                            <span class="microlabel">MODE</span>
-                            <span class="st-metric-value" style="font-size: 14px;">{{pause_mode}}</span>
+                        <div class="u-col" style="gap: 4dp;">
+                            <span class="v6-kicker">AURELIA-IX // RECLAMATION VANGUARD</span>
+                            <div class="v6-hairline" style="width: 256dp;"/>
                         </div>
                     </div>
+                    <div class="st-wordmark">STRATA</div>
+                    <div class="v6-hairline" style="width: 320dp; margin-bottom: 16dp;"/>
+                    <!-- command rail -->
+                    <div class="u-col" style="gap: 4dp;">
+                        <button class="v6-cmd v6-cmd--on" data-action="nav.continue" id="btn-resume">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">CONTINUE EXPEDITION</span>
+                            <span class="v6-cmd-sub v6-num">{{pause_saveStatus == '' ? 'IN SYNC - SAVE STATE LIVE' : pause_saveStatus}}</span>
+                        </button>
+                        <button class="v6-cmd" data-action="pause_new" id="btn-new">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">NEW RECLAMATION</span>
+                            <span class="v6-cmd-sub">FORGE A FRESH EXPEDITION SAVE</span>
+                        </button>
+                        <!-- R35: the operative-select screen - which main
+                             character rig the third-person body renders on
+                             (the delivered native-bundle imports + the
+                             authored rigs; the debug C-key writes the same
+                             settings row). -->
+                        <button class="v6-cmd" data-action="nav.characterSelect" id="btn-charsel">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">OPERATIVE SELECT</span>
+                            <span class="v6-cmd-sub v6-num">RIG {{char_activeName}}</span>
+                        </button>
+                        <button class="v6-cmd" data-action="nav.codex" id="btn-codex">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">FIELD CODEX</span>
+                            <span class="v6-cmd-sub">ARCHIVE OF AURELIA-IX</span>
+                        </button>
+                        <button class="v6-cmd" data-action="nav.graphics" id="btn-settings">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">SYSTEM SETTINGS</span>
+                            <span class="v6-cmd-sub v6-num">MODE {{pause_mode}}</span>
+                        </button>
+                        <button class="v6-cmd" data-action="nav.controls" id="btn-controls">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">CONTROLS &amp; RADIALS</span>
+                            <span class="v6-cmd-sub">KEYBIND SURVEY</span>
+                        </button>
+                        <button class="v6-cmd v6-cmd--exit" data-action="pause_savequit" id="btn-savequit">
+                            <span class="v6-cmd-ind"/>
+                            <span class="v6-cmd-title">EXIT TO DESKTOP</span>
+                            <span class="v6-cmd-sub">SAVE AND QUIT</span>
+                        </button>
+                    </div>
                 </div>
-                <!-- command menu -->
-                <div class="u-col">
-                    <button class="st-btn st-btn--block st-btn--primary" data-action="nav.continue" id="btn-resume">RESUME</button>
-                    <button class="st-btn st-btn--block" data-action="pause_new" id="btn-new" style="margin-top: 8px;">NEW WORLD</button>
-                    <button class="st-btn st-btn--block" data-action="nav.graphics" id="btn-settings" style="margin-top: 8px;">SETTINGS</button>
-                    <button class="st-btn st-btn--block" data-action="nav.controls" id="btn-controls" style="margin-top: 8px;">CONTROLS</button>
-                    <button class="st-btn st-btn--block" data-action="nav.codex" id="btn-codex" style="margin-top: 8px;">CODEX</button>
-                    <button class="st-btn st-btn--block st-btn--quiet" data-action="pause_savequit" id="btn-savequit" style="margin-top: 14px;">SAVE AND QUIT</button>
+                <!-- RIGHT: 260px stratigraphic core gauge -->
+                <div class="v6-gauge" style="position: relative; align-self: center; flex-shrink: 0;">
+                    <span class="v6-brk" style="top: 0dp; left: 0dp;"/>
+                    <span class="v6-brk" style="bottom: 0dp; right: 0dp;"/>
+                    <div class="u-col" style="gap: 8dp;">
+                        <span class="v6-well-label" style="color: var(--ink);">STRATIGRAPHIC INDEX - A-IX</span>
+                        <div class="v6-hairline v6-hairline--center"/>
+                    </div>
+                    <div class="u-col" style="gap: 8dp; margin-top: 16dp;">
+                        <div class="v6-well v6-well--hot">
+                            <div class="u-row" style="justify-content: space-between; margin-bottom: 4dp;">
+                                <span class="v6-well-label v6-num" style="color: #F2D08B;">01</span>
+                                <span class="v6-well-label" style="color: #F2D08B;">CURRENT SECTOR</span>
+                            </div>
+                            <span class="v6-well-value" style="font-size: var(--fs-micro); margin-bottom: 8dp;">OVERGROWN SHELF</span>
+                            <div class="v6-strata-track"><div class="v6-strata-shelf" style="width: 100%;"/></div>
+                        </div>
+                        <div class="v6-well">
+                            <div class="u-row" style="justify-content: space-between; margin-bottom: 4dp;">
+                                <span class="v6-well-label v6-num">02</span>
+                                <span class="v6-well-label">DISCOVERED</span>
+                            </div>
+                            <span class="v6-well-value" style="font-size: var(--fs-micro); margin-bottom: 8dp;">ASHEN FOUNDRY BASIN</span>
+                            <div class="v6-strata-track"><div class="v6-strata-foundry" style="width: 80%;"/></div>
+                        </div>
+                        <div class="v6-well">
+                            <div class="u-row" style="justify-content: space-between; margin-bottom: 4dp;">
+                                <span class="v6-well-label v6-num">03</span>
+                                <span class="v6-well-label">DISCOVERED</span>
+                            </div>
+                            <span class="v6-well-value" style="font-size: var(--fs-micro); margin-bottom: 8dp;">ABYSSAL TRENCH</span>
+                            <div class="v6-strata-track"><div class="v6-strata-trench" style="width: 75%;"/></div>
+                        </div>
+                        <div class="v6-well">
+                            <div class="u-row" style="justify-content: space-between; margin-bottom: 4dp;">
+                                <span class="v6-well-label v6-num">04</span>
+                                <span class="v6-well-label">DISCOVERED</span>
+                            </div>
+                            <span class="v6-well-value" style="font-size: var(--fs-micro); margin-bottom: 8dp;">FRACTURED SPIRE</span>
+                            <div class="v6-strata-track"><div class="v6-strata-spire" style="width: 60%;"/></div>
+                        </div>
+                        <div class="v6-sealed">
+                            <div class="u-row" style="justify-content: space-between; margin-bottom: 4dp;">
+                                <span class="v6-well-label v6-num" style="color: #D9BDFF;">05</span>
+                                <span class="v6-sealed-label">LOCKED</span>
+                            </div>
+                            <span class="v6-well-value" style="font-size: var(--fs-micro); color: var(--ink-dim); margin-bottom: 4dp;">RIFT STRATA</span>
+                            <span class="v6-sealed-label" style="margin-bottom: 8dp;">SEALED - POST-GRID</span>
+                            <div class="v6-strata-track" style="border: 1dp rgba(143, 92, 217, 0.6);"/>
+                        </div>
+                    </div>
                 </div>
-                <!-- input legend -->
-                <div class="st-fkeys" style="justify-content: center;">
-                    <span class="st-fkey"><span class="keycap keycap--sm">↑</span><span class="keycap keycap--sm">↓</span> NAVIGATE</span>
-                    <span class="st-fkey"><span class="keycap keycap--sm">ENTER</span> SELECT</span>
-                    <span class="st-fkey"><span class="keycap keycap--sm">ESC</span> BACK</span>
-                </div>
-                <!-- version strip -->
-                <div class="u-row" style="justify-content: center;">
-                    <span class="st-version">SURVEY TERMINAL // {{pause_version}}</span>
+            </div>
+            <!-- BOTTOM BAR: build version + relay pill -->
+            <div class="u-row" style="justify-content: space-between; padding: 8dp 64dp 24dp 64dp; z-index: 10;">
+                <span class="v6-well-label v6-num">v4.0 RTX BUILD - {{pause_version}}</span>
+                <div class="v6-relay">
+                    <span class="v6-relay-dot"/>
+                    <span>RELAY LINK: LOCAL - AUTONOMOUS EXPEDITION</span>
                 </div>
             </div>
         </div>

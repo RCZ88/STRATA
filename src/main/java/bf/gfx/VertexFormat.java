@@ -16,8 +16,8 @@ public final class VertexFormat {
    public static final int CHUNK_BLK = 5;
    public static final int CHUNK_AO = 6;
    public static final int CHUNK_EMIS = 7;
-   public static final int LIQUID_FLOATS = 9;
-   public static final int LIQUID_STRIDE = 36;
+   public static final int LIQUID_FLOATS = 11;
+   public static final int LIQUID_STRIDE = 44;
    public static final int MOB_FLOATS = 10;
    public static final int MOB_STRIDE = 40;
    public static final int LINE_FLOATS = 7;
@@ -35,19 +35,25 @@ public final class VertexFormat {
 
    public static void applyLiquidLayout() {
       GL45C.glEnableVertexAttribArray(0);
-      GL45C.glVertexAttribPointer(0, 3, 5126, false, 36, 0L);
+      GL45C.glVertexAttribPointer(0, 3, 5126, false, 44, 0L);
       GL45C.glEnableVertexAttribArray(1);
-      GL45C.glVertexAttribPointer(1, 1, 5126, false, 36, 12L);
+      GL45C.glVertexAttribPointer(1, 1, 5126, false, 44, 12L);
       GL45C.glEnableVertexAttribArray(2);
-      GL45C.glVertexAttribPointer(2, 1, 5126, false, 36, 16L);
+      GL45C.glVertexAttribPointer(2, 1, 5126, false, 44, 16L);
       GL45C.glEnableVertexAttribArray(3);
-      GL45C.glVertexAttribPointer(3, 1, 5126, false, 36, 20L);
+      GL45C.glVertexAttribPointer(3, 1, 5126, false, 44, 20L);
       GL45C.glEnableVertexAttribArray(4);
-      GL45C.glVertexAttribPointer(4, 1, 5126, false, 36, 24L);
+      GL45C.glVertexAttribPointer(4, 1, 5126, false, 44, 24L);
       GL45C.glEnableVertexAttribArray(5);
-      GL45C.glVertexAttribPointer(5, 1, 5126, false, 36, 28L);
+      GL45C.glVertexAttribPointer(5, 1, 5126, false, 44, 28L);
       GL45C.glEnableVertexAttribArray(6);
-      GL45C.glVertexAttribPointer(6, 1, 5126, false, 36, 32L);
+      GL45C.glVertexAttribPointer(6, 1, 5126, false, 44, 32L);
+      // R32 (water-body eligibility): per-corner geometric weight + the
+      // 5-state body classification (FLAT/RIPPLING/FLOWING/SWELL/BREAKING).
+      GL45C.glEnableVertexAttribArray(7);
+      GL45C.glVertexAttribPointer(7, 1, 5126, false, 44, 36L);
+      GL45C.glEnableVertexAttribArray(8);
+      GL45C.glVertexAttribPointer(8, 1, 5126, false, 44, 40L);
    }
 
    public static void applyPosLightLayout() {

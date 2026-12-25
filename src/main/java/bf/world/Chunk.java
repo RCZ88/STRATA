@@ -45,6 +45,17 @@ public final class Chunk {
    public short[] shapeData;
    public byte[] fracHeight;
    public final int[] height = new int[256];
+
+   // R33C (design doc section 3.1): the rain-wetness column store, filled by
+   // bf.world.WetnessSystem (20 TPS, WeatherSystem-driven) and read by the
+   // Renderer's region-anchored uWetTex (R = surface wetness, G = puddle
+   // depth). Per-column (x | z<<4), 0..255. Zero heap churn: fixed arrays.
+   // wetF is the FLOAT authority: the byte is only the published quantized
+   // view (a byte round-trip per tick would truncate sub-byte rates - the
+   // drying law measured 1 byte/tick before wetF existed).
+   public final byte[] wet = new byte[256];
+   public final byte[] puddle = new byte[256];
+   public final float[] wetF = new float[256];
    public final byte[] biome = new byte[256];
    public final boolean[] noFeature = new boolean[256];
    public Chunk.Stage stage = Chunk.Stage.EMPTY;

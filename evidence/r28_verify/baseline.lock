@@ -1,0 +1,112 @@
+# baseline.lock — OPERATION VERIFY & COMPLETE (started 2026-12-23, after R28 delivery)
+
+ROUND CONTEXT
+=============
+- HEAD: 03d5a93f1fe0fc37da82bfc36a08118208fde671 ("R14B DOWNLOAD FIX ...")
+- Uncommitted files: 659 (THE OPERATOR'S WORK — every one preserved; the ratchet may
+  only ADD files, never revert/delete them. See git status listing in this dir.)
+- Working tree == the delivered R28 release (STRATA_R28_LIVE_DEFECTS_LATEST.zip,
+  68,889,342 bytes, sha256 7caaca07cfccec54c473f3d9a57c061be18a36b0dd0f35b75ba4611868cebec9)
+  verified by full recursive `diff -rq` of src/: ZERO differences after restoring
+  5 sources (BossPhases, DangerVolume, EnemyBrain, PathFinder, Progression),
+  2 newer kit files (KitApp, KitDocument), 7 fonts, and 14 lib jars pruned by the
+  sandbox recycle.
+
+TOOLCHAIN (restored per CONTEXT_HANDOFF.md §3c this session)
+===========================================================
+- JDK: /tmp/jdkdl/jdk-21.0.13.1+2 (Temurin 21.0.13.1+2, javac 21.0.13.1)
+- System JRE 21.0.13.1 (Debian) usable for `java`, not `javac`.
+- blockforge/scripts/r23/compile_only.sh + root scripts/r23/compile_only.sh both
+  auto-resolve the JDK (JAVA_HOME -> tools/ -> /tmp candidates).
+
+GREEN SET (baseline — every future change must keep ALL of these green)
+=======================================================================
+engine (command: cd /home/z/my-project/blockforge && JAVA_HOME=/tmp/jdkdl/jdk-21.0.13.1+2
+  sh scripts/r23/compile_only.sh, then java -Xmx2g -Djava.awt.headless=true
+  -cp "build/classes:src/main/resources:lib/*" bf.debug.HeadlessTest)
+  1. compile: 270 source files, 0 errors, 0 warnings
+  2. HeadlessTest battery: 2403 passed / 0 failed
+delivery chain
+  3. download/STRATA_R28_LIVE_DEFECTS_LATEST.zip: unzip -t = "No errors detected"
+  4. 29 chunks -> join -> 68,889,342 bytes -> sha256 7caaca07... == SHA256SUMS row == zip
+studio (designbridge synced to operator bundle strata_designbridge_2026.12.21-4)
+  5.  checks/verify_v50_flora_fx_formats_selfcheck.py: 93/0
+  6.  checks/verify_v52_copy_neutral_packer.py: 49/0
+  7.  checks/verify_v53_bank_playback.py: 41/0 (BANK PLAYBACK ROUND VERIFIED)
+  8.  checks/verify_v49_ai_eyes_perf.py 8790 (live server): 73/0
+  9.  checks/verify_prompt_ops.py: ALL OPS TESTS PASSED
+  10. tools/build_selfcheck_bundle.py --check: IN SYNC
+  11. tools/patch_tailwind_fallback.py --check: OK (291 utilities)
+  12. node --check on every studio JS (excl. vendor): 0 failures
+  13. ledger/checker.py: [3] PASS evidence-zip row for 2026.12.21-4 (restored this
+      session from the operator's own upload: download/round_2026_12_21_4_bank_playback/
+      + strata_designbridge_2026.12.21-4.zip, byte-identical to their bundle)
+
+ALREADY-RED SET (inherited, recorded BEFORE any work — do not count as regressions)
+====================================================================================
+R1. designbridge checks/verify_v51_load_honesty.py: 43 passed / 1 failed.
+    Failure: "the operator's pasted bank fixture is present —
+    upload/seperated_unjustified_models not found".
+    Cause: the fixture is OPERATOR-PASTED EVIDENCE (their strata_signature_fx bank,
+    34 effects failing one budget row, lp_gloom_strip 37>36). The sandbox recycle
+    pruned it from upload/; it exists on the operator's disk (their QA ran 47/0).
+    Searched: every upload zip (byte-grep for "vfxbank strata_signature_fx"),
+    patch_content_*, work/, audit_assets, selfcheck bundles — ABSENT everywhere.
+    NOT fabricable. Unblock: operator re-pastes the fixture (or re-zips their
+    designbridge download history including round_2026_12_21_2_load_honesty).
+R2. designbridge ledger/checker.py [4] zip-always: 8 of 9 round zips absent
+    (strata_designbridge_2026.12.20-7 ... 2026.12.21-3.zip). These live on the
+    operator's disk; their 19.7 MB bundle shipped only the 2026.12.21-4 zip +
+    its evidence. NOT fabricable. Unblock: same re-upload as R1.
+R3. verify_all.py 8790: 48 pass / 2 fail — the 2 failures are exactly
+    (ledger/checker.py -> R2) and (verify_v51 subprocess -> R1). No other failure.
+
+RATCHET RULE
+============
+- After EVERY change: rerun items 1-2 (engine) and any affected studio gate.
+- New green -> append below. Previously-green now red -> STOP, fix or revert first.
+- Never edit a test or move a budget to go green (falsified gate, not a pass).
+- Studio session note: studio_server.py on :8790 writes to
+  /home/z/my-project/work/studio_verify_ws (kill leftover instances before reuse).
+
+GL gate
+=======
+- rmlui GLGate launched (GLGATE_TIMEOUT=780, log logs/glgate_rmlui_verify.log),
+  result appended below when it settles.
+
+RATCHET LOG (new greens append here; never remove a row)
+========================================================
+2026-12-23  baseline locked (engine 2403/0, studio 12 gates, delivery chain verified)
+2026-12-23  W4 fx chain fixed (player+mob lanes) — battery 2416/0 (+8 pins) [agent A5b]
+2026-12-23  F3 keybind remaps honored — battery 2416/0 (+3 pins; net +8 from fx overlap run)
+2026-12-23  W3 sidecar slots (mirror_panel_upright, grid_lamp) — battery 2405->2416 window (+2 pins)
+2026-12-23  F1/F2 inventory RMB + shift-click: vendored Context right-click Click + bridge
+            mods forward + InputController right-release + clickInvSlot 2->1 migration —
+            battery 2416/0 (R14 pin migrated in-place, r28b live probes added to GLGate)
+2026-12-23  F4/F5 prod rows restored (audio.test/mute, gpu.restartNow, craft.tag.machines/
+            special, armor.unequip + unequipSlot) — battery 2444/0 (+20 pins)
+2026-12-23  W2 icons: 22 staged (12 tools + 10 weapon families) + items.json display defs —
+            battery 2444/0 (+8 pins, icon index 361->383)
+2026-12-23  W8 machine rigs: 15 authored + sidecars + idle clips — battery 2449/0 (+5 pins,
+            283 models, 0 placeholders, 0 MISSING MODEL; 1 stale codex pin migrated CUBE->MODEL)
+2026-12-23  studio: native exporter bank/vfx classification fix + verify_v54 (34/0);
+            v50 pin migration 45->46 ops (operator's 2026.12.21-3 sequence op) — v50 93/0,
+            selfcheck bundle IN SYNC
+2026-12-23  L7 (JFR finding): FluidSystem.tick Long boxing -> primitive LongOpenHashSet —
+            battery 2449/0 (compile 270/0)
+2026-12-23  .so rebuild correction #2: RMLUI_FONT_ENGINE_FREETYPE define + recursive Source/Core
+            compile (FontEngineDefault was silently dropped by the top-level glob -> "No font
+            engine interface set!" -> KitApp fallback). RmlUi host boots green (docs=14 icons=383).
+2026-12-23  FINAL GATE (20-probe standard suite): GLGATE 20 passed / 0 failed / GL errors 0
+            (bosses x8 render, machine meshes 40092 verts with REAL rigs, settings clickable,
+            flora renders) - logs/glgate_rmlui_final.log
+2026-12-23  FINAL GATE (rmlui suite, STRATA_GLGATE_MODE=rmlui): GLGATE 52 passed / 0 failed /
+            GL errors 0 - including the value-chain battery (toggle/slider/option -> apply ->
+            live renderer -> settings.json persist -> restore), the r27 scroll probes, the
+            r28 inventory cycle, AND the new r28b probes: RMB SPLIT (held 4/slot 4),
+            RMB PLACE-ONE (slot2=1, held 3), SHIFT-CLICK QUICK-MOVE (conserved) - F1/F2
+            PROVEN LIVE through the native bridge. 29 captures + report.txt in captures/.
+2026-12-23  G9: THREE IDENTICAL full-battery runs on the final tree: 2449/0, 2449/0, 2449/0.
+2026-12-23  STUDIO final: verify_all 8790 = 48 passed / 2 failed, both environmental (B1 fixture,
+            B2 operator zips); v50 93/0, v51 43/1(B1), v52 49/0, v53 41/0, v54 34/0 (new),
+            v49 73/0, prompt_ops OK, node --check 0, selfcheck bundle IN SYNC, tailwind OK.

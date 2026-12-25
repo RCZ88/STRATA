@@ -1,0 +1,169 @@
+=== STRATA perf log Wed Dec 23 01:24:18 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=3072MB java=21.0.5
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=custom renderScale=100% viewDistance=16 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 188 ms in phase=idle (phase for 188 ms, frame gap 188 ms) stack top:
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.opacity(Blocks.java:579)
+    at bf.world.World.bfsSpread(World.java:595)
+    at bf.world.World.initLight(World.java:544)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:456)
+    at bf.Main.main(Main.java:1118)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1030MB max=3072MB [gc] collections=19 time=81ms [q] mesher=0 upload=0 dirty=25%n[thread] thread=main state=RUNNABLE
+    at java.base/java.nio.file.FileTreeWalker.visit(FileTreeWalker.java:312)
+    at java.base/java.nio.file.FileTreeWalker.walk(FileTreeWalker.java:323)
+    at java.base/java.nio.file.FileTreeIterator.<init>(FileTreeIterator.java:71)
+    at java.base/java.nio.file.Files.walk(Files.java:3898)
+    at java.base/java.nio.file.Files.walk(Files.java:3953)
+    at bf.ui.rml.RmlUi.stageTree(RmlUi.java:377)
+    at bf.ui.rml.RmlUi.bootInternal(RmlUi.java:281)
+    at bf.ui.rml.RmlUi.boot(RmlUi.java:215)
+    at bf.ui.Ui.boot(Ui.java:124)
+    at bf.Main.main(Main.java:1655)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] fps=23 avgMs=43.7 p95=160.4 max=283.7 | poll=0.1 tick=6.4 gen=0.0 light=0.0 meshUp=0.5 upload=0.7 save=0.0 render=35.7 swap=0.4 | gpu: sky=2 terr=5 water=0 post=4 total=0 | heap=1116/3072MB gc=0/0ms | q: mesher=1 upload=0 dirty=93 loaded=108 | cpu=14% hitches=1
+[HITCH] 172 ms in phase=renderSubmit (phase for 149 ms, frame gap 173 ms) stack top:
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntryAfterMiss(ThreadLocal.java:527)
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntry(ThreadLocal.java:504)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:187)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:172)
+    at bf.world.World.chunk(World.java:145)
+    at bf.world.World.chunkAt(World.java:163)
+    at bf.world.World.getSky(World.java:197)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:3801)
+    at bf.gfx.Renderer.render(Renderer.java:2502)
+    at bf.Main.main(Main.java:2361)
+[hb] fps=36 avgMs=27.8 p95=42.5 max=99.8 | poll=0.1 tick=4.5 gen=0.0 light=0.0 meshUp=0.7 upload=0.8 save=0.0 render=21.5 swap=0.3 | gpu: sky=51 terr=5 water=0 post=9 total=0 | heap=1193/3072MB gc=0/0ms | q: mesher=10 upload=3 dirty=162 loaded=217 | cpu=19% hitches=2
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1241MB max=3072MB [gc] collections=24 time=132ms [q] mesher=15 upload=8 dirty=171%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2697)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 190 ms in phase=renderSubmit (phase for 10 ms, frame gap 191 ms) stack top:
+    at org.lwjgl.opengl.GL12C.nglTexSubImage3D(Native Method)
+    at org.lwjgl.opengl.GL12C.glTexSubImage3D(GL12C.java:279)
+    at bf.gfx.Renderer.uploadVox(Renderer.java:1637)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1520)
+    at bf.gfx.Renderer.render(Renderer.java:2459)
+    at bf.Main.main(Main.java:2361)
+[HITCH] 194 ms in phase=renderSubmit (phase for 70 ms, frame gap 195 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:693)
+    at bf.ui.Ui.update(Ui.java:283)
+    at bf.Main.main(Main.java:2470)
+[HITCH] 158 ms in phase=glfwSwapBuffers (phase for 79 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2697)
+[hb] fps=19 avgMs=53.3 p95=185.2 max=844.0 | poll=1.8 tick=6.0 gen=0.0 light=0.0 meshUp=1.1 upload=1.2 save=0.0 render=39.7 swap=3.7 | gpu: sky=2 terr=0 water=0 post=5 total=0 | heap=1378/3072MB gc=0/0ms | q: mesher=15 upload=0 dirty=177 loaded=282 | cpu=10% hitches=5
+[hb] fps=41 avgMs=24.6 p95=46.1 max=129.4 | poll=0.1 tick=4.1 gen=0.0 light=0.0 meshUp=0.6 upload=0.7 save=0.0 render=18.7 swap=0.4 | gpu: sky=10 terr=0 water=0 post=4 total=0 | heap=1391/3072MB gc=0/0ms | q: mesher=23 upload=1 dirty=212 loaded=374 | cpu=9% hitches=5
+[HITCH] 385 ms in phase=simTick (phase for 385 ms, frame gap 386 ms) stack top:
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:2231)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1384MB max=3072MB [gc] collections=37 time=384ms [q] mesher=30 upload=1 dirty=260%n[thread] thread=main state=RUNNABLE
+    at java.base/jdk.internal.loader.NativeLibrary.findEntry0(Native Method)
+    at java.base/jdk.internal.loader.NativeLibraries$NativeLibraryImpl.find(NativeLibraries.java:312)
+    at java.base/jdk.internal.loader.NativeLibraries.find(NativeLibraries.java:103)
+    at java.base/java.lang.ClassLoader.findNative(ClassLoader.java:2468)
+    at bf.ui.rml.RmlUi.nScroll(Native Method)
+    at bf.ui.rml.RmlUi.scroll(RmlUi.java:1116)
+    at bf.ui.Ui.scroll(Ui.java:319)
+    at bf.game.InputController.lambda$install$6(InputController.java:895)
+    at org.lwjgl.glfw.GLFWScrollCallbackI.callback(GLFWScrollCallbackI.java:44)
+    at org.lwjgl.system.JNI.invokeV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwPollEvents(GLFW.java:3501)
+    at bf.Main.main(Main.java:2231)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 1.6 s - main thread unresponsive (phase=vboUpload, phase age 0.2 s, frame gap 1.6 s)
+[heap] used=1396MB max=3072MB [gc] collections=37 time=384ms [q] mesher=29 upload=0 dirty=261%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL20C.glEnableVertexAttribArray(Native Method)
+    at bf.gfx.VertexFormat.applyChunkLayout(VertexFormat.java:31)
+    at bf.gfx.Renderer.makeVao(Renderer.java:1360)
+    at bf.gfx.Renderer.uploadBuffers(Renderer.java:1248)
+    at bf.world.ChunkManager.drainFinished(ChunkManager.java:352)
+    at bf.world.ChunkManager.update(ChunkManager.java:509)
+    at bf.Main.main(Main.java:2280)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 4.1 s - main thread unresponsive (phase=vboUpload, phase age 2.7 s, frame gap 4.1 s)
+[heap] used=1400MB max=3072MB [gc] collections=37 time=384ms [q] mesher=31 upload=0 dirty=260%n[thread] thread=main state=RUNNABLE
+    at bf.world.MeshSnapshot.centerChunk(MeshSnapshot.java:246)
+    at bf.world.ChunkManager.submitMesh(ChunkManager.java:298)
+    at bf.world.ChunkManager.update(ChunkManager.java:602)
+    at bf.Main.main(Main.java:2280)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 5.1 s - main thread unresponsive (phase=renderSubmit, phase age 0.3 s, frame gap 5.1 s)
+[heap] used=1462MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=260%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glBufferSubData(GL15C.java:501)
+    at bf.gfx.ShaderUniformManager.updateBiome(ShaderUniformManager.java:101)
+    at bf.gfx.Renderer.updateBiomeAtmosphere(Renderer.java:1675)
+    at bf.gfx.Renderer.render(Renderer.java:2482)
+    at bf.Main.main(Main.java:2361)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 6.5 s - main thread unresponsive (phase=renderSubmit, phase age 1.7 s, frame gap 6.5 s)
+[heap] used=1466MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=260%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL20C.nglVertexAttribPointer(Native Method)
+    at org.lwjgl.opengl.GL20C.glVertexAttribPointer(GL20C.java:1892)
+    at bf.gfx.VertexFormat.applyChunkLayout(VertexFormat.java:32)
+    at bf.gfx.Renderer.uploadAccum(Renderer.java:4274)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:4078)
+    at bf.gfx.Renderer.render(Renderer.java:2502)
+    at bf.Main.main(Main.java:2361)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 7.5 s - main thread unresponsive (phase=renderSubmit, phase age 2.7 s, frame gap 7.5 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:5743)
+    at bf.gfx.Renderer.render(Renderer.java:3470)
+    at bf.Main.main(Main.java:2361)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 8.5 s - main thread unresponsive (phase=renderSubmit, phase age 3.7 s, frame gap 8.5 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL20C.glUseProgram(Native Method)
+    at bf.gfx.Shader.bind(Shader.java:93)
+    at bf.gfx.Renderer.doBloom(Renderer.java:5754)
+    at bf.gfx.Renderer.render(Renderer.java:3475)
+    at bf.Main.main(Main.java:2361)%n[threads]%n  main RUNNABLE%n  strata-perflog RUNNABLE%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 9.6 s - main thread unresponsive (phase=renderSubmit, phase age 4.8 s, frame gap 9.6 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:693)
+    at bf.ui.Ui.update(Ui.java:283)
+    at bf.Main.main(Main.java:2470)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 10.6 s - main thread unresponsive (phase=renderSubmit, phase age 5.8 s, frame gap 10.6 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglBufferData(Native Method)
+    at org.lwjgl.opengl.GL15C.glBufferData(GL15C.java:267)
+    at bf.gfx.Ui2D.flush(Ui2D.java:389)
+    at bf.gfx.Ui2D.end(Ui2D.java:399)
+    at bf.ui.rml.RmlUi.renderVeil(RmlUi.java:1193)
+    at bf.ui.Ui.renderVeil(Ui.java:291)
+    at bf.Main.main(Main.java:2486)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 11.6 s - main thread unresponsive (phase=renderSubmit, phase age 6.8 s, frame gap 11.6 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL11C.glDrawArrays(Native Method)
+    at bf.gfx.Ui2D.flush(Ui2D.java:390)
+    at bf.gfx.Ui2D.end(Ui2D.java:399)
+    at bf.ui.rml.RmlUi.renderVeil(RmlUi.java:1193)
+    at bf.ui.Ui.renderVeil(Ui.java:291)
+    at bf.Main.main(Main.java:2486)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=29 avgMs=34.8 p95=122.6 max=153.0 | poll=1.0 tick=5.8 gen=0.0 light=0.0 meshUp=0.8 upload=0.8 save=0.0 render=24.7 swap=1.8 | gpu: sky=5 terr=1 water=0 post=9 total=0 | heap=1500/3072MB gc=0/0ms | q: mesher=30 upload=1 dirty=231 loaded=427 | cpu=9% hitches=6
+[FREEZE] 12.7 s - main thread unresponsive (phase=renderSubmit, phase age 7.8 s, frame gap 12.7 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at bf.ui.rml.RmlUi.nRender(Native Method)
+    at bf.ui.rml.RmlUi.render(RmlUi.java:1169)
+    at bf.ui.Ui.render(Ui.java:287)
+    at bf.Main.main(Main.java:2487)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 13.7 s - main thread unresponsive (phase=glfwSwapBuffers, phase age 0.0 s, frame gap 13.7 s)
+[heap] used=1504MB max=3072MB [gc] collections=37 time=384ms [q] mesher=54 upload=25 dirty=286%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2697)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 WAITING%n  strata-gen-2 WAITING%n  strata-gen-3 WAITING%n  strata-gen-4 WAITING%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 241 ms in phase=idle (phase for 20 ms, frame gap 242 ms) stack top:
+    at bf.Main.perfGuard(Main.java:3082)
+    at bf.Main.main(Main.java:1824)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              

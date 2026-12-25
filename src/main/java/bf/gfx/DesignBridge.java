@@ -292,7 +292,33 @@ public final class DesignBridge {
       // (binds by vertex colour to the delivered vanguard_* textures). A
       // shipped sidecar with no stem is the EXACT silent-mispaint class the
       // WO2 §0 evidence names - it never binds. Loud forever now.
-      "vanguard_base_rig"
+      "vanguard_base_rig",
+      // W8 (R28 VERIFY machine rigs): the 15 canon mach_* sidecars that bind
+      // the authored rigs' industrial hexes to staged texture stems. Without
+      // a stem here a classpath sidecar never binds (the same silent-mispaint
+      // law the WO2 vanguard entry closed).
+      "mach_rotary_drill",
+      "mach_fluid_pump_refinery",
+      "mach_jaw_crusher",
+      "mach_blast_furnace",
+      "mach_assembler",
+      "mach_robotics_bay",
+      "mach_waterwheel_gen",
+      "mach_steam_geothermal",
+      "mach_optical_relay_solar",
+      "mach_aether_reactor",
+      "mach_battery_bank",
+      "mach_hv_relay_transformer",
+      "mach_floodlight_pylon",
+      "mach_protocol_stash",
+      "mach_research_terminal",
+      // R35 (native-bundle character import): the two delivered rig
+      // sidecars (vein_walker / runeblade_vanguard). A shipped sidecar
+      // with no stem here never binds - the same silent-mispaint law the
+      // WO2 vanguard entry closed; both new rigs are player-selectable
+      // bodies now, so their palettes must load on every boot.
+      "vein_walker",
+      "runeblade_vanguard"
    };
    private static final double V1_S = 0.0625;
       /** V5.9 entity-anchored rig classification. A rig listed here is
@@ -340,6 +366,13 @@ public final class DesignBridge {
      // W1 (vanguard batch): the 2nd-gen player base rig - entity-anchored like
      // char_lineman (feet at the entity origin, symmetric x, no +0.5 cell shift)
      "vanguard_base_rig",
+     // R35 (native-bundle character import): the two delivered player bodies -
+     // entity-anchored like the vanguard rig (feet at the entity origin,
+     // symmetric x per the delivered OBJ bboxes, no +0.5 cell shift, yaw
+     // around the entity centre - otherwise a turning body orbits its anchor
+     // 0.71 m off centre, the exact V5.9 defect class).
+     "vein_walker",
+     "runeblade_vanguard",
      "gloom_lurker_299f", "moss_stalker_d7f2", "npc_relay_surveyor", "npc_sluice_keeper",
      "npc_unit_1740", "slag_lobber", "untitled_45a1", "valkor_boss", "weld_hound",
      "wildlife_cinder_beetle"

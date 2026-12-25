@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,7 +42,10 @@ public final class RmlUi implements Ui.Host {
     /** Documents this host loads at boot (settings tabs share one document). */
     public static final String[] DOCS = {
         "pause", "main_menu", "settings", "controls", "inventory", "crafting",
-        "armor", "character", "codex", "confirm", "machine", "toasts", "ghost", "boot",
+        "armor", "character", "character_select", "codex", "confirm", "machine", "toasts", "ghost", "boot",
+        // R30: the hover-tooltip overlay - loads LAST so it paints above every
+        // screen; content is model-driven (ui.tip*) and never intercepts input.
+        "tooltip",
     };
 
     /** Kit-compatible screen ids (the stack vocabulary). */
@@ -81,6 +85,7 @@ public final class RmlUi implements Ui.Host {
         "craft.recipes", "craft.ingredients",        // crafting
         "inv.catalog", "inv.hotbar", "inv.pack",     // inventory
         "char.hotbar",                                // character strip
+        "charsel.models",                             // R35 operative select
         "armor.slots", "armor.picker", "armor.sockets", // armor screen
         "machine.metrics",                            // machine workspace
         "ui.toasts",                                  // toast overlay
@@ -97,6 +102,11 @@ public final class RmlUi implements Ui.Host {
         // character
         "char.hp", "char.stamina", "char.poise", "char.dr", "char.defense",
         "char.set", "char.mode", "char.describe", "char.heldName",
+        "char.activeName",
+        // R35 operative select detail card
+        "charsel.name", "charsel.role", "charsel.origin", "charsel.mode",
+        "charsel.frame", "charsel.parts", "charsel.clips", "charsel.textures",
+        "charsel.description", "charsel.note",
         // controls
         "kb.rebindHint", "kb.conflicts", "kb.gamepad", "kb.imeGuard",
         // inventory
@@ -132,6 +142,10 @@ public final class RmlUi implements Ui.Host {
         "confirm.title", "confirm.body",
         // held ghost + boot overlay
         "ui.heldIcon", "ui.heldName", "ui.heldCount", "boot.stage",
+        // R30: hover-tooltip content slots (written by data-event-mouseover
+        // expressions in the documents themselves; pushed paths exist so the
+        // native schema registers them before any document attaches)
+        "ui.tipTitle", "ui.tipBody", "ui.tipTier", "ui.tipSpec",
     };
 
     /** Numeric slots (Number/Boolean pushes; compared with == in data-visible). */
@@ -148,6 +162,12 @@ public final class RmlUi implements Ui.Host {
         "craft.canCraft", "craft.detailIcon",
         "disp.gpuRestartPending",
         "boot.progress01", "ui.heldVisible",
+        "ui.tipVisible", "ui.tipX", "ui.tipY",
+        // R33: the motion-accessibility class law (every document body
+        // carries data-class-reduced-motion="ui_reducedMotion == 1").
+        "ui.reducedMotion",
+        // R35 operative select
+        "charsel.selectedIndex",
     };
 
     private static RmlUi instance;
@@ -197,9 +217,19 @@ public final class RmlUi implements Ui.Host {
     // ---- held ghost --------------------------------------------------------------
     private int ghostX = -1, ghostY = -1;
     private boolean ghostShown;
+    private boolean lastReducedMotion;
 
     // ---- icon resolution (numeric itemId -> staged texture path) ---------------
     private final Map<Integer, String> iconPathByItemId = new HashMap<>();
+
+    /** R32 (regression C): the VISIBLE diagnostic fallback for REAL item ids
+     *  whose icon art is not staged (eggs, unknown ids) - the 64x64 magenta/
+     *  black checkerboard at tex/items/_missing.png. Never a per-key path:
+     *  iconPathForKey never invents one (the R25 egg-alias law); this single
+     *  well-known path is chosen here at query time so a missing ASSET is
+     *  visible and distinct from an empty slot, instead of the solid white
+     *  untextured quad an empty src="" used to emit. */
+    public static final String MISSING_ICON_PATH = "tex/items/_missing.png";
 
     private RmlUi() {
     }
@@ -329,6 +359,10 @@ public final class RmlUi implements Ui.Host {
             nHide("toasts");
             nHide("ghost");
             nHide("boot");
+            // R30: the tooltip overlay starts SHOWN (content stays hidden until
+            // a hover lights ui.tipVisible; pointer-events:none keeps input with
+            // the live screen)
+            nShow("tooltip", 0b00);
             rebuildDensity();
 
             booted = true;
@@ -401,6 +435,19 @@ public final class RmlUi implements Ui.Host {
     // family name; single-word names are the proven form (the R13 prototype
     // registered "Strata" the same way).
     private static final String[][] FONTS = {
+        // R34: the v6.0 "MONOLITH RIG" tri-voice - Cinzel (monumental serif
+        // display/headline, weight 600), Space Grotesk (title/body sans) and
+        // JetBrains Mono (tabular label voice), all OFL. Marcellus/Barlow/
+        // IBMPlexMono stay registered (back-compat + the boot fallback face
+        // law); the v6 theme consumes the three new families. Fallback stays
+        // the global 'Strata' (DejaVu) per-glyph fallback.
+        {"Cinzel-SemiBold.ttf", "Cinzel", "600"},
+        {"SpaceGrotesk-Regular.ttf", "SpaceGrotesk", "400"},
+        {"SpaceGrotesk-Medium.ttf", "SpaceGrotesk", "500"},
+        {"SpaceGrotesk-SemiBold.ttf", "SpaceGrotesk", "600"},
+        {"JetBrainsMono-Regular.ttf", "JetBrainsMono", "400"},
+        {"JetBrainsMono-Medium.ttf", "JetBrainsMono", "500"},
+        {"Marcellus-Regular.ttf", "Marcellus", "400"},
         {"ChakraPetch-Regular.ttf", "ChakraPetch", "400"},
         {"ChakraPetch-Medium.ttf", "ChakraPetch", "500"},
         {"ChakraPetch-SemiBold.ttf", "ChakraPetch", "600"},
@@ -480,6 +527,14 @@ public final class RmlUi implements Ui.Host {
             }
         }
         System.out.println("[r22] icon index: " + found + " ids resolved to captured icons");
+        // R32: stage the _missing diagnostic fallback with the real icons -
+        // a missing-asset slot must always have a texture to draw (an
+        // unstageable src would hand ElementImage another white quad).
+        try {
+            stageIfNeeded("rmlui_prod/" + MISSING_ICON_PATH);
+        } catch (IOException e) {
+            System.err.println("[r22] _missing icon staging failed: " + e);
+        }
     }
 
     /** R25 (W-A): one registry key -> staged icon path ("" when unstaged).
@@ -523,12 +578,71 @@ public final class RmlUi implements Ui.Host {
         return n;
     }
 
-    /** Icon path for an item id ("" when unknown). */
+    /** Icon path for an item id.
+     *  R32 (regression C): id 0 - the empty-slot sentinel Screens.slotMap
+     *  pushes - stays "" so the slot renders its intentional empty
+     *  presentation (the RML img carries data-if="r.s3 != ''"). A REAL id
+     *  with no staged art (eggs, unknown ids) returns MISSING_ICON_PATH
+     *  instead of "": an empty src still made ElementImage emit a white
+     *  untextured 44x44 quad (the R31 gate's 42 inventory blobs), so a
+     *  broken ASSET is now visible and distinct from an empty slot. */
     public static String iconPath(int itemId) {
+        if (itemId == 0) return "";
         RmlUi ui = instance;
-        if (ui == null) return "";
-        String p = ui.iconPathByItemId.get(itemId);
-        return p == null ? "" : p;
+        String p = ui == null ? null : ui.iconPathByItemId.get(itemId);
+        if (p == null) {
+            // Headless (no booted host) or an id the boot index skipped:
+            // the same registry + classpath rules buildIconIndex walks,
+            // resolved for one id and cached (the held ghost re-asks every
+            // frame; classpath truth never changes inside a session).
+            p = resolveIconPathCached(itemId);
+        }
+        if (!p.isEmpty()) return p;
+        reportMissingIcon(itemId);
+        return MISSING_ICON_PATH;
+    }
+
+    // ---- R32: the missing-asset diagnostic ----------------------------------
+    private static final Map<Integer, String> resolvedIconCache = new HashMap<>();
+    private static final HashSet<Integer> reportedMissingIcons = new HashSet<>();
+
+    /** R32: the registry key an item id resolves to ("" when neither
+     *  registry knows the id). Mirrors the buildIconIndex walk order:
+     *  ItemRegistry first, BlockRegistry for block-range ids only (its def
+     *  list is index-bounded - the boot walk never queries past count()). */
+    static String iconKeyFor(int itemId) {
+        var def = bf.game.ItemRegistry.get().def(itemId);
+        if (def != null) return def.key == null ? "" : def.key;
+        int blocks = bf.game.BlockRegistry.get().count();
+        if (itemId > 0 && itemId < blocks) {
+            var d = bf.game.BlockRegistry.get().def(itemId);
+            if (d != null && d.key != null && !d.key.isEmpty()) return d.key;
+        }
+        return "";
+    }
+
+    /** R32: single-id mirror of the buildIconIndex rules - pure registry +
+     *  classpath truth, so the icon law is testable with no GL context (the
+     *  R25/R28 headless battery pattern). Only resolves REAL staged PNGs;
+     *  the _missing decision is made by iconPath at query time. */
+    static String resolveIconPathCached(int itemId) {
+        String cached = resolvedIconCache.get(itemId);
+        if (cached != null) return cached;
+        String key = iconKeyFor(itemId);
+        String p = key.isEmpty() ? "" : iconPathForKey(key);
+        resolvedIconCache.put(itemId, p);
+        return p;
+    }
+
+    /** R32: ONE stderr line per distinct broken id per session (the held
+     *  ghost re-resolves every frame - never a spam). The empty-slot id 0
+     *  never reports: that resolution is intentional, not a broken asset. */
+    private static void reportMissingIcon(int itemId) {
+        if (!reportedMissingIcons.add(itemId)) return;
+        System.err.println("[rml-icon] MISSING ASSET: id=" + itemId
+            + " key=" + iconKeyFor(itemId)
+            + " src=\"\" -> fallback=" + MISSING_ICON_PATH
+            + " (no staged PNG)");
     }
 
     // ============================================================================
@@ -585,6 +699,17 @@ public final class RmlUi implements Ui.Host {
             pushText("settings.tab", kitScreen);
         }
         nShow(doc, 0b11); // exclusive show + focus
+        // R30: the exclusive show hides every other document (bridge law),
+        // including the tooltip overlay - re-assert it so hover tooltips stay
+        // live on the newly opened screen (same coexistence law as toasts).
+        nShow("tooltip", 0b00);
+        // R30: a screen switch hides the hovered rows without firing their
+        // mouseout (the doc is hidden, not un-hovered), so a tooltip lit on
+        // the previous screen would float stale over the new one (proven:
+        // the ui-scale evidence captures carried a lit Field-Bench tooltip
+        // from the crafting step). Clear the shared tooltip state on every
+        // screen open - the new screen's rows relight it on their own hover.
+        pushNum("ui.tipVisible", 0.0);
         bf.ui.prod.Screens.onOpen(kitScreen);
         syncScreenBindings(kitScreen);
     }
@@ -594,6 +719,12 @@ public final class RmlUi implements Ui.Host {
         if (!booted || stack.isEmpty()) return;
         Ui.returnHeldToInventory();
         String popped = stack.remove(stack.size() - 1);
+        // R29 (modal hygiene): every exit from the confirm doc must reset
+        // the generic-confirm state, or a cancelled NEW WORLD confirm
+        // poisons the next display-mode confirm footer.
+        if ("confirm".equals(popped)) {
+            bf.ui.prod.Screens.resetConfirmState();
+        }
         if (!stack.isEmpty()) {
             openScreen(current());
         } else {
@@ -606,6 +737,11 @@ public final class RmlUi implements Ui.Host {
         if (!booted) return;
         Ui.returnHeldToInventory();
         for (String s : stack) {
+            // R29 (modal hygiene): same reset as pop() for the stack-clearing
+            // exit (nav.continue / Ui.close() paths).
+            if ("confirm".equals(s)) {
+                bf.ui.prod.Screens.resetConfirmState();
+            }
             nHide(SETTINGS_TABS.contains(s) ? "settings" : s);
         }
         stack.clear();
@@ -622,6 +758,17 @@ public final class RmlUi implements Ui.Host {
             displayConfirmVisible = false;
             pop();
             return;
+        }
+        // R29 (nested modal): the armor FITTING picker is modal to its own
+        // screen - ESC must close the picker first, not the whole armor
+        // screen (and the model state must go through the real action so
+        // the stale COMPARE card clears too).
+        if ("armor".equals(current())) {
+            Object pickerOpen = KitDocument.MODEL.get("armor.pickerOpen");
+            if (Boolean.TRUE.equals(pickerOpen)) {
+                handleUiEvent("armor", "", "armor.pickerClose", null, -1, 0, 0, 0);
+                return;
+            }
         }
         if (stack.size() > 1) {
             pop();
@@ -998,20 +1145,21 @@ public final class RmlUi implements Ui.Host {
     }
 
     /**
-     * Called by the native bridge (render thread). JNI contract:
-     * (doc, id, action, value, index, type, button)V - the native forwarder
-     * passes the mouse button in the last slot.
+     * Called by the native bridge (render thread). JNI contract (R28-verify
+     * F2): (doc, id, action, value, index, type, button, mods)V - the native
+     * forwarder passes the mouse button and the GLFW-bit modifier state
+     * (SHIFT=1, CONTROL=2, ALT=4, SUPER=8) captured at press time.
      */
     public static void onUiEvent(String doc, String id, String action, String value,
-                                 int index, int type, int button) {
+                                 int index, int type, int button, int mods) {
         RmlUi ui = instance;
         if (ui == null || !ui.booted) return;
         ui.handleUiEvent(doc, id, action == null ? null : normalizeAction(action),
-            value, index, type, button);
+            value, index, type, button, mods);
     }
 
     private void handleUiEvent(String doc, String id, String action, String value,
-                               int index, int type, int button) {
+                               int index, int type, int button, int mods) {
         switch (action == null ? "" : action) {
             case "set.row.toggle" -> bf.ui.prod.Screens.onSettingValue(id, Boolean.class, null);
             case "set.row.option" -> bf.ui.prod.Screens.onSettingValue(id, String.class, value);
@@ -1039,21 +1187,21 @@ public final class RmlUi implements Ui.Host {
                 if (displayConfirmVisible) {
                     finishDisplayConfirm(true);
                 } else {
-                    bf.ui.prod.Screens.onAction("confirm.keep", null, -1, button, 0);
+                    bf.ui.prod.Screens.onAction("confirm.keep", null, -1, button, mods);
                 }
             }
             case "confirm.revert" -> {
                 if (displayConfirmVisible) {
                     finishDisplayConfirm(false);
                 } else {
-                    bf.ui.prod.Screens.onAction("confirm.revert", null, -1, button, 0);
+                    bf.ui.prod.Screens.onAction("confirm.revert", null, -1, button, mods);
                 }
             }
             default -> {
                 // the real action router: nav.*, pause.*, inv.*, craft.*,
                 // armor.*, codex.*, kb.* - exactly the Kit contract
                 try {
-                    bf.ui.prod.Screens.onAction(action, null, index, button, 0);
+                    bf.ui.prod.Screens.onAction(action, null, index, button, mods);
                 } catch (Throwable t) {
                     oncePerSecondError("onAction", t);
                 }
@@ -1075,7 +1223,9 @@ public final class RmlUi implements Ui.Host {
     @Override
     public void mouseDown(int button, int mods) {
         if (!booted) return;
-        nMouseButtonDown(button);
+        // R28-verify F2: mods ride into the core now (the bridge repacks them
+        // onto every forwarded event) - shift-click quick-move needs this.
+        nMouseButtonDownMods(button, mods);
     }
 
     @Override
@@ -1167,6 +1317,7 @@ public final class RmlUi implements Ui.Host {
         if (!booted || stack.isEmpty()) return;
         long t0 = System.nanoTime();
         nRender();
+        paintArmorPaperDoll();
         lastRenderNanos = System.nanoTime() - t0;
         if (Double.isNaN(emaRenderNanos)) {
             emaRenderNanos = lastRenderNanos;
@@ -1198,6 +1349,49 @@ public final class RmlUi implements Ui.Host {
 
     private bf.gfx.Ui2D veil2d;
 
+    /** R29 FIX (armor paperdoll parity): the Kit host paints the live 3D
+     * paperdoll into its doll rect (KitApp.paintPaperDoll), but this host
+     * rendered the armor screen's doll-area as an EMPTY inset box while
+     * its caption claimed live compositing. After the native UI pass,
+     * paint the REAL doll (the same Main.renderPaperDoll service) through
+     * the element's own computed rect: visible bounds, focus bounds and
+     * hit-test bounds stay identical because the rect comes from the same
+     * native layout the click path uses. */
+    private void paintArmorPaperDoll() {
+        if (!"armor".equals(current())) return;
+        var svc = Ui.services();
+        if (svc == null) return;
+        try {
+            float[] box = elementBox("armor", "doll-area");
+            if (box == null || box[2] < 16 || box[3] < 16) return;
+            // R29 FIX (transform offset): the bridge's GetAbsoluteOffset is a
+            // PRE-TRANSFORM layout offset - the 960px shell wrapper centers
+            // itself with left:50% + translateX(-50%), so the reported offset
+            // sits SHELL_W/2 right of where the chrome actually renders.
+            // visual = reported - SHELL_W/2 for every shell-width document.
+            // R30: the shells are dp units now, so the wrapper renders at
+            // SHELL_W * effectiveDensity px - the correction scales with it.
+            float dens = Math.max(0.5f, effectiveDensity);
+            float x = box[0] - (SHELL_W * dens) / 2.0f;
+            float y = box[1];
+            if (System.nanoTime() - lastDollBoxLogNanos > 5_000_000_000L) {
+                lastDollBoxLogNanos = System.nanoTime();
+                System.out.println("[r29] doll-area raw box=" + box[0] + "," + box[1] + " " + box[2]
+                    + "x" + box[3] + " -> corrected x=" + x);
+            }
+            var doll = svc.designBridge();
+            if (doll == null) return;
+            // inset by the panel border so the native chrome stays visible
+            doll.renderPaperDoll(x + 3, y + 3, box[2] - 6, box[3] - 6,
+                fbW, fbH, svc.equipment());
+        } catch (Throwable t) {
+            // a broken doll must never take the armor screen down
+            // (same containment law as KitApp.paintPaperDoll)
+        }
+    }
+
+    private long lastDollBoxLogNanos;
+
     // ---- toasts --------------------------------------------------------------------
     private void pushToasts() {
         var toasts = Ui.toastSnapshot();
@@ -1226,6 +1420,18 @@ public final class RmlUi implements Ui.Host {
         // (data-visible="ui_heldVisible == 1") - push the real state, not
         // just the nShow/nHide of the overlay document.
         pushNum("ui.heldVisible", held ? 1.0 : 0.0);
+        // R33: the reduced-motion class law. CHANGE-GATED on purpose: a raw
+        // MODEL.set every frame would bump the revision counter and force
+        // the per-frame push scan - the row flips rarely, so the push rides
+        // the heldVisible cadence with a private edge detector. When it
+        // flips, every document body carries data-class-reduced-motion and
+        // gains the class the same frame: the .reduced-motion * rule
+        // (transition:none; animation:none) takes over the flow pulses.
+        boolean rm = bf.gfx.Settings.get().bool("reducedMotion", false);
+        if (rm != lastReducedMotion) {
+            lastReducedMotion = rm;
+            bf.ui.kit.KitDocument.MODEL.set("ui.reducedMotion", rm ? 1 : 0);
+        }
         if (!held) {
             if (ghostShown) {
                 nHide("ghost");
@@ -1314,6 +1520,12 @@ public final class RmlUi implements Ui.Host {
             effectiveDensity = eff;
             nSetDensity(eff);
         }
+    }
+
+    /** R30: the live density (probes/gate read this to prove the uiScale
+     *  law end to end; -1.0 before the first rebuild). */
+    public float effectiveDensity() {
+        return effectiveDensity;
     }
 
     /** R25: the display.uiScale consumer (SettingsRegistry.apply routes
@@ -1468,6 +1680,9 @@ public final class RmlUi implements Ui.Host {
     private static native void nMouseMoved(int x, int y);
 
     private static native void nMouseButtonDown(int button);
+
+    /** R28-verify F2: press with the live modifier state (GLFW bits). */
+    private static native void nMouseButtonDownMods(int button, int mods);
 
     private static native void nMouseButtonUp(int button);
 

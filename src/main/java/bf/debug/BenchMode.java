@@ -3,6 +3,9 @@ package bf.debug;
 import bf.Main;
 import bf.entity.MobManager;
 import bf.game.GameState;
+import bf.gfx.GlDebugHook;
+import bf.gfx.GlTimerRing;
+import bf.perf.PerfEvents;
 import bf.world.ChunkManager;
 import bf.world.World;
 import java.io.FileWriter;
@@ -11,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL45C;
 
 /**
  * R14 E2 - REPRODUCIBLE BENCHMARK SCENARIOS (--bench <scenario> [seconds]).
@@ -50,6 +54,13 @@ public final class BenchMode {
     private static final List<String> csv = new ArrayList<>();
     private static String reportPath = "bench_report.csv";
     private static long setupNanos;
+    // R32 instrumentation (PERFORMANCE doc §7): the --gl-debug opt-in flag,
+    // the per-frame CSV path and the measure-window bookkeeping for it.
+    private static boolean glDebug;
+    private static String framesCsvPath = "bench_frames.csv";
+    private static BenchCsvWriter framesCsv;
+    private static double lastMeasureFrameNow;
+    private static long lastGcPauseTotalMs;
 
     private BenchMode() {
     }
@@ -73,6 +84,19 @@ public final class BenchMode {
             if (args[i] != null && args[i].startsWith("--bench-out=")) {
                 reportPath = args[i].substring("--bench-out=".length());
             }
+            // R32 instrumentation (PERFORMANCE doc §7): the opt-in GL debug
+            // callback (perf/error-filtered) + the per-frame CSV path.
+            if (args[i] != null && args[i].equals("--gl-debug")) {
+                glDebug = true;
+            }
+            if (args[i] != null && args[i].startsWith("--bench-frames-out=")) {
+                framesCsvPath = args[i].substring("--bench-frames-out=".length());
+            }
+        }
+        // R32 instrumentation (PERFORMANCE doc §7): env fallback for harnesses
+        // that cannot pass JVM args through (the BF_SYNC_MESH style: "1" = on).
+        if (!glDebug && "1".equals(System.getenv("BF_GL_DEBUG"))) {
+            glDebug = true;
         }
         if (enabled) {
             System.out.println("[bench] mode=" + scenario + " measure=" + measureSeconds
@@ -127,11 +151,19 @@ public final class BenchMode {
                     phase = 2;
                     phaseStart = now;
                     frameIdx = 0;
+                    // R32 instrumentation (PERFORMANCE doc §7): arm the
+                    // instruments at the START of the measure window - GL is
+                    // live on this thread here, unlike configure().
+                    lastMeasureFrameNow = now;
+                    startInstruments();
                 }
             }
             case 2 -> {
                 driveOrbit(p, now);
                 frameIdx++;
+                // R32 instrumentation (PERFORMANCE doc §7): one CSV row + one
+                // JFR frame-phase event per measure frame.
+                writeMeasureFrame(world, now);
                 if (now - phaseStart >= measureSeconds) {
                     report(world, manager);
                     phase = 3;
@@ -312,7 +344,119 @@ public final class BenchMode {
             System.out.println("[bench] csv write failed: " + e);
         }
         System.out.println("[bench] csv row appended to " + reportPath);
+        stopInstruments();
         Main.requestQuit();
+    }
+
+    // ------------------------------------------------------------------
+    // R32 instrumentation (PERFORMANCE doc §7): the three instruments wired
+    // around the measure window. configure() runs PRE-GL (Main calls it
+    // before GLFW init), so everything GL-touching happens here, on the
+    // render thread, at the warmup -> measure boundary.
+    // ------------------------------------------------------------------
+
+    /** Arms the --gl-debug hook, the GL timer ring and the per-frame CSV at
+     * the start of the measure window. Never throws. */
+    private static void startInstruments() {
+        if (glDebug) {
+            // Replaces Main's boot callback for the rest of the process (GL
+            // keeps ONE callback - GlDebugHook's header documents the law);
+            // --gl-debug exists precisely to swap in the perf/error filter.
+            GlDebugHook.attach(true, true);
+        }
+        // llvmpipe/softpipe/SVGA3D: GPU timer values are meaningless - the
+        // ring skips polling there (gl_query_not_ready_count stays 0).
+        GlTimerRing.setSoftwareRenderer(Main.isSoftwareGL());
+        // Arm the 8-pass ring for the next wiring round (Renderer's own
+        // terrain/water/post section queries stay the live ones - only one
+        // GL_TIME_ELAPSED may be active at a time, and this harness owns no
+        // pass boundaries to bracket).
+        GlTimerRing.ensureInit(GlTimerRing.PASSES);
+        lastGcPauseTotalMs = bf.gfx.GcMonitor.totalPauseMs();
+        String vendor = "?", renderer = "?", version = "?";
+        try {
+            String v = GL45C.glGetString(GL45C.GL_VENDOR);
+            String r = GL45C.glGetString(GL45C.GL_RENDERER);
+            String ver = GL45C.glGetString(GL45C.GL_VERSION);
+            vendor = v == null ? "?" : v;
+            renderer = r == null ? "?" : r;
+            version = ver == null ? "?" : ver;
+        } catch (Throwable t) {
+            // no context strings: the header keeps the "?" markers
+        }
+        StringBuilder jvmArgs = new StringBuilder();
+        try {
+            for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                if (jvmArgs.length() > 0) jvmArgs.append(' ');
+                jvmArgs.append(a);
+            }
+        } catch (Throwable t) {
+            // some runtimes hide input arguments: the header keeps what it got
+        }
+        try {
+            framesCsv = BenchCsvWriter.open(java.nio.file.Paths.get(framesCsvPath),
+                vendor, renderer, version, "bench:" + scenario, jvmArgs.toString());
+            System.out.println("[bench] per-frame csv -> " + framesCsvPath
+                + " (format " + BenchCsvWriter.FORMAT + ")"
+                + (glDebug ? " + gl-debug perf/error filter" : ""));
+        } catch (Throwable t) {
+            System.out.println("[bench] per-frame csv open failed: " + t);
+            framesCsv = null;
+        }
+    }
+
+    /** One CSV row + one JFR frame-phase event per measure frame. Sources
+     * all live on this thread: PerfTrace phases 6/7 are entered AND exited
+     * earlier in this same frame (drainFinished inside manager.update,
+     * autosave inside Main's frame tail), so their accumulators hold this
+     * frame's totals when read here. */
+    private static void writeMeasureFrame(World world, double now) {
+        double cpuMs = lastMeasureFrameNow > 0.0 ? (now - lastMeasureFrameNow) * 1000.0 : 0.0;
+        lastMeasureFrameNow = now;
+        long gcTotal = bf.gfx.GcMonitor.totalPauseMs();
+        double gcMs = Math.max(0.0, (double)(gcTotal - lastGcPauseTotalMs));
+        lastGcPauseTotalMs = gcTotal;
+        double drainChunksMs = PerfTrace.I.phaseMsSoFar(PerfTrace.VBO_UPLOAD);
+        double saveCaptureMs = PerfTrace.I.phaseMsSoFar(PerfTrace.AUTOSAVE);
+        int relightQ = world.relightQueueSize();
+        // R33: the relight_dropped column goes live - the World's shed
+        // counter (Ticket 4's acceptance metric; 0 in a normal session).
+        int relightDropped = (int)Math.min(2147483647L, world.relightShedTotal());
+        PerfEvents.framePhase("bench_measure", (long)(cpuMs * 1_000_000.0));
+        if (framesCsv != null) {
+            // Columns whose subsystem probes are not wired in this round are
+            // honest zeros - the COLUMN CONTRACT is frozen now and the
+            // senders arrive with their subsystem patches: gi_upload_bytes +
+            // gi_upload_cpu_ms (the Renderer's giDirty light-section upload
+            // counter),
+            // relight_dropped (World relight-queue accounting), wal_ms (the
+            // save-system WAL probe). drain_chunks_ms (ChunkManager's
+            // budgeted mesh drain) and save_capture_ms (Main's autosave
+            // window) are live already.
+            framesCsv.row(frameIdx, cpuMs, Main.gpuTotalMs(), gcMs,
+                bf.gfx.GcMonitor.allocMbPerSec(),
+                0L, 0.0, relightQ, relightDropped,
+                drainChunksMs, saveCaptureMs, 0.0,
+                GlTimerRing.notReadyCount());
+        }
+    }
+
+    /** Closes the per-frame CSV (flush-on-close) and frees the ring's query
+     * objects. The --gl-debug hook stays attached through the teardown that
+     * follows (final save + context destroy) - it still logs GL errors. */
+    private static void stopInstruments() {
+        if (framesCsv != null) {
+            long n = framesCsv.rows();
+            long fails = framesCsv.failureCount();
+            try {
+                framesCsv.close();
+            } catch (Throwable ignore) {
+            }
+            System.out.println("[bench] per-frame csv closed: " + n + " rows, "
+                + fails + " write failure(s)");
+            framesCsv = null;
+        }
+        GlTimerRing.destroy();
     }
 
     /** minimal camera handle so BenchMode never owns a player reference. */

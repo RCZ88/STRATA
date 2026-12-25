@@ -3,13 +3,13 @@
         <link type="text/rcss" href="strata.rcss"/>
         <title>BOOT</title>
     </head>
-    <body class="screen" data-model="ui" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(6, 9, 12, 0.92);">
+    <body class="screen" data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(6, 9, 12, 0.92);">
         <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;" class="u-col" >
-            <div class="u-col" style="gap: 18px; align-items: center;">
+            <div class="u-col" style="gap: 18dp; align-items: center;">
                 <div class="st-topbar-kicker">STRATA</div>
-                <h1 style="font-size: 40px;">FIELD SURVEY</h1>
+                <h1 style="font-size: 40dp;">FIELD SURVEY</h1>
                 <div class="st-band"/>
-                <div class="st-progress" style="width: 320px;">
+                <div class="st-progress" style="width: 320dp;">
                     <div class="fill" data-style-width="(boot_progress01 * 100) + '%'"/>
                 </div>
                 <span class="microlabel">{{boot_stage}}</span>

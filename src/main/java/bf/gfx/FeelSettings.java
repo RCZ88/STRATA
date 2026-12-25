@@ -31,8 +31,9 @@ public final class FeelSettings {
    public static volatile float flashClamp = 1.0F;
    /** TP shoulder offset (meters, 0..0.6) */
    public static volatile float tpShoulder = 0.32F;
-   /** TP boom distance (meters, 2.0..5.0) */
-   public static volatile float tpDistance = 3.2F;
+   /** TP boom distance (meters). R28 W5: 3.2 -> 5.0 default (row range
+    * 3.0..8.0) — the operator's "camera too close" report. */
+   public static volatile float tpDistance = 5.0F;
    /** TP combat zoom (boom * 0.75 while attacking/locked on a close target) */
    public static volatile boolean tpCombatZoom = true;
 
@@ -48,7 +49,7 @@ public final class FeelSettings {
          hitstopScale = (float) s.num("feelHitstopScale", 1.0);
          flashClamp = (float) s.num("feelFlashClamp", 1.0);
          tpShoulder = (float) s.num("tpShoulder", 0.32);
-         tpDistance = (float) s.num("tpDistance", 3.2);
+         tpDistance = (float) s.num("tpDistance", 5.0);
          tpCombatZoom = s.bool("tpCombatZoom");
       } catch (Throwable ignored) {
          // headless / pre-boot: the canon defaults stand

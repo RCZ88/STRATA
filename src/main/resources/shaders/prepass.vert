@@ -12,6 +12,10 @@ layout(location = 6) in float aAO;
 layout(location = 7) in float aEmis;
 
 uniform mat4 uVP;
+// R28: the wind state chunk.vert sways by - set by Renderer right beside
+// the chunk shader's own copies so the two passes can never disagree.
+uniform vec2 uWindDir;
+uniform float uWindPhase;
 // shared UBO: u_time drives the identical vegetation sway as chunk.vert
 layout(std140, binding = 0) uniform GameplayStateUBO {
     float u_time;
@@ -30,12 +34,18 @@ out vec3 vNormal;
 
 void main() {
     vec3 p = aPos;
+    // R28 (texture-glitch RC#3): sway math now mirrors chunk.vert EXACTLY
+    // (same uWindPhase clock + same uWindDir-axis displacement). The old
+    // phase-0, x/z-only formula desynced this depth prepass from the color
+    // pass the moment windPhase advanced, so GTAO/GI/SSR read a differently
+    // swayed surface than the scene draws -> animated dark seams hugging
+    // every swaying trunk/canopy face.
     if (aAO > 1.5 && aAO < 6.0) {   // sway markers only - power/stress bands (8..23) never wobble
         float amt = (aAO - 1.5) * 0.55;
-        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7);
-        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4);
-        p.x += w1 * 0.055 * amt;
-        p.z += w2 * 0.045 * amt;
+        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
+        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
+        vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
+        p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
     }
     vUV = aUV;
     vLayer = int(floor(aLayer + 0.5));

@@ -520,6 +520,10 @@ public final class StructureLoader {
       var2.cellOrient = new byte[var14];
       var2.cellDamage = new byte[var14];
       var2.cellLight = new byte[var14];
+      // DesignBridge natural_column stores its fractional top (H/16) in
+      // packed bits 55..58. Keep it separate from the legacy 8-bit
+      // orientation channel so the renderer can consume the export exactly.
+      var2.cellTopSixteenths = new byte[var14];
       // ROUND 9: occupied-space bookkeeping - the declared size is a bounding
       // box, NOT the occupied space. Track the real extents of the cells.
       int r9occMinX = Integer.MAX_VALUE, r9occMinY = Integer.MAX_VALUE, r9occMinZ = Integer.MAX_VALUE;
@@ -586,6 +590,7 @@ public final class StructureLoader {
          var2.cellMat[var15] = (byte)((int)(var18 & 65535L));
          var2.cellForm[var15] = (byte)((int)(var18 >> 16 & 63L));
          var2.cellOrient[var15] = (byte)((int)(var18 >> 22 & 255L));
+         var2.cellTopSixteenths[var15] = (byte)((int)(var18 >> 55 & 15L));
          // ROUND 10 FIX (caught by the Studio-parity check): the old read
          // `packed >> 48 & 255` mixed CLADMASK bit 48, CRACK bits 49-50 AND
          // the LIGHT bits 51-54 into one byte (cells read "damage 40/48/64"
@@ -1310,9 +1315,14 @@ public final class StructureLoader {
                      var2.setBlockRaw(var45, var39, var46, var48);
                      varWritten++;
                      int var49 = var3.cellForm[var30] & 63;
-                     if (var49 > 0 && var49 <= 12 && var48 != 110) {
+                     if (var49 > 0 && var49 <= 14 && var48 != 110) {
                         int var24 = var3.cellOrient[var30] & 63;
-                        var2.setShape(var45, var39, var46, var49 | var24 << 6);
+                        int var25 = var3.cellTopSixteenths[var30] & 15;
+                        // 0x10000 marks a structure-export shape. It keeps
+                        // legacy runtime shapes with the same form IDs intact
+                        // while allowing rows 12..14 to use DesignBridge's
+                        // locked geometry and natural-column top metadata.
+                        var2.setShape(var45, var39, var46, var49 | var24 << 6 | var25 << 12 | 0x10000);
                      }
                   }
                }
@@ -1806,6 +1816,7 @@ public final class StructureLoader {
       /** ROUND 10: the packed record's light bits 51-54 (studio
        * `material ... light=N`), extracted per cell. 0 = no authored light. */
       public byte[] cellLight;
+      public byte[] cellTopSixteenths;
       public String lore = "";
       // ROUND 8 FIX (COMMIT 2B): the structure's own trunk column - the (x,z)
       // column carrying the most cells (ties: smallest x, then z), computed

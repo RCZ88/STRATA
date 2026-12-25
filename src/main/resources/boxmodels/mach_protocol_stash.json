@@ -1,0 +1,290 @@
+{
+  "name": "Protocol Stash",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11,
+            0,
+            -9
+          ],
+          "size": [
+            22,
+            2,
+            18
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "body",
+      "pivot": [
+        0,
+        2,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9,
+            2,
+            -7
+          ],
+          "size": [
+            18,
+            24,
+            14
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -10,
+            26,
+            -8
+          ],
+          "size": [
+            20,
+            2,
+            16
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -6,
+            22,
+            7
+          ],
+          "size": [
+            12,
+            2,
+            1
+          ],
+          "color": "#2a2d33"
+        },
+        {
+          "origin": [
+            -9,
+            5,
+            7
+          ],
+          "size": [
+            18,
+            1,
+            1
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "door",
+      "pivot": [
+        -9,
+        2,
+        7
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9,
+            4,
+            7
+          ],
+          "size": [
+            18,
+            20,
+            2
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            5,
+            12,
+            9
+          ],
+          "size": [
+            3,
+            4,
+            2
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            5,
+            18,
+            9
+          ],
+          "size": [
+            4,
+            5,
+            1
+          ],
+          "color": "#32e6ff"
+        }
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "dial",
+      "pivot": [
+        1,
+        14,
+        9
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1,
+            12,
+            9
+          ],
+          "size": [
+            4,
+            4,
+            2
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "door"
+    },
+    {
+      "name": "lights",
+      "pivot": [
+        0,
+        27,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2,
+            27,
+            8
+          ],
+          "size": [
+            2,
+            2,
+            1
+          ],
+          "color": "#4e7d70"
+        },
+        {
+          "origin": [
+            0,
+            27,
+            8
+          ],
+          "size": [
+            2,
+            2,
+            1
+          ],
+          "color": "#d94814"
+        },
+        {
+          "origin": [
+            2,
+            27,
+            8
+          ],
+          "size": [
+            2,
+            2,
+            1
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "body"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        10,
+        1,
+        8
+      ]
+    }
+  },
+  "animations": {
+    "vault_dial": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.5,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "t": 1.0,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            180
+          ]
+        },
+        {
+          "t": 1.5,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            270
+          ]
+        },
+        {
+          "t": 2.0,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            360
+          ]
+        },
+        {
+          "t": 3.0,
+          "bone": "dial",
+          "rot": [
+            0,
+            0,
+            360
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -4,7 +4,20 @@
 # Usage: scripts/r23/compile_only.sh   -> exit 0 = compile OK
 set -uo pipefail
 ROOT="/home/z/my-project/blockforge"
-JDK="/home/z/my-project/tools/jdk-21.0.13.1+2"
+# R27b: JDK resolution must survive sandbox recycles (the tools/ path and /tmp
+# both get pruned). Resolve in order: JAVA_HOME -> tools/ -> /tmp candidates.
+JDK=""
+for cand in "${JAVA_HOME:-}" \
+            "/home/z/my-project/tools/jdk-21.0.13.1+2" \
+            /tmp/jdk-21.0.13.1+2 \
+            /tmp/jdkdl/jdk-21.0.13.1+2 \
+            /tmp/jdkdl/jdk-21*; do
+  if [ -n "$cand" ] && [ -x "$cand/bin/javac" ]; then JDK="$cand"; break; fi
+done
+if [ -z "$JDK" ]; then
+  echo "COMPILE FAILED: no JDK 21 with javac found (set JAVA_HOME or re-download per CONTEXT_HANDOFF.md §3c)"
+  exit 1
+fi
 JAVAC="$JDK/bin/javac"
 CP="$ROOT/src/main/resources"
 for j in "$ROOT"/lib/*.jar; do CP="$CP:$j"; done

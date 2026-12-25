@@ -21,6 +21,7 @@ rmlui_prod/tex/grain.png
 rmlui_prod/tex/grid.png
 rmlui_prod/tex/hairline.png
 rmlui_prod/tex/hazard.png
+rmlui_prod/tex/items/_missing.png
 rmlui_prod/tex/items/abyssal_chitin.png
 rmlui_prod/tex/items/abyssal_kelp.png
 rmlui_prod/tex/items/abyssal_lens.png
@@ -106,6 +107,7 @@ rmlui_prod/tex/items/armor_vanguard_sluice_mk3_head.png
 rmlui_prod/tex/items/armor_vanguard_sluice_mk3_legs.png
 rmlui_prod/tex/items/ash_soil.png
 rmlui_prod/tex/items/ashen_bloom_thorn.png
+rmlui_prod/tex/items/ballast_winch_pendulum.png
 rmlui_prod/tex/items/barred_vent_screen.png
 rmlui_prod/tex/items/basalt.png
 rmlui_prod/tex/items/bedrock.png
@@ -139,6 +141,7 @@ rmlui_prod/tex/items/camp_transformer_box.png
 rmlui_prod/tex/items/capacitor_bank.png
 rmlui_prod/tex/items/cast_concrete_brut.png
 rmlui_prod/tex/items/catenary_power_pylon.png
+rmlui_prod/tex/items/cavitation_implosion_bell.png
 rmlui_prod/tex/items/cedar_canopy_plate.png
 rmlui_prod/tex/items/cedar_refinery_resin.png
 rmlui_prod/tex/items/cedar_timber.png
@@ -177,6 +180,7 @@ rmlui_prod/tex/items/coral_pink.png
 rmlui_prod/tex/items/cornflower.png
 rmlui_prod/tex/items/corridor_sconce_block.png
 rmlui_prod/tex/items/cracked_stone_bricks.png
+rmlui_prod/tex/items/crucible_vacuum_forge.png
 rmlui_prod/tex/items/crushed_cupric.png
 rmlui_prod/tex/items/crushed_ferric.png
 rmlui_prod/tex/items/cupric_billet.png
@@ -186,8 +190,11 @@ rmlui_prod/tex/items/cutter_blade.png
 rmlui_prod/tex/items/dandelion.png
 rmlui_prod/tex/items/dead_bush.png
 rmlui_prod/tex/items/deepslate.png
+rmlui_prod/tex/items/diamond_axe.png
 rmlui_prod/tex/items/diamond_block.png
 rmlui_prod/tex/items/diamond_ore.png
+rmlui_prod/tex/items/diamond_pickaxe.png
+rmlui_prod/tex/items/diamond_shovel.png
 rmlui_prod/tex/items/diamond_sword.png
 rmlui_prod/tex/items/dielectric_spore_gel.png
 rmlui_prod/tex/items/diorite.png
@@ -203,6 +210,7 @@ rmlui_prod/tex/items/ferric_billet.png
 rmlui_prod/tex/items/field_tether_stake.png
 rmlui_prod/tex/items/floodlight_tower.png
 rmlui_prod/tex/items/flora_prop.png
+rmlui_prod/tex/items/fold_axis_singularity.png
 rmlui_prod/tex/items/forge_hearth_grate.png
 rmlui_prod/tex/items/foundry_riveted_steel.png
 rmlui_prod/tex/items/frozen_titanium.png
@@ -218,22 +226,30 @@ rmlui_prod/tex/items/gravel.png
 rmlui_prod/tex/items/grid_lamp.png
 rmlui_prod/tex/items/grid_lamp_off.png
 rmlui_prod/tex/items/grove_spore_cap.png
+rmlui_prod/tex/items/harmonic_gyro_vane.png
 rmlui_prod/tex/items/hay_bale.png
 rmlui_prod/tex/items/hazard_enamel.png
 rmlui_prod/tex/items/hazard_guide_trim.png
+rmlui_prod/tex/items/heliostat_prism_loom.png
 rmlui_prod/tex/items/hex_bench_basalt.png
 rmlui_prod/tex/items/highbay_sodium_panel.png
 rmlui_prod/tex/items/hollow_reed_tube.png
+rmlui_prod/tex/items/hydraulic_anvil_clamp.png
 rmlui_prod/tex/items/hydro_turbine.png
 rmlui_prod/tex/items/ice.png
+rmlui_prod/tex/items/induction_arc_bola.png
 rmlui_prod/tex/items/industrial_floor_grate.png
+rmlui_prod/tex/items/iron_axe.png
 rmlui_prod/tex/items/iron_block.png
 rmlui_prod/tex/items/iron_ore.png
+rmlui_prod/tex/items/iron_pickaxe.png
 rmlui_prod/tex/items/iron_pine_needle.png
 rmlui_prod/tex/items/iron_pine_trunk.png
+rmlui_prod/tex/items/iron_shovel.png
 rmlui_prod/tex/items/iron_sword.png
 rmlui_prod/tex/items/kelp.png
 rmlui_prod/tex/items/kelp_glow_tip.png
+rmlui_prod/tex/items/kinetic_rim_caster.png
 rmlui_prod/tex/items/lantern.png
 rmlui_prod/tex/items/lapis_block.png
 rmlui_prod/tex/items/lapis_ore.png
@@ -321,6 +337,7 @@ rmlui_prod/tex/items/sand.png
 rmlui_prod/tex/items/sandstone.png
 rmlui_prod/tex/items/sea_lantern.png
 rmlui_prod/tex/items/seagrass.png
+rmlui_prod/tex/items/seam_pinner.png
 rmlui_prod/tex/items/sediment_fill.png
 rmlui_prod/tex/items/shelf_loam.png
 rmlui_prod/tex/items/silica_needle.png
@@ -344,7 +361,10 @@ rmlui_prod/tex/items/spruce_planks.png
 rmlui_prod/tex/items/static_lichen_dust.png
 rmlui_prod/tex/items/stick.png
 rmlui_prod/tex/items/stone.png
+rmlui_prod/tex/items/stone_axe.png
 rmlui_prod/tex/items/stone_bricks.png
+rmlui_prod/tex/items/stone_pickaxe.png
+rmlui_prod/tex/items/stone_shovel.png
 rmlui_prod/tex/items/stone_sword.png
 rmlui_prod/tex/items/strata_core.png
 rmlui_prod/tex/items/sugar_cane.png
@@ -377,6 +397,9 @@ rmlui_prod/tex/items/weathered_iron.png
 rmlui_prod/tex/items/wet_soot.png
 rmlui_prod/tex/items/wheat.png
 rmlui_prod/tex/items/white_tulip.png
+rmlui_prod/tex/items/wooden_axe.png
+rmlui_prod/tex/items/wooden_pickaxe.png
+rmlui_prod/tex/items/wooden_shovel.png
 rmlui_prod/tex/items/wooden_sword.png
 rmlui_prod/tex/items/wool_blue.png
 rmlui_prod/tex/items/wool_red.png
@@ -387,3 +410,4 @@ rmlui_prod/tex/items/yellow_terracotta.png
 rmlui_prod/tex/kit.png
 rmlui_prod/tex/strata-band.png
 rmlui_prod/toasts.rml
+rmlui_prod/tooltip.rml

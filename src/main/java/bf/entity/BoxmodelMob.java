@@ -1,5 +1,6 @@
 package bf.entity;
 
+import bf.gfx.AnimRuntime;
 import bf.gfx.DesignBridge;
 import bf.util.Rng;
 import java.util.HashMap;
@@ -24,6 +25,28 @@ public abstract class BoxmodelMob extends Mob {
    private String eventClip = "";
    private int eventCursor;
    private float eventLastLoopT = -1.0F;
+   /** R28 W4 (A5b, FX CHAIN FIX): the live parsed documents, latched by
+    * ensureBound (MobRenderer calls it every frame per mob; the headless
+    * battery's bindModel/ensureBound does it too). Null until the first
+    * bind - the fx branch then degrades to the generic request. */
+   private static DesignBridge FXBRIDGE;
+   /** R28 W4 (A5b) probe surface (mirrors the pendingCue mailbox): the last
+    * RESOLVED fx request this mob consumed - the AUTHORED name
+    * (params.fx), the particle count (the RECIPE's count when the model's
+    * fx bank carries the name, else today's generic event-count law), the
+    * resolved world anchor, and the recipe color. The LIVE spawn goes to
+    * the renderer's particle system immediately (this cursor runs on the
+    * render thread, where every other burst call site lives); headless
+    * (no renderer) the battery pins the branch through these. */
+   public transient String pendingFxCue;
+   public transient int pendingFxCount;
+   public transient double pendingFxX, pendingFxY, pendingFxZ;
+   public transient float pendingFxR, pendingFxG, pendingFxB;
+   public transient boolean pendingFxFromRecipe;
+   /** R28 W4 (A5b): reused resolve + spawn scratch - zero steady-state
+    * allocation per fx event (Law 7). */
+   private final AnimRuntime.FxSpawn w4fx = new AnimRuntime.FxSpawn();
+   private final double[] w4scratch = new double[3];
    /** W1 OBSERVE (Law 7): forced clip for the deterministic scene runner.
     * Null in every ordinary run; pose() consults it behind a single
     * Observe.ENABLED branch, so it costs nothing when observe is off. */
@@ -49,6 +72,16 @@ public abstract class BoxmodelMob extends Mob {
    }
 
    public static void ensureBound(DesignBridge var0, String var1) {
+      // R28 W4 (A5b, FX CHAIN FIX): latch the live parsed documents - the
+      // fx branch resolves the model's fx recipe bank and the event's
+      // socket/bone anchor through them (the same documents the renderer
+      // draws from). MobRenderer.refreshes this every frame per mob; a
+      // null bridge (headless before any bind) degrades the fx branch to
+      // the generic request.
+      if (var0 != null) {
+         FXBRIDGE = var0;
+      }
+
       if (var0 != null && var1 != null && !CLIPS_BY_MODEL.containsKey(var1)) {
          DesignBridge.Model var2 = var0.model(var1);
          if (var2 != null) {
@@ -162,7 +195,55 @@ public abstract class BoxmodelMob extends Mob {
          } else if ("camera".equals(e.type)) {
             float strength = (float)e.paramD("strength", 0.3);
             this.pendingTrauma = Math.max(this.pendingTrauma, Math.min(0.5F, strength));
+         } else if ("fx".equals(e.type)) {
+            // R28 W4 (A5b, FX CHAIN FIX, hop 2): the branch the audit found
+            // MISSING - 116/141 corpus fx events spawned nothing because
+            // this dispatch had no "fx" case at all. Symmetric to the sfx
+            // branch above; the exactly-once cursor walk is untouched.
+            this.queueFx(e);
          }
+      }
+   }
+
+   /** R28 W4 (A5b, FX CHAIN FIX, hop 2): the mob-lane fx consumer. The
+    * event's AUTHORED name (params.fx, e.g. "chain_trail") routes through
+    * the shared resolver (AnimRuntime.resolveFx): the model's fx recipe
+    * bank drives count/color/color2/size/life/kind, and the event's OWN
+    * socket (bone fallback) anchors the spawn through the same
+    * socketWorldInto the renderer uses for the held-item grip - on the
+    * livePose this cursor's frame inherited (one presentation frame stale
+    * by construction: fireClipCosmeticEvents runs before this frame's
+    * pose rebuild; sub-frame anchor error, invisible at frame rate).
+    * Live, the particles land in the renderer's system right here (the
+    * render thread - the same thread every other burst call site uses);
+    * headless, the resolved request stays on the pendingFx* mailbox.
+    * No recipe + no resolvable anchor = today's generic request (which
+    * before this round spawned NOTHING on this lane). Zero steady-state
+    * allocation per event (Law 7): reused FxSpawn + socket scratch, names
+    * latched by the parse, recipe hexes latched on first use. */
+   private void queueFx(DesignBridge.ClipEvent e) {
+      String fxName = e.paramS("fx", e.name);
+      DesignBridge bridge = FXBRIDGE;
+      bf.gfx.Renderer r = bf.gfx.SettingsRegistry.currentRenderer();
+      if (bridge == null && r != null) {
+         bridge = r.designBridge;
+      }
+
+      String key = bridge != null ? bridge.mobModelKey(this.modelKey()) : this.modelKey();
+      AnimRuntime.resolveFx(bridge, key, fxName, e, this.x, this.y, this.z,
+         (float)Math.toDegrees(-(double)this.yaw), this.renderScale(),
+         this.livePose, this.w4fx, this.w4scratch);
+      this.pendingFxCue = this.w4fx.fxName;
+      this.pendingFxCount = this.w4fx.count;
+      this.pendingFxX = this.w4fx.x;
+      this.pendingFxY = this.w4fx.y;
+      this.pendingFxZ = this.w4fx.z;
+      this.pendingFxR = this.w4fx.r;
+      this.pendingFxG = this.w4fx.g;
+      this.pendingFxB = this.w4fx.b;
+      this.pendingFxFromRecipe = this.w4fx.hasRecipe;
+      if (r != null && r.particles != null) {
+         AnimRuntime.spawnResolvedFx(r.particles, null, this.w4fx);
       }
    }
 

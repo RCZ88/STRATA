@@ -129,7 +129,9 @@ public final class R27Checks {
           rightAt0 && rightAt90 && unit);
       check("r27 arm: whisker lateral offset + the arm floor + retract/extend rates are pinned",
           bf.gfx.ThirdPersonFeel.WHISKER_LATERAL_M == 0.14F
-              && bf.gfx.ThirdPersonFeel.ARM_MIN_M == 0.5F
+              // R28 W5: the arm floor moved 0.5 -> 1.2 m (0.5 sat inside the
+              // character's head/shoulder volume at the eye anchor).
+              && bf.gfx.ThirdPersonFeel.ARM_MIN_M == 1.2F
               && bf.gfx.ThirdPersonFeel.BOOM_RETRACT_RATE > bf.gfx.ThirdPersonFeel.BOOM_EXTEND_RATE);
 
       // =========================================================================

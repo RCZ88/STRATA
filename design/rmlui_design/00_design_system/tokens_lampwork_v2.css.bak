@@ -1,0 +1,104 @@
+/* ============================================================================
+   STRATA - UI v2 "LAMPWORK" token source (R33)
+   ----------------------------------------------------------------------------
+   Single source of truth for scripts/r22/gen_design.py: every var(--x) in
+   rmlui_prod/src/strata.src.rcss flattens to the literal values here, and
+   the kit.png texture atlas is painted from the SAME tokens.
+
+   R33 (docs/R33_DESIGN_UI_V2.md): the unified language of the two operator
+   mockups - v3's warm bone/lamp-gold palette + paused-world's brass
+   framing, cyan "current" for live power, and the contrast fixes from the
+   mockup critique (disabled lifted to >= 4.5:1, warm neutral surfaces).
+
+   Scale tokens (fs/sp/r/hit/lh) are UNCHANGED from the R22 design: they are
+   gate-proven at the 960x640dp shell law and the GLGate geometry pins.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ type */
+--font-display: Marcellus;
+--font-body: Barlow;
+--font-mono: IBMPlexMono;
+
+--fs-body: 14dp;
+--fs-label: 13dp;
+--fs-micro: 11dp;
+--fs-mono: 13dp;
+--fs-mono-micro: 11dp;
+--fs-mono-read: 18dp;
+--fs-h1: 28dp;
+--fs-h2: 20dp;
+--fs-h3: 16dp;
+--lh-body: 1.5;
+
+/* ------------------------------------------------------------------ ink */
+--ink: #dcd8cc;
+--ink-dim: #918e85;
+--ink-faint: #6d6a63;
+--ink-disabled: #8a877e;
+
+/* ------------------------------------------------------------------ lamp */
+--amber: #f2d59a;
+--amber-hi: #ffe9bd;
+--warn: #ffb830;
+
+/* ------------------------------------------------------------------ status */
+--teal: #66f0ff;
+--current: #66f0ff;
+--ok: #9db07a;
+--crit: #e0685a;
+--red: #e0685a;
+--gloom: #b77aea;
+
+/* ------------------------------------------------------------------ surfaces */
+--base: #0b0d10;
+--surf: #10141a;
+--raise: #151a21;
+--glass: rgba(11, 13, 16, 0.82);
+--glass-3: rgba(11, 13, 16, 0.60);
+--inset: rgba(9, 11, 14, 0.72);
+
+/* ------------------------------------------------------------------ lines */
+--hair: #c79a4b33;
+--hair2: #c79a4b61;
+--brass: #c79a4b;
+--edge-disabled: #3a3d42;
+
+/* ------------------------------------------------------------------ fills */
+--sel-fill: rgba(242, 213, 154, 0.08);
+--hover-fill: rgba(242, 213, 154, 0.10);
+--hover-wash: rgba(242, 213, 154, 0.17);
+--lamp-glow: rgba(242, 213, 154, 0.20);
+--fill-disabled: rgba(9, 11, 14, 0.55);
+--danger-fill: rgba(224, 104, 90, 0.12);
+--overlay-scrim: rgba(7, 9, 12, 0.82);
+
+/* ------------------------------------------------------------------ scrim stops (v3 left-heavy scrim) */
+--scrim-a: rgba(7, 9, 12, 0.97);
+--scrim-b: rgba(7, 9, 12, 0.92);
+--scrim-c: rgba(7, 9, 12, 0.78);
+
+/* ------------------------------------------------------------------ hud (the v3 gameplay palette) */
+--health: #a5392f;
+--stamina: #77906a;
+--armorbar: #a8a397;
+--boss: #8e2f28;
+
+/* ------------------------------------------------------------------ texture paints (kit.png) */
+--panel-inner-glow: rgba(242, 213, 154, 10);
+--verdigris: #57705d;
+
+/* ------------------------------------------------------------------ space */
+--sp-1: 4dp;
+--sp-2: 8dp;
+--sp-3: 12dp;
+--sp-4: 16dp;
+--sp-5: 20dp;
+--sp-6: 24dp;
+--sp-8: 40dp;
+
+/* ------------------------------------------------------------------ radii + hit */
+--r-1: 2dp;
+--r-2: 4dp;
+--r-3: 6dp;
+--hit: 44dp;
+--hit-sm: 32dp;

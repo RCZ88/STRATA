@@ -422,6 +422,10 @@ public final class Keybinds {
       REWIND("Z"),
       SHAPE_EXIT("X"),
       HEIGHT_STEP("Y"),
+      // R35: the operative-rig debug cycle (C-key): vanguard -> vein_walker
+      // -> runeblade -> lineman. C was unused (every F-key is owned; audited
+      // against this enum + the raw-key branches in InputController).
+      CHAR_MODEL("C"),
       SLOT_1("1"),
       SLOT_2("2"),
       SLOT_3("3"),

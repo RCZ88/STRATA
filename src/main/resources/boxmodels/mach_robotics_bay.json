@@ -1,0 +1,334 @@
+{
+  "name": "Robotics Bay",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -20,
+            0,
+            -17
+          ],
+          "size": [
+            40,
+            3,
+            34
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -20,
+            3,
+            13
+          ],
+          "size": [
+            40,
+            2,
+            4
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "gantry",
+      "pivot": [
+        0,
+        3,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -20,
+            3,
+            -13
+          ],
+          "size": [
+            4,
+            26,
+            4
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            16,
+            3,
+            -13
+          ],
+          "size": [
+            4,
+            26,
+            4
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -20,
+            29,
+            -14
+          ],
+          "size": [
+            40,
+            4,
+            4
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -6,
+            33,
+            -14
+          ],
+          "size": [
+            12,
+            2,
+            2
+          ],
+          "color": "#ffb830"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "arm_l",
+      "pivot": [
+        -16,
+        29,
+        -9
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -18,
+            27,
+            -10
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -17,
+            15,
+            -8
+          ],
+          "size": [
+            3,
+            12,
+            3
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -19,
+            9,
+            -10
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "gantry"
+    },
+    {
+      "name": "arm_r",
+      "pivot": [
+        16,
+        29,
+        -9
+      ],
+      "cubes": [
+        {
+          "origin": [
+            12,
+            27,
+            -10
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            14,
+            15,
+            -8
+          ],
+          "size": [
+            3,
+            12,
+            3
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            13,
+            9,
+            -10
+          ],
+          "size": [
+            6,
+            6,
+            6
+          ],
+          "color": "#8a6a30"
+        }
+      ],
+      "parent": "gantry"
+    },
+    {
+      "name": "cradle",
+      "pivot": [
+        0,
+        3,
+        4
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -9,
+            3,
+            0
+          ],
+          "size": [
+            18,
+            2,
+            14
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -5,
+            5,
+            3
+          ],
+          "size": [
+            10,
+            4,
+            8
+          ],
+          "color": "#22252a"
+        }
+      ],
+      "parent": "base"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        18,
+        3,
+        15
+      ]
+    }
+  },
+  "animations": {
+    "service_idle": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "arm_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.8,
+          "bone": "arm_l",
+          "rot": [
+            0,
+            0,
+            12
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "arm_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 3.2,
+          "bone": "arm_l",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.0,
+          "bone": "arm_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 0.8,
+          "bone": "arm_r",
+          "rot": [
+            0,
+            0,
+            -12
+          ]
+        },
+        {
+          "t": 1.6,
+          "bone": "arm_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 3.2,
+          "bone": "arm_r",
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

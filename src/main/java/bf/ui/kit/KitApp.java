@@ -75,6 +75,11 @@ public final class KitApp {
 
         /** the live tile atlas (GL array texture name) for slot icons. */
         int atlasTexture();
+
+        /** R35: the RAW DesignBridge (model/clip/socket stats for the
+        *  operative-select screen; null under the legacy harness, which has
+        *  no bridge - the screen then shows NOT LOADED honestly). */
+        default bf.gfx.DesignBridge designBridgeRaw() { return null; }
     }
 
     /** minimal handle so the armor screen can render the paper doll.

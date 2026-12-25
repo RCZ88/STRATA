@@ -31,6 +31,14 @@ public final class Player extends Entity {
    public boolean jump;
    public boolean sneak;
    public boolean sprint;
+   // R28 W6: the climb + glide posture flags (re-asserted by their tick
+   // branches every tick, reset at the movement-chain head; PlayerActions
+   // mirrors them into CLIMB/GLIDE for the TP pose).
+   public boolean climbing;
+   public boolean gliding;
+   /** R28 W6b: the glide's descent clamp (blocks/tick) - a gentle ~1.1 m/s
+    * sink while JUMP is held in a fall. */
+   public static final float GLIDE_FALL_CLAMP_BPT = -0.055F;
    public double swing;
    public float bob;
    /** v5.9.1: bob value at the START of the current tick - lets the renderer
@@ -88,6 +96,13 @@ public final class Player extends Entity {
    public Runnable onLunge;
    public java.util.function.IntConsumer onSlide;
    public double dodgeVx;
+   // R33B (design doc section 2): the R1 five-clip LIVE evasion authority.
+   // dodgeClipIdx >= 0 while a KingTide.DODGE_TABLE clip owns the dodge
+   // (the legacy dodge/roll/airDash executors keep dodgeClipIdx == -1 and
+   // their own pinned CombatClock windows).
+   public int dodgeClipIdx = -1;
+   public double dodgeDirX;
+   public double dodgeDirZ;
    public double dodgeVz;
    private boolean sprintLock;
    private int noPoiseDamageTicks;
@@ -260,11 +275,80 @@ public final class Player extends Entity {
 
    /** WO2 §3: the canon i-frame gate - ms-exact against the sim-domain
     * dodge age, the CombatClock constants the whole engine already uses
-    * (CombatClock.java:21-22). Never a rounded tick count. */
+    * (CombatClock.java:21-22). Never a rounded tick count.
+    * R33B: when a KingTide clip owns the dodge, the clip's ABSOLUTE tick
+    * window (invulnerableAt) is the authority instead - same ms-exact
+    * grammar, per-clip windows (the R1 ruling). */
    public boolean dodgeIframesActive() {
+      if (this.dodgeClipIdx >= 0) {
+         if (this.dodgeTicks <= 0) {
+            return false;
+         }
+         bf.combat.KingTide.DodgeClip var1 = bf.combat.KingTide.DODGE_TABLE[this.dodgeClipIdx];
+         return var1.invulnerableAt(var1.durationTicks - this.dodgeTicks);
+      }
       return this.dodgeTicks > 0
          && this.dodgeAgeMs >= bf.CombatClock.DODGE_IFRAME_START_MS
          && this.dodgeAgeMs < bf.CombatClock.DODGE_IFRAME_END_MS;
+   }
+
+   /** R33B (design doc section 2): the R1 five-clip LIVE evasion executor.
+    * KingTide.DODGE_TABLE[clipIdx] owns the duration, the ABSOLUTE i-frame
+    * tick window, the stamina cost, and the authored distance + ease
+    * curve. Displacement integrates the curve exactly: the fire ships
+    * step 1, every ager tick ships the next delta, total == distanceM.
+    *
+    * Entry gates: stagger/death are the CALLER's (PlayerActions); here it
+    * is mutual exclusion with every committed verb. The ground clips
+    * (roll_forward idx 3, slide idx 4) additionally refuse airborne /
+    * water / flight - the caller falls back to the side dodge, which is
+    * exactly the pinned dash-stroke water law (EngineR2Checks G-A4.5). */
+   public boolean dodgeClip(int clipIdx, double dx, double dz) {
+      bf.combat.KingTide.DodgeClip clip = bf.combat.KingTide.DODGE_TABLE[clipIdx];
+      if (this.staggerTicks > 0 || this.dodgeTicks > 0 || this.rollTicks > 0 || this.slideTicks > 0) {
+         return false;
+      } else if (clipIdx == bf.combat.KingTide.CLIP_ROLL_FWD
+          || clipIdx == bf.combat.KingTide.CLIP_SLIDE) {
+         if (!this.onGround || this.flying || this.inWater()) {
+            return false;
+         }
+      }
+
+      if (this.isSurvival() && this.stamina < (float) clip.staminaCost) {
+         this.refuse(VERB_DASH);
+         if (bf.debug.FeelProbe.ENABLED) {
+            bf.debug.FeelProbe.noteStamina(System.nanoTime(), this.stamina, -1.0F);
+         }
+         return false;
+      } else {
+         if (this.isSurvival()) {
+            this.stamina -= (float) clip.staminaCost;
+            this.staminaDelay = STAMINA_DELAY_TICKS;
+            if (bf.debug.FeelProbe.ENABLED) {
+               bf.debug.FeelProbe.noteStamina(System.nanoTime(), this.stamina, (float) clip.staminaCost);
+            }
+         }
+
+         double var7 = Math.sqrt(dx * dx + dz * dz);
+         if (var7 < 1.0E-4) {
+            dx = Math.sin((double) this.yaw);
+            dz = -Math.cos((double) this.yaw);
+            var7 = 1.0;
+         }
+
+         this.dodgeDirX = dx / var7;
+         this.dodgeDirZ = dz / var7;
+         this.dodgeClipIdx = clipIdx;
+         this.dodgeTicks = clip.durationTicks;
+         this.dodgeAgeMs = 0.0;
+         this.iframes = this.dodgeIframesActive() ? 1 : 0;
+         // frame-0 displacement: curve step 1 (fast start, no teleport);
+         // the ager ships steps 2..T from here.
+         float var9 = clip.ease(1.0F / (float) clip.durationTicks);
+         this.dodgeVx = this.dodgeDirX * (double) (clip.distanceM * var9);
+         this.dodgeVz = this.dodgeDirZ * (double) (clip.distanceM * var9);
+         return true;
+      }
    }
 
    /** W3 (engine round 2026-12): the coyote eligibility gate - ms-exact
@@ -570,6 +654,29 @@ public final class Player extends Entity {
       return false;
    }
 
+   /** R28 W6c: is a CLIMBABLE surface (vine 55 / bramble_vine 170 - the
+    *  authored climbable set; the mag-rail lane keeps 188/193) adjacent at
+    *  the feet or head level? Same probe geometry as railAdjacent. */
+   public boolean climbAdjacent() {
+      int var1 = (int)Math.floor(this.x);
+      int var2 = (int)Math.floor(this.z);
+      int var3 = (int)Math.floor(this.y + 0.2);
+      int var4 = (int)Math.floor(this.y + 1.0);
+
+      for (int[] var8 : RAIL_DIRS) {
+         int var9 = this.world.getBlock(var1 + var8[0], var3, var2 + var8[1]);
+         if (var9 == 55 || var9 == 170) {
+            return true;
+         }
+         var9 = this.world.getBlock(var1 + var8[0], var4, var2 + var8[1]);
+         if (var9 == 55 || var9 == 170) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
    public boolean inLava() {
       int var1 = (int)Math.floor(this.x);
       int var2 = (int)Math.floor(this.z);
@@ -823,6 +930,26 @@ public final class Player extends Entity {
             // WO2 §3: advance the ms-exact dodge age; iframes mirrors the
             // canon [100,300) gate for the observe capture + damage checks.
             this.dodgeAgeMs += bf.CombatClock.TICK_MS;
+            if (this.dodgeClipIdx >= 0) {
+               // R33B: the R1 clip curve advances with the countdown. The
+               // movement override consumes dodgeVx AFTER this ager inside
+               // the SAME tick, so the k-th ager tick ships curve step k
+               // (stepsShipped = duration - dodgeTicks = k): delta =
+               // D*(d(k/T) - d((k-1)/T)) integrates to the authored
+               // distance EXACTLY (the fire-time velocity equals step 1
+               // and is overwritten by the identical value here).
+               bf.combat.KingTide.DodgeClip varC = bf.combat.KingTide.DODGE_TABLE[this.dodgeClipIdx];
+               int varTotal = varC.durationTicks;
+               int varSteps = varTotal - this.dodgeTicks;
+               float varDNow = varC.ease((float) varSteps / (float) varTotal);
+               float varDPrev = varC.ease((float) (varSteps - 1) / (float) varTotal);
+               double varStep = (double) varC.distanceM * (double) (varDNow - varDPrev);
+               this.dodgeVx = this.dodgeDirX * varStep;
+               this.dodgeVz = this.dodgeDirZ * varStep;
+               if (this.dodgeTicks <= 0) {
+                  this.dodgeClipIdx = -1;
+               }
+            }
             this.iframes = this.dodgeIframesActive() ? 1 : 0;
          }
 
@@ -1009,6 +1136,11 @@ public final class Player extends Entity {
          this.jumpBuffer--;
       }
 
+      // R28 W6: the climb/glide posture flags reset here (chain head) -
+      // whichever branch owns the tick re-asserts its own flag below.
+      this.climbing = false;
+      this.gliding = false;
+
       if (this.coyoteAgeMs >= 0.0) {
          // W3: advance the ms-exact coyote age on the 20 TPS sim clock
          // (mirrors the dodge age advance below) and expire once older
@@ -1106,6 +1238,29 @@ public final class Player extends Entity {
             this.vy = this.vy + Math.clamp((double)var33.vy * 0.25, -0.01, 0.01);
             this.hydroTurbulence = var33.turbulence;
          }
+      } else if (this.climbAdjacent() && !this.flying) {
+         // R28 W6c: CLIMB - vines / bramble curtains. Same contract as the
+         // mag-rail branch it mirrors: JUMP climbs up, SNEAK descends, move
+         // keys shift + nudge upward, survival stamina drains on the
+         // ascent; releasing everything holds position. Detach happens
+         // naturally when no climbable block remains (the branch stops
+         // matching and gravity reclaims), and the buffered jump gives a
+         // small mantle hop at the top.
+         double var34 = this.jump ? 0.24 : (this.sneak ? -0.2 : 0.0);
+         this.vy = this.vy + (var34 - this.vy) * 0.4;
+         this.vx *= 0.82;
+         this.vz *= 0.82;
+         if (this.forward || this.back || this.left || this.right) {
+            this.vy += 0.004;
+         }
+
+         if (this.jump && this.isSurvival()) {
+            this.stamina = Math.max(0.0F, this.stamina - 0.20F);
+            this.staminaDelay = Math.max(this.staminaDelay, 10);
+         }
+
+         this.climbing = true;
+         this.onGround = false;
       } else if (this.railAdjacent()) {
          double var34 = this.jump ? 0.24 : (this.sneak ? -0.2 : 0.0);
          this.vy = this.vy + (var34 - this.vy) * 0.4;
@@ -1150,6 +1305,19 @@ public final class Player extends Entity {
          this.vx = this.vx + (var6 * var13 - this.vx) * var35;
          this.vz = this.vz + (var8 * var13 - this.vz) * var35;
          this.vy = Math.max(this.vy - 0.08, -3.6);
+         // R28 W6b: GLIDE - hold JUMP while falling: the descent clamps to
+         // a gentle ~1.1 m/s sink, the move keys keep steering authority
+         // through var35 air control, and survival stamina bleeds slowly
+         // (1.6/s). Release / landing / water / fly all exit through the
+         // branch structure (the flags reset at the chain head).
+         if (this.jump && !this.onGround && this.vy < -0.05 && this.stamina > 0.0F) {
+            this.gliding = true;
+            this.vy = Math.max(this.vy, (double)GLIDE_FALL_CLAMP_BPT);
+            if (this.isSurvival()) {
+               this.stamina = Math.max(0.0F, this.stamina - 0.08F);
+               this.staminaDelay = Math.max(this.staminaDelay, 6);
+            }
+         }
          if (this.jumpBuffer > 0 && this.staggerTicks <= 0 && (this.onGround || this.coyoteActive())) {
             this.vy = 0.42;
             this.jumpBuffer = 0;

@@ -5,6 +5,10 @@ in float vBlk;
 in float vEmis;
 in float vLvl;   // flow level 0..1: 1 = source, lower = flowing
 in vec2 vFlow;   // Phase 8: dominant outflow direction (-1..1)
+in vec2 vWfSlope; // R27: the Gerstner field's analytic dY/dXZ (water.vert)
+in float vWfY;    // R27: the Gerstner height at this vertex (water.vert)
+in float vGeoWeight;   // R32: the per-corner eligibility mask (water.vert)
+in float vWaterState;  // R32: 0=FLAT 1=RIPPLING 2=FLOWING 3=SWELL 4=BREAKING
 
 uniform sampler2D uScene;   // opaque scene color
 uniform sampler2D uDepth;   // scene depth
@@ -33,6 +37,7 @@ uniform float uFogDensity;
 uniform int uSSR;
 uniform float uShadow;
 uniform int uCheap;         // 1 = software renderer: skip noise-heavy paths
+uniform float uRain;        // R33C: live rain 0..1 (rain-chop amplitude)
 // ---- STAGE-3A: the per-stratum biome atmosphere (UBO binding 2; the same
 // block chunk.frag reads) + the material scalars vec4 carrying the
 // Gloom-ZONE density on .w. The surface fog below gates the biome composite
@@ -138,6 +143,15 @@ float fbm2(vec2 p) {
     return v;
 }
 
+// R32 (water-body eligibility): the per-state micro-life weight, ONE source
+// with water.vert's r32RippleWeight. FLAT (isolated cells / tiny puddles)
+// rides micro detail at 0; RIPPLING (ponds) at 0.4; FLOWING/SWELL at 1.0.
+float r32RippleWeight(float s) {
+    float w = smoothstep(0.5, 1.0, s) * 0.4;   // FLAT -> RIPPLING (0.40)
+    w += smoothstep(1.5, 2.0, s) * 0.6;        // RIPPLING -> FLOWING (1.0)
+    return w;
+}
+
 vec3 skyColor(vec3 dir) {
     float up = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
     vec3 c = mix(uFogColor, uSkyAmbient * 1.15, pow(up, 0.7));
@@ -238,6 +252,26 @@ void main() {
             } else {
                 N = normalize(vec3(h0 - hx, 0.11, h0 - hz));
             }
+            // R32 (state-scaled micro ripple): FLAT cells keep only an
+            // ultra-subtle 15% shimmer ("optional tiny normal ripple"),
+            // ponds ~46%, rivers/swell full detail - interpolates smoothly
+            // across quad corners (the mesher corner-averages the state).
+            if (!verticalFace) {
+                float ripW = 0.15 + 0.85 * max(r32RippleWeight(vWaterState), vGeoWeight);
+                N = normalize(mix(vec3(0.0, 1.0, 0.0), N, ripW));
+            }
+
+            // R33C: RAIN CHOP - raindrops dimple every open surface while
+            // it rains; flat/pond cells keep it subtle, swell carries the
+            // full storm chop. Two cheap sine octaves in the face plane.
+            if (uRain > 0.01 && !verticalFace) {
+                vec2 rp = vPos.xz;
+                float rt = u_time * 6.5;
+                float d1 = sin(rp.x * 7.3 + rt) * sin(rp.y * 6.1 - rt * 1.31);
+                float d2 = sin((rp.x - rp.y) * 9.7 + rt * 1.87) * 0.5;
+                vec3 rainN = vec3((d1 + d2) * 0.045 * uRain, 0.0, (d1 - d2) * 0.045 * uRain);
+                N = normalize(N + rainN * (0.4 + 0.6 * vGeoWeight));
+            }
         }
         // STAGE-3A (region water identity): fold the authored region curl's
         // analytic slope into the normal so lighting + specular read the
@@ -251,10 +285,33 @@ void main() {
             float curlPh = dot(vPos.xz, vec2(0.894, 0.447)) * curlK
                          + u_time * 6.2831853 * uCurlFreq;
             float curlSlope = cos(curlPh) * uCurlAmp * curlK * 0.55;
+            // R32: the region curl is swell-scale - masked bodies (puddles,
+            // ponds, rivers, the shoreline fringe) never take its slope;
+            // their micro ripple lives in the fbm block above instead.
+            curlSlope *= (vEmis > 0.5) ? 1.0
+                       : (0.15 + 0.85 * max(r32RippleWeight(vWaterState), vGeoWeight));
             N = normalize(N + vec3(0.894, 0.0, 0.447) * curlSlope);
+        }
+        // R27 (the WaveField port): fold the Gerstner field's ANALYTIC slope
+        // (computed per-vertex in water.vert from the SAME uploaded wave set
+        // the CPU authority evaluates) into the horizontal-face normal, so
+        // specular + reflections read the world-seeded ocean swell exactly
+        // as the buoyancy feels it. Slope magnitude carries steepness-bounded
+        // terms; the blend is clamped so a rare crest alignment can never
+        // tip the normal below the surface plane.
+        if (!verticalFace && abs(vWfY) < 4.0) {
+            vec2 wfSlope = clamp(vWfSlope, vec2(-1.35), vec2(1.35));
+            N = normalize(N + vec3(wfSlope.x, 0.0, wfSlope.y) * 1.0);
         }
     }
     vec3 V = normalize(uCamPos - vPos);
+    // R28 W2: DOUBLE-SIDED SHADING. The pass rasterizes cull-off (so the
+    // top face DOES draw from below), but the normal used to be hardcoded
+    // upward: from below, fres->0.99 and the shade collapsed to bright
+    // sky at alpha 0.97 - the underside read as a lit window onto the sky,
+    // i.e. the "hole in the world". Flip N toward the viewer (mirroring
+    // chunk.frag) so the underside shades as a surface, not a window.
+    if (dot(N, V) < 0.0) N = -N;
     float NdotV = max(dot(N, V), 1e-3);
 
     vec4 rt = texture(uRT, gl_FragCoord.xy / uRes);
@@ -294,7 +351,10 @@ void main() {
 
     // reflection: SSR first, procedural sky fallback
     vec3 reflDir = reflect(-V, N);
-    if (reflDir.y < 0.02) reflDir.y = 0.02 + abs(reflDir.y) * 0.25;
+    // R28 W2: the "reflection always points up" hack is ABOVE-WATER only -
+    // from below it forced every reflected ray into the sky, painting the
+    // underside as sky. A submerged camera reflects into the water body.
+    if (uCamUnder == 0 && reflDir.y < 0.02) reflDir.y = 0.02 + abs(reflDir.y) * 0.25;
     vec3 refl;
     bool hit;
     if (uSSR == 1) refl = ssr(vPos + N * 0.1, reflDir, hit); else refl = skyColor(reflDir);
@@ -324,9 +384,17 @@ void main() {
     vec3 deepC = vec3(0.015, 0.07, 0.18);
     vec3 body = mix(shallowC, deepC, 1.0 - exp(-dBelow * 0.55)) * (0.35 + vSky * 0.65);
     body += uSunColor * 0.22 * sunVis * max(dot(N, u_sunDir), 0.0);
-    // Phase 8: refraction composites the (distorted) scene into shallow
-    // water; Beer-Lambert absorption takes over as the column deepens
-    body = mix(behind * vec3(0.62, 0.82, 0.86), body, clamp(dBelow * 0.42, 0.0, 0.88));
+    // R28 W2 ("water reveals the whole planet"): REAL Beer-Lambert
+    // extinction on the transmitted scene, per channel (red dies first).
+    // The old fixed (0.62,0.82,0.86) tint left ~44-78% of the raw scene
+    // visible through ANY depth - the seabed rendered nearly full-bright
+    // through a 12 m column, reading as "everything is glass".
+    vec3 r28Ext = exp(-dBelow * vec3(0.34, 0.14, 0.10));
+    vec3 r28Behind = behind * r28Ext * vec3(0.80, 0.92, 0.94);
+    // Phase 8: refraction composites the (distorted, now absorbed) scene
+    // into shallow water; Beer-Lambert absorption takes over as the column
+    // deepens
+    body = mix(r28Behind, body, clamp(dBelow * 0.42, 0.0, 0.88));
 
     // W2 (A3/T2): sample the designed spillway layer, keyed off the live
     // fluid state - vLvl (source level 0..1), flow magnitude (vFlow) and
@@ -373,23 +441,59 @@ void main() {
 
     // foam at shorelines + on flowing water (noise skipped in cheap mode);
     // streaks live in the face plane so waterfalls foam DOWN the curtain
+    // R32 (conditional foam law): shore foam only where a SWELL/BREAKING
+    // body meets the land (ponds + puddles never paint a white contact
+    // ring - the old smoothstep(0.45, 0.05, dBelow) ringed EVERY shallow
+    // cell); flow foam only where the fluid actually moves (a still pond's
+    // bank band no longer foams like a waterfall); crest whitecaps only on
+    // steep Gerstner crests of swell-classified surfaces.
+    float r32ShoreGate = (vEmis > 0.5) ? 1.0 : smoothstep(2.5, 3.0, vWaterState);
+    float r32FlowGate = (vEmis > 0.5) ? 1.0 : smoothstep(1.5, 2.0, vWaterState);
     float shoreFoam = (uCheap == 1) ? 0.0
-            : smoothstep(0.45, 0.05, dBelow) * (0.5 + 0.5 * fbm2(wuv * 9.0 + u_time * 0.9));
+            : smoothstep(0.45, 0.05, dBelow) * (0.5 + 0.5 * fbm2(wuv * 9.0 + u_time * 0.9))
+              * r32ShoreGate;
     // flowing streams streak with foam; a full source pool stays calm
     float flowFoam = (uCheap == 1) ? 0.0
-            : (flow * 0.7 + (verticalFace ? 0.55 : 0.0)) * (0.35 + 0.65 * fbm2(wuv * 7.0 - scrollA * 0.6));
-    float foam = clamp(shoreFoam + flowFoam * 0.8, 0.0, 1.0);
+            : (flow * 0.7 + (verticalFace ? 0.55 * clamp(flowMag * 3.0, 0.0, 1.0) : 0.0))
+              * (0.35 + 0.65 * fbm2(wuv * 7.0 - scrollA * 0.6))
+              * r32FlowGate;
+    // R32: crest whitecaps - only a SWELL/BREAKING surface whose Gerstner
+    // slope is genuinely steep (the Miche 1/7 steepness law, read off the
+    // field's analytic slope), noise-broken so it reads as spray rather
+    // than a solid stripe; deep calm water + tiny pools never foam.
+    float crestFoam = 0.0;
+    if (uCheap != 1 && !verticalFace && vEmis <= 0.5 && vWaterState >= 2.5) {
+        float steep = length(vWfSlope);
+        crestFoam = smoothstep(0.35, 0.75, steep)
+                  * smoothstep(0.35, 0.70, fbm2(wuv * 3.1 + u_time * 0.35)) * 0.8;
+    }
+    float foam = clamp(shoreFoam + flowFoam * 0.8 + crestFoam, 0.0, 1.0);
     vec3 col = mix(body, refl, clamp(fres, 0.0, 0.92));
     col += foam * vec3(0.9) * 0.55 * (0.4 + vSky);
 
     // thinner flows read more transparent, deep pools stay dense
     float alpha = clamp(0.55 + fres * 0.42 + foam * 0.4, 0.0, 0.97);
     alpha -= flow * 0.28;
-    alpha = clamp(alpha, 0.22, 0.97);
+    // R28 W2: DEPTH-AWARE OPACITY. The old fresnel-only alpha (~0.56 looking
+    // straight down, floor 0.22 on thin flows) left the floor visible through
+    // ANY depth. Opacity now rises with the measured water column below the
+    // fragment; thin flows stay light, deep pools go dense.
+    alpha = clamp(max(alpha, 0.55 + dBelow * 0.045), 0.35, 0.97);
 
     float dist = length(uCamPos - vPos);
     float fogF = 1.0 - exp(-dist * dist * uFogDensity);
     if (uCamUnder == 1) {
+        // R28 W2: from below, the surface is a CEILING, not a window:
+        // near-opaque dive tint with a bright Snell window only where the
+        // view pierces the surface steeply (looking straight up). Without
+        // this the underside blended most of the sky through at high fres
+        // and read as the "hole in the world".
+        float r28Up = clamp(N.y, 0.0, 1.0);
+        float r28Window = pow(r28Up, 3.0);
+        vec3 r28Ceil = mix(uFogColor * 1.25 + vec3(0.02, 0.06, 0.09),
+                           col, 0.25 + 0.60 * r28Window);
+        col = mix(col, r28Ceil, 0.85);
+        alpha = clamp(max(alpha, 0.88 - 0.35 * r28Window), 0.53, 0.97);
         // STAGE-3A: underwater camera - the authored dive fog identity
         // (#061626 @ the region density mult) is EXACTLY preserved: the
         // CPU's uFogColor/uFogDensity pair carries it, the biome palette

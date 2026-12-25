@@ -1,0 +1,1243 @@
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[glgate] armed - visual verification will run after warmup
+[window] 1280x1080
+[ime-linux] no gsettings schemas on this desktop (XDG_CURRENT_DESKTOP=)
+[GL] vendor=Mesa | renderer=llvmpipe (LLVM 19.1.7, 256 bits) | version=4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+[save] database ready: /home/z/my-project/blockforge/saves/strata.db
+[save] restoring saved world (seed 1337)
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+[save] 287 edited chunk(s) queued for restore
+[save] 287 chunk(s) carry placement/ghost records
+[campaign] 12 milestones armed; 14 tactical sectors online
+[reservoir] 1 named reservoir(s) loaded
+[Perf] Software renderer detected - RT GI/SSR off for playability (CSM+GTAO+TAA run at degraded sizes)
+[atlas] sampler-proof tier=CRISP(0) albedo mag=9728(ok) min=9986(ok)
+[atlas] sampler-proof tier=CRISP(0) height mag=9728(ok) min=9986(ok)
+[atlas] sampler-proof tier=CRISP(0) mat mag=9728(ok) min=9986(ok)
+[shaders] shader binary cache: 22 restored, 0 missed
+[designbridge] ROUND 9 contract: 283 models loaded, 0 rejected; units declared 31 / undeclared 252 (vox/16 assumed per contract); sockets objects loaded 180, dropped 0; unsupported animation keys ignored: 0
+[designbridge] WO2 ease ingestion (strata.ease/1): resolved keys per token {in_out=360, out=134, in=22, out_back=14, in_back=19, smooth=2}; latched-unknown (clip:bone:token) count 0
+[designbridge] 90 strata.materials.v1 manifests loaded
+[designbridge] ROUND 11 flora meshes: 0 strata.flora.v1 assets loaded
+[grid] machines.json: 29 defs, 283 boxmodels loaded
+[gfx] unresolved model key: bathysphere_warden - falling back to warning rig
+[gfx] unresolved model key: cinder - falling back to warning rig
+[gfx] unresolved model key: critter_45a1 - falling back to warning rig
+[gfx] unresolved model key: furnace_foreman_k9 - falling back to warning rig
+[gfx] unresolved model key: grazer - falling back to warning rig
+[gfx] unresolved model key: husk - falling back to warning rig
+[gfx] unresolved model key: husk_king - falling back to warning rig
+[gfx] unresolved model key: npc - falling back to warning rig
+[gfx] unresolved model key: ophir_leviathan - falling back to warning rig
+[gfx] unresolved model key: stalker - falling back to warning rig
+[gfx] unresolved model key: twin_relay_warden - falling back to warning rig
+[gfx] unresolved model key: twin_relay_wardens - falling back to warning rig
+[assets] validator: 23 findings -> asset_report.json
+[gfx] unresolved model key: npc_kaelen - falling back to warning rig
+[gfx] unresolved model key: npc_unit_07 - falling back to warning rig
+[gfx] unresolved model key: npc_okafor - falling back to warning rig
+[gfx] unresolved model key: npc_sol_remnant - falling back to warning rig
+[part1] apex rigs bound: valkor_iron_colossus=true ophir=true solis_zero=true
+[stage-a] v5 mobs bound: 4/4  field_tether_stake.light_origin=true catenary_pylon.sockets=3
+[save] async writer ready (single background thread, batched transactions)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) Unknown PCM default
+[audio] OpenAL unavailable (no OpenAL device) - audio stays silent this session
+[gen] async generation pool ready (1 thread)
+[story] NPCs 1/7 live, props 11/23 placed
+[save] player restored at 1497.2,39.8,1169.8 (SURVIVAL)
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'ChakraPetch' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Barlow' [bold] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=500] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'IBMPlexMono' [weight=600] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [regular] from 'memory'.
+[rml-bridge][INFO] Loaded font face 'Strata' [bold] from 'memory'.
+[r22] icon index: 383 ids resolved to captured icons
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[rml-bridge][INFO] We must either attach a new data model, or detach the old one.
+./Element.cpp:2035
+[r22] RmlUi production host booted (init=0.0ms docs=15 icons=383)
+[r22] production UI booted (rmlui: init=261.4ms render-ema=NaNms push=0.00ms keys=0 fb=1280x1080 dpi=1.00 stack=0)
+STRATA 1.0 - The Living Grid | seed=1337 rd=12 blocks=242 items=195 recipes=55 | save db: ready (287 stored chunks)
+WASD | Space jump | Q dodge (i-frames) | LEFT_CTRL sprint (RIGHT_SHIFT too) | LEFT_SHIFT sneak | X step-assist
+M switch SURVIVAL/CREATIVE | LMB mine/attack | RMB place | MMB pick | E inventory + crafting | ESC menu | T console
+F2 screenshot | F3 perf overlay + graphs | F4 profiler graphs | F9 perf dump | F10 debug view | Z rewind | H controls
+R rotate held shape | G cycle shape form | L lantern | /locate /template /preset /perf commands
+SURVIVAL: hearts + stamina + poise, timed mining (right tool!), block drops, tool durability, E = inventory + field crafting
+CREATIVE: no hearts, invulnerable, flight (F), instant break, full catalog
+/save /load /autosave <sec|off> - world persists in the local SQLite database
+/scale <50|67|77|100> - internal render scale, FSR1 EASU + RCAS upscale to the window
+/fx <damage|stun|blind|gloom> <0..1> - sensory post-FX QA  |  /darkout on|off - accessibility blind mode
+the four strata remember: moss stalkers prowl the green, gloom lurkers own true dark, the Gloom Tide rises on the night debt, the BRAMBLE SENTINEL awaits at quest 7
+CRITS: jump on a mob while falling or strike mid-sprint 1.75x; staggered mobs take 1.5x RIPOSTE damage
+[gc] hint (safe transition)
+[gfx] internal render 1280x1080 (scale 100%) -> window 1280x1080 [native 1:1]
+[shader] uniform location -1 (typo or optimized out): "uSunColor" in program 14  - further sets are ignored by GL
+[shader] uniform location -1 (typo or optimized out): "uFogColor" in program 14  - further sets are ignored by GL
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[perf] fps=0 tps=0.0 tickMs=0.0 frameMs=0.0 preset=custom(softwareGL) ram=116/1012MB chunks=73 meshed=0 visible=0 machines=0 structQ=0 collapseQ=0 fluidQ=2320 relightQ=47073 saved=287
+[perf14] fpsAvg=9417.1 fps1Low=0.0 frameAvgMs=0.11 frameP99Ms=0.11 frameWorstMs=0.11 gpuMs=0.000 simTickMs=0.00 cpuFrameMs=0.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=0 gcPauseMs=0 gcWindowMs=4122 heap 171/1012 MB (committed 253) direct buffers 31 (33 MB) jvm non-heap 30 MB
+[glgate] warmup - waiting for chunks around spawn
+[grid] machines found in chunk -1,-1
+[grid] machines found in chunk 0,-1
+[grid] machines found in chunk 0,0
+[grid] machines found in chunk 1,-2
+[grid] machines found in chunk 1,1
+[grid] machines found in chunk -2,0
+[grid] machines found in chunk -1,-2
+[grid] machines found in chunk 0,-2
+[grid] machines found in chunk -1,1
+[grid] machines found in chunk 0,1
+[grid] machines found in chunk 1,-1
+[grid] machines found in chunk -1,2
+[grid] machines found in chunk 2,-1
+[grid] machines found in chunk 1,2
+[mesher] async pool ready (1 thread)
+[diag] meshed=1 nonEmpty=1 visible=1 tris=2114
+[perf] fps=11 tps=1.5 tickMs=22.1 frameMs=83.4 preset=custom(softwareGL) ram=168/1012MB chunks=73 meshed=1 visible=1 machines=67 structQ=0 collapseQ=0 fluidQ=4922 relightQ=94873 saved=287
+[perf14] fpsAvg=11.1 fps1Low=9417.1 frameAvgMs=90.01 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=381.216 simTickMs=22.08 cpuFrameMs=83.35 draws=1 tris=2114 chunksVisible=1 chunksMeshed=1 gcPauseMs=0 gcWindowMs=5118 heap 186/1012 MB (committed 277) direct buffers 32 (34 MB) jvm non-heap 32 MB
+[perf] fps=10 tps=3.4 tickMs=31.8 frameMs=100.0 preset=custom(softwareGL) ram=268/1012MB chunks=111 meshed=8 visible=4 machines=67 structQ=0 collapseQ=0 fluidQ=4136 relightQ=97836 saved=287
+[perf14] fpsAvg=10.5 fps1Low=9417.1 frameAvgMs=95.01 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=306.385 simTickMs=31.81 cpuFrameMs=100.00 draws=4 tris=9376 chunksVisible=4 chunksMeshed=8 gcPauseMs=0 gcWindowMs=5294 heap 229/1012 MB (committed 332) direct buffers 36 (43 MB) jvm non-heap 33 MB
+[perf] fps=10 tps=2.4 tickMs=20.2 frameMs=100.0 preset=custom(softwareGL) ram=264/1012MB chunks=152 meshed=13 visible=6 machines=67 structQ=0 collapseQ=0 fluidQ=9453 relightQ=204543 saved=287
+[perf14] fpsAvg=10.4 fps1Low=9417.1 frameAvgMs=96.16 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=359.233 simTickMs=20.21 cpuFrameMs=100.00 draws=6 tris=15504 chunksVisible=6 chunksMeshed=13 gcPauseMs=0 gcWindowMs=6305 heap 267/1012 MB (committed 419) direct buffers 32 (40 MB) jvm non-heap 33 MB
+[perf] fps=10 tps=1.3 tickMs=14.7 frameMs=100.0 preset=custom(softwareGL) ram=325/1012MB chunks=169 meshed=18 visible=6 machines=67 structQ=0 collapseQ=0 fluidQ=11053 relightQ=266818 saved=287
+[perf14] fpsAvg=10.3 fps1Low=9417.1 frameAvgMs=96.67 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=317.697 simTickMs=14.72 cpuFrameMs=100.00 draws=6 tris=15056 chunksVisible=6 chunksMeshed=18 gcPauseMs=0 gcWindowMs=5697 heap 338/1012 MB (committed 505) direct buffers 32 (40 MB) jvm non-heap 33 MB
+[perf] fps=10 tps=1.3 tickMs=25.4 frameMs=100.0 preset=custom(softwareGL) ram=379/1012MB chunks=200 meshed=21 visible=7 machines=67 structQ=0 collapseQ=0 fluidQ=10519 relightQ=279331 saved=287
+[perf14] fpsAvg=10.3 fps1Low=9417.1 frameAvgMs=97.06 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=314.033 simTickMs=25.41 cpuFrameMs=100.00 draws=7 tris=16504 chunksVisible=7 chunksMeshed=21 gcPauseMs=0 gcWindowMs=5560 heap 352/1012 MB (committed 557) direct buffers 32 (40 MB) jvm non-heap 34 MB
+[perf] fps=10 tps=1.2 tickMs=15.8 frameMs=100.0 preset=custom(softwareGL) ram=418/1012MB chunks=216 meshed=27 visible=8 machines=67 structQ=0 collapseQ=0 fluidQ=10439 relightQ=273913 saved=287
+[perf14] fpsAvg=10.3 fps1Low=9417.1 frameAvgMs=97.37 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=313.174 simTickMs=15.82 cpuFrameMs=100.00 draws=8 tris=19394 chunksVisible=8 chunksMeshed=27 gcPauseMs=0 gcWindowMs=5912 heap 478/1012 MB (committed 604) direct buffers 33 (40 MB) jvm non-heap 34 MB
+[grid] machines found in chunk 92,79
+[grid] machines found in chunk 91,79
+[perf] fps=10 tps=1.4 tickMs=17.2 frameMs=100.0 preset=custom(softwareGL) ram=464/1012MB chunks=262 meshed=33 visible=10 machines=100 structQ=0 collapseQ=0 fluidQ=12806 relightQ=339134 saved=287
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=97.62 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=284.266 simTickMs=17.19 cpuFrameMs=100.00 draws=10 tris=24160 chunksVisible=10 chunksMeshed=33 gcPauseMs=0 gcWindowMs=6234 heap 448/1012 MB (committed 697) direct buffers 32 (40 MB) jvm non-heap 35 MB
+[grid] machines found in chunk 90,79
+[grid] machines found in chunk 87,77
+[perf] fps=10 tps=1.0 tickMs=9.6 frameMs=100.0 preset=custom(softwareGL) ram=515/1012MB chunks=304 meshed=35 visible=11 machines=112 structQ=0 collapseQ=0 fluidQ=17489 relightQ=463744 saved=287
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=97.83 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=356.077 simTickMs=9.61 cpuFrameMs=100.00 draws=11 tris=25940 chunksVisible=11 chunksMeshed=35 gcPauseMs=0 gcWindowMs=6284 heap 517/1012 MB (committed 775) direct buffers 32 (40 MB) jvm non-heap 35 MB
+[grid] machines found in chunk 90,80
+[light] relight queue overflow guard: shed 250000 oldest jobs (still processing the rest)
+[perf] fps=10 tps=1.2 tickMs=26.1 frameMs=100.0 preset=custom(softwareGL) ram=537/1012MB chunks=332 meshed=43 visible=13 machines=114 structQ=0 collapseQ=0 fluidQ=20715 relightQ=309829 saved=287
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=98.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=277.103 simTickMs=26.13 cpuFrameMs=100.00 draws=13 tris=28976 chunksVisible=13 chunksMeshed=43 gcPauseMs=0 gcWindowMs=6334 heap 631/1012 MB (committed 844) direct buffers 33 (40 MB) jvm non-heap 35 MB
+[grid] machines found in chunk 102,69
+[perf] fps=10 tps=1.5 tickMs=8.8 frameMs=100.0 preset=custom(softwareGL) ram=587/1012MB chunks=388 meshed=49 visible=14 machines=115 structQ=0 collapseQ=0 fluidQ=25775 relightQ=373641 saved=287
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=98.15 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=214.735 simTickMs=8.77 cpuFrameMs=100.00 draws=14 tris=31846 chunksVisible=14 chunksMeshed=49 gcPauseMs=0 gcWindowMs=5542 heap 694/1012 MB (committed 952) direct buffers 32 (40 MB) jvm non-heap 35 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.5 tickMs=22.8 frameMs=100.0 preset=custom(softwareGL) ram=810/1012MB chunks=424 meshed=57 visible=16 machines=115 structQ=0 collapseQ=0 fluidQ=28491 relightQ=460819 saved=314
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=98.28 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=195.026 simTickMs=22.85 cpuFrameMs=100.00 draws=16 tris=36854 chunksVisible=16 chunksMeshed=57 gcPauseMs=0 gcWindowMs=6699 heap 740/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] low heap headroom (free 153109720/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 304448728/1061158912) - resuming gen/mesh jobs
+[light] relight queue overflow guard: shed 250000 oldest jobs (still processing the rest)
+[perf] fps=10 tps=1.2 tickMs=9.2 frameMs=100.0 preset=custom(softwareGL) ram=711/1012MB chunks=460 meshed=64 visible=18 machines=115 structQ=0 collapseQ=0 fluidQ=31155 relightQ=271930 saved=338
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=98.36 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=227.666 simTickMs=9.21 cpuFrameMs=100.00 draws=18 tris=41132 chunksVisible=18 chunksMeshed=64 gcPauseMs=0 gcWindowMs=5632 heap 775/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 103,68
+[memguard] low heap headroom (free 157204760/1061158912) - deferring new gen/mesh jobs
+[perf] fps=10 tps=1.3 tickMs=14.4 frameMs=100.0 preset=custom(softwareGL) ram=841/1012MB chunks=508 meshed=70 visible=18 machines=116 structQ=0 collapseQ=0 fluidQ=32263 relightQ=300795 saved=355
+[perf14] fpsAvg=10.2 fps1Low=9417.1 frameAvgMs=98.44 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=211.838 simTickMs=14.45 cpuFrameMs=100.00 draws=18 tris=40114 chunksVisible=18 chunksMeshed=70 gcPauseMs=0 gcWindowMs=4828 heap 879/1012 MB (committed 1012) direct buffers 34 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 291166592/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 101,65
+[memguard] low heap headroom (free 158123512/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 104,69
+[memguard] heap headroom recovered (free 227700952/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 100,64
+[perf] fps=10 tps=1.1 tickMs=12.9 frameMs=100.0 preset=custom(softwareGL) ram=826/1012MB chunks=550 meshed=78 visible=20 machines=131 structQ=0 collapseQ=0 fluidQ=36047 relightQ=417109 saved=384
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.53 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=335.375 simTickMs=12.92 cpuFrameMs=100.00 draws=20 tris=46792 chunksVisible=20 chunksMeshed=78 gcPauseMs=0 gcWindowMs=6475 heap 900/1012 MB (committed 1012) direct buffers 33 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] low heap headroom (free 95471232/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.6 tickMs=12.0 frameMs=100.0 preset=custom(softwareGL) ram=838/1012MB chunks=550 meshed=85 visible=22 machines=131 structQ=0 collapseQ=0 fluidQ=29214 relightQ=275387 saved=406
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.61 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=144.216 simTickMs=11.96 cpuFrameMs=100.00 draws=22 tris=53810 chunksVisible=22 chunksMeshed=85 gcPauseMs=0 gcWindowMs=5066 heap 852/1012 MB (committed 1012) direct buffers 35 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 95,62
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 228430896/1061158912) - resuming gen/mesh jobs
+[perf] fps=10 tps=1.5 tickMs=11.9 frameMs=100.0 preset=custom(softwareGL) ram=917/1012MB chunks=550 meshed=90 visible=23 machines=133 structQ=0 collapseQ=0 fluidQ=25151 relightQ=181600 saved=419
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.69 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=143.933 simTickMs=11.85 cpuFrameMs=100.00 draws=23 tris=56716 chunksVisible=23 chunksMeshed=90 gcPauseMs=0 gcWindowMs=5386 heap 879/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 36 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 104,68
+[memguard] low heap headroom (free 108922440/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 103,66
+[grid] machines found in chunk 102,65
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.5 tickMs=13.5 frameMs=100.0 preset=custom(softwareGL) ram=868/1012MB chunks=556 meshed=95 visible=24 machines=168 structQ=0 collapseQ=0 fluidQ=25921 relightQ=226104 saved=427
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.75 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=226.502 simTickMs=13.49 cpuFrameMs=100.00 draws=24 tris=58346 chunksVisible=24 chunksMeshed=95 gcPauseMs=0 gcWindowMs=6125 heap 881/1012 MB (committed 1012) direct buffers 34 (40 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 99,63
+[grid] machines found in chunk 96,62
+[grid] machines found in chunk 97,62
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=8.3 frameMs=100.0 preset=custom(softwareGL) ram=804/1012MB chunks=556 meshed=99 visible=24 machines=207 structQ=0 collapseQ=0 fluidQ=19231 relightQ=112483 saved=435
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.81 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=156.248 simTickMs=8.29 cpuFrameMs=100.00 draws=24 tris=58346 chunksVisible=24 chunksMeshed=99 gcPauseMs=0 gcWindowMs=4891 heap 814/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.5 tickMs=8.0 frameMs=100.0 preset=custom(softwareGL) ram=873/1012MB chunks=556 meshed=106 visible=26 machines=207 structQ=0 collapseQ=0 fluidQ=11770 relightQ=240 saved=436
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.88 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=206.172 simTickMs=7.99 cpuFrameMs=100.00 draws=26 tris=63618 chunksVisible=26 chunksMeshed=106 gcPauseMs=0 gcWindowMs=6692 heap 884/1012 MB (committed 1012) direct buffers 37 (40 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.0 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=950/1012MB chunks=556 meshed=113 visible=27 machines=207 structQ=0 collapseQ=0 fluidQ=7700 relightQ=0 saved=437
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.91 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=232.623 simTickMs=2.17 cpuFrameMs=100.00 draws=27 tris=66108 chunksVisible=27 chunksMeshed=113 gcPauseMs=0 gcWindowMs=5220 heap 801/1012 MB (committed 1012) direct buffers 32 (40 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 215262632/1061158912) - resuming gen/mesh jobs
+[memguard] low heap headroom (free 156083416/1061158912) - deferring new gen/mesh jobs
+[gfx] internal render 1280x720 (scale 100%) -> window 1280x720 [native 1:1]
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[rml-bridge][INFO] RMLUI_ASSERT(available_space.x >= 0.f && available_space.y >= 0.f)
+./Layout/ContainerBox.cpp:154
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[gc] hint (safe transition)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 272843904/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.0 tickMs=2.7 frameMs=100.0 preset=custom(softwareGL) ram=846/1012MB chunks=606 meshed=118 visible=35 machines=207 structQ=0 collapseQ=0 fluidQ=11542 relightQ=94209 saved=444
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.95 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=320.482 simTickMs=2.70 cpuFrameMs=100.00 draws=35 tris=93392 chunksVisible=35 chunksMeshed=118 gcPauseMs=0 gcWindowMs=5914 heap 844/1012 MB (committed 1012) direct buffers 35 (43 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] low heap headroom (free 158328304/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.0 tickMs=14.2 frameMs=100.0 preset=custom(softwareGL) ram=865/1012MB chunks=612 meshed=125 visible=37 machines=207 structQ=0 collapseQ=0 fluidQ=18253 relightQ=174422 saved=451
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=98.98 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=341.854 simTickMs=14.18 cpuFrameMs=100.00 draws=37 tris=97322 chunksVisible=37 chunksMeshed=125 gcPauseMs=0 gcWindowMs=6097 heap 869/1012 MB (committed 1012) direct buffers 34 (42 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 105,68
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 99,62
+[grid] machines found in chunk 96,61
+[grid] machines found in chunk 93,61
+[grid] machines found in chunk 94,61
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.4 tickMs=13.3 frameMs=100.0 preset=custom(softwareGL) ram=828/1012MB chunks=612 meshed=133 visible=39 machines=258 structQ=0 collapseQ=0 fluidQ=15049 relightQ=61010 saved=459
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.02 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=257.853 simTickMs=13.31 cpuFrameMs=100.00 draws=39 tris=100778 chunksVisible=39 chunksMeshed=133 gcPauseMs=0 gcWindowMs=5968 heap 838/1012 MB (committed 1012) direct buffers 36 (46 MB) jvm non-heap 37 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.6 tickMs=18.7 frameMs=100.0 preset=custom(softwareGL) ram=891/1012MB chunks=612 meshed=138 visible=39 machines=258 structQ=0 collapseQ=0 fluidQ=11671 relightQ=265 saved=462
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.06 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=238.931 simTickMs=18.66 cpuFrameMs=100.00 draws=39 tris=102068 chunksVisible=39 chunksMeshed=138 gcPauseMs=0 gcWindowMs=5334 heap 901/1012 MB (committed 1012) direct buffers 40 (46 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.6 tickMs=2.8 frameMs=100.0 preset=custom(softwareGL) ram=822/1012MB chunks=612 meshed=146 visible=42 machines=258 structQ=0 collapseQ=0 fluidQ=7883 relightQ=0 saved=464
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.09 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=217.039 simTickMs=2.77 cpuFrameMs=100.00 draws=42 tris=108760 chunksVisible=42 chunksMeshed=146 gcPauseMs=0 gcWindowMs=5070 heap 828/1012 MB (committed 1012) direct buffers 35 (44 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.5 tickMs=3.1 frameMs=100.0 preset=custom(softwareGL) ram=865/1012MB chunks=612 meshed=154 visible=44 machines=258 structQ=0 collapseQ=0 fluidQ=5859 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.12 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=293.020 simTickMs=3.09 cpuFrameMs=100.00 draws=44 tris=113740 chunksVisible=44 chunksMeshed=154 gcPauseMs=0 gcWindowMs=5314 heap 868/1012 MB (committed 1012) direct buffers 39 (44 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.1 tickMs=3.4 frameMs=100.0 preset=custom(softwareGL) ram=821/1012MB chunks=612 meshed=164 visible=48 machines=258 structQ=0 collapseQ=0 fluidQ=5183 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.15 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=443.753 simTickMs=3.45 cpuFrameMs=100.00 draws=48 tris=122382 chunksVisible=48 chunksMeshed=164 gcPauseMs=0 gcWindowMs=6098 heap 827/1012 MB (committed 1012) direct buffers 35 (48 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[prof] ms sky=764 terrain=397 water=20 post=190 total=1371 (scene 1280x720 scale=100% rt 320x180 exposure=0.93)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.1 tickMs=20.3 frameMs=100.0 preset=custom(softwareGL) ram=867/1012MB chunks=612 meshed=173 visible=54 machines=258 structQ=0 collapseQ=0 fluidQ=4763 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.18 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=340.151 simTickMs=20.28 cpuFrameMs=100.00 draws=54 tris=134210 chunksVisible=54 chunksMeshed=173 gcPauseMs=0 gcWindowMs=6696 heap 871/1012 MB (committed 1012) direct buffers 39 (48 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.2 tickMs=3.1 frameMs=100.0 preset=custom(softwareGL) ram=902/1012MB chunks=612 meshed=181 visible=56 machines=258 structQ=0 collapseQ=0 fluidQ=4696 relightQ=113 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.20 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=398.139 simTickMs=3.11 cpuFrameMs=100.00 draws=56 tris=139490 chunksVisible=56 chunksMeshed=181 gcPauseMs=0 gcWindowMs=4878 heap 907/1012 MB (committed 1012) direct buffers 42 (48 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 227248112/1061158912) - resuming gen/mesh jobs
+[memguard] low heap headroom (free 151671008/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.1 tickMs=4.9 frameMs=100.0 preset=custom(softwareGL) ram=911/1012MB chunks=617 meshed=185 visible=56 machines=258 structQ=0 collapseQ=0 fluidQ=5436 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.22 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=377.028 simTickMs=4.90 cpuFrameMs=100.00 draws=56 tris=139490 chunksVisible=56 chunksMeshed=185 gcPauseMs=0 gcWindowMs=5754 heap 821/1012 MB (committed 1012) direct buffers 33 (44 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.4 tickMs=2.7 frameMs=100.0 preset=custom(softwareGL) ram=841/1012MB chunks=617 meshed=191 visible=57 machines=258 structQ=0 collapseQ=0 fluidQ=5279 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.24 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=272.522 simTickMs=2.69 cpuFrameMs=100.00 draws=57 tris=141348 chunksVisible=57 chunksMeshed=191 gcPauseMs=0 gcWindowMs=4971 heap 847/1012 MB (committed 1012) direct buffers 36 (44 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=1.4 tickMs=2.6 frameMs=100.0 preset=custom(softwareGL) ram=883/1012MB chunks=617 meshed=198 visible=59 machines=258 structQ=0 collapseQ=0 fluidQ=4974 relightQ=0 saved=466
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.26 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=231.518 simTickMs=2.58 cpuFrameMs=100.00 draws=59 tris=145248 chunksVisible=59 chunksMeshed=198 gcPauseMs=0 gcWindowMs=6109 heap 891/1012 MB (committed 1012) direct buffers 40 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 218518936/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 100,62
+[grid] machines found in chunk 97,61
+[memguard] low heap headroom (free 158740288/1061158912) - deferring new gen/mesh jobs
+[perf] fps=10 tps=1.2 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=853/1012MB chunks=642 meshed=209 visible=64 machines=260 structQ=0 collapseQ=0 fluidQ=6030 relightQ=1559 saved=467
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.28 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=407.404 simTickMs=2.24 cpuFrameMs=100.00 draws=64 tris=155866 chunksVisible=64 chunksMeshed=209 gcPauseMs=0 gcWindowMs=6036 heap 863/1012 MB (committed 1012) direct buffers 34 (44 MB) jvm non-heap 38 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=0.9 tickMs=8.6 frameMs=100.0 preset=custom(softwareGL) ram=915/1012MB chunks=642 meshed=216 visible=66 machines=260 structQ=0 collapseQ=0 fluidQ=5770 relightQ=0 saved=468
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.30 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=1020.213 simTickMs=8.63 cpuFrameMs=100.00 draws=66 tris=159938 chunksVisible=66 chunksMeshed=216 gcPauseMs=0 gcWindowMs=5962 heap 819/1012 MB (committed 1012) direct buffers 33 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=0.9 tickMs=2.4 frameMs=100.0 preset=custom(softwareGL) ram=845/1012MB chunks=642 meshed=221 visible=66 machines=260 structQ=0 collapseQ=0 fluidQ=5345 relightQ=0 saved=469
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.31 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=671.674 simTickMs=2.36 cpuFrameMs=100.00 draws=66 tris=162472 chunksVisible=66 chunksMeshed=221 gcPauseMs=0 gcWindowMs=5523 heap 849/1012 MB (committed 1012) direct buffers 36 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[death] Drowned (xp 0)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=5.6 frameMs=100.0 preset=custom(softwareGL) ram=895/1012MB chunks=642 meshed=229 visible=0 machines=260 structQ=0 collapseQ=0 fluidQ=4898 relightQ=0 saved=469
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.33 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=160.038 simTickMs=5.59 cpuFrameMs=100.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=229 gcPauseMs=0 gcWindowMs=4007 heap 904/1012 MB (committed 1012) direct buffers 40 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 217107248/1061158912) - resuming gen/mesh jobs
+[grid] machines found in chunk -1,-3
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -3,-3
+[grid] machines found in chunk -2,-4
+[grid] machines found in chunk 0,-3
+[grid] machines found in chunk -2,-3
+[memguard] low heap headroom (free 154350592/1061158912) - deferring new gen/mesh jobs
+[grid] machines found in chunk -3,-4
+[perf] fps=10 tps=6.1 tickMs=8.1 frameMs=100.0 preset=custom(softwareGL) ram=829/1012MB chunks=689 meshed=260 visible=0 machines=315 structQ=0 collapseQ=0 fluidQ=4905 relightQ=5791 saved=476
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.39 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=145.457 simTickMs=8.09 cpuFrameMs=100.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=260 gcPauseMs=0 gcWindowMs=4979 heap 840/1012 MB (committed 1012) direct buffers 34 (48 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 228178344/1061158912) - resuming gen/mesh jobs
+[perf] fps=10 tps=6.8 tickMs=4.6 frameMs=100.0 preset=custom(softwareGL) ram=791/1012MB chunks=689 meshed=296 visible=0 machines=315 structQ=0 collapseQ=0 fluidQ=5079 relightQ=10461 saved=493
+[perf14] fpsAvg=10.1 fps1Low=9417.1 frameAvgMs=99.46 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=133.133 simTickMs=4.57 cpuFrameMs=100.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=296 gcPauseMs=0 gcWindowMs=5072 heap 829/1012 MB (committed 1012) direct buffers 34 (44 MB) jvm non-heap 39 MB
+[grid] machines found in chunk -3,-1
+[grid] machines found in chunk -3,1
+[grid] machines found in chunk -3,-2
+[grid] machines found in chunk -1,3
+[memguard] low heap headroom (free 132233640/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -4,1
+[grid] machines found in chunk -2,3
+[grid] machines found in chunk -3,3
+[grid] machines found in chunk 0,-5
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -1,-5
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=11.7 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=861/1012MB chunks=724 meshed=332 visible=0 machines=364 structQ=0 collapseQ=0 fluidQ=5273 relightQ=0 saved=499
+[perf14] fpsAvg=10.0 fps1Low=20.0 frameAvgMs=99.51 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=100.700 simTickMs=1.90 cpuFrameMs=100.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=332 gcPauseMs=0 gcWindowMs=4940 heap 866/1012 MB (committed 1012) direct buffers 39 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 215344560/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -4,-2
+[grid] machines found in chunk -4,2
+[memguard] low heap headroom (free 128507120/1061158912) - deferring new gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 1,3
+[grid] machines found in chunk 1,-3
+[grid] machines found in chunk -1,4
+[grid] machines found in chunk -5,-1
+[grid] machines found in chunk -5,1
+[perf] fps=10 tps=3.4 tickMs=3.5 frameMs=100.0 preset=custom(softwareGL) ram=828/1012MB chunks=724 meshed=370 visible=8 machines=411 structQ=0 collapseQ=0 fluidQ=5581 relightQ=32283 saved=507
+[perf14] fpsAvg=10.0 fps1Low=20.0 frameAvgMs=99.55 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=180.229 simTickMs=3.48 cpuFrameMs=100.00 draws=7 tris=38474 chunksVisible=8 chunksMeshed=370 gcPauseMs=0 gcWindowMs=5671 heap 881/1012 MB (committed 1012) direct buffers 34 (44 MB) jvm non-heap 39 MB
+[grid] machines found in chunk 0,4
+[grid] machines found in chunk -2,4
+[grid] machines found in chunk 3,-1
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -4,-3
+[grid] machines found in chunk 2,3
+[grid] machines found in chunk -5,-2
+[grid] machines found in chunk 1,-4
+[grid] machines found in chunk 1,4
+[grid] machines found in chunk -3,4
+[grid] machines found in chunk 3,-2
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -7,-3
+[grid] machines found in chunk 2,-6
+[grid] machines found in chunk -7,-2
+[grid] machines found in chunk -4,4
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.6 tickMs=10.7 frameMs=100.0 preset=custom(softwareGL) ram=865/1012MB chunks=755 meshed=374 visible=9 machines=540 structQ=0 collapseQ=0 fluidQ=5605 relightQ=605 saved=516
+[perf14] fpsAvg=10.0 fps1Low=20.0 frameAvgMs=99.56 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=158.334 simTickMs=10.75 cpuFrameMs=100.00 draws=8 tris=45938 chunksVisible=9 chunksMeshed=374 gcPauseMs=0 gcWindowMs=4814 heap 873/1012 MB (committed 1012) direct buffers 37 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.4 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=867/1012MB chunks=755 meshed=374 visible=9 machines=540 structQ=0 collapseQ=0 fluidQ=5530 relightQ=0 saved=533
+[perf14] fpsAvg=10.0 fps1Low=20.0 frameAvgMs=99.58 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=277.318 simTickMs=2.10 cpuFrameMs=100.00 draws=8 tris=45938 chunksVisible=9 chunksMeshed=374 gcPauseMs=0 gcWindowMs=5902 heap 873/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=4.0 tickMs=13.7 frameMs=100.0 preset=custom(softwareGL) ram=821/1012MB chunks=755 meshed=374 visible=9 machines=540 structQ=0 collapseQ=0 fluidQ=5473 relightQ=0 saved=543
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=113.516 simTickMs=13.68 cpuFrameMs=100.00 draws=8 tris=45938 chunksVisible=9 chunksMeshed=374 gcPauseMs=0 gcWindowMs=4908 heap 826/1012 MB (committed 1012) direct buffers 35 (44 MB) jvm non-heap 39 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.9 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=903/1012MB chunks=755 meshed=374 visible=9 machines=540 structQ=0 collapseQ=0 fluidQ=5496 relightQ=0 saved=555
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=112.783 simTickMs=2.02 cpuFrameMs=100.00 draws=8 tris=45938 chunksVisible=9 chunksMeshed=374 gcPauseMs=0 gcWindowMs=5445 heap 909/1012 MB (committed 1012) direct buffers 45 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.4 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=886/1012MB chunks=755 meshed=374 visible=9 machines=540 structQ=0 collapseQ=0 fluidQ=5616 relightQ=0 saved=555
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=156.556 simTickMs=2.05 cpuFrameMs=100.00 draws=8 tris=45938 chunksVisible=9 chunksMeshed=374 gcPauseMs=0 gcWindowMs=5200 heap 891/1012 MB (committed 1012) direct buffers 41 (48 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[memguard] heap headroom recovered (free 216218736/1061158912) - resuming gen/mesh jobs
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -4,-4
+[grid] machines found in chunk -6,0
+[grid] machines found in chunk -5,-3
+[grid] machines found in chunk -5,3
+[memguard] low heap headroom (free 99826800/1061158912) - deferring new gen/mesh jobs
+[grid] machines found in chunk 2,-4
+[grid] machines found in chunk 3,-3
+[grid] machines found in chunk -1,5
+[grid] machines found in chunk 2,4
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk 3,3
+[grid] machines found in chunk -6,1
+[grid] machines found in chunk -6,-1
+[perf] fps=10 tps=2.3 tickMs=10.6 frameMs=100.0 preset=custom(softwareGL) ram=833/1012MB chunks=758 meshed=377 visible=10 machines=661 structQ=0 collapseQ=0 fluidQ=5650 relightQ=31307 saved=558
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=213.236 simTickMs=10.62 cpuFrameMs=100.00 draws=9 tris=48294 chunksVisible=10 chunksMeshed=377 gcPauseMs=0 gcWindowMs=5265 heap 875/1012 MB (committed 1012) direct buffers 33 (44 MB) jvm non-heap 40 MB
+[grid] machines found in chunk 4,-1
+[grid] machines found in chunk 4,1
+[grid] machines found in chunk 0,5
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[grid] machines found in chunk -6,-2
+[grid] machines found in chunk 1,-5
+[grid] machines found in chunk 4,-5
+[grid] machines found in chunk 3,-6
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=859/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5616 relightQ=0 saved=574
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=139.689 simTickMs=2.04 cpuFrameMs=100.00 draws=12 tris=65064 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5036 heap 866/1012 MB (committed 1012) direct buffers 35 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.8 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=889/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5553 relightQ=0 saved=585
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=131.824 simTickMs=2.11 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5398 heap 894/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.4 tickMs=2.5 frameMs=100.0 preset=custom(softwareGL) ram=875/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5539 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=123.957 simTickMs=2.54 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5040 heap 880/1012 MB (committed 1012) direct buffers 39 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.2 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=848/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5512 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=141.220 simTickMs=2.07 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5265 heap 853/1012 MB (committed 1012) direct buffers 35 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.8 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=886/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5579 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=102.468 simTickMs=2.04 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5266 heap 892/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.3 frameMs=100.0 preset=custom(softwareGL) ram=902/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5553 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=74.644 simTickMs=2.28 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5274 heap 908/1012 MB (committed 1012) direct buffers 43 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.9 tickMs=2.4 frameMs=100.0 preset=custom(softwareGL) ram=921/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5613 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=84.611 simTickMs=2.36 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5013 heap 826/1012 MB (committed 1012) direct buffers 33 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=827/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5594 relightQ=0 saved=586
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=108.322 simTickMs=2.11 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5058 heap 833/1012 MB (committed 1012) direct buffers 34 (44 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.1 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=837/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5674 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=73.194 simTickMs=2.11 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5022 heap 842/1012 MB (committed 1012) direct buffers 35 (44 MB) jvm non-heap 40 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[r22-gate] settings scroll state: settings: [scroll div scrollH=698 clientH=696 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=1081 clientH=610 scrollTop=0 | scrollbar vis=1 box=8x608 slidertrack(v 10x608) sliderbar(v 9x342) sliderarrowdec(h 0x0) sliderarrowinc(h 0x0)][scroll div scrollH=1061 clientH=571 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=781 clientH=570 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=54 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=69 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=21 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=25 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=78 clientH=76 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=825 clientH=564 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=36 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=58 clientH=56 scrollTop=0 | NO SCROLLBAR ELEMENT]
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.0 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=880/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5607 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=52.714 simTickMs=2.18 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5260 heap 885/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.1 tickMs=2.3 frameMs=100.0 preset=custom(softwareGL) ram=896/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5558 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=73.592 simTickMs=2.28 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5267 heap 902/1012 MB (committed 1012) direct buffers 43 (44 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.8 tickMs=2.3 frameMs=100.0 preset=custom(softwareGL) ram=904/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5548 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=64.142 simTickMs=2.27 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5145 heap 910/1012 MB (committed 1012) direct buffers 43 (44 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.4 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=921/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5513 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=82.567 simTickMs=2.08 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5317 heap 825/1012 MB (committed 1012) direct buffers 33 (44 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=849/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5564 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=75.682 simTickMs=2.14 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5101 heap 855/1012 MB (committed 1012) direct buffers 36 (44 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[r27-gate] settings scroll state after wheel: settings: [scroll div scrollH=698 clientH=696 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=1081 clientH=610 scrollTop=471 | scrollbar vis=1 box=8x608 slidertrack(v 10x608) sliderbar(v 9x342) sliderarrowdec(h 0x0) sliderarrowinc(h 0x0)][scroll div scrollH=1061 clientH=571 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=781 clientH=570 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=54 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=69 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=21 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll span scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=25 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=78 clientH=76 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=825 clientH=564 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=36 clientH=26 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=17 clientH=0 scrollTop=0 | NO SCROLLBAR ELEMENT][scroll div scrollH=58 clientH=56 scrollTop=0 | NO SCROLLBAR ELEMENT]
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=882/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5488 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=75.602 simTickMs=2.15 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5004 heap 888/1012 MB (committed 1012) direct buffers 39 (49 MB) jvm non-heap 41 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.1 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=899/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5490 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=52.018 simTickMs=2.16 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5274 heap 904/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.5 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=827/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5358 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=75.336 simTickMs=2.09 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5317 heap 833/1012 MB (committed 1012) direct buffers 34 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.2 tickMs=2.3 frameMs=100.0 preset=custom(softwareGL) ram=838/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5583 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=64.409 simTickMs=2.29 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5294 heap 843/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 42 MB
+[r29] doll-area raw box=640.0,75.0 283.0x172.95 -> corrected x=118.0
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=847/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5525 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=71.943 simTickMs=1.86 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5110 heap 852/1012 MB (committed 1012) direct buffers 37 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[r29] doll-area raw box=640.0,75.0 283.0x172.95 -> corrected x=118.0
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=1.8 frameMs=100.0 preset=custom(softwareGL) ram=875/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5618 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=76.177 simTickMs=1.82 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4998 heap 881/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.1 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=887/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5854 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=51.369 simTickMs=2.09 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5273 heap 892/1012 MB (committed 1012) direct buffers 42 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=3.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=916/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5787 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=116.480 simTickMs=2.00 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5263 heap 922/1012 MB (committed 1012) direct buffers 43 (48 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.5 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=927/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5916 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=77.191 simTickMs=2.06 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5276 heap 826/1012 MB (committed 1012) direct buffers 34 (45 MB) jvm non-heap 42 MB
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=4.9 tickMs=2.3 frameMs=100.0 preset=custom(softwareGL) ram=828/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5875 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=64.960 simTickMs=2.26 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5160 heap 834/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.0 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=858/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5788 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=51.507 simTickMs=2.16 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5108 heap 864/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.0 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=876/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5714 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=50.583 simTickMs=1.87 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5247 heap 882/1012 MB (committed 1012) direct buffers 41 (45 MB) jvm non-heap 42 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.0 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=918/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5629 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=51.351 simTickMs=2.05 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5145 heap 924/1012 MB (committed 1012) direct buffers 43 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=931/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5450 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=73.920 simTickMs=1.92 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5224 heap 830/1012 MB (committed 1012) direct buffers 34 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.5 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=849/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5612 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=84.985 simTickMs=1.95 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5121 heap 855/1012 MB (committed 1012) direct buffers 37 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=6.0 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=874/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5647 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=74.454 simTickMs=1.96 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5102 heap 880/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.5 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=879/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5644 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=76.936 simTickMs=1.98 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5093 heap 885/1012 MB (committed 1012) direct buffers 41 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.5 tickMs=1.8 frameMs=100.0 preset=custom(softwareGL) ram=839/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5735 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=83.503 simTickMs=1.83 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5296 heap 846/1012 MB (committed 1012) direct buffers 36 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.8 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=858/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5651 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=86.653 simTickMs=1.96 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5210 heap 864/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 43 MB
+[rml-bridge][WARN] Data array index out of bounds.
+[rml-bridge][WARN] Could not get value from data variable 'set_graphics_rows[0].opts[0].label'.
+[rml-bridge][WARN] Data array index out of bounds.
+[rml-bridge][WARN] Could not get value from data variable 'set_graphics_rows[0].opts[1].label'.
+[rml-bridge][WARN] Data array index out of bounds.
+[rml-bridge][WARN] Could not get value from data variable 'set_graphics_rows[0].opts[4].label'.
+[rml-bridge][WARN] Data array index out of bounds.
+[rml-bridge][WARN] Could not get value from data variable 'set_graphics_rows[0].opts[3].label'.
+[rml-bridge][WARN] Data array index out of bounds.
+[rml-bridge][WARN] Could not get value from data variable 'set_graphics_rows[0].opts[2].label'.
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=829/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=6035 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=77.682 simTickMs=1.96 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5269 heap 836/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[rml-bridge][INFO] RMLUI_ASSERT(containing_block.x >= 0.f)
+./Layout/FlexFormattingContext.cpp:53
+[perf] fps=10 tps=2.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=855/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5998 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=595.377 simTickMs=2.00 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5541 heap 862/1012 MB (committed 1012) direct buffers 36 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.6 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=861/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5669 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=77.549 simTickMs=1.98 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5068 heap 867/1012 MB (committed 1012) direct buffers 39 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.4 tickMs=13.4 frameMs=100.0 preset=custom(softwareGL) ram=890/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5673 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=86.957 simTickMs=13.40 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5225 heap 897/1012 MB (committed 1012) direct buffers 40 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.3 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=900/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5433 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=85.190 simTickMs=1.93 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5295 heap 907/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.1 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=829/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5487 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=83.042 simTickMs=1.93 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5365 heap 835/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.4 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=868/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5583 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=82.022 simTickMs=1.99 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5314 heap 875/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=5.2 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=868/1012MB chunks=791 meshed=391 visible=16 machines=707 structQ=0 collapseQ=0 fluidQ=5652 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=10.0 frameAvgMs=100.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=79.581 simTickMs=2.09 cpuFrameMs=100.00 draws=12 tris=65090 chunksVisible=16 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5017 heap 874/1012 MB (committed 1012) direct buffers 40 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 0 pinned at (450.0,70.0,0.0) yaw=1.5707963705062866 pitch=0.14
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=10.9 tickMs=2.0 frameMs=96.3 preset=custom(softwareGL) ram=873/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5654 relightQ=0 saved=587
+[perf14] fpsAvg=10.0 fps1Low=11.1 frameAvgMs=99.75 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=62.422 simTickMs=2.04 cpuFrameMs=96.32 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4847 heap 878/1012 MB (committed 1012) direct buffers 41 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=11 tps=26.0 tickMs=1.5 frameMs=87.0 preset=custom(softwareGL) ram=822/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5685 relightQ=0 saved=587
+[perf14] fpsAvg=10.2 fps1Low=13.2 frameAvgMs=97.83 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=45.718 simTickMs=1.54 cpuFrameMs=86.98 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5062 heap 828/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=22.1 tickMs=1.5 frameMs=91.8 preset=custom(softwareGL) ram=902/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5255 relightQ=0 saved=587
+[perf14] fpsAvg=10.5 fps1Low=13.9 frameAvgMs=95.49 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=60.806 simTickMs=1.55 cpuFrameMs=91.77 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5008 heap 907/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=10.8 tickMs=1.7 frameMs=91.8 preset=custom(softwareGL) ram=880/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5715 relightQ=0 saved=587
+[perf14] fpsAvg=10.7 fps1Low=14.0 frameAvgMs=93.08 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=44.076 simTickMs=1.68 cpuFrameMs=91.81 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5081 heap 886/1012 MB (committed 1012) direct buffers 42 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=22.0 tickMs=1.6 frameMs=92.3 preset=custom(softwareGL) ram=850/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5486 relightQ=0 saved=587
+[perf14] fpsAvg=11.0 fps1Low=14.0 frameAvgMs=91.00 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=60.734 simTickMs=1.61 cpuFrameMs=92.31 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5066 heap 857/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.1 tickMs=2.3 frameMs=96.4 preset=custom(softwareGL) ram=920/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5626 relightQ=0 saved=587
+[perf14] fpsAvg=11.0 fps1Low=14.0 frameAvgMs=90.84 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=69.061 simTickMs=2.28 cpuFrameMs=96.37 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4997 heap 926/1012 MB (committed 1012) direct buffers 47 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=22.4 tickMs=1.7 frameMs=94.1 preset=custom(softwareGL) ram=881/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5779 relightQ=0 saved=587
+[perf14] fpsAvg=11.0 fps1Low=13.8 frameAvgMs=91.19 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=59.193 simTickMs=1.70 cpuFrameMs=94.07 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5078 heap 887/1012 MB (committed 1012) direct buffers 42 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 0 captured (ubo=0.663/0.761/0.722 a=1.00, curl=0.05/48.0/0.06)
+[glgate] stage3a strata vantage 1 pinned at (1500.0,73.0,0.0) yaw=1.5707963705062866 pitch=0.14
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=21.9 tickMs=1.8 frameMs=92.8 preset=custom(softwareGL) ram=861/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5439 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=13.8 frameAvgMs=91.39 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=63.528 simTickMs=1.80 cpuFrameMs=92.79 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5013 heap 867/1012 MB (committed 1012) direct buffers 40 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=11 tps=20.9 tickMs=1.6 frameMs=89.4 preset=custom(softwareGL) ram=934/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5741 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=13.8 frameAvgMs=91.72 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=58.548 simTickMs=1.64 cpuFrameMs=89.38 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5007 heap 827/1012 MB (committed 1012) direct buffers 34 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.3 tickMs=1.7 frameMs=91.6 preset=custom(softwareGL) ram=899/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5304 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=13.8 frameAvgMs=91.50 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=45.462 simTickMs=1.67 cpuFrameMs=91.65 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5043 heap 904/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=11 tps=23.8 tickMs=1.7 frameMs=90.3 preset=custom(softwareGL) ram=853/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5562 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=13.8 frameAvgMs=91.49 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=45.071 simTickMs=1.71 cpuFrameMs=90.33 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5007 heap 859/1012 MB (committed 1012) direct buffers 39 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.7 tickMs=2.0 frameMs=97.6 preset=custom(softwareGL) ram=907/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5671 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.0 frameAvgMs=92.08 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=68.281 simTickMs=2.03 cpuFrameMs=97.62 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5034 heap 913/1012 MB (committed 1012) direct buffers 46 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=11 tps=22.3 tickMs=1.6 frameMs=88.1 preset=custom(softwareGL) ram=872/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5267 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.1 frameAvgMs=91.82 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=61.368 simTickMs=1.58 cpuFrameMs=88.05 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5016 heap 879/1012 MB (committed 1012) direct buffers 41 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 1 captured (ubo=0.180/0.141/0.129 a=1.60, curl=0.05/48.0/0.06)
+[glgate] stage3a strata vantage 2 pinned at (1497.2204318527715,68.0,1169.7568031187507) yaw=2.2340214252471924 pitch=0.2
+[perf] fps=11 tps=2.1 tickMs=1.6 frameMs=87.7 preset=custom(softwareGL) ram=858/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5388 relightQ=0 saved=587
+[perf14] fpsAvg=11.0 fps1Low=14.1 frameAvgMs=91.06 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=280.628 simTickMs=1.57 cpuFrameMs=87.67 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=6618 heap 865/1012 MB (committed 1012) direct buffers 38 (48 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=1.9 frameMs=95.7 preset=custom(softwareGL) ram=914/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5456 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.1 frameAvgMs=91.36 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=288.046 simTickMs=1.93 cpuFrameMs=95.74 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5861 heap 920/1012 MB (committed 1012) direct buffers 44 (48 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.5 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=854/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5367 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.1 frameAvgMs=91.53 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=259.687 simTickMs=2.00 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5136 heap 861/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.4 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=907/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5579 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.1 frameAvgMs=91.82 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=282.650 simTickMs=2.02 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5065 heap 914/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.5 tickMs=1.8 frameMs=100.0 preset=custom(softwareGL) ram=845/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5541 relightQ=0 saved=587
+[perf14] fpsAvg=10.9 fps1Low=14.1 frameAvgMs=92.07 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=255.855 simTickMs=1.85 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5196 heap 851/1012 MB (committed 1012) direct buffers 37 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.4 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=906/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5538 relightQ=0 saved=587
+[perf14] fpsAvg=10.8 fps1Low=14.1 frameAvgMs=92.24 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=280.585 simTickMs=2.00 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5749 heap 912/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=855/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5642 relightQ=0 saved=587
+[perf14] fpsAvg=10.8 fps1Low=14.1 frameAvgMs=92.48 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=293.826 simTickMs=1.92 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5780 heap 862/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=916/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5541 relightQ=0 saved=587
+[perf14] fpsAvg=10.8 fps1Low=14.1 frameAvgMs=92.66 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=258.950 simTickMs=1.92 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5837 heap 923/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.5 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=863/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5554 relightQ=0 saved=587
+[perf14] fpsAvg=10.8 fps1Low=14.1 frameAvgMs=92.80 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=262.315 simTickMs=1.91 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5701 heap 869/1012 MB (committed 1012) direct buffers 39 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=916/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5577 relightQ=0 saved=587
+[perf14] fpsAvg=10.7 fps1Low=14.1 frameAvgMs=93.04 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=293.687 simTickMs=2.03 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5167 heap 922/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.4 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=855/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5615 relightQ=0 saved=587
+[perf14] fpsAvg=10.7 fps1Low=14.1 frameAvgMs=93.21 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=261.752 simTickMs=1.93 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5064 heap 862/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=909/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5616 relightQ=0 saved=587
+[perf14] fpsAvg=10.7 fps1Low=14.1 frameAvgMs=93.47 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=277.227 simTickMs=2.04 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4932 heap 915/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.4 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=853/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5497 relightQ=0 saved=587
+[perf14] fpsAvg=10.7 fps1Low=14.1 frameAvgMs=93.73 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=253.352 simTickMs=2.01 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5781 heap 859/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=907/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5496 relightQ=0 saved=587
+[perf14] fpsAvg=10.6 fps1Low=14.1 frameAvgMs=93.99 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=277.079 simTickMs=1.88 cpuFrameMs=100.00 draws=117 tris=291200 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5030 heap 913/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 2 captured (ubo=0.275/0.322/0.361 a=2.20, curl=0.05/48.0/0.06)
+[glgate] stage3a strata vantage 3 pinned at (2700.0,86.0,0.0) yaw=1.5707963705062866 pitch=0.14
+[perf] fps=10 tps=2.5 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=855/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5538 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=14.1 frameAvgMs=94.07 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=268.595 simTickMs=2.10 cpuFrameMs=100.00 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4391 heap 861/1012 MB (committed 1012) direct buffers 37 (48 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=11 tps=10.8 tickMs=1.7 frameMs=88.1 preset=custom(softwareGL) ram=918/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5569 relightQ=0 saved=588
+[perf14] fpsAvg=10.7 fps1Low=13.8 frameAvgMs=93.89 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=63.082 simTickMs=1.70 cpuFrameMs=88.10 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5087 heap 923/1012 MB (committed 1012) direct buffers 47 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=22.6 tickMs=1.7 frameMs=91.6 preset=custom(softwareGL) ram=872/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5640 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.6 frameAvgMs=94.45 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=44.934 simTickMs=1.67 cpuFrameMs=91.57 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5021 heap 877/1012 MB (committed 1012) direct buffers 41 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.5 tickMs=1.7 frameMs=94.7 preset=custom(softwareGL) ram=826/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5512 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.7 frameAvgMs=95.03 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=57.472 simTickMs=1.71 cpuFrameMs=94.73 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5082 heap 832/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.9 tickMs=1.8 frameMs=91.6 preset=custom(softwareGL) ram=893/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5784 relightQ=0 saved=588
+[perf14] fpsAvg=10.7 fps1Low=13.8 frameAvgMs=93.35 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=55.469 simTickMs=1.75 cpuFrameMs=91.60 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5023 heap 899/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=20.2 tickMs=2.4 frameMs=99.0 preset=custom(softwareGL) ram=845/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5444 relightQ=0 saved=588
+[perf14] fpsAvg=10.8 fps1Low=13.8 frameAvgMs=92.53 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=53.941 simTickMs=2.41 cpuFrameMs=98.96 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5095 heap 851/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=21.7 tickMs=1.8 frameMs=96.9 preset=custom(softwareGL) ram=914/1012MB chunks=791 meshed=391 visible=0 machines=707 structQ=0 collapseQ=0 fluidQ=5688 relightQ=0 saved=588
+[perf14] fpsAvg=10.8 fps1Low=13.8 frameAvgMs=92.78 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=66.210 simTickMs=1.78 cpuFrameMs=96.95 draws=0 tris=0 chunksVisible=0 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5066 heap 920/1012 MB (committed 1012) direct buffers 46 (45 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 3 captured (ubo=0.847/0.886/0.933 a=0.60, curl=0.05/48.0/0.06)
+[glgate] stage3a strata vantage 4 pinned at (1497.2204318527715,40.0,1169.7568031187507) yaw=2.2340214252471924 pitch=0.2
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.1 tickMs=2.1 frameMs=98.6 preset=custom(softwareGL) ram=869/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5509 relightQ=0 saved=588
+[perf14] fpsAvg=10.7 fps1Low=13.8 frameAvgMs=93.42 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=291.003 simTickMs=2.07 cpuFrameMs=98.60 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=6349 heap 876/1012 MB (committed 1012) direct buffers 39 (48 MB) jvm non-heap 43 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=2.1 frameMs=97.9 preset=custom(softwareGL) ram=923/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5585 relightQ=0 saved=588
+[perf14] fpsAvg=10.7 fps1Low=13.8 frameAvgMs=93.57 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=323.281 simTickMs=2.12 cpuFrameMs=97.85 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5655 heap 929/1012 MB (committed 1012) direct buffers 45 (48 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=859/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5537 relightQ=0 saved=588
+[perf14] fpsAvg=10.7 fps1Low=13.5 frameAvgMs=93.79 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=291.088 simTickMs=2.03 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5217 heap 865/1012 MB (committed 1012) direct buffers 39 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=2.0 frameMs=100.0 preset=custom(softwareGL) ram=912/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5714 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=93.90 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=346.964 simTickMs=2.00 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5299 heap 918/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.1 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=850/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5722 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=94.02 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=306.629 simTickMs=1.93 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5265 heap 855/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.0 tickMs=2.8 frameMs=100.0 preset=custom(softwareGL) ram=903/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5875 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=94.14 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=360.682 simTickMs=2.78 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5623 heap 909/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.3 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=843/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5832 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=94.36 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=307.063 simTickMs=2.13 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5383 heap 850/1012 MB (committed 1012) direct buffers 37 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=897/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5754 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=94.46 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=339.058 simTickMs=2.17 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5417 heap 903/1012 MB (committed 1012) direct buffers 43 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=13.3 frameMs=100.0 preset=custom(softwareGL) ram=836/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5697 relightQ=0 saved=588
+[perf14] fpsAvg=10.6 fps1Low=13.5 frameAvgMs=94.66 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=293.514 simTickMs=13.34 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5536 heap 843/1012 MB (committed 1012) direct buffers 36 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=2.2 frameMs=100.0 preset=custom(softwareGL) ram=889/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5555 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.5 frameAvgMs=94.86 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=329.337 simTickMs=2.19 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5452 heap 896/1012 MB (committed 1012) direct buffers 42 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.0 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=827/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5446 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.5 frameAvgMs=94.98 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=341.900 simTickMs=2.10 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5645 heap 833/1012 MB (committed 1012) direct buffers 35 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.1 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=872/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5492 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.5 frameAvgMs=95.07 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=307.030 simTickMs=2.08 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5240 heap 878/1012 MB (committed 1012) direct buffers 40 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.1 tickMs=2.1 frameMs=100.0 preset=custom(softwareGL) ram=916/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5483 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.5 frameAvgMs=95.28 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=339.649 simTickMs=2.11 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=4853 heap 922/1012 MB (committed 1012) direct buffers 45 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.2 tickMs=1.9 frameMs=100.0 preset=custom(softwareGL) ram=853/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5387 relightQ=0 saved=588
+[perf14] fpsAvg=10.5 fps1Low=13.5 frameAvgMs=95.48 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=288.923 simTickMs=1.90 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5776 heap 859/1012 MB (committed 1012) direct buffers 38 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[perf] fps=10 tps=2.1 tickMs=11.7 frameMs=100.0 preset=custom(softwareGL) ram=907/1012MB chunks=791 meshed=391 visible=117 machines=707 structQ=0 collapseQ=0 fluidQ=5502 relightQ=0 saved=588
+[perf14] fpsAvg=10.4 fps1Low=13.4 frameAvgMs=95.76 frameP99Ms=100.00 frameWorstMs=100.00 gpuMs=316.091 simTickMs=11.74 cpuFrameMs=100.00 draws=117 tris=292224 chunksVisible=117 chunksMeshed=391 gcPauseMs=0 gcWindowMs=5776 heap 913/1012 MB (committed 1012) direct buffers 44 (45 MB) jvm non-heap 44 MB
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+[glgate] stage3a strata vantage 4 captured (ubo=0.165/0.204/0.235 a=1.50, curl=0.35/64.0/0.08)
+[save] autosave: 16 chunk(s) snapshotted (writing in background)
+
+=== GLGATE VISUAL VERIFICATION ===
+PASS  world boots and renders (chunks=556)
+PASS  FOV choke point live (fov 55 -> 95 -> restored)
+PASS  rmlui: RmlUi production host booted (rmlui: init=261.4ms render-ema=NaNms push=0.02ms keys=10 fb=1280x1080 dpi=1.00 stack=0)
+PASS  rmlui: pause layout proven (resume button box 413x47)
+PASS  rmlui: settings rows registry-driven (15 graphics rows in the model)
+PASS  rmlui: confirm NO clicked through the native event path
+PASS  rmlui: SETTINGS button click navigated to the graphics tab
+PASS  r27 scroll: the settings list wheels down (scrollTop 0 -> 471, native wheel path live)
+PASS  rmlui: APPLY clicked through the native path
+PASS  rmlui: hotbar rows bound (9 slots)
+PASS  rmlui: pack rows bound (36 slots)
+PASS  rmlui: machine block located at -2,49,-6 - driving the real engine open path
+PASS  rmlui: machine workspace bound through the engine path (WATERWHEEL GENERATOR / NO POWER)
+PASS  rmlui: machine CLOSE click cleared the engine flag (no bounce-back)
+PASS  rmlui: fixture files restored after the battery
+PASS  rmlui stage3a: the water program resolves the region curl uniforms (uCurlAmp/uCurlWaveLen/uCurlFreq) + the uCamUnder gate
+PASS  rmlui stage3a: both fog-bearing shaders declare u_glassAndChamfer (the Gloom-ZONE density carrier, UBO 0/1 untouched)
+PASS  rmlui stage3a: the binding-2 biome atmosphere block is a live GL buffer
+PASS  r28 value-chain: set_row.toggle flipped the graphics.taa pending false -> true (bridge id -> onSettingValue -> stage)
+PASS  r28 value-chain: the flip reached the LIVE renderer (renderer.rtx.taa false -> true)
+PASS  r28 value-chain: the stage->apply law left the registry in sync
+PASS  r28 value-chain: the pushed row carries the new value (value=1 valueText=true)
+PASS  r28 value-chain: the flip PERSISTED to settings.json ("taa":true observed on disk)
+PASS  r28 value-chain: the reverse toggle restored taa (pending false, renderer.rtx.taa false)
+PASS  r28 slider: set_row.slider staged exposure 0.717 -> 0.7000000000000001 (quantized onto the row's 0.05 step grid)
+PASS  r28 slider: the staged exposure reached the LIVE tone map (renderer.rtx.exposure 1.00 -> 0.70)
+PASS  r28 slider: the pushed camera row reads 0.70 (valueText bound to the staged value)
+PASS  r28 slider: the staged exposure PERSISTED to settings.json ("exposure":0.7* on disk)
+PASS  r28 slider: exposure restored through the same path (1.00)
+PASS  r28 option: set_row.option staged graphics.shadowQuality HIGH -> OFF (the option button's data-value)
+PASS  r28 option: the tier reached the LIVE renderer (renderer.rtx.shadows=false)
+PASS  r28 option: the pushed row selected index 0 (OFF - the option highlight channel)
+PASS  r28 option: the tier PERSISTED to settings.json ("shadowQualityIdx":0.0 on disk)
+PASS  r28 option: shadow quality restored (HIGH, renderer.rtx.shadows=true)
+PASS  r28 inventory: the hotbar slot click LIFTED the stack through the native slot action (held 12x Hewn Rod, slot emptied - no dupe)
+PASS  r28 inventory: the pack slot click PLACED the held stack (slot 9 = 12x through the filtered-row index path)
+PASS  r28 inventory: the click SELECTED the slot - the analysis panel bound Hewn Rod (inv.selIcon=1100)
+PASS  r28 inventory: the full move cycle conserved the count exactly (15 items, no dupes/loss)
+PASS  r28b rmb: the RIGHT-CLICK SPLIT lifted half (held 4, slot keeps 4) through the true right-button forward
+PASS  r28b rmb: the RIGHT-CLICK PLACE-ONE dropped exactly one (slot2=1, held 3)
+PASS  r28b shift: SHIFT-CLICK QUICK-MOVED the hotbar stack to the pack through the forwarded modifier (count conserved)
+PASS  r31 sort: SORT PACK consolidated 4 -> 1 probe stacks (reorder + merge); per-id totals + gear identity conserved; hotbar bit-identical
+PASS  r31 hotbar keys: key 2 PLACED the held stack on hotbar slot 1 through inv.hk.2 (21x, totals conserved)
+PASS  r31 hotbar keys: key 1 MERGED 21 into hotbar slot 0 (dynamic room law, remainder=0, totals conserved)
+PASS  r31 hotbar keys: an empty hand leaves the keys inert (dead-key law; slots 0/2 unchanged)
+PASS  r31 atomic settings: two live saves landed atomically (no .tmp left, settings.json complete JSON)
+PASS  r28 search: the search box holds the typed term natively (search-set value="taa")
+PASS  r28 search: ui_search filtered the graphics rows (15 -> 1 rows; 1/15 registry rows match "taa")
+PASS  r28 search: clearing the box restored the full list (15 rows)
+PASS  r28 fixture: settings.json/controls.json restored after the value-change battery
+PASS  r30 uiscale: 100% -> density 1.0000 == cappedDensity(1.0) at 1280x720
+PASS  r30 uiscale: 200% -> density 1.0875 == cappedDensity(2.0) at 1280x720 (the window cap law holds)
+PASS  r30 uiscale: the UI REALLY scaled (btn-continue 380.0px -> 413.0px, x1.087)
+PASS  r30 uiscale: no overflow at density 1.0875 (btn box 184,112 413x47 inside 1280x720)
+PASS  r30 uiscale: fixture uiScale (150%) restored + settings.json bytes put back
+PASS  r30 tooltip: hover through the REAL native mouse path lit the slot tooltip (probe="Hewn Rod|RAW MATERIAL / CARGO|MATERIAL|1")
+PASS  r30 tooltip: mouseout hid the tooltip (probe="Hewn Rod|RAW MATERIAL / CARGO|MATERIAL|0")
+PASS  r30 tooltip: capture taken with the tooltip lit (r30_inventory_tooltip_1280x720.png)
+PASS  rmlui stage3a: S1_overgrown_shelf fog UBO reads back the authored palette (0.663/0.761/0.722 a=1.00)
+PASS  rmlui stage3a: the shelf renders the authored gentle ripple (curl 0.05m @ 48m @ 0.06Hz)
+PASS  rmlui stage3a: S2_ashen_foundry_basin fog UBO reads back the authored palette (0.180/0.141/0.129 a=1.60)
+PASS  rmlui stage3a: S3_abyssal_trench_air fog UBO reads back the authored palette (0.275/0.322/0.361 a=2.20)
+PASS  rmlui stage3a: S4_fractured_spire fog UBO reads back the authored palette (0.847/0.886/0.933 a=0.60)
+PASS  rmlui stage3a: S3_abyssal_trench_dive fog UBO reads back the authored palette (0.165/0.204/0.235 a=1.50)
+PASS  rmlui stage3a: the trench dive renders the authored rollers (curl 0.35m @ 64m @ 0.08Hz)
+GL debug errors: 0
+=== GLGATE: 65 passed, 0 failed, GL errors 0 ===
+[rml-bridge] shutdown: documents closed, Rml::Shutdown done
+[rml-bridge] shutdown: context + documents released
+GLGATE_EXIT=0 (window 1280x720)

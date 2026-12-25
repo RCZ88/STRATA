@@ -354,9 +354,13 @@ public final class R25Checks {
       check("r25 ladders (W-B): the OBJ->boxmodel converter self-test passes "
           + "(voxelize + greedy merge + palette + grammar)",
           convOk, convDetail);
-      // the manifest declares the ladder lane HONESTLY: keys registered, zero
-      // silently claimed resolved (no ladder boxmodels exist - the OBJs were
-      // never delivered; WB-05 law)
+      // R33 / W-B RESOLVED: the native OBJ exports were DELIVERED (the
+      // 114-assets_head_native bundle) and converted by
+      // scripts/r33/import_head_native_assets.py - exact box recovery, no
+      // geometry invented. The manifest lanes now say imported/resolved and
+      // EVERY ladder mk + head key names a real on-disk boxmodel with
+      // non-degenerate geometry (the old pending-asset law flips to its
+      // resolved twin; WB-05 satisfied).
       boolean ladderHonest = true;
       String ladderDetail = "";
       try (var in = HeadlessTest.class.getResourceAsStream("/data/weapon_bridge_manifest.json")) {
@@ -364,39 +368,81 @@ public final class R25Checks {
              .fromJson(new java.io.InputStreamReader(in), com.google.gson.JsonObject.class);
          var ladders = root.getAsJsonArray("ladderImports");
          var heads = root.getAsJsonArray("headImports");
-         int silentlyResolved = 0;
+         int resolvedKeys = 0;
+         java.util.List<String> wanted = new java.util.ArrayList<>();
          if (ladders != null) {
             for (var el : ladders) {
                var fam = el.getAsJsonObject();
-               if (!"pending-asset".equals(fam.get("importStatus").getAsString())) ladderHonest = false;
-               if (!"fallback-declared".equals(fam.get("modelStatus").getAsString())) ladderHonest = false;
+               if (!"imported".equals(fam.get("importStatus").getAsString())) ladderHonest = false;
+               if (!"resolved".equals(fam.get("modelStatus").getAsString())) ladderHonest = false;
                if (fam.getAsJsonObject("models").size() != 4) ladderHonest = false; // mk1..mk4
                if (fam.getAsJsonObject("declaredClipFallback").size() != 8) ladderHonest = false; // 8-clip law
+               for (var mk : fam.getAsJsonObject("models").entrySet()) {
+                  wanted.add(mk.getValue().getAsString());
+               }
             }
          }
          if (heads != null && heads.size() != 3) ladderHonest = false;
          if (ladders == null || ladders.size() != 3) ladderHonest = false;
-         // no ladder/head model key may resolve as a REAL boxmodel today
+         // R33: every ladder mk + head key MUST resolve as a real, non-empty boxmodel
          try {
-            for (String key : new String[]{"wpn_cutter_mk1", "wpn_cutter_mk4", "wpn_pike_mk2",
-                "wpn_maul_mk3", "wpn_head_cutter_blade", "wpn_head_arc_pike", "wpn_head_breaker_maul"}) {
-               if (new java.io.File("src/main/resources/boxmodels/" + key + ".json").exists()) {
-                  silentlyResolved++;
+            for (String key : wanted) {
+               if (boxmodelCubeCount(key) > 0) {
+                  resolvedKeys++;
+               } else {
+                  ladderHonest = false;
                }
             }
-         } catch (Throwable ignore) {
+            if (heads != null) {
+               for (var hel : heads) {
+                  if (boxmodelCubeCount(hel.getAsJsonObject().get("key").getAsString()) > 0) {
+                     resolvedKeys++;
+                  } else {
+                     ladderHonest = false;
+                  }
+               }
+            }
+         } catch (Throwable t) {
+            ladderHonest = false;
+            ladderDetail = String.valueOf(t);
          }
          ladderDetail = "ladders=" + (ladders == null ? 0 : ladders.size())
              + " heads=" + (heads == null ? 0 : heads.size())
-             + " silentClaims=" + silentlyResolved;
-         if (silentlyResolved > 0) ladderHonest = false;
+             + " resolvedRealModels=" + resolvedKeys;
+         if (resolvedKeys != 15) ladderHonest = false; // 3 ladders x 4 mks + 3 heads
       } catch (Throwable t) {
          ladderHonest = false;
          ladderDetail = String.valueOf(t);
       }
-      check("r25 ladders (W-B): the ladder lane is declared pending-asset with "
-          + "fallback clips (OBJs undelivered - no geometry invented, WB-05)",
+      check("r25 ladders (W-B): the delivered native OBJ exports are LIVE - "
+          + "imported/resolved lanes and every ladder mk + head key is a real "
+          + "non-degenerate boxmodel (WB-05 resolved in R33)",
           ladderHonest, ladderDetail);
+   }
+
+   /** R33 / W-B: cube count of an on-disk boxmodel (0 when missing/empty).
+    * Reads the raw JSON (no DesignBridge) so the check stays a source-tree
+    * pin even before the engine loads anything. */
+   private static int boxmodelCubeCount(String key) {
+      try {
+         var f = new java.io.File("src/main/resources/boxmodels/" + key + ".json");
+         if (!f.exists()) {
+            return 0;
+         }
+         var doc = (com.google.gson.JsonObject) new com.google.gson.Gson()
+             .fromJson(new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                 java.nio.charset.StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
+         int n = 0;
+         for (var bone : doc.getAsJsonArray("bones")) {
+            var cubes = bone.getAsJsonObject().getAsJsonArray("cubes");
+            if (cubes != null) {
+               n += cubes.size();
+            }
+         }
+         return n;
+      } catch (Throwable t) {
+         return 0;
+      }
    }
 
    private static bf.game.ItemStack stackWithCalibration(int enhLevel) {

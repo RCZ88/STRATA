@@ -1,0 +1,41 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>TOOLTIP</title>
+    </head>
+    <body data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+        <!-- ================================================================
+             FIELD SURVEY // LIVING GRID - TOOLTIP OVERLAY (R30)
+
+             The hover tooltips the R29 report listed as never-shown (7.3).
+             Content law: slot/row elements across the screens carry
+             data-event-mouseover handlers that write the shared tooltip
+             model slots (ui.tipTitle/tipTier/tipSpec/tipBody/tipX/tipY/
+             tipVisible) straight from their OWN bound row fields - the
+             engine's real per-slot data, never demo text. This document
+             only renders that state; it owns no content of its own and
+             never intercepts input (pointer-events: none).
+
+             The overlay document is shown once at boot and re-asserted by
+             RmlUi.openScreen after every exclusive screen show, so it
+             coexists with every screen exactly like toasts/ghost do.
+             tip-probe mirrors the tooltip state into an attribute so the
+             GLGate can verify the REAL native hover chain end to end
+             (data-event-mouseover -> model -> binding) through
+             nGetElementAttribute - the same read path the settings search
+             proof uses.                                              -->
+        <!-- ================================================================ -->
+        <div id="tip-probe" style="display: none;"
+             data-attr-data-probe="ui_tipTitle + '|' + ui_tipBody + '|' + ui_tipTier + '|' + ui_tipVisible"/>
+        <div data-visible="ui_tipVisible == 1" style="position: absolute; top: 0; left: 0;">
+            <div class="st-tooltip" data-style-left="ui_tipX + 'px'" data-style-top="ui_tipY + 'px'">
+                <span class="micro" style="color: #f2d08b;">{{ui_tipTitle}}</span>
+                <div data-if="ui_tipTier != '' || ui_tipSpec != ''" class="u-row" style="column-gap: 10dp; margin-top: 4dp;">
+                    <span class="microlabel">{{ui_tipTier}}</span>
+                    <span class="microlabel" data-if="ui_tipSpec != ''">{{ui_tipSpec}}</span>
+                </div>
+                <div data-if="ui_tipBody != '' && ui_tipBody != '-'" style="margin-top: 6dp; font-size: 12dp; color: #9aa1a8; line-height: 1.5;">{{ui_tipBody}}</div>
+            </div>
+        </div>
+    </body>
+</rml>

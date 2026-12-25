@@ -282,6 +282,17 @@ public final class Main {
             tpBodyArg = true;
          } else if ("--seconds".equals(var0[var11]) && var11 + 1 < var0.length) {
             var7 = Double.parseDouble(var0[++var11]);
+         } else if ("--win".equals(var0[var11]) && var11 + 1 < var0.length) {
+            // R29: explicit launch window size ("--win 1920x1080") - the fixed
+            // 1280x720 default made every GL capture harness read the same
+            // geometry regardless of the Xvfb screen behind it.
+            try {
+               String[] var13 = var0[++var11].toLowerCase().split("x");
+               width = Math.max(320, Integer.parseInt(var13[0]));
+               height = Math.max(240, Integer.parseInt(var13[1]));
+            } catch (Exception var14) {
+               System.err.println("[main] bad --win value: " + var14);
+            }
          }
       }
 
@@ -390,22 +401,29 @@ public final class Main {
             // this process's GL context. A preference can only ever take
             // effect through a relaunch, so a mismatch is reported honestly
             // instead of silently pretending the selector worked.
+            // Construct GameState before storing the verdict. The old order
+            // left state null during the first boot on a hybrid-GPU mismatch,
+            // turning a diagnostic into a startup NPE.
+            state = new GameState();
+            String gpuVerifyNote = null;
             if (!GpuPrefs.isWindows()) {
                GpuPrefs.LinuxGpu varGpu = GpuPrefs.loadLinux();
                String varVendor = String.valueOf(var89 == null ? "" : var89).toLowerCase();
                if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
                    && !(varVendor.contains("nvidia") || String.valueOf(var91 == null ? "" : var91).toLowerCase().contains("nvidia"))) {
                   System.out.println("[gpu] VERIFY FAILED: NVIDIA offload was saved but this process runs vendor=" + var89 + " (" + var91 + ") - the restart did not engage the NVIDIA driver");
-                  state.gpuVerifyNote = "GPU MODE NOT ACTIVE - NVIDIA OFFLOAD REQUESTED BUT RUNNING ON " + (var91 == null ? "?" : var91.toUpperCase()) + " - CHECK YOUR DRIVER SETUP";
+                  gpuVerifyNote = "GPU MODE NOT ACTIVE - NVIDIA OFFLOAD REQUESTED BUT RUNNING ON " + (var91 == null ? "?" : var91.toUpperCase()) + " - CHECK YOUR DRIVER SETUP";
                } else if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD) {
                   System.out.println("[gpu] VERIFY OK: NVIDIA offload active - vendor=" + var89 + " renderer=" + var91);
-                  state.gpuVerifyNote = "GPU MODE ACTIVE: NVIDIA OFFLOAD - " + (var91 == null ? "?" : var91.toUpperCase());
+                  gpuVerifyNote = "GPU MODE ACTIVE: NVIDIA OFFLOAD - " + (var91 == null ? "?" : var91.toUpperCase());
                }
             }
 
             Shader.rendererTag = var91 == null ? "" : var91;
             Shader.versionTag = var92 == null ? "" : var92;
-            state = new GameState();
+            if (gpuVerifyNote != null) {
+               state.gpuVerifyNote = gpuVerifyNote;
+            }
             // R2-a/T1: bind the camera channel owner behind GameState.fx -
             // ONE trauma accumulator (fx.addTrauma forwards into it).
             state.fx.bindCamera(state.camera);
@@ -1395,26 +1413,32 @@ public final class Main {
             state.spawnZ = var96[2];
             player.setPosition(var96[0], var96[1], var96[2]);
             attachStorySystems();
-            if (!var14.isEmpty()) {
-               applyPlayerMeta(var14);
+            // R30 (R29 report 7.8): the boot applies the SEED-SCOPED player
+            // profile (readPlayerMeta overlays the legacy globals only when
+            // they belong to this world's seed), so booting a seed that
+            // differs from the last-saved world no longer restores the OTHER
+            // world's position/inventory/rig.
+            Map<String, String> bootProfile = save.hasSave() ? save.readPlayerMeta(world.seed) : Map.of();
+            if (!bootProfile.isEmpty()) {
+               applyPlayerMeta(bootProfile);
             } else if (player.isCreative()) {
                state.giveCreativeDefaults();
             }
 
-            if (var14.containsKey("inv_0")) {
-               List var97 = save.readInventory();
+            if (bootProfile.containsKey("inv_0")) {
+               List var97 = save.readInventory(world.seed);
                if (var97 != null) {
                   state.inventory.restore(var97);
                   state.inventory.sanitize();
                }
 
-               state.slot = save.readSelectedSlot();
+               state.slot = save.readSelectedSlot(world.seed);
             }
 
             // STRATA-1.0.1 W2: the worn rig survived restarts now (pieces are
             // NOT in inv_N, so the old boot silently lost every equipped item)
             try {
-               int[] varEq = save.readEquipment();
+               int[] varEq = save.readEquipment(world.seed);
                if (varEq != null) {
                   restoreEquipment(varEq);
                }
@@ -1638,6 +1662,13 @@ public final class Main {
                      }
 
                      @Override
+                     public bf.gfx.DesignBridge designBridgeRaw() {
+                        // R35: live model/clip/socket stats for the
+                        // operative-select screen (null before renderer init).
+                        return renderer != null ? renderer.designBridge : null;
+                     }
+
+                     @Override
                      public int atlasTexture() {
                         return renderer != null ? renderer.atlas.albedoTexture() : 0;
                      }
@@ -1655,6 +1686,32 @@ public final class Main {
                      bf.ui.prototype.UiProto.setMode(bf.ui.prototype.UiProto.Mode.OFF);
                   }
                }
+            }
+            // R28 W4 + W1: the display service under ANY host + the boot
+            // re-apply. KitApp was the ONLY host attaching the window to
+            // DisplayService, so under the production RmlUi host every
+            // display row (window mode / resolution / refresh / monitor)
+            // staged a candidate that applied against handle 0 - display
+            // settings silently did nothing. Attach regardless of host,
+            // then re-apply a persisted NON-WINDOWED mode at boot (it was
+            // confirmed when saved; boot used to always drop the window
+            // back to windowed winW x winH, quietly lowering the pixel
+            // density every launch). Skipped under the GL gate harness.
+            try {
+               boolean r28GateRun = System.getenv("STRATA_GLGATE_MODE") != null;
+               for (String r28arg : var0) {
+                  if ("--glgate".equals(r28arg)) r28GateRun = true;
+               }
+               bf.ui.kit.DisplayService r28ds = bf.ui.kit.DisplayService.get();
+               r28ds.attach(window);
+               if (!r28GateRun && r28ds.stageFromRegistry() != null
+                  && r28ds.candidateMode() != bf.ui.kit.DisplayService.Mode.WINDOWED
+                  && r28ds.applyPersistedAtBoot()) {
+                  System.out.println("[r28] persisted display mode re-applied at boot: "
+                     + r28ds.candidateLabel());
+               }
+            } catch (Throwable r28t) {
+               System.err.println("[r28] boot display re-apply skipped: " + r28t);
             }
             System.out
                .println(
@@ -2182,6 +2239,15 @@ public final class Main {
                         // INSIDE the tick - the gameplay lane advances even
                         // during hitstop (hitstop is presentation-only, R1).
                         if (playerAnim != null) {
+                           // R35: the character selection (UI) or the debug
+                           // C-key cycle may switch the TP rig at runtime; a
+                           // stale AnimRuntime owner would keep firing the
+                           // OLD rig's clip events - rebind on drift.
+                           if (!playerAnim.ownerKey().equals(renderer.playerRigKey())) {
+                              playerAnim = new bf.gfx.AnimRuntime.Player(
+                                 renderer.playerRigKey(), renderer.designBridge);
+                              playerAnim.sink(playerAnimSink);
+                           }
                            String varAnimClip = renderer.playerClipFor(player);
                            if (varAnimClip != null) {
                               float varAnimRate = player.sprinting() && varAnimClip.equals("walk") ? 1.35F : 1.0F;
@@ -3603,7 +3669,7 @@ public final class Main {
                }
             }
 
-            applyPlayerMeta(var0);
+            applyPlayerMeta(save.readPlayerMeta(world.seed));
             player.deathTick = -1;
             state.respawnAt = -1.0;
             manager.ensureSpawn();

@@ -90,6 +90,84 @@ public final class InputController {
    private boolean kitHadCursor;
    private double lastSpaceEdgeAt;
 
+   // ---- F3 KEYBIND FIX (W1 audit: 12 display-only remaps) ------------------
+   // The settings UI could remap ATTACK/USE/PICK/SLOT_1..SLOT_9/REWIND, but
+   // the gameplay polls stayed hardcoded: mouse buttons 0/1/2 (ATTACK/USE/
+   // PICK), raw number keys 49..57 (SLOT_1..9) and raw key 90 = Z (REWIND)
+   // - a saved remap was display-only. Every poll for those 12 now resolves
+   // through the LIVE Keybinds map (the same map the controls screen writes)
+   // into this int cache once per frame / per input event (refreshF3Binds()),
+   // and the poll sites compare PLAIN INTS - no map access, no boxing, no
+   // strings in the per-frame/per-tick poll path (Law L7). Defaults are
+   // byte-identical when no remap was saved (ATTACK=0, USE=1, PICK=2,
+   // SLOT_1..9=49..57, REWIND=90) and the OLD hardcoded input stops firing
+   // the moment a remap lands (the polls read the resolved code only -
+   // there is no parallel hardcoded path left to double-fire).
+   public static final int F3_ATTACK = 0;
+   public static final int F3_USE = 1;
+   public static final int F3_PICK = 2;
+   public static final int F3_REWIND = 3;
+   public static final int F3_SLOT0 = 4;
+   public static final int F3_BIND_COUNT = 13;
+   /** resolved live codes; seeded with the hardcoded defaults so the very
+    * first polls are correct even before the first refresh. */
+   private final int[] f3Binds = {0, 1, 2, 90, 49, 50, 51, 52, 53, 54, 55, 56, 57};
+
+   /** F3: resolve the LIVE codes for the 12 actions into out (length >=
+    * F3_BIND_COUNT). Static + GL-free so the R28Checks pins can drive the
+    * exact resolution the polls read through a remap, headless. */
+   public static void resolveLiveBinds(int[] out) {
+      out[F3_ATTACK] = Keybinds.key(Keybinds.InputAction.ATTACK);
+      out[F3_USE] = Keybinds.key(Keybinds.InputAction.USE);
+      out[F3_PICK] = Keybinds.key(Keybinds.InputAction.PICK);
+      out[F3_REWIND] = Keybinds.key(Keybinds.InputAction.REWIND);
+      out[F3_SLOT0] = Keybinds.key(Keybinds.InputAction.SLOT_1);
+      out[F3_SLOT0 + 1] = Keybinds.key(Keybinds.InputAction.SLOT_2);
+      out[F3_SLOT0 + 2] = Keybinds.key(Keybinds.InputAction.SLOT_3);
+      out[F3_SLOT0 + 3] = Keybinds.key(Keybinds.InputAction.SLOT_4);
+      out[F3_SLOT0 + 4] = Keybinds.key(Keybinds.InputAction.SLOT_5);
+      out[F3_SLOT0 + 5] = Keybinds.key(Keybinds.InputAction.SLOT_6);
+      out[F3_SLOT0 + 6] = Keybinds.key(Keybinds.InputAction.SLOT_7);
+      out[F3_SLOT0 + 7] = Keybinds.key(Keybinds.InputAction.SLOT_8);
+      out[F3_SLOT0 + 8] = Keybinds.key(Keybinds.InputAction.SLOT_9);
+   }
+
+   /** F3: the hotbar index 0..8 whose resolved slot code matches glfwCode,
+    * or -1 when it matches none. Pure int compares over the resolved cache
+    * (values() is never called here - Law L7); the key-callback and
+    * mouse-callback slot polls both resolve through this. */
+   public static int slotIndexFor(int[] binds, int glfwCode) {
+      for (int i = 0; i < 9; i++) {
+         if (binds[F3_SLOT0 + i] == glfwCode) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   /** F3: pull the live codes into the cache. Called once per frame and once
+    * per key/mouse event (13 map reads, zero allocation - the poll sites
+    * below never touch the map). */
+   private void refreshF3Binds() {
+      resolveLiveBinds(this.f3Binds);
+   }
+
+   private int slotBindIndex(int glfwCode) {
+      return slotIndexFor(this.f3Binds, glfwCode);
+   }
+
+   /** F3: poll a RESOLVED bind code - mouse buttons 0..2 through
+    * glfwGetMouseButton, anything else through glfwGetKey (the Keybinds.held
+    * semantics, minus the per-poll map lookup). */
+   private boolean bindHeld(int code) {
+      if (code < 0) {
+         return false;
+      } else {
+         return code <= 2 ? GLFW.glfwGetMouseButton(this.window, code) == 1 : GLFW.glfwGetKey(this.window, code) == 1;
+      }
+   }
+
    /** v5.9.1: Linux IME (ibus/fcitx) grabs CTRL+SPACE as the input-method
     * hotkey before GLFW ever sees it. Detected once so the game can tell the
     * player exactly why sprint-jump does nothing and how to fix it. */
@@ -137,6 +215,9 @@ public final class InputController {
       this.quests = var12;
       this.entities = var13;
       this.host = var14;
+      // F3: seed the live-bind cache so the first polls (a key/mouse event
+      // can land before the first frameUpdate) read the real saved binds.
+      this.refreshF3Binds();
    }
 
    public void setPlayer(Player var1) {
@@ -239,18 +320,45 @@ public final class InputController {
             case "controls":
                if (var1 >= 290 && var1 <= 294) {
                   String[] var3 = new String[]{"nav.inventory", "nav.armor", "nav.crafting", "nav.codex", "nav.graphics"};
-                  bf.ui.kit.KitApp.clickAction(var2, var3[var1 - 290], -1);
+                  fireWorkspaceAction(var2, var3[var1 - 290]);
                   return true;
                }
 
                if ("inventory".equals(var2) && var1 == 81) {
-                  bf.ui.kit.KitApp.clickAction("inventory", "inv.dropHeld", -1);
+                  fireWorkspaceAction(var2, "inv.dropHeld");
+                  return true;
+               }
+
+               // R31 (R31_DESIGN_INVENTORY_UI.md section 6): with a stack
+               // on the cursor, keys 1-9 (GLFW 49..57) place/merge/swap it
+               // on hotbar slot N-1. With an empty hand the keys stay dead
+               // here (hotbar select is frozen while the UI is modal) - the
+               // action itself no-ops on an empty hand, so gameplay keeps
+               // its keys and the screen gains real ones.
+               if ("inventory".equals(var2) && var1 >= 49 && var1 <= 57) {
+                  fireWorkspaceAction(var2, "inv.hk." + (var1 - 48));
                   return true;
                }
                return false;
             default:
                return false;
          }
+      }
+   }
+
+   /** R29 FIX (dead advertised keys): the F1-F5 tab labels and the "DROP
+    * STACK (Q)" footer advertised these keys, but the dispatch went to
+    * KitApp.clickAction - which is a no-op whenever the production RmlUi
+    * host owns the UI (KitApp never booted, so its docs map is empty and
+    * crafting was UNREACHABLE by keyboard, F1-F5 dead, Q dead). Route
+    * through the LIVE host's real event entry instead: the RmlUi host
+    * takes the same onUiEvent path a native click takes, everything else
+    * keeps the legacy Kit dispatch. */
+   private void fireWorkspaceAction(String currentScreen, String action) {
+      if (bf.ui.Ui.rml()) {
+         bf.ui.rml.RmlUi.onUiEvent(currentScreen, "", action, "", -1, 0, 0, 0);
+      } else {
+         bf.ui.kit.KitApp.clickAction(currentScreen, action, -1);
       }
    }
 
@@ -308,6 +416,11 @@ public final class InputController {
       GLFW.glfwSetKeyCallback(
          this.window,
          (var1x, var3, var4, var5, var6) -> {
+            // F3 KEYBIND FIX: refresh the live bind cache + resolve the
+            // hotbar slot for this event before any poll - the gameplay and
+            // inventory-hover slot polls below compare plain ints.
+            this.refreshF3Binds();
+            int f3Slot = this.slotBindIndex(var3);
             if (var3 != 342 && var3 != 346) {
                // v5.9.1: any key pressed while Alt is held turns the hold into
                // a combo (e.g. Alt+Tab) - releasing Alt then never ungrabs.
@@ -325,6 +438,21 @@ public final class InputController {
                      this.verbTriggers.onPress(ACT_DODGE_VERB, varQMs);
                   } else if (var5 == 0) {
                      this.verbTriggers.onRelease(ACT_DODGE_VERB, varQMs);
+                  }
+               }
+
+               // F3 KEYBIND FIX: the ATTACK press-latch and the PICK pick up
+               // KEYBOARD-remapped binds here - GLFW never reports mouse
+               // buttons (codes 0..2) on the key path, so this can never
+               // double-fire with the mouse-callback poll below.
+               if (var5 == 1 && var3 > 2 && this.grabbed && !this.uiOpen()) {
+                  if (var3 == this.f3Binds[F3_ATTACK]) {
+                     this.buffer.press(InputBuffer.Action.ATTACK);
+                  }
+
+                  if (var3 == this.f3Binds[F3_PICK] && this.hit != null) {
+                     this.state.inventory.setHotbar(this.state.slot, this.hit.id(), 64);
+                     this.state.audio.play(this.world, "inventory", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
                   }
                }
 
@@ -421,8 +549,10 @@ public final class InputController {
                            this.grab(true);
                         } else if (var3 == 259) {
                            this.inv.type(8);
-                        } else if (!var17 && var3 >= 49 && var3 <= 57) {
-                           this.inv.hoverKey(var3 - 49 + 1, this.state);
+                        } else if (!var17 && f3Slot >= 0) {
+                           // F3 KEYBIND FIX: the inventory hotbar-hover mirrors
+                           // the LIVE SLOT_x binds (was the raw number row).
+                           this.inv.hoverKey(f3Slot + 1, this.state);
                         }
                      } else if (this.state.latheOpen) {
                         this.handleLatheKey(var3, var6);
@@ -562,6 +692,17 @@ public final class InputController {
                         } else if (Keybinds.is(Keybinds.InputAction.CULL, var3)) {
                            this.renderer.cullEnabled = !this.renderer.cullEnabled;
                            this.state.toast("Backface cull " + (this.renderer.cullEnabled ? "ON" : "OFF"));
+                        } else if (Keybinds.is(Keybinds.InputAction.CHAR_MODEL, var3)) {
+                           // R35: the operative-rig debug cycle - vanguard ->
+                           // vein_walker -> runeblade -> lineman, persisted in
+                           // settings (playerRigIdx) exactly like the
+                           // character-select UI writes it; Main rebinds the
+                           // clip-event AnimRuntime the next tick.
+                           bf.gfx.CharacterRigs.Entry rEntry = bf.gfx.CharacterRigs.debugCycle();
+                           if (rEntry != null) {
+                              this.state.toast("OPERATIVE RIG: " + rEntry.name()
+                                 + " (" + rEntry.role() + ")");
+                           }
                         } else if (Keybinds.is(Keybinds.InputAction.VIEW, var3)) {
                            // ROUND 10: third-person camera (F5, the standard
                            // view key; backface cull moved to F12). The body
@@ -667,8 +808,12 @@ public final class InputController {
                               } catch (Exception var11) {
                                  this.state.toast("Save failed: " + var11.getMessage());
                               }
-                           } else if (var3 >= 49 && var3 <= 57) {
-                              this.state.slot = var3 - 49;
+                           } else if (f3Slot >= 0) {
+                              // F3 KEYBIND FIX: hotbar select reads the LIVE
+                              // SLOT_x binds (was the raw number row) - a
+                              // saved remap moves the key, the old number
+                              // stops selecting.
+                              this.state.slot = f3Slot;
                               this.state.audio.play(this.world, "hotbar", this.player.x, this.player.y + 1.4, this.player.z, 0.8F);
                            } else if (Keybinds.is(Keybinds.InputAction.FLY, var3)) {
                               if (this.player.isCreative()) {
@@ -835,6 +980,9 @@ public final class InputController {
          int var8 = var1.getAsInt();
          int var9 = var2.getAsInt();
          this.updateUiScale();
+         // F3 KEYBIND FIX: refresh the live bind cache so the edge polls
+         // below read the saved remaps (mouse events can land between frames).
+         this.refreshF3Binds();
          if (var5 == 0) {
             boolean var10 = this.leftDown = var6 == 1;
             if (var6 == 0 && bf.ui.Ui.active()) {
@@ -843,6 +991,20 @@ public final class InputController {
                bf.ui.prototype.UiProto.mouseUp(var5);
             } else if (var6 == 0 && this.menu.open) {
                this.menu.mouseMove((double)this.uiX(), (double)this.uiY(), var8, var9, false);
+            }
+         } else if (var5 == 1 && var6 == 0) {
+            // R28-verify F1 (VERIFY & COMPLETE round): forward the RIGHT-button
+            // RELEASE to the active UI host. The RmlUi core (patched this
+            // round) generates the right-click Click on mouse-up, but only if
+            // the release reaches it - before this, hosts saw releases for the
+            // primary button only, so the inventory's advertised RMB
+            // SPLIT / PLACE ONE could never fire. World-side right-button
+            // handling (block place, camera orbit) is untouched: this branch
+            // runs only while a UI host is active.
+            if (bf.ui.Ui.active()) {
+               bf.ui.Ui.mouseUp(var5);
+            } else if (bf.ui.prototype.UiProto.active()) {
+               bf.ui.prototype.UiProto.mouseUp(var5);
             }
          }
 
@@ -868,13 +1030,23 @@ public final class InputController {
             } else if (!this.grabbed && var5 == 0) {
                this.grab(true);
             } else {
-               if (this.grabbed && var5 == 0) {
+               // F3 KEYBIND FIX: the mouse-poll family reads the LIVE resolved
+               // codes - ATTACK press, PICK, and any SLOT bound to a mouse
+               // button. A saved remap moves the action; the old hardcoded
+               // button stops firing.
+               if (this.grabbed && var5 == this.f3Binds[F3_ATTACK]) {
                   this.buffer.press(InputBuffer.Action.ATTACK);
                }
 
-               if (this.grabbed && var5 == 2 && this.hit != null) {
+               if (this.grabbed && var5 == this.f3Binds[F3_PICK] && this.hit != null) {
                   this.state.inventory.setHotbar(this.state.slot, this.hit.id(), 64);
                   this.state.audio.play(this.world, "inventory", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);
+               }
+
+               int f3SlotMouse = this.slotBindIndex(var5);
+               if (this.grabbed && f3SlotMouse >= 0) {
+                  this.state.slot = f3SlotMouse;
+                  this.state.audio.play(this.world, "hotbar", this.player.x, this.player.y + 1.4, this.player.z, 0.8F);
                }
             }
          }
@@ -966,6 +1138,10 @@ public final class InputController {
    }
 
    public boolean frameUpdate(int var1) {
+      // F3 KEYBIND FIX: refresh the live bind cache once per frame - every
+      // poll this frame (REWIND here, ATTACK/USE in the tick's interact())
+      // then compares plain ints (Law L7: no map access in the poll path).
+      this.refreshF3Binds();
       // v5.9.1 ALT SAFETY: some Linux window managers (GNOME Alt+drag) eat the
       // Alt release event entirely. If we still think Alt is held but the OS
       // says it is up, resolve the hold exactly as a real release would:
@@ -1008,7 +1184,9 @@ public final class InputController {
       this.panelMachine = this.state.machineOpen;
       this.panelLathe = this.state.latheOpen;
       this.panelHadCursor = !this.grabbed && (this.state.machineOpen || this.state.latheOpen);
-      boolean var3 = GLFW.glfwGetKey(this.window, 90) == 1;
+      // F3 KEYBIND FIX: REWIND polls the LIVE bind (default Z) - a saved
+      // remap moves the rewind hold, the old raw key stops firing.
+      boolean var3 = this.bindHeld(this.f3Binds[F3_REWIND]);
       if (this.tpArg != null && this.tpDone == 0 && var1 >= 60) {
          this.tpDone = 1;
          String[] var5 = this.tpArg.split(",");
@@ -1179,8 +1357,13 @@ public final class InputController {
          double var14 = Math.sin((double)this.player.yaw) * var12;
          double var16 = -Math.sin((double)this.player.pitch);
          double var18 = -Math.cos((double)this.player.yaw) * var12;
-         boolean var20 = GLFW.glfwGetMouseButton(this.window, 0) == 1;
-         boolean var21 = GLFW.glfwGetMouseButton(this.window, 1) == 1;
+         // F3 KEYBIND FIX: the ATTACK/USE held polls read the LIVE resolved
+         // codes (defaults mouse left/right) - a saved remap takes effect on
+         // the next tick's poll and the rising edges below key off the SAME
+         // resolved state, so the old hardcoded button stops firing (no
+         // double-bind).
+         boolean var20 = this.bindHeld(this.f3Binds[F3_ATTACK]);
+         boolean var21 = this.bindHeld(this.f3Binds[F3_USE]);
          boolean var22 = var21 && !this.state.rmbHeld;
          boolean var23 = var20 && !this.state.lmbHeld;
          this.state.lmbHeld = var20;
@@ -1617,6 +1800,9 @@ public final class InputController {
                            this.postPlaceStrainPreview(var60, var57, var66);
                            this.state.audio.play(this.world, "place", (double)var60 + 0.5, (double)var57 + 0.5, (double)var66 + 0.5, 0.9F);
                            this.player.startSwing();
+                           // R28 W6a: the reach-and-press place pose (the
+                           // authored item_place clip) rides the same commit.
+                           this.player.actions.beginPlace();
                            this.state.placeCd = 6;
                            this.state.lastPx = var60;
                            this.state.lastPy = var57;

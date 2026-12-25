@@ -1,0 +1,38 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "mach_floodlight_pylon",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#22252A",
+      "texture": "shadow_steel",
+      "textureAsset": "shadow_steel",
+      "target": "block"
+    },
+    {
+      "color": "#3A3F45",
+      "texture": "foundry_riveted_steel",
+      "textureAsset": "foundry_riveted_steel",
+      "target": "block"
+    },
+    {
+      "color": "#5A5F66",
+      "texture": "cast_iron_plate",
+      "textureAsset": "cast_iron_plate",
+      "target": "block"
+    },
+    {
+      "color": "#EAE6DF",
+      "texture": "mirror_reflector",
+      "textureAsset": "mirror_reflector",
+      "target": "block"
+    },
+    {
+      "color": "#FFB830",
+      "texture": "warm_lantern_glass",
+      "textureAsset": "warm_lantern_glass",
+      "target": "block"
+    }
+  ]
+}

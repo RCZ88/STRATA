@@ -1,6 +1,6 @@
 {
  "format": 3,
- "comment": "STRATA items.json. Round 4: original Vanguard naming (display only, keys untouched), machine-chain materials for Phase 4 ore processing. Tools auto-bridge from Tools.java. Phase 8: enhanced potion tiers (consumables with real drink effects).",
+ "comment": "STRATA items.json. Round 4: original Vanguard naming (display only, keys untouched), machine-chain materials for Phase 4 ore processing. Tools auto-bridge from Tools.java. Phase 8: enhanced potion tiers (consumables with real drink effects). R28 W2 icon fix: the 12 tier tools (wood/stone/iron/diamond pickaxe/axe/shovel) gain display defs so RmlUi.buildIconIndex walks tool ids 1000-1015 (icon-presence only; names/durability/stats bridge unchanged from Tools.java).",
  "toolDurability": {
   "wooden_pickaxe": 60,
   "wooden_axe": 60,
@@ -106,6 +106,102 @@
  "name": "Brass-Arc Drift Spade",
  "category": "TOOL",
  "maxDurability": 180
+},
+  {
+ "key": "wooden_pickaxe",
+ "name": "Salvaged Seam Pick",
+ "category": "TOOL",
+ "maxDurability": 60,
+ "paintBase": "#7a5938",
+ "paintAccent": "#ad8c6b"
+},
+  {
+ "key": "wooden_axe",
+ "name": "Salvaged Trench Axe",
+ "category": "TOOL",
+ "maxDurability": 60,
+ "paintBase": "#7a5938",
+ "paintAccent": "#ad8c6b"
+},
+  {
+ "key": "wooden_shovel",
+ "name": "Salvaged Drift Spade",
+ "category": "TOOL",
+ "maxDurability": 60,
+ "paintBase": "#7a5938",
+ "paintAccent": "#ad8c6b"
+},
+  {
+ "key": "stone_pickaxe",
+ "name": "Basalt Seam Pick",
+ "category": "TOOL",
+ "maxDurability": 130,
+ "paintBase": "#6b6b75",
+ "paintAccent": "#9e9ea8"
+},
+  {
+ "key": "stone_axe",
+ "name": "Basalt Trench Axe",
+ "category": "TOOL",
+ "maxDurability": 130,
+ "paintBase": "#6b6b75",
+ "paintAccent": "#9e9ea8"
+},
+  {
+ "key": "stone_shovel",
+ "name": "Basalt Drift Spade",
+ "category": "TOOL",
+ "maxDurability": 130,
+ "paintBase": "#6b6b75",
+ "paintAccent": "#9e9ea8"
+},
+  {
+ "key": "iron_pickaxe",
+ "name": "Riveted Seam Pick",
+ "category": "TOOL",
+ "maxDurability": 250,
+ "paintBase": "#93939e",
+ "paintAccent": "#c6c6d1"
+},
+  {
+ "key": "iron_axe",
+ "name": "Riveted Trench Axe",
+ "category": "TOOL",
+ "maxDurability": 250,
+ "paintBase": "#93939e",
+ "paintAccent": "#c6c6d1"
+},
+  {
+ "key": "iron_shovel",
+ "name": "Riveted Drift Spade",
+ "category": "TOOL",
+ "maxDurability": 250,
+ "paintBase": "#93939e",
+ "paintAccent": "#c6c6d1"
+},
+  {
+ "key": "diamond_pickaxe",
+ "name": "Resonance Seam Pick",
+ "category": "TOOL",
+ "maxDurability": 800,
+ "paintBase": "#9ee0ff",
+ "paintAccent": "#d1ffff"
+},
+  {
+ "key": "diamond_axe",
+ "name": "Resonance Trench Axe",
+ "category": "TOOL",
+ "maxDurability": 800,
+ "paintBase": "#9ee0ff",
+ "paintAccent": "#d1ffff"
+},
+  {
+ "key": "diamond_shovel",
+ "name": "Resonance Drift Spade",
+ "category": "TOOL",
+ "maxDurability": 800,
+ "paintBase": "#9ee0ff",
+ "paintAccent": "#d1ffff"
 },
   {
  "key": "wooden_sword",

@@ -1780,11 +1780,119 @@ public final class GLGate {
       return null;
    }
 
+   /** R30 helpers: the pinned-window capture name, the uiScale-proof state,
+    *  and a window-size read (IntBuffer form - the R30 uiScale step needs
+    *  the REAL window size for the cap-law expectation). */
+   private static String rmlPinName = "1280x720";
+   private static String r30ScaleBefore = "125%";
+   private static float[] r30Box100;
+
+   private static int[] r30WindowSize(long window) {
+      // LWJGL native calls require DIRECT buffers: IntBuffer.allocate() heap
+      // buffers crash the JVM inside glfwGetWindowSize (proven live - the
+      // SIGSEGV cost this battery run). MemoryStack is the standard pattern.
+      try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+         java.nio.IntBuffer wx = stack.mallocInt(1);
+         java.nio.IntBuffer wy = stack.mallocInt(1);
+         org.lwjgl.glfw.GLFW.glfwGetWindowSize(window, wx, wy);
+         return new int[] {wx.get(0), wy.get(0)};
+      }
+   }
+
+   private static String pinName() {
+      return rmlPinName;
+   }
+
+   /** R31 helper: the CONSERVATION signature of the pack (slots 9..44).
+    *  Law (R31_DESIGN_INVENTORY_UI.md section 5.4): plain stacks of the
+    *  same id are FUNGIBLE - the invariant is the per-id TOTAL count plus
+    *  the full identity multiset of gear stacks (durability/mk/enh/pins
+    *  make a stack unique and must survive verbatim). A legitimate merge
+    *  changes stack shapes but MUST NOT change this signature. */
+   private static String packMultisetSig(bf.game.PlayerInventory inv) {
+      try {
+         java.util.List<String> items = new java.util.ArrayList<>();
+         java.util.TreeMap<Integer, Long> totals = new java.util.TreeMap<>();
+         for (int i = 9; i < bf.game.PlayerInventory.SIZE; i++) {
+            var st = inv.get(i);
+            if (st.isEmpty()) continue;
+            boolean gear = st.maxDurability > 0 || st.mk > 0 || st.enhLevel > 0 || st.pins > 0;
+            if (gear) {
+               items.add(st.itemId + "g," + st.count + "," + st.durability + ","
+                  + st.maxDurability + "," + st.mk + "," + st.enhLevel + "," + st.pins);
+            } else {
+               totals.merge(st.itemId, (long) st.count, Long::sum);
+            }
+         }
+         java.util.Collections.sort(items);
+         StringBuilder sb = new StringBuilder(items.size() * 24 + 32);
+         for (var e : totals.entrySet()) {
+            sb.append(e.getKey()).append('t').append(e.getValue()).append(';');
+         }
+         sb.append('|');
+         for (String s : items) {
+            sb.append(s).append(';');
+         }
+         return sb.toString();
+      } catch (Throwable t) {
+         return "ERR";
+      }
+   }
+
+   /** R31 helper: a slot-ORDER-DEPENDENT signature of the hotbar (slots
+    *  0..8) - sortPack must leave these bit-identical, so order matters. */
+   private static String hotbarSig(bf.game.PlayerInventory inv) {
+      StringBuilder sb = new StringBuilder(128);
+      for (int i = 0; i < 9; i++) {
+         var st = inv.get(i);
+         sb.append(st.isEmpty() ? "-" : st.itemId + "," + st.count + "," + st.durability
+            + "," + st.maxDurability + "," + st.mk + "," + st.enhLevel).append(';');
+      }
+      return sb.toString();
+   }
+
+   /** R30 helper: parse the tip-probe string's visible field (the format is
+    *  title|body|tier|visible - the visible field is numeric). */
+   private static boolean r30TipVisible(String probe) {
+      if (probe == null) return false;
+      int i = probe.lastIndexOf('|');
+      if (i < 0) return false;
+      try {
+         return Float.parseFloat(probe.substring(i + 1).trim()) >= 0.5f;
+      } catch (NumberFormatException e) {
+         return false;
+      }
+   }
+
    /** R27 helper: parse the first "scrollTop=N" out of an nDebugScrollInfo
     *  dump (returns -1 when the dump carries no scroller at all). */
    private static String uiScrollBefore = "";
 
    private static int r27ScrollTop(String info) {
+      // R32 hardening: the settings shell (or ANY non-scrolling element with
+      // a rounding excess) can appear in the debugScrollInfo walk BEFORE the
+      // real content list. The element that owns the visible scrollbar is
+      // the one the wheel actually scrolls - parse ITS scrollTop, falling
+      // back to the old first-occurrence read only when no vis=1 exists.
+      if (info != null) {
+         int vis = info.indexOf("vis=1");
+         if (vis >= 0) {
+            int elemStart = info.lastIndexOf('[', vis);
+            int elemEnd = info.indexOf(']', vis);
+            String seg = info.substring(elemStart < 0 ? 0 : elemStart,
+                  elemEnd < 0 ? info.length() : elemEnd + 1);
+            int i = seg.indexOf("scrollTop=");
+            if (i >= 0) {
+               int start = i + "scrollTop=".length();
+               int end = start;
+               while (end < seg.length() && Character.isDigit(seg.charAt(end))) end++;
+               try {
+                  return Integer.parseInt(seg.substring(start, end));
+               } catch (NumberFormatException e) {
+               }
+            }
+         }
+      }
       int i = info == null ? -1 : info.indexOf("scrollTop=");
       if (i < 0) return -1;
       int start = i + "scrollTop=".length();
@@ -1814,7 +1922,22 @@ public final class GLGate {
          } catch (Exception e) {
             uiSettingsSnapshot = uiControlsSnapshot = null;
          }
-         GLFW.glfwSetWindowSize(window, 1280, 720);
+         // R29: the pin size is overridable for the resolution-matrix
+         // captures (STRATA_GLGATE_PIN=1920x1080). Capture NAMES stay the
+         // legacy _1280x720 hardcoded suffix; the evidence archive step
+         // renames each file by its ACTUAL pixel size. Default unchanged.
+         int[] pin = {1280, 720};
+         String pinEnv = System.getenv("STRATA_GLGATE_PIN");
+         if (pinEnv != null) {
+            try {
+               String[] wh = pinEnv.toLowerCase().split("x");
+               pin[0] = Math.max(320, Integer.parseInt(wh[0]));
+               pin[1] = Math.max(240, Integer.parseInt(wh[1]));
+            } catch (Exception ignore) {
+            }
+         }
+         GLFW.glfwSetWindowSize(window, pin[0], pin[1]);
+         rmlPinName = pin[0] + "x" + pin[1]; // R30 capture naming follows the pin
          try { Thread.sleep(120); } catch (InterruptedException ignore) { }
          bf.ui.Ui.show("pause");
          uiStep = 1;
@@ -2059,6 +2182,922 @@ public final class GLGate {
          } else {
             fail("rmlui stage3a: the binding-2 biome block is not a live GL buffer");
          }
+         // R28: instead of rolling straight into the atmosphere phase, run
+         // the VALUE-CHANGE battery first (steps 20..24) - the operator's
+         // "settings cannot be changed / inventory unusable" reports name
+         // exactly the paths the R22 battery never exercised. The graphics
+         // tab is shown HERE so the W1 settle covers the open.
+         bf.ui.Ui.show("graphics");
+         uiStep = 20;
+         phaseFrame = 0;
+         return;
+      }
+
+      // =====================================================================
+      // R28 W1: THE SETTINGS VALUE CHAIN - BOOL ROW FLIP (graphics.taa).
+      //
+      // CRITICAL FINDING for harnessability: the settings rows in
+      // settings.rml carry NO element ids (clickById can never address a
+      // row); the native forwarder resolves the ROW's data-sid attribute
+      // (bound by data-attr-data-sid="r.s0") into the element id it
+      // forwards - see native/rmlui_bridge.cpp:736-743, which walks from the
+      // data-action element up to the nearest data-sid carrier. This probe
+      // therefore dispatches the EXACT event the native bridge sends for a
+      // real toggle click: same onUiEvent entry, same raw underscore action
+      // from the .rml (normalizeAction is exercised on the way in), same
+      // value/index/type/button payload, and the SETTING id in the id slot.
+      // =====================================================================
+      if (uiStep == 20 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         boolean taaBefore = Boolean.TRUE.equals(
+            bf.gfx.SettingsRegistry.byId("graphics.taa").pending);
+         boolean rendererTaaBefore = renderer.rtx.taa;
+         // the native toggle-click forward: data-sid id, FWD_CLICK, no value
+         bf.ui.rml.RmlUi.onUiEvent("settings", "graphics.taa", "set_row.toggle",
+            "", -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+         boolean taaAfter = Boolean.TRUE.equals(
+            bf.gfx.SettingsRegistry.byId("graphics.taa").pending);
+         if (taaAfter == taaBefore) {
+            fail("r28 value-chain: set_row.toggle did NOT flip graphics.taa pending ("
+               + taaBefore + " -> " + taaAfter + ") - the settings value chain is DEAD");
+         } else {
+            pass("r28 value-chain: set_row.toggle flipped the graphics.taa pending "
+               + taaBefore + " -> " + taaAfter + " (bridge id -> onSettingValue -> stage)");
+            // the live renderer consumed the staged flip (the stage->apply law
+            // runs non-display rows immediately; the same frame)
+            if (renderer.rtx.taa == taaAfter) {
+               pass("r28 value-chain: the flip reached the LIVE renderer (renderer.rtx.taa "
+                  + rendererTaaBefore + " -> " + renderer.rtx.taa + ")");
+            } else {
+               fail("r28 value-chain: the flip did NOT reach the renderer (renderer.rtx.taa="
+                  + renderer.rtx.taa + ", pending=" + taaAfter + ")");
+            }
+            if (bf.gfx.SettingsRegistry.hasPendingChanges()) {
+               fail("r28 value-chain: registry still dirty after the stage->apply law");
+            } else {
+               pass("r28 value-chain: the stage->apply law left the registry in sync");
+            }
+            // the row model the native doc renders from (one rebind pass)
+            bf.ui.Ui.update(1.0F / 60.0F);
+            java.util.Map<String, Object> row20 =
+               modelRowById("set.graphics.rows", "graphics.taa");
+            int modelVal20 = -1;
+            String valueText20 = null;
+            if (row20 != null) {
+               if (row20.get("value") instanceof Number n20) modelVal20 = n20.intValue();
+               valueText20 = String.valueOf(row20.get("valueText"));
+            }
+            if (modelVal20 == (taaAfter ? 1 : 0) && valueText20 != null) {
+               pass("r28 value-chain: the pushed row carries the new value (value="
+                  + modelVal20 + " valueText=" + valueText20 + ")");
+            } else {
+               fail("r28 value-chain: the pushed row did not update (value=" + modelVal20
+                  + " valueText=" + valueText20 + ")");
+            }
+            // the user's instinct: APPLY through the REAL native button click
+            bf.ui.rml.RmlUi.clickById("settings", "btn-apply");
+            String wantJson20 = "\"taa\":" + taaAfter;
+            if (settingsJsonCompact().contains(wantJson20)) {
+               pass("r28 value-chain: the flip PERSISTED to settings.json ("
+                  + wantJson20 + " observed on disk)");
+            } else {
+               fail("r28 value-chain: settings.json did not persist the flip (wanted "
+                  + wantJson20 + ")");
+            }
+            shot(renderer, "r28_settings_taa_flipped_" + taaAfter + "_1280x720.png");
+            // restore through the SAME native path - proves the reverse
+            // direction and leaves the renderer/file where they started
+            bf.ui.rml.RmlUi.onUiEvent("settings", "graphics.taa", "set_row.toggle",
+               "", -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            boolean taaBack = Boolean.TRUE.equals(
+               bf.gfx.SettingsRegistry.byId("graphics.taa").pending);
+            if (taaBack == taaBefore && renderer.rtx.taa == rendererTaaBefore) {
+               pass("r28 value-chain: the reverse toggle restored taa (pending "
+                  + taaBack + ", renderer.rtx.taa " + renderer.rtx.taa + ")");
+            } else {
+               fail("r28 value-chain: the reverse toggle did NOT restore taa (pending="
+                  + taaBack + " renderer.rtx.taa=" + renderer.rtx.taa + ")");
+            }
+         }
+         bf.ui.Ui.show("camera"); // W2 settles the camera tab
+         uiStep = 21;
+         phaseFrame = 0;
+         return;
+      }
+
+      // ---- R28 W2: THE SLIDER ROW (camera.exposure: 0.3..3.0, step 0.05) ---
+      // The native slider path is a Change forward: the <input type="range">
+      // data-action="set_row.slider" with the control's value in the payload.
+      // 0.717 is deliberately OFF-grid so the R25 step quantizer is proven
+      // (it must land on the 0.05 grid, never on the raw drag value).
+      if (uiStep == 21 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         var exp21 = bf.gfx.SettingsRegistry.byId("camera.exposure");
+         double expBefore = ((Number) exp21.pending).doubleValue();
+         float rendererExpBefore = renderer.rtx.exposure;
+         bf.ui.rml.RmlUi.onUiEvent("settings", "camera.exposure", "set_row.slider",
+            "0.717", -1, bf.ui.rml.RmlUi.FWD_CHANGE, 0, 0);
+         double staged21 = ((Number) bf.gfx.SettingsRegistry
+            .byId("camera.exposure").pending).doubleValue();
+         double snapped21 = exp21.snapToStep(0.717);
+         if (Math.abs(staged21 - snapped21) < 1.0e-9 && Math.abs(staged21 - 0.7) < 1.0e-9) {
+            pass("r28 slider: set_row.slider staged exposure 0.717 -> " + staged21
+               + " (quantized onto the row's 0.05 step grid)");
+         } else {
+            fail("r28 slider: the slider staging is wrong (staged=" + staged21
+               + ", expected the 0.05-grid snap " + snapped21 + ")");
+         }
+         if (Math.abs(renderer.rtx.exposure - staged21) < 1.0e-4) {
+            pass("r28 slider: the staged exposure reached the LIVE tone map (renderer.rtx.exposure "
+               + String.format(java.util.Locale.ROOT, "%.2f -> %.2f",
+                  rendererExpBefore, renderer.rtx.exposure) + ")");
+         } else {
+            fail("r28 slider: renderer.rtx.exposure=" + renderer.rtx.exposure
+               + " did not follow the staged value");
+         }
+         // the pushed camera row (the value the doc renders)
+         bf.ui.Ui.update(1.0F / 60.0F);
+         java.util.Map<String, Object> row21 =
+            modelRowById("set.camera.rows", "camera.exposure");
+         String wantText21 = String.format(java.util.Locale.ROOT, "%.2f", staged21);
+         if (row21 != null && wantText21.equals(String.valueOf(row21.get("valueText")))) {
+            pass("r28 slider: the pushed camera row reads " + wantText21
+               + " (valueText bound to the staged value)");
+         } else {
+            fail("r28 slider: the pushed camera row did not update (valueText="
+               + (row21 == null ? "<row missing>" : row21.get("valueText")) + ")");
+         }
+         bf.ui.rml.RmlUi.clickById("settings", "btn-apply"); // the user's APPLY
+         if (settingsJsonCompact().contains("\"exposure\":0.7")) {
+            pass("r28 slider: the staged exposure PERSISTED to settings.json (\"exposure\":0.7* on disk)");
+         } else {
+            fail("r28 slider: settings.json did not persist exposure=0.7");
+         }
+         shot(renderer, "r28_camera_exposure_07_1280x720.png");
+         // restore through the same native path (snap-aware: a fixture value
+         // off the step grid legitimately lands back ON the grid)
+         bf.ui.rml.RmlUi.onUiEvent("settings", "camera.exposure", "set_row.slider",
+            String.valueOf(expBefore), -1, bf.ui.rml.RmlUi.FWD_CHANGE, 0, 0);
+         double expBack = ((Number) bf.gfx.SettingsRegistry
+            .byId("camera.exposure").pending).doubleValue();
+         double expWant21 = exp21.snapToStep(expBefore);
+         if (Math.abs(expBack - expWant21) < 1.0e-9
+             && Math.abs(renderer.rtx.exposure - (float) expWant21) < 1.0e-4) {
+            pass("r28 slider: exposure restored through the same path ("
+               + String.format(java.util.Locale.ROOT, "%.2f", expBack) + ")");
+         } else {
+            fail("r28 slider: the exposure restore failed (pending=" + expBack
+               + " renderer=" + renderer.rtx.exposure + ")");
+         }
+         bf.ui.Ui.show("graphics"); // W3 settles the graphics tab
+         uiStep = 22;
+         phaseFrame = 0;
+         return;
+      }
+
+      // ---- R28 W3: THE OPTION ROW (graphics.shadowQuality) ------------------
+      // The native option click forwards the BUTTON's data-value (the option
+      // label, bound by data-attr-data-value="o.label") with the row's
+      // data-sid as the id. Staging OFF proves the live boolean consumer
+      // (renderer.rtx.shadows flips false); the flip back restores the tier.
+      if (uiStep == 22 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         var sq22 = bf.gfx.SettingsRegistry.byId("graphics.shadowQuality");
+         java.util.List<String> opts22 = sq22.options == null
+            ? java.util.List.of() : sq22.options;
+         String sqBefore = String.valueOf(sq22.pending);
+         int idxBefore = opts22.indexOf(sqBefore);
+         // stage a DIFFERENT option: from a lit tier go OFF (the strongest
+         // live-consumer proof); from OFF go one tier up
+         int idxTarget = idxBefore < 0 ? -1 : (idxBefore == 0
+            ? Math.min(1, opts22.size() - 1) : 0);
+         if (idxTarget < 0 || idxTarget >= opts22.size() || idxTarget == idxBefore) {
+            pass("r28 option: graphics.shadowQuality offers no second label to stage (probe skipped)");
+         } else {
+            String targetLabel = opts22.get(idxTarget);
+            bf.ui.rml.RmlUi.onUiEvent("settings", "graphics.shadowQuality", "set_row.option",
+               targetLabel, -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            String sqAfter = String.valueOf(
+               bf.gfx.SettingsRegistry.byId("graphics.shadowQuality").pending);
+            if (targetLabel.equals(sqAfter)) {
+               pass("r28 option: set_row.option staged graphics.shadowQuality "
+                  + sqBefore + " -> " + sqAfter + " (the option button's data-value)");
+            } else {
+               fail("r28 option: set_row.option did NOT stage (pending=" + sqAfter
+                  + ", wanted " + targetLabel + ")");
+            }
+            boolean shadowsWant = idxTarget > 0;
+            if (renderer.rtx.shadows == shadowsWant) {
+               pass("r28 option: the tier reached the LIVE renderer (renderer.rtx.shadows="
+                  + renderer.rtx.shadows + ")");
+            } else {
+               fail("r28 option: renderer.rtx.shadows=" + renderer.rtx.shadows
+                  + " did not follow the staged option");
+            }
+            // the pushed row: the option highlight channel (r.i1/selected)
+            // must carry the new option index
+            bf.ui.Ui.update(1.0F / 60.0F);
+            java.util.Map<String, Object> row22 =
+               modelRowById("set.graphics.rows", "graphics.shadowQuality");
+            if (row22 != null && row22.get("selected") instanceof Number n22
+                && n22.intValue() == idxTarget
+                && targetLabel.equals(String.valueOf(row22.get("valueText")))) {
+               pass("r28 option: the pushed row selected index " + idxTarget
+                  + " (" + targetLabel + " - the option highlight channel)");
+            } else {
+               fail("r28 option: the pushed row did not follow (selected="
+                  + (row22 == null ? "<row missing>" : row22.get("selected")) + ")");
+            }
+            bf.ui.rml.RmlUi.clickById("settings", "btn-apply"); // the user's APPLY
+            String wantIdx22 = "\"shadowQualityIdx\":" + idxTarget + ".0";
+            if (settingsJsonCompact().contains(wantIdx22)) {
+               pass("r28 option: the tier PERSISTED to settings.json (" + wantIdx22 + " on disk)");
+            } else {
+               fail("r28 option: settings.json did not persist " + wantIdx22);
+            }
+            shot(renderer, "r28_settings_shadowquality_off_1280x720.png");
+            bf.ui.rml.RmlUi.onUiEvent("settings", "graphics.shadowQuality", "set_row.option",
+               sqBefore, -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            String sqBack = String.valueOf(
+               bf.gfx.SettingsRegistry.byId("graphics.shadowQuality").pending);
+            if (sqBefore.equals(sqBack) && renderer.rtx.shadows == (idxBefore > 0)) {
+               pass("r28 option: shadow quality restored (" + sqBack
+                  + ", renderer.rtx.shadows=" + renderer.rtx.shadows + ")");
+            } else {
+               fail("r28 option: the shadow-quality restore failed (pending=" + sqBack + ")");
+            }
+         }
+         bf.ui.Ui.show("inventory"); // W4 settles the inventory
+         uiStep = 23;
+         phaseFrame = 0;
+         return;
+      }
+
+      // ---- R28 W4: INVENTORY INTERACTION (the operator's "inventory
+      // unusable" report). The slots carry NO element ids either: the native
+      // forwarder sends the slot's data-index (the FILTERED pack-list
+      // position, bound by data-attr-data-index="it_index") as the event
+      // index with an EMPTY element id - Screens resolves the real slot
+      // through packSlotIndex -> the row's slotIndex. The probe replays the
+      // exact native slot-click events and proves pick-up, place, selection
+      // binding and count conservation through the REAL PlayerInventory ops.
+      if (uiStep == 23 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         int probe23 = -1;
+         try {
+            probe23 = bf.game.ItemRegistry.get().resolve("cedar_log");
+         } catch (Throwable ignore) {
+         }
+         if (probe23 <= 0) {
+            var any23 = bf.game.ItemRegistry.get().explicitItems();
+            if (!any23.isEmpty()) probe23 = any23.get(0).id;
+         }
+         if (probe23 <= 0) {
+            pass("r28 inventory: no registry item resolved - slot-click probe skipped");
+         } else {
+            String itemName23 = bf.ui.prod.Screens.itemName(probe23);
+            // deterministic fixture: hotbar slots 0 + 5 seeded, pack slot 9 EMPTY
+            state.inventory.setHotbar(0, probe23, 12);
+            state.inventory.setHotbar(5, probe23, 3);
+            state.inventory.clearSlot(9);
+            bf.ui.Ui.update(1.0F / 60.0F); // rebind the seeded grids
+            int totalBefore = state.inventory.countOf(probe23);
+            // 1) LMB hotbar slot 0 - the exact native slot-click event
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               0, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            var held23 = bf.ui.Ui.heldStack();
+            if (held23 != null && !held23.isEmpty() && held23.itemId == probe23
+                && held23.count == 12 && state.inventory.get(0).isEmpty()) {
+               pass("r28 inventory: the hotbar slot click LIFTED the stack through the "
+                  + "native slot action (held " + held23.count + "x " + itemName23
+                  + ", slot emptied - no dupe)");
+            } else {
+               fail("r28 inventory: the hotbar slot click did not lift (held="
+                  + (held23 == null || held23.isEmpty() ? "empty"
+                     : held23.itemId + "x" + held23.count)
+                  + " slot0=" + (state.inventory.get(0).isEmpty() ? "empty" : "occupied") + ")");
+            }
+            // 2) LMB pack row 0 - places the held stack (pack row 0 -> slot 9
+            //    through the filtered-list index resolution)
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_packSlot", "",
+               0, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            var inPack23 = state.inventory.get(9);
+            boolean heldCleared23 = bf.ui.Ui.heldStack() == null || bf.ui.Ui.heldStack().isEmpty();
+            if (heldCleared23 && !inPack23.isEmpty() && inPack23.itemId == probe23
+                && inPack23.count == 12) {
+               pass("r28 inventory: the pack slot click PLACED the held stack (slot 9 = "
+                  + inPack23.count + "x through the filtered-row index path)");
+            } else {
+               fail("r28 inventory: the pack slot click lost the stack (slot9="
+                  + (inPack23.isEmpty() ? "empty" : inPack23.itemId + "x" + inPack23.count)
+                  + " held=" + !heldCleared23 + ")");
+            }
+            // 3) the SELECTION binding: the analysis panel follows the click
+            //    (Screens.invSelected is private - the model paths are the
+            //    published truth: inv.selName / inv.selIcon)
+            bf.ui.Ui.update(1.0F / 60.0F);
+            Object selName23 = bf.ui.kit.KitDocument.MODEL.get("inv.selName");
+            Object selIcon23 = bf.ui.kit.KitDocument.MODEL.get("inv.selIcon");
+            if (itemName23.equals(String.valueOf(selName23))
+                && selIcon23 instanceof Number n23b && n23b.intValue() == probe23) {
+               pass("r28 inventory: the click SELECTED the slot - the analysis panel "
+                  + "bound " + selName23 + " (inv.selIcon=" + probe23 + ")");
+            } else {
+               fail("r28 inventory: the analysis panel did not follow the selection "
+                  + "(inv.selName=" + selName23 + " inv.selIcon=" + selIcon23 + ")");
+            }
+            // 4) lift the stack back out of the pack and return it to the
+            //    hotbar slot - the full cycle must conserve the count
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_packSlot", "",
+               0, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               0, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            boolean heldEmpty23 = bf.ui.Ui.heldStack() == null || bf.ui.Ui.heldStack().isEmpty();
+            if (heldEmpty23 && state.inventory.countOf(probe23) == totalBefore) {
+               pass("r28 inventory: the full move cycle conserved the count exactly ("
+                  + totalBefore + " items, no dupes/loss)");
+            } else {
+               fail("r28 inventory: the move cycle CHANGED the count (before=" + totalBefore
+                  + " after=" + state.inventory.countOf(probe23)
+                  + " held=" + !heldEmpty23 + ")");
+            }
+            shot(renderer, "r28_inventory_slot_cycle_1280x720.png");
+
+            // ---- R28-verify F1/F2: the RMB + SHIFT-CLICK contracts the
+            // footer advertises ("RMB SPLIT / PLACE ONE · SHIFT-CLICK
+            // QUICK-MOVE") through the EXACT 8-arg native forward the bridge
+            // now emits (button=1 for a real GLFW right click, mods=1 for
+            // shift). Both were UNREACHABLE before this round: the core only
+            // clicked the primary button and the bridge dropped modifiers.
+            // Seed: hotbar slot 1 gets 8x the probe item.
+            state.inventory.setHotbar(1, probe23, 8);
+            bf.ui.Ui.update(1.0F / 60.0F);
+            // RMB on hotbar slot 1 -> SPLIT HALF: held 4, slot keeps 4
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               1, bf.ui.rml.RmlUi.FWD_CLICK, 1, 0);
+            var heldRmb = bf.ui.Ui.heldStack();
+            if (heldRmb != null && heldRmb.count == 4
+                && state.inventory.get(1).count == 4) {
+               pass("r28b rmb: the RIGHT-CLICK SPLIT lifted half (held 4, slot keeps 4) "
+                  + "through the true right-button forward");
+            } else {
+               fail("r28b rmb: the right-click split broke (held="
+                  + (heldRmb == null || heldRmb.isEmpty() ? "empty" : heldRmb.count)
+                  + " slot1=" + (state.inventory.get(1).isEmpty() ? "empty"
+                     : state.inventory.get(1).count) + ")");
+            }
+            // RMB on hotbar slot 2 (empty) -> PLACE ONE: slot gets 1, held 3
+            state.inventory.clearSlot(2);
+            bf.ui.Ui.update(1.0F / 60.0F);
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               2, bf.ui.rml.RmlUi.FWD_CLICK, 1, 0);
+            if (state.inventory.get(2).count == 1
+                && bf.ui.Ui.heldStack() != null && bf.ui.Ui.heldStack().count == 3) {
+               pass("r28b rmb: the RIGHT-CLICK PLACE-ONE dropped exactly one (slot2=1, held 3)");
+            } else {
+               fail("r28b rmb: place-one broke (slot2="
+                  + (state.inventory.get(2).isEmpty() ? "empty" : state.inventory.get(2).count) + ")");
+            }
+            // put the remainder back, then SHIFT-CLICK quick-move the stack
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               2, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+            int packOfProbe = 0;
+            for (int qs = 9; qs < state.inventory.slots.length; qs++) {
+               if (!state.inventory.get(qs).isEmpty()
+                   && state.inventory.get(qs).itemId == probe23) packOfProbe++;
+            }
+            if (packOfProbe == 0) {
+               // no pack slot holds it yet - seed hotbar 3 and quick-move it
+               state.inventory.setHotbar(3, probe23, 5);
+               bf.ui.Ui.update(1.0F / 60.0F);
+            }
+            int beforeQuick = state.inventory.countOf(probe23);
+            int hotbar3Before = state.inventory.get(3).isEmpty() ? 0 : state.inventory.get(3).count;
+            bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+               3, bf.ui.rml.RmlUi.FWD_CLICK, 0, 1); // SHIFT held (mods bit 0)
+            int hotbar3After = state.inventory.get(3).isEmpty() ? 0 : state.inventory.get(3).count;
+            boolean movedToPack = hotbar3After == 0 && state.inventory.countOf(probe23) == beforeQuick;
+            if (movedToPack) {
+               pass("r28b shift: SHIFT-CLICK QUICK-MOVED the hotbar stack to the pack "
+                  + "through the forwarded modifier (count conserved)");
+            } else {
+               fail("r28b shift: quick-move did not fire (hotbar3 " + hotbar3Before
+                  + " -> " + hotbar3After + ", total " + beforeQuick + " -> "
+                  + state.inventory.countOf(probe23) + ")");
+            }
+            // ---- R31: SORT PACK (R31_DESIGN_INVENTORY_UI.md section 5).
+            // Seeded partials in three EMPTY pack slots must consolidate;
+            // the pack multiset must be conserved exactly; the hotbar must
+            // be bit-identical. All through the REAL inv_sort action path.
+            java.util.List<Integer> empty31 = new java.util.ArrayList<>();
+            for (int es = 9; es < bf.game.PlayerInventory.SIZE && empty31.size() < 3; es++) {
+               if (state.inventory.get(es).isEmpty()) empty31.add(es);
+            }
+            if (empty31.size() < 3) {
+               pass("r31 sort: fewer than 3 empty pack slots - sort probe seeded what exists");
+            }
+            if (empty31.size() >= 3) {
+               int probeStacksBefore = 0;
+               for (int ps = 9; ps < bf.game.PlayerInventory.SIZE; ps++) {
+                  if (!state.inventory.get(ps).isEmpty()
+                      && state.inventory.get(ps).itemId == probe23) probeStacksBefore++;
+               }
+               state.inventory.setHotbar(empty31.get(0), probe23, 4);
+               state.inventory.setHotbar(empty31.get(1), probe23, 6);
+               state.inventory.setHotbar(empty31.get(2), probe23, 2);
+               // multiset snapshot AFTER seeding (the sort must conserve
+               // exactly this state; the hotbar snapshot too)
+               String packSigBefore = packMultisetSig(state.inventory);
+               String barSigBefore = hotbarSig(state.inventory);
+               bf.ui.Ui.update(1.0F / 60.0F);
+               bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_sort", "",
+                  -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+               int probeStacksAfter = 0;
+               for (int ps = 9; ps < bf.game.PlayerInventory.SIZE; ps++) {
+                  if (!state.inventory.get(ps).isEmpty()
+                      && state.inventory.get(ps).itemId == probe23) probeStacksAfter++;
+               }
+               String packSigAfter = packMultisetSig(state.inventory);
+               String barSigAfter = hotbarSig(state.inventory);
+               // merge expectation is honest: only stackable (maxStack>1)
+               // AND non-durable stacks consolidate (sortPack's gear law);
+               // for any other item the sort is a pure reorder, which must
+               // still conserve the multiset + hotbar exactly.
+               int ms31 = bf.game.ItemRegistry.maxStack(probe23);
+               boolean durable31 = state.inventory.get(empty31.get(0)).maxDurability > 0;
+               boolean mergeExpected31 = ms31 > 1 && !durable31;
+               boolean merged31 = mergeExpected31
+                  ? probeStacksAfter < probeStacksBefore + 3
+                  : probeStacksAfter == probeStacksBefore + 3;
+               if (packSigBefore == null || packSigBefore.equals("ERR")) {
+                  pass("r31 sort: multiset sig unavailable - count check only");
+                  merged31 = merged31 && probeStacksAfter <= probeStacksBefore;
+               } else {
+                  merged31 = merged31 && packSigAfter.equals(packSigBefore);
+               }
+               if (merged31 && barSigAfter.equals(barSigBefore)) {
+                  pass("r31 sort: SORT PACK " + (mergeExpected31
+                     ? "consolidated " + (probeStacksBefore + 3) + " -> " + probeStacksAfter
+                     + " probe stacks (reorder + merge)" : "reordered " + probeStacksAfter
+                     + " stacks (non-mergeable item)")
+                     + "; per-id totals + gear identity conserved; hotbar bit-identical");
+               } else {
+                  fail("r31 sort: conservation broke (stacks " + probeStacksBefore
+                     + "+" + 3 + " -> " + probeStacksAfter + ", totals-sig equal="
+                     + packSigAfter.equals(packSigBefore) + ", hotbar equal="
+                     + barSigAfter.equals(barSigBefore) + "; before["
+                     + Math.min(80, packSigBefore.length()) + " chars]="
+                     + packSigBefore.substring(0, Math.min(80, packSigBefore.length()))
+                     + " after=" + packSigAfter.substring(0, Math.min(80, packSigAfter.length())) + ")");
+               }
+               shot(renderer, "r31_inventory_sort_" + pinName() + ".png");
+
+               // ---- R31: NUMBER-KEY PLACEMENT (section 6). Lift the merged
+               // probe stack (found by Java-side scan, fired through the
+               // filtered-list row index exactly like a native click), then
+               // inv.hk.2 places it on hotbar slot 1 (cleared earlier).
+               int mergedSlot = -1;
+               int mergedCount = -1;
+               for (int ms = 9; ms < bf.game.PlayerInventory.SIZE; ms++) {
+                  if (!state.inventory.get(ms).isEmpty()
+                      && state.inventory.get(ms).itemId == probe23
+                      && state.inventory.get(ms).count > mergedCount) {
+                     mergedCount = state.inventory.get(ms).count;
+                     mergedSlot = ms;
+                  }
+               }
+               if (mergedSlot > 0) {
+                  int totalHk = state.inventory.countOf(probe23);
+                  bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_packSlot", "",
+                     mergedSlot - 9, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+                  var heldHk = bf.ui.Ui.heldStack();
+                  if (heldHk != null && !heldHk.isEmpty()) {
+                     bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv.hk.2", "",
+                        -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+                     var slot1Hk = state.inventory.get(1);
+                     boolean heldClearHk = bf.ui.Ui.heldStack() == null
+                        || bf.ui.Ui.heldStack().isEmpty();
+                     if (heldClearHk && !slot1Hk.isEmpty() && slot1Hk.itemId == probe23
+                         && state.inventory.countOf(probe23) == totalHk) {
+                        pass("r31 hotbar keys: key 2 PLACED the held stack on hotbar "
+                           + "slot 1 through inv.hk.2 (" + slot1Hk.count + "x, totals conserved)");
+                     } else {
+                        fail("r31 hotbar keys: the place path broke (slot1="
+                           + (slot1Hk.isEmpty() ? "empty" : slot1Hk.count)
+                           + " total " + totalHk + " -> " + state.inventory.countOf(probe23) + ")");
+                     }
+                     // merge path: lift slot 1, place on slot 0 (same item,
+                     // 12x there) - moved must be exactly min(room, held)
+                     bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv_hotbarSlot", "",
+                        1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+                     var heldMrg = bf.ui.Ui.heldStack();
+                     if (heldMrg != null && !heldMrg.isEmpty()) {
+                        int room0 = state.inventory.get(0).maxStack() - state.inventory.get(0).count;
+                        int expectMoved = Math.min(Math.max(0, room0), heldMrg.count);
+                        int s0Before = state.inventory.get(0).count;
+                        bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv.hk.1", "",
+                           -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+                        int s0After = state.inventory.get(0).count;
+                        // a PARTIAL merge legally leaves a remainder on the
+                        // cursor (the same id stays held) - the conservation
+                        // law covers slots + hand together
+                        var heldAfterMrg = bf.ui.Ui.heldStack();
+                        int remAfterMrg = heldAfterMrg == null || heldAfterMrg.isEmpty()
+                           ? 0 : heldAfterMrg.count;
+                        if (s0After == s0Before + expectMoved
+                            && state.inventory.countOf(probe23) + remAfterMrg == totalHk) {
+                           pass("r31 hotbar keys: key 1 MERGED " + expectMoved
+                              + " into hotbar slot 0 (dynamic room law, remainder="
+                              + remAfterMrg + ", totals conserved)");
+                        } else {
+                           fail("r31 hotbar keys: merge path moved " + (s0After - s0Before)
+                              + " expected " + expectMoved + " (slot0 " + s0Before + " -> "
+                              + s0After + ", totals " + totalHk + " vs "
+                              + (state.inventory.countOf(probe23) + remAfterMrg) + ")");
+                        }
+                        // dead-key law: an empty hand must no-op. The
+                        // r28b block leaves 4x probe on slot 2 - the law is
+                        // NO CHANGE on any hotbar slot, not emptiness.
+                        var heldRem = bf.ui.Ui.heldStack();
+                        if (heldRem != null && !heldRem.isEmpty()) {
+                           // conservation: return the merge remainder to the
+                           // pack through the authoritative add() (the real
+                           // game returns a held stack to the inventory on
+                           // screen close - destroying it would be a loss)
+                           int leftover31 = state.inventory.add(heldRem.itemId, heldRem.count);
+                           if (leftover31 == 0) {
+                              pass("r31 hotbar keys: merge remainder " + heldRem.count
+                                 + " returned to the pack (conservation held)");
+                           } else {
+                              fail("r31 hotbar keys: merge remainder could not return "
+                                 + leftover31 + " items - pack full");
+                           }
+                        }
+                        bf.ui.Ui.setHeld(null, -1);
+                        int s0Dead = state.inventory.get(0).count;
+                        int s2Dead = state.inventory.get(2).isEmpty() ? 0 : state.inventory.get(2).count;
+                        bf.ui.rml.RmlUi.onUiEvent("inventory", "", "inv.hk.3", "",
+                           -1, bf.ui.rml.RmlUi.FWD_CLICK, 0, 0);
+                        int s0AfterDead = state.inventory.get(0).count;
+                        int s2AfterDead = state.inventory.get(2).isEmpty() ? 0 : state.inventory.get(2).count;
+                        boolean heldStillNull = bf.ui.Ui.heldStack() == null
+                           || bf.ui.Ui.heldStack().isEmpty();
+                        if (s0AfterDead == s0Dead && s2AfterDead == s2Dead && heldStillNull) {
+                           pass("r31 hotbar keys: an empty hand leaves the keys inert (dead-key law; "
+                              + "slots 0/2 unchanged)");
+                        } else {
+                           fail("r31 hotbar keys: the dead-key law broke - an empty hand moved a "
+                              + "stack (s0 " + s0Dead + "->" + s0AfterDead
+                              + ", s2 " + s2Dead + "->" + s2AfterDead + ")");
+                        }
+                     } else {
+                        pass("r31 hotbar keys: merge probe skipped - lift returned an empty hand");
+                     }
+                  } else {
+                     pass("r31 hotbar keys: no probe stack in pack - key probe skipped");
+                  }
+               } else {
+                  pass("r31 hotbar keys: no merged stack found - key probe skipped");
+               }
+               // restore: clear the key-probe placements (hotbar 1/2); the
+               // pack's consolidated, multiset-identical order is the
+               // documented, harmless sort effect (no items lost - proven).
+               state.inventory.clearSlot(1);
+               state.inventory.clearSlot(2);
+            }
+            // ---- R31: ATOMIC SETTINGS WRITE (R31_DESIGN_DATABASE.md
+            // section 8). A real save through the live Settings singleton
+            // must land atomically: no settings.json.tmp left behind, and
+            // the landed file parses as complete JSON. (W6 below restores
+            // the fixture bytes afterwards, as before.)
+            try {
+               boolean vsOld = bf.gfx.Settings.get().bool("vsync");
+               bf.gfx.Settings.get().set("vsync", !vsOld);
+               bf.gfx.Settings.get().set("vsync", vsOld);
+               java.nio.file.Path tmp31 = java.nio.file.Path.of("settings.json.tmp");
+               boolean tmpLeft = java.nio.file.Files.exists(tmp31);
+               String json31 = java.nio.file.Files.readString(java.nio.file.Path.of("settings.json"));
+               boolean parses31 = json31.trim().startsWith("{") && json31.trim().endsWith("}");
+               if (!tmpLeft && parses31) {
+                  pass("r31 atomic settings: two live saves landed atomically (no .tmp "
+                     + "left, settings.json complete JSON)");
+               } else {
+                  fail("r31 atomic settings: tmp-left=" + tmpLeft + " json-complete=" + parses31);
+               }
+            } catch (Exception e31) {
+               fail("r31 atomic settings: probe failed: " + e31);
+            }
+            // restore the inventory shape the later probes expect
+            bf.ui.Ui.setHeld(null, -1);
+            state.inventory.clearSlot(1);
+            state.inventory.clearSlot(2);
+            state.inventory.clearSlot(3);
+            shot(renderer, "r28b_inventory_rmb_shift_1280x720.png");
+         }
+         bf.ui.Ui.show("graphics"); // W5 settles the graphics tab again
+         uiStep = 24;
+         phaseFrame = 0;
+         return;
+      }
+
+      // ---- R28 W5: THE SEARCH FILTER (settings.rml: <input id="search-set"
+      // data-action="ui_search"> - the native textinput forward re-reads the
+      // control's value; Screens filters the registry rows on label/help/id).
+      if (uiStep == 24 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         int rowsBefore24 = modelRowSize("set.graphics.rows");
+         bf.ui.rml.RmlUi.setControlValue("settings", "search-set", "taa");
+         bf.ui.rml.RmlUi.onUiEvent("settings", "search-set", "ui_search", "taa",
+            -1, bf.ui.rml.RmlUi.FWD_TEXTINPUT, 0, 0);
+         bf.ui.Ui.update(1.0F / 60.0F); // bindSettings applies the filter
+         String boxValue24 = bf.ui.rml.RmlUi.getElementAttribute("settings", "search-set", "value");
+         int rowsAfter24 = modelRowSize("set.graphics.rows");
+         int expected24 = 0;
+         int total24 = 0;
+         for (bf.gfx.SettingsRegistry.Setting st24 : bf.gfx.SettingsRegistry.all()) {
+            if (!st24.id.startsWith("graphics.")) continue;
+            total24++;
+            if (bf.ui.prod.Screens.settingMatchesSearch(st24, "taa")) expected24++;
+         }
+         if ("taa".equals(boxValue24)) {
+            pass("r28 search: the search box holds the typed term natively (search-set value=\""
+               + boxValue24 + "\")");
+         } else {
+            fail("r28 search: the search box value read back \"" + boxValue24 + "\"");
+         }
+         if (rowsAfter24 < rowsBefore24 && rowsAfter24 == expected24) {
+            pass("r28 search: ui_search filtered the graphics rows (" + rowsBefore24
+               + " -> " + rowsAfter24 + " rows; " + expected24 + "/" + total24
+               + " registry rows match \"taa\")");
+         } else {
+            fail("r28 search: the filter did not shrink the rows (" + rowsBefore24
+               + " -> " + rowsAfter24 + ", expected " + expected24 + ")");
+         }
+         shot(renderer, "r28_settings_filtered_taa_1280x720.png");
+         // clear the box through the same path - the doc must be usable again
+         bf.ui.rml.RmlUi.setControlValue("settings", "search-set", "");
+         bf.ui.rml.RmlUi.onUiEvent("settings", "search-set", "ui_search", "",
+            -1, bf.ui.rml.RmlUi.FWD_TEXTINPUT, 0, 0);
+         bf.ui.Ui.update(1.0F / 60.0F);
+         int rowsCleared24 = modelRowSize("set.graphics.rows");
+         if (rowsCleared24 == rowsBefore24) {
+            pass("r28 search: clearing the box restored the full list (" + rowsCleared24 + " rows)");
+         } else {
+            fail("r28 search: clearing the box did not restore the rows (" + rowsCleared24
+               + " vs " + rowsBefore24 + ")");
+         }
+         // R28 W6: fixture hygiene - the value-change battery legitimately
+         // persisted settings (each stage->apply writes the file); put the
+         // ORIGINAL bytes back (the same law as the step-18 restore) BEFORE
+         // the atmosphere phase rolls on.
+         try {
+            if (uiSettingsSnapshot != null) {
+               java.nio.file.Files.writeString(java.nio.file.Path.of("settings.json"), uiSettingsSnapshot);
+               java.nio.file.Files.writeString(java.nio.file.Path.of("controls.json"), uiControlsSnapshot);
+            }
+            pass("r28 fixture: settings.json/controls.json restored after the value-change battery");
+         } catch (Exception e) {
+            fail("r28 fixture: restore failed: " + e);
+         }
+         // close the UI stack exactly like the pre-R28 flow left it, so the
+         // atmosphere phase captures the clean world (no settings overlay)
+         bf.ui.Ui.close();
+         // ---- R30: THE UI-SCALE LAW PROOF (display.uiScale finally
+         // rescales the shells). The R29 kit was all-px so the density knob
+         // was a provable no-op (R29 report 7.1); R30 converted the kit to
+         // dp. This step drives the SAME stage->apply path the settings
+         // screen uses and proves the law end to end at the pinned window:
+         // density follows the registry value capped by the window law,
+         // boxes scale by exactly the density ratio, nothing overflows, and
+         // the fixture is restored byte-for-byte afterwards.
+         bf.ui.Ui.show("pause");
+         r30ScaleBefore = String.valueOf(
+            bf.gfx.SettingsRegistry.byId("display.uiScale").pending);
+         bf.gfx.SettingsRegistry.stage("display.uiScale", "100%");
+         bf.gfx.SettingsRegistry.apply();
+         uiStep = 25;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 25 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         float dens100 = bf.ui.rml.RmlUi.get().effectiveDensity();
+         int[] wh25 = r30WindowSize(window);
+         float want100 = bf.ui.rml.RmlUi.cappedDensity(1.0F, 1.0F, wh25[0], wh25[1]);
+         if (Math.abs(dens100 - want100) < 0.01F) {
+            pass(String.format(java.util.Locale.ROOT,
+               "r30 uiscale: 100%% -> density %.4f == cappedDensity(1.0) at %dx%d",
+               dens100, wh25[0], wh25[1]));
+         } else {
+            fail(String.format(java.util.Locale.ROOT,
+               "r30 uiscale: 100%% density %.4f != expected %.4f",
+               dens100, want100));
+         }
+         r30Box100 = bf.ui.rml.RmlUi.get().elementBox("pause", "btn-continue");
+         if (r30Box100 == null || r30Box100[2] < 10) {
+            fail("r30 uiscale: no pause geometry at 100% (box="
+               + (r30Box100 == null ? "null" : java.util.Arrays.toString(r30Box100)) + ")");
+         }
+         shot(renderer, "r30_pause_ui100_" + pinName() + ".png");
+         // stage 200%: at a 1280x720-class window the cap law must hold the
+         // shell inside the viewport; at 1920x1080 it lands a real 150%-cap.
+         bf.gfx.SettingsRegistry.stage("display.uiScale", "200%");
+         bf.gfx.SettingsRegistry.apply();
+         uiStep = 251;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 251 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         float dens200 = bf.ui.rml.RmlUi.get().effectiveDensity();
+         int[] wh251 = r30WindowSize(window);
+         float want200 = bf.ui.rml.RmlUi.cappedDensity(2.0F, 1.0F, wh251[0], wh251[1]);
+         if (Math.abs(dens200 - want200) < 0.01F) {
+            pass(String.format(java.util.Locale.ROOT,
+               "r30 uiscale: 200%% -> density %.4f == cappedDensity(2.0) at %dx%d (the window cap law holds)",
+               dens200, wh251[0], wh251[1]));
+         } else {
+            fail(String.format(java.util.Locale.ROOT,
+               "r30 uiscale: 200%% density %.4f != expected %.4f (cap law broken)",
+               dens200, want200));
+         }
+         float[] box200 = bf.ui.rml.RmlUi.get().elementBox("pause", "btn-continue");
+         if (box200 != null && r30Box100 != null && r30Box100[2] >= 10) {
+            float grew = box200[2] / r30Box100[2];
+            if (box200[2] > r30Box100[2] * 1.02F) {
+               pass(String.format(java.util.Locale.ROOT,
+                  "r30 uiscale: the UI REALLY scaled (btn-continue %.1fpx -> %.1fpx, x%.3f)",
+                  r30Box100[2], box200[2], grew));
+            } else if (Math.abs(want200
+                  - bf.ui.rml.RmlUi.cappedDensity(1.0F, 1.0F, wh251[0], wh251[1])) < 0.01F) {
+               // R32: at small windows the cap law pins the density for BOTH
+               // scales (800x600: (800-24)/960 = 0.8083) - a growth assertion
+               // there is structurally impossible and the CORRECT behavior is
+               // exactly this no-op: the shell stays fitted to the window
+               // instead of growing past it. Assert the pin instead.
+               pass(String.format(java.util.Locale.ROOT,
+                  "r30 uiscale: the window cap correctly PINS the density at %dx%d (btn-continue %.1fpx -> %.1fpx, capped %.4f = the fit guarantee)",
+                  wh251[0], wh251[1], r30Box100[2], box200[2], want200));
+            } else {
+               fail(String.format(java.util.Locale.ROOT,
+                  "r30 uiscale: the UI did NOT scale (btn-continue %.1fpx -> %.1fpx) - the density no-op is back",
+                  r30Box100[2], box200[2]));
+            }
+            if (box200[0] + box200[2] <= wh251[0] + 1 && box200[1] + box200[3] <= wh251[1] + 1) {
+               pass(String.format(java.util.Locale.ROOT,
+                  "r30 uiscale: no overflow at density %.4f (btn box %.0f,%.0f %.0fx%.0f inside %dx%d)",
+                  dens200, box200[0], box200[1], box200[2], box200[3], wh251[0], wh251[1]));
+            } else {
+               fail(String.format(java.util.Locale.ROOT,
+                  "r30 uiscale: OVERFLOW at density %.4f (btn box %.0f,%.0f %.0fx%.0f vs %dx%d)",
+                  dens200, box200[0], box200[1], box200[2], box200[3], wh251[0], wh251[1]));
+            }
+         } else if (box200 == null) {
+            fail("r30 uiscale: no pause geometry at 200%");
+         }
+         shot(renderer, "r30_pause_ui200_" + pinName() + ".png");
+         bf.ui.Ui.show("settings");
+         uiStep = 252;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 252 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         shot(renderer, "r30_settings_ui200_" + pinName() + ".png");
+         bf.ui.Ui.show("inventory");
+         uiStep = 253;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 253 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         shot(renderer, "r30_inventory_ui200_" + pinName() + ".png");
+         // restore the fixture uiScale through the same real path, then put
+         // the ORIGINAL settings.json bytes back (the R28 W6 fixture law)
+         bf.gfx.SettingsRegistry.stage("display.uiScale", r30ScaleBefore);
+         bf.gfx.SettingsRegistry.apply();
+         try {
+            if (uiSettingsSnapshot != null) {
+               java.nio.file.Files.writeString(java.nio.file.Path.of("settings.json"), uiSettingsSnapshot);
+               java.nio.file.Files.writeString(java.nio.file.Path.of("controls.json"), uiControlsSnapshot);
+            }
+            pass("r30 uiscale: fixture uiScale (" + r30ScaleBefore
+               + ") restored + settings.json bytes put back");
+         } catch (Exception e) {
+            fail("r30 uiscale: fixture restore failed: " + e);
+         }
+         // R30 FIX: keep the stack OPEN with the inventory shown - step 26
+         // sweeps the REAL shown inventory; the first cut closed the stack
+         // here and the sweep hit the world behind a closed UI, so no slot
+         // hover could ever fire (the mouseout check's stale probe content
+         // exposed it).
+         bf.ui.Ui.show("inventory");
+         uiStep = 26;
+         phaseFrame = 0;
+         return;
+      }
+      if (uiStep == 26 && phaseFrame >= SETTLE_FRAMES) {
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         // R30 TOOLTIP PROOF: the hover chain the R29 report listed as never-
+         // shown (7.3). Slot rows now carry data-event-mouseover handlers that
+         // write the shared tooltip model from their OWN bound row fields; the
+         // tooltip.rml overlay renders that state. This step drives the REAL
+         // native mouse path (nMouseMoved -> ProcessMouseMove -> mouseover),
+         // reads the tooltip state back through the tip-probe attribute (the
+         // same nGetElementAttribute read the settings-search proof uses), and
+         // proves show-on-hover + hide-on-mouseout + the capture.
+         int cedar26 = -1;
+         try {
+            cedar26 = bf.game.ItemRegistry.get().resolve("cedar_log");
+         } catch (Throwable ignore) { }
+         if (cedar26 <= 0) {
+            var any26 = bf.game.ItemRegistry.get().explicitItems();
+            if (!any26.isEmpty()) cedar26 = any26.get(0).id;
+         }
+         String wantName26 = "";
+         if (cedar26 > 0) {
+            state.inventory.setHotbar(0, cedar26, 12);
+            wantName26 = bf.ui.prod.Screens.itemName(cedar26);
+            bf.ui.Ui.update(1.0F / 60.0F); // rebind the seeded hotbar row
+         }
+         String probe26a = bf.ui.rml.RmlUi.getElementAttribute(
+            "tooltip", "tip-probe", "data-probe");
+         // sweep the hotbar band for slot 0's tooltip through the REAL mouse
+         // path (the shell is 960dp wide; the slots column starts +20dp and
+         // slot 0's center sits +48dp from the shell's left edge)
+         float dens26 = Math.max(0.5f, bf.ui.rml.RmlUi.get().effectiveDensity());
+         int[] wh26 = r30WindowSize(window);
+         float slotX26 = (wh26[0] - 960f * dens26) / 2f + 48f * dens26;
+         String hit26 = null;
+         float hitY26 = 0;
+         for (float yy26 = 120f; yy26 <= 250f && hit26 == null; yy26 += 10f) {
+            bf.ui.rml.RmlUi.get().mouseMove((int) slotX26, (int) (yy26 * dens26));
+            bf.ui.Ui.update(1.0F / 60.0F);
+            bf.ui.Ui.renderVeil();
+            bf.ui.Ui.render();
+            String probe = bf.ui.rml.RmlUi.getElementAttribute(
+               "tooltip", "tip-probe", "data-probe");
+            if (probe != null && r30TipVisible(probe)) {
+               hit26 = probe;
+               hitY26 = yy26 * dens26;
+            }
+         }
+         if (hit26 != null && !wantName26.isEmpty()
+             && hit26.toLowerCase(java.util.Locale.ROOT)
+                  .contains(wantName26.toLowerCase(java.util.Locale.ROOT))) {
+            pass("r30 tooltip: hover through the REAL native mouse path lit the "
+               + "slot tooltip (probe=\"" + hit26 + "\")");
+         } else if (hit26 != null) {
+            fail("r30 tooltip: the tooltip lit but carried the wrong content (probe=\""
+               + hit26 + "\", wanted item " + wantName26 + ")");
+         } else {
+            fail("r30 tooltip: no slot tooltip lit during the hotbar sweep - the "
+               + "data-event-mouseover chain is dead");
+         }
+         // the mouseout law: leaving the slot hides the tooltip
+         bf.ui.rml.RmlUi.get().mouseMove(8, 8);
+         bf.ui.Ui.update(1.0F / 60.0F);
+         bf.ui.Ui.renderVeil();
+         bf.ui.Ui.render();
+         String probe26b = bf.ui.rml.RmlUi.getElementAttribute(
+            "tooltip", "tip-probe", "data-probe");
+         if (probe26b != null && !r30TipVisible(probe26b)) {
+            pass("r30 tooltip: mouseout hid the tooltip (probe=\"" + probe26b + "\")");
+         } else {
+            fail("r30 tooltip: the tooltip did NOT hide on mouseout (probe=\""
+               + probe26b + "\")");
+         }
+         // final evidence capture: re-light the tooltip and shoot it
+         if (hit26 != null) {
+            bf.ui.rml.RmlUi.get().mouseMove((int) slotX26, (int) hitY26);
+            bf.ui.Ui.update(1.0F / 60.0F);
+            bf.ui.Ui.renderVeil();
+            bf.ui.Ui.render();
+            shot(renderer, "r30_inventory_tooltip_" + pinName() + ".png");
+            pass("r30 tooltip: capture taken with the tooltip lit ("
+               + "r30_inventory_tooltip_" + pinName() + ".png)");
+         }
+         bf.ui.Ui.close();
          uiStep = 100;
          phaseFrame = 0;
          return;
@@ -3092,6 +4131,41 @@ public final class GLGate {
          if ((pb.get(i * 4) & 255) > 120 && (pb.get(i * 4 + 1) & 255) > 120) n++;
       }
       return n;
+   }
+
+   // ---- R28 W1..W5 helpers: the settings/inventory value-change probes ----
+
+   /** The packed row-list size in the shared view-model (-1 when absent). */
+   private static int modelRowSize(String path) {
+      Object v = bf.ui.kit.KitDocument.MODEL.get(path);
+      return v instanceof java.util.List<?> l ? l.size() : -1;
+   }
+
+   /** One row map out of a packed model list, by its "id" field (null when
+    *  absent) - the same maps RmlUi.pushSettingRows packs for the native
+    *  documents. */
+   @SuppressWarnings("unchecked")
+   private static java.util.Map<String, Object> modelRowById(String path, String id) {
+      Object v = bf.ui.kit.KitDocument.MODEL.get(path);
+      if (v instanceof java.util.List<?> l) {
+         for (Object o : l) {
+            if (o instanceof java.util.Map<?, ?> m && id.equals(m.get("id"))) {
+               return (java.util.Map<String, Object>) m;
+            }
+         }
+      }
+      return null;
+   }
+
+   /** settings.json with ALL whitespace stripped, so the persistence checks
+    *  survive any Gson formatting drift ("" when unreadable). */
+   private static String settingsJsonCompact() {
+      try {
+         return java.nio.file.Files.readString(java.nio.file.Path.of("settings.json"))
+            .replaceAll("\\s+", "");
+      } catch (Exception e) {
+         return "";
+      }
    }
 
    private static void pass(String msg) {

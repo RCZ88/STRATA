@@ -1,0 +1,215 @@
+{
+  "name": "Optical Relay Solar",
+  "format": "designbridge.boxmodel.v1",
+  "units": "vox",
+  "voxPerMetre": 16,
+  "bones": [
+    {
+      "name": "base",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -14,
+            0,
+            -14
+          ],
+          "size": [
+            28,
+            3,
+            28
+          ],
+          "color": "#22252a"
+        },
+        {
+          "origin": [
+            -5,
+            3,
+            -5
+          ],
+          "size": [
+            10,
+            5,
+            10
+          ],
+          "color": "#3a3f45"
+        }
+      ],
+      "parent": null
+    },
+    {
+      "name": "mast",
+      "pivot": [
+        0,
+        8,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2,
+            8,
+            -2
+          ],
+          "size": [
+            4,
+            18,
+            4
+          ],
+          "color": "#5a5f66"
+        },
+        {
+          "origin": [
+            -3,
+            16,
+            -3
+          ],
+          "size": [
+            6,
+            2,
+            6
+          ],
+          "color": "#c79a4b"
+        }
+      ],
+      "parent": "base"
+    },
+    {
+      "name": "dish",
+      "pivot": [
+        0,
+        26,
+        0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11,
+            24,
+            -11
+          ],
+          "size": [
+            22,
+            2,
+            22
+          ],
+          "color": "#3a3f45"
+        },
+        {
+          "origin": [
+            -11,
+            26,
+            -11
+          ],
+          "size": [
+            22,
+            2,
+            22
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -8,
+            28,
+            -8
+          ],
+          "size": [
+            16,
+            2,
+            16
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -5,
+            30,
+            -5
+          ],
+          "size": [
+            10,
+            2,
+            10
+          ],
+          "color": "#eae6df"
+        },
+        {
+          "origin": [
+            -1,
+            32,
+            -1
+          ],
+          "size": [
+            2,
+            8,
+            2
+          ],
+          "color": "#c79a4b"
+        },
+        {
+          "origin": [
+            -2,
+            39,
+            -2
+          ],
+          "size": [
+            4,
+            4,
+            4
+          ],
+          "color": "#32e6ff"
+        }
+      ],
+      "parent": "mast"
+    }
+  ],
+  "sockets": {
+    "power_in": {
+      "bone": "base",
+      "offset": [
+        12,
+        3,
+        12
+      ]
+    }
+  },
+  "animations": {
+    "sun_track": {
+      "loop": true,
+      "keys": [
+        {
+          "t": 0.0,
+          "bone": "dish",
+          "rot": [
+            8,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 3.0,
+          "bone": "dish",
+          "rot": [
+            -10,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 6.0,
+          "bone": "dish",
+          "rot": [
+            8,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

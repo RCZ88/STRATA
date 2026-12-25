@@ -108,10 +108,9 @@ public final class MachineScreens {
         }
     }
 
-    /** The authored workspace screen id for a machine key (null = unregistered). */
-    public static String screenId(String machineKey) {
-        return SCREEN_BY_KEY.get(machineKey == null ? "" : machineKey);
-    }
+    // R28 W1 F9: the dead public screenId lookup was removed (zero callers
+    // across the tree - the W1 audit's dead-API finding). SCREEN_BY_KEY stays:
+    // bind()'s registration check (SCREEN_BY_KEY.containsKey) is live.
 
     // ---- per-workspace state ---------------------------------------------------
     private static String currentKey = "";

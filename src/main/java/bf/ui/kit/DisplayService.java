@@ -187,6 +187,32 @@ public final class DisplayService {
         return candMode + " " + candW + "x" + candH + (candRefresh > 0 ? "@" + candRefresh : "");
     }
 
+    /** R28 W1/W4: boot-time re-application of a persisted NON-WINDOWED mode.
+     * The persisted choice was already confirmed when it was saved - the 12 s
+     * confirm transaction guards RUNTIME changes, not boot. Previously boot
+     * always dropped the window back to windowed winW x winH, so a saved
+     * borderless/fullscreen setup silently lowered the effective pixel
+     * density at every launch (a quiet contributor to the "everything looks
+     * softer than the old build" report). No-op for windowed (the boot window
+     * already honors the persisted winW/winH) and under the GL gate harness
+     * (the caller guards that). */
+    public boolean applyPersistedAtBoot() {
+        if (window < 0) return false;
+        try {
+            if (candMode == Mode.WINDOWED) return false;
+            applyMode(candMode, candW, candH, candRefresh, candMonitor);
+            mode = candMode;
+            phase = Phase.KEPT;
+            lastError = "";
+            return true;
+        } catch (Throwable t) {
+            lastError = String.valueOf(t);
+            phase = Phase.FAILED;
+            safeFallback();
+            return false;
+        }
+    }
+
     /** 1. apply the candidate + start the countdown. False = never applied. */
     public boolean applyCandidate() {
         if (window < 0) return false;

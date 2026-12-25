@@ -1,0 +1,22 @@
+{
+ "format": "strata.materials.v1",
+ "asset": "runeblade_vanguard",
+ "note": "R35 native-head import: palette slots from the delivered materials.json; undelivered stems alias to shipped textures (scripts/r35/import_character_bundle.py).",
+ "tileVoxels": 16,
+ "slots": [
+  {
+   "color": "#232a3d",
+   "texture": "vanguard_mech",
+   "textureAsset": "vanguard_mech",
+   "target": "block",
+   "sourceTexture": "vanguard_mech"
+  },
+  {
+   "color": "#7c899c",
+   "texture": "wpn_iron",
+   "textureAsset": "wpn_iron",
+   "target": "block",
+   "sourceTexture": "armor_s0_iron_highlight"
+  }
+ ]
+}

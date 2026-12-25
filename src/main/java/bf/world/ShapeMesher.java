@@ -247,6 +247,9 @@ public final class ShapeMesher {
    public static List<ShapeMesher.Box> boxes(int var0) {
       int var1 = var0 & 63;
       int var2 = var0 >> 6 & 63;
+      if ((var0 & 65536) != 0) {
+         return exportBoxes(var1, var0 >> 12 & 15);
+      }
       return boxes(var1, var2);
    }
 
@@ -270,6 +273,44 @@ public final class ShapeMesher {
          var2.add(new ShapeMesher.Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
          return var2;
       }
+   }
+
+   /** Geometry from DesignBridge's strata.structure.v1 form table. The
+    * structure loader marks these shapes, so the game's older hand-authored
+    * rows 12..14 remain backward compatible. Coordinates are the same 1/8
+    * block grid used by the exporter; natural_column's optional H is 1/16
+    * of a cell and scales its authored stack from the cell floor. */
+   private static List<ShapeMesher.Box> exportBoxes(int var0, int var1) {
+      ArrayList<ShapeMesher.Box> var2 = new ArrayList<>(4);
+      switch (var0) {
+         case 12 -> {
+            var2.add(e(1, 0, 1, 7, 2, 7));
+            var2.add(e(2, 2, 2, 6, 5, 6));
+            var2.add(e(3, 5, 3, 5, 7, 5));
+            var2.add(e(3, 7, 3, 5, 8, 5));
+            double scale = var1 > 0 ? Math.min(1.0, var1 / 16.0) : 1.0;
+            for (int i = 0; i < var2.size(); i++) {
+               Box b = var2.get(i);
+               var2.set(i, new Box(b.x0, b.y0 * scale, b.z0, b.x1, b.y1 * scale, b.z1));
+            }
+         }
+         case 13 -> {
+            var2.add(e(0, 0, 0, 8, 2, 8));
+            var2.add(e(1, 2, 1, 7, 5, 7));
+            var2.add(e(2, 5, 2, 7, 8, 7));
+         }
+         case 14 -> {
+            // The native box mesher cannot represent a clipped half-space;
+            // these two overlapping 1/8-grid rails are the conservative
+            // collision/render envelope for the exported diagonal brace.
+            var2.add(e(0, 0, 0, 3, 8, 3));
+            var2.add(e(5, 0, 5, 8, 8, 8));
+         }
+         default -> {
+            var2.addAll(renderBoxes(var0, 0));
+         }
+      }
+      return var2;
    }
 
    public static boolean isWedge(int var0) {
@@ -296,7 +337,7 @@ public final class ShapeMesher {
    public static void emitShape(BlockView var0, Mesher.Buf var1, int var2, int var3, int var4, BlockRegistry.Def var5, int var6) {
       int var7 = var6 & 63;
       int var8 = var6 >> 6 & 63;
-      List var9 = renderBoxes(var7, var8);
+      List var9 = (var6 & 65536) != 0 ? exportBoxes(var7, var6 >> 12 & 15) : renderBoxes(var7, var8);
       boolean var10 = isWedge(var7);
       int var11 = var5.layerSide >= 0 ? var5.layerSide : var5.layerTop;
       int var12 = var5.layerTop >= 0 ? var5.layerTop : var11;

@@ -649,6 +649,12 @@ public final class Blocks {
       int var2 = var1.layerTop >= 0 ? var1.layerTop : var1.layerSide;
       int var3 = var1.layerBottom >= 0 ? var1.layerBottom : var2;
       int var4 = var1.layerSide >= 0 ? var1.layerSide : var1.layerTop;
+      // Keep a partially baked/custom block from sending -1 into atlas UVs.
+      // Layer zero is the guaranteed fallback layer and is preferable to a
+      // render-thread crash when a registry reload races the atlas bake.
+      if (var2 < 0) var2 = 0;
+      if (var3 < 0) var3 = var2;
+      if (var4 < 0) var4 = var2;
       return new int[]{var2, var3, var4};
    }
 }
