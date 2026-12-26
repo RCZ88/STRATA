@@ -100,7 +100,13 @@ public final class Console {
       if (this.input.length() != 0 && this.input.charAt(0) == '/') {
          try {
             ParseResults var1 = this.tree().parse(this.input.substring(1), BrigadierCommands.SOURCE);
-            CompletableFuture var2 = this.tree().getCompletionSuggestions(var1);
+            // R36: caret-aware completion. The R14 pipeline always asked at
+            // end-of-string, so a caret parked mid-line (arrow-key edit)
+            // suggested tokens for the tail, not the token under the caret.
+            // Brigadier's 2-arg form computes the suggestions AT the caret
+            // (clamped to the line); end-of-string behaviour is unchanged.
+            int caretInCmd = Math.clamp(this.edit.caret() - 1, 0, this.input.length() - 1);
+            CompletableFuture var2 = this.tree().getCompletionSuggestions(var1, caretInCmd);
             Suggestions var3 = (Suggestions)var2.get();
             ArrayList var4 = new ArrayList();
 
@@ -303,6 +309,11 @@ public final class Console {
 
    public String inputText() {
       return this.input.toString();
+   }
+
+   /** R36: the console footer readout (the prod doc's history counter). */
+   public int historyDepth() {
+      return this.history.size();
    }
 
    public void clear() {

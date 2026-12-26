@@ -440,6 +440,12 @@ public final class HeadlessTest {
       // (Synth renders the WO2 cues non-silent; the fx bank recipes + clip
       // events all resolve on every selectable rig).
       R35Checks.run();
+      // R36: the console-suggestion single-source tree, the idle-shake
+      // distance law, the LAMPWORK v2 console document, the translucent
+      // pause glass + real backdrop blur, the settings small-window law,
+      // the truth-default migrations (vsync/frame cap/texture tier), the
+      // TP held-item fallback and the inventory ghost/selection fixes.
+      R36Checks.run();
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);
@@ -6955,7 +6961,10 @@ public final class HeadlessTest {
       ledgerDefeatChecks();
       sprint1AtlasChecks();
       sprint1MobChecks();
-      check("s1 vsync: Settings.vsync defaults ON when unpersisted (boot gate unchanged)", Settings.get().bool("vsync"));
+      // R36 TRUTH LAW: a fresh install used to boot with glfwSwapInterval(1)
+      // (the missing-key TRUE default) while the settings row displayed OFF.
+      // The engine default now agrees with the row: vsync OFF until chosen.
+      check("R36 s1 vsync: fresh installs boot vsync OFF - engine default now matches the registry row (was ON while the row showed OFF)", !Settings.get().bool("vsync"));
    }
 
    private static void ledgerMigrationChecks() {
@@ -10722,7 +10731,12 @@ public final class HeadlessTest {
                && var0.suggestionWindow().contains("boss")
          );
          var0.setText("/sp");
-         check("console: partial input narrows the suggestions (/sp -> spawn)", var0.suggestionWindow().equals(List.of("spawn")));
+         // R36: the full dispatcher mirror adds /spatial to the vocabulary,
+         // so '/sp' now narrows to BOTH real commands (spawn + spatial) -
+         // prefix narrowing itself is unchanged.
+         check("console: partial input narrows the suggestions (/sp -> spawn + spatial, the R36 full-tree truth)",
+            var0.suggestionWindow().equals(List.of("spawn", "spatial"))
+               || var0.suggestionWindow().equals(List.of("spatial", "spawn")));
          var0.setText("/spawn ");
          check("console: '/spawn ' suggests mob + boss", var0.suggestionWindow().contains("mob") && var0.suggestionWindow().contains("boss"));
          var0.setText("/spawn boss ");

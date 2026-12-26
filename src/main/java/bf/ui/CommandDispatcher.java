@@ -1428,6 +1428,24 @@ public final class CommandDispatcher {
                   this.renderer.rtx.shadows = var2.length < 2 || var2[1].equalsIgnoreCase("on");
                   this.console.say("CSM shadows " + (this.renderer.rtx.shadows ? "ON" : "OFF"));
                   break;
+               case "glass":
+                  // R36: the modal backdrop-blur toggle (the pause/inventory
+                  // glass pass, Renderer.drawUiGlass) - persisted + applied
+                  // live on the next modal frame.
+                  boolean varGlassOn = var2.length < 2 || var2[1].equalsIgnoreCase("on");
+                  if (var2.length >= 2 && !varGlassOn && !var2[1].equalsIgnoreCase("off")) {
+                     this.console.say("/glass on|off");
+                  } else {
+                     Settings.get().set("uiGlassBlur", varGlassOn);
+                     this.console
+                        .say(
+                           "UI glass blur "
+                              + (varGlassOn
+                                 ? "ON (frosted backdrop behind modals - the world stays visible)"
+                                 : "OFF (translucent tinted veil only)")
+                        );
+                  }
+                  break;
                case "csm":
                   this.renderer.rtx.shadows = var2.length < 2 || var2[1].equalsIgnoreCase("on");
                   this.console.say("CSM shadows " + (this.renderer.rtx.shadows ? "ON (3 cascades)" : "OFF"));

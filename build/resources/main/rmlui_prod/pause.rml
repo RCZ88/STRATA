@@ -17,11 +17,13 @@
              value binds the authoritative pause.* model paths.           -->
         <!-- ================================================================ -->
         <div class="v6-shell">
-            <!-- drafting backdrop -->
-            <div class="v6-draft">
-                <div class="v6-draft-grid"/>
-                <div class="v6-draft-veil" style="decorator: radial-gradient(circle at 30% 50%, rgba(212, 166, 86, 0.08), rgba(17, 20, 24, 0.96) 72%);"/>
-            </div>
+            <!-- R36 GLASS LAW: the OPAQUE drafting backdrop (.v6-draft
+                 #111418 + 0.96 radial veil) is REMOVED - it fully covered
+                 the live world and was the direct cause of the reported
+                 'pause background is BLACK'. The world renders every frame
+                 (Main never skips it), the R36 backdrop-blur pass frosts it
+                 (Renderer.drawUiGlass), and the translucent Java veil tints
+                 it - the menu is glass over the frozen expedition now. -->
             <!-- TOP STATUS STRIP -->
             <div class="v6-header">
                 <div class="u-row" style="gap: 16dp;">

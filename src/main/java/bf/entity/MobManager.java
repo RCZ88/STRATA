@@ -109,6 +109,16 @@ public final class MobManager {
       return null;
    }
 
+   /** R36: the 4->16 m camera-event falloff (squared-distance in). Full
+    *  weight inside 4 m, linear decay to zero at 16 m, hard zero beyond -
+    *  pure static so the headless battery pins the curve at 4/8/16/32 m. */
+   public static float cameraEventFalloff(double distSq) {
+      if (distSq <= 16.0) return 1.0F;
+      if (distSq >= 256.0) return 0.0F;
+      double d = Math.sqrt(distSq);
+      return (float) ((16.0 - d) / 12.0);
+   }
+
    public static List<String> mobIds() {
       ArrayList var0 = new ArrayList();
 
@@ -633,7 +643,23 @@ public final class MobManager {
          }
          if (var7.pendingTrauma > 0.0F) {
             if (var4 != null) {
-               var4.fx.addTrauma(var7.pendingTrauma);
+               // R36 (the 'keeps shaking' report): mob boxmodel clips author
+               // "camera" events on LOOPING patrol/chase clips (every footstep,
+               // strength ~0.3) and this lane forwarded them straight into the
+               // player camera with NO distance law - any walking mob in view
+               // distance pinned the trauma spring at 0.2-0.5 forever, i.e. a
+               // CONTINUOUS idle shake. The feedback now follows the same
+               // 4->16 m falloff as CombatFx.addTraumaAt: full weight inside
+               // 4 m (a crusher next to you still rumbles), linear to zero at
+               // 16 m, hard zero beyond. Trauma decays at 1.55/s, so even a
+               // patrol loop at 8 m now settles under the perceptual floor.
+               double varTdX = var2.x - var7.x;
+               double varTdY = var2.y - var7.y;
+               double varTdZ = var2.z - var7.z;
+               float varFall = cameraEventFalloff(varTdX * varTdX + varTdY * varTdY + varTdZ * varTdZ);
+               if (varFall > 0.0F) {
+                  var4.fx.addTrauma(var7.pendingTrauma * varFall);
+               }
             }
             var7.pendingTrauma = 0.0F;
          }

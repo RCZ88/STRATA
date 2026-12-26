@@ -298,6 +298,7 @@ public final class Main {
 
       bf.debug.GLGate.configure(var0);
       bf.debug.BenchMode.configure(var0);
+      bf.debug.R36Gate.configure(var0);
       // W1 OBSERVE (hook D): the deterministic scene runner (--observe-scene).
       // Parses the scene spec BEFORE the world is created so the fixed seed
       // below can take effect.
@@ -1499,6 +1500,8 @@ public final class Main {
                }
             });
             var16.exec = var0x -> commands.dispatch(var0x);
+            // R36: the production console document binds from the live editor.
+            bf.ui.prod.Screens.attachConsole(var16);
             input.grab(true);
             // R13 production UI: boot the UiKit screens, wire the real
             // services, and START PLAYING (pause menu appears on ESC).
@@ -2517,6 +2520,11 @@ public final class Main {
 
                   if (bf.ui.Ui.active()) {
                      // R14: veil + the full KitApp screen stack over the live world
+                     // R36 GLASS: the modal backdrop is a REAL post-process
+                     // blur of the live frame (quarter-res separable pass,
+                     // the shipped blur.frag) before the tinted veil - the
+                     // pause world reads through glass, never a flat black.
+                     renderer.drawUiGlass();
                      bf.ui.Ui.renderVeil();
                      bf.ui.Ui.render();
                   } else if (bf.ui.prototype.UiProto.active()) {
@@ -2529,7 +2537,20 @@ public final class Main {
                      hud.renderControls(width, height, world, player);
                   }
 
-                  hud.renderConsole(var16, width, height);
+                  // R36: the console renders through the PRODUCTION host when
+                  // it is live (console.rml - LAMPWORK v2, next-word panel) and
+                  // only falls back to the legacy immediate-mode Hud panel on
+                  // the legacy/fallback hosts. Hud.renderConsole stays intact.
+                  if (var16.open) {
+                     // showConsoleToProd: true = the RmlUi host is live and
+                     // showing console.rml (its update() drives the bindings);
+                     // false = legacy host -> the legacy Hud panel renders.
+                     if (!bf.ui.Ui.showConsoleToProd()) {
+                        hud.renderConsole(var16, width, height);
+                     }
+                  } else {
+                     bf.ui.Ui.hideConsoleInProd();
+                  }
                   PerfTrace.exit(8);
                   long var141 = System.nanoTime();
                   perfStats.push((float)(var104 * 1000.0));
@@ -2672,6 +2693,7 @@ public final class Main {
                   PerfTrace.exit(7);
                   PerfTrace.enter(9);
                   bf.debug.GLGate.onFrame(window, renderer, world, player, mobs, state, input, menu, inv, manager);
+                  bf.debug.R36Gate.onFrame(window, renderer, world, player, input);
                   if (bf.debug.BenchMode.enabled()) {
                      bf.debug.BenchMode.onFrame(world, new bf.debug.BenchMode.PlayerRef() {
                         @Override public double x() { return player.x; }
@@ -2700,7 +2722,7 @@ public final class Main {
                      GLFW.glfwSwapInterval(vsyncApplied ? 1 : 0);
                   }
                   if (!vsyncApplied) {
-                     double cap = Settings.get().num("frameCap", 60.0);
+                     double cap = Settings.get().num("frameCap", 0.0);
                      if (cap > 1.0) {
                         long budget = (long)(1.0e9 / cap);
                         long period = System.nanoTime() - prevSwapNanos;

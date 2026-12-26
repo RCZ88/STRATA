@@ -1,1 +1,61 @@
+# Crash / performance logs
 hs_err_pid*.log
+*.log
+logs/
+
+# Evidence, captures, and screenshots (generated artifacts, not for commits)
+evidence/
+docs/*evidence*/
+docs/*EVIDENCE*/
+glgate/
+observe_captures*/
+screenshots/
+ui_context/
+bf-debug/
+
+# Images, video, and audio artifacts
+# (keep only the game's own source assets under src/main/resources)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.ico
+*.tif
+*.tiff
+*.svg
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+*.wav
+*.mp3
+*.ogg
+*.flac
+!src/main/resources/**/*.png
+!src/main/resources/**/*.jpg
+!src/main/resources/**/*.jpeg
+!src/main/resources/**/*.gif
+!src/main/resources/**/*.webp
+!src/main/resources/**/*.bmp
+!src/main/resources/**/*.svg
+!src/main/resources/**/*.wav
+!src/main/resources/**/*.mp3
+!src/main/resources/**/*.ogg
+!src/main/resources/**/*.flac
+
+# Archives and backups
+*.zip
+backups/
+
+# Local / generated build artifacts and runtime state
+build/
+.gradle/
+.idea/
+shader_cache/
+saves/*.db-wal
+saves/*.db-shm
+lib/stale/
+native/deps/rmlui-build/

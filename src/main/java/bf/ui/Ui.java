@@ -140,6 +140,26 @@ public final class Ui {
         return host instanceof bf.ui.rml.RmlUi;
     }
 
+    // ---- R36: console routing (production console.rml vs the legacy panel) --
+    /** Called by Main every frame the console is open: when the production
+     * RmlUi host is live it shows console.rml (non-exclusive overlay) and
+     * returns true; the RmlUi update loop then drives the bindings. False =
+     * legacy/fallback host -> the caller renders the legacy Hud panel. */
+    public static boolean showConsoleToProd() {
+        if (rml()) {
+            ((bf.ui.rml.RmlUi) host).showConsole();
+            return true;
+        }
+        return false;
+    }
+
+    /** Console closed edge - hides console.rml when the prod host is live. */
+    public static void hideConsoleInProd() {
+        if (rml()) {
+            ((bf.ui.rml.RmlUi) host).hideConsole();
+        }
+    }
+
     private static Host hostOrNull() {
         if (host != null && host.booted()) return host;
         if (KitApp.booted()) return KIT_BRIDGE;

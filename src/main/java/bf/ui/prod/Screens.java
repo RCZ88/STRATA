@@ -135,6 +135,122 @@ public final class Screens {
     }
 
     // ===================================================== PAUSE
+    // ---- R36: the command console binding (prod console.rml) -------------
+    private static bf.ui.Console conDoc;
+    private static long conLastBlinkFlip;
+    private static boolean conCaretOn = true;
+
+    /** Main attaches the live Console instance once at boot. */
+    public static void attachConsole(bf.ui.Console c) {
+        conDoc = c;
+    }
+
+    /** Per-frame console binding: the KitText editor mirror (head/tail split
+     * at the caret), the 8-row next-word prediction panel (R36 single-source
+     * Brigadier tree), and the log tail. Change-gated pushes only. */
+    public static void bindConsole() {
+        if (conDoc == null || !conDoc.open) return;
+        String text = conDoc.inputText();
+        int caret = Math.clamp(conDoc.caretIndex(), 0, text.length());
+        setIfChanged("con.head", text.substring(0, caret));
+        setIfChanged("con.tail", caret >= text.length() ? "" : text.substring(caret));
+        setIfChanged("con.hint", text.isEmpty() ? "COMMAND LINE"
+            : (conDoc.inputValid() ? "READY - ENTER RUNS" : "UNKNOWN TOKEN"));
+        int total = conDoc.suggestionWindow().size();
+        setIfChanged("con.status", total + " NEXT-WORD PREDICTION" + (total == 1 ? "" : "S"));
+        setIfChanged("con.history", conDoc.historyDepth() + " HISTORY");
+        long now = System.currentTimeMillis();
+        if (now - conLastBlinkFlip >= 530L) {
+            conLastBlinkFlip = now;
+            conCaretOn = !conCaretOn;
+            bf.ui.kit.KitDocument.MODEL.set("con.caretOn", conCaretOn ? 1 : 0);
+        }
+        List<String> view = conDoc.suggestionView(8);
+        int selInView = conDoc.suggestionViewSel(8);
+        List<Map<String, Object>> rows = new ArrayList<>(view.size());
+        for (int i = 0; i < view.size(); i++) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", view.get(i));
+            m.put("short", conHintFor(view.get(i)));
+            m.put("sel", i == selInView ? 1 : 0);
+            rows.add(m);
+        }
+        KitDocument.MODEL.set("con.suggest", rows);
+        List<String> msgs = conDoc.messages;
+        List<Map<String, Object>> log = new ArrayList<>(Math.min(9, msgs.size()));
+        int from = Math.max(0, msgs.size() - 9);
+        for (int i = from; i < msgs.size(); i++) {
+            String line = msgs.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", line);
+            m.put("short", conLineKind(line));
+            log.add(m);
+        }
+        KitDocument.MODEL.set("con.log", log);
+    }
+
+    /** one-line arg grammar for the predicted token (the panel's right column). */
+    private static String conHintFor(String token) {
+        return switch (token) {
+            case "gamemode" -> "survival | creative | s | c | 0 | 1";
+            case "fly" -> "on | off (creative mode)";
+            case "tp" -> "<x y z> | stratum | region | landmark";
+            case "give" -> "egg mob|boss|structure <id>";
+            case "spawn" -> "mob|boss <id> [count] [pos]";
+            case "place" -> "structure|block <id> [rot] [pos]";
+            case "time" -> "day|noon|night|freeze|speed <n>|set N";
+            case "weather" -> "clear|rain|storm [minutes]|cycle|next";
+            case "gi" -> "off | low | high";
+            case "scale" -> "50 | 67 | 77 | 100";
+            case "rd" -> "<2..32> chunks";
+            case "fov" -> "<55..110>";
+            case "gpu" -> "info | default | power | performance";
+            case "glass" -> "on | off (modal backdrop blur)";
+            case "preset" -> "low | medium | high | ultra";
+            case "boss" -> "locate | tp <boss_id>";
+            default -> {
+                String h = TOGGLE_HINTS.get(token);
+                yield h != null ? h : "";
+            }
+        };
+    }
+
+    private static final java.util.Map<String, String> TOGGLE_HINTS = java.util.Map.ofEntries(
+        java.util.Map.entry("rt", "on | off (voxel GI shadow lane)"),
+        java.util.Map.entry("csm", "on | off (cascade shadows)"),
+        java.util.Map.entry("taa", "on | off (temporal AA)"),
+        java.util.Map.entry("gtao", "on | off (ambient occlusion)"),
+        java.util.Map.entry("ssr", "on | off (screen-space reflections)"),
+        java.util.Map.entry("bloom", "on | off"),
+        java.util.Map.entry("vsync", "on | off (frame pacing)"),
+        java.util.Map.entry("pom", "on | off (parallax materials)"),
+        java.util.Map.entry("denoise", "on | off (GI denoise)"),
+        java.util.Map.entry("sharp", "on | off (RCAS sharpen)"),
+        java.util.Map.entry("darkout", "on | off (accessibility dim)"),
+        java.util.Map.entry("fog", "on | off"),
+        java.util.Map.entry("adapt", "on | off (eye adaptation)"),
+        java.util.Map.entry("undo", "revert the last stamp"),
+        java.util.Map.entry("heal", "restore full health"),
+        java.util.Map.entry("kill", "respawn at the last beacon"),
+        java.util.Map.entry("mobs", "census of living mobs"),
+        java.util.Map.entry("biome", "biome at the player"),
+        java.util.Map.entry("seed", "world seed"),
+        java.util.Map.entry("save", "write the world database"),
+        java.util.Map.entry("load", "reload from the save"),
+        java.util.Map.entry("help", "the command index"),
+        java.util.Map.entry("regions", "strata ring index"),
+        java.util.Map.entry("creative", "creative catalog index"),
+        java.util.Map.entry("tools", "tool registry index"),
+        java.util.Map.entry("errors", "system + asset error ledger"),
+        java.util.Map.entry("power", "grid telemetry"),
+        java.util.Map.entry("machine", "target machine status"));
+
+    private static String conLineKind(String line) {
+        if (line.startsWith("[errors]") || line.startsWith("unknown command") || line.contains("FAILED")) return "err";
+        if (line.startsWith("> ")) return "reply";
+        return "";
+    }
+
     private static void bindPause(KitApp.Services s) {
         setIfChanged("pause.mode", s.player() != null && s.player().isCreative() ? "CREATIVE" : "SURVIVAL");
         setIfChanged("pause.gamepad", bf.ui.kit.GamepadNav.present()
@@ -535,7 +651,12 @@ public final class Screens {
         m.put("count", st.isEmpty() || st.count <= 1 ? "" : String.valueOf(st.count));
         m.put("name", st.isEmpty() ? "" : nameOf(st.itemId));
         // R22: the selection channel for the RmlUi host (i1 in the packed row)
-        m.put("sel", invSelected == slotIndex);
+        // R36 FIX (the operator's 'glitchy square' report): the amber slot
+        // frame now marks only FILLED slots. An emptied slot kept the full
+        // selection square after a pick-up, which read as a glitch artifact
+        // rather than a focus marker; the selection model (invSelected) is
+        // unchanged - only its visual gate is honest now.
+        m.put("sel", !st.isEmpty() && invSelected == slotIndex);
         // S3: the extended per-item tooltip fields (title/body/facts)
         m.put("desc", itemDescriptor(st));
         m.put("tierLine", itemTierLine(st));

@@ -41,6 +41,11 @@ public final class InputController {
    public static volatile PerfLogger perfDump;
    private final Inventory inv;
    private final Console console;
+
+   /** R36: the runtime gate reads the live console (prod-doc evidence run). */
+   public Console console() {
+      return this.console;
+   }
    private final MobManager mobs;
    private final Journal journal;
    private final Quests quests;

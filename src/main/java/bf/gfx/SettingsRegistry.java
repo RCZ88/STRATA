@@ -259,8 +259,8 @@ public final class SettingsRegistry {
         reg("display.renderDistance", "Render distance", Type.NUMBER, 12.0, 4.0, 24.0,
             "Chunk radius kept loaded and meshed. Higher = farther view, more VRAM.",
             "renderDistance", false);
-        reg("display.frameCap", "Frame rate cap", Type.NUMBER, 60.0, 30.0, 240.0,
-            "Cap 30-240 FPS. Lower = stabler frame pacing on hybrid laptops.",
+        reg("display.frameCap", "Frame rate cap", Type.NUMBER, 0.0, 0.0, 360.0,
+            "0 = UNCAPPED (max FPS). 30-360 caps pacing; prefer this over vsync for low latency.",
             "frameCap", false);
         reg("display.vsync", "VSync", Type.BOOL, Boolean.FALSE,
             "Applies live. Prefer the frame cap for sub-refresh latency.",

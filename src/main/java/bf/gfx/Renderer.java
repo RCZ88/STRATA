@@ -5274,6 +5274,16 @@ public final class Renderer {
                   this.renderBoxmodelEntity(var1, rWpnKey, rGrip[0], rGrip[1], rGrip[2], var10, null, 1.0F, 1.0F);
                }
                rHandDrawn = true;
+            } else {
+               // R36 (the TP held-item report): NEVER render nothing for a held
+               // weapon - the FP lane has had a guaranteed fallback since
+               // v5.9.1 (HandRenderer's 'never render nothing' law) but the TP
+               // dispatch silently skipped weapons whose head/family boxmodel
+               // failed to resolve. Same fallback lane as tools/items: the
+               // icon cube at the live grip socket, through drawAccum.
+               rHandDrawn = rMat != null
+                  ? this.appendHeldItemCube(var1, rHeld, rMat)
+                  : this.appendHeldItemCube(var1, rHeld, rGrip[0], rGrip[1], rGrip[2], var10);
             }
          } else if (rHeld < 1000) {
             // a held BLOCK: textured cube at the hand socket, per-face layers
@@ -5286,6 +5296,13 @@ public final class Renderer {
                ? this.appendHeldItemCube(var1, rHeld, rMat)
                : this.appendHeldItemCube(var1, rHeld, rGrip[0], rGrip[1], rGrip[2], var10);
          }
+      }
+
+      // R36: a socket resolve failure previously drew NOTHING with no
+      // diagnostic anywhere (the operator's third-person report). Latch a
+      // one-line warn per (rig,held) pair so the evidence lands in the log.
+      if (rHeld > 0 && rGrip == null) {
+         tpHeldWarnLatch(rRigKey, rHeld);
       }
 
       // W1 GATE WIRING (hook C): flip ONLY when the held item actually
@@ -5986,6 +6003,129 @@ public final class Renderer {
             this.eyeExposure = var4.getFloat(0);
          }
       }
+   }
+
+   private final java.util.HashSet<Long> tpHeldWarned = new java.util.HashSet<>();
+
+   /** R36: one-time-per-(rig,held) warn when the TP grip socket fails to
+    *  resolve - the previously-SILENT no-draw path the operator reported. */
+   private void tpHeldWarnLatch(String rig, int held) {
+      long key = held * 1000003L + (long)(rig == null ? 0 : rig.hashCode());
+      if (this.tpHeldWarned.add(key)) {
+         System.err.println("[r36] TP held item: grip socket resolve FAILED rig=" + rig + " held=" + held
+            + " - item hidden in third person (see docs/R36 report, W1 diagnostics)");
+      }
+   }
+
+   // =========================================================================
+   // R36 UI GLASS: a REAL backdrop blur for modal screens (pause glass).
+   //
+   // THE REPORT: pause painted a flat BLACK background. Root causes: the
+   // pause document's own OPAQUE .v6-draft #111418 backdrop + the 0.84-alpha
+   // veil (both fixed elsewhere) - and "glass" had been redefined as
+   // alpha-only tint because the bridge has no backdrop-filter. This pass
+   // closes that gap the honest way: the finished frame is copied to a
+   // texture, blurred with the shipped separable blur.frag at quarter
+   // resolution (2 iterations), and drawn back over the framebuffer BEFORE
+   // the tinted veil and the RmlUi pass - so every modal shows the live
+   // world through real frosted glass.
+   //
+   // Cost: 1 fullscreen copy + 5 quarter-res passes (downsample, H+V x2,
+   // upscale) - negligible on discrete GPUs, verified under llvmpipe too.
+   // Toggle: /glass on|off persists "uiGlassBlur" (default on).
+   // =========================================================================
+   private int glassSrcTex;
+   private int glassFboA, glassTexA, glassFboB, glassTexB;
+   private int glassW, glassH;
+   private boolean glassFailed;
+
+   /** Called by Main when a production UI screen is active (before the veil). */
+   public void drawUiGlass() {
+      if (glassFailed) return;
+      if (!bf.gfx.Settings.get().bool("uiGlassBlur", true)) return;
+      try {
+         int w = this.fboW, h = this.fboH;
+         if (w < 8 || h < 8) return;
+         int qw = Math.max(4, w / 4), qh = Math.max(4, h / 4);
+         if (this.glassSrcTex == 0) {
+            this.glassSrcTex = GL45C.glGenTextures();
+            GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassSrcTex);
+            GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MIN_FILTER, GL45C.GL_LINEAR);
+            GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MAG_FILTER, GL45C.GL_LINEAR);
+            GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_S, GL45C.GL_CLAMP_TO_EDGE);
+            GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_T, GL45C.GL_CLAMP_TO_EDGE);
+            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+            this.glassFboA = GL45C.glGenFramebuffers();
+            this.glassTexA = GL45C.glGenTextures();
+            this.glassFboB = GL45C.glGenFramebuffers();
+            this.glassTexB = GL45C.glGenTextures();
+            for (int[] pair : new int[][]{{this.glassTexA, this.glassFboA}, {this.glassTexB, this.glassFboB}}) {
+               GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, pair[0]);
+               GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MIN_FILTER, GL45C.GL_LINEAR);
+               GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MAG_FILTER, GL45C.GL_LINEAR);
+               GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_S, GL45C.GL_CLAMP_TO_EDGE);
+               GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_T, GL45C.GL_CLAMP_TO_EDGE);
+               GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, qw, qh, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+               GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, pair[1]);
+               GL45C.glFramebufferTexture2D(GL45C.GL_FRAMEBUFFER, GL45C.GL_COLOR_ATTACHMENT0, GL45C.GL_TEXTURE_2D, pair[0], 0);
+            }
+            GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, 0);
+         } else if (w != this.glassW || h != this.glassH) {
+            GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassSrcTex);
+            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+         }
+         this.glassW = w;
+         this.glassH = h;
+         // 1) copy the finished frame (the live world) into glassSrcTex
+         GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassSrcTex);
+         GL45C.glCopyTexSubImage2D(GL45C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+         GL45C.glDisable(GL45C.GL_DEPTH_TEST);
+         GL45C.glDisable(GL45C.GL_BLEND);
+         this.blurShader.bind();
+         GL45C.glActiveTexture(GL45C.GL_TEXTURE0);
+         GL45C.glBindVertexArray(this.fsVao);
+         // 2) downsample full -> quarter (uDir 0 = the shader's own weights
+         //    sum to ~1.0, a legal passthrough tap pattern)
+         GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, this.glassFboA);
+         GL45C.glViewport(0, 0, qw, qh);
+         GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassSrcTex);
+         this.blurShader.set("uTex", 0);
+         this.blurShader.set("uDir", 0.0F, 0.0F);
+         GL45C.glDrawArrays(GL45C.GL_TRIANGLE_STRIP, 0, 3);
+         bf.debug.Observe.countDraw();
+         // 3) two separable blur iterations at quarter res
+         for (int i = 0; i < 2; i++) {
+            GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, this.glassFboB);
+            GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassTexA);
+            this.blurShader.set("uDir", 1.0F / (float)qw, 0.0F);
+            GL45C.glDrawArrays(GL45C.GL_TRIANGLE_STRIP, 0, 3);
+            bf.debug.Observe.countDraw();
+            GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, this.glassFboA);
+            GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassTexB);
+            this.blurShader.set("uDir", 0.0F, 1.0F / (float)qh);
+            GL45C.glDrawArrays(GL45C.GL_TRIANGLE_STRIP, 0, 3);
+            bf.debug.Observe.countDraw();
+         }
+         // 4) draw the blurred world back over the framebuffer (the veil tints
+         //    it, the RmlUi pass paints the menu on top of the glass)
+         GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, 0);
+         GL45C.glViewport(0, 0, w, h);
+         GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassTexA);
+         this.blurShader.set("uDir", 0.0F, 0.0F);
+         GL45C.glDrawArrays(GL45C.GL_TRIANGLE_STRIP, 0, 3);
+         bf.debug.Observe.countDraw();
+         GL45C.glBindVertexArray(0);
+      } catch (Throwable t) {
+         // a driver without the needed capability degrades to the plain
+         // translucent veil - glass alpha still shows the world, never black.
+         glassFailed = true;
+         System.err.println("[r36] glass blur disabled (GL path failed: " + t + ")");
+      }
+   }
+
+   /** the R36 glass state for probes/captures (the evidence lane). */
+   public boolean glassActive() {
+      return !glassFailed && bf.gfx.Settings.get().bool("uiGlassBlur", true);
    }
 
    private void doBloom(int var1) {

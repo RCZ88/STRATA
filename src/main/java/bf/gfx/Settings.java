@@ -363,6 +363,25 @@ public final class Settings {
     * The legacy booleans stay authoritative for every code path that still
     * reads them; the tier keys are what the new rows render. */
    private void migrateQualityTiers() {
+      // R36 TRUTH LAW (vsync): a missing key fell to the legacy TRUE default,
+      // so a fresh install booted with glfwSwapInterval(1) while the settings
+      // row displayed OFF. The engine default now agrees bit-for-bit with the
+      // registry row default (false); a persisted choice is untouched.
+      if (!this.flags.containsKey("vsync")) {
+         this.flags.put("vsync", Boolean.FALSE);
+      }
+      // R36 TEXTURE-TIER MIGRATION (the 'blocks still blurry' report): files
+      // persisted before R28 carry textureQualityIdx 1/2 = TRILINEAR/ULTRA =
+      // LINEAR magnification on 16px pixel art. One-time reset to CRISP (0,
+      // NEAREST mag - the shipped default); texTierMigrated records it so a
+      // deliberate post-migration choice is never touched again.
+      if (!this.nums.containsKey("texTierMigrated")) {
+         if (this.nums.containsKey("textureQualityIdx")) {
+            this.nums.put("textureQualityIdx", 0.0);
+         }
+         this.nums.put("texTierMigrated", 1.0);
+      }
+
       if (!this.nums.containsKey("shadowQualityIdx")) {
          this.nums.put("shadowQualityIdx", this.bool("shadows") ? 2.0 : 0.0);
       }
@@ -395,6 +414,9 @@ public final class Settings {
       this.nums.remove("shadowQualityIdx");
       this.nums.remove("giQualityIdx");
       this.nums.remove("bloomQualityIdx");
+      // R36 test hook: forget the texture-tier migration marker so the
+      // pre-R28 stale-file migration can be replayed (R36Checks F).
+      this.nums.remove("texTierMigrated");
    }
 
    private void save() {

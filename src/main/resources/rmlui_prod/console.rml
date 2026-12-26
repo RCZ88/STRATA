@@ -1,0 +1,61 @@
+<rml>
+    <head>
+        <link type="text/rcss" href="strata.rcss"/>
+        <title>CONSOLE</title>
+    </head>
+    <body data-model="ui" data-class-reduced-motion="ui_reducedMotion == 1" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+        <!-- ================================================================
+             R36 COMMAND CONSOLE - LAMPWORK v2 production document.
+
+             THE REPORT: the visible console was the legacy immediate-mode
+             Hud.renderConsole panel (pre-R22 look, teal selection, no
+             LAMPWORK tokens) while every other screen had moved to the
+             production host. The console is now a first-class prod doc:
+
+             - the input line mirrors the KitText editor 1:1 (con.head +
+               con.tail split AT the caret - caret feedback the legacy
+               panel only approximated);
+             - the suggestion panel is the R36 single-source Brigadier tree
+               ('/gamemode ' now predicts survival|creative|s|c|0|1 - the
+               exact operator report), row-selected in lamp amber, change-
+               gated pushes only;
+             - the log tail keeps the console.say() feedback loop (R14 law);
+             - the whole document is pointer-events: none - keyboard-first
+               by design (InputController owns typing, TAB, arrows, Enter).
+             ================================================================ -->
+        <div class="con-shell">
+            <!-- log tail: the last console.say() lines above the input -->
+            <div class="con-log" data-for="l : con_log">
+                <span class="con-log-line {{l.s1}}">{{l.s0}}</span>
+            </div>
+            <!-- suggestion panel: next-token predictions -->
+            <div class="con-suggest">
+                <div class="con-suggest-head">
+                    <span class="con-kicker">COMMAND PREDICT</span>
+                    <span class="con-count">{{con_status}}</span>
+                </div>
+                <div class="con-suggest-list">
+                    <div data-for="r : con_suggest">
+                        <div class="con-suggest-row" data-class-con-suggest-row--sel="r.i0 == 1">
+                            <span class="con-token">{{r.s0}}</span>
+                            <span class="con-hint">{{r.s1}}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- the input line: prompt + head | caret | tail (KitText mirror) -->
+            <div class="con-input" data-class-con-input--bad="con_valid == 0">
+                <span class="con-prompt">/</span>
+                <span class="con-text">{{con_head}}</span>
+                <span class="con-caret" data-if="con_caretOn == 1">_</span>
+                <span class="con-text">{{con_tail}}</span>
+                <span class="con-validity" style="margin-left: auto;">{{con_hint}}</span>
+            </div>
+            <!-- footer: the same verbs the legacy panel advertised -->
+            <div class="con-footer">
+                <span>[TAB] COMPLETE - [UP/DOWN] NAVIGATE - [ENTER] RUN - [ESC] CLOSE</span>
+                <span class="v6-num">{{con_history}}</span>
+            </div>
+        </div>
+    </body>
+</rml>

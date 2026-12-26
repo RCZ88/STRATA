@@ -43,6 +43,9 @@ public final class RmlUi implements Ui.Host {
     public static final String[] DOCS = {
         "pause", "main_menu", "settings", "controls", "inventory", "crafting",
         "armor", "character", "character_select", "codex", "confirm", "machine", "toasts", "ghost", "boot",
+        // R36: the production command console (LAMPWORK v2 doc; display-only
+        // overlay - pointer-events none, non-exclusive show like toasts).
+        "console",
         // R30: the hover-tooltip overlay - loads LAST so it paints above every
         // screen; content is model-driven (ui.tip*) and never intercepts input.
         "tooltip",
@@ -88,11 +91,14 @@ public final class RmlUi implements Ui.Host {
         "charsel.models",                             // R35 operative select
         "armor.slots", "armor.picker", "armor.sockets", // armor screen
         "machine.metrics",                            // machine workspace
+        "con.suggest", "con.log",                     // R36 command console
         "ui.toasts",                                  // toast overlay
     };
 
     /** Text slots (String pushes). */
     private static final String[] TEXT_PATHS = {
+        // R36 command console (KitText mirror + suggestion/log rows)
+        "con.head", "con.tail", "con.hint", "con.status", "con.history",
         // pause + main menu
         "pause.mode", "pause.gamepad", "pause.version", "pause.saveStatus",
         // settings chrome
@@ -168,6 +174,8 @@ public final class RmlUi implements Ui.Host {
         "ui.reducedMotion",
         // R35 operative select
         "charsel.selectedIndex",
+        // R36 command console (input validity + caret blink)
+        "con.valid", "con.caretOn",
     };
 
     private static RmlUi instance;
@@ -217,6 +225,29 @@ public final class RmlUi implements Ui.Host {
     // ---- held ghost --------------------------------------------------------------
     private int ghostX = -1, ghostY = -1;
     private boolean ghostShown;
+
+    // ---- R36: the console overlay (non-exclusive, stack-independent) ------
+    private boolean consoleShown;
+
+    /** R36: show the production console document (non-exclusive, like the
+     * toast/tooltip overlays - the console renders over whatever screen owns
+     * the display, gameplay HUD included). Called by Main on the console
+     * open edge; safe to call every frame (idempotent on the shown flag). */
+    public void showConsole() {
+        if (!booted || consoleShown) return;
+        nShow("console", 0b00);
+        consoleShown = true;
+    }
+
+    public void hideConsole() {
+        if (!booted || !consoleShown) return;
+        nHide("console");
+        consoleShown = false;
+    }
+
+    public boolean consoleShown() {
+        return consoleShown;
+    }
     private boolean lastReducedMotion;
 
     // ---- icon resolution (numeric itemId -> staged texture path) ---------------
@@ -703,6 +734,15 @@ public final class RmlUi implements Ui.Host {
         // including the tooltip overlay - re-assert it so hover tooltips stay
         // live on the newly opened screen (same coexistence law as toasts).
         nShow("tooltip", 0b00);
+        // R36 FIX (held-stack ghost): the exclusive show also hides the GHOST
+        // overlay, but the Java ghostShown flag stayed true - so a stack pick
+        // up followed by ANY screen switch turned the held stack invisible on
+        // the cursor (the operator's 'items stuck in the inventory' report;
+        // the stack itself was safe). Re-assert the ghost the same way - the
+        // ghost's own visibility gate (ui.heldVisible) still controls content.
+        if (ghostShown) nShow("ghost", 0b00);
+        // R36: same law for the console overlay (it outlives screens).
+        if (consoleShown) nShow("console", 0b00);
         // R30: a screen switch hides the hovered rows without firing their
         // mouseout (the doc is hidden, not un-hovered), so a tooltip lit on
         // the previous screen would float stale over the new one (proven:
@@ -832,6 +872,15 @@ public final class RmlUi implements Ui.Host {
                 } catch (Throwable t) {
                     oncePerSecondError("bindFrame", t);
                 }
+            }
+        }
+        // R36: the console overlay binds outside the stack vocabulary - it
+        // must refresh even with an empty stack (it renders over gameplay).
+        if (consoleShown) {
+            try {
+                bf.ui.prod.Screens.bindConsole();
+            } catch (Throwable t) {
+                oncePerSecondError("bindConsole", t);
             }
         }
         pollMachineScreen();
@@ -1338,7 +1387,12 @@ public final class RmlUi implements Ui.Host {
             boolean liveWorkspace = "inventory".equals(c) || "armor".equals(c)
                 || "crafting".equals(c) || "character".equals(c) || "codex".equals(c)
                 || "machine".equals(c);
-            float alpha = liveWorkspace ? 0.62F : 0.84F;
+            // R36 GLASS LAW: the pause veil is SEMI-TRANSLUCENT so the frozen
+            // world reads through the menu (the design intent the R34 opaque
+            // v6-draft backdrop silently reverted). The backdrop blur pass
+            // (Renderer.drawGlassBlur) softens the world behind the glass;
+            // without it the same alpha still shows the live frame.
+            float alpha = liveWorkspace ? 0.62F : ("pause".equals(c) ? 0.45F : 0.62F);
             veil2d.begin(fbW, fbH);
             veil2d.rect(0.0F, 0.0F, fbW, fbH, tint[0], tint[1], tint[2], alpha);
             veil2d.end();
@@ -1505,13 +1559,18 @@ public final class RmlUi implements Ui.Host {
      *  pushed the fixed panels past the window edges (the operator's
      *  "settings UI overflows" report). */
     public static float cappedDensity(float registryUiScale, float osDpiRatio, int w, int h) {
+        // R36 small-window law: the 0.5 floor kept a 960x640dp shell LARGER
+        // than any window under ~504x344 (the unverified % clamp had to catch
+        // it alone). The floor now drops to 0.32 so the density cap alone fits
+        // the shell down to ~322x232px - settings can never paint past the
+        // framebuffer at any supported size.
         float want = Math.max(0.5f, Math.max(0.5f, registryUiScale) * Math.max(1.0f, osDpiRatio));
         if (w > 0 && h > 0) {
-            float capW = Math.max(0.5f, (w - 24.0f) / SHELL_W);
-            float capH = Math.max(0.5f, (h - 24.0f) / SHELL_H);
+            float capW = Math.max(0.32f, (w - 24.0f) / SHELL_W);
+            float capH = Math.max(0.32f, (h - 24.0f) / SHELL_H);
             want = Math.min(want, Math.min(capW, capH));
         }
-        return Math.max(0.5f, want);
+        return Math.max(0.32f, want);
     }
 
     private void rebuildDensity() {

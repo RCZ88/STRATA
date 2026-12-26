@@ -1529,3 +1529,120 @@ button, input { tab-index: auto; }
     flex-wrap: wrap;
     row-gap: 4dp;
 }
+
+/* ================================================================== */
+/* R36 COMMAND CONSOLE (console.rml) - LAMPWORK v2 law.
+   The visible console moves from the legacy immediate-mode Hud panel to
+   the production host: bottom-docked lamp-glass shell, amber caret,
+   suggestion rows in ink + lamp selection. All colors/typography ride the
+   existing tokens (ink #D8D3C8 family, lamp #F2D08B, cyan #1CE8FF,
+   IBMPlexMono for the command grammar). */
+.con-shell {
+    position: absolute;
+    left: 24dp;
+    right: 24dp;
+    bottom: 24dp;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    background-color: rgba(13, 16, 20, 0.82);
+    border: 1dp solid #2A3038;
+    border-bottom: 2dp solid #D4A656;
+    padding: 12dp 16dp;
+    pointer-events: none;
+}
+.con-log {
+    display: flex;
+    flex-direction: column;
+    row-gap: 2dp;
+    max-height: 96dp;
+    overflow: hidden;
+}
+.con-log-line {
+    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-size: 10dp;
+    color: #9AA5A4;
+    white-space: nowrap;
+}
+.con-log-line.reply { color: #B9C4C2; }
+.con-log-line.err   { color: #E0685A; }
+.con-suggest {
+    border: 1dp solid #22272E;
+    background-color: rgba(17, 20, 24, 0.9);
+    margin-bottom: 8dp;
+}
+.con-suggest-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 4dp 10dp;
+    border-bottom: 1dp solid #22272E;
+}
+.con-kicker {
+    font-family: "Barlow SemiBold", "Barlow", sans-serif;
+    font-size: 8dp;
+    letter-spacing: 2dp;
+    color: #D4A656;
+}
+.con-count {
+    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-size: 8dp;
+    color: #1CE8FF;
+}
+.con-suggest-list { max-height: 132dp; overflow-y: auto; }
+.con-suggest-row {
+    display: flex;
+    align-items: baseline;
+    column-gap: 12dp;
+    padding: 3dp 10dp;
+}
+.con-suggest-row--sel {
+    background-color: rgba(212, 166, 86, 0.14);
+    border-left: 2dp solid #F2D08B;
+}
+.con-token {
+    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-size: 11dp;
+    color: #F2D08B;
+    width: 132dp;
+}
+.con-hint {
+    font-family: "Barlow", sans-serif;
+    font-size: 9dp;
+    color: #6D757F;
+}
+.con-input {
+    display: flex;
+    align-items: baseline;
+    column-gap: 3dp;
+    padding: 6dp 10dp;
+    background-color: rgba(9, 11, 14, 0.92);
+    border: 1dp solid #2A3038;
+}
+.con-input--bad { border: 1dp solid #7A3B33; }
+.con-prompt {
+    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-size: 12dp;
+    color: #1CE8FF;
+}
+.con-text, .con-caret {
+    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-size: 12dp;
+    color: #D8D3C8;
+    white-space: pre;
+}
+.con-caret { color: #F2D08B; }
+.con-validity {
+    font-family: "Barlow SemiBold", "Barlow", sans-serif;
+    font-size: 8dp;
+    letter-spacing: 1.5dp;
+    color: #6D757F;
+}
+.con-footer {
+    display: flex;
+    justify-content: space-between;
+    padding: 5dp 2dp 0 2dp;
+    font-family: "Barlow", sans-serif;
+    font-size: 8dp;
+    letter-spacing: 1dp;
+    color: #55606A;
+}
