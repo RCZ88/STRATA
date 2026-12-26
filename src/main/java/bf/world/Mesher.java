@@ -210,10 +210,31 @@ public final class Mesher {
          // slits along every trunk. Sway is now a real predicate: NON-SOLID
          // plants + genuine leaf canopies only; solid cutout blocks keep
          // their real AO and stay rigid.
+         // R37 (the "grass textures glitching AGAIN" root cause): the sway
+         // predicate was still one band. LEAF canopies are large continuous
+         // multi-block surfaces — their shared corners NEED the smooth
+         // per-vertex phase (marker 2.0, unchanged). But SINGLE-CELL plants
+         // (tall_grass, fern, seagrass, flowers, wheat, kelp, mushrooms...)
+         // got the same per-vertex phase: the 24 corners of one plant CUBE
+         // each wobbled on their own curve, so every grass cube DEFORMED and
+         // tore open see-through slits along its own edges ~2x/second - the
+         // glitch the operator reported. The rigid band below (marker
+         // 2.5..3.0, hash per block cell) makes each plant sway as ONE rigid
+         // body: all corners share the phase baked into the marker. Fixtures
+         // (torch, wall_sconce) never sway at all.
+         boolean r37Fixture = var5.key != null
+            && (var5.key.equals("torch") || var5.key.equals("wall_sconce"));
          boolean r28Sways = var5.cutout && var5.renderType == 0
+            && !r37Fixture
             && (!var5.solid
                || var5.key != null && (var5.key.endsWith("_leaves") || var5.key.equals("leaves")));
-         float var28 = r28Sways ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
+         float var28;
+         if (r28Sways && !var5.solid) {
+            // R37 rigid plant band: per-cell hash decorrelates neighbours.
+            var28 = 2.5F + hash(var2 * 17 + var3 * 3, var4 * 29 + var3) * 0.5F;
+         } else {
+            var28 = r28Sways ? 2.0F : encodeAO(var27, Math.max(var0.stressAt(var2, var3, var4), var0.powerAt(var2, var3, var4)));
+         }
          int r10c = ((var22 - r10rot) & 3) * 2;
          float var29 = var19[r10c];
          float var30 = var20 ? var26 - (float)var3 : var19[r10c + 1];
@@ -340,8 +361,16 @@ public final class Mesher {
       for (float[] var25 : var21) {
          int var26 = var1.vn / var1.vertFloats;
          float[][] var27 = QUAD_UV;
+         // R37: the cross-quad sway marker moves from a flat 3.0 for ALL
+         // FOUR corners to a per-tuft rigid marker on the TOP pair and a
+         // hard pin (1.0 = no sway) on the GROUND pair - the old flat marker
+         // translated the whole tuft horizontally, sliding its base against
+         // the terrain face and shearing the two crossed quads apart at
+         // their intersection line.
+         float r37Marker = 2.5F + hash(var2, var4) * 0.5F;
 
          for (int var28 = 0; var28 < 4; var28++) {
+            float r37ao = var25[var28 * 3 + 1] >= var15 ? r37Marker : 1.0F;
             var1.vert(
                (float)var2 + var25[var28 * 3],
                (float)var3 + var25[var28 * 3 + 1] + var16,
@@ -354,7 +383,7 @@ public final class Mesher {
                0.0F,
                (float)var12 / 15.0F,
                (float)var13 / 15.0F,
-               3.0F,
+               r37ao,
                var14
             );
          }

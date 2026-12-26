@@ -403,7 +403,14 @@ public final class InputController {
          }
       });
       GLFW.glfwSetCharCallback(this.window, (var1x, var3) -> {
-         if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.25)) {
+         // R37 FIX: the 250 ms post-open swallow window ate the 2nd/3rd
+         // character of fast typists right after '/' opened the console
+         // (autorepeat-free touch typing runs 60-100 ms/char). The window
+         // only exists to eat the CHAR event of the very key that OPENED
+         // the UI ('/' itself, 'e' for inventory) - GLFW delivers that in
+         // the same event batch, microseconds later. 50 ms still covers
+         // it and can never eat a human keystroke.
+         if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.05)) {
             if (this.console.open) {
                this.console.type(var3);
             } else if (bf.ui.Ui.active()) {
@@ -1014,6 +1021,17 @@ public final class InputController {
          }
 
          if (var6 == 1) {
+            // R37 FIX: while the command console owns the keyboard the mouse
+            // must stay dead too - the old fallthrough hit the
+            // !grabbed-&&-LMB branch and RE-CAPTURED the cursor mid-type
+            // (the next click then ATTACKED while typing), and every other
+            // branch polled gameplay actions. The console documents are
+            // pointer-events:none display overlays - clicks belong to
+            // nothing. (Scroll stays routed above: it pages the log.)
+            if (this.console.open) {
+               return;
+            }
+
             if (bf.ui.Ui.active()) {
                bf.ui.Ui.mouseDown(var5, var7);
                this.state.audio.play(this.world, "ui", this.player.x, this.player.y + 1.4, this.player.z, 0.7F);

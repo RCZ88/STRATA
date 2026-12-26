@@ -11,14 +11,28 @@ package bf.world;
  * Model (straight-down rain law, per column, zero heap churn):
  *   wet'     = clamp(wet + WET_RATE * rain * dt, 0, 1)      while raining
  *   wet'     = clamp(wet - DRY_RATE * dt, 0, 1)             while dry
- *   puddle   = wet^2 * isLocalRunoffMinimum(top vs 4-neighbors)
+ *   puddle   = wet^2 * isRunoffAccumulation(top vs 4-neighbors)
  * A column's surface is the heightmap top: rain lands there unless something
  * solid is above it - which cannot be, because the heightmap top IS the
  * highest solid in the column (canopy tops get wet; the ground under a
  * canopy stays dry through its own top not being the exposed surface).
- * Puddles form where water cannot run off: the column's top is at or below
- * ALL four neighbors' tops (flat ground puddles too - big flat slabs carry
- * sheets of water, exactly like real asphalt).
+ *
+ * R37 PUDDLE SPARSITY (the operator's "wet system makes everything
+ * transparent / research it properly before implementing" directive - see
+ * docs/R37_WETNESS_RESEARCH.md, the physical model section):
+ *   * a STRICT local minimum (top below ALL 4 neighbors) is a runoff basin -
+ *     standing water pools there on ANY material once the ground saturates;
+ *   * FLAT ties only sheet on IMPERMEABLE constructed surfaces (concrete,
+ *     brick, metal - the asphalt-sheet look), and only at half depth (a
+ *     thin film, not a pool);
+ *   * natural terrain (grass/soil/sand/rock) INFILTRATES - a flat field
+ *     never becomes one giant mirror again (the R33C tie-law turned every
+ *     flat natural column in the world into a full-depth puddle, and the
+ *     old shader fresnel made each one a 55-95% sky mirror viewed from
+ *     above: the whole world up-facing turned into sky - reported as
+ *     "everything transparent, see through the entire world");
+ *   * a column with any UNLOADED neighbor is disqualified (no false
+ *     puddles ringing the loaded frontier).
  *
  * Consumers: Renderer.uWetTex (chunk.farg wet darkening + puddle mirror +
  * rain ripples), water.frag uRain ripples, all gated by the
@@ -33,6 +47,11 @@ public final class WetnessSystem {
    public static final float WET_RATE_PER_SEC = 1.0F / 12.0F;
    /** Full dry-down time: ~90 s (puddles outlast the shower, then vanish). */
    public static final float DRY_RATE_PER_SEC = 1.0F / 90.0F;
+   /** R37: a flat-tie sheet is HALF-depth water (a film on an impermeable
+    * slab), never a pooled basin. */
+   public static final float SHEET_DEPTH = 0.5F;
+   /** R37: the missing-neighbor sentinel (disqualifies frontier columns). */
+   private static final int MISSING_NEIGHBOR = Integer.MIN_VALUE;
 
    /** Kill switch (design doc rollback law). */
    public static final boolean DISABLED =
@@ -103,18 +122,31 @@ public final class WetnessSystem {
                   c.wet[ci] = w;
                   changed = true;
                }
-               // puddle law: local runoff minimum across the 4 neighbors
-               // (cross-chunk via the world height probe; a missing neighbor
-               // chunk counts as higher ground - no false puddles at the
-               // loaded-edge, and edge columns can still puddle inward).
+               // R37 puddle law: strict-minimum basins pool; impermeable
+               // ties sheet at half depth; natural ground infiltrates; an
+               // unloaded neighbor disqualifies the column (no frontier
+               // puddles - the old MAX_VALUE 'higher ground' stand-in made
+               // every loaded-edge column a full-depth tie winner).
                float pud;
                if (wet > 0.05F) {
                   int wx = c.cx * 16 + x;
                   int wz = c.cz * 16 + z;
                   int top = c.height[ci];
-                  pud = (top <= this.topAt(wx + 1, wz) && top <= this.topAt(wx - 1, wz)
-                      && top <= this.topAt(wx, wz + 1) && top <= this.topAt(wx, wz - 1))
-                      ? wet * wet : 0.0F;
+                  int n1 = this.topAt(wx + 1, wz);
+                  int n2 = this.topAt(wx - 1, wz);
+                  int n3 = this.topAt(wx, wz + 1);
+                  int n4 = this.topAt(wx, wz - 1);
+                  if (n1 == MISSING_NEIGHBOR || n2 == MISSING_NEIGHBOR
+                      || n3 == MISSING_NEIGHBOR || n4 == MISSING_NEIGHBOR) {
+                     pud = 0.0F;
+                  } else if (top < n1 && top < n2 && top < n3 && top < n4) {
+                     pud = wet * wet;                       // a dip: water pools
+                  } else if (top == n1 && top == n2 && top == n3 && top == n4
+                      && this.surfaceImpermeable(wx, top, wz)) {
+                     pud = wet * wet * SHEET_DEPTH;          // a film on concrete
+                  } else {
+                     pud = 0.0F;                             // runoff / infiltration
+                  }
                } else {
                   pud = 0.0F;
                }
@@ -134,10 +166,20 @@ public final class WetnessSystem {
       }
    }
 
-   /** The highest solid column top at world (wx, wz); -1 when the neighbor
-    * chunk is not loaded (treated as high ground - no edge puddles). */
+   /** The highest solid column top at world (wx, wz); MISSING_NEIGHBOR when
+    * the neighbor chunk is not loaded (the column is disqualified from
+    * puddling - the old Integer.MAX_VALUE stand-in made every frontier
+    * column a tie winner). */
    private int topAt(int wx, int wz) {
       Chunk c = this.world.chunk(wx >> 4, wz >> 4);
-      return c == null ? Integer.MAX_VALUE : c.height[(wz & 15) << 4 | (wx & 15)];
+      return c == null ? MISSING_NEIGHBOR : c.height[(wz & 15) << 4 | (wx & 15)];
+   }
+
+   /** R37: is the surface block at this column top an IMPERMEABLE
+    * constructed material (concrete/brick/metal - terrainClass R)? Natural
+    * ground (N) and surface-attached plants (S) infiltrate: no sheet. */
+   private boolean surfaceImpermeable(int wx, int top, int wz) {
+      int id = this.world.getBlock(wx, top - 1, wz);
+      return bf.game.Blocks.isRigid(id);
    }
 }

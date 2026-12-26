@@ -60,12 +60,28 @@ void main() {
     // ENG-T4: the displacement now runs ALONG the Environmental Shear Vector
     // (uWindDir) with the wind clock phase - canopy bends with the authored
     // stratum wind; trunks (never in the sway band) stay rigid.
+    // R37 (two sway bands): markers < 2.5 = LEAF CANOPIES - the R28 smooth
+    // per-vertex phase stays (adjacent leaf cubes share corners; any
+    // per-block phase would tear the canopy open). Markers >= 2.5 =
+    // SINGLE-CELL PLANTS (tall grass, ferns, flowers, kelp, cross tufts):
+    // the phase comes ONLY from the per-block hash baked into the marker -
+    // all corners of the block share it, so the plant sways as ONE RIGID
+    // body. The old single formula gave every corner of a grass cube its
+    // own phase: the cube deformed and tore open see-through slits along
+    // its own edges ~2x/second (the "grass textures glitching" report).
     if (aAO > 1.5 && aAO < 6.0) {   // sway markers only - power/stress bands (8..23) never wobble
         float amt = (aAO - 1.5) * 0.55;
-        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
-        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
         vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
-        p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        if (aAO >= 2.5) {
+            // R37 rigid plant band: phase per BLOCK (baked in the marker).
+            float w1 = sin(u_time * 1.9 + aAO * 17.31 + uWindPhase);
+            float w2 = cos(u_time * 2.7 + aAO * 13.73 + uWindPhase);
+            p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        } else {
+            float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
+            float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
+            p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        }
     }
     vPos = p;
     vUV = aUV;

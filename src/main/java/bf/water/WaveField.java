@@ -88,16 +88,28 @@ public final class WaveField {
     // construction - deterministic from the seed
     // ==========================================================================
     public WaveField(long seed) {
-        // deterministic spread: directions across 8 octants + a seeded jitter,
-        // wavelengths 3.5 m .. 42 m descending, amplitudes tuned to steepness
+        // R37 DIRECTIONAL SPREADING (the "not realistic at all" half of the
+        // wave report): a real sea state's wave trains advance within a
+        // ~+/-55 deg cone around the PREVAILING WIND (directional spreading;
+        // Longuet-Higgins / the cos^s spreading used by every ocean
+        // renderer). The R26 spectrum spread its 8 directions uniformly
+        // around the FULL circle, so every wave had an opposing partner and
+        // the interference read as confused multi-directional mush with no
+        // coherent swell advancing across the water. The seeded prevailing
+        // wind bearing + per-wave cone jitter keeps the construction fully
+        // deterministic (same seed -> byte-identical, the R4 law).
         double[] lambdas = {42.0, 31.0, 24.0, 18.5, 13.0, 9.0, 5.8, 3.5};
         double[] amps = {0.30, 0.22, 0.16, 0.11, 0.075, 0.045, 0.022, 0.010};
         java.util.Random r = new java.util.Random(seed ^ 0x5EED5EA7L);
+        double windBearing = r.nextDouble() * Math.PI * 2.0;   // the prevailing wind
+        double spreadRad = Math.toRadians(55.0);               // the spreading cone
         double totalSteep = 0.0;
         for (int i = 0; i < N; i++) {
-            double oct = (Math.PI * 2.0 * i) / N;
-            double jitter = (r.nextDouble() - 0.5) * (Math.PI / 4.0);
-            double a = oct + jitter;
+            // wave i rides the wind cone; the LONGEST swell sits closest to
+            // the bearing (wind waves align as they grow - the oceanographic
+            // spectral tilt) and the short chop scatters widest.
+            double coneT = (N - 1 - i) / (double) (N - 1);    // 1.0 for the swell, 0.0 for the chop
+            double a = windBearing + (r.nextDouble() * 2.0 - 1.0) * spreadRad * (1.0 - 0.5 * (1.0 - coneT));
             dirX[i] = Math.cos(a);
             dirZ[i] = Math.sin(a);
             k[i] = 2.0 * Math.PI / lambdas[i];

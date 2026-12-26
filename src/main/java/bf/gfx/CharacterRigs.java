@@ -56,6 +56,31 @@ public final class CharacterRigs {
          "THE DELIVERED NATIVE-BUNDLE DUELIST: 40 CUBES ACROSS 7 BONES WITH "
             + "AN INTEGRAL RUNEBLADE ARM. THE VANGUARD CLIP SET SWINGS THE "
             + "SWORD BONE THROUGH THE STRIKE-ARM TRACKS."),
+      // R37 HERO KITS (the operator's strata_hero_kits_final bundle): three
+      // new selectables - the plate knight, the surveyor and the v9 deep-seam
+      // refit - each with its signature weapon built into the strike arm
+      // (the runeblade_vanguard integral-weapon law) + the standalone weapon
+      // models registered for the TP held-item lane. Same ENTRIES list the
+      // character-select screen + the C-key cycle read; selection persists
+      // through Settings playerRigIdx (the R37 import-proof user file).
+      new Entry(
+         "core_knight", "CORE KNIGHT", "PLATE VANGUARD",
+         "HERO KIT V6", 34.0F, "grip_r", true,
+         "THE HERO-KIT PLATE KNIGHT: POLISHED LIGHT / MID / DARK CK-PLATE "
+            + "LADDER, EMBER CORE, GREAT HELM AND THE INTEGRAL SHATTER "
+            + "CLAYMORE ON THE STRIKE ARM. ANCHORS THE FULL ARMOR OVERLAYS."),
+      new Entry(
+         "horizon_vane", "HORIZON VANE", "FIELD SURVEYOR",
+         "HERO KIT V3", 32.0F, "grip_r", true,
+         "THE HERO-KIT SURVEYOR: SLATE FIELD COAT, ALABASTER PLATE, LEATHER "
+            + "HARNESS, THE HORIZON FIN ON THE PACK AND THE INTEGRAL SOLARC "
+            + "HALBERD. THE OPTIC MONOCLE READS THE SEAM AHEAD."),
+      new Entry(
+         "vein_walker_v9", "VEIN WALKER V9", "DEEP SEAM MINER REFIT",
+         "HERO KIT V9", 36.0F, "grip_r", false,
+         "THE V9 BRONZE-AND-CANVAS REFIT OF THE DEEP-SEAM MINER: SLAG FRAME, "
+            + "BRONZE FURNACE PLATING, CANVAS BOILER WRAP AND THE VEINBORE "
+            + "LANCE ARM. THE PROVEN V5 GRAMMAR AT THE V9 MATERIAL LADDER."),
       new Entry(
          "char_lineman", "CHARTER LINEMAN", "LEGACY SURVEY RIG",
          "AUTHORED LIVE RIG", 28.0F, "weapon_hand_r", true,
@@ -167,9 +192,10 @@ public final class CharacterRigs {
    }
 
    /**
-    * the debug C-key cycle: vanguard -> vein_walker -> runeblade -> lineman
-    * -> vanguard. Returns the newly selected entry (null when the registry
-    * is somehow empty).
+    * the debug C-key cycle: vanguard -> vein_walker -> runeblade ->
+    * core_knight -> horizon_vane -> vein_walker_v9 -> lineman -> vanguard.
+    * Returns the newly selected entry (null when the registry is somehow
+    * empty).
     */
    public static Entry debugCycle() {
       if (ENTRIES.isEmpty()) {

@@ -10,6 +10,10 @@ import java.util.Map;
 
 public final class GpuPrefs {
    public static final String REG_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
+   /** R37 IMPORT-PROOF USER STATE: the game writes user_gpu_prefs.json (a
+    * name no project ZIP ships); the shipped gpu_prefs.json is read only as
+    * the pre-R37 fallback so an update unzip can never reset the GPU choice. */
+   private static final Path USER_FILE = Path.of("user_gpu_prefs.json");
    private static final Path FILE = Path.of("gpu_prefs.json");
    private static volatile GpuPrefs.Pref cached;
    private static volatile GpuPrefs.LinuxGpu cachedLinux;
@@ -176,8 +180,11 @@ public final class GpuPrefs {
          GpuPrefs.Pref var0 = GpuPrefs.Pref.SYSTEM_DEFAULT;
 
          try {
-            if (Files.exists(FILE)) {
-               String var1 = Files.readString(FILE).trim();
+            // R37: the user file wins; gpu_prefs.json only seeds a pre-R37
+            // install that never saved.
+            Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
+            if (Files.exists(src)) {
+               String var1 = Files.readString(src).trim();
                // ROUND 10: the file now carries the Linux GPU mode on its
                // second line; the Windows pref stays the first line.
                String var2 = var1.split("\n")[0].trim();
@@ -323,7 +330,7 @@ public final class GpuPrefs {
       cached = var0;
 
       try {
-         Files.writeString(FILE, var0.name() + "\n" + loadLinux().name());
+         Files.writeString(USER_FILE, var0.name() + "\n" + loadLinux().name());
       } catch (Exception var2) {
       }
    }
@@ -337,8 +344,9 @@ public final class GpuPrefs {
          GpuPrefs.LinuxGpu var0 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
 
          try {
-            if (Files.exists(FILE)) {
-               String[] var1 = Files.readString(FILE).trim().split("\n");
+            Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
+            if (Files.exists(src)) {
+               String[] var1 = Files.readString(src).trim().split("\n");
                if (var1.length >= 2) {
                   for (GpuPrefs.LinuxGpu var5 : GpuPrefs.LinuxGpu.values()) {
                      if (var5.name().equalsIgnoreCase(var1[1].trim())) {
@@ -359,7 +367,7 @@ public final class GpuPrefs {
       cachedLinux = var0;
 
       try {
-         Files.writeString(FILE, load().name() + "\n" + var0.name());
+         Files.writeString(USER_FILE, load().name() + "\n" + var0.name());
       } catch (Exception var2) {
       }
    }

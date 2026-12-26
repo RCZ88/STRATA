@@ -1,0 +1,70 @@
+GLGate rmlui battery report - 1280x720 runs (R29 session)
+PROVENANCE: the 1280x720 battery was run twice this session (after the first
+fix batch, and after the grid/paperdoll fixes). Both runs predate the
+report-archiving step (later resolution runs overwrite glgate/rmlui/report.txt),
+so this file is assembled from the ACTUAL observed stdout lines captured in the
+session transcript - every line below was printed by a real run; nothing is
+invented. The 29 captures in captures_1280x720/ are the unmodified outputs of
+the second run.
+
+COMMAND (run 1 and 2):
+  cd /home/z/my-project/blockforge
+  STRATA_GLGATE_MODE=rmlui GLGATE_TIMEOUT=900 bash /home/z/my-project/scripts/run_glgate.sh
+
+RUN 1 (after the first fix batch) - observed output (tail):
+  PASS  rmlui: machine workspace bound through the engine path (ORE CRUSHER / IDLE)
+  PASS  rmlui: machine CLOSE click cleared the engine flag (no bounce-back)
+  PASS  rmlui: fixture files restored after the battery
+  PASS  rmlui stage3a: the water program resolves the region curl uniforms (uCurlAmp/uCurlWaveLen/uCurlFreq) + the uCamUnder gate
+  PASS  rmlui stage3a: both fog-bearing shaders declare u_glassAndChamfer (the Gloom-ZONE density carrier, UBO 0/1 untouched)
+  PASS  rmlui stage3a: the binding-2 biome atmosphere block is a live GL buffer
+  PASS  r28 value-chain: set_row.toggle flipped the graphics.taa pending false -> true (bridge id -> onSettingValue -> stage)
+  PASS  r28 value-chain: the flip reached the LIVE renderer (renderer.rtx.taa false -> true)
+  PASS  r28 value-chain: the stage->apply law left the registry in sync
+  PASS  r28 value-chain: the pushed row carries the new value (value=1 valueText=true)
+  PASS  r28 value-chain: the flip PERSISTED to settings.json ("taa":true observed on disk)
+  PASS  r28 value-chain: the reverse toggle restored taa (pending false, renderer.rtx.taa false)
+  PASS  r28 slider: set_row.slider staged exposure 0.717 -> 0.7000000000000001 (quantized onto the row's 0.05 step grid)
+  PASS  r28 slider: the staged exposure reached the LIVE tone map (renderer.rtx.exposure 1.00 -> 0.70)
+  PASS  r28 slider: the pushed camera row reads 0.70 (valueText bound to the staged value)
+  PASS  r28 slider: the staged exposure PERSISTED to settings.json ("exposure":0.7* on disk)
+  PASS  r28 slider: exposure restored through the same path (1.00)
+  PASS  r28 option: set_row.option staged graphics.shadowQuality HIGH -> OFF (the option button's data-value)
+  PASS  r28 option: the tier reached the LIVE renderer (renderer.rtx.shadows=false)
+  PASS  r28 option: the pushed row selected index 0 (OFF - the option highlight channel)
+  PASS  r28 option: the tier PERSISTED to settings.json ("shadowQualityIdx":0.0 on disk)
+  PASS  r28 option: shadow quality restored (HIGH, renderer.rtx.shadows=true)
+  PASS  r28 inventory: the hotbar slot click LIFTED the stack through the native slot action (held 12x Hewn Rod, slot emptied - no dupe)
+  PASS  r28 inventory: the pack slot click PLACED the held stack (slot 9 = 12x through the filtered-row index path)
+  PASS  r28 inventory: the click SELECTED the slot - the analysis panel bound Hewn Rod (inv.selIcon=1100)
+  PASS  r28 inventory: the full move cycle conserved the count exactly (15 items, no dupes/loss)
+  PASS  r28b rmb: the RIGHT-CLICK SPLIT lifted half (held 4, slot keeps 4) through the true right-button forward
+  PASS  r28b rmb: the RIGHT-CLICK PLACE-ONE dropped exactly one (slot2=1, held 3)
+  PASS  r28b shift: SHIFT-CLICK QUICK-MOVED the hotbar stack to the pack through the forwarded modifier (count conserved)
+  PASS  r28 search: the search box holds the typed term natively (search-set value="taa")
+  PASS  r28 search: ui_search filtered the graphics rows (15 -> 1 rows; 1/15 registry rows match "taa")
+  PASS  r28 search: clearing the box restored the full list (15 rows)
+  PASS  r28 fixture: settings.json/controls.json restored after the value-change battery
+  PASS  rmlui stage3a: S1_overgrown_shelf fog UBO reads back the authored palette (0.663/0.761/0.722 a=1.00)
+  PASS  rmlui stage3a: the shelf renders the authored gentle ripple (curl 0.05m @ 48m @ 0.06Hz)
+  PASS  rmlui stage3a: S2_ashen_foundry_basin fog UBO reads back the authored palette (0.180/0.141/0.129 a=1.60)
+  PASS  rmlui stage3a: S3_abyssal_trench_air fog UBO reads back the authored palette (0.275/0.322/0.361 a=2.20)
+  PASS  rmlui stage3a: S4_fractured_spire fog UBO reads back the authored palette (0.847/0.886/0.933 a=0.60)
+  PASS  rmlui stage3a: S3_abyssal_trench_dive fog UBO reads back the authored palette (0.165/0.204/0.235 a=1.50)
+  PASS  rmlui stage3a: the trench dive renders the authored rollers (curl 0.35m @ 64m @ 0.08Hz)
+  GL debug errors: 0
+  === GLGATE: 52 passed, 0 failed, GL errors 0 ===
+  [rml-bridge] shutdown: documents closed, Rml::Shutdown done
+  [rml-bridge] shutdown: context + documents released
+  GLGATE_EXIT=0
+
+RUN 2 (after the inventory-grid data-for fix + the paperdoll transform fix) -
+observed output (filtered):
+  [r29] doll-area raw box=640.0,74.0 260.0x200.0 -> corrected x=160.0
+  PASS  rmlui: RmlUi production host booted (rmlui: init=254.4ms render-ema=NaNms push=0.01ms keys=10 fb=1280x1080 dpi=1.00 stack=0)
+  PASS  r28 inventory: the hotbar slot click LIFTED the stack through the native slot action (held 12x Hewn Rod, slot emptied - no dupe)
+  PASS  r28 inventory: the pack slot click PLACED the held stack (slot 9 = 12x through the filtered-row index path)
+  PASS  r28 inventory: the click SELECTED the slot - the analysis panel bound Hewn Rod (inv.selIcon=1100)
+  PASS  r28 inventory: the full move cycle conserved the count exactly (15 items, no dupes/loss)
+  === GLGATE: 52 passed, 0 failed, GL errors 0 ===
+  GLGATE_EXIT=0

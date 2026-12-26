@@ -276,8 +276,17 @@ void main() {
         puddleDepth = wp.g;
     }
     if (wetness > 0.004) {
-        albedo *= 1.0 - 0.32 * wetness;              // the wet-look darkening
-        roughness = mix(roughness, 0.055, wetness);  // ...and the sheen
+        // R37 WET MODEL (docs/R37_WETNESS_RESEARCH.md): water filling a
+        // rough surface's pores eliminates their diffuse scattering - the
+        // darkening SATURATES sublinearly (capillary fill is mostly done by
+        // ~60% wetness; a linear ramp to 32% kept darkening long past the
+        // point a real surface stops changing). The sheen mixes toward a
+        // per-material FLOOR (a thin film over a rough base keeps ~25% of
+        // its roughness): the old flat 0.055 turned every up-facing surface
+        // into a mirror and the world read as glass.
+        float wk = 1.0 - pow(1.0 - clamp(wetness, 0.0, 1.0), 2.2);
+        albedo *= 1.0 - 0.32 * wk;                                  // pore-filling darkening
+        roughness = mix(roughness, max(0.09, roughness * 0.25), wk); // film gloss floor
     }
 
     float camDist = length(uCamPos - vPos);
@@ -421,11 +430,18 @@ void main() {
         color += vec3(0.55, 0.16, 0.02) * vShock * 0.9;
     }
 
-    // ---- R33C: PUDDLE MIRROR ----
-    // Runoff minima become sky-and-sun mirrors with animated rain-ripple
-    // normals. The env reflection is the SAME sky gradient composite the
-    // water pass uses (fog->ambient + sun glint), so puddles and ponds
-    // agree; the Fresnel-weighted mix keeps grazing angles mirror-bright.
+    // ---- R33C: PUDDLE MIRROR (R37 Fresnel law) ----
+    // Runoff minima mirror sky-and-sun with animated rain-ripple normals.
+    // R37: the mirror weight is the REAL water Fresnel term (Schlick,
+    // F0 = 0.06, exponent 5 - water's n = 1.33; see
+    // docs/R37_WETNESS_RESEARCH.md): a puddle viewed from above is nearly
+    // TRANSPARENT - you see the wet ground through the film - and only
+    // grazing angles mirror the sky. The old fake (0.55 + 0.4 * (1-NdotV)^2)
+    // gave 55% SKY at straight-down viewing, so every wet flat surface in
+    // the world replaced its own color with the sky - reported as
+    // "everything transparent, see through the entire world like spectator
+    // mode". The sharp sun glint (pow 220) stays: it is what makes a
+    // puddle READ as water at walking angles.
     if (puddleDepth > 0.004 && uWetOn > 0.5) {
         vec2 ruv = vPos.xz * 1.7;
         float rt = u_time;
@@ -437,8 +453,9 @@ void main() {
         float upR = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
         vec3 env = mix(uFogColor, uSkyAmbient * 1.15, pow(upR, 0.7));
         env += uSunColor * pow(max(dot(R, u_sunDir), 0.0), 220.0) * 1.6;
-        float mir = puddleDepth * (0.55 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 2.0));
-        color = mix(color, env, clamp(mir, 0.0, 0.9));
+        float fres = 0.06 + 0.94 * pow(1.0 - max(dot(ripN, V), 0.0), 5.0);
+        float mir = clamp(puddleDepth, 0.0, 1.0) * fres;
+        color = mix(color, env, clamp(mir, 0.0, 0.85));
     }
 
     // distance fog with sun-direction scattering

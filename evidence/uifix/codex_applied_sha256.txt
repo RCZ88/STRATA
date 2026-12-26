@@ -1,0 +1,19 @@
+codex zip application record (R29 session)
+zip: upload/minecraftclone_codex_changes.zip
+selection rule: newest mtime wins; all 6 zip files (2026-12-23 07:21) were newer than worktree copies
+diffs verified strictly additive before copy; byte-identical after copy (cmp) at application time
+
+NOTE: Main.java no longer byte-matches the zip BECAUSE the R29 workstream added the --win launch arg afterwards (see REPORT.md section 2). All other 5 files remain byte-identical to the applied codex versions.
+
+a3d626f0cfcfc95c25718d364cc942167e7d25a66da14c40176aacfca1b73690  src/main/java/bf/Main.java
+zip: e7f5db358b2b92c88e51855c3c284cf476b0943af3b92c91890e191670ebbc14  (current match: NO)
+7ca5d27fc74917d286eedf4f702ea50a11988f1457895f7e2a83040a5f482cd7  src/main/java/bf/game/Blocks.java
+zip: 7ca5d27fc74917d286eedf4f702ea50a11988f1457895f7e2a83040a5f482cd7  (current match: YES)
+79df21955b197abdbfd716c738996f474890be3e2f00580dfbc97e821d2da0a5  src/main/java/bf/gfx/Atlas.java
+zip: 79df21955b197abdbfd716c738996f474890be3e2f00580dfbc97e821d2da0a5  (current match: YES)
+f5a1ce17df68d445fa4738f501aaf2760ff0b48b3f0ad2047e77bf4da060179c  src/main/java/bf/phys/Physics.java
+zip: f5a1ce17df68d445fa4738f501aaf2760ff0b48b3f0ad2047e77bf4da060179c  (current match: YES)
+c1eb37eb41ffe555e1251b039a317767b0815248b88fa1becf6f9b20216d8349  src/main/java/bf/world/ShapeMesher.java
+zip: c1eb37eb41ffe555e1251b039a317767b0815248b88fa1becf6f9b20216d8349  (current match: YES)
+589e97d49322d4b9a26d06fc88961f99bbe084d118d520a5969d51118e9e88c5  src/main/java/bf/world/gen/StructureLoader.java
+zip: 589e97d49322d4b9a26d06fc88961f99bbe084d118d520a5969d51118e9e88c5  (current match: YES)

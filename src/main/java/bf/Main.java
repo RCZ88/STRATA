@@ -2547,6 +2547,15 @@ public final class Main {
                      // false = legacy host -> the legacy Hud panel renders.
                      if (!bf.ui.Ui.showConsoleToProd()) {
                         hud.renderConsole(var16, width, height);
+                     } else if (!bf.ui.Ui.active()) {
+                        // R37 FIX: with an EMPTY screen stack (gameplay) the
+                        // production host's render() is never reached through
+                        // the active() block above - call it directly so the
+                        // console document actually paints. When a modal IS
+                        // open it already rendered once above; never render
+                        // the host twice in a frame (double nRender doubles
+                        // every translucent element).
+                        bf.ui.Ui.render();
                      }
                   } else {
                      bf.ui.Ui.hideConsoleInProd();

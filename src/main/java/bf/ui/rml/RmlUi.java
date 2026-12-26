@@ -1363,7 +1363,15 @@ public final class RmlUi implements Ui.Host {
     // ============================================================================
     @Override
     public void render() {
-        if (!booted || stack.isEmpty()) return;
+        // R37 FIX (operator: "NOTHING IS CURRENTLY SHOWING WHEN I CLICK THE
+        // '/' SHORTCUT"): the console overlay renders over GAMEPLAY with an
+        // EMPTY screen stack - the old stack.isEmpty() gate made the console
+        // open, accept blind typing and EXECUTE commands, but never PAINT.
+        // The gameplay veil stays stack-gated (renderVeil below); the
+        // overlays that legitimately own a frame with no screen on the
+        // stack are exactly consoleShown (toasts/ghost only ever appear
+        // behind an open screen and stay covered by the active() path).
+        if (!booted || (stack.isEmpty() && !consoleShown)) return;
         long t0 = System.nanoTime();
         nRender();
         paintArmorPaperDoll();

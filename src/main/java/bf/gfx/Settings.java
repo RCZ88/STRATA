@@ -13,6 +13,17 @@ import java.util.Map.Entry;
 
 public final class Settings {
    private static final Path FILE = Path.of("settings.json");
+   /** R37 IMPORT-PROOF USER STATE: the project ZIP ships a default
+    * settings.json at the install root, so unzipping an update OVER an
+    * existing install OVERWROTE the operator's tuned settings with the
+    * shipped defaults every single import (the "settings change every
+    * time I import your project" report). The file the game now WRITES is
+    * user_settings.json - a name the ZIP never carries, so an import can
+    * never clobber live player state again. settings.json stays readable
+    * as the pre-R37 fallback: an old install's tuned settings.json is
+    * picked up on the first boot and survives in user_settings.json from
+    * the first save on. */
+   private static final Path USER_FILE = Path.of("user_settings.json");
    private static final Settings INSTANCE = new Settings();
    public static final String[] PRESETS = new String[]{"low", "medium", "high", "ultra", "custom"};
    final Map<String, Boolean> flags = new HashMap<>();
@@ -94,7 +105,7 @@ public final class Settings {
    }
 
    private Settings() {
-      this.loadedFromFile = Files.exists(FILE);
+      this.loadedFromFile = Files.exists(USER_FILE) || Files.exists(FILE);
       this.load();
    }
 
@@ -303,9 +314,13 @@ public final class Settings {
    }
 
    private void load() {
+      // R37: user_settings.json (the file the game writes) wins over the
+      // shipped/default settings.json; the shipped file only seeds a
+      // pre-R37 install that has never saved.
+      Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
       try {
-         if (Files.exists(FILE)) {
-            JsonObject var1 = (JsonObject)new Gson().fromJson(Files.readString(FILE), JsonObject.class);
+         if (Files.exists(src)) {
+            JsonObject var1 = (JsonObject)new Gson().fromJson(Files.readString(src), JsonObject.class);
             if (var1 != null) {
                for (Entry var3 : var1.entrySet()) {
                   if (((JsonElement)var3.getValue()).isJsonPrimitive()) {
@@ -337,19 +352,19 @@ public final class Settings {
             }
          }
       } catch (Exception var5) {
-         // R29 FIX (promised recovery): a settings.json that fails to parse
+         // R29 FIX (promised recovery): a settings file that fails to parse
          // used to be silently swallowed (empty catch) while the class docs
          // claimed a quarantine path existed - nothing ever called it. The
          // corrupt copy is now moved aside VISIBLY so the player's file is
          // recoverable by hand and the next save() writes a clean file.
          try {
-            if (java.nio.file.Files.exists(FILE)) {
-               java.nio.file.Files.move(FILE, java.nio.file.Path.of("settings.json.corrupt"),
+            if (java.nio.file.Files.exists(src)) {
+               java.nio.file.Files.move(src, java.nio.file.Path.of(src + ".corrupt"),
                   java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-               System.err.println("[settings] settings.json failed to parse - moved to settings.json.corrupt, defaults restored");
+               System.err.println("[settings] " + src + " failed to parse - moved to " + src + ".corrupt, defaults restored");
             }
          } catch (Exception quarantineError) {
-            System.err.println("[settings] settings.json failed to parse AND quarantine failed: " + quarantineError);
+            System.err.println("[settings] " + src + " failed to parse AND quarantine failed: " + quarantineError);
          }
       }
 
@@ -380,6 +395,19 @@ public final class Settings {
             this.nums.put("textureQualityIdx", 0.0);
          }
          this.nums.put("texTierMigrated", 1.0);
+      }
+
+      // R37 WAVE-ON MIGRATION (the "the wave is also NON-EXISTENT" report):
+      // the pre-R37 shipped settings.json carried waterWaves=false (a
+      // probe-era value) and that file was re-shipped with every import, so
+      // the living Gerstner surface could never survive an update even when
+      // the operator turned it on. ONE-TIME flip to the registry default
+      // (TRUE) for any settings file that predates R37; wavesMigrated
+      // records it; a deliberate post-migration OFF choice persists forever
+      // (the graphics.waterWaves row keeps working).
+      if (!this.nums.containsKey("wavesMigrated")) {
+         this.flags.put("waterWaves", Boolean.TRUE);
+         this.nums.put("wavesMigrated", 1.0);
       }
 
       if (!this.nums.containsKey("shadowQualityIdx")) {
@@ -417,6 +445,9 @@ public final class Settings {
       // R36 test hook: forget the texture-tier migration marker so the
       // pre-R28 stale-file migration can be replayed (R36Checks F).
       this.nums.remove("texTierMigrated");
+      // R37 test hook: forget the wave-ON migration marker so the pre-R37
+      // stale-file migration can be replayed (R37Checks).
+      this.nums.remove("wavesMigrated");
    }
 
    private void save() {
@@ -440,16 +471,20 @@ public final class Settings {
          // string FIRST, written to a sibling temp file, then swapped in
          // with an atomic POSIX rename: a crash leaves either the complete
          // old file or the complete new file, never a torn one.
+         // R37: the write target is USER_FILE (user_settings.json) - the
+         // import-proof live file. The shipped settings.json is NEVER
+         // written by the game again, so an update unzip can no longer
+         // stomp the player's tuned state.
          String var8 = new Gson().toJson(var1);
-         Path var9 = Path.of("settings.json.tmp");
+         Path var9 = Path.of("user_settings.json.tmp");
          Files.writeString(var9, var8);
 
          try {
-            Files.move(var9, FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(var9, USER_FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
          } catch (java.nio.file.AtomicMoveNotSupportedException var10) {
             // exotic filesystem: still land the complete file, just not
             // atomically - strictly better than the old truncate+write.
-            Files.move(var9, FILE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(var9, USER_FILE, StandardCopyOption.REPLACE_EXISTING);
          }
       } catch (Exception var4) {
       }

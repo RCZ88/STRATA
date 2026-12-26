@@ -1,0 +1,956 @@
+=== STRATA perf log Sat Dec 26 19:06:58 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=7924MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=custom renderScale=100% viewDistance=12 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 153 ms in phase=idle (phase for 154 ms, frame gap 154 ms) stack top:
+    at java.base/java.io.UnixFileSystem.getBooleanAttributes0(Native Method)
+    at java.base/java.io.UnixFileSystem.hasBooleanAttributes(UnixFileSystem.java:194)
+    at java.base/java.io.IoOverNioFileSystem.hasBooleanAttributes0(IoOverNioFileSystem.java:644)
+    at java.base/java.io.IoOverNioFileSystem.hasBooleanAttributes(IoOverNioFileSystem.java:624)
+    at java.base/java.io.File.exists(File.java:847)
+    at java.base/jdk.internal.loader.URLClassPath$FileLoader.getResource(URLClassPath.java:1113)
+    at java.base/jdk.internal.loader.URLClassPath.getResource(URLClassPath.java:316)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.findClassOnClassPathOrNull(BuiltinClassLoader.java:761)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.loadClassOrNull(BuiltinClassLoader.java:682)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:640)
+    at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+    at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+    at org.lwjgl.glfw.GLFW.glfwSetWindowFocusCallback(GLFW.java:3350)
+    at bf.game.InputController.install(InputController.java:1127)
+    at bf.Main.main(Main.java:1085)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=307MB max=7924MB [gc] collections=3 time=17ms [q] mesher=0 upload=0 dirty=20%n[thread] thread=main state=RUNNABLE
+    at bf.world.World.initLight(World.java:579)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:476)
+    at bf.Main.main(Main.java:1131)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[FREEZE] 1.6 s - main thread unresponsive (phase=idle, phase age 1.6 s, frame gap 1.6 s)
+[heap] used=251MB max=7924MB [gc] collections=4 time=39ms [q] mesher=0 upload=0 dirty=25%n[thread] thread=main state=RUNNABLE
+    at bf.ui.rml.RmlUi.nLoadDocument(Native Method)
+    at bf.ui.rml.RmlUi.bootInternal(RmlUi.java:384)
+    at bf.ui.rml.RmlUi.boot(RmlUi.java:276)
+    at bf.ui.Ui.boot(Ui.java:124)
+    at bf.Main.main(Main.java:1683)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] no frames yet (menu/loading)
+[HITCH] 193 ms in phase=renderSubmit (phase for 138 ms, frame gap 193 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:889)
+    at bf.ui.Ui.update(Ui.java:303)
+    at bf.Main.main(Main.java:2507)
+[HITCH] 179 ms in phase=simTick (phase for 177 ms, frame gap 179 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 159 ms in phase=simTick (phase for 159 ms, frame gap 160 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 461 ms in phase=idle (phase for 3 ms, frame gap 461 ms) stack top:
+    at java.base/java.util.concurrent.Executors$RunnableAdapter.<init>(Executors.java:567)
+    at java.base/java.util.concurrent.Executors.callable(Executors.java:452)
+    at java.base/java.util.concurrent.FutureTask.<init>(FutureTask.java:152)
+    at java.base/java.util.concurrent.AbstractExecutorService.newTaskFor(AbstractExecutorService.java:98)
+    at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:122)
+    at bf.world.ChunkManager.submitMesh(ChunkManager.java:320)
+    at bf.world.ChunkManager.update(ChunkManager.java:628)
+    at bf.Main.main(Main.java:2317)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.0 s, frame gap 0.5 s)
+[heap] used=266MB max=7924MB [gc] collections=8 time=68ms [q] mesher=2 upload=2 dirty=73%n[thread] thread=main state=RUNNABLE
+    at java.base/jdk.internal.reflect.Reflection.getCallerClass(Native Method)
+    at java.base/java.security.AccessController.doPrivileged(AccessController.java:319)
+    at java.base/java.lang.reflect.Proxy$ProxyBuilder.build(Proxy.java:665)
+    at java.base/java.lang.reflect.Proxy.lambda$getProxyConstructor$0(Proxy.java:429)
+    at java.base/jdk.internal.loader.AbstractClassLoaderValue$Memoizer.get(AbstractClassLoaderValue.java:329)
+    at java.base/jdk.internal.loader.AbstractClassLoaderValue.computeIfAbsent(AbstractClassLoaderValue.java:205)
+    at java.base/java.lang.reflect.Proxy.getProxyConstructor(Proxy.java:427)
+    at java.base/java.lang.reflect.Proxy.newProxyInstance(Proxy.java:1034)
+    at java.base/sun.reflect.annotation.AnnotationParser$1.run(AnnotationParser.java:301)
+    at java.base/sun.reflect.annotation.AnnotationParser$1.run(AnnotationParser.java:299)
+    at java.base/java.security.AccessController.doPrivileged(AccessController.java:319)
+    at java.base/sun.reflect.annotation.AnnotationParser.annotationForMap(AnnotationParser.java:299)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseAnnotation2(AnnotationParser.java:288)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseAnnotations2(AnnotationParser.java:121)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseSelectAnnotations(AnnotationParser.java:102)
+    at java.base/sun.reflect.annotation.AnnotationType.<init>(AnnotationType.java:146)
+    at java.base/sun.reflect.annotation.AnnotationType.getInstance(AnnotationType.java:85)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseAnnotation2(AnnotationParser.java:262)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseAnnotations2(AnnotationParser.java:121)
+    at java.base/sun.reflect.annotation.AnnotationParser.parseAnnotations(AnnotationParser.java:73)
+    at java.base/java.lang.Class.createAnnotationData(Class.java:4248)
+    at java.base/java.lang.Class.annotationData(Class.java:4237)
+    at java.base/java.lang.Class.getAnnotation(Class.java:4120)
+    at jdk.jfr/jdk.jfr.AnnotationElement.<init>(AnnotationElement.java:132)
+    at jdk.jfr/jdk.jfr.AnnotationElement.<init>(AnnotationElement.java:218)
+    at jdk.jfr/jdk.jfr.internal.TypeLibrary.createStandardAnnotations(TypeLibrary.java:355)
+    at jdk.jfr/jdk.jfr.internal.TypeLibrary.createDurationField(TypeLibrary.java:95)
+    at jdk.jfr/jdk.jfr.internal.TypeLibrary.<clinit>(TypeLibrary.java:66)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.initializeJVMEventTypes(MetadataRepository.java:72)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.<init>(MetadataRepository.java:68)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 RUNNABLE%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING
+[HITCH] 185 ms in phase=simTick (phase for 184 ms, frame gap 185 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=290MB max=7924MB [gc] collections=8 time=68ms [q] mesher=2 upload=2 dirty=89%n[thread] thread=main state=BLOCKED
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING
+[hb] fps=2 avgMs=451.0 p95=623.3 max=623.3 | poll=0.8 tick=193.7 gen=0.0 light=0.0 meshUp=1.5 upload=0.0 save=0.0 render=253.4 swap=1.6 | gpu: sky=158 terr=0 water=0 post=8 total=0 | heap=278/7924MB gc=3/5ms | q: mesher=2 upload=2 dirty=75 loaded=75 | cpu=12% hitches=6
+[HITCH] 178 ms in phase=simTick (phase for 177 ms, frame gap 179 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 279 ms in phase=renderSubmit (phase for 1 ms, frame gap 280 ms) stack top:
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:3986)
+    at bf.gfx.Renderer.render(Renderer.java:2692)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 185 ms in phase=renderSubmit (phase for 6 ms, frame gap 186 ms) stack top:
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:2288)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2116)
+    at bf.gfx.Renderer.buildMachineMesh(Renderer.java:4279)
+    at bf.gfx.Renderer.render(Renderer.java:2692)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 176 ms in phase=simTick (phase for 176 ms, frame gap 177 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunk(World.java:163)
+    at bf.world.World.chunkAt(World.java:176)
+    at bf.world.World.isLoaded(World.java:241)
+    at bf.world.World.relightChannel(World.java:715)
+    at bf.world.World.relightCell(World.java:681)
+    at bf.world.World.processRelights(World.java:669)
+    at bf.Main.main(Main.java:1982)
+[hb] fps=4 avgMs=260.7 p95=1281.2 max=1281.2 | poll=0.2 tick=168.7 gen=0.0 light=0.0 meshUp=1.4 upload=2.4 save=0.0 render=87.2 swap=0.8 | gpu: sky=10 terr=4 water=0 post=6 total=0 | heap=420/7924MB gc=0/0ms | q: mesher=10 upload=10 dirty=98 loaded=110 | cpu=22% hitches=10
+[HITCH] 227 ms in phase=renderSubmit (phase for 22 ms, frame gap 227 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 189 ms in phase=renderSubmit (phase for 19 ms, frame gap 189 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 189 ms in phase=simTick (phase for 189 ms, frame gap 189 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[FREEZE] 0.5 s - main thread unresponsive (phase=renderSubmit, phase age 0.0 s, frame gap 0.5 s)
+[heap] used=387MB max=7924MB [gc] collections=14 time=83ms [q] mesher=17 upload=15 dirty=124%n[thread] thread=main state=RUNNABLE
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 187 ms in phase=simTick (phase for 186 ms, frame gap 187 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=407MB max=7924MB [gc] collections=14 time=83ms [q] mesher=17 upload=15 dirty=125%n[thread] thread=main state=BLOCKED
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=4 avgMs=275.8 p95=752.0 max=1281.2 | poll=0.2 tick=197.2 gen=0.0 light=0.0 meshUp=1.9 upload=2.2 save=0.0 render=73.6 swap=0.7 | gpu: sky=17 terr=4 water=1 post=7 total=0 | heap=431/7924MB gc=0/0ms | q: mesher=21 upload=19 dirty=134 loaded=157 | cpu=7% hitches=14
+[HITCH] 197 ms in phase=simTick (phase for 197 ms, frame gap 198 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=443MB max=7924MB [gc] collections=14 time=83ms [q] mesher=21 upload=19 dirty=139%n[thread] thread=main state=BLOCKED
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:507)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitDecorateTask$5(ChunkManager.java:187)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197a28.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 1.5 s - main thread unresponsive (phase=simTick, phase age 1.5 s, frame gap 1.5 s)
+[heap] used=479MB max=7924MB [gc] collections=14 time=83ms [q] mesher=21 upload=19 dirty=145%n[thread] thread=main state=BLOCKED
+    at bf.world.World.processRelights(World.java:653)
+    at bf.Main.main(Main.java:1982)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-3 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:593)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 RUNNABLE%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 150 ms in phase=simTick (phase for 150 ms, frame gap 151 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 301 ms in phase=renderSubmit (phase for 15 ms, frame gap 301 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=3 avgMs=323.9 p95=1281.2 max=1653.4 | poll=0.2 tick=248.9 gen=0.0 light=0.0 meshUp=2.4 upload=2.1 save=0.0 render=69.6 swap=0.7 | gpu: sky=6 terr=6 water=1 post=6 total=0 | heap=441/7924MB gc=0/0ms | q: mesher=38 upload=35 dirty=160 loaded=184 | cpu=13% hitches=17
+[HITCH] 171 ms in phase=simTick (phase for 171 ms, frame gap 172 ms) stack top:
+    at bf.world.World.processRelights(World.java:653)
+    at bf.Main.main(Main.java:1982)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=441MB max=7924MB [gc] collections=16 time=88ms [q] mesher=42 upload=38 dirty=202%n[thread] thread=main state=BLOCKED
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-2 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 193 ms in phase=simTick (phase for 193 ms, frame gap 194 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 151 ms in phase=simTick (phase for 151 ms, frame gap 151 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 201 ms in phase=renderSubmit (phase for 22 ms, frame gap 202 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=3 avgMs=316.2 p95=1281.2 max=1653.4 | poll=0.1 tick=248.4 gen=0.0 light=0.0 meshUp=2.6 upload=2.0 save=0.0 render=62.5 swap=0.6 | gpu: sky=7 terr=7 water=1 post=6 total=0 | heap=525/7924MB gc=0/0ms | q: mesher=64 upload=59 dirty=200 loaded=239 | cpu=8% hitches=21
+[HITCH] 193 ms in phase=simTick (phase for 193 ms, frame gap 194 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 294 ms in phase=idle (phase for 4 ms, frame gap 294 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:2612)
+[HITCH] 174 ms in phase=simTick (phase for 173 ms, frame gap 174 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 274 ms in phase=renderSubmit (phase for 0 ms, frame gap 275 ms) stack top:
+    at bf.gfx.Renderer.copyAndUploadSubregion(Renderer.java:1678)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1565)
+    at bf.gfx.Renderer.render(Renderer.java:2649)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 158 ms in phase=simTick (phase for 157 ms, frame gap 158 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 209 ms in phase=renderSubmit (phase for 16 ms, frame gap 209 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 178 ms in phase=simTick (phase for 178 ms, frame gap 178 ms) stack top:
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.remove(LongOpenHashSet.java:109)
+    at bf.world.World.processRelights(World.java:664)
+    at bf.Main.main(Main.java:1982)
+[HITCH] 328 ms in phase=renderSubmit (phase for 30 ms, frame gap 329 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 191 ms in phase=simTick (phase for 191 ms, frame gap 192 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 492 ms in phase=renderSubmit (phase for 29 ms, frame gap 492 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=3 avgMs=301.7 p95=1281.2 max=1653.4 | poll=0.1 tick=238.9 gen=0.0 light=0.0 meshUp=2.5 upload=1.9 save=0.0 render=57.6 swap=0.6 | gpu: sky=4 terr=6 water=2 post=6 total=0 | heap=580/7924MB gc=0/0ms | q: mesher=81 upload=74 dirty=237 loaded=290 | cpu=8% hitches=31
+[HITCH] 151 ms in phase=simTick (phase for 151 ms, frame gap 152 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=664MB max=7924MB [gc] collections=21 time=101ms [q] mesher=68 upload=58 dirty=227%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.remove(LongOpenHashSet.java:109)%n    at app//bf.world.World.enqueueRelight(World.java:475)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:595)%n    at app//bf.world.ChunkManager.lambda$submitDecorateTask$5(ChunkManager.java:187)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197a28.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[FREEZE] 1.5 s - main thread unresponsive (phase=simTick, phase age 1.5 s, frame gap 1.5 s)
+[heap] used=664MB max=7924MB [gc] collections=21 time=101ms [q] mesher=68 upload=58 dirty=227%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.remove(LongOpenHashSet.java:109)%n    at app//bf.world.World.enqueueRelight(World.java:475)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:595)%n    at app//bf.world.ChunkManager.lambda$submitDecorateTask$5(ChunkManager.java:187)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197a28.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=4 avgMs=269.7 p95=887.5 max=1653.4 | poll=0.1 tick=210.5 gen=0.0 light=0.0 meshUp=2.2 upload=1.8 save=0.0 render=54.5 swap=0.6 | gpu: sky=5 terr=4 water=1 post=5 total=0 | heap=660/7924MB gc=0/0ms | q: mesher=68 upload=58 dirty=227 loaded=290 | cpu=10% hitches=32
+[HITCH] 150 ms in phase=simTick (phase for 149 ms, frame gap 151 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 401 ms in phase=renderSubmit (phase for 21 ms, frame gap 402 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 188 ms in phase=simTick (phase for 187 ms, frame gap 188 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 338 ms in phase=idle (phase for 1 ms, frame gap 338 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:2612)
+[HITCH] 184 ms in phase=simTick (phase for 183 ms, frame gap 184 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 284 ms in phase=renderSubmit (phase for 5 ms, frame gap 285 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=3 avgMs=297.6 p95=1281.2 max=2223.9 | poll=0.1 tick=241.3 gen=0.0 light=0.0 meshUp=2.1 upload=1.8 save=0.0 render=51.7 swap=0.5 | gpu: sky=4 terr=6 water=1 post=68 total=0 | heap=614/7924MB gc=0/0ms | q: mesher=71 upload=59 dirty=254 loaded=335 | cpu=12% hitches=38
+[HITCH] 170 ms in phase=simTick (phase for 169 ms, frame gap 170 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 270 ms in phase=idle (phase for 1 ms, frame gap 270 ms) stack top:
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open0(Native Method)
+    at java.base/sun.nio.fs.UnixNativeDispatcher.open(UnixNativeDispatcher.java:72)
+    at java.base/sun.nio.fs.UnixChannelFactory.open(UnixChannelFactory.java:259)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:133)
+    at java.base/sun.nio.fs.UnixChannelFactory.newFileChannel(UnixChannelFactory.java:146)
+    at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:259)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+    at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+    at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:420)
+    at java.base/java.nio.file.Files.newInputStream(Files.java:160)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2910)
+    at java.base/java.nio.file.Files.newBufferedReader(Files.java:2943)
+    at java.base/jdk.internal.platform.CgroupUtil.lambda$readStringValue$1(CgroupUtil.java:67)
+    at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+    at java.base/jdk.internal.platform.CgroupUtil.readStringValue(CgroupUtil.java:69)
+[HITCH] 150 ms in phase=simTick (phase for 150 ms, frame gap 151 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=698MB max=7924MB [gc] collections=25 time=108ms [q] mesher=73 upload=60 dirty=261%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-2 (RUNNABLE) stack:%n    at app//bf.util.Noise.fbm3(Noise.java:162)%n    at app//bf.world.WorldGen.caveAt(WorldGen.java:409)%n    at app//bf.world.WorldGen.generateTerrain(WorldGen.java:322)%n    at app//bf.world.ChunkManager.lambda$submitTerrainTask$4(ChunkManager.java:119)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8137b48.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 156 ms in phase=simTick (phase for 156 ms, frame gap 157 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=627MB max=7924MB [gc] collections=26 time=111ms [q] mesher=78 upload=65 dirty=271%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-4 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:595)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 RUNNABLE%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=3 avgMs=310.7 p95=1281.2 max=2223.9 | poll=0.1 tick=255.2 gen=0.0 light=0.0 meshUp=2.2 upload=1.8 save=0.0 render=50.9 swap=0.5 | gpu: sky=4 terr=6 water=1 post=5 total=0 | heap=603/7924MB gc=1/3ms | q: mesher=78 upload=65 dirty=263 loaded=350 | cpu=6% hitches=42
+[HITCH] 156 ms in phase=renderSubmit (phase for 11 ms, frame gap 156 ms) stack top:
+    at bf.gfx.Renderer.render(Renderer.java:2751)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 156 ms in phase=simTick (phase for 155 ms, frame gap 157 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[hb] fps=4 avgMs=228.9 p95=924.7 max=2223.9 | poll=0.1 tick=192.3 gen=0.0 light=0.0 meshUp=1.7 upload=1.7 save=0.0 render=32.7 swap=0.4 | gpu: sky=14 terr=5 water=1 post=5 total=0 | heap=780/7924MB gc=0/0ms | q: mesher=43 upload=23 dirty=235 loaded=378 | cpu=12% hitches=44
+[HITCH] 165 ms in phase=simTick (phase for 162 ms, frame gap 165 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=928MB max=7924MB [gc] collections=31 time=122ms [q] mesher=26 upload=6 dirty=231%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-1 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.remove(LongOpenHashSet.java:109)%n    at app//bf.world.World.enqueueRelight(World.java:475)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:594)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=7 avgMs=142.7 p95=411.2 max=2223.9 | poll=0.1 tick=108.7 gen=0.0 light=0.0 meshUp=1.0 upload=1.9 save=0.0 render=30.5 swap=0.5 | gpu: sky=10 terr=5 water=0 post=5 total=0 | heap=920/7924MB gc=0/0ms | q: mesher=26 upload=6 dirty=231 loaded=396 | cpu=14% hitches=45
+[hb] fps=13 avgMs=77.2 p95=166.5 max=1100.8 | poll=0.1 tick=44.8 gen=0.0 light=0.0 meshUp=1.0 upload=1.7 save=0.0 render=29.1 swap=0.4 | gpu: sky=10 terr=3 water=1 post=3 total=0 | heap=782/7924MB gc=0/0ms | q: mesher=29 upload=5 dirty=239 loaded=451 | cpu=8% hitches=45
+[HITCH] 153 ms in phase=simTick (phase for 153 ms, frame gap 154 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=870MB max=7924MB [gc] collections=33 time=129ms [q] mesher=35 upload=9 dirty=246%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-3 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.remove(LongOpenHashSet.java:109)%n    at app//bf.world.World.enqueueRelight(World.java:475)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 BLOCKED%n  strata-gen-3 RUNNABLE%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 173 ms in phase=simTick (phase for 172 ms, frame gap 173 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[hb] fps=12 avgMs=86.2 p95=175.3 max=1100.8 | poll=0.1 tick=54.9 gen=0.0 light=0.0 meshUp=1.0 upload=1.4 save=0.0 render=28.4 swap=0.4 | gpu: sky=6 terr=3 water=1 post=3 total=0 | heap=783/7924MB gc=0/0ms | q: mesher=38 upload=10 dirty=261 loaded=495 | cpu=9% hitches=47
+[HITCH] 157 ms in phase=simTick (phase for 157 ms, frame gap 158 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:648)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 308 ms in phase=renderSubmit (phase for 3 ms, frame gap 308 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2757)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunk(World.java:163)
+    at bf.world.World.chunkAt(World.java:176)
+    at bf.world.World.getBlock(World.java:186)
+    at bf.gfx.Renderer.collectDynamicLights(Renderer.java:4531)
+    at bf.gfx.Renderer.render(Renderer.java:2701)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 191 ms in phase=simTick (phase for 191 ms, frame gap 192 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=959MB max=7924MB [gc] collections=34 time=134ms [q] mesher=61 upload=31 dirty=279%n[thread] thread=main state=BLOCKED
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:325)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-2 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:509)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitLightTask$6(ChunkManager.java:218)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197c88.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[HITCH] 197 ms in phase=meshSnapshot (phase for 0 ms, frame gap 197 ms) stack top:
+    at bf.world.MeshSnapshot.copy(MeshSnapshot.java:56)
+    at bf.world.MeshSnapshot.refill(MeshSnapshot.java:40)
+    at bf.world.ChunkManager.leaseSnapshot(ChunkManager.java:274)
+    at bf.world.ChunkManager.submitMesh(ChunkManager.java:303)
+    at bf.world.ChunkManager.update(ChunkManager.java:628)
+    at bf.Main.main(Main.java:2317)
+[HITCH] 152 ms in phase=simTick (phase for 151 ms, frame gap 152 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 252 ms in phase=renderSubmit (phase for 23 ms, frame gap 253 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=9 avgMs=109.2 p95=323.8 max=1100.8 | poll=0.1 tick=77.1 gen=0.0 light=0.0 meshUp=1.4 upload=1.3 save=0.0 render=28.9 swap=0.3 | gpu: sky=9 terr=4 water=2 post=4 total=0 | heap=825/7924MB gc=1/6ms | q: mesher=86 upload=55 dirty=311 loaded=561 | cpu=9% hitches=53
+[HITCH] 191 ms in phase=simTick (phase for 191 ms, frame gap 191 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 241 ms in phase=renderSubmit (phase for 6 ms, frame gap 242 ms) stack top:
+    at org.lwjgl.opengl.GL12C.nglTexSubImage3D(Native Method)
+    at org.lwjgl.opengl.GL12C.glTexSubImage3D(GL12C.java:279)
+    at bf.gfx.Renderer.uploadVox(Renderer.java:1829)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1574)
+    at bf.gfx.Renderer.render(Renderer.java:2649)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 172 ms in phase=renderSubmit (phase for 13 ms, frame gap 172 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=12 avgMs=86.7 p95=269.5 max=822.7 | poll=0.1 tick=56.6 gen=0.0 light=0.0 meshUp=1.2 upload=1.4 save=0.0 render=27.1 swap=0.3 | gpu: sky=3 terr=3 water=1 post=3 total=0 | heap=888/7924MB gc=0/0ms | q: mesher=45 upload=0 dirty=292 loaded=606 | cpu=9% hitches=56
+[HITCH] 161 ms in phase=renderSubmit (phase for 10 ms, frame gap 162 ms) stack top:
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:2271)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2116)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2082)
+    at bf.gfx.Renderer.renderBoxmodelEntity(Renderer.java:5646)
+    at bf.gfx.MobRenderer.buildEntityMeshes(MobRenderer.java:146)
+    at bf.gfx.Renderer.render(Renderer.java:2696)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=26 avgMs=37.9 p95=72.1 max=181.8 | poll=0.1 tick=12.1 gen=0.0 light=0.0 meshUp=0.3 upload=0.6 save=0.0 render=24.5 swap=0.3 | gpu: sky=9 terr=3 water=1 post=3 total=0 | heap=1125/7924MB gc=0/0ms | q: mesher=47 upload=0 dirty=322 loaded=643 | cpu=13% hitches=57
+[hb] fps=27 avgMs=37.5 p95=95.0 max=181.8 | poll=0.1 tick=11.9 gen=0.0 light=0.0 meshUp=0.2 upload=0.3 save=0.0 render=24.7 swap=0.2 | gpu: sky=9 terr=3 water=1 post=3 total=0 | heap=882/7924MB gc=0/0ms | q: mesher=53 upload=6 dirty=345 loaded=666 | cpu=15% hitches=57
+[HITCH] 195 ms in phase=simTick (phase for 194 ms, frame gap 196 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 246 ms in phase=idle (phase for 0 ms, frame gap 246 ms) stack top:
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntryAfterMiss(ThreadLocal.java:527)
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntry(ThreadLocal.java:504)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:187)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:172)
+    at bf.world.World.chunk(World.java:158)
+    at bf.world.ChunkManager.neighborsLit(ChunkManager.java:708)
+    at bf.world.ChunkManager.update(ChunkManager.java:699)
+    at bf.Main.main(Main.java:2317)
+[hb] fps=21 avgMs=47.0 p95=122.6 max=276.2 | poll=0.1 tick=15.8 gen=0.0 light=0.0 meshUp=0.2 upload=0.6 save=0.0 render=30.0 swap=0.4 | gpu: sky=11 terr=5 water=0 post=5 total=0 | heap=882/7924MB gc=0/0ms | q: mesher=48 upload=0 dirty=338 loaded=666 | cpu=2% hitches=59
+[HITCH] 158 ms in phase=simTick (phase for 158 ms, frame gap 158 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 208 ms in phase=renderSubmit (phase for 22 ms, frame gap 209 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=23 avgMs=43.1 p95=76.0 max=215.4 | poll=0.1 tick=13.1 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=29.3 swap=0.4 | gpu: sky=11 terr=3 water=0 post=3 total=0 | heap=1197/7924MB gc=0/0ms | q: mesher=52 upload=4 dirty=343 loaded=678 | cpu=7% hitches=61
+[HITCH] 153 ms in phase=simTick (phase for 153 ms, frame gap 153 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 353 ms in phase=renderSubmit (phase for 12 ms, frame gap 354 ms) stack top:
+    at org.lwjgl.opengl.GL11C.glDrawArrays(Native Method)
+    at bf.gfx.Renderer.drawStaticKitPass(Renderer.java:5927)
+    at bf.gfx.Renderer.render(Renderer.java:3299)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 152 ms in phase=simTick (phase for 152 ms, frame gap 152 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[hb] fps=18 avgMs=55.7 p95=143.0 max=374.4 | poll=0.1 tick=27.4 gen=0.0 light=0.0 meshUp=0.3 upload=0.4 save=0.0 render=27.2 swap=0.3 | gpu: sky=12 terr=5 water=1 post=4 total=0 | heap=1219/7924MB gc=0/0ms | q: mesher=59 upload=10 dirty=350 loaded=707 | cpu=10% hitches=64
+[HITCH] 184 ms in phase=simTick (phase for 184 ms, frame gap 184 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 284 ms in phase=renderSubmit (phase for 25 ms, frame gap 285 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 189 ms in phase=renderSubmit (phase for 26 ms, frame gap 190 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 240 ms in phase=idle (phase for 46 ms, frame gap 240 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:2612)
+[HITCH] 163 ms in phase=simTick (phase for 163 ms, frame gap 163 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 213 ms in phase=renderSubmit (phase for 30 ms, frame gap 214 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 196 ms in phase=simTick (phase for 196 ms, frame gap 197 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 297 ms in phase=renderSubmit (phase for 23 ms, frame gap 297 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 188 ms in phase=simTick (phase for 188 ms, frame gap 189 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[hb] fps=15 avgMs=65.1 p95=293.9 max=374.4 | poll=0.1 tick=36.0 gen=0.0 light=0.0 meshUp=0.5 upload=0.6 save=0.0 render=27.7 swap=0.3 | gpu: sky=12 terr=4 water=1 post=3 total=0 | heap=1038/7924MB gc=0/0ms | q: mesher=58 upload=8 dirty=356 loaded=727 | cpu=7% hitches=73
+[HITCH] 389 ms in phase=renderSubmit (phase for 14 ms, frame gap 389 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 156 ms in phase=simTick (phase for 156 ms, frame gap 157 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 307 ms in phase=renderSubmit (phase for 23 ms, frame gap 308 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 185 ms in phase=simTick (phase for 185 ms, frame gap 186 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.pour(FluidSystem.java:299)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:352)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 236 ms in phase=renderSubmit (phase for 24 ms, frame gap 236 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=13 avgMs=76.7 p95=307.8 max=406.9 | poll=0.1 tick=45.0 gen=0.0 light=0.0 meshUp=0.8 upload=1.1 save=0.0 render=29.4 swap=0.3 | gpu: sky=4 terr=5 water=0 post=4 total=0 | heap=1195/7924MB gc=0/0ms | q: mesher=60 upload=6 dirty=388 loaded=769 | cpu=5% hitches=78
+[HITCH] 179 ms in phase=simTick (phase for 179 ms, frame gap 180 ms) stack top:
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntryAfterMiss(ThreadLocal.java:527)
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntry(ThreadLocal.java:504)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:187)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:172)
+    at bf.world.World.chunk(World.java:158)
+    at bf.world.World.chunkAt(World.java:176)
+    at bf.world.World.getBlk(World.java:218)
+    at bf.world.World.relightChannel(World.java:704)
+    at bf.world.World.relightCell(World.java:682)
+    at bf.world.World.processRelights(World.java:669)
+    at bf.Main.main(Main.java:1982)
+[HITCH] 280 ms in phase=idle (phase for 2 ms, frame gap 280 ms) stack top:
+    at bf.world.save.SaveManager.shapesToBytes(SaveManager.java:548)
+    at bf.world.save.SaveManager.capture(SaveManager.java:931)
+    at bf.world.save.SaveManager.saveIfModified(SaveManager.java:878)
+    at bf.world.ChunkManager.update(ChunkManager.java:557)
+    at bf.Main.main(Main.java:2317)
+[HITCH] 155 ms in phase=renderSubmit (phase for 14 ms, frame gap 155 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=13 avgMs=74.4 p95=307.8 max=406.9 | poll=0.1 tick=42.0 gen=0.0 light=0.0 meshUp=0.7 upload=1.1 save=0.0 render=30.2 swap=0.3 | gpu: sky=12 terr=4 water=0 post=3 total=0 | heap=1019/7924MB gc=0/0ms | q: mesher=56 upload=0 dirty=399 loaded=789 | cpu=8% hitches=81
+[HITCH] 177 ms in phase=simTick (phase for 177 ms, frame gap 177 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 192 ms in phase=simTick (phase for 192 ms, frame gap 193 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 243 ms in phase=renderSubmit (phase for 10 ms, frame gap 243 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 180 ms in phase=simTick (phase for 180 ms, frame gap 181 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 280 ms in phase=renderSubmit (phase for 24 ms, frame gap 281 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 191 ms in phase=renderSubmit (phase for 11 ms, frame gap 192 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=13 avgMs=78.4 p95=271.6 max=320.1 | poll=0.1 tick=45.8 gen=0.0 light=0.0 meshUp=0.7 upload=0.9 save=0.0 render=30.6 swap=0.3 | gpu: sky=4 terr=5 water=0 post=3 total=0 | heap=1156/7924MB gc=0/0ms | q: mesher=61 upload=2 dirty=391 loaded=788 | cpu=2% hitches=87
+[hb] fps=21 avgMs=48.7 p95=91.5 max=288.0 | poll=0.1 tick=18.0 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.0 render=30.0 swap=0.3 | gpu: sky=7 terr=3 water=1 post=5 total=0 | heap=1087/7924MB gc=0/0ms | q: mesher=59 upload=0 dirty=394 loaded=788 | cpu=4% hitches=87
+[hb] fps=22 avgMs=45.8 p95=56.4 max=66.5 | poll=0.2 tick=6.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=38.5 swap=0.4 | gpu: sky=3 terr=10 water=0 post=5 total=0 | heap=1355/7924MB gc=0/0ms | q: mesher=59 upload=0 dirty=395 loaded=788 | cpu=1% hitches=87
+[HITCH] 158 ms in phase=renderSubmit (phase for 34 ms, frame gap 158 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 180 ms in phase=renderSubmit (phase for 52 ms, frame gap 181 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 180 ms in phase=simTick (phase for 179 ms, frame gap 180 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:425)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 430 ms in phase=vboUpload (phase for 0 ms, frame gap 431 ms) stack top:
+    at bf.world.gen.RegionFlora.acceptedAnchorsNear(RegionFlora.java:471)
+    at bf.world.gen.RegionFlora.provenanceAt(RegionFlora.java:417)
+    at bf.gfx.Renderer.kitCellSways(Renderer.java:1225)
+    at bf.gfx.Renderer.bakeKitMesh(Renderer.java:1153)
+    at bf.gfx.Renderer.uploadBuffers(Renderer.java:1374)
+    at bf.world.ChunkManager.drainFinished(ChunkManager.java:359)
+    at bf.world.ChunkManager.update(ChunkManager.java:535)
+    at bf.Main.main(Main.java:2317)
+[HITCH] 481 ms in phase=renderSubmit (phase for 42 ms, frame gap 481 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 167 ms in phase=renderSubmit (phase for 66 ms, frame gap 168 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=15 avgMs=66.8 p95=175.5 max=511.1 | poll=0.2 tick=18.9 gen=0.0 light=0.0 meshUp=0.2 upload=0.2 save=0.0 render=46.9 swap=0.4 | gpu: sky=4 terr=16 water=0 post=8 total=0 | heap=1288/7924MB gc=0/0ms | q: mesher=69 upload=9 dirty=390 loaded=791 | cpu=1% hitches=93
+[hb] fps=13 avgMs=77.3 p95=175.5 max=511.1 | poll=0.0 tick=16.4 gen=0.0 light=0.0 meshUp=0.2 upload=0.3 save=0.0 render=60.0 swap=0.2 | gpu: sky=3 terr=16 water=0 post=8 total=0 | heap=1484/7924MB gc=0/0ms | q: mesher=61 upload=0 dirty=382 loaded=791 | cpu=1% hitches=93
+[hb] fps=16 avgMs=62.7 p95=87.3 max=94.5 | poll=0.0 tick=2.7 gen=0.0 light=0.0 meshUp=0.0 upload=0.1 save=0.1 render=59.6 swap=0.2 | gpu: sky=4 terr=14 water=0 post=8 total=0 | heap=1124/7924MB gc=0/0ms | q: mesher=61 upload=0 dirty=382 loaded=791 | cpu=1% hitches=93
+[hb] fps=16 avgMs=61.6 p95=76.7 max=80.7 | poll=0.0 tick=2.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=58.9 swap=0.2 | gpu: sky=4 terr=15 water=0 post=9 total=0 | heap=1316/7924MB gc=0/0ms | q: mesher=61 upload=0 dirty=382 loaded=791 | cpu=0% hitches=93
+[hb] fps=14 avgMs=73.5 p95=101.3 max=113.8 | poll=0.1 tick=2.5 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=70.7 swap=0.2 | gpu: sky=3 terr=19 water=0 post=8 total=0 | heap=1464/7924MB gc=0/0ms | q: mesher=61 upload=0 dirty=382 loaded=791 | cpu=1% hitches=93
+[hb] fps=12 avgMs=80.6 p95=101.3 max=113.8 | poll=0.1 tick=2.6 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=77.6 swap=0.2 | gpu: sky=3 terr=14 water=0 post=8 total=0 | heap=1048/7924MB gc=0/0ms | q: mesher=61 upload=0 dirty=382 loaded=791 | cpu=1% hitches=93
+[HITCH] 154 ms in phase=simTick (phase for 154 ms, frame gap 155 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.removeFluid(FluidSystem.java:140)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:415)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1168MB max=7924MB [gc] collections=60 time=205ms [q] mesher=66 upload=5 dirty=399%n[thread] thread=main state=BLOCKED
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)%n[lock] main waits on java.lang.Object@5c8d072e held by strata-gen-1 (RUNNABLE) stack:%n    at app//bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)%n    at app//bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)%n    at app//bf.world.World.enqueueRelight(World.java:467)%n    at app//bf.world.World.enqueueRelightIfLit(World.java:507)%n    at app//bf.world.World.initLight(World.java:596)%n    at app//bf.world.ChunkManager.lambda$submitDecorateTask$5(ChunkManager.java:187)%n    at app//bf.world.ChunkManager$$Lambda/0x00007f73c8197a28.run(Unknown Source)%n    at java.base@21.0.11/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)%n    at java.base@21.0.11/java.util.concurrent.FutureTask.run(FutureTask.java:317)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)%n    at java.base@21.0.11/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)%n    at java.base@21.0.11/java.lang.Thread.runWith(Thread.java:1596)%n    at java.base@21.0.11/java.lang.Thread.run(Thread.java:1583)%n[threads]%n  main BLOCKED%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING%n  strata-save WAITING
+[hb] fps=12 avgMs=86.0 p95=113.8 max=182.4 | poll=0.1 tick=3.9 gen=0.0 light=0.0 meshUp=0.1 upload=0.0 save=0.1 render=81.6 swap=0.2 | gpu: sky=14 terr=22 water=0 post=12 total=0 | heap=1152/7924MB gc=0/0ms | q: mesher=66 upload=5 dirty=399 loaded=808 | cpu=6% hitches=94
+[HITCH] 155 ms in phase=renderSubmit (phase for 132 ms, frame gap 156 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=9 avgMs=111.9 p95=158.7 max=1539.2 | poll=0.1 tick=27.0 gen=0.0 light=0.0 meshUp=0.2 upload=0.4 save=0.2 render=83.8 swap=0.2 | gpu: sky=4 terr=17 water=0 post=8 total=0 | heap=1412/7924MB gc=0/0ms | q: mesher=65 upload=1 dirty=361 loaded=786 | cpu=1% hitches=95
+[hb] fps=10 avgMs=103.3 p95=158.7 max=1539.2 | poll=0.1 tick=27.0 gen=0.0 light=0.0 meshUp=0.3 upload=0.5 save=0.2 render=75.1 swap=0.2 | gpu: sky=3 terr=11 water=0 post=8 total=0 | heap=1127/7924MB gc=0/0ms | q: mesher=64 upload=0 dirty=353 loaded=786 | cpu=0% hitches=95
+[hb] fps=16 avgMs=61.4 p95=76.0 max=119.1 | poll=0.1 tick=2.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.1 render=58.4 swap=0.3 | gpu: sky=3 terr=12 water=0 post=8 total=0 | heap=1074/7924MB gc=0/0ms | q: mesher=64 upload=0 dirty=353 loaded=786 | cpu=1% hitches=95
+[HITCH] 154 ms in phase=renderSubmit (phase for 151 ms, frame gap 155 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:889)
+    at bf.ui.Ui.update(Ui.java:303)
+    at bf.Main.main(Main.java:2507)
+[hb] fps=18 avgMs=55.5 p95=62.8 max=164.0 | poll=0.2 tick=2.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=52.7 swap=0.3 | gpu: sky=3 terr=14 water=0 post=8 total=0 | heap=1294/7924MB gc=0/0ms | q: mesher=64 upload=0 dirty=353 loaded=786 | cpu=2% hitches=96
+[hb] fps=16 avgMs=60.9 p95=83.2 max=164.0 | poll=0.1 tick=2.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.1 render=58.2 swap=0.2 | gpu: sky=4 terr=16 water=3 post=8 total=0 | heap=1506/7924MB gc=0/0ms | q: mesher=64 upload=0 dirty=353 loaded=786 | cpu=1% hitches=96
+[HITCH] 163 ms in phase=renderSubmit (phase for 25 ms, frame gap 163 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=14 avgMs=69.0 p95=83.9 max=208.6 | poll=0.1 tick=5.9 gen=0.0 light=0.0 meshUp=0.1 upload=0.0 save=0.1 render=62.6 swap=0.2 | gpu: sky=11 terr=12 water=2 post=7 total=0 | heap=1134/7924MB gc=0/0ms | q: mesher=69 upload=4 dirty=354 loaded=789 | cpu=7% hitches=97
+[hb] fps=13 avgMs=78.6 p95=123.4 max=208.6 | poll=0.1 tick=7.1 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.1 render=70.9 swap=0.2 | gpu: sky=5 terr=27 water=3 post=11 total=0 | heap=1366/7924MB gc=0/0ms | q: mesher=67 upload=0 dirty=347 loaded=789 | cpu=1% hitches=97
+[HITCH] 190 ms in phase=autosave (phase for 2 ms, frame gap 191 ms) stack top:
+    at bf.world.save.SaveManager.heightsToBytes(SaveManager.java:607)
+    at bf.world.save.SaveManager.capture(SaveManager.java:932)
+    at bf.world.save.SaveManager.submitAutosave(SaveManager.java:952)
+    at bf.Main.main(Main.java:2676)
+[HITCH] 152 ms in phase=renderSubmit (phase for 139 ms, frame gap 153 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 165 ms in phase=renderSubmit (phase for 159 ms, frame gap 166 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 169 ms in phase=renderSubmit (phase for 162 ms, frame gap 170 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 180 ms in phase=renderSubmit (phase for 163 ms, frame gap 180 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 169 ms in phase=renderSubmit (phase for 145 ms, frame gap 170 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 164 ms in phase=renderSubmit (phase for 156 ms, frame gap 164 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=10 avgMs=96.2 p95=197.6 max=208.6 | poll=0.1 tick=8.3 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.2 render=87.2 swap=0.2 | gpu: sky=5 terr=38 water=2 post=14 total=0 | heap=1466/7924MB gc=0/0ms | q: mesher=67 upload=0 dirty=347 loaded=789 | cpu=1% hitches=104
+[hb] fps=10 avgMs=104.5 p95=197.6 max=208.6 | poll=0.1 tick=8.6 gen=0.0 light=0.0 meshUp=0.1 upload=0.1 save=0.2 render=95.1 swap=0.2 | gpu: sky=4 terr=20 water=0 post=8 total=0 | heap=947/7924MB gc=0/0ms | q: mesher=67 upload=0 dirty=347 loaded=789 | cpu=1% hitches=104
+[hb] fps=10 avgMs=104.4 p95=190.8 max=208.2 | poll=0.1 tick=4.3 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.2 render=99.4 swap=0.2 | gpu: sky=17 terr=19 water=0 post=8 total=0 | heap=1155/7924MB gc=0/0ms | q: mesher=70 upload=3 dirty=368 loaded=810 | cpu=5% hitches=104
+[HITCH] 152 ms in phase=simTick (phase for 152 ms, frame gap 153 ms) stack top:
+    at bf.world.World.enqueueRelight(World.java:464)
+    at bf.world.FluidSystem.setFluid(FluidSystem.java:120)
+    at bf.world.FluidSystem.pour(FluidSystem.java:290)
+    at bf.world.FluidSystem.updateFluid(FluidSystem.java:391)
+    at bf.world.FluidSystem.tick(FluidSystem.java:104)
+    at bf.world.World.tickFluid(World.java:836)
+    at bf.Main.main(Main.java:1969)
+[HITCH] 353 ms in phase=renderSubmit (phase for 37 ms, frame gap 353 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 167 ms in phase=simTick (phase for 166 ms, frame gap 167 ms) stack top:
+    at bf.world.World.relightQueueSize(World.java:647)
+    at bf.Main.main(Main.java:1981)
+[HITCH] 317 ms in phase=renderSubmit (phase for 4 ms, frame gap 318 ms) stack top:
+    at org.lwjgl.opengl.GL12C.nglTexSubImage3D(Native Method)
+    at org.lwjgl.opengl.GL12C.glTexSubImage3D(GL12C.java:279)
+    at bf.gfx.Renderer.uploadVox(Renderer.java:1826)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1574)
+    at bf.gfx.Renderer.render(Renderer.java:2649)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=9 avgMs=109.1 p95=203.0 max=406.8 | poll=0.1 tick=15.4 gen=0.0 light=0.0 meshUp=0.3 upload=0.2 save=0.2 render=92.6 swap=0.2 | gpu: sky=10 terr=20 water=0 post=8 total=0 | heap=1027/7924MB gc=0/0ms | q: mesher=81 upload=12 dirty=338 loaded=789 | cpu=2% hitches=108
+[hb] fps=9 avgMs=106.1 p95=148.5 max=406.8 | poll=0.1 tick=15.5 gen=0.0 light=0.0 meshUp=0.3 upload=0.3 save=0.2 render=89.4 swap=0.3 | gpu: sky=10 terr=33 water=0 post=11 total=0 | heap=1195/7924MB gc=0/0ms | q: mesher=72 upload=0 dirty=326 loaded=789 | cpu=1% hitches=108
+[HITCH] 154 ms in phase=renderSubmit (phase for 138 ms, frame gap 154 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 163 ms in phase=renderSubmit (phase for 152 ms, frame gap 163 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 158 ms in phase=renderSubmit (phase for 148 ms, frame gap 159 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 172 ms in phase=renderSubmit (phase for 160 ms, frame gap 172 ms) stack top:
+    at org.lwjgl.opengl.GL15C.nglGetBufferSubData(Native Method)
+    at org.lwjgl.opengl.GL15C.glGetBufferSubData(GL15C.java:536)
+    at bf.gfx.Renderer.runEyeAdaptation(Renderer.java:6001)
+    at bf.gfx.Renderer.render(Renderer.java:3670)
+    at bf.Main.main(Main.java:2398)
+[HITCH] 193 ms in phase=renderSubmit (phase for 178 ms, frame gap 193 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:889)
+    at bf.ui.Ui.update(Ui.java:303)
+    at bf.Main.main(Main.java:2507)
+[HITCH] 172 ms in phase=renderSubmit (phase for 162 ms, frame gap 173 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:889)
+    at bf.ui.Ui.update(Ui.java:303)
+    at bf.Main.main(Main.java:2507)
+[hb] fps=8 avgMs=121.9 p95=195.8 max=406.8 | poll=0.1 tick=16.6 gen=0.0 light=0.0 meshUp=0.3 upload=0.3 save=0.2 render=104.1 swap=0.3 | gpu: sky=5 terr=38 water=0 post=13 total=0 | heap=1291/7924MB gc=0/0ms | q: mesher=72 upload=0 dirty=326 loaded=789 | cpu=1% hitches=114
+[hb] fps=8 avgMs=130.8 p95=195.8 max=406.8 | poll=0.1 tick=16.9 gen=0.0 light=0.0 meshUp=0.3 upload=0.3 save=0.3 render=112.5 swap=0.4 | gpu: sky=5 terr=34 water=0 post=11 total=0 | heap=1439/7924MB gc=0/0ms | q: mesher=72 upload=0 dirty=327 loaded=789 | cpu=1% hitches=114
+=== final summary Sat Dec 26 19:08:36 WIB 2026 ===
+[sum] uptime=97.8s frames=2726 avgFps=11.3 hitches=114 freezes=17
+[sum] phase totals: glfwPollEvents=240ms simTick=133403ms meshSnapshot=1574ms vboUpload=1742ms autosave=189ms renderSubmit=152326ms glfwSwapBuffers=883ms 
+[tail] last 60 frames:
+  f=   99.71 gpu=  0.0 heap=1055/7924MB gc=0/0ms q=75/4 hitch=false
+  f=   87.51 gpu=  0.0 heap=1063/7924MB gc=0/0ms q=73/1 hitch=false
+  f=  105.88 gpu=  0.0 heap=1079/7924MB gc=0/0ms q=73/1 hitch=false
+  f=  118.34 gpu=  0.0 heap=1087/7924MB gc=0/0ms q=73/1 hitch=false
+  f=  101.39 gpu=  0.0 heap=1099/7924MB gc=0/0ms q=73/1 hitch=false
+  f=   99.76 gpu=  0.0 heap=1107/7924MB gc=0/0ms q=73/1 hitch=false
+  f=  100.58 gpu=  0.0 heap=1115/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  101.21 gpu=  0.0 heap=1123/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  114.72 gpu=  0.0 heap=1135/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  113.95 gpu=  0.0 heap=1143/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  130.75 gpu=  0.0 heap=1151/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  128.82 gpu=  0.0 heap=1163/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  148.46 gpu=  0.0 heap=1171/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  145.37 gpu=  0.0 heap=1179/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  145.66 gpu=  0.0 heap=1187/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  151.15 gpu=  0.0 heap=1195/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  160.73 gpu=  0.0 heap=1207/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  188.89 gpu=  0.0 heap=1215/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  203.52 gpu=  0.0 heap=1223/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  167.15 gpu=  0.0 heap=1235/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  167.23 gpu=  0.0 heap=1239/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  177.49 gpu=  0.0 heap=1251/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  194.06 gpu=  0.0 heap=1259/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  175.44 gpu=  0.0 heap=1267/7924MB gc=0/0ms q=72/0 hitch=true
+  f=  195.76 gpu=  0.0 heap=1279/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  158.25 gpu=  0.0 heap=1283/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  143.33 gpu=  0.0 heap=1291/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  133.81 gpu=  0.0 heap=1303/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  115.85 gpu=  0.0 heap=1311/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  124.15 gpu=  0.0 heap=1319/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  111.06 gpu=  0.0 heap=1327/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  112.07 gpu=  0.0 heap=1339/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  102.34 gpu=  0.0 heap=1347/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  100.83 gpu=  0.0 heap=1355/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  107.30 gpu=  0.0 heap=1363/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  110.03 gpu=  0.0 heap=1371/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  109.87 gpu=  0.0 heap=1379/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   98.07 gpu=  0.0 heap=1387/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   97.96 gpu=  0.0 heap=1395/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  102.55 gpu=  0.0 heap=1403/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   99.45 gpu=  0.0 heap=1415/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  147.29 gpu=  0.0 heap=1423/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  133.23 gpu=  0.0 heap=1431/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  138.08 gpu=  0.0 heap=1439/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  136.18 gpu=  0.0 heap=1451/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  132.26 gpu=  0.0 heap=1455/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  132.61 gpu=  0.0 heap=1467/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  155.53 gpu=  0.0 heap=1475/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  125.73 gpu=  0.0 heap=1483/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  126.31 gpu=  0.0 heap=1491/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  115.58 gpu=  0.0 heap=1503/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  112.80 gpu=  0.0 heap=1511/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  101.58 gpu=  0.0 heap=1519/7924MB gc=0/0ms q=72/0 hitch=false
+  f=  100.83 gpu=  0.0 heap=1527/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   99.03 gpu=  0.0 heap=1535/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   95.45 gpu=  0.0 heap=1543/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   88.90 gpu=  0.0 heap=1551/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   97.60 gpu=  0.0 heap=1559/7924MB gc=0/0ms q=72/0 hitch=false
+  f=   92.45 gpu=  0.0 heap=913/7924MB gc=1/3ms q=72/0 hitch=false
+  f=  104.62 gpu=  0.0 heap=925/7924MB gc=0/0ms q=72/0 hitch=false
+=== end of log ===

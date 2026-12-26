@@ -1,0 +1,543 @@
+== persistence_probe.sh start 2026-12-23T08:37:20+00:00 ==
+
+== STEP 1: javac PersistenceProbe (no existing source edited) ==
+
+================= MODE settings_roundtrip (temp cwd: /tmp/strata_persist_settings_roundtrip_QjDUD5) =================
+[probe] mode=settings_roundtrip cwd=/tmp/strata_persist_settings_roundtrip_QjDUD5 java=21.0.13.1
+[probe] settings file under test: /tmp/strata_persist_settings_roundtrip_QjDUD5/settings.json
+CHECK PASS registry exposes rows | rows=43
+CHECK PASS preset apply (stagePreset low) returns zero failures | []
+CHECK PASS preset path: LOW flat state persisted (ssr=false, gi/shadow/bloom idx=0.0) | ssr=false gi=0.0 shadow=0.0 bloom=0.0
+CHECK PASS stage graphics.renderScale = 75.0 | 
+CHECK PASS stage graphics.shadowQuality = LOW | 
+CHECK PASS stage graphics.voxelGiQuality = STANDARD | 
+CHECK PASS stage graphics.bloomQuality = HIGH | 
+CHECK PASS stage graphics.bloomIntensity = 1.0 | 
+CHECK PASS stage graphics.ssr = false | 
+CHECK PASS stage graphics.gtao = false | 
+CHECK PASS stage graphics.taa = false | 
+CHECK PASS stage graphics.sharpenStrength = 1.0 | 
+CHECK PASS stage graphics.pom = true | 
+CHECK PASS stage graphics.fog = false | 
+CHECK PASS stage graphics.waterWaves = false | 
+CHECK PASS stage graphics.textureQuality = TRILINEAR | 
+CHECK PASS stage graphics.vignette = false | 
+CHECK PASS stage camera.fov = 83.0 | 
+CHECK PASS stage camera.exposure = 1.65 | 
+CHECK PASS stage camera.feelShake = 75.0 | 
+CHECK PASS stage camera.feelRoll = 75.0 | 
+CHECK PASS stage camera.feelFovKick = 75.0 | 
+CHECK PASS stage camera.feelBob = 75.0 | 
+CHECK PASS stage camera.feelHitstop = 75.0 | 
+CHECK PASS stage camera.feelFlash = 50.0 | 
+CHECK PASS stage camera.tpDistance = 5.5 | 
+CHECK PASS stage camera.tpShoulder = 0.3 | 
+CHECK PASS stage camera.tpCombatZoom = false | 
+CHECK PASS stage display.uiScale = 100% | 
+CHECK PASS stage display.renderDistance = 14.0 | 
+CHECK PASS stage display.frameCap = 135.0 | 
+CHECK PASS stage display.vsync = true | 
+CHECK PASS stage display.mode = borderless | 
+[probe] NOTE row not staged (only options == default): display.resolution (1280x720)
+[probe] NOTE row not staged (only options == default): display.refresh (60 Hz)
+[probe] NOTE row not staged (only options == default): display.monitor (DISPLAY 1)
+CHECK PASS stage display.gpuMode = integrated (dri prime) | 
+CHECK PASS stage audio.masterGain = 1.0 | 
+CHECK PASS stage audio.sfxGain = 50.0 | 
+CHECK PASS stage audio.ambientGain = 50.0 | 
+CHECK PASS stage audio.uiGain = 50.0 | 
+CHECK PASS stage audio.uiTicks = false | 
+CHECK PASS stage sim.timeScale = 75% | 
+CHECK PASS stage sim.freezeTime = true | 
+CHECK PASS stage sim.autosaveSec = 165.0 | 
+CHECK PASS apply() returns zero failures | []
+CHECK FAIL BUG-PROBE display family: applyDisplayFamily persists the KEEP choice (display.modeIdx must be 1.0 for borderless) | display.modeIdx=0.0
+CHECK PASS stage display.uiScale 150% | 
+[probe] uiScale raw disk value after 150% apply: 1.5
+CHECK PASS uiScale on disk is RATIO 1.5 after staging 150% (not percent 150.0) | raw=1.5
+CHECK PASS stage display.uiScale 125% | 
+[probe] uiScale raw disk line: "uiScale":1.25
+CHECK PASS R29 uiScale: settings.json holds "uiScale":1.25 (RATIO), NOT 125.0/200% | raw uiScale=1.25
+[probe] settings.json content after applies:
+SETTINGS_JSON sharpen=true
+SETTINGS_JSON simFreezeTime=true
+SETTINGS_JSON vignette=false
+SETTINGS_JSON tpCombatZoom=false
+SETTINGS_JSON vsync=true
+SETTINGS_JSON manualPreset=false
+SETTINGS_JSON gtao=false
+SETTINGS_JSON waterWaves=false
+SETTINGS_JSON pom=true
+SETTINGS_JSON rtgi=true
+SETTINGS_JSON denoise=true
+SETTINGS_JSON ssr=false
+SETTINGS_JSON bloom=true
+SETTINGS_JSON bloomHigh=true
+SETTINGS_JSON uiTicks=false
+SETTINGS_JSON taa=false
+SETTINGS_JSON shadows=true
+SETTINGS_JSON fog=false
+SETTINGS_JSON feelHitstopScale=75.0
+SETTINGS_JSON giQualityIdx=1.0
+SETTINGS_JSON simAutosaveSec=165.0
+SETTINGS_JSON feelFovKickScale=75.0
+SETTINGS_JSON display.refreshIdx=0.0
+SETTINGS_JSON shadowQualityIdx=1.0
+SETTINGS_JSON fov=83.0
+SETTINGS_JSON sharpenStrength=1.0
+SETTINGS_JSON feelShakeScale=75.0
+SETTINGS_JSON tpDistance=5.5
+SETTINGS_JSON frameCap=135.0
+SETTINGS_JSON display.resIdx=0.0
+SETTINGS_JSON simTimeScaleIdx=1.0
+SETTINGS_JSON feelFlashClamp=50.0
+SETTINGS_JSON scalePct=75
+SETTINGS_JSON audio.uiGain=50.0
+SETTINGS_JSON bloomQualityIdx=2.0
+SETTINGS_JSON audio.ambientGain=50.0
+SETTINGS_JSON bloomIntensity=1.0
+SETTINGS_JSON audio.sfxGain=50.0
+SETTINGS_JSON feelBobScale=75.0
+SETTINGS_JSON textureQualityIdx=1.0
+SETTINGS_JSON display.modeIdx=0.0
+SETTINGS_JSON masterGain=1.0
+SETTINGS_JSON uiScale=1.25
+SETTINGS_JSON tpShoulder=0.3
+SETTINGS_JSON exposure=1.65
+SETTINGS_JSON renderDistance=14.0
+SETTINGS_JSON display.monitorIdx=0.0
+SETTINGS_JSON gpuMode=1.0
+SETTINGS_JSON feelRollScale=75.0
+SETTINGS_JSON preset="low"
+CHECK PASS special key taa persists as boolean "taa":false | raw=false
+CHECK PASS special key exposure persists as number 1.65 | raw=1.65
+CHECK PASS special key shadowQualityIdx persists as index 1.0 | raw=1.0
+CHECK PASS special key preset persists as string "low" | raw="low"
+CHECK FAIL BUG-PROBE feel consumer: FeelSettings.shakeScale == row/100 (0.75) | actual=75.0 (FeelSettings law: 1.0 = canon, range 0..1.5)
+CHECK FAIL BUG-PROBE photosensitivity consumer: FeelSettings.flashClamp == row/100 (0.5) | actual=50.0 (flashClamp law: 0..1)
+CHECK FAIL BUG-PROBE bloom consumer: Settings.bloomIntensity() == row/100 (0.01) | actual=1.0 (Settings.bloomIntensity clamps 0..2)
+CHECK PASS control: tpDistance consumer is raw meters (unit-consistent row) | actual=5.5 row=5.5
+[probe] spawning child JVM: /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xmx1024m -cp /home/z/my-project/blockforge/build/classes:/home/z/my-project/blockforge/lib/* bf.debug.PersistenceProbe settings_child_dump  (cwd=/tmp/strata_persist_settings_roundtrip_QjDUD5)
+CHILD_OUT | [probe] mode=settings_child_dump cwd=/tmp/strata_persist_settings_roundtrip_QjDUD5 java=21.0.13.1
+CHILD_OUT | CHILD_CWD /tmp/strata_persist_settings_roundtrip_QjDUD5
+CHILD_OUT | CHILD_SETTINGS_JSON {"sharpen":true,"simFreezeTime":true,"vignette":false,"tpCombatZoom":false,"vsync":true,"manualPreset":false,"gtao":false,"waterWaves":false,"pom":true,"rtgi":true,"denoise":true,"ssr":false,"bloom":true,"bloomHigh":true,"uiTicks":false,"taa":false,"shadows":true,"fog":false,"feelHitstopScale":75.0,"giQualityIdx":1.0,"simAutosaveSec":165.0,"feelFovKickScale":75.0,"display.refreshIdx":0.0,"shadowQualityIdx":1.0,"fov":83.0,"sharpenStrength":1.0,"feelShakeScale":75.0,"tpDistance":5.5,"frameCap":135.0,"display.resIdx":0.0,"simTimeScaleIdx":1.0,"feelFlashClamp":50.0,"scalePct":75,"audio.uiGain":50.0,"bloomQualityIdx":2.0,"audio.ambientGain":50.0,"bloomIntensity":1.0,"audio.sfxGain":50.0,"feelBobScale":75.0,"textureQualityIdx":1.0,"display.modeIdx":0.0,"masterGain":1.0,"uiScale":1.25,"tpShoulder":0.3,"exposure":1.65,"renderDistance":14.0,"display.monitorIdx":0.0,"gpuMode":1.0,"feelRollScale":75.0,"preset":"low"}
+CHILD_OUT | CHILD loadedFromFile=true
+CHILD_OUT | ROW graphics.qualityTier applied=custom
+CHILD_OUT | ROW graphics.renderScale applied=75.0
+CHILD_OUT | ROW graphics.shadowQuality applied=LOW
+CHILD_OUT | ROW graphics.voxelGiQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomQuality applied=HIGH
+CHILD_OUT | ROW graphics.bloomIntensity applied=1.0
+CHILD_OUT | ROW graphics.ssr applied=false
+CHILD_OUT | ROW graphics.gtao applied=false
+CHILD_OUT | ROW graphics.taa applied=false
+CHILD_OUT | ROW graphics.sharpenStrength applied=1.0
+CHILD_OUT | ROW graphics.pom applied=true
+CHILD_OUT | ROW graphics.fog applied=false
+CHILD_OUT | ROW graphics.waterWaves applied=false
+CHILD_OUT | ROW graphics.textureQuality applied=TRILINEAR
+CHILD_OUT | ROW graphics.vignette applied=false
+CHILD_OUT | ROW camera.fov applied=83.0
+CHILD_OUT | ROW camera.exposure applied=1.65
+CHILD_OUT | ROW camera.feelShake applied=75.0
+CHILD_OUT | ROW camera.feelRoll applied=75.0
+CHILD_OUT | ROW camera.feelFovKick applied=75.0
+CHILD_OUT | ROW camera.feelBob applied=75.0
+CHILD_OUT | ROW camera.feelHitstop applied=75.0
+CHILD_OUT | ROW camera.feelFlash applied=50.0
+CHILD_OUT | ROW camera.tpDistance applied=5.5
+CHILD_OUT | ROW camera.tpShoulder applied=0.3
+CHILD_OUT | ROW camera.tpCombatZoom applied=false
+CHILD_OUT | ROW display.uiScale applied=125%
+CHILD_OUT | ROW display.renderDistance applied=14.0
+CHILD_OUT | ROW display.frameCap applied=135.0
+CHILD_OUT | ROW display.vsync applied=true
+CHILD_OUT | ROW display.mode applied=windowed
+CHILD_OUT | ROW display.resolution applied=1280x720
+CHILD_OUT | ROW display.refresh applied=60 Hz
+CHILD_OUT | ROW display.monitor applied=DISPLAY 1
+CHILD_OUT | ROW display.gpuMode applied=integrated (dri prime)
+CHILD_OUT | ROW audio.masterGain applied=100.0
+CHILD_OUT | ROW audio.sfxGain applied=50.0
+CHILD_OUT | ROW audio.ambientGain applied=50.0
+CHILD_OUT | ROW audio.uiGain applied=50.0
+CHILD_OUT | ROW audio.uiTicks applied=false
+CHILD_OUT | ROW sim.timeScale applied=75%
+CHILD_OUT | ROW sim.freezeTime applied=true
+CHILD_OUT | ROW sim.autosaveSec applied=165.0
+CHILD_OUT | DUMP_OK 43
+CHILD_OUT | SUMMARY mode=settings_child_dump passed=0 failed=0
+CHILD_OUT | 
+CHECK PASS child dump exited 0 | exit=0
+CHECK PASS child dumped all 43 rows | childRows=43
+[probe] qualityTier expected (Settings.detectPreset of the persisted flat state, the registry truth law) = custom ; detectStagedPreset() = custom
+CHECK PASS row graphics.qualityTier child==parent | expected=custom actual=custom
+CHECK PASS row graphics.renderScale child==parent | expected=75.0 actual=75.0
+CHECK PASS row graphics.shadowQuality child==parent | expected=LOW actual=LOW
+CHECK PASS row graphics.voxelGiQuality child==parent | expected=STANDARD actual=STANDARD
+CHECK PASS row graphics.bloomQuality child==parent | expected=HIGH actual=HIGH
+CHECK PASS row graphics.bloomIntensity child==parent | expected=1.0 actual=1.0
+CHECK PASS row graphics.ssr child==parent | expected=false actual=false
+CHECK PASS row graphics.gtao child==parent | expected=false actual=false
+CHECK PASS row graphics.taa child==parent | expected=false actual=false
+CHECK PASS row graphics.sharpenStrength child==parent | expected=1.0 actual=1.0
+CHECK PASS row graphics.pom child==parent | expected=true actual=true
+CHECK PASS row graphics.fog child==parent | expected=false actual=false
+CHECK PASS row graphics.waterWaves child==parent | expected=false actual=false
+CHECK PASS row graphics.textureQuality child==parent | expected=TRILINEAR actual=TRILINEAR
+CHECK PASS row graphics.vignette child==parent | expected=false actual=false
+CHECK PASS row camera.fov child==parent | expected=83.0 actual=83.0
+CHECK PASS row camera.exposure child==parent | expected=1.65 actual=1.65
+CHECK PASS row camera.feelShake child==parent | expected=75.0 actual=75.0
+CHECK PASS row camera.feelRoll child==parent | expected=75.0 actual=75.0
+CHECK PASS row camera.feelFovKick child==parent | expected=75.0 actual=75.0
+CHECK PASS row camera.feelBob child==parent | expected=75.0 actual=75.0
+CHECK PASS row camera.feelHitstop child==parent | expected=75.0 actual=75.0
+CHECK PASS row camera.feelFlash child==parent | expected=50.0 actual=50.0
+CHECK PASS row camera.tpDistance child==parent | expected=5.5 actual=5.5
+CHECK PASS row camera.tpShoulder child==parent | expected=0.3 actual=0.3
+CHECK PASS row camera.tpCombatZoom child==parent | expected=false actual=false
+CHECK PASS row display.uiScale child==parent | expected=125% actual=125%
+CHECK PASS row display.renderDistance child==parent | expected=14.0 actual=14.0
+CHECK PASS row display.frameCap child==parent | expected=135.0 actual=135.0
+CHECK PASS row display.vsync child==parent | expected=true actual=true
+CHECK FAIL row display.mode child==parent | expected=borderless actual=windowed
+CHECK PASS row display.resolution child==parent | expected=1280x720 actual=1280x720
+CHECK PASS row display.refresh child==parent | expected=60 Hz actual=60 Hz
+CHECK PASS row display.monitor child==parent | expected=DISPLAY 1 actual=DISPLAY 1
+CHECK PASS row display.gpuMode child==parent | expected=integrated (dri prime) actual=integrated (dri prime)
+CHECK FAIL row audio.masterGain child==parent | expected=1.0 actual=100.0
+CHECK PASS row audio.sfxGain child==parent | expected=50.0 actual=50.0
+CHECK PASS row audio.ambientGain child==parent | expected=50.0 actual=50.0
+CHECK PASS row audio.uiGain child==parent | expected=50.0 actual=50.0
+CHECK PASS row audio.uiTicks child==parent | expected=false actual=false
+CHECK PASS row sim.timeScale child==parent | expected=75% actual=75%
+CHECK PASS row sim.freezeTime child==parent | expected=true actual=true
+CHECK PASS row sim.autosaveSec child==parent | expected=165.0 actual=165.0
+CHECK PASS R29 uiScale child row reads 125% and NOT 200% | child=125%
+[probe] legacy healing dir: /tmp/strata_persist_legacy1169021074421158742
+[probe] spawning child JVM: /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xmx1024m -cp /home/z/my-project/blockforge/build/classes:/home/z/my-project/blockforge/lib/* bf.debug.PersistenceProbe settings_child_dump  (cwd=/tmp/strata_persist_legacy1169021074421158742)
+CHILD_OUT | [probe] mode=settings_child_dump cwd=/tmp/strata_persist_legacy1169021074421158742 java=21.0.13.1
+CHILD_OUT | CHILD_CWD /tmp/strata_persist_legacy1169021074421158742
+CHILD_OUT | CHILD_SETTINGS_JSON {"uiScale":125.0,"preset":"medium","taa":true}
+CHILD_OUT | CHILD loadedFromFile=true
+CHILD_OUT | ROW graphics.qualityTier applied=custom
+CHILD_OUT | ROW graphics.renderScale applied=100.0
+CHILD_OUT | ROW graphics.shadowQuality applied=HIGH
+CHILD_OUT | ROW graphics.voxelGiQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomIntensity applied=100.0
+CHILD_OUT | ROW graphics.ssr applied=true
+CHILD_OUT | ROW graphics.gtao applied=true
+CHILD_OUT | ROW graphics.taa applied=true
+CHILD_OUT | ROW graphics.sharpenStrength applied=100.0
+CHILD_OUT | ROW graphics.pom applied=false
+CHILD_OUT | ROW graphics.fog applied=true
+CHILD_OUT | ROW graphics.waterWaves applied=true
+CHILD_OUT | ROW graphics.textureQuality applied=CRISP
+CHILD_OUT | ROW graphics.vignette applied=true
+CHILD_OUT | ROW camera.fov applied=85.0
+CHILD_OUT | ROW camera.exposure applied=1.0
+CHILD_OUT | ROW camera.feelShake applied=100.0
+CHILD_OUT | ROW camera.feelRoll applied=100.0
+CHILD_OUT | ROW camera.feelFovKick applied=100.0
+CHILD_OUT | ROW camera.feelBob applied=100.0
+CHILD_OUT | ROW camera.feelHitstop applied=100.0
+CHILD_OUT | ROW camera.feelFlash applied=100.0
+CHILD_OUT | ROW camera.tpDistance applied=5.0
+CHILD_OUT | ROW camera.tpShoulder applied=0.32
+CHILD_OUT | ROW camera.tpCombatZoom applied=true
+CHILD_OUT | ROW display.uiScale applied=125%
+CHILD_OUT | ROW display.renderDistance applied=12.0
+CHILD_OUT | ROW display.frameCap applied=100.0
+CHILD_OUT | ROW display.vsync applied=false
+CHILD_OUT | ROW display.mode applied=windowed
+CHILD_OUT | ROW display.resolution applied=1280x720
+CHILD_OUT | ROW display.refresh applied=60 Hz
+CHILD_OUT | ROW display.monitor applied=DISPLAY 1
+CHILD_OUT | ROW display.gpuMode applied=auto
+CHILD_OUT | ROW audio.masterGain applied=50.0
+CHILD_OUT | ROW audio.sfxGain applied=100.0
+CHILD_OUT | ROW audio.ambientGain applied=80.0
+CHILD_OUT | ROW audio.uiGain applied=70.0
+CHILD_OUT | ROW audio.uiTicks applied=true
+CHILD_OUT | ROW sim.timeScale applied=100%
+CHILD_OUT | ROW sim.freezeTime applied=false
+CHILD_OUT | ROW sim.autosaveSec applied=60.0
+CHILD_OUT | DUMP_OK 43
+CHILD_OUT | SUMMARY mode=settings_child_dump passed=0 failed=0
+CHILD_OUT | 
+CHECK PASS legacy child exited 0 | exit=0
+CHECK PASS legacy healing: raw uiScale 125.0 resolves to 125% (NOT 200%) | child row=125%
+SUMMARY mode=settings_roundtrip passed=98 failed=6
+== MODE settings_roundtrip exit=1 (temp cwd kept for inspection: /tmp/strata_persist_settings_roundtrip_QjDUD5) ==
+
+================= MODE corrupt_quarantine (temp cwd: /tmp/strata_persist_corrupt_quarantine_XRUDeE) =================
+[probe] mode=corrupt_quarantine cwd=/tmp/strata_persist_corrupt_quarantine_XRUDeE java=21.0.13.1
+[probe] garbage corruption dir: /tmp/strata_persist_corrupt_garbage9036808777374557883
+[probe] spawning child JVM: /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xmx1024m -cp /home/z/my-project/blockforge/build/classes:/home/z/my-project/blockforge/lib/* bf.debug.PersistenceProbe settings_child_dump  (cwd=/tmp/strata_persist_corrupt_garbage9036808777374557883)
+CHILD_OUT | [probe] mode=settings_child_dump cwd=/tmp/strata_persist_corrupt_garbage9036808777374557883 java=21.0.13.1
+CHILD_OUT | CHILD_CWD /tmp/strata_persist_corrupt_garbage9036808777374557883
+CHILD_OUT | CHILD_SETTINGS_JSON THIS IS NOT JSON{{{{
+CHILD_OUT | CHILD loadedFromFile=true
+CHILD_OUT | ROW graphics.qualityTier applied=custom
+CHILD_OUT | ROW graphics.renderScale applied=100.0
+CHILD_OUT | ROW graphics.shadowQuality applied=HIGH
+CHILD_OUT | ROW graphics.voxelGiQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomIntensity applied=100.0
+CHILD_OUT | ROW graphics.ssr applied=true
+CHILD_OUT | ROW graphics.gtao applied=true
+CHILD_OUT | ROW graphics.taa applied=true
+CHILD_OUT | ROW graphics.sharpenStrength applied=100.0
+CHILD_OUT | ROW graphics.pom applied=false
+CHILD_OUT | ROW graphics.fog applied=true
+CHILD_OUT | ROW graphics.waterWaves applied=true
+CHILD_OUT | ROW graphics.textureQuality applied=CRISP
+CHILD_OUT | ROW graphics.vignette applied=true
+CHILD_OUT | ROW camera.fov applied=85.0
+CHILD_OUT | ROW camera.exposure applied=1.0
+CHILD_OUT | ROW camera.feelShake applied=100.0
+CHILD_OUT | ROW camera.feelRoll applied=100.0
+CHILD_OUT | ROW camera.feelFovKick applied=100.0
+CHILD_OUT | ROW camera.feelBob applied=100.0
+CHILD_OUT | ROW camera.feelHitstop applied=100.0
+CHILD_OUT | ROW camera.feelFlash applied=100.0
+CHILD_OUT | ROW camera.tpDistance applied=5.0
+CHILD_OUT | ROW camera.tpShoulder applied=0.32
+CHILD_OUT | ROW camera.tpCombatZoom applied=true
+CHILD_OUT | ROW display.uiScale applied=125%
+CHILD_OUT | ROW display.renderDistance applied=12.0
+CHILD_OUT | ROW display.frameCap applied=100.0
+CHILD_OUT | ROW display.vsync applied=false
+CHILD_OUT | ROW display.mode applied=windowed
+CHILD_OUT | ROW display.resolution applied=1280x720
+CHILD_OUT | ROW display.refresh applied=60 Hz
+CHILD_OUT | ROW display.monitor applied=DISPLAY 1
+CHILD_OUT | ROW display.gpuMode applied=auto
+CHILD_OUT | ROW audio.masterGain applied=50.0
+CHILD_OUT | ROW audio.sfxGain applied=100.0
+CHILD_OUT | ROW audio.ambientGain applied=80.0
+CHILD_OUT | ROW audio.uiGain applied=70.0
+CHILD_OUT | ROW audio.uiTicks applied=true
+CHILD_OUT | ROW sim.timeScale applied=100%
+CHILD_OUT | ROW sim.freezeTime applied=false
+CHILD_OUT | ROW sim.autosaveSec applied=60.0
+CHILD_OUT | DUMP_OK 43
+CHILD_OUT | SUMMARY mode=settings_child_dump passed=0 failed=0
+CHILD_OUT | 
+CHILD_ERR | [settings] settings.json failed to parse - moved to settings.json.corrupt, defaults restored
+CHECK PASS garbage: child JVM exited 0 (boot survived) | exit=0
+CHECK PASS garbage: child stderr carries the quarantine line | stderr=[settings] settings.json failed to parse - moved to settings.json.corrupt, defaults restored
+CHECK PASS garbage: settings.json.corrupt exists | path=/tmp/strata_persist_corrupt_garbage9036808777374557883/settings.json.corrupt
+CHECK PASS garbage: settings.json was moved aside (absent, not left in place) | dir=/tmp/strata_persist_corrupt_garbage9036808777374557883
+CHECK PASS garbage: quarantine preserved the original bytes | corrupt copy=THIS IS NOT JSON{{{{
+CHECK PASS garbage: child booted with DEFAULTS (graphics.taa=true) | child taa=true
+[probe] wrong-types corruption dir: /tmp/strata_persist_corrupt_types6055472699456447175
+[probe] spawning child JVM: /home/z/my-project/tools/jdk-21.0.13.1+2/bin/java -Xmx1024m -cp /home/z/my-project/blockforge/build/classes:/home/z/my-project/blockforge/lib/* bf.debug.PersistenceProbe settings_child_dump  (cwd=/tmp/strata_persist_corrupt_types6055472699456447175)
+CHILD_OUT | [probe] mode=settings_child_dump cwd=/tmp/strata_persist_corrupt_types6055472699456447175 java=21.0.13.1
+CHILD_OUT | CHILD_CWD /tmp/strata_persist_corrupt_types6055472699456447175
+CHILD_OUT | CHILD_SETTINGS_JSON {"taa":"banana","exposure":"fast"}
+CHILD_OUT | CHILD loadedFromFile=true
+CHILD_OUT | ROW graphics.qualityTier applied=custom
+CHILD_OUT | ROW graphics.renderScale applied=100.0
+CHILD_OUT | ROW graphics.shadowQuality applied=HIGH
+CHILD_OUT | ROW graphics.voxelGiQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomQuality applied=STANDARD
+CHILD_OUT | ROW graphics.bloomIntensity applied=100.0
+CHILD_OUT | ROW graphics.ssr applied=true
+CHILD_OUT | ROW graphics.gtao applied=true
+CHILD_OUT | ROW graphics.taa applied=true
+CHILD_OUT | ROW graphics.sharpenStrength applied=100.0
+CHILD_OUT | ROW graphics.pom applied=false
+CHILD_OUT | ROW graphics.fog applied=true
+CHILD_OUT | ROW graphics.waterWaves applied=true
+CHILD_OUT | ROW graphics.textureQuality applied=CRISP
+CHILD_OUT | ROW graphics.vignette applied=true
+CHILD_OUT | ROW camera.fov applied=85.0
+CHILD_OUT | ROW camera.exposure applied=1.0
+CHILD_OUT | ROW camera.feelShake applied=100.0
+CHILD_OUT | ROW camera.feelRoll applied=100.0
+CHILD_OUT | ROW camera.feelFovKick applied=100.0
+CHILD_OUT | ROW camera.feelBob applied=100.0
+CHILD_OUT | ROW camera.feelHitstop applied=100.0
+CHILD_OUT | ROW camera.feelFlash applied=100.0
+CHILD_OUT | ROW camera.tpDistance applied=5.0
+CHILD_OUT | ROW camera.tpShoulder applied=0.32
+CHILD_OUT | ROW camera.tpCombatZoom applied=true
+CHILD_OUT | ROW display.uiScale applied=125%
+CHILD_OUT | ROW display.renderDistance applied=12.0
+CHILD_OUT | ROW display.frameCap applied=100.0
+CHILD_OUT | ROW display.vsync applied=false
+CHILD_OUT | ROW display.mode applied=windowed
+CHILD_OUT | ROW display.resolution applied=1280x720
+CHILD_OUT | ROW display.refresh applied=60 Hz
+CHILD_OUT | ROW display.monitor applied=DISPLAY 1
+CHILD_OUT | ROW display.gpuMode applied=auto
+CHILD_OUT | ROW audio.masterGain applied=50.0
+CHILD_OUT | ROW audio.sfxGain applied=100.0
+CHILD_OUT | ROW audio.ambientGain applied=80.0
+CHILD_OUT | ROW audio.uiGain applied=70.0
+CHILD_OUT | ROW audio.uiTicks applied=true
+CHILD_OUT | ROW sim.timeScale applied=100%
+CHILD_OUT | ROW sim.freezeTime applied=false
+CHILD_OUT | ROW sim.autosaveSec applied=60.0
+CHILD_OUT | DUMP_OK 43
+CHILD_OUT | SUMMARY mode=settings_child_dump passed=0 failed=0
+CHILD_OUT | 
+CHECK PASS wrong types: child JVM exited 0 (no crash) | exit=0
+CHECK PASS wrong types: no quarantine fired (valid JSON, mistyped keys skipped) | stderr=
+CHECK PASS wrong types: defaults stand (graphics.taa=true, camera.exposure=1.0) | taa=true exposure=1.0
+SUMMARY mode=corrupt_quarantine passed=9 failed=0
+== MODE corrupt_quarantine exit=0 (temp cwd kept for inspection: /tmp/strata_persist_corrupt_quarantine_XRUDeE) ==
+
+================= MODE world_roundtrip (temp cwd: /tmp/strata_persist_world_roundtrip_nLHN43) =================
+[probe] mode=world_roundtrip cwd=/tmp/strata_persist_world_roundtrip_nLHN43 java=21.0.13.1
+[save] database ready: /tmp/strata_persist_world_roundtrip_nLHN43/saves/strata.db
+CHECK PASS SaveManager.open() available (saves/strata.db) | lastError=
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+CHECK PASS in-memory edit via World.setBlock (block 23 at local 8,40,7) | block=23
+CHECK PASS chunk marked modified by the edit | modified=true
+[spawn] boss catalog loaded: 8 defs (worldgen/bosses.json)
+[templates] 4 templates loaded: hydro_power_station, foundry_smelter_bay, perimeter_floodlight_tower, starter_workshop
+[armor] armor.json overlay: 60 pieces, 5 broken keys
+[armor] 60 armor pieces registered (DesignBridge 2026-12-02 batch)
+[weapons] STRATA catalog loaded: 10 weapons (weapons.json)
+[probe] mirroring Main.saveSession (Main.java:2789): save.saveAll(world, player, state.inventory, state.slot, state.ledger)
+CHECK PASS saveAll wrote the 1 modified chunk | written=1
+CHECK PASS saves/strata.db-wal sidecar exists after save (WAL) | wal=/tmp/strata_persist_world_roundtrip_nLHN43/saves/strata.db-wal
+CHECK PASS PRAGMA journal_mode == wal | journal_mode=wal
+[save] database ready: /tmp/strata_persist_world_roundtrip_nLHN43/saves/strata.db
+CHECK PASS reopened db available | lastError=
+CHECK PASS reopened db has a save (meta rows) | 
+CHECK PASS seed1 chunk image present (3,-7) | count=1
+CHECK PASS block edit survived deflate roundtrip (23 at 8,40,7; ground 3 at 8,30,7) | img[8,40,7]=23 img[8,30,7]=3
+CHECK PASS player meta: seed/position/health/gamemode/level roundtrip | seed=20260101 px=12.5 py=40.25 pz=-3.75 health=13 mode=creative level=2
+CHECK PASS selected slot roundtrips | slot=5
+CHECK PASS inventory roundtrips (45 slots; hotbar0=3x32; slot40=1016x7; 44 empty) | size=45 slot0=3x32 slot40=1016x7
+CHECK PASS seed1 ledger row roundtrips (probe.key=42) | row=[probe.key, int, 42.0, null]
+[ruins] 6 templates loaded
+[structures] authored placement metadata: 33/34 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] authored light channel: 816 cells carry light 1-15 (extracted; /spatial shows the per-structure count)
+[structures] W8 provenance: tree_sluice_cedar_xl seed=1104 cells=772 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_spire_cypress_xl seed=4404 cells=954 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_cinder_banyan_xl seed=2204 cells=834 provenance=ENGINE STAND-IN (mesh-species conversion)
+[structures] W8 provenance: tree_abyssal_mangrove_xl seed=3304 cells=1074 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_conduit_strangler_xl seed=3307 cells=1571 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] W8 provenance: tree_rift_helix_banyan_xl seed=6604 cells=2179 provenance=ENGINE STAND-IN (R20.2 2026.12.19-2 spec)
+[structures] 34 landmarks loaded: [blast_hall_04, habitat_theta_7, outpost_field_workshop, security_gatehouse_bunker, industrial_kiln_foundry, perimeter_watchtower, raider_camp_outpost, ruined_gloom_vault, tree_sluice_cedar_m, tree_sluice_cedar_l, tree_sluice_cedar_xl, tree_spire_cypress_m, tree_spire_cypress_l, tree_spire_cypress_xl, tree_cinder_banyan_m, tree_cinder_banyan_l, tree_cinder_banyan_xl, tree_abyssal_mangrove_m, tree_abyssal_mangrove_l, tree_abyssal_mangrove_xl, tree_conduit_strangler_m, tree_conduit_strangler_l, tree_conduit_strangler_xl, tree_rift_helix_banyan_m, tree_rift_helix_banyan_l, tree_rift_helix_banyan_xl, flora_conduit_mycelium_column, flora_rebar_weeping_cedar, flora_wind_iron_pine, litho_resonant_tuning_spire, litho_siphon_glass_chimney, litho_slag_dendrite_spire, anomaly_prism_lattice_arbor, hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+CHECK PASS saveAll wrote seed2's 1 modified chunk | written=1
+CHECK PASS chunk rows are seed-keyed (1 per seed) | seed1=1 seed2=1
+CHECK PASS SEED ISOLATION: seed1 block still 23 after seed2 wrote 99 at same (3,-7) | seed1[8,40,7]=23
+CHECK PASS seed2 block is 99 (same chunk key, different seed row) | seed2[8,40,7]=99
+CHECK PASS SEED ISOLATION: seed1 ledger still 42 (seed2 wrote 77 under its own seed) | row=[probe.key, int, 42.0, null]
+CHECK PASS seed2 ledger row present (77) | 
+[probe] NOTE meta table is a single GLOBAL slot (k/v, not seed-keyed - SaveManager.java:67 schema, :313 savePlayer): after saving seed2 the meta seed=20260303 px=100.5. Chunks/machines/ledger ARE seed-keyed and seed1's survived intact.
+[probe] NOTE SaveManager.dropSeed (SaveManager.java:680) has zero production callers - old-seed chunk rows accumulate in strata.db when a new world is created.
+SUMMARY mode=world_roundtrip passed=20 failed=0
+== MODE world_roundtrip exit=0 (temp cwd kept for inspection: /tmp/strata_persist_world_roundtrip_nLHN43) ==
+
+================= MODE writer_drain (temp cwd: /tmp/strata_persist_writer_drain_5hNn6i) =================
+[probe] mode=writer_drain cwd=/tmp/strata_persist_writer_drain_5hNn6i java=21.0.13.1
+[save] database ready: /tmp/strata_persist_writer_drain_5hNn6i/saves/strata.db
+CHECK PASS SaveManager.open() available | lastError=
+[save] async writer ready (single background thread, batched transactions)
+CHECK PASS async writer is live after enableAsyncWriter() | 
+[ruins] 6 templates loaded
+[ledger:ASSET/structures] template: blast_hall_04: material id 1 (alias 'basalt', texture 'monolith_plating') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: blast_hall_04: material id 1 (alias 'basalt', texture 'monolith_plating') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: habitat_theta_7: material id 1 (alias 'basalt', texture 'monolith_plating') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: habitat_theta_7: material id 1 (alias 'basalt', texture 'monolith_plating') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: outpost_field_workshop: material id 1 (alias 'concrete', texture 'poured_concrete_rebar') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: outpost_field_workshop: material id 1 (alias 'concrete', texture 'poured_concrete_rebar') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: security_gatehouse_bunker: material id 1 (alias 'concrete', texture 'poured_concrete_rebar') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: security_gatehouse_bunker: material id 1 (alias 'concrete', texture 'poured_concrete_rebar') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: industrial_kiln_foundry: material id 1 (alias 'basalt', texture 'soot_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: industrial_kiln_foundry: material id 1 (alias 'basalt', texture 'soot_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: perimeter_watchtower: material id 1 (alias 'basalt', texture 'soot_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: perimeter_watchtower: material id 1 (alias 'basalt', texture 'soot_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: raider_camp_outpost: material id 1 (alias 'concrete', texture 'brutalist_cast_concrete') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: raider_camp_outpost: material id 1 (alias 'concrete', texture 'brutalist_cast_concrete') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: ruined_gloom_vault: material id 1 (alias 'basalt', texture 'dressed_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: ruined_gloom_vault: material id 1 (alias 'basalt', texture 'dressed_basalt_masonry') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_sluice_cedar_m: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_sluice_cedar_m: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_sluice_cedar_l: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_sluice_cedar_l: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_sluice_cedar_xl: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_sluice_cedar_xl: material id 1 (alias 'bark', texture 'buttress_cedar_log') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_spire_cypress_m: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_spire_cypress_m: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_spire_cypress_l: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_spire_cypress_l: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_spire_cypress_xl: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_spire_cypress_xl: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_cinder_banyan_m: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_cinder_banyan_m: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_cinder_banyan_l: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_cinder_banyan_l: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_cinder_banyan_xl: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_cinder_banyan_xl: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_abyssal_mangrove_m: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_abyssal_mangrove_m: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_abyssal_mangrove_l: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_abyssal_mangrove_l: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_abyssal_mangrove_xl: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_abyssal_mangrove_xl: material id 1 (alias 'seabed', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_conduit_strangler_m: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_conduit_strangler_m: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_conduit_strangler_l: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_conduit_strangler_l: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_conduit_strangler_xl: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_conduit_strangler_xl: material id 1 (alias 'steel', texture 'coolant_pipe') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_rift_helix_banyan_m: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_rift_helix_banyan_m: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_rift_helix_banyan_l: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_rift_helix_banyan_l: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: tree_rift_helix_banyan_xl: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: tree_rift_helix_banyan_xl: material id 1 (alias 'obsidian', texture 'obsidian') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: flora_conduit_mycelium_column: material id 1 (alias 'concrete', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: flora_conduit_mycelium_column: material id 1 (alias 'concrete', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: flora_rebar_weeping_cedar: material id 1 (alias 'concrete', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: flora_rebar_weeping_cedar: material id 1 (alias 'concrete', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: flora_wind_iron_pine: material id 1 (alias 'soil', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: flora_wind_iron_pine: material id 1 (alias 'soil', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: litho_resonant_tuning_spire: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: litho_resonant_tuning_spire: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: litho_siphon_glass_chimney: material id 1 (alias 'base', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: litho_siphon_glass_chimney: material id 1 (alias 'base', texture 'abyssal_chitin') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: litho_slag_dendrite_spire: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: litho_slag_dendrite_spire: material id 1 (alias 'basalt', texture 'ash_soil') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[ledger:ASSET/structures] template: anomaly_prism_lattice_arbor: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] REJECTED template: anomaly_prism_lattice_arbor: material id 1 (alias 'ceramic', texture 'cast_concrete_brut') resolves to no canonical block - FIX: set the material's "texture" to a registered block texture stem (AssetRegistry blockKeyForTexture), or its "alias" to one of [basalt, ceramic, debris, pipes, steel, copper, bus, bulkhead, timber], or name a canonical block key directly. The block-35 default is disabled (Rule 19: fail loudly, never default)
+[structures] 33 template(s) rejected by the strata.structure.v1 contract (see above)
+[structures] authored placement metadata: 0/1 - the rest use the documented legacy fallback (trunk-column anchor, y=0 ground plane, contact band minY..minY+3)
+[structures] 1 landmarks loaded: [hydro_substation]
+[region-flora] stratum 5 (Rift Strata) is POST-1.0 - plan gated off
+[region-flora] 5 stratum plans, 3 sector overrides, 14 sectors resolved
+CHECK PASS submitAutosave snapshotted the 1 modified chunk | n=1
+CHECK PASS awaitWriter(5000) returned and is bounded (<6000ms) | elapsedMs=10
+CHECK PASS awaitWriter shut the writer down | 
+[save] database ready: /tmp/strata_persist_writer_drain_5hNn6i/saves/strata.db
+CHECK PASS async batch committed the chunk (block 7 at 8,40,8) | img=7
+CHECK PASS async batch committed player meta (slot=3, inv hotbar0=3x4) | slot=3
+SUMMARY mode=writer_drain passed=7 failed=0
+== MODE writer_drain exit=0 (temp cwd kept for inspection: /tmp/strata_persist_writer_drain_5hNn6i) ==
+
+== DONE 2026-12-23T08:37:25+00:00: failing modes = 1 ==
+== log          : /home/z/my-project/blockforge/evidence/uifix/persistence_probe.log ==
+== probe source : /home/z/my-project/blockforge/src/main/java/bf/debug/PersistenceProbe.java ==
+== runner       : /home/z/my-project/scripts/r29/persistence_probe.sh ==

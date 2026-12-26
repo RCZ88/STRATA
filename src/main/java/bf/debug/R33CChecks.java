@@ -23,13 +23,16 @@ import bf.world.World;
  * Pinned headlessly:
  *   W1: the accumulation + drying laws on a live world (saturation in the
  *       authored ~12 s of rain, dry-down over ~90 s, air columns stay 0),
- *   W2: the puddle local-runoff-minimum law (a sunken column puddles, a
- *       raised one never does, flat ground sheets),
+ *   W2: the puddle runoff law (a sunken column puddles, a raised one never
+ *       does, RIGID flat ground sheets at half depth, NATURAL flat ground
+ *       infiltrates - R37),
  *   W3: the settings row law (graphics.rainWetness is registered, BOOL,
  *       defaults ON, and the CPU sim obeys the live flip),
  *   W4: the shader + renderer wiring pins (uWetTex/uWetRegion/uWetOn/uRain
  *       consumed in chunk.frag, uRain consumed in water.frag, the unit-8
- *       bind, the per-frame rain latch, BF_WET_OFF kill switch).
+ *       bind, the per-frame rain latch, BF_WET_OFF kill switch) + the R37
+ *       wet-model pins (saturating darkening, gloss floor, the REAL water
+ *       Fresnel term in the puddle mirror).
  */
 public final class R33CChecks {
    private static void check(String name, boolean ok, String detail) {
@@ -53,20 +56,26 @@ public final class R33CChecks {
    }
 
    private static void platform(World w) {
-      // 5x5 stone platform at y=70 (5x5 so every flat test column's
-      // 4-neighbors are platform too - the first 3x3 fixture sat on natural
-      // terrain that dips lower beyond the edge, and runoff CORRECTLY
-      // refused to sheet there); the center column (8,8) is SUNKEN (its
-      // block sits at y=69 = a runoff minimum); the (9,9) column is RAISED
-      // (y=71). Flat interior columns are the sheet-puddle case.
+      // R37 fixture: 5x5 MOSSED CONCRETE platform (block 164, terrainClass R -
+      // impermeable) at y=70 so every flat test column's 4-neighbors are
+      // platform too; the center column (8,8) is SUNKEN (its block sits at
+      // y=69 = a strict runoff minimum - pools on any material); the (9,9)
+      // column is RAISED (y=71). Flat interior columns are the RIGID
+      // sheet-puddle case (half depth). A separate 3x3 GRASS plateau (the
+      // natural-infiltration case) floats high above any natural terrain.
       for (int dx = -2; dx <= 2; dx++) {
          for (int dz = -2; dz <= 2; dz++) {
-            w.setBlock(8 + dx, 70, 8 + dz, 1, false);
+            w.setBlock(8 + dx, 70, 8 + dz, 164, false);
          }
       }
       w.setBlock(8, 70, 8, 0, false);   // clear the center top...
-      w.setBlock(8, 69, 8, 1, false);   // ...and sink its surface one block
-      w.setBlock(9, 71, 9, 1, false);   // raised pillar column
+      w.setBlock(8, 69, 8, 164, false); // ...and sink its surface one block
+      w.setBlock(9, 71, 9, 164, false); // raised pillar column
+      for (int dx = 3; dx <= 5; dx++) {
+         for (int dz = 3; dz <= 5; dz++) {
+            w.setBlock(dx, 120, dz, 1, false);   // grass (N) 3x3 plateau
+         }
+      }
    }
 
    public static void run() {
@@ -117,7 +126,7 @@ public final class R33CChecks {
              w1, "sat=" + wetSat + " mid=" + wetMid + " dry=" + wetDry);
 
          // ==================================================================
-         // W2: the puddle local-runoff-minimum law
+         // W2: the R37 puddle runoff law
          // ==================================================================
          w.weather.weather = bf.world.WeatherSystem.RAIN;
          w.weather.intensity = 1.0F;
@@ -126,16 +135,23 @@ public final class R33CChecks {
          }
          int ciRaised = (9 & 15) << 4 | (9 & 15);
          int ciFlat = (7 & 15) << 4 | (7 & 15);
+         int ciGrassFlat = (4 & 15) << 4 | (4 & 15);
          int pudSunken = c.puddle[ciSunken] & 255;
          int pudRaised = c.puddle[ciRaised] & 255;
          int pudFlat = c.puddle[ciFlat] & 255;
-         boolean w2 = pudSunken >= 200 && pudRaised == 0 && pudFlat >= 200
+         int pudGrassFlat = c.puddle[ciGrassFlat] & 255;
+         boolean w2 = pudSunken >= 200 && pudRaised == 0
+             && pudFlat >= 100 && pudFlat <= 140          // rigid sheet: ~half depth
+             && pudGrassFlat == 0                         // natural flat: infiltration
              && pudSunken <= (c.wet[ciSunken] & 255);   // puddle <= wet (wet^2 law)
-         check("r33c wet W2: the puddle law - the SUNKEN column puddles ("
-             + pudSunken + "/255), FLAT ground sheets (" + pudFlat
-             + "/255), the RAISED column never does (" + pudRaised
-             + ") - and puddle depth is wet-gated",
-             w2, "sunken=" + pudSunken + " flat=" + pudFlat + " raised=" + pudRaised);
+         check("r33c wet W2 (R37 law): the SUNKEN basin pools ("
+             + pudSunken + "/255), RIGID flat concrete sheets at HALF depth ("
+             + pudFlat + "/255), NATURAL flat grass INFILTRATES (0), the "
+             + "RAISED column never does (" + pudRaised + ") - and puddle "
+             + "depth stays wet-gated (the old tie-law sheeted every flat "
+             + "natural column at full depth, the see-through-world report)",
+             w2, "sunken=" + pudSunken + " rigidFlat=" + pudFlat
+                + " grassFlat=" + pudGrassFlat + " raised=" + pudRaised);
 
          // ==================================================================
          // W3: the settings row law (graphics.rainWetness)
@@ -178,19 +194,27 @@ public final class R33CChecks {
           && chunkFrag.contains("uWetRegion")
           && chunkFrag.contains("uWetOn")
           && chunkFrag.contains("puddleDepth")
-          && chunkFrag.contains("albedo *= 1.0 - 0.32 * wetness;")
+          && chunkFrag.contains("albedo *= 1.0 - 0.32 * wk;")
+          && chunkFrag.contains("max(0.09, roughness * 0.25)")
+          && chunkFrag.contains("float fres = 0.06 + 0.94 * pow(1.0 - max(dot(ripN, V), 0.0), 5.0);")
           && waterFrag.contains("uniform float uRain;")
           && waterFrag.contains("RAIN CHOP")
           && renderer.contains("this.chunkShader.set(\"uWetTex\", 8);")
           && renderer.contains("this.waterShader.set(\"uRain\", this.weatherRain);")
           && renderer.contains("this.weatherRain = world != null ? world.weather.rainAmount() : 0.0F;")
           && renderer.contains("this.subWet")
-          && wetSys.contains("BF_WET_OFF");
+          && wetSys.contains("BF_WET_OFF")
+          // R37 law pins: infiltration + sheet depth + frontier disqualification
+          && wetSys.contains("SHEET_DEPTH = 0.5F")
+          && wetSys.contains("MISSING_NEIGHBOR")
+          && wetSys.contains("surfaceImpermeable");
       check("r33c wet W4: the wiring is complete end to end - chunk.frag "
-          + "consumes uWetTex/uWetRegion/uWetOn (darken + sheen + puddle "
-          + "mirror), water.frag consumes uRain (rain chop), the renderer "
-          + "binds unit 8 + pushes the per-frame rain latch, the wet slab "
-          + "rides the Ticket-5 grant, BF_WET_OFF is the kill switch",
+          + "consumes uWetTex/uWetRegion/uWetOn (saturating darken + gloss "
+          + "floor + the REAL water Fresnel puddle mirror), water.frag "
+          + "consumes uRain (rain chop), the renderer binds unit 8 + pushes "
+          + "the per-frame rain latch, the wet slab rides the Ticket-5 grant, "
+          + "BF_WET_OFF is the kill switch; the CPU law carries the R37 "
+          + "infiltration + half-depth sheet + frontier-disqualification pins",
           w4, w4 ? "all pins present" : "MISSING WIRING PIN");
 
       System.out.println("=== R33CChecks complete (rain wetness + puddles) ===");

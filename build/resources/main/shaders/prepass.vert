@@ -40,12 +40,22 @@ void main() {
     // pass the moment windPhase advanced, so GTAO/GI/SSR read a differently
     // swayed surface than the scene draws -> animated dark seams hugging
     // every swaying trunk/canopy face.
+    // R37: mirrors chunk.vert's TWO sway bands byte-for-byte (leaf canopies
+    // < 2.5 keep the per-vertex phase; rigid plants >= 2.5 phase from the
+    // marker only) - the depth prepass MUST keep reading the same geometry
+    // the color pass draws, band for band.
     if (aAO > 1.5 && aAO < 6.0) {   // sway markers only - power/stress bands (8..23) never wobble
         float amt = (aAO - 1.5) * 0.55;
-        float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
-        float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
         vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
-        p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        if (aAO >= 2.5) {
+            float w1 = sin(u_time * 1.9 + aAO * 17.31 + uWindPhase);
+            float w2 = cos(u_time * 2.7 + aAO * 13.73 + uWindPhase);
+            p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        } else {
+            float w1 = sin(u_time * 1.9 + aPos.x * 0.9 + aPos.z * 0.7 + uWindPhase);
+            float w2 = cos(u_time * 2.7 + aPos.x * 1.3 + aPos.z * 0.4 + uWindPhase);
+            p.xz += uWindDir * (w1 * 0.055 * amt) + windPerp * (w2 * 0.045 * amt);
+        }
     }
     vUV = aUV;
     vLayer = int(floor(aLayer + 0.5));

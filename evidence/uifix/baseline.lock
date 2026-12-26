@@ -1,0 +1,6 @@
+BASELINE LOCK 2026-12-23T08:04:42Z
+git: 03d5a93 R14B DOWNLOAD FIX (root cause found and eliminated): every previous zip link died because download/*.zip is giti
+dirty paths: 755
+codex 6-file replacement applied, sha-matched to minecraftclone_codex_changes.zip
+HeadlessTest: 2449 passed, 0 failed (full battery)
+compile: COMPILE OK (javac 21.0.13.1)

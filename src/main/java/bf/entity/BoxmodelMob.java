@@ -193,8 +193,22 @@ public abstract class BoxmodelMob extends Mob {
          if ("sfx".equals(e.type)) {
             this.queueCue(e.paramS("sfx", e.name), 1.0F);
          } else if ("camera".equals(e.type)) {
-            float strength = (float)e.paramD("strength", 0.3);
-            this.pendingTrauma = Math.max(this.pendingTrauma, Math.min(0.5F, strength));
+            // R37 (the "SHAKING PROBLEM IS STILL THERE" report): camera
+            // events on LOOPING clips are a CONTINUOUS shake by construction -
+            // crusher_juggernaut/foundry_furnace_lord author strength-0.3
+            // "camera" events on Move_Patrol/Move_Chase (one per footstep),
+            // so any mob walking near the player fed the trauma spring every
+            // step at full weight (the R36 4->16 m falloff keeps <=4 m at
+            // 1.0 - exactly melee range, where the operator plays). Trauma is
+            // an IMPACT channel: one-shot activations only (slams, staggers,
+            // deaths, weakpoint breaks all stay). Looped state clips
+            // (capacitor_surge/overload) lose the per-loop re-rumble too - a
+            // persistent world rumble would need its own authored feature,
+            // not a repeating impact event. sfx/fx keep firing on loops.
+            if (!clip.loop) {
+               float strength = (float)e.paramD("strength", 0.3);
+               this.pendingTrauma = Math.max(this.pendingTrauma, Math.min(0.5F, strength));
+            }
          } else if ("fx".equals(e.type)) {
             // R28 W4 (A5b, FX CHAIN FIX, hop 2): the branch the audit found
             // MISSING - 116/141 corpus fx events spawned nothing because

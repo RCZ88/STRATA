@@ -38,6 +38,10 @@ public final class Keybinds {
    private static final LinkedHashMap<String, Integer> GLFW_CODES = new LinkedHashMap<>();
    private static final Map<String, Integer> BINDS;
    private static final Path FILE;
+   /** R37: the pre-R37 live file - read as the fallback when user_controls.json
+    * does not exist yet (an update import overwrites controls.json but never
+    * the user file, so live binds survive every import). */
+   private static final Path LIVE_LEGACY_FILE;
    private static final Path LEGACY_FILE;
 
    private static void put(String var0, int var1) {
@@ -190,17 +194,17 @@ public final class Keybinds {
    }
 
    static void load() {
+      // R37 IMPORT-PROOF CHAIN: user_controls.json (the file save() writes,
+      // never shipped in a project ZIP) -> controls.json (the pre-R37 live
+      // file an older install may still carry) -> keybinds.json (the
+      // pre-scheme legacy with alias mapping). Unzipping an update over an
+      // install can no longer reset the player's binds: the user file wins
+      // the moment it exists.
       try {
          if (Files.exists(FILE)) {
-            String var0 = Files.readString(FILE);
-            JsonObject var1 = (JsonObject)new Gson().fromJson(var0, JsonObject.class);
-            if (var1 != null) {
-               for (Entry var3 : var1.entrySet()) {
-                  if (((JsonElement)var3.getValue()).isJsonPrimitive() && ((JsonElement)var3.getValue()).getAsJsonPrimitive().isNumber()) {
-                     BINDS.put((String)var3.getKey(), ((JsonElement)var3.getValue()).getAsInt());
-                  }
-               }
-            }
+            readSchemeFile(FILE);
+         } else if (Files.exists(LIVE_LEGACY_FILE)) {
+            readSchemeFile(LIVE_LEGACY_FILE);
          } else if (Files.exists(LEGACY_FILE)) {
             String var6 = Files.readString(LEGACY_FILE);
             JsonObject var7 = (JsonObject)new Gson().fromJson(var6, JsonObject.class);
@@ -216,6 +220,23 @@ public final class Keybinds {
             }
          }
       } catch (Exception var5) {
+      }
+   }
+
+   /** R37: the new-scheme reader shared by user_controls.json and the
+    * controls.json fallback (identical format). */
+   private static void readSchemeFile(Path var0) {
+      try {
+         String var1 = Files.readString(var0);
+         JsonObject var2 = (JsonObject)new Gson().fromJson(var1, JsonObject.class);
+         if (var2 != null) {
+            for (Entry var4 : var2.entrySet()) {
+               if (((JsonElement)var4.getValue()).isJsonPrimitive() && ((JsonElement)var4.getValue()).getAsJsonPrimitive().isNumber()) {
+                  BINDS.put((String)var4.getKey(), ((JsonElement)var4.getValue()).getAsInt());
+               }
+            }
+         }
+      } catch (Exception var6) {
       }
    }
 
@@ -305,7 +326,8 @@ public final class Keybinds {
       put("MOUSE_RIGHT", 1);
       put("MOUSE_MIDDLE", 2);
       BINDS = new TreeMap<>();
-      FILE = Path.of("controls.json");
+      FILE = Path.of("user_controls.json");
+      LIVE_LEGACY_FILE = Path.of("controls.json");
       LEGACY_FILE = Path.of("keybinds.json");
 
       for (Keybinds.InputAction var3 : Keybinds.InputAction.values()) {

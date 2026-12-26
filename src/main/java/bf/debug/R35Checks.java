@@ -241,9 +241,12 @@ public final class R35Checks {
          // ==================================================================
          // D. SELECTION - the registry, persistence, scale, cycle
          // ==================================================================
-         boolean d1 = bf.gfx.CharacterRigs.count() == 4;
-         check("r35 char D1: the CharacterRigs registry holds the four "
-             + "selectable operatives (2 delivered imports + 2 authored rigs)",
+         // R37 updated the truth: the roster grew 4 -> 7 (the hero kits -
+         // core_knight, horizon_vane, vein_walker_v9 - inserted between the
+         // imports and the legacy mannequin).
+         boolean d1 = bf.gfx.CharacterRigs.count() == 7;
+         check("r35 char D1: the CharacterRigs registry holds the seven "
+             + "selectable operatives (4 R35 rigs + the 3 R37 hero kits)",
              d1, "count=" + bf.gfx.CharacterRigs.count());
 
          // D2: persistence round-trip (the same Settings row the C-key writes)
@@ -287,23 +290,34 @@ public final class R35Checks {
              + "anchor bones (imports skip rather than float)",
              d5, "vanguard+lineman anchored, imports skipped");
 
-         // D6: the debug cycle order (vanguard -> vein -> runeblade -> lineman)
+         // D6: the debug cycle order (R37: the three hero kits ride between
+         // the imports and the legacy mannequin)
          bf.gfx.CharacterRigs.select(0);
          bf.gfx.CharacterRigs.Entry e1 = bf.gfx.CharacterRigs.debugCycle();
          bf.gfx.CharacterRigs.Entry e2 = bf.gfx.CharacterRigs.debugCycle();
          bf.gfx.CharacterRigs.Entry e3 = bf.gfx.CharacterRigs.debugCycle();
          bf.gfx.CharacterRigs.Entry e4 = bf.gfx.CharacterRigs.debugCycle();
+         bf.gfx.CharacterRigs.Entry c5 = bf.gfx.CharacterRigs.debugCycle();
+         bf.gfx.CharacterRigs.Entry c6 = bf.gfx.CharacterRigs.debugCycle();
+         bf.gfx.CharacterRigs.Entry c7 = bf.gfx.CharacterRigs.debugCycle();
          boolean d6 = e1 != null && e1.key().equals("vein_walker")
             && e2 != null && e2.key().equals("runeblade_vanguard")
-            && e3 != null && e3.key().equals("char_lineman")
-            && e4 != null && e4.key().equals("vanguard_base_rig");
+            && e3 != null && e3.key().equals("core_knight")
+            && e4 != null && e4.key().equals("horizon_vane")
+            && c5 != null && c5.key().equals("vein_walker_v9")
+            && c6 != null && c6.key().equals("char_lineman")
+            && c7 != null && c7.key().equals("vanguard_base_rig");
          bf.gfx.CharacterRigs.select(0);
          check("r35 char D6: the debug cycle order is vanguard -> vein_walker "
-             + "-> runeblade -> lineman -> vanguard (the C-key toggle)",
+             + "-> runeblade -> core_knight -> horizon_vane -> vein_walker_v9 "
+             + "-> lineman -> vanguard (the C-key toggle, hero kits included)",
              d6, "cycle=" + (e1 == null ? "?" : e1.key()) + " -> "
                 + (e2 == null ? "?" : e2.key()) + " -> "
                 + (e3 == null ? "?" : e3.key()) + " -> "
-                + (e4 == null ? "?" : e4.key()));
+                + (e4 == null ? "?" : e4.key()) + " -> "
+                + (c5 == null ? "?" : c5.key()) + " -> "
+                + (c6 == null ? "?" : c6.key()) + " -> "
+                + (c7 == null ? "?" : c7.key()));
 
          // ==================================================================
          // E. THE UI - census + registrations + routing + the debug key
@@ -396,14 +410,14 @@ public final class R35Checks {
          Object rowsObj = bf.ui.kit.KitDocument.MODEL.get("charsel.models");
          int rowCount = rowsObj instanceof java.util.List<?> l ? l.size() : -1;
          String partsText = String.valueOf(bf.ui.kit.KitDocument.MODEL.get("charsel.parts"));
-         boolean e6 = rowCount == 4
+         boolean e6 = rowCount == 7
             && String.valueOf(bf.ui.kit.KitDocument.MODEL.get("charsel.name"))
                .contains("VANGUARD")
             && partsText.contains("CUBES")
             && String.valueOf(bf.ui.kit.KitDocument.MODEL.get("charsel.frame"))
                .contains("34");
          check("r35 ui E6: the production binder drives the screen headlessly "
-             + "(4 registry cards with LIVE bridge stats in the model)",
+             + "(7 registry cards - the R37 hero roster - with LIVE bridge stats)",
              e6, "rows=" + rowCount + " parts=" + partsText);
          // the pick action: row 1 = vein_walker -> persists + toasts
          bf.ui.prod.Screens.onAction("charsel.pick", null, 1, 0, 0);

@@ -446,6 +446,14 @@ public final class HeadlessTest {
       // the truth-default migrations (vsync/frame cap/texture tier), the
       // TP held-item fallback and the inventory ghost/selection fixes.
       R36Checks.run();
+      // R37: the live defect ledger - the '/' console never painting in
+      // gameplay (+ the 250 ms char swallow + click-to-recapture), the
+      // single-cell plant cubes tearing open (two-band sway), the
+      // import-proof user settings (user_settings/controls/gpu_prefs.json),
+      // the looping-clip camera trauma (continuous melee-range shake), the
+      // wet-world-is-sky Fresnel/infiltration law + research doc, and the
+      // wave-ON migration + the wind-cone directional spectrum.
+      R37Checks.run();
       System.out.println("\n=== HEADLESS TEST: " + passed + " passed, " + failed + " failed ===");
       if (failed > 0) {
          System.exit(1);

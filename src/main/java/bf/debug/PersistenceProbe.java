@@ -111,8 +111,8 @@ public final class PersistenceProbe {
          System.out.println("SUMMARY mode=" + mode + " passed=0 failed=1");
          System.exit(1);
       }
-      if (Files.exists(Path.of("settings.json"))) {
-         System.out.println("CHECK FAIL cwd guard | settings.json already present - not an empty temp dir");
+      if (Files.exists(Path.of("settings.json")) || Files.exists(Path.of("user_settings.json"))) {
+         System.out.println("CHECK FAIL cwd guard | settings file already present - not an empty temp dir");
          System.out.println("SUMMARY mode=" + mode + " passed=0 failed=1");
          System.exit(1);
       }
@@ -209,7 +209,11 @@ public final class PersistenceProbe {
    }
 
    private static String readSettingsRaw() throws Exception {
-      return Files.readString(Path.of("settings.json"));
+      // R37: Settings.save() writes user_settings.json (the import-proof
+      // live file); settings.json is only the pre-R37 fallback a fresh
+      // install seeds from.
+      Path user = Path.of("user_settings.json");
+      return Files.readString(Files.exists(user) ? user : Path.of("settings.json"));
    }
 
    /** gson-serialized value of one key ("1.25", "false", "\"low\"") or <missing> */
@@ -275,7 +279,11 @@ public final class PersistenceProbe {
    // MODE A: settings_child_dump (the fresh-JVM verifier)
    // =========================================================================
    private static void childDump() throws Exception {
-      Path f = Path.of("settings.json");
+      // R37: dump the file the game actually READS: user_settings.json
+      // first, the shipped settings.json only when no user file exists
+      // (fresh install / legacy healing scenarios).
+      Path f = Files.exists(Path.of("user_settings.json"))
+         ? Path.of("user_settings.json") : Path.of("settings.json");
       System.out.println("CHILD_CWD " + Path.of("").toAbsolutePath());
       if (Files.exists(f)) {
          try {
@@ -305,7 +313,7 @@ public final class PersistenceProbe {
    private static void settingsRoundtrip() throws Exception {
       guardFreshCwd("settings_roundtrip", false);
       Path here = Path.of("").toAbsolutePath();
-      System.out.println("[probe] settings file under test: " + here.resolve("settings.json"));
+      System.out.println("[probe] settings file under test: " + here.resolve("user_settings.json"));
 
       List<Setting> rows = SettingsRegistry.all(); // registerAll + fresh Settings load
       check("registry exposes rows", rows.size() >= 40, "rows=" + rows.size());
