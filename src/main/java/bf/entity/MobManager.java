@@ -1396,7 +1396,7 @@ public final class MobManager {
                   if (var1.getBlock(var11, var13 + 1, var12) == 0
                      && var1.getBlock(var11, var13 + 2, var12) == 0
                      && var1.getBlock(var11, var13 + 1, var12) != 9
-                     && var1.getSky(var11, var13 + 1, var12) >= 10) {
+                     && var1.getSky(var11, var13 + 1, var12) >= 7) { // R39-E sky gate: canopy floor reopened, caves still excluded
                      return new double[]{(double)var11 + 0.5, (double)var13 + 1.02, (double)var12 + 0.5};
                   }
                   break;
@@ -1449,7 +1449,7 @@ public final class MobManager {
                   if (var1.getBlock(var9, var11 + 1, var10) == 0
                      && var1.getBlock(var9, var11 + 2, var10) == 0
                      && var1.getBlock(var9, var11 + 1, var10) != 9
-                     && var1.getSky(var9, var11 + 1, var10) >= 10) {
+                     && var1.getSky(var9, var11 + 1, var10) >= 7) { // R39-E sky gate (twin site)
                      return new double[]{(double)var9 + 0.5, (double)var11 + 1.02, (double)var10 + 0.5};
                   }
                   break;

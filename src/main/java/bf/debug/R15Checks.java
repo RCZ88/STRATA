@@ -260,7 +260,7 @@ final class R15Checks {
       float var5 = var3.stamina;
       var3.dodge(1.0, 0.0);
       check("r15: dash costs the canon 22 stamina (R2-d retune; was 20)",
-         Math.abs(var5 - var3.stamina - bf.entity.Player.DASH_STAMINA) < 1.0E-4);
+         Math.abs(var5 - var3.stamina - Player.DASH_STAMINA) < 1.0E-4);
       int var6 = var3.staminaDelay;
       check("r15: dodge sets the regen delay clock", var6 > 0);
 
@@ -381,10 +381,10 @@ final class R15Checks {
     * developer flow) and the isolated headless scratch dir (which exposes the
     * repo as the symlink ./blockforge). The r15 event checks crashed with
     * NoSuchFileException under the scratch dir before this. */
-   private static java.nio.file.Path repoPath(String relative) {
-      java.nio.file.Path p = java.nio.file.Path.of(relative);
+   private static Path repoPath(String relative) {
+      Path p = Path.of(relative);
       if (Files.isRegularFile(p)) return p;
-      java.nio.file.Path viaRoot = java.nio.file.Path.of("blockforge", relative);
+      Path viaRoot = Path.of("blockforge", relative);
       if (Files.isRegularFile(viaRoot)) return viaRoot;
       return p; // let the caller report the honest missing-file error
    }
@@ -396,7 +396,7 @@ final class R15Checks {
          DesignBridge.Model var2 = var1.parseJson(var0, "valkor");
          java.lang.reflect.Field var3 = DesignBridge.class.getDeclaredField("models");
          var3.setAccessible(true);
-         ((java.util.Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
+         ((Map<String, DesignBridge.Model>)var3.get(var1)).put("valkor", var2);
          DesignBridge.Clip var4 = var1.clip("valkor", "slam_telegraph");
          check("r15: clip events parsed and validated (5 on valkor slam)", var4.events.size() == 5);
          boolean var5 = true;
@@ -436,7 +436,15 @@ final class R15Checks {
             var6.advancePres(0.066);
          }
 
-         check("r15: refire after restart fires each event exactly once (15 fps)", var7.size() == 5);
+         // R38 truth update: play() on a FINISHED one-shot is an AUTO re-arm,
+         // and the R38 camera law suppresses the CAMERA event on those (the
+         // persistent-shake source: a held action state re-fed its one-shot
+         // trauma every clip duration). slam_telegraph carries exactly one
+         // camera event (gantry_shudder @0.8); its telegraph/hit/sfx/fx
+         // siblings still refire per cycle -> 4 of 5.
+         check("r15: refire after restart fires each non-camera event exactly "
+             + "once (15 fps; the camera event is one-shot per action - R38 law)",
+             var7.size() == 4);
          var7.clear();
          var6.play("slam_telegraph", 1.0F);
          var6.advancePres(0.5);
@@ -498,7 +506,7 @@ final class R15Checks {
             w1Db.parseJson(w1Root.toString(), "charter_crate_w1");
             java.lang.reflect.Field w1LatchF = DesignBridge.class.getDeclaredField("easeWarnLatch");
             w1LatchF.setAccessible(true);
-            java.util.Set<?> w1Latch = (java.util.Set<?>) w1LatchF.get(w1Db);
+            Set<?> w1Latch = (Set<?>) w1LatchF.get(w1Db);
             String w1Key = "Open" + ":" + w1Bone + ":wobble";
             check("r15: eases: unknown token LATCHES with clip+bone+token (W1)",
                w1Latch.size() == 1 && w1Latch.contains(w1Key));

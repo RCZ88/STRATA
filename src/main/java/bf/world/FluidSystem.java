@@ -27,6 +27,14 @@ public final class FluidSystem {
    private final bf.util.LongOpenHashSet fluidScheduled = new bf.util.LongOpenHashSet();
    private long fluidTick;
    public long movedMass;
+   // R38 BATCHED PRODUCERS (the R38 perf log's [HITCH] stack
+   // FluidSystem.setFluid -> World.enqueueRelight: every fluid cell change
+   // took the relight lock AND boxed a voxelDirty Long - up to 1024 times per
+   // tick). The tick now collects touched cells + chunk keys lock-free
+   // (single-threaded main-tick owner) and flushes ONCE per tick.
+   private final bf.util.LongRing relightBatch = new bf.util.LongRing();
+   private final bf.util.LongOpenHashSet relightBatchSeen = new bf.util.LongOpenHashSet();
+   private final bf.util.LongOpenHashSet voxelBatch = new bf.util.LongOpenHashSet();
    private static final int[][] DIAG4 = new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
    private static final int[][] H4 = new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
    private static final int[][] DIRS6 = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -38,6 +46,9 @@ public final class FluidSystem {
    public void reset() {
       this.fluidQ.clear();
       this.fluidScheduled.clear();
+      this.relightBatch.clear();
+      this.relightBatchSeen.clear();
+      this.voxelBatch.clear();
       this.fluidTick = 0L;
    }
 
@@ -103,6 +114,29 @@ public final class FluidSystem {
          int var5 = World.unpackZ(var2[1]);
          this.updateFluid(var3, var4, var5);
       }
+
+      // R38: ONE flushed batch per tick - one relight lock section and one
+      // deduped voxelDirty transfer instead of up to 1024 of each. Same
+      // membership-coalescing semantics as the per-cell enqueue (the World
+      // batch path shares relightAddLocked).
+      if (!this.relightBatch.isEmpty()) {
+         this.world.enqueueRelightBatch(this.relightBatch);
+         this.relightBatch.clear();
+         this.relightBatchSeen.clear();
+      }
+
+      if (!this.voxelBatch.isEmpty()) {
+         this.world.addAllVoxelDirty(this.voxelBatch);
+      }
+   }
+
+   /** R38: per-tick collector for the relight batch (lock-free; the fluid
+    * tick is single-threaded on the main tick). */
+   private void queueRelight(int var1, int var2, int var3) {
+      long var4 = World.pack(var1, var2, var3);
+      if (this.relightBatchSeen.add(var4)) {
+         this.relightBatch.add(var4);
+      }
    }
 
    void setFluid(int var1, int var2, int var3, int var4, int var5) {
@@ -116,8 +150,8 @@ public final class FluidSystem {
                var6.setBlockRaw(var7, var2, var8, var4);
                var6.setFlow(var7, var2, var8, var5);
                var6.markDirty();
-               this.world.voxelDirty.add(Chunk.key(var6.cx, var6.cz));
-               this.world.enqueueRelight(var1, var2, var3);
+               this.voxelBatch.add(Chunk.key(var6.cx, var6.cz));
+               this.queueRelight(var1, var2, var3);
                if (this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 + 1, var3))
                   || this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 - 1, var3))) {
                   this.world.electrical.enqueueSeed(var1, var2, var3);
@@ -136,8 +170,8 @@ public final class FluidSystem {
             var4.setBlockRaw(var5, var2, var6, 0);
             var4.setFlow(var5, var2, var6, 0);
             var4.markDirty();
-            this.world.voxelDirty.add(Chunk.key(var4.cx, var4.cz));
-            this.world.enqueueRelight(var1, var2, var3);
+            this.voxelBatch.add(Chunk.key(var4.cx, var4.cz));
+            this.queueRelight(var1, var2, var3);
             if (this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 + 1, var3))
                || this.world.electrical.isGridBlock(this.world.getBlock(var1, var2 - 1, var3))) {
                this.world.electrical.enqueueSeed(var1, var2, var3);
@@ -255,7 +289,7 @@ public final class FluidSystem {
       if (var5 != null) {
          var5.setFlow(var1 & 15, var2, var3 & 15, var4);
          var5.markDirty();
-         this.world.voxelDirty.add(Chunk.key(var5.cx, var5.cz));
+         this.voxelBatch.add(Chunk.key(var5.cx, var5.cz));
       }
    }
 

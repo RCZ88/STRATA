@@ -1777,6 +1777,16 @@ public final class Atlas {
          case 0: // CRISP: classic voxel look - sharp near, no aniso shimmer
             GL45C.glTexParameteri(35866, 10240, 9728);   // MAG nearest
             GL45C.glTexParameteri(35866, 10241, 9986);   // MIN nearest_mipmap_linear
+            // R38 (Issue 5): CRISP must also RESET the anisotropy filter -
+            // applyMipmapSampling() leaves aniso 8 on all three arrays, so
+            // the CRISP tier silently sampled with 8x aniso (a real clobber:
+            // the tier never fully owned the sampler state). 1.0 = off.
+            try {
+               if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+                  GL45C.glTexParameterf(35866, 34046, 1.0F);
+               }
+            } catch (Throwable t) {
+            }
             break;
          case 2: // ULTRA ANISO: trilinear + maximum anisotropy
             GL45C.glTexParameteri(35866, 10240, 9729);   // MAG linear
@@ -1829,9 +1839,22 @@ public final class Atlas {
          int wantMag = qualityTier == 0 ? 9728 : 9729;
          int wantMin = qualityTier == 0 ? 9986 : 9987;
          String tierName = qualityTier == 0 ? "CRISP" : (qualityTier == 2 ? "ULTRA_ANISO" : "TRILINEAR");
+         // R38 (Issue 5): the aniso state ships in the proof line too - the
+         // tier must own the WHOLE sampler state (CRISP = aniso 1.0; the
+         // R38 run reported the live user file at textureQualityIdx 2 +
+         // taa true, so the honest runtime sampler truth includes aniso).
+         float aniso = 1.0F;
+         try {
+            if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+               aniso = GL45C.glGetTextureParameterf(tex, 34046);
+            }
+         } catch (Throwable t) {
+         }
+         float wantAniso = qualityTier == 0 ? 1.0F : Math.max(1.0F, aniso);
          System.out.println("[atlas] sampler-proof tier=" + tierName + "(" + qualityTier + ")"
             + " " + texLabel(tex) + " mag=" + mag + (mag == wantMag ? "(ok)" : "(CLOBBERED - expected " + wantMag + ")")
-            + " min=" + min + (min == wantMin ? "(ok)" : "(CLOBBERED - expected " + wantMin + ")"));
+            + " min=" + min + (min == wantMin ? "(ok)" : "(CLOBBERED - expected " + wantMin + ")")
+            + " aniso=" + aniso + (aniso == wantAniso ? "(ok)" : "(CLOBBERED - expected " + wantAniso + ")"));
       } catch (Throwable t) {
          // headless / pre-context probes never reach here (tex==0 guard);
          // a driver without the DSA getter degrades silently, never crashes

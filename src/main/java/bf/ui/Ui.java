@@ -160,6 +160,14 @@ public final class Ui {
         }
     }
 
+    /** R39: whether the production console.rml overlay is currently shown -
+     * used by the render-only decision in Main (the show/hide edge now runs
+     * BEFORE Ui.update for first-frame visibility; this accessor tells the
+     * render block which host actually owns the console). */
+    public static boolean consoleShownInProd() {
+        return rml() && ((bf.ui.rml.RmlUi) host).consoleShown();
+    }
+
     private static Host hostOrNull() {
         if (host != null && host.booted()) return host;
         if (KitApp.booted()) return KIT_BRIDGE;

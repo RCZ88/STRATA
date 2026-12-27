@@ -1,0 +1,68 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "core_knight",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#00E5FF",
+      "texture": "armor_s4_prism_cyan",
+      "textureAsset": "armor_s4_prism_cyan",
+      "target": "block"
+    },
+    {
+      "color": "#1A1C22",
+      "texture": "armor_s4_shadow_carbon",
+      "textureAsset": "armor_s4_shadow_carbon",
+      "target": "block"
+    },
+    {
+      "color": "#1CE8FF",
+      "texture": "armor_s4_prism_cyan",
+      "textureAsset": "armor_s4_prism_cyan",
+      "target": "block"
+    },
+    {
+      "color": "#455A64",
+      "texture": "ck_plate_dark",
+      "textureAsset": "ck_plate_dark",
+      "target": "block"
+    },
+    {
+      "color": "#5B6D87",
+      "texture": "ck_plate_mid",
+      "textureAsset": "ck_plate_mid",
+      "target": "block"
+    },
+    {
+      "color": "#7C8DA6",
+      "texture": "ck_plate_light",
+      "textureAsset": "ck_plate_light",
+      "target": "block"
+    },
+    {
+      "color": "#B8FFFF",
+      "texture": "armor_s4_hardlight_glass",
+      "textureAsset": "armor_s4_hardlight_glass",
+      "target": "block"
+    },
+    {
+      "color": "#C2933A",
+      "texture": "armor_s4_gold_gimbal",
+      "textureAsset": "armor_s4_gold_gimbal",
+      "target": "block"
+    },
+    {
+      "color": "#E4DBC8",
+      "texture": "armor_s4_ivory_ceramic",
+      "textureAsset": "armor_s4_ivory_ceramic",
+      "target": "block"
+    },
+    {
+      "color": "#E5B342",
+      "texture": "armor_s4_orbital_bronze",
+      "textureAsset": "armor_s4_orbital_bronze",
+      "target": "block"
+    }
+  ]
+}

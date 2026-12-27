@@ -1,2 +1,20 @@
 [crash] thread=main java.lang.IllegalStateException: Window failed (need OpenGL 4.5)
     at bf.Main.main(Main.java:370)
+
+[frame-crash] java.util.ConcurrentModificationException
+    at java.base/java.util.HashMap$HashIterator.remove(HashMap.java:1619)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1689)
+    at bf.gfx.Renderer.render(Renderer.java:2775)
+    at bf.Main.main(Main.java:2398)
+
+[frame-crash] java.util.ConcurrentModificationException
+    at java.base/java.util.HashMap$HashIterator.remove(HashMap.java:1619)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1689)
+    at bf.gfx.Renderer.render(Renderer.java:2775)
+    at bf.Main.main(Main.java:2398)
+
+[frame-crash] java.util.ConcurrentModificationException
+    at java.base/java.util.HashMap$HashIterator.remove(HashMap.java:1619)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1689)
+    at bf.gfx.Renderer.render(Renderer.java:2775)
+    at bf.Main.main(Main.java:2398)

@@ -2189,13 +2189,13 @@
      "t": 0.1,
      "type": "telegraph",
      "name": "gantry_slam_warning",
-     "bone": "body"
+     "bone": "thorax_root"
     },
     {
      "t": 0.35,
      "type": "sfx",
      "name": "telegraph_hum",
-     "bone": "body"
+     "bone": "thorax_root"
     },
     {
      "t": 0.7,
@@ -2207,7 +2207,7 @@
      "t": 0.8,
      "type": "camera",
      "name": "valkor_slam_charge",
-     "bone": "body",
+     "bone": "thorax_root",
      "params": {
       "strength": 0.3
      }
@@ -2541,7 +2541,7 @@
    "keys": [
     {
      "t": 0.0,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       -120,
       0,
@@ -2550,7 +2550,7 @@
     },
     {
      "t": 0.35,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       35,
       0,
@@ -2559,7 +2559,7 @@
     },
     {
      "t": 1.0,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       25,
       0,
@@ -2568,7 +2568,7 @@
     },
     {
      "t": 0.0,
-     "bone": "body",
+     "bone": "thorax_root",
      "pos": [
       0,
       0,
@@ -2577,7 +2577,7 @@
     },
     {
      "t": 0.35,
-     "bone": "body",
+     "bone": "thorax_root",
      "pos": [
       0,
       -6,
@@ -2586,7 +2586,7 @@
     },
     {
      "t": 1.2,
-     "bone": "body",
+     "bone": "thorax_root",
      "pos": [
       0,
       0,
@@ -2599,19 +2599,19 @@
      "t": 0.42,
      "type": "hit",
      "name": "gantry_slam_impact",
-     "bone": "body"
+     "bone": "thorax_root"
     },
     {
      "t": 0.42,
      "type": "sfx",
      "name": "boss_slam_crack",
-     "bone": "body"
+     "bone": "thorax_root"
     },
     {
      "t": 0.42,
      "type": "camera",
      "name": "gantry_slam_camera",
-     "bone": "body",
+     "bone": "thorax_root",
      "params": {
       "strength": 0.55
      }
@@ -2620,7 +2620,7 @@
      "t": 0.42,
      "type": "fx",
      "name": "gantry_dust_wave",
-     "bone": "body",
+     "bone": "thorax_root",
      "params": {
       "fx": "dirt_burst",
       "count": 18
@@ -2633,7 +2633,7 @@
    "keys": [
     {
      "t": 0.0,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       0,
       0,
@@ -2642,7 +2642,7 @@
     },
     {
      "t": 0.5,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       0,
       80,
@@ -2651,7 +2651,7 @@
     },
     {
      "t": 0.9,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       10,
       -95,
@@ -2660,7 +2660,7 @@
     },
     {
      "t": 1.5,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       0,
       0,
@@ -2673,19 +2673,19 @@
      "t": 0.3,
      "type": "sfx",
      "name": "telegraph_hum",
-     "bone": "body"
+     "bone": "thorax_root"
     },
     {
      "t": 0.62,
      "type": "sfx",
      "name": "boss_slam_crack",
-     "bone": "arm_r"
+     "bone": "head_plow"
     },
     {
      "t": 0.62,
      "type": "camera",
      "name": "crucible_sweep_camera",
-     "bone": "body",
+     "bone": "thorax_root",
      "params": {
       "strength": 0.4
      }
@@ -2694,7 +2694,7 @@
      "t": 0.6,
      "type": "hit",
      "name": "crucible_sweep_impact",
-     "bone": "arm_r"
+     "bone": "head_plow"
     }
    ]
   },
@@ -2703,7 +2703,7 @@
    "keys": [
     {
      "t": 0.0,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       0,
       0,
@@ -2712,7 +2712,7 @@
     },
     {
      "t": 0.6,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       -150,
       0,
@@ -2721,7 +2721,7 @@
     },
     {
      "t": 0.85,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       55,
       0,
@@ -2730,7 +2730,7 @@
     },
     {
      "t": 1.6,
-     "bone": "arm_r",
+     "bone": "head_plow",
      "rot": [
       0,
       0,
@@ -2743,7 +2743,7 @@
      "t": 0.3,
      "type": "sfx",
      "name": "mortar_charge",
-     "bone": "arm_r"
+     "bone": "head_plow"
     },
     {
      "t": 0.62,
@@ -2755,13 +2755,13 @@
      "t": 0.85,
      "type": "sfx",
      "name": "mortar_launch",
-     "bone": "arm_r"
+     "bone": "head_plow"
     },
     {
      "t": 0.85,
      "type": "camera",
      "name": "ingot_hurl_camera",
-     "bone": "body",
+     "bone": "thorax_root",
      "params": {
       "strength": 0.3
      }

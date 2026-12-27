@@ -23,7 +23,10 @@
              the live selection; the reduced-motion class law rides the body
              attribute like every production screen.                        -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+        <!-- R39 FIX (shell clamp law): same as inventory.rml - the 960dp
+             shell now clamps to the viewport (max-width: 100%) so narrow
+             windows never clip the registry cards. -->
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; max-width: 100%; height: 100%; display: flex; flex-direction: column;">
             <!-- v6 app-shell header: the six-screen tab ribbon (same nav as
                  every production screen; this screen sits under CHARACTER) -->
             <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">

@@ -92,8 +92,8 @@ public final class PaperDollRenderer {
    /** Full attachment set for an Equipment: 4 slots -> model + anchor.
     * (Headless regression + the third-person body path keep this API; the
     * doll viewport itself uses the zero-alloc 4-slot cache below.) */
-   public static Map<Integer, PaperDollRenderer.Attach> attachmentsFor(bf.item.Equipment var0) {
-      Map<Integer, PaperDollRenderer.Attach> var1 = new HashMap<>();
+   public static Map<Integer, Attach> attachmentsFor(bf.item.Equipment var0) {
+      Map<Integer, Attach> var1 = new HashMap<>();
 
       for (int var2 = 0; var2 < bf.item.Equipment.SLOTS; var2++) {
          int var3 = var0.slot(var2);
@@ -102,7 +102,7 @@ public final class PaperDollRenderer {
             if (var4 != null) {
                ArmorRegistry.Piece var5 = ArmorRegistry.pieceFor(var3);
                String var6 = SLOT_ANCHORS.get(var5.slot);
-               var1.put(var2, new PaperDollRenderer.Attach(var4, var6 != null ? var6 : "chest"));
+               var1.put(var2, new Attach(var4, var6 != null ? var6 : "chest"));
             }
          }
       }
@@ -122,7 +122,7 @@ public final class PaperDollRenderer {
          var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var7);
       }
 
-      for (PaperDollRenderer.Attach var9 : attachmentsFor(var5).values()) {
+      for (Attach var9 : attachmentsFor(var5).values()) {
          DesignBridge.Model var10 = var0.modelAny(var9.modelKey);
          if (var10 != null) {
             var6 += ItemIcons.drawModelFlat(var1, var2, var3, var4, var10);
@@ -154,6 +154,12 @@ public final class PaperDollRenderer {
    private static final int[] cachedSlotIds = new int[]{-1, -1, -1, -1};
    private static final DesignBridge.Model[] cachedPieceModels = new DesignBridge.Model[4];
    private static DesignBridge.Model cachedRig;
+   /** R38 (Issue 1): the rig key the cache was built for + the doll-side
+    * frame-law scale (the doll always showed the hardcoded char_lineman
+    * BASE_RIG whatever the selection, at raw vox - two divergences from
+    * the third-person body this round closes). */
+   private static String cachedRigKey;
+   private static float dollScale = 1.0F;
 
    /** reused MVP + camera constants (mutated in place; single render thread). */
    private static final Matrix4f VP = new Matrix4f();
@@ -305,9 +311,16 @@ public final class PaperDollRenderer {
 
    // ---- equipment -> model cache (fixed 4 slots; rebuild on change) -------
 
-   /** true when the cache is current AND something can draw. */
+   /** true when the cache is current AND something can draw.
+    * R38 (Issue 1): the doll follows the SELECTED rig through
+    * CharacterRigs.selectedKey (was: hardcoded modelAny(BASE_RIG) - the
+    * armor screen always showed char_lineman, whatever the selection),
+    * normalized to the same 28-vox frame law as the third-person body,
+    * and armor pieces only bake on rigs whose registry row allows armor
+    * anchors (the same law Renderer.renderThirdPersonBody applies). */
    private static boolean refreshCache(DesignBridge bridge, bf.item.Equipment eq) {
-      boolean changed = cachedRig == null;
+      String rigKey = CharacterRigs.selectedKey(bridge);
+      boolean changed = cachedRig == null || !rigKey.equals(cachedRigKey);
       for (int i = 0; i < 4; i++) {
          if (eq.slot(i) != cachedSlotIds[i]) {
             changed = true;
@@ -319,10 +332,13 @@ public final class PaperDollRenderer {
       for (int i = 0; i < 4; i++) {
          cachedSlotIds[i] = eq.slot(i);
       }
-      cachedRig = bridge.modelAny(BASE_RIG);
+      cachedRigKey = rigKey;
+      dollScale = CharacterRigs.scaleFor(rigKey);
+      cachedRig = bridge.modelAny(rigKey);
+      boolean armorOn = CharacterRigs.armorAnchorsOn(rigKey);
       for (int i = 0; i < 4; i++) {
          String key = armorModelFor(cachedSlotIds[i]);
-         cachedPieceModels[i] = key != null ? bridge.modelAny(key) : null;
+         cachedPieceModels[i] = armorOn && key != null ? bridge.modelAny(key) : null;
       }
       buildMesh();
       return cachedRig != null && dollVerts > 0;
@@ -361,15 +377,18 @@ public final class PaperDollRenderer {
    private static final float[] CZ = new float[8];
 
    private static void appendCuboid(DesignBridge.Cuboid c) {
-      float x0 = (float)c.from[0], x1 = (float)c.to[0];
-      float y0 = (float)c.from[1], y1 = (float)c.to[1];
-      float z0 = (float)c.from[2], z1 = (float)c.to[2];
+      // R38 (Issue 2): every doll model bakes at the SAME 28-vox frame-law
+      // scale as the third-person body (CharacterRigs.scaleFor) - the doll's
+      // fixed camera framing no longer depends on which rig is selected.
+      float x0 = (float)c.from[0] * dollScale, x1 = (float)c.to[0] * dollScale;
+      float y0 = (float)c.from[1] * dollScale, y1 = (float)c.to[1] * dollScale;
+      float z0 = (float)c.from[2] * dollScale, z1 = (float)c.to[2] * dollScale;
       boolean rotated = c.rot != null && (c.rot[0] != 0.0 || c.rot[1] != 0.0 || c.rot[2] != 0.0);
       float pivX = 0, pivY = 0, pivZ = 0;
       if (rotated) {
-         pivX = c.pivot != null ? (float)c.pivot[0] : (x0 + x1) * 0.5F;
-         pivY = c.pivot != null ? (float)c.pivot[1] : (y0 + y1) * 0.5F;
-         pivZ = c.pivot != null ? (float)c.pivot[2] : (z0 + z1) * 0.5F;
+         pivX = c.pivot != null ? (float)c.pivot[0] * dollScale : (x0 + x1) * 0.5F;
+         pivY = c.pivot != null ? (float)c.pivot[1] * dollScale : (y0 + y1) * 0.5F;
+         pivZ = c.pivot != null ? (float)c.pivot[2] * dollScale : (z0 + z1) * 0.5F;
       }
       int ci = 0;
       // fill order MUST match the corner packing: bit0 = x1, bit1 = y1,

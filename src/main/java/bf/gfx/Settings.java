@@ -22,7 +22,17 @@ public final class Settings {
     * never clobber live player state again. settings.json stays readable
     * as the pre-R37 fallback: an old install's tuned settings.json is
     * picked up on the first boot and survives in user_settings.json from
-    * the first save on. */
+    * the first save on.
+    *
+    * R40 (single authoritative path): the path is resolved ONCE to an
+    * absolute Path at construction and every read/write uses it (no
+    * CWD-relative drift between launchers, no mystery second file):
+    *   1. -Dstrata.settings=<path> (explicit override)
+    *   2. existing CWD user_settings.json (the R37+ live file)
+    *   3. existing ~/.config/strata/user_settings.json
+    *   4. CWD user_settings.json when a legacy settings.json sits here
+    *   5. ~/.config/strata/user_settings.json for a fresh install
+    */
    private static final Path USER_FILE = Path.of("user_settings.json");
    private static final Settings INSTANCE = new Settings();
    public static final String[] PRESETS = new String[]{"low", "medium", "high", "ultra", "custom"};
@@ -30,6 +40,18 @@ public final class Settings {
    final Map<String, Double> nums = new HashMap<>();
    int scalePct = 100;
    public final boolean loadedFromFile;
+   /** R40: resolved absolute file this instance reads and writes. */
+   private final Path sourcePath;
+   /** R40: true ONLY when the authoritative file was absent at load. A load
+    * failure never counts as a fresh install (protects against the RC-3
+    * applyPreset("high") clobber over a broken file). */
+   private boolean freshInstallFlag;
+   /** R40: set when the file existed but failed to parse. */
+   private boolean loadFailed;
+   /** R40: legacy settings.json was read and should be retired after the
+    * first successful authoritative save. */
+   private boolean legacyMigratedPending;
+   private Path legacySourcePath;
    // v5.6.1: first-run default is MEDIUM (GI off) - on mid GPUs voxel GI re-uploads
    // made water/relight frames crawl (~4 fps reports). Players can still pick HIGH/ULTRA.
    public String presetName = "medium";
@@ -105,8 +127,50 @@ public final class Settings {
    }
 
    private Settings() {
-      this.loadedFromFile = Files.exists(USER_FILE) || Files.exists(FILE);
+      this.sourcePath = resolveSourcePath();
+      Path legacy = Path.of("settings.json").toAbsolutePath().normalize();
+      boolean selectedExists = Files.exists(sourcePath);
+      boolean legacyExists = !legacy.equals(sourcePath) && Files.exists(legacy);
+      boolean loadedAtStart = selectedExists || legacyExists;
+      this.loadFailed = false;
       this.load();
+      // R40: a quarantined .corrupt sibling from a previous boot proves this
+      // install already had user state; never let it count as a fresh install
+      // (the RC-3 applyPreset("high") clobber) and never overwrite it silently.
+      boolean corruptSibling = false;
+      try {
+         corruptSibling = Files.exists(Path.of(this.sourcePath + ".corrupt"));
+         if (corruptSibling) {
+            this.loadFailed = true;
+         }
+      } catch (Throwable ignore) {
+      }
+      this.loadedFromFile = loadedAtStart || corruptSibling;
+      this.freshInstallFlag = !this.loadedFromFile && !this.loadFailed;
+      this.legacyMigratedPending = !selectedExists && legacyExists && !this.loadFailed;
+      this.legacySourcePath = legacy;
+   }
+
+   private static Path resolveSourcePath() {
+      try {
+         String prop = System.getProperty("strata.settings", "");
+         if (prop != null && !prop.isBlank()) {
+            return Path.of(prop.trim()).toAbsolutePath().normalize();
+         }
+      } catch (Throwable ignore) {
+      }
+      Path cwdUser = Path.of("user_settings.json").toAbsolutePath().normalize();
+      Path homeUser = Path.of(System.getProperty("user.home", "."), ".config", "strata", "user_settings.json")
+         .toAbsolutePath().normalize();
+      if (Files.exists(cwdUser)) return cwdUser;
+      if (Files.exists(homeUser)) return homeUser;
+      if (Files.exists(Path.of("settings.json").toAbsolutePath().normalize())) return cwdUser;
+      return homeUser;
+   }
+
+   /** R40: the authoritative absolute path (for probes + truth lines). */
+   public Path sourcePath() {
+      return this.sourcePath;
    }
 
    public boolean bool(String var1) {
@@ -179,7 +243,42 @@ public final class Settings {
    }
 
    public boolean freshInstall() {
-      return !this.loadedFromFile;
+      return this.freshInstallFlag && !this.loadFailed;
+   }
+
+   /** R40: one-line persistence truth (path + size + sha256 prefix + load). */
+   public String truthLine() {
+      String size = "<absent>";
+      String hash = "<absent>";
+      try {
+         if (Files.exists(this.sourcePath)) {
+            byte[] body = Files.readAllBytes(this.sourcePath);
+            size = String.valueOf(body.length);
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(body);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Math.min(8, d.length); i++) sb.append(String.format("%02x", d[i]));
+            hash = sb.toString();
+         }
+      } catch (Throwable t) {
+         hash = "<" + t.getClass().getSimpleName() + ">";
+      }
+      return "authoritative=" + this.sourcePath.toAbsolutePath()
+         + " size=" + size + " hash=" + hash
+         + " fresh=" + this.freshInstall()
+         + " storedPreset=" + this.presetName
+         + " load=" + (this.loadFailed ? "FAIL" : "ok");
+   }
+
+   /** R40: exit-path settings flush (every setter already saves atomically;
+    * this catches any direct map edits made by the registry). */
+   public void flushOnExit() {
+      if (this.dirty) {
+         this.dirty = false;
+         boolean ok = this.save();
+         System.out.println("[settings] exit flush: pending apply -> save " + (ok ? "ok" : "FAIL"));
+      } else {
+         System.out.println("[settings] exit flush: in sync (0 writes)");
+      }
    }
 
    public String stepDownName() {
@@ -232,6 +331,10 @@ public final class Settings {
       // v5.6.1: presets NO LONGER touch renderScale - graphics quality and
       // resolution are two separate settings (user request). scalePct stays
       // exactly what the user set in the RENDER SCALE row.
+      // R40: applyPreset mutates flags/nums directly - it must PERSIST too
+      // (the console /preset command called only this method, so the preset
+      // applied live and silently reset at the next boot).
+      this.save();
    }
 
    /** STRATA-1.0.1: which preset the CURRENT flat state matches, or "custom".
@@ -314,12 +417,17 @@ public final class Settings {
    }
 
    private void load() {
-      // R37: user_settings.json (the file the game writes) wins over the
-      // shipped/default settings.json; the shipped file only seeds a
-      // pre-R37 install that has never saved.
-      Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
+      // R40: read the resolved authoritative path; the shipped/pre-R37
+      // settings.json is ONLY the fallback when the user file does not exist.
+      Path legacy = Path.of("settings.json").toAbsolutePath().normalize();
+      Path src = null;
+      if (Files.exists(this.sourcePath)) {
+         src = this.sourcePath;
+      } else if (!legacy.equals(this.sourcePath) && Files.exists(legacy)) {
+         src = legacy;
+      }
       try {
-         if (Files.exists(src)) {
+         if (src != null) {
             JsonObject var1 = (JsonObject)new Gson().fromJson(Files.readString(src), JsonObject.class);
             if (var1 != null) {
                for (Entry var3 : var1.entrySet()) {
@@ -352,15 +460,19 @@ public final class Settings {
             }
          }
       } catch (Exception var5) {
-         // R29 FIX (promised recovery): a settings file that fails to parse
-         // used to be silently swallowed (empty catch) while the class docs
-         // claimed a quarantine path existed - nothing ever called it. The
-         // corrupt copy is now moved aside VISIBLY so the player's file is
-         // recoverable by hand and the next save() writes a clean file.
+         // R40: a corrupt file is NEVER treated as a fresh install (the old
+         // loadedFromFile=false path let Main applyPreset("high") over the
+         // user's configuration). Keep the corrupt bytes under .corrupt and
+         // mark the load failed loudly.
+         this.loadFailed = true;
+         this.freshInstallFlag = false;
+         System.err.println("[settings] load path=" + this.sourcePath.toAbsolutePath()
+            + " result=FAIL (corrupt json) - defaults active, file NOT overwritten, freshInstall=false");
+         String base = src == null ? "settings.json" : src.getFileName().toString();
+         System.err.println("[settings] " + base + " failed to parse: " + var5);
          try {
-            if (java.nio.file.Files.exists(src)) {
-               java.nio.file.Files.move(src, java.nio.file.Path.of(src + ".corrupt"),
-                  java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (src != null && Files.exists(src)) {
+               Files.move(src, Path.of(src + ".corrupt"), StandardCopyOption.REPLACE_EXISTING);
                System.err.println("[settings] " + src + " failed to parse - moved to " + src + ".corrupt, defaults restored");
             }
          } catch (Exception quarantineError) {
@@ -450,7 +562,19 @@ public final class Settings {
       this.nums.remove("wavesMigrated");
    }
 
-   private void save() {
+   /** R40: atomic, LOUD save to the single authoritative absolute path.
+    * Returns true on success (callers may ignore the value; silence is no
+    * longer possible - the old empty catch lost every write invisibly). */
+   public boolean save() {
+      long t0 = System.nanoTime();
+      // R40: if the last load failed (or a .corrupt sibling exists), the user's
+      // bytes stay untouched until they fix/remove the file - the first set*
+      // call must NOT write defaults over the broken configuration.
+      if (this.loadFailed) {
+         System.err.println("[settings] save path=" + this.sourcePath.toAbsolutePath()
+            + " result=SKIPPED (load failed; refusing to overwrite corrupt file)");
+         return false;
+      }
       try {
          JsonObject var1 = new JsonObject();
 
@@ -464,29 +588,44 @@ public final class Settings {
 
          var1.addProperty("preset", this.presetName);
          var1.addProperty("scalePct", this.scalePct);
-         // R31 ATOMIC WRITE (R31_DESIGN_DATABASE.md section 8): the old
-         // Files.writeString(FILE, ...) truncated first - a kill mid-write
-         // (the R30 boot-interrupt hazard, lived during the uiScale battery)
-         // left a torn settings.json. The whole payload is serialized to a
-         // string FIRST, written to a sibling temp file, then swapped in
-         // with an atomic POSIX rename: a crash leaves either the complete
-         // old file or the complete new file, never a torn one.
-         // R37: the write target is USER_FILE (user_settings.json) - the
-         // import-proof live file. The shipped settings.json is NEVER
-         // written by the game again, so an update unzip can no longer
-         // stomp the player's tuned state.
-         String var8 = new Gson().toJson(var1);
-         Path var9 = Path.of("user_settings.json.tmp");
-         Files.writeString(var9, var8);
-
-         try {
-            Files.move(var9, USER_FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-         } catch (java.nio.file.AtomicMoveNotSupportedException var10) {
-            // exotic filesystem: still land the complete file, just not
-            // atomically - strictly better than the old truncate+write.
-            Files.move(var9, USER_FILE, StandardCopyOption.REPLACE_EXISTING);
+         // R31 ATOMIC WRITE + R40 loud path: serialize first, write a sibling
+         // temp with SYNC, then atomic rename onto the absolute sourcePath.
+         byte[] body = new Gson().toJson(var1).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+         Path parent = this.sourcePath.getParent();
+         if (parent != null) {
+            Files.createDirectories(parent);
          }
+         Path tmp = this.sourcePath.resolveSibling(this.sourcePath.getFileName() + ".tmp");
+         Files.write(tmp, body,
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+            java.nio.file.StandardOpenOption.WRITE,
+            java.nio.file.StandardOpenOption.SYNC);
+         try {
+            Files.move(tmp, this.sourcePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+         } catch (java.nio.file.AtomicMoveNotSupportedException var10) {
+            Files.move(tmp, this.sourcePath, StandardCopyOption.REPLACE_EXISTING);
+         }
+         if (this.legacyMigratedPending && this.legacySourcePath != null
+            && !this.legacySourcePath.equals(this.sourcePath) && Files.exists(this.legacySourcePath)) {
+            try {
+               Path retired = this.legacySourcePath.resolveSibling("settings.json.retired");
+               Files.move(this.legacySourcePath, retired, StandardCopyOption.REPLACE_EXISTING);
+               System.out.println("[settings] migrated settings.json -> " + this.sourcePath.toAbsolutePath()
+                  + " (legacy copy kept at " + retired.getFileName() + ")");
+            } catch (Exception retireErr) {
+               System.err.println("[settings] legacy settings.json retire failed: " + retireErr);
+            }
+            this.legacyMigratedPending = false;
+         }
+         long ms = (System.nanoTime() - t0) / 1000000L;
+         System.out.println("[settings] save path=" + this.sourcePath.toAbsolutePath()
+            + " result=ok bytes=" + body.length + " ms=" + ms);
+         return true;
       } catch (Exception var4) {
+         System.err.println("[settings] save path=" + this.sourcePath.toAbsolutePath()
+            + " result=FAIL err=" + var4);
+         return false;
       }
    }
 }

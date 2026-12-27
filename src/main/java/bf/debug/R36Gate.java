@@ -27,7 +27,8 @@ public final class R36Gate {
    private static String outDir = "glgate/r36";
    private static long fpsT0;
    private static int fpsFrames;
-   private static double fpsSum;
+   private static boolean exitRequested;
+   private static int requestedExitCode;
 
    public static void configure(String[] args) {
       for (String a : args) {
@@ -37,6 +38,11 @@ public final class R36Gate {
          }
       }
    }
+
+   /** R40: true once the gate has asked the frame loop to close the window.
+    * Main runs its full graceful teardown path and exits with exitCode(). */
+   public static boolean exitRequested() { return exitRequested; }
+   public static int exitCode() { return requestedExitCode; }
 
    private static void pass(String label) {
       passes++;
@@ -123,6 +129,7 @@ public final class R36Gate {
                   } else {
                      fail("live settings: scroll viewport must be live", "dump=" + dump);
                   }
+                  dumpBoxes("settings", "set-shell", "set-header", "set-topbar", "set-scroll", "set-footer");
                   shot("r36_settings_" + w + "x" + h, w, h);
                }
                if (phaseFrame == 28) {
@@ -135,6 +142,11 @@ public final class R36Gate {
                   bf.ui.Ui.show("inventory");
                }
                if (phaseFrame == 16) {
+                  System.out.println("[r36gate] inventory scroll dump at " + w + "x" + h + ":\n"
+                     + bf.ui.rml.RmlUi.debugScrollInfo("inventory"));
+                  dumpBoxes("inventory", "inv-shell", "inv-header", "inv-topbar",
+                     "inv-catalog-scroll", "inv-catalog-grid", "inv-content",
+                     "inv-left-scroll", "inv-left-col", "inv-analysis", "inv-footer");
                   shot("r36_inventory_" + w + "x" + h, w, h);
                   bf.ui.Ui.close();
                   phase = 5; phaseFrame = 0;
@@ -144,23 +156,33 @@ public final class R36Gate {
             case 5 -> { // telemetry: GL identity + a 120-frame FPS sample
                fpsFrames++;
                long now = System.nanoTime();
-               double dt = (now - fpsT0) / 1.0e9;
-               if (dt > 0) fpsSum += dt;
                if (phaseFrame >= 120) {
-                  double avg = fpsSum / Math.max(1, fpsFrames) * 1000.0;
+                  // R40 harness fix: the old formula added the CUMULATIVE
+                  // seconds since fpsT0 on every frame and divided by the
+                  // frame count (reported 1761 ms/frame). Average frame time
+                  // is simply elapsed wall time / frames.
+                  double elapsed = Math.max(0.001, (now - fpsT0) / 1.0e9);
+                  double avg = elapsed / Math.max(1, fpsFrames) * 1000.0;
                   System.out.println("[r36gate] [GL] vendor=" + renderer.glVendor
                      + " | renderer=" + renderer.gpuName + " | version=" + renderer.glVersion);
-                  System.out.printf("[r36gate] frame sample: %d frames, avg %.2f ms/frame (%.0f FPS cap %.0f)%n",
-                     fpsFrames, avg, 1000.0 / Math.max(0.01, avg),
+                  System.out.printf("[r36gate] frame sample: %d frames in %.3f s, avg %.2f ms/frame (%.1f FPS, frameCap %.0f)%n",
+                     fpsFrames, elapsed, avg, 1000.0 / Math.max(0.01, avg),
                      bf.gfx.Settings.get().num("frameCap", 0.0));
-                  pass("live telemetry: GL identity + frame pacing recorded (software GL here - the RTX 4050 runs the same path natively)");
+                  pass("live telemetry: GL identity + frame pacing recorded (vendor=" + renderer.glVendor + ")");
                   phase = 6; phaseFrame = 0;
                }
             }
             case 6 -> {
                System.out.println("[r36gate] === R36 LIVE GATE: " + passes + " passed, " + fails + " failed ===");
                System.out.println("[r36gate] captures in " + new File(outDir).getAbsolutePath());
-               System.exit(fails == 0 ? 0 : 1);
+               // R40: NEVER System.exit from inside the frame callback - it
+               // skipped Main's renderer/Ui/save teardown and left the native
+               // RmlUi element pool to crash in its static destructor. Ask
+               // the window to close; Main tears everything down in order and
+               // exits with requestedExitCode at the very end.
+               requestedExitCode = fails == 0 ? 0 : 1;
+               exitRequested = true;
+               GLFW.glfwSetWindowShouldClose(window, true);
             }
             default -> {
             }
@@ -168,19 +190,35 @@ public final class R36Gate {
       } catch (Throwable t) {
          fail("phase " + phase + " threw", String.valueOf(t));
          t.printStackTrace();
-         System.exit(1);
+         requestedExitCode = 1;
+         exitRequested = true;
+         GLFW.glfwSetWindowShouldClose(window, true);
+      }
+   }
+
+   private static void dumpBoxes(String doc, String... ids) {
+      for (String id : ids) {
+         var ui = bf.ui.rml.RmlUi.get();
+         float[] b = ui == null ? null : ui.elementBox(doc, id);
+         System.out.println("[r36gate] box " + doc + "#" + id + "="
+            + (b == null ? "null" : String.format(java.util.Locale.ROOT, "%.1f,%.1f %.1fx%.1f", b[0], b[1], b[2], b[3])));
       }
    }
 
    /** 8x8 grid luminance stats of the live framebuffer. */
    private static double[] sampleLuminance(int w, int h) {
       java.util.ArrayList<Double> vals = new java.util.ArrayList<>();
-      int[] px = new int[4];
+      // R40 harness fix: glReadPixels needs a DIRECT buffer (the old heap
+      // IntBuffer crashed libgallium inside glReadPixels). Read RGBA bytes
+      // into a direct ByteBuffer and pack RGB from it.
+      ByteBuffer px = ByteBuffer.allocateDirect(4);
       for (int gy = 1; gy <= 8; gy++) {
          for (int gx = 1; gx <= 8; gx++) {
             int x = w * gx / 9, y = h * gy / 9;
-            GL45C.glReadPixels(x, y, 1, 1, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, java.nio.IntBuffer.wrap(px));
-            vals.add(0.2126 * ((px[0] >> 16) & 255) + 0.7152 * ((px[0] >> 8) & 255) + 0.0722 * (px[0] & 255));
+            px.clear();
+            GL45C.glReadPixels(x, y, 1, 1, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, px);
+            int r = px.get(0) & 255, g = px.get(1) & 255, b = px.get(2) & 255;
+            vals.add(0.2126 * r + 0.7152 * g + 0.0722 * b);
          }
       }
       double mean = vals.stream().mapToDouble(Double::doubleValue).average().orElse(0);

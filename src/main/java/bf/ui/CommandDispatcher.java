@@ -1448,7 +1448,9 @@ public final class CommandDispatcher {
                   break;
                case "csm":
                   this.renderer.rtx.shadows = var2.length < 2 || var2[1].equalsIgnoreCase("on");
-                  this.console.say("CSM shadows " + (this.renderer.rtx.shadows ? "ON (3 cascades)" : "OFF"));
+                  // R39: honest session-only note (a persisted row needs the
+                  // SettingsRegistry schema - spec'd for OpenCode; see report).
+                  this.console.say("CSM shadows " + (this.renderer.rtx.shadows ? "ON (3 cascades)" : "OFF") + " (session only)");
                   break;
                case "taa":
                   this.renderer.rtx.taa = var2.length < 2 || var2[1].equalsIgnoreCase("on");
@@ -1557,16 +1559,23 @@ public final class CommandDispatcher {
                   if (var2.length >= 2 && !var2[1].equalsIgnoreCase("off") && !var2[1].equals("0")) {
                      int var48;
                      this.state.autosaveSec = var48 = Math.clamp((long)Integer.parseInt(var2[1]), 5, 3600);
-                     this.console.say("autosave every " + var48 + "s");
+                     // R39-A: /autosave now PERSISTS (the menu path did; the
+                     // console twin silently reverted on the next boot).
+                     bf.game.SimSettings.setAutosaveSec(var48);
+                     this.console.say("autosave every " + var48 + "s (persisted)");
                   } else {
                      this.state.autosaveSec = 0;
-                     this.console.say("autosave OFF");
+                     bf.game.SimSettings.setAutosaveSec(0);
+                     this.console.say("autosave OFF (persisted)");
                   }
                   break;
                case "rd":
                   int var47 = Math.clamp((long)Integer.parseInt(var2[1]), 2, 32);
                   this.manager.setRadius(var47);
-                  this.console.say("render distance " + var47 + " chunks" + (var47 > 16 ? "  (heavy - lower it if fps drops)" : ""));
+                  // R39-A: /rd now PERSISTS (the in-game menu path already
+                  // wrote the settings row; the console twin did not).
+                  Settings.get().setNum("renderDistance", (double)var47);
+                  this.console.say("render distance " + var47 + " chunks (persisted)" + (var47 > 16 ? "  (heavy - lower it if fps drops)" : ""));
                   break;
                case "brightness":
                   if (var2.length < 2) {
@@ -1578,7 +1587,10 @@ public final class CommandDispatcher {
                   break;
                case "fov":
                   this.renderer.rtx.fov = Math.clamp((long)Integer.parseInt(var2[1]), 55, 110);
-                  this.console.say("fov " + this.renderer.rtx.fov);
+                  // R39-A: honest session-only note - GameSettings owns the
+                  // persisted fov row and restores it at boot (its key schema
+                  // is not visible in this bundle; spec'd for OpenCode).
+                  this.console.say("fov " + this.renderer.rtx.fov + " (session only - use the Settings screen to persist)");
                   break;
                case "biome":
                   int var46 = (int)Math.floor(this.player.x);

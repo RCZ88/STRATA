@@ -65,13 +65,13 @@ public final class CharacterRigs {
       // through Settings playerRigIdx (the R37 import-proof user file).
       new Entry(
          "core_knight", "CORE KNIGHT", "PLATE VANGUARD",
-         "HERO KIT V6", 34.0F, "grip_r", true,
+         "HERO KIT V6", 34.2F, "grip_r", true,
          "THE HERO-KIT PLATE KNIGHT: POLISHED LIGHT / MID / DARK CK-PLATE "
             + "LADDER, EMBER CORE, GREAT HELM AND THE INTEGRAL SHATTER "
             + "CLAYMORE ON THE STRIKE ARM. ANCHORS THE FULL ARMOR OVERLAYS."),
       new Entry(
          "horizon_vane", "HORIZON VANE", "FIELD SURVEYOR",
-         "HERO KIT V3", 32.0F, "grip_r", true,
+         "HERO KIT V3", 33.6F, "grip_r", true,
          "THE HERO-KIT SURVEYOR: SLATE FIELD COAT, ALABASTER PLATE, LEATHER "
             + "HARNESS, THE HORIZON FIN ON THE PACK AND THE INTEGRAL SOLARC "
             + "HALBERD. THE OPTIC MONOCLE READS THE SEAM AHEAD."),
@@ -115,12 +115,21 @@ public final class CharacterRigs {
       return idx;
    }
 
-   /** persist a selection (the same atomic Settings save every row uses). */
+   /** persist a selection (the same atomic Settings save every row uses).
+    * R38: each NEW selection re-latches the fallback warn (a different rig
+    * failing to load must warn on ITS switch - no silent fallback across a
+    * selection change) and prints the one-line live switch trace the R38
+    * handoff's rig-switch test demands. */
    public static boolean select(int idx) {
       if (idx < 0 || idx >= ENTRIES.size()) {
          return false;
       }
       SETTINGS.setNum(KEY_IDX, (double) idx);
+      warnedFallback = false;
+      Entry e = ENTRIES.get(idx);
+      System.out.println("[r38] rig select -> idx=" + idx + " key=" + e.key()
+         + " frameVox=" + e.frameVox() + " scale=" + scaleFor(e.key())
+         + " gripSocket=" + e.gripSocket() + " armorAnchors=" + e.armorAnchors());
       return true;
    }
 

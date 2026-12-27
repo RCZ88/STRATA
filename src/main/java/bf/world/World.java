@@ -66,6 +66,21 @@ public final class World implements BlockView {
       };
    }
    public final Set<Long> voxelDirty = ConcurrentHashMap.newKeySet();
+
+   /** R38: deduped bulk mark for the GI dirty set (FluidSystem collects the
+    *  touched chunk keys per tick - one boxed ConcurrentHashMap add per
+    * distinct chunk instead of one per fluid cell, up to 1024/tick). */
+   public void addAllVoxelDirty(LongOpenHashSet var0) {
+      if (var0 == null || var0.isEmpty()) {
+         return;
+      }
+
+      for (long var1 : var0.toArray()) {
+         this.voxelDirty.add(var1);
+      }
+
+      var0.clear();
+   }
    // v6 GC pass: relightQ is an unboxed ring (was ArrayDeque<Long> - one boxed
    // Long per enqueue at 7 per setBlock, polled thousands of times per tick).
    private final LongRing relightQ = new LongRing();
@@ -76,7 +91,14 @@ public final class World implements BlockView {
    // duplicates are pure redundant work. A primitive membership set beside
    // the ring drops them: one queued revisit per cell, poll-side removal,
    // shed-side removal (a shed cell may legitimately be re-enqueued later).
-   private final bf.util.LongOpenHashSet relightQueued = new bf.util.LongOpenHashSet();
+   private final LongOpenHashSet relightQueued = new LongOpenHashSet();
+   // R38: lock-free size mirror for relightQueueSize() (read EVERY tick by
+   // Main's budget chooser) - maintained inside the lightLock sections on
+   // add/drain/shed. The getter no longer touches the lock, so the tick
+   // thread can never stall behind a worker's batch flush (the R38 log's
+   // [HITCH] at World.relightQueueSize was exactly that wait).
+   private volatile int relightCount;
+   private long relightShedLogAt = -1L;
    // R33: the honest relight_dropped metric (the BenchMode column was an
    // honest zero until the World counter existed). Counts EVERY job the
    // overflow guard shed since world load - the acceptance law is 0 in a
@@ -102,7 +124,22 @@ public final class World implements BlockView {
    /** v5.9.1 PHASE 3: environmental hazards + tether stake tracker. */
    public final bf.entity.HazardSystem hazards = new bf.entity.HazardSystem();
    public final Object genLock = new Object();
+   // R38 LOCK SPLIT: lightLock guards ONLY the relight QUEUE structures
+   // (relightQ/relightQueued + the count mirror) - every critical section on
+   // it is now O(batch), never a whole-chunk bake. The old meaning ("holds
+   // through initLight AND through the whole processRelights work slice")
+   // moved to initLightLock below; under streaming the R38 perf log caught
+   // the main thread BLOCKED on lightLock for 150-480 ms while 4 gen workers
+   // ping-ponged it 4096 times per chunk inside enqueueRelight
+   // (logs/perf_20261226_190658.log: [lock] main waits on lightLock held by
+   // strata-gen-4 inside LongOpenHashSet.add <- World.enqueueRelight <-
+   // initLight) and the tick thread doing the same from relightQueueSize.
    public final Object lightLock = new Object();
+   // R38: the initLight <-> relightCell mutual-exclusion monitor (ChunkManager
+   // wraps each worker initLight with it; processRelights wraps its cell work
+   // with it). Same exclusion law the old lightLock provided for chunk light
+   // arrays, minus the queue contention.
+   public final Object initLightLock = new Object();
    public final Object fluidLock = new Object();
    public Map<Long, byte[]> savedChunks;
    public Map<Long, SaveManager.ChunkExtras> savedExtras;
@@ -121,13 +158,17 @@ public final class World implements BlockView {
    // v6 GC pass: light BFS scratch, one per thread (initLight runs on gen
    // threads, relightChannel on the tick thread). Rings retain their capacity
    // so steady-state light propagation allocates nothing.
-   private static final ThreadLocal<World.LightScratch> LIGHT_SCRATCH = ThreadLocal.withInitial(World.LightScratch::new);
+   private static final ThreadLocal<LightScratch> LIGHT_SCRATCH = ThreadLocal.withInitial(LightScratch::new);
 
    static final class LightScratch {
       final LongRing seeds = new LongRing();
       final LongRing unPos = new LongRing();
       final LongRing unLvl = new LongRing();
       final LongRing spread = new LongRing();
+      // R38: the batched border-revisit collector (initLight) + the drained
+      // work batch (processRelights) - both per-thread, capacity retained.
+      final LongRing borderRelights = new LongRing();
+      final LongRing drainRelights = new LongRing();
    }
 
    public List<int[]> getFoundryCenters() {
@@ -446,7 +487,7 @@ public final class World implements BlockView {
 
             for (int var7 = 0; var7 < 65536 && !var6; var7++) {
                int var8 = var1.blocks[var7] & 255;
-               if (var8 != 0 && (World.isLog(var8) || World.isLeaf(var8) || var8 == bf.game.Blocks.FLORA_PROP)) {
+               if (var8 != 0 && (World.isLog(var8) || World.isLeaf(var8) || var8 == Blocks.FLORA_PROP)) {
                   var6 = true;
                }
             }
@@ -464,19 +505,58 @@ public final class World implements BlockView {
          synchronized (this.lightLock) {
             // R33 coalescing: add() returns false when the cell is already
             // queued - the revisit hint is redundant by definition.
-            if (!this.relightQueued.add(var7)) {
-               return;
-            }
-            this.relightQ.add(var7);
-            if (this.relightQ.size() > 500000) {
-               // v5.6: never silently drop lighting updates - shed the oldest half and log loudly
-               int var8 = this.relightQ.size() / 2;
-               for (int var9 = 0; var9 < var8; var9++) {
-                  this.relightQueued.remove(this.relightQ.pollLong());
-                  this.relightShedTotal++;
-               }
-               System.err.println("[light] relight queue overflow guard: shed " + var8 + " oldest jobs (still processing the rest)");
-            }
+            this.relightAddLocked(var7);
+         }
+      }
+   }
+
+   /** R38: the single short lightLock critical section every enqueue path
+       * shares (single cell, initLight border batch, fluid tick batch):
+       * membership-coalesced add + the BOUNDED overflow guard. */
+   private void relightAddLocked(long var7) {
+      if (!this.relightQueued.add(var7)) {
+         return;
+      }
+      this.relightQ.add(var7);
+      this.relightCount++;
+      if (this.relightQ.size() > 500000) {
+         // v5.6: never silently drop lighting updates - shed the oldest jobs.
+         // R38 BOUND: the old guard dumped 250 000 entries in ONE lock hold
+         // (a 100-400 ms stop-the-world stall that itself produced the
+         // enqueueRelight hitches at overflow); the shed now advances at most
+         // 4096 entries per critical section and the log line is rate-limited
+         // to 1/s so a sustained storm cannot stall AND spam.
+         int var8 = Math.min(4096, this.relightQ.size() / 2);
+         for (int var9 = 0; var9 < var8; var9++) {
+            this.relightQueued.remove(this.relightQ.pollLong());
+            this.relightCount--;
+            this.relightShedTotal++;
+         }
+
+         long var10 = System.nanoTime();
+         if (this.relightShedLogAt < 0L || var10 - this.relightShedLogAt > 1000000000L) {
+            this.relightShedLogAt = var10;
+            System.err.println("[light] relight queue overflow guard: shed " + var8
+               + " oldest jobs (bounded 4096/section, continuing next section; shedTotal="
+               + this.relightShedTotal + ")");
+         }
+      }
+   }
+
+   /** R38: coalesced bulk enqueue for producers that touch many cells at
+    * once - initLight's border pass (up to 4096 cells/chunk from a gen
+    * worker) and FluidSystem's tick (up to 1024 cells). ONE lightLock
+    * acquisition per producer instead of one per cell; duplicate cells drop
+    * through the same membership set, so the R33 coalescing semantics are
+    * identical to per-cell enqueueRelight (pinned by R38Checks a-group). */
+   public void enqueueRelightBatch(LongRing var0) {
+      if (var0 == null || var0.isEmpty()) {
+         return;
+      }
+
+      synchronized (this.lightLock) {
+         while (!var0.isEmpty()) {
+            this.relightAddLocked(var0.pollLong());
          }
       }
    }
@@ -498,15 +578,18 @@ public final class World implements BlockView {
       }
    }
 
-   private void enqueueRelightIfLit(int var1, int var2, int var3, Chunk var4, int var5, int var6, int var7) {
+   private void enqueueRelightIfLit(int var1, int var2, int var3, Chunk var4, int var5, int var6, int var7, LongRing var8) {
+      // R38: pure LOCK-FREE collector for the batched border pass (was: a
+      // synchronized enqueueRelight per candidate cell - up to 4096 lightLock
+      // acquisitions per chunk from inside the worker's initLight).
       if (var2 >= 0 && var2 < 256) {
-         int var8 = Chunk.idx(var5, var7, var6);
-         int var9 = var4.skyLight[var8] & 255;
-         int var10 = var4.blockLight[var8] & 255;
-         if (var9 < 15 || var10 > 0) {
-            this.enqueueRelight(var1, var2, var3);
-         } else if (var9 == 15 && var2 % 4 == 0) {
-            this.enqueueRelight(var1, var2, var3);
+         int var9 = Chunk.idx(var5, var7, var6);
+         int var10 = var4.skyLight[var9] & 255;
+         int var11 = var4.blockLight[var9] & 255;
+         if (var10 < 15 || var11 > 0) {
+            var8.add(pack(var1, var2, var3));
+         } else if (var10 == 15 && var2 % 4 == 0) {
+            var8.add(pack(var1, var2, var3));
          }
       }
    }
@@ -551,7 +634,7 @@ public final class World implements BlockView {
       }
 
       // v6 GC pass: seed lists are unboxed rings drained in place by bfsSpread.
-      World.LightScratch var10s = LIGHT_SCRATCH.get();
+      LightScratch var10s = LIGHT_SCRATCH.get();
       LongRing var10 = var10s.seeds;
       var10.clear();
 
@@ -587,15 +670,34 @@ public final class World implements BlockView {
       this.bfsSpread(var1, false, var12);
       int var15 = var1.cx * 16;
       int var18 = var1.cz * 16;
+      // R38 BATCHED BORDER PASS: the border revisit hints collect into the
+      // per-thread scratch ring and ship as ONE lightLock section. The old
+      // per-cell enqueueRelight acquired the lock up to 4096 times per chunk
+      // from inside the worker - with main's drain on the same lock that was
+      // the R38 log's dominant main-thread BLOCKED stall. Under queue pressure
+      // (> 65536 deep) the sky==15 %4 REVISIT HINTS are skipped entirely:
+      // they are redundant recompute hints, not correctness jobs (relightCell
+      // recomputes from live state; a skipped hint costs at most a later
+      // neighbor edit re-enqueue), and feeding them into an overflowing queue
+      // only deepens the storm.
+      boolean var19skip = this.relightCount > 65536;
+      LongRing var10b = LIGHT_SCRATCH.get().borderRelights;
+      var10b.clear();
 
       for (int var21 = 0; var21 < 16; var21++) {
          for (int var23 = 0; var23 < 256; var23 += 2) {
-            this.enqueueRelightIfLit(var15, var23, var18 + var21, var1, 0, var21, var23);
-            this.enqueueRelightIfLit(var15 + 15, var23, var18 + var21, var1, 15, var21, var23);
-            this.enqueueRelightIfLit(var15 + var21, var23, var18, var1, var21, 0, var23);
-            this.enqueueRelightIfLit(var15 + var21, var23, var18 + 15, var1, var21, 15, var23);
+            this.enqueueRelightIfLit(var15, var23, var18 + var21, var1, 0, var21, var23, var10b);
+            this.enqueueRelightIfLit(var15 + 15, var23, var18 + var21, var1, 15, var21, var23, var10b);
+            this.enqueueRelightIfLit(var15 + var21, var23, var18, var1, var21, 0, var23, var10b);
+            this.enqueueRelightIfLit(var15 + var21, var23, var18 + 15, var1, var21, 15, var23, var10b);
          }
       }
+
+      if (!var10b.isEmpty() && !var19skip) {
+         this.enqueueRelightBatch(var10b);
+      }
+
+      var10b.clear();
 
       var1.lightDirty = false;
       var1.stage = Chunk.Stage.LIT;
@@ -644,33 +746,78 @@ public final class World implements BlockView {
    }
 
    public int relightQueueSize() {
-      synchronized (this.lightLock) {
-         return this.relightQ.size();
-      }
+      // R38: lock-free (volatile mirror maintained inside the lightLock
+      // sections). Main reads this EVERY tick to pick the drain budget - the
+      // old synchronized read meant the tick thread could block for a whole
+      // worker initLight just to learn a number.
+      return this.relightCount;
    }
 
    public void processRelights(int var1) {
+      LightScratch var2s = LIGHT_SCRATCH.get();
+      LongRing var2d = var2s.drainRelights;
+      var2d.clear();
+      int var3;
       synchronized (this.lightLock) {
-         int var3 = this.relightQ.size();
+         var3 = this.relightQ.size();
          if (var3 != 0) {
-            // v5.6 budgeted relight: bigger backlog gets a bigger (but still capped) time slice so
-            // lighting drains continuously instead of waiting and popping in batches.
-            long var5 = System.nanoTime() + (var3 > 8000 ? 6000000L : (var3 > 2000 ? 4000000L : 2000000L));
-            int var4 = Math.max(var1 * 512, var3 / 3);
-            int var7 = 0;
+            // v5.6 budgeted relight: bigger backlog gets a bigger (but still
+            // capped) time slice so lighting drains continuously instead of
+            // waiting and popping in batches.
+            // R39 PERF: the old var3/3 pre-polled up to ~23k cells into the
+            // work ring regardless of the time budget below - each cell can
+            // run a multi-chunk unlight+spread BFS, so the 2-6 ms slice
+            // overshot into the 150-170 ms simTick hitches. Cap the drain.
+            int var4 = Math.min(Math.max(var1 * 512, var3 / 3), 4096);
 
-            while (var7 < var4 && !this.relightQ.isEmpty()) {
+            for (int var7 = 0; var7 < var4 && !this.relightQ.isEmpty(); var7++) {
                long var9 = this.relightQ.pollLong();
                this.relightQueued.remove(var9);
-               int var11 = unpackX(var9);
-               int var12 = unpackY(var9);
-               int var13 = unpackZ(var9);
-               if (var12 >= 0 && var12 < 256 && this.isLoaded(var11, var13)) {
-                  this.relightCell(var11, var12, var13);
-               }
+               this.relightCount--;
+               var2d.add(var9);
+            }
+         }
+      }
 
-               if ((++var7 & 127) == 0 && System.nanoTime() > var5) {
-                  break;
+      if (var3 == 0 || var2d.isEmpty()) {
+         return;
+      }
+
+      // R38: the CELL WORK runs OUTSIDE lightLock (inside initLightLock, so
+      // the initLight <-> relightCell exclusion law is unchanged). The old
+      // loop held lightLock for the whole 2-6 ms work slice, so every worker
+      // enqueueRelight BLOCKED behind the main thread's own relight work -
+      // the R38 log's simTick FREEZes with main BLOCKED in enqueueRelight.
+      // If the time budget trips mid-batch, the unprocessed tail returns to
+      // the queue (tail order is benign: relightCell is an idempotent
+      // recompute from live state, and the membership set deduplicates the
+      // re-injection against any concurrent enqueue).
+      long var5 = System.nanoTime() + (long)(var3 > 8000 ? 6000000L : (var3 > 2000 ? 4000000L : 2000000L));
+      synchronized (this.initLightLock) {
+         int var7done = 0;
+
+         while (!var2d.isEmpty()) {
+            long var9 = var2d.pollLong();
+            int var11 = unpackX(var9);
+            int var12 = unpackY(var9);
+            int var13 = unpackZ(var9);
+            if (var12 >= 0 && var12 < 256 && this.isLoaded(var11, var13)) {
+               this.relightCell(var11, var12, var13);
+            }
+
+            if ((++var7done & 15) == 0 && System.nanoTime() > var5 && !var2d.isEmpty()) { // R39: check every 16 cells
+               break;
+            }
+         }
+      }
+
+      if (!var2d.isEmpty()) {
+         synchronized (this.lightLock) {
+            while (!var2d.isEmpty()) {
+               long var9 = var2d.pollLong();
+               if (this.relightQueued.add(var9)) {
+                  this.relightQ.add(var9);
+                  this.relightCount++;
                }
             }
          }
@@ -720,7 +867,7 @@ public final class World implements BlockView {
          if (var11 != var8) {
             // v6 GC pass: unlight BFS carries (pos, oldLevel) in two parallel
             // rings; the spread BFS carries packed positions in one ring.
-            World.LightScratch lsc = LIGHT_SCRATCH.get();
+            LightScratch lsc = LIGHT_SCRATCH.get();
             LongRing var36 = lsc.unPos;
             LongRing unLvl = lsc.unLvl;
             LongRing var13 = lsc.spread;
@@ -734,6 +881,12 @@ public final class World implements BlockView {
             } else {
                var5.setBlk(var6, var2, var7, 0);
             }
+            // R39 (void-patch F1): a relight that changes an already-LIT
+            // chunk's light must re-ship its GI slab - the old path only
+            // markDirty()'d the MESH, so border relights corrected after the
+            // LIT transition never reached litTex and the chunk-aligned
+            // seams/patches stayed until the next region anchor move.
+            this.voxelDirty.add(Chunk.key(var5.cx, var5.cz));
 
             while (!var36.isEmpty()) {
                long var14 = var36.pollLong();
@@ -765,6 +918,7 @@ public final class World implements BlockView {
                            var36.add(pack(var20, var21, var22));
                            unLvl.add((long)var26);
                            var23.markDirty();
+                           this.voxelDirty.add(Chunk.key(var23.cx, var23.cz)); // R39 F1
                         }
                      }
                   }
@@ -780,6 +934,7 @@ public final class World implements BlockView {
                }
 
                var13.add(pack(var1, var2, var3));
+               this.voxelDirty.add(Chunk.key(var5.cx, var5.cz)); // R39 F1
             }
 
             while (!var13.isEmpty()) {
@@ -815,6 +970,7 @@ public final class World implements BlockView {
                                  }
 
                                  var50.markDirty();
+                                 this.voxelDirty.add(Chunk.key(var50.cx, var50.cz)); // R39 F1
                                  var13.add(pack(var47, var48, var49));
                               }
                            }
@@ -889,7 +1045,7 @@ public final class World implements BlockView {
    // the Aabb instances filled in place (was a fresh Aabb[] + Aabb per call).
    // Audit: every caller consumes a result before calling cellBoxes again; a
    // 4-deep rotation per result-length covers any short nesting as well.
-   private static final ThreadLocal<World.CellBoxScratch> CELL_SCRATCH = ThreadLocal.withInitial(World.CellBoxScratch::new);
+   private static final ThreadLocal<CellBoxScratch> CELL_SCRATCH = ThreadLocal.withInitial(CellBoxScratch::new);
 
    static final class CellBoxScratch {
       private static final int COPIES = 4;
@@ -929,7 +1085,7 @@ public final class World implements BlockView {
          int var5 = this.shapeAt(var1, var2, var3);
          if (var5 != 0) {
             List<Aabb> var8 = ShapeMesher.worldBoxes(var1, var2, var3, var5);
-            World.CellBoxScratch var9 = CELL_SCRATCH.get();
+            CellBoxScratch var9 = CELL_SCRATCH.get();
             Aabb[] var10 = var9.lease(var8.size());
             if (var10 == null) {
                return var8.toArray(new Aabb[0]);

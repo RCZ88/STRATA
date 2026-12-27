@@ -1422,7 +1422,7 @@
    "keys": [
     {
      "t": 0.0,
-     "bone": "arm_r",
+     "bone": "maul_arm",
      "rot": [
       0,
       0,
@@ -1431,7 +1431,7 @@
     },
     {
      "t": 0.8,
-     "bone": "arm_r",
+     "bone": "maul_arm",
      "rot": [
       -140,
       0,

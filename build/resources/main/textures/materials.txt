@@ -47,3 +47,15 @@ wpn_oxidized_copper
 wpn_soot_basalt_steel
 wpn_steel_shadow
 wpn_titanium_silver
+ck_plate_light
+ck_plate_mid
+ck_plate_dark
+vane_slate
+vane_alabaster
+vane_leather
+vw_slag
+vw_bronze
+vw_canvas
+kr_ceramic
+kr_obsidian
+kr_leather

@@ -81,6 +81,10 @@ public final class InputController {
    private boolean slideEdgePrev;
    private int jumpLatch;
    private double altPressAt = -1.0;
+   /** R39 (first-char loss): the codepoint of the key that OPENED the UI at
+    * uiOpenedAt (-1 = the opener had no codepoint, e.g. ESC). The 50 ms
+    * char-swallow window is scoped to THIS codepoint only. */
+   private int uiOpenKeyCp = -1;
    /** v5.9.1: true when the current Alt hold was used for something else
     * (Alt+Wheel block height, or any other key pressed while Alt was held) -
     * releasing Alt after such a combo must NOT free the pointer. */
@@ -410,10 +414,21 @@ public final class InputController {
          // the UI ('/' itself, 'e' for inventory) - GLFW delivers that in
          // the same event batch, microseconds later. 50 ms still covers
          // it and can never eat a human keystroke.
-         if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.05)) {
+         // R39 FIX (first-char loss): the swallow window is now scoped to the
+         // OPENING KEY'S OWN CODEPOINT (uiOpenKeyCp) instead of starving every
+         // char for 50 ms after any UI open - a fast typist on a keyboard-opened
+         // screen no longer loses exactly the first character. And a printable
+         // char is TEXT - it can never be the keybind-rebind capture (that is a
+         // KEY event) - cancel any dangling rebind so the first character is
+         // not bound away instead of typed.
+         if (!(GLFW.glfwGetTime() - this.state.uiOpenedAt < 0.05 && var3 == this.uiOpenKeyCp)) {
             if (this.console.open) {
                this.console.type(var3);
             } else if (bf.ui.Ui.active()) {
+               if (bf.ui.prod.Screens.kbIsRebinding()) {
+                  bf.ui.prod.Screens.kbCancelRebind(); // R39: chars are text, never binds
+               }
+
                // R14 production UI: a focused textinput owns the char path
                bf.ui.Ui.text(var3);
             } else if (bf.ui.prototype.UiProto.active()) {
@@ -485,9 +500,15 @@ public final class InputController {
                            this.console.open = false;
                            this.grab(true);
                         } else if (var3 == 257 || var3 == 335) {
-                           this.console.submit();
-                           this.console.open = false;
-                           this.grab(true);
+                           if (!this.console.submit()) {
+                              // R39: submit() returns true when it COMPLETED a
+                              // highlighted prediction ("predict next word"):
+                              // complete first, dispatch only when the line is
+                              // fully typed - ENTER no longer closes + runs a
+                              // half-typed command.
+                              this.console.open = false;
+                              this.grab(true);
+                           }
                         } else if (this.console.key(var3, var6)) {
                            // R14 C2: caret keys + ctrl A/C/V/X/Z/Y consumed by
                            // the editor (gameplay shortcuts stay suppressed)
@@ -524,6 +545,7 @@ public final class InputController {
                               bf.ui.Ui.show("pause");
                               this.grab(false);
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              this.uiOpenKeyCp = -1; // R39: ESC opener - no codepoint
                            }
                         } else {
                            bf.ui.Ui.key(var3, var6);
@@ -590,10 +612,13 @@ public final class InputController {
                         return;
                      } else if (Keybinds.is(Keybinds.InputAction.CONSOLE, var3) || var3 == 47) {
                         this.state.uiOpenedAt = GLFW.glfwGetTime();
+                        this.uiOpenKeyCp = 47;
                         this.console.open = true;
-                        if (var3 == 47) {
-                           this.console.type(47);
-                        }
+                        // R39: seed a FRESH line ("/") - the old type(47) path
+                        // appended '/' to a stale editor (a reopened console
+                        // read "/gamemode/"), and a remapped CONSOLE bind left
+                        // the line empty so no suggestions ever appeared.
+                        this.console.setText("/");
 
                         this.grab(false);
                      } else if (Keybinds.is(Keybinds.InputAction.PAUSE, var3)) {
@@ -611,6 +636,7 @@ public final class InputController {
                            this.grab(!bf.ui.Ui.active());
                            if (bf.ui.Ui.active()) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              this.uiOpenKeyCp = -1; // R39: ESC opener - no codepoint
                            }
                         } else if (bf.ui.prototype.UiProto.mode() == bf.ui.prototype.UiProto.Mode.PRODUCTION) {
                            // R13 production UI: ESC opens the UiKit pause menu
@@ -634,12 +660,16 @@ public final class InputController {
                            this.grab(!bf.ui.Ui.active());
                            if (bf.ui.Ui.active()) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              // R39: letter keys open with the lowercase char
+                              // codepoint (GLFW A-Z 65..90 -> a-z 97..122)
+                              this.uiOpenKeyCp = var3 >= 65 && var3 <= 90 ? var3 + 32 : var3;
                            }
                         } else {
                            this.inv.toggle(this.player);
                            this.grab(!this.inv.open);
                            if (this.inv.open) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              this.uiOpenKeyCp = var3 >= 65 && var3 <= 90 ? var3 + 32 : var3; // R39
                            }
                         }
                      } else {
@@ -858,7 +888,10 @@ public final class InputController {
                               this.stepHeightOffset(var3 == 84 ? 1 : (Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) ? 1 : 1));
                            } else if (!Keybinds.is(Keybinds.InputAction.HEIGHT_STEP, var3) && Keybinds.is(Keybinds.InputAction.CONSOLE, var3)) {
                               this.state.uiOpenedAt = GLFW.glfwGetTime();
+                              this.uiOpenKeyCp = var3 >= 65 && var3 <= 90 ? var3 + 32 : var3;
                               this.console.open = true;
+                              // R39: same fresh-line seeding as the primary open path.
+                              this.console.setText("/");
                               this.grab(false);
                               return;
                            }
@@ -1417,6 +1450,9 @@ public final class InputController {
                if (this.player.actions.tryStartCharged(this.player, varR15key, this.state.lmbHeldTicks) != null) {
                   this.player.cancelMining();
                   this.buffer.consume(InputBuffer.Action.ATTACK);
+                  // R39-D (L2 FIX): same law as the light attack - a charged
+                  // accept must drive the FP viewmodel too.
+                  this.player.startSwing();
                }
 
                this.state.lmbHeldTicks = 0;
@@ -1453,6 +1489,12 @@ public final class InputController {
             bf.game.AttackDefs.Def varR15d = this.player.actions.tryStartLight(this.player, varR15k, this.player.sprinting(), this.player.back);
             if (varR15d != null) {
                this.buffer.consume(InputBuffer.Action.ATTACK);
+               // R39-D (L2 FIX): the FP viewmodel swing + "swing" cue + the
+               // attackSwing camera moment all ride player.swing
+               // (HandRenderer:899 / Main.onSwing) - the FSM accept never
+               // fired them, so a data-driven melee attack showed no
+               // first-person animation at all.
+               this.player.startSwing();
             }
          } else if (var5 && var29 != null) {
             this.buffer.consume(InputBuffer.Action.ATTACK);
@@ -1473,7 +1515,13 @@ public final class InputController {
                   1.0F, 1.0F, true, true
                );
             }
-         } else if (var20 && !this.player.actions.inOwnedAttackState()) {         } else if (var20 && !this.player.actions.inOwnedAttackState()) {
+         } else if (var20 && !this.player.actions.inOwnedAttackState()) {
+            // R39-D (L1 FIX): this branch was written TWICE with the first
+            // body EMPTY - the duplicate swallowed the ENTIRE held-LMB lane
+            // (startSwing + the codebase's ONLY advanceMining call), so every
+            // ordinary click at terrain/blocks produced no swing, no mining,
+            // no FP animation. The duplicate is collapsed; the body below is
+            // the original, now actually reachable.
             int var4 = 0;
             int var3 = 0;
             int var31 = 0;

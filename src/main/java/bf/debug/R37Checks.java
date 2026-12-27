@@ -326,12 +326,16 @@ public final class R37Checks {
              + "(shatter claymore / solarc halberd / veinbore lance)",
              wpnLaw == 3, "wpns=" + wpnLaw);
          // G3: the roster + the frame laws + the armor-anchor truth
+         // R38 truth update: core_knight/horizon_vane frameVox corrected to
+         // the AUTHORED JSON extents (34.2 / 33.6 - the registry under-declared
+         // 34.0 / 32.0, rendering knight+vane 0.6-1.6 vox over the 28-vox
+         // frame law and floating their armor overlays; see R38Checks c3).
          boolean g3 = bf.gfx.CharacterRigs.count() == 7
              && bf.gfx.CharacterRigs.entryFor("core_knight") != null
              && bf.gfx.CharacterRigs.entryFor("horizon_vane") != null
              && bf.gfx.CharacterRigs.entryFor("vein_walker_v9") != null
-             && Math.abs(bf.gfx.CharacterRigs.scaleFor("core_knight") - 28.0F / 34.0F) < 1e-4F
-             && Math.abs(bf.gfx.CharacterRigs.scaleFor("horizon_vane") - 28.0F / 32.0F) < 1e-4F
+             && Math.abs(bf.gfx.CharacterRigs.scaleFor("core_knight") - 28.0F / 34.2F) < 1e-4F
+             && Math.abs(bf.gfx.CharacterRigs.scaleFor("horizon_vane") - 28.0F / 33.6F) < 1e-4F
              && Math.abs(bf.gfx.CharacterRigs.scaleFor("vein_walker_v9") - 28.0F / 36.0F) < 1e-4F
              && bf.gfx.CharacterRigs.armorAnchorsOn("core_knight")
              && bf.gfx.CharacterRigs.armorAnchorsOn("horizon_vane")
@@ -340,8 +344,8 @@ public final class R37Checks {
                 bf.gfx.CharacterRigs.selectable().get(
                    Math.min(bf.gfx.CharacterRigs.selected(), 6)).key());
          check("r37 g3 heroes: the roster holds 7 operatives, the hero frames "
-             + "follow the 28/vox law (34/32/36) and the armor-anchor truth "
-             + "(knight+vane anchored, v9 skipped)",
+             + "follow the 28/vox law (34.2/33.6/36 - R38 authored-extent truth) "
+             + "and the armor-anchor truth (knight+vane anchored, v9 skipped)",
              g3, "");
          // G4: the C-key bind - a registered, rebindable InputAction that the
          //    controls screen lists + the live Keybinds.is() poll honors.
@@ -365,7 +369,7 @@ public final class R37Checks {
          String g5Detail = "";
          int wasSel = bf.gfx.CharacterRigs.selected();
          bf.gfx.CharacterRigs.select(3);   // CORE KNIGHT
-         java.nio.file.Path userFile = java.nio.file.Path.of("user_settings.json");
+         Path userFile = Path.of("user_settings.json");
          if (Files.exists(userFile)) {
             String raw = Files.readString(userFile);
             g5 = raw.contains("\"playerRigIdx\":3");

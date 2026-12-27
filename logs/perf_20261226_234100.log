@@ -1,0 +1,60 @@
+=== STRATA perf log Sat Dec 26 23:41:00 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=3072MB java=21.0.11
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=custom renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 174 ms in phase=idle (phase for 174 ms, frame gap 174 ms) stack top:
+    at bf.world.World.bfsSpread(World.java:727)
+    at bf.world.World.initLight(World.java:657)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:495)
+    at bf.Main.main(Main.java:1131)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=919MB max=3072MB [gc] collections=13 time=56ms [q] mesher=0 upload=0 dirty=24%n[thread] thread=main state=RUNNABLE
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.relightAddLocked(World.java:517)
+    at bf.world.World.enqueueRelightBatch(World.java:559)
+    at bf.world.World.initLight(World.java:697)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:495)
+    at bf.Main.main(Main.java:1131)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[HITCH] 170 ms in phase=simTick (phase for 166 ms, frame gap 171 ms) stack top:
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.processRelights(World.java:814)
+    at bf.Main.main(Main.java:1982)
+[HITCH] 421 ms in phase=renderSubmit (phase for 1 ms, frame gap 421 ms) stack top:
+    at org.lwjgl.opengl.GL11C.nglTexImage2D(Native Method)
+    at org.lwjgl.opengl.GL11C.glTexImage2D(GL11C.java:1699)
+    at bf.gfx.Renderer.newTex(Renderer.java:6992)
+    at bf.gfx.Renderer.resize(Renderer.java:6912)
+    at bf.gfx.Renderer.render(Renderer.java:2630)
+    at bf.Main.main(Main.java:2398)
+[hb] fps=3 avgMs=380.1 p95=463.3 max=463.3 | poll=0.6 tick=207.0 gen=0.0 light=0.0 meshUp=0.0 upload=0.0 save=0.0 render=170.3 swap=2.1 | gpu: sky=44 terr=0 water=0 post=2 total=0 | heap=845/3072MB gc=0/0ms | q: mesher=0 upload=0 dirty=73 loaded=73 | cpu=12% hitches=3
+[HITCH] 153 ms in phase=simTick (phase for 152 ms, frame gap 153 ms) stack top:
+    at bf.world.World.processRelights(World.java:792)
+    at bf.Main.main(Main.java:1982)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=814MB max=3072MB [gc] collections=17 time=97ms [q] mesher=0 upload=0 dirty=73%n[thread] thread=main state=RUNNABLE
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.rehash(LongOpenHashSet.java:44)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:91)
+    at bf.world.World.processRelights(World.java:814)
+    at bf.Main.main(Main.java:1982)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE%n  strata-gen-1 BLOCKED%n  strata-gen-2 RUNNABLE%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED
+[HITCH] 170 ms in phase=simTick (phase for 170 ms, frame gap 171 ms) stack top:
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.processRelights(World.java:814)
+    at bf.Main.main(Main.java:1982)
+[hb] fps=50 avgMs=19.9 p95=109.2 max=251.8 | poll=0.1 tick=11.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.2 save=0.0 render=4.1 swap=4.0 | gpu: sky=8 terr=6 water=2 post=2 total=0 | heap=1030/3072MB gc=0/0ms | q: mesher=7 upload=7 dirty=95 loaded=101 | cpu=27% hitches=5
+[HITCH] 150 ms in phase=renderSubmit (phase for 4 ms, frame gap 150 ms) stack top:
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntryAfterMiss(ThreadLocal.java:527)
+    at java.base/java.lang.ThreadLocal$ThreadLocalMap.getEntry(ThreadLocal.java:504)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:187)
+    at java.base/java.lang.ThreadLocal.get(ThreadLocal.java:172)
+    at bf.world.World.chunk(World.java:199)
+    at bf.world.World.chunkAt(World.java:217)
+    at bf.world.ElectricalSystem.powerAt(ElectricalSystem.java:719)
+    at bf.world.World.powerAt(World.java:278)
+    at bf.gfx.Renderer.collectDynamicLights(Renderer.java:4659)
+    at bf.gfx.Renderer.render(Renderer.java:2827)
+    at bf.Main.main(Main.java:2398)

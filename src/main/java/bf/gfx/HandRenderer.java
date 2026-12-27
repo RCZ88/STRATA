@@ -451,6 +451,13 @@ public final class HandRenderer {
          this.headModel = null;
          if (var1 > 0) {
             String var2 = bf.item.WeaponLoadout.headModelFor(var1, this.heldMk);
+            // R39-D (L4 FIX): the STRATA catalog's item->model bindings (the
+            // icon lane's WEAPON_MODEL_PREFIX) were never consulted by the
+            // hand lanes - catalog weapons fell to the generic cleaver or the
+            // procedural fallback cubes. Consult after the canon head lookup.
+            if (var2 == null) {
+               var2 = bf.gfx.ItemIcons.weaponModelFor(bf.game.ItemRegistry.get().key(var1));
+            }
             if (var2 != null) {
                DesignBridge var3 = this.renderer != null ? this.renderer.designBridge : this.testBridge;
                if (var3 != null) {

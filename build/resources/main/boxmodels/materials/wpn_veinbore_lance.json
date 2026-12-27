@@ -1,0 +1,200 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "wpn_veinbore_lance",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#141619",
+      "texture": "armor_s0_dark_steel",
+      "textureAsset": "armor_s0_dark_steel",
+      "target": "block"
+    },
+    {
+      "color": "#1CE8FF",
+      "texture": "wpn_s3_abyssal_core",
+      "textureAsset": "wpn_s3_abyssal_core",
+      "target": "model"
+    },
+    {
+      "color": "#1ED4B8",
+      "texture": "wpn_abyssal_teal",
+      "textureAsset": "wpn_abyssal_teal",
+      "target": "block"
+    },
+    {
+      "color": "#22252A",
+      "texture": "wpn_steel_shadow",
+      "textureAsset": "wpn_steel_shadow",
+      "target": "block"
+    },
+    {
+      "color": "#232832",
+      "texture": "armor_s2_soot_cast_iron",
+      "textureAsset": "armor_s2_soot_cast_iron",
+      "target": "block"
+    },
+    {
+      "color": "#2E343B",
+      "texture": "wpn_steel_shadow",
+      "textureAsset": "wpn_steel_shadow",
+      "target": "block"
+    },
+    {
+      "color": "#3A3F45",
+      "texture": "wpn_soot_basalt_steel",
+      "textureAsset": "wpn_soot_basalt_steel",
+      "target": "block"
+    },
+    {
+      "color": "#3A4149",
+      "texture": "wpn_s1_salvage_iron",
+      "textureAsset": "wpn_s1_salvage_iron",
+      "target": "model"
+    },
+    {
+      "color": "#46301B",
+      "texture": "armor_s1_cedar_dark",
+      "textureAsset": "armor_s1_cedar_dark",
+      "target": "block"
+    },
+    {
+      "color": "#4A525C",
+      "texture": "armor_s2_basalt_slate",
+      "textureAsset": "armor_s2_basalt_slate",
+      "target": "block"
+    },
+    {
+      "color": "#4A525E",
+      "texture": "armor_s2_riveted_iron",
+      "textureAsset": "armor_s2_riveted_iron",
+      "target": "block"
+    },
+    {
+      "color": "#4D8A74",
+      "texture": "wpn_oxidized_copper",
+      "textureAsset": "wpn_oxidized_copper",
+      "target": "block"
+    },
+    {
+      "color": "#565F6A",
+      "texture": "wpn_titanium_silver",
+      "textureAsset": "wpn_titanium_silver",
+      "target": "block"
+    },
+    {
+      "color": "#5A5F68",
+      "texture": "wpn_cast_concrete_brut",
+      "textureAsset": "wpn_cast_concrete_brut",
+      "target": "block"
+    },
+    {
+      "color": "#66F0FF",
+      "texture": "wpn_s3_abyssal_core",
+      "textureAsset": "wpn_s3_abyssal_core",
+      "target": "model"
+    },
+    {
+      "color": "#6B4A2A",
+      "texture": "wpn_cedar_heartwood",
+      "textureAsset": "wpn_cedar_heartwood",
+      "target": "block"
+    },
+    {
+      "color": "#7A4FD6",
+      "texture": "wpn_s4_gloom_core",
+      "textureAsset": "wpn_s4_gloom_core",
+      "target": "model"
+    },
+    {
+      "color": "#8A6528",
+      "texture": "wpn_brushed_brass",
+      "textureAsset": "wpn_brushed_brass",
+      "target": "block"
+    },
+    {
+      "color": "#8A8F98",
+      "texture": "wpn_cast_concrete_brut",
+      "textureAsset": "wpn_cast_concrete_brut",
+      "target": "block"
+    },
+    {
+      "color": "#9D6BFF",
+      "texture": "wpn_gloom_violet",
+      "textureAsset": "",
+      "target": ""
+    },
+    {
+      "color": "#9E5B28",
+      "texture": "armor_s1_oxidized_copper",
+      "textureAsset": "armor_s1_oxidized_copper",
+      "target": "block"
+    },
+    {
+      "color": "#A56A42",
+      "texture": "wpn_oxidized_copper",
+      "textureAsset": "wpn_oxidized_copper",
+      "target": "block"
+    },
+    {
+      "color": "#B87333",
+      "texture": "wpn_oxidized_copper",
+      "textureAsset": "wpn_oxidized_copper",
+      "target": "block"
+    },
+    {
+      "color": "#C68E33",
+      "texture": "armor_s2_brass_radiator",
+      "textureAsset": "armor_s2_brass_radiator",
+      "target": "block"
+    },
+    {
+      "color": "#C79A4B",
+      "texture": "wpn_brushed_brass",
+      "textureAsset": "wpn_brushed_brass",
+      "target": "block"
+    },
+    {
+      "color": "#C9D4DE",
+      "texture": "wpn_titanium_silver",
+      "textureAsset": "wpn_titanium_silver",
+      "target": "block"
+    },
+    {
+      "color": "#E8C87E",
+      "texture": "wpn_s4_gilded_brass",
+      "textureAsset": "wpn_s4_gilded_brass",
+      "target": "model"
+    },
+    {
+      "color": "#F4F8FF",
+      "texture": "wpn_s4_spire_ceramic",
+      "textureAsset": "wpn_s4_spire_ceramic",
+      "target": "model"
+    },
+    {
+      "color": "#FF6A1A",
+      "texture": "armor_s2_thermal_ember",
+      "textureAsset": "armor_s2_thermal_ember",
+      "target": "block"
+    },
+    {
+      "color": "#FFB03A",
+      "texture": "armor_s2_white_hot_core",
+      "textureAsset": "armor_s2_white_hot_core",
+      "target": "block"
+    },
+    {
+      "color": "#FFD34D",
+      "texture": "armor_s2_white_hot_core",
+      "textureAsset": "armor_s2_white_hot_core",
+      "target": "block"
+    },
+    {
+      "color": "#FFF6E0",
+      "texture": "armor_s2_white_hot_core",
+      "textureAsset": "armor_s2_white_hot_core",
+      "target": "block"
+    }
+  ]
+}

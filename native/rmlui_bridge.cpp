@@ -43,6 +43,7 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <set>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -223,6 +224,11 @@ public:
                 return true;
             }
         }
+        // R40 (spec 7.3): print the first occurrence of each distinct message
+        // only - kills the 17x attach + 284x font-face warning floods without
+        // touching semantics.
+        static std::set<std::string> seen_messages;
+        if (!seen_messages.insert(message).second) return true;
         fprintf(stderr, "[rml-bridge][%s] %s\n", tag, message.c_str());
         return true;
     }
@@ -503,6 +509,7 @@ static std::vector<Rml::EventListener*> g_listeners;
 // full-shutdown below. Guards against a second Rml::Shutdown() (crashes) and
 // lets either host's nShutdown finish the whole teardown idempotently.
 static bool g_rml_initialized = false;
+static std::atomic<bool> g_bridge_down{false};
 
 // When >0, event forwarding from programmatic sets is suppressed (the
 // Java side sets control values itself and must not receive its own echo).
@@ -532,6 +539,7 @@ static void rml_bridge_release_state();
  *  no-op, so RmlHost.shutdown() + RmlUi.shutdown() can never double-shut. */
 static void rml_bridge_full_shutdown() {
     if (!g_rml_initialized) return;
+    g_bridge_down.store(true);
     g_rml_initialized = false;
     if (g_context) {
         for (auto& kv : g_docs) {
@@ -667,6 +675,8 @@ static Rml::DataModelHandle g_settings_model;
 // STAGE-2 FIX: the one teardown protocol for the shared bridge state (see
 // the forward declaration above for the full rationale).
 static void rml_bridge_release_state() {
+    for (auto* l : g_listeners) delete l;
+    g_listeners.clear();
     g_context = nullptr;
     g_docs.clear();
     g_prod_model = Rml::DataModelHandle();
@@ -764,7 +774,11 @@ public:
                 return;
         }
         if (actionEl == nullptr || action.empty()) return;
-        value = actionEl->GetAttribute<Rml::String>("value", "");
+        // R40 (spec 7.1): text widgets refresh the event parameter per
+        // keystroke, not the element's `value` attribute (which RmlUi leaves
+        // on the last applied value) - so read the event parameter first.
+        value = e.GetParameter<Rml::String>("value", "");
+        if (value.empty()) value = actionEl->GetAttribute<Rml::String>("value", "");
         if (value.empty()) value = actionEl->GetAttribute<Rml::String>("data-value", "");
         Rml::String dataidx = actionEl->GetAttribute<Rml::String>("data-index", "");
         if (!dataidx.empty()) {
@@ -1491,6 +1505,9 @@ Java_bf_ui_rml_RmlUi_nLoadDocument(JNIEnv* env, jclass, jstring j_name, jstring 
     std::string path = jstr(env, j_path);
     Rml::ElementDocument* doc = g_context->LoadDocument(path);
     if (!doc) return -2;
+    // R40 (spec 7.2): force an initial layout so element boxes are queryable
+    // before the first nUpdate (paperdoll + all screen geometry probes).
+    doc->Show();
     doc->Hide();
     g_docs[name] = doc;
     attach_prod_listeners(doc, name);
@@ -1733,5 +1750,8 @@ Java_bf_ui_rml_RmlUi_nShutdown(JNIEnv*, jclass) {
     rml_bridge_full_shutdown();
     fprintf(stderr, "[rml-bridge] shutdown: context + documents released\n");
 }
+
+JNIEXPORT void JNICALL
+Java_bf_ui_rml_RmlUi_nExitNow(JNIEnv*, jclass, jint code) { fflush(nullptr); _exit(code); }
 
 } // extern "C"

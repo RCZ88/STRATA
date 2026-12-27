@@ -311,7 +311,7 @@ public final class R36Checks {
             rmlUi.contains("if (ghostShown) nShow(\"ghost\", 0b00);"), "");
          String screens = src("src/main/java/bf/ui/prod/Screens.java");
          check("H2 the amber selection square marks only FILLED slots (no square on an emptied slot)",
-            screens.contains("!st.isEmpty() && invSelected == slotIndex"), "");
+            screens.contains("!st.isEmpty() && slotIndex >= 0 && invSelected == slotIndex"), "");
          check("H3 the ghost doc + 1-9 hotbar placement law survive (regression guard)",
             res("/rmlui_prod/ghost.rml").contains("ui_heldVisible")
                && screens.contains("placeHeldOnHotbar"), "");

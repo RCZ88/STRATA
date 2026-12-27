@@ -66,6 +66,14 @@ public final class AnimRuntime {
       private int presCursor;
       private int simCursor;
       private float rate = 1.0F;
+      /** R38 (Issue 3): true when the last arm was an AUTO re-arm of a
+       * FINISHED one-shot clip still being requested by the same persistent
+       * action state (Main.play runs every tick). Cosmetic one-shot impact
+       * channels - camera trauma above all - must NOT re-fire on those;
+       * this is the player-lane twin of the R37 mob looping-clip camera law. */
+      private boolean autoRearmed;
+      /** R38 evidence: camera events suppressed by the auto-rearm law. */
+      public static long cameraAutoRearmsSuppressed;
       private final List<Player> overlays = new ArrayList<>();
       private EventSink sink;
 
@@ -97,12 +105,24 @@ public final class AnimRuntime {
 
       /** select a clip: idempotent when the same clip is already playing
        * (per-tick selection calls are safe); a FINISHED non-loop clip
-       * re-arms. Call restart() to force a fresh action instance. */
+       * re-arms. Call restart() to force a fresh action instance.
+       * R38: the finished-clip re-arm is tagged as an AUTO re-arm - the
+       * cosmetic camera channel does not re-fire on it (the old behavior
+       * re-fired a persistent state's one-shot camera event every clip
+       * duration: DEATH (2.5 s wait, 0.3 s death clip) re-fed ~0.28 trauma
+       * every 0.3 s -> a violent continuous shake on the death screen, and
+       * the same loop re-fed every stagger/knockdown window). sfx/fx keep
+       * their per-cycle semantics (climb's one-shot grip loop relies on
+       * them); a genuinely NEW action still fires everything once. */
       public void play(String var0, float var1) {
          DesignBridge.Clip var2 = this.bridge == null ? null : this.bridge.clip(this.ownerKey, var0);
          boolean var3 = !this.clipName.isEmpty() && var2 != null && !var2.loop && this.presTimeSec >= (double)var2.duration;
-         if (!var0.equals(this.clipName) || var3) {
+         if (!var0.equals(this.clipName)) {
             this.arm(var0, var1);
+            this.autoRearmed = false;
+         } else if (var3) {
+            this.arm(var0, var1);
+            this.autoRearmed = true;
          } else if (var1 != this.rate) {
             this.rate = var1;
          }
@@ -197,6 +217,18 @@ public final class AnimRuntime {
                bf.debug.Observe.recordClipEvent(0, var4.name, (long)(this.presTimeSec * 1000.0));
             }
 
+            // R38 (Issue 3, the ACTUAL persistent-shake source): a cosmetic
+            // CAMERA event does not re-fire on an AUTO re-arm of a finished
+            // one-shot clip whose action state persists (death/stagger/
+            // knockdown windows, long attack holds). Camera trauma is a
+            // ONE-SHOT impact channel - the same law R37 applied to looping
+            // mob clips. Everything else (sfx/fx/footstep/gameplay) keeps its
+            // exact per-cycle semantics.
+            if (this.autoRearmed && "camera".equals(var4.type)) {
+               cameraAutoRearmsSuppressed++;
+               continue;
+            }
+
             if (!isGameplayEvent(var4.type) && this.sink != null) {
                // R28 W4 (A5b, FX CHAIN FIX, hop 1): an fx event consumes its
                // AUTHORED name (params.fx) and its OWN bone/socket anchor,
@@ -250,7 +282,7 @@ public final class AnimRuntime {
       /** current pose (rotPos map, VOXEL->block conversion included) */
       public Map<String, float[]> pose() {
          DesignBridge.Clip var0 = this.clipRef();
-         Map<String, float[]> var1 = new java.util.HashMap<>();
+         Map<String, float[]> var1 = new HashMap<>();
          if (var0 != null) {
             DesignBridge.evalClip(var0, (float)this.presTimeSec, var1);
          }
@@ -261,7 +293,7 @@ public final class AnimRuntime {
       /** current per-bone visual state (scale/color/visible) */
       public Map<String, DesignBridge.Visual> visual() {
          DesignBridge.Clip var0 = this.clipRef();
-         Map<String, DesignBridge.Visual> var1 = new java.util.HashMap<>();
+         Map<String, DesignBridge.Visual> var1 = new HashMap<>();
          if (var0 != null) {
             DesignBridge.evalVisual(var0, (float)this.presTimeSec, var1);
          }
@@ -518,7 +550,7 @@ public final class AnimRuntime {
       }
 
       // the model's fx bank (DesignBridge.Model.fx - parsed, now consumed)
-      java.util.Map<String, Object> w4rec = null;
+      Map<String, Object> w4rec = null;
       if (bridge != null && out.fxName != null && !out.fxName.isEmpty()) {
          DesignBridge.Model w4m = bridge.model(modelKey);
          w4rec = w4m != null ? w4m.fx.get(out.fxName) : null;
@@ -561,7 +593,7 @@ public final class AnimRuntime {
    * so the per-particle alternation collapses to a single tint). */
    private static final Map<String, Map<String, float[]>> W4_FX_COLORS = new HashMap<>();
 
-   private static float[] w4RecipeColors(String var0, String var1, java.util.Map<String, Object> var2) {
+   private static float[] w4RecipeColors(String var0, String var1, Map<String, Object> var2) {
       Map<String, float[]> var3 = W4_FX_COLORS.get(var0);
       if (var3 == null) {
          var3 = new HashMap<>();
@@ -708,8 +740,13 @@ public final class AnimRuntime {
    * renders at the 28/34 frame scale (PaperDollRenderer's exact
    * rBodyScale), every other rig at 1.0. */
    static float w4ScaleFor(String var0) {
-      return var0 != null && var0.equals(PaperDollRenderer.PLAYER_TP_RIG)
-         ? PaperDollRenderer.PLAYER_TP_RIG_SCALE : 1.0F;
+      // R38 (Issue 2): fx anchors ride the SAME per-rig frame law as the
+      // rendered body (28/frameVox through CharacterRigs.scaleFor). The old
+      // special case returned 28/34 ONLY for vanguard_base_rig and 1.0 for
+      // every other rig, so clip fx (trails, impacts) spawned at the wrong
+      // scale on all six non-vanguard rigs; unknown models still fall to 1.0.
+      float var1 = CharacterRigs.scaleFor(var0);
+      return var1;
    }
 
    /** S6/S5 consumers: the DEFAULT runtime sink - real audio, real

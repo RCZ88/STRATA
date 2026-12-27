@@ -13,10 +13,17 @@ public final class GpuPrefs {
    /** R37 IMPORT-PROOF USER STATE: the game writes user_gpu_prefs.json (a
     * name no project ZIP ships); the shipped gpu_prefs.json is read only as
     * the pre-R37 fallback so an update unzip can never reset the GPU choice. */
-   private static final Path USER_FILE = Path.of("user_gpu_prefs.json");
    private static final Path FILE = Path.of("gpu_prefs.json");
    private static volatile GpuPrefs.Pref cached;
    private static volatile GpuPrefs.LinuxGpu cachedLinux;
+   private static Path gpuPrefsFile() {
+      Path d = Path.of("").toAbsolutePath();
+      for (Path p = d; p != null; p = p.getParent())
+         if (Files.exists(p.resolve("src/main/java/bf/Main.java")) || Files.exists(p.resolve("build.gradle"))) return p.resolve("user_gpu_prefs.json");
+      Path old = d.resolve("user_gpu_prefs.json");
+      if (Files.exists(old)) return old;
+      return Path.of(System.getenv().getOrDefault("XDG_STATE_HOME", System.getProperty("user.home") + "/.local/state"), "strata", "user_gpu_prefs.json");
+   }
 
    public static int gpuPreference(GpuPrefs.Pref var0) {
       return switch (var0) {
@@ -46,6 +53,8 @@ public final class GpuPrefs {
 
    public static boolean looksDiscrete(String var0) {
       if (var0 == null) {
+         return false;
+      } else if (looksIntegrated(var0)) {
          return false;
       } else {
          String var1 = var0.toLowerCase();
@@ -162,9 +171,16 @@ public final class GpuPrefs {
          try {
             ProcessBuilder var4 = new ProcessBuilder(var3).inheritIO();
             if (var1 != null && !var1.isEmpty()) {
-               var4.environment().putAll(var1);
+               for (Map.Entry<String, String> e : var1.entrySet()) {
+                  if (e.getValue() == null) {
+                     var4.environment().remove(e.getKey()); // R40: explicit removal marker
+                  } else {
+                     var4.environment().put(e.getKey(), e.getValue()); // overlay, never replace
+                  }
+               }
             }
 
+            System.out.println("[gpu] restart argv: " + String.join(" ", var3));
             var4.start();
             return true;
          } catch (IOException var5) {
@@ -182,7 +198,7 @@ public final class GpuPrefs {
          try {
             // R37: the user file wins; gpu_prefs.json only seeds a pre-R37
             // install that never saved.
-            Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
+            Path user = gpuPrefsFile(); Path src = Files.exists(user) ? user : FILE;
             if (Files.exists(src)) {
                String var1 = Files.readString(src).trim();
                // ROUND 10: the file now carries the Linux GPU mode on its
@@ -268,6 +284,7 @@ public final class GpuPrefs {
          return true;
       } else {
          GpuPrefs.LinuxGpu mode = loadLinux();
+         if (mode == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD) return (glVendor + " " + glRenderer).toLowerCase().contains("nvidia");
          return mode == GpuPrefs.LinuxGpu.SYSTEM_DEFAULT || mode.activeInCurrentProcess();
       }
    }
@@ -326,11 +343,13 @@ public final class GpuPrefs {
          : "NVIDIA DRIVER: NOT AVAILABLE - OFFLOAD STAYS LOCKED TO AUTO";
    }
 
+   private static volatile String glVendor = "", glRenderer = "";
+   public static void noteGlAdapter(String vendor, String renderer) { glVendor = vendor == null ? "" : vendor; glRenderer = renderer == null ? "" : renderer; }
    public static void save(GpuPrefs.Pref var0) {
       cached = var0;
 
       try {
-         Files.writeString(USER_FILE, var0.name() + "\n" + loadLinux().name());
+         Path f = gpuPrefsFile(); Files.createDirectories(f.toAbsolutePath().getParent()); Files.writeString(f, var0.name() + "\n" + loadLinux().name());
       } catch (Exception var2) {
       }
    }
@@ -344,7 +363,7 @@ public final class GpuPrefs {
          GpuPrefs.LinuxGpu var0 = GpuPrefs.LinuxGpu.SYSTEM_DEFAULT;
 
          try {
-            Path src = Files.exists(USER_FILE) ? USER_FILE : FILE;
+            Path user = gpuPrefsFile(); Path src = Files.exists(user) ? user : FILE;
             if (Files.exists(src)) {
                String[] var1 = Files.readString(src).trim().split("\n");
                if (var1.length >= 2) {
@@ -367,7 +386,7 @@ public final class GpuPrefs {
       cachedLinux = var0;
 
       try {
-         Files.writeString(USER_FILE, load().name() + "\n" + var0.name());
+         Path f = gpuPrefsFile(); Files.createDirectories(f.toAbsolutePath().getParent()); Files.writeString(f, load().name() + "\n" + var0.name());
       } catch (Exception var2) {
       }
    }
@@ -405,8 +424,16 @@ public final class GpuPrefs {
                var1.put("DRI_PRIME", "1");
                break;
             case NVIDIA_OFFLOAD:
+               // R40: PRIME offload needs the NVIDIA GLX pair + the Optimus
+               // Vulkan layer selector; DRI_PRIME is Mesa-to-Mesa only and was
+               // why a restart could still land on the Intel iGPU.
                var1.put("__NV_PRIME_RENDER_OFFLOAD", "1");
                var1.put("__GLX_VENDOR_LIBRARY_NAME", "nvidia");
+               var1.put("__VK_LAYER_NV_optimus", "NVIDIA_only");
+               String egl = "/usr/share/glvnd/egl_vendor.d/10_nvidia.json";
+               if (new java.io.File(egl).isFile()) var1.put("__EGL_VENDOR_LIBRARY_FILENAMES", egl);
+               var1.put("DRI_PRIME", null);
+               var1.put("WAYLAND_DISPLAY", null);
          }
 
          return var1;
@@ -419,7 +446,13 @@ public final class GpuPrefs {
             return false;
          } else {
             for (String var3 : var1.keySet()) {
-               if (!String.valueOf(System.getenv(var3)).equals(var1.get(var3))) {
+               String want = var1.get(var3);
+               if (want == null) {
+                  // explicit env removal marker (e.g. DRI_PRIME for NVIDIA)
+                  if (System.getenv(var3) != null && !System.getenv(var3).isEmpty()) {
+                     return false;
+                  }
+               } else if (!want.equals(System.getenv(var3))) {
                   return false;
                }
             }

@@ -43,6 +43,14 @@ public final class ItemIcons {
       "fold_axis_singularity",
       "wpn_fold_frame"
    );
+   /** R39-D: the STRATA catalog weapon item-key -> boxmodel-key binding (the
+    * icon lane's WEAPON_MODEL_PREFIX, now the hand lanes' too - FP
+    * HandRenderer.headRigFor and the TP held-weapon pass both fall back to
+    * this table after the canon head/family lookups). */
+   public static String weaponModelFor(String itemKey) {
+      return itemKey == null ? null : WEAPON_MODEL_PREFIX.get(itemKey);
+   }
+
    private static final Map<Integer, ItemIcons.IconSpec> SPECS = new HashMap<>();
    private static final Map<String, List<ItemIcons.Cube>> MODELS = new HashMap<>();
    private static final Map<String, List<ItemIcons.IconQuad>> GEOMETRY = new HashMap<>();

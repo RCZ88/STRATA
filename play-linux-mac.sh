@@ -148,12 +148,18 @@ fi
 # must show the discrete adapter (NOT llvmpipe/softpipe/swiftshader and not
 # the iGPU string). The engine already toasts a loud SOFTWARE GL warning
 # (InputController) and auto-disables GI/SSR when it detects software GL.
-if [ -z "$DRI_PRIME" ] && [ -d /sys/class/drm/card1 ]; then
+if [ -n "${STRATA_FORCE_NVIDIA:-}" ] || [ "${PREFERRED_GPU:-nvidia}" = "nvidia" ]; then
+    unset DRI_PRIME
+    export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only
+    EGL_JSON=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
+    [ -f "$EGL_JSON" ] && export __EGL_VENDOR_LIBRARY_FILENAMES="$EGL_JSON"
+    unset WAYLAND_DISPLAY 2>/dev/null || true
+    echo "[gpu] launcher: NVIDIA PRIME offload lane (DRI_PRIME unset)"
+else
+    unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME __VK_LAYER_NV_optimus __EGL_VENDOR_LIBRARY_FILENAMES
     export DRI_PRIME=1
-    export __NV_PRIME_RENDER_OFFLOAD=1
-    export __GLX_VENDOR_LIBRARY_NAME=nvidia
-    echo "[gpu] hybrid graphics detected - DRI_PRIME=1 + NVIDIA offload exported before the JVM starts"
+    echo "[gpu] launcher: Mesa lane (DRI_PRIME=1)"
 fi
 
 echo "Starting STRATA... (first boot compiles shaders, give it ~30 seconds)"
-exec java -Xmx3G -cp "$CP" bf.Main
+exec java -Xmx3G -cp "$CP" bf.Main "$@"

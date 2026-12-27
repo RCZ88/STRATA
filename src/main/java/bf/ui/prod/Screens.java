@@ -87,6 +87,12 @@ public final class Screens {
     }
 
     public static void onOpen(String screen) {
+        // R39 (first-char loss): a dangling keybind-rebind capture consumed
+        // exactly ONE keystroke then cleared - armed by kb.rebind, never
+        // cancelled by clicking away / switching screens / typing text, the
+        // first typed character was silently re-bound away. Cancel it on
+        // every screen open.
+        kbRebinding = null;
         // STRATA-1.0.1 W2: the armor picker is modal to its own screen
         if (!("armor".equals(screen) || "confirm".equals(screen))) {
             armorPickerSlot = -1;
@@ -145,6 +151,16 @@ public final class Screens {
         conDoc = c;
     }
 
+    /** R39 (console truth log): the live suggestion count (-1 = no console). */
+    public static int consoleSuggestionCount() {
+        return conDoc == null ? -1 : conDoc.suggestionWindow().size();
+    }
+
+    /** R39 (console truth log): the live command line. */
+    public static String consoleCommandText() {
+        return conDoc == null ? "" : conDoc.inputText();
+    }
+
     /** Per-frame console binding: the KitText editor mirror (head/tail split
      * at the caret), the 8-row next-word prediction panel (R36 single-source
      * Brigadier tree), and the log tail. Change-gated pushes only. */
@@ -152,10 +168,21 @@ public final class Screens {
         if (conDoc == null || !conDoc.open) return;
         String text = conDoc.inputText();
         int caret = Math.clamp(conDoc.caretIndex(), 0, text.length());
-        setIfChanged("con.head", text.substring(0, caret));
-        setIfChanged("con.tail", caret >= text.length() ? "" : text.substring(caret));
+        // R40: console.rml renders a static "/" prompt, and the Console seed
+        // line is "/" - strip the leading slash from the mirrored text so the
+        // input renders "/gamemode " and never "//gamemode ".
+        boolean slash = text.startsWith("/");
+        int off = slash ? 1 : 0;
+        String shown = slash ? text.substring(1) : text;
+        int visCaret = Math.clamp(caret - off, 0, shown.length());
+        setIfChanged("con.head", shown.substring(0, visCaret));
+        setIfChanged("con.tail", visCaret >= shown.length() ? "" : shown.substring(visCaret));
         setIfChanged("con.hint", text.isEmpty() ? "COMMAND LINE"
             : (conDoc.inputValid() ? "READY - ENTER RUNS" : "UNKNOWN TOKEN"));
+        // R39: console.rml's data-class-con-input--bad="con_valid == 0" was
+        // NEVER fed - the input line carried the --bad (invalid) styling
+        // permanently from boot.
+        setIfChanged("con.valid", conDoc.inputValid() ? 1 : 0);
         int total = conDoc.suggestionWindow().size();
         setIfChanged("con.status", total + " NEXT-WORD PREDICTION" + (total == 1 ? "" : "S"));
         setIfChanged("con.history", conDoc.historyDepth() + " HISTORY");
@@ -163,7 +190,7 @@ public final class Screens {
         if (now - conLastBlinkFlip >= 530L) {
             conLastBlinkFlip = now;
             conCaretOn = !conCaretOn;
-            bf.ui.kit.KitDocument.MODEL.set("con.caretOn", conCaretOn ? 1 : 0);
+            KitDocument.MODEL.set("con.caretOn", conCaretOn ? 1 : 0);
         }
         List<String> view = conDoc.suggestionView(8);
         int selInView = conDoc.suggestionViewSel(8);
@@ -215,35 +242,35 @@ public final class Screens {
         };
     }
 
-    private static final java.util.Map<String, String> TOGGLE_HINTS = java.util.Map.ofEntries(
-        java.util.Map.entry("rt", "on | off (voxel GI shadow lane)"),
-        java.util.Map.entry("csm", "on | off (cascade shadows)"),
-        java.util.Map.entry("taa", "on | off (temporal AA)"),
-        java.util.Map.entry("gtao", "on | off (ambient occlusion)"),
-        java.util.Map.entry("ssr", "on | off (screen-space reflections)"),
-        java.util.Map.entry("bloom", "on | off"),
-        java.util.Map.entry("vsync", "on | off (frame pacing)"),
-        java.util.Map.entry("pom", "on | off (parallax materials)"),
-        java.util.Map.entry("denoise", "on | off (GI denoise)"),
-        java.util.Map.entry("sharp", "on | off (RCAS sharpen)"),
-        java.util.Map.entry("darkout", "on | off (accessibility dim)"),
-        java.util.Map.entry("fog", "on | off"),
-        java.util.Map.entry("adapt", "on | off (eye adaptation)"),
-        java.util.Map.entry("undo", "revert the last stamp"),
-        java.util.Map.entry("heal", "restore full health"),
-        java.util.Map.entry("kill", "respawn at the last beacon"),
-        java.util.Map.entry("mobs", "census of living mobs"),
-        java.util.Map.entry("biome", "biome at the player"),
-        java.util.Map.entry("seed", "world seed"),
-        java.util.Map.entry("save", "write the world database"),
-        java.util.Map.entry("load", "reload from the save"),
-        java.util.Map.entry("help", "the command index"),
-        java.util.Map.entry("regions", "strata ring index"),
-        java.util.Map.entry("creative", "creative catalog index"),
-        java.util.Map.entry("tools", "tool registry index"),
-        java.util.Map.entry("errors", "system + asset error ledger"),
-        java.util.Map.entry("power", "grid telemetry"),
-        java.util.Map.entry("machine", "target machine status"));
+    private static final Map<String, String> TOGGLE_HINTS = Map.ofEntries(
+        Map.entry("rt", "on | off (voxel GI shadow lane)"),
+        Map.entry("csm", "on | off (cascade shadows)"),
+        Map.entry("taa", "on | off (temporal AA)"),
+        Map.entry("gtao", "on | off (ambient occlusion)"),
+        Map.entry("ssr", "on | off (screen-space reflections)"),
+        Map.entry("bloom", "on | off"),
+        Map.entry("vsync", "on | off (frame pacing)"),
+        Map.entry("pom", "on | off (parallax materials)"),
+        Map.entry("denoise", "on | off (GI denoise)"),
+        Map.entry("sharp", "on | off (RCAS sharpen)"),
+        Map.entry("darkout", "on | off (accessibility dim)"),
+        Map.entry("fog", "on | off"),
+        Map.entry("adapt", "on | off (eye adaptation)"),
+        Map.entry("undo", "revert the last stamp"),
+        Map.entry("heal", "restore full health"),
+        Map.entry("kill", "respawn at the last beacon"),
+        Map.entry("mobs", "census of living mobs"),
+        Map.entry("biome", "biome at the player"),
+        Map.entry("seed", "world seed"),
+        Map.entry("save", "write the world database"),
+        Map.entry("load", "reload from the save"),
+        Map.entry("help", "the command index"),
+        Map.entry("regions", "strata ring index"),
+        Map.entry("creative", "creative catalog index"),
+        Map.entry("tools", "tool registry index"),
+        Map.entry("errors", "system + asset error ledger"),
+        Map.entry("power", "grid telemetry"),
+        Map.entry("machine", "target machine status"));
 
     private static String conLineKind(String line) {
         if (line.startsWith("[errors]") || line.startsWith("unknown command") || line.contains("FAILED")) return "err";
@@ -476,7 +503,10 @@ public final class Screens {
             setIfChanged("inv.catEmpty", pack.isEmpty());
             if (creative) {
                 List<Map<String, Object>> catalog = new ArrayList<>();
-                for (int id = 1; id < 8192 && catalog.size() < 90; id++) {
+                // R40: no 90-item cap - weapons are assigned IDs from 5000+
+                // and were never reached before the cap filled, so the
+                // creative catalog contained zero weapons.
+                for (int id = 1; id < 65536; id++) {
                     var def = bf.game.ItemRegistry.get().def(id);
                     if (def == null) continue;
                     if (!q.isEmpty() && !def.name.toLowerCase(Locale.ROOT).contains(q)) continue;
@@ -656,7 +686,14 @@ public final class Screens {
         // selection square after a pick-up, which read as a glitch artifact
         // rather than a focus marker; the selection model (invSelected) is
         // unchanged - only its visual gate is honest now.
-        m.put("sel", !st.isEmpty() && invSelected == slotIndex);
+        // R38 FIX (Issue 7, the 'flashing white block' / all-slots-selected
+        // band): the creative CATALOG rows carry the sentinel slotIndex -1
+        // (Screens.bindInventory builds them with slotMap(stack, -1)), and
+        // invSelected is ALSO -1 whenever nothing is selected - so
+        // invSelected == slotIndex was TRUE for all 90 catalog rows at once,
+        // lighting st-slot--sel on the whole strip. A sentinel index can
+        // never read as selected; selection is a bounded state on ONE slot.
+        m.put("sel", !st.isEmpty() && slotIndex >= 0 && invSelected == slotIndex);
         // S3: the extended per-item tooltip fields (title/body/facts)
         m.put("desc", itemDescriptor(st));
         m.put("tierLine", itemTierLine(st));
@@ -1082,7 +1119,7 @@ public final class Screens {
 
         // owned compatible pieces, deduped by id, sorted mk-desc
         Map<Integer, Integer> owned = new LinkedHashMap<>();
-        for (int i = 0; i < bf.game.PlayerInventory.SIZE; i++) {
+        for (int i = 0; i < PlayerInventory.SIZE; i++) {
             var st = s.inventory().get(i);
             if (st.isEmpty()) continue;
             var piece = bf.game.ArmorRegistry.pieceFor(st.itemId);
@@ -1307,6 +1344,12 @@ public final class Screens {
             }
         }
         return true;
+    }
+
+    /** R39 (first-char loss): cancel a dangling rebind capture - chars are
+     * text and can never be binds; called on char input and on screen open. */
+    public static void kbCancelRebind() {
+        kbRebinding = null;
     }
 
     public static boolean kbIsRebinding() {
@@ -1570,7 +1613,7 @@ public final class Screens {
                 ? rt.gpuName.toUpperCase() + " (VENDOR " + rt.glVendor.toUpperCase() + ")"
                 : "GL CONTEXT NOT UP YET";
             setIfChanged("disp.gpuActive", "ACTIVE NOW: " + active);
-            java.util.List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
+            List<String> adapters = bf.gfx.GpuPrefs.enumerateAdapters();
             setIfChanged("disp.gpuDetected", "DETECTED ADAPTERS: "
                 + (adapters.isEmpty() ? "ENUMERATION UNAVAILABLE ON THIS PLATFORM" : String.join(" | ", adapters)));
             setIfChanged("disp.gpuSaved", bf.gfx.GpuPrefs.savedModeLabel());
@@ -1645,7 +1688,7 @@ public final class Screens {
                 if ("machine".equals(Ui.current())
                     && s.state() != null && s.state().machineOpen) {
                     s.state().machineOpen = false;
-                    bf.ui.prod.MachineScreens.close();
+                    MachineScreens.close();
                 }
                 switch (action) {
                     case "nav.close" -> Ui.pop();
@@ -1996,7 +2039,7 @@ public final class Screens {
 
             // ---- settings apply/revert/reset
             case "set.apply" -> {
-                java.util.List<String> failures = bf.gfx.SettingsRegistry.apply();
+                List<String> failures = bf.gfx.SettingsRegistry.apply();
                 if (failures.isEmpty()) {
                     s.toast("SETTINGS APPLIED");
                     Ui.notify("SETTINGS", "APPLIED");
@@ -2149,7 +2192,7 @@ public final class Screens {
      * (toggle flip / option label / slider value) instead of a KitElement.
      * ONE source of truth for the staging side effects.
      */
-    public static void onSettingValue(String settingId, java.lang.Class<?> type, Object rawValue) {
+    public static void onSettingValue(String settingId, Class<?> type, Object rawValue) {
         bf.gfx.SettingsRegistry.Setting st = bf.gfx.SettingsRegistry.byId(settingId);
         if (st == null) return;
         Object v = switch (st.type) {

@@ -1,0 +1,76 @@
+=== STRATA perf log Sun Dec 27 19:24:15 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=3072MB java=21.0.5
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=custom renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 158 ms in phase=idle (phase for 159 ms, frame gap 159 ms) stack top:
+    at java.base/java.lang.ClassLoader.defineClass1(Native Method)
+    at java.base/java.lang.ClassLoader.defineClass(ClassLoader.java:1027)
+    at java.base/java.security.SecureClassLoader.defineClass(SecureClassLoader.java:150)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.defineClass(BuiltinClassLoader.java:862)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.findClassOnClassPathOrNull(BuiltinClassLoader.java:760)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.loadClassOrNull(BuiltinClassLoader.java:681)
+    at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:639)
+    at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+    at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+    at org.lwjgl.glfw.GLFW.glfwSetCharCallback(GLFW.java:4054)
+    at bf.game.InputController.install(InputController.java:409)
+    at bf.Main.main(Main.java:1158)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=841MB max=3072MB [gc] collections=14 time=134ms [q] mesher=0 upload=0 dirty=15%n[thread] thread=main state=RUNNABLE
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.relightAddLocked(World.java:517)
+    at bf.world.World.enqueueRelightBatch(World.java:559)
+    at bf.world.World.initLight(World.java:697)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:495)
+    at bf.Main.main(Main.java:1211)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[FREEZE] 1.5 s - main thread unresponsive (phase=idle, phase age 1.5 s, frame gap 1.5 s)
+[heap] used=837MB max=3072MB [gc] collections=17 time=142ms [q] mesher=0 upload=0 dirty=25%n[thread] thread=main state=RUNNABLE
+    at java.base/java.io.FileInputStream.open0(Native Method)
+    at java.base/java.io.FileInputStream.open(FileInputStream.java:213)
+    at java.base/java.io.FileInputStream.<init>(FileInputStream.java:152)
+    at java.base/java.io.FileInputStream.<init>(FileInputStream.java:106)
+    at java.base/sun.net.www.protocol.file.FileURLConnection.connect(FileURLConnection.java:84)
+    at java.base/sun.net.www.protocol.file.FileURLConnection.getInputStream(FileURLConnection.java:180)
+    at java.base/java.net.URL.openStream(URL.java:1325)
+    at java.base/java.lang.ClassLoader.getResourceAsStream(ClassLoader.java:1764)
+    at java.base/java.lang.Class.getResourceAsStream(Class.java:3026)
+    at bf.ui.rml.RmlUi.stageResource(RmlUi.java:476)
+    at bf.ui.rml.RmlUi.stageTree(RmlUi.java:503)
+    at bf.ui.rml.RmlUi.bootInternal(RmlUi.java:400)
+    at bf.ui.rml.RmlUi.boot(RmlUi.java:334)
+    at bf.ui.Ui.boot(Ui.java:124)
+    at bf.Main.main(Main.java:1767)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] no frames yet (menu/loading)
+[HITCH] 161 ms in phase=simTick (phase for 156 ms, frame gap 161 ms) stack top:
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.processRelights(World.java:818)
+    at bf.Main.main(Main.java:2066)
+[HITCH] 172 ms in phase=renderSubmit (phase for 76 ms, frame gap 173 ms) stack top:
+    at java.base/java.io.DataInputStream.readFully(DataInputStream.java:212)
+    at java.base/java.io.DataInputStream.readUnsignedShort(DataInputStream.java:341)
+    at java.base/java.io.DataInputStream.readUTF(DataInputStream.java:575)
+    at java.base/java.io.DataInputStream.readUTF(DataInputStream.java:550)
+    at jdk.jfr/jdk.jfr.internal.MetadataLoader$TypeElement.<init>(MetadataLoader.java:97)
+    at jdk.jfr/jdk.jfr.internal.MetadataLoader.<init>(MetadataLoader.java:151)
+    at jdk.jfr/jdk.jfr.internal.MetadataLoader.createTypes(MetadataLoader.java:192)
+    at jdk.jfr/jdk.jfr.internal.TypeLibrary.initialize(TypeLibrary.java:108)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.initializeJVMEventTypes(MetadataRepository.java:72)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.<init>(MetadataRepository.java:68)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.<clinit>(MetadataRepository.java:56)
+    at jdk.jfr/jdk.jfr.FlightRecorder.register(FlightRecorder.java:128)
+    at bf.perf.PerfEvents$GiUploadEvent.<clinit>(PerfEvents.java)
+    at bf.perf.PerfEvents.giUpload(PerfEvents.java:129)
+    at bf.gfx.Renderer.uploadZeroRegionSlot(Renderer.java:1948)
+[HITCH] 155 ms in phase=simTick (phase for 154 ms, frame gap 156 ms) stack top:
+    at bf.world.World.processRelights(World.java:796)
+    at bf.Main.main(Main.java:2066)
+[HITCH] 206 ms in phase=renderSubmit (phase for 6 ms, frame gap 206 ms) stack top:
+    at bf.gfx.Renderer.copyAndUploadSubregion(Renderer.java:1869)
+    at bf.gfx.Renderer.updateChunkRegion(Renderer.java:1822)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1764)
+    at bf.gfx.Renderer.render(Renderer.java:2894)
+    at bf.Main.main(Main.java:2482)
+[hb] fps=21 avgMs=47.3 p95=244.4 max=419.1 | poll=0.3 tick=24.5 gen=0.0 light=0.0 meshUp=0.1 upload=0.4 save=0.1 render=20.2 swap=1.7 | gpu: sky=3 terr=2 water=1 post=1 total=0 | heap=989/3072MB gc=0/0ms | q: mesher=0 upload=0 dirty=72 loaded=73 | cpu=12% hitches=5

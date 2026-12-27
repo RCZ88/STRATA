@@ -122,6 +122,24 @@ public final class LongOpenHashSet {
       return this.count;
    }
 
+   /** R38: snapshot of the live keys in insertion-independent order (bulk
+    * flush helpers - World.addAllVoxelDirty, the FluidSystem tick batch). */
+   public long[] toArray() {
+      long[] var1 = new long[this.count];
+      if (this.hasEmpty) {
+         var1[0] = EMPTY;
+      }
+
+      int var2 = this.hasEmpty ? 1 : 0;
+      for (int var3 = 0; var3 < this.keys.length && var2 < var1.length; var3++) {
+         if (this.state[var3] == 1) {
+            var1[var2++] = this.keys[var3];
+         }
+      }
+
+      return var1;
+   }
+
    public boolean isEmpty() {
       return this.count == 0;
    }

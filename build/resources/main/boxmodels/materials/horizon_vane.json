@@ -1,0 +1,92 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "horizon_vane",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#171A21",
+      "texture": "armor_s4_shadow_carbon",
+      "textureAsset": "armor_s4_shadow_carbon",
+      "target": "block"
+    },
+    {
+      "color": "#181C24",
+      "texture": "armor_s4_shadow_carbon",
+      "textureAsset": "armor_s4_shadow_carbon",
+      "target": "block"
+    },
+    {
+      "color": "#1A1C22",
+      "texture": "armor_s4_amber_harmonic",
+      "textureAsset": "armor_s4_amber_harmonic",
+      "target": "block"
+    },
+    {
+      "color": "#2B323E",
+      "texture": "vane_slate",
+      "textureAsset": "vane_slate",
+      "target": "block"
+    },
+    {
+      "color": "#4B5668",
+      "texture": "armor_s4_steel_gimbal",
+      "textureAsset": "armor_s4_steel_gimbal",
+      "target": "block"
+    },
+    {
+      "color": "#5E3D28",
+      "texture": "vane_leather",
+      "textureAsset": "vane_leather",
+      "target": "block"
+    },
+    {
+      "color": "#75321B",
+      "texture": "armor_s2_forge_shadow",
+      "textureAsset": "armor_s2_forge_shadow",
+      "target": "block"
+    },
+    {
+      "color": "#7E553A",
+      "texture": "armor_s1_cedar_bark",
+      "textureAsset": "armor_s1_cedar_bark",
+      "target": "block"
+    },
+    {
+      "color": "#A84B2A",
+      "texture": "armor_s2_slag_corrosion",
+      "textureAsset": "armor_s2_slag_corrosion",
+      "target": "block"
+    },
+    {
+      "color": "#B9AE99",
+      "texture": "armor_s4_white_ceramic",
+      "textureAsset": "armor_s4_white_ceramic",
+      "target": "block"
+    },
+    {
+      "color": "#C98E2E",
+      "texture": "armor_s4_gold_gimbal",
+      "textureAsset": "armor_s4_gold_gimbal",
+      "target": "block"
+    },
+    {
+      "color": "#E4DBC8",
+      "texture": "vane_alabaster",
+      "textureAsset": "vane_alabaster",
+      "target": "block"
+    },
+    {
+      "color": "#E8B858",
+      "texture": "armor_s4_orbital_bronze",
+      "textureAsset": "armor_s4_orbital_bronze",
+      "target": "block"
+    },
+    {
+      "color": "#FFE9B8",
+      "texture": "armor_s4_hardlight_glass",
+      "textureAsset": "armor_s4_hardlight_glass",
+      "target": "block"
+    }
+  ]
+}

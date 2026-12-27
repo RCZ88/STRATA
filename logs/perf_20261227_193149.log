@@ -1,0 +1,230 @@
+=== STRATA perf log Sun Dec 27 19:31:49 WIB 2026 ===
+[sys] os=Linux amd64 cores=22 jvmHeapMax=2048MB java=21.0.5
+[gl] vendor=Intel renderer=Mesa Intel(R) Arc(tm) Graphics (MTL) version=4.6 (Core Profile) Mesa 26.2.6
+[cfg] preset=custom renderScale=100% viewDistance=8 mesherThreads=4
+[note] heartbeat every 2000ms wall-clock; phases: poll/tick/gen/light/meshUp/upload/save/render/swap; HITCH>150ms FREEZE>500ms come from StallWatchdog
+[HITCH] 190 ms in phase=idle (phase for 190 ms, frame gap 190 ms) stack top:
+    at bf.game.RegionSectorState.sectorAt(RegionSectorState.java:94)
+    at bf.game.RegionSectorState.waterLevelAt(RegionSectorState.java:145)
+    at bf.world.SectorDrawdownSystem.effectiveWaterPlane(SectorDrawdownSystem.java:172)
+    at bf.Main.lambda$wireStageC$30(Main.java:3777)
+    at bf.world.WorldGen.generateTerrain(WorldGen.java:370)
+    at bf.world.ChunkManager.createChunk(ChunkManager.java:446)
+    at bf.world.ChunkManager.decorateAround(ChunkManager.java:542)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:489)
+    at bf.Main.main(Main.java:1212)
+[FREEZE] 0.5 s - main thread unresponsive (phase=idle, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=884MB max=2048MB [gc] collections=19 time=135ms [q] mesher=0 upload=0 dirty=18%n[thread] thread=main state=RUNNABLE
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.FluidSystem.scheduleFluid(FluidSystem.java:98)
+    at bf.world.FluidSystem.scanGeneratedWater(FluidSystem.java:524)
+    at bf.world.FluidSystem.wakeGeneratedWater(FluidSystem.java:490)
+    at bf.world.World.wakeGeneratedWater(World.java:1138)
+    at bf.world.ChunkManager.ensureSpawn(ChunkManager.java:491)
+    at bf.Main.main(Main.java:1212)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[FREEZE] 1.6 s - main thread unresponsive (phase=idle, phase age 1.6 s, frame gap 1.6 s)
+[heap] used=921MB max=2048MB [gc] collections=19 time=135ms [q] mesher=0 upload=0 dirty=25%n[thread] thread=main state=RUNNABLE
+    at bf.ui.rml.RmlUi.nLoadDocument(Native Method)
+    at bf.ui.rml.RmlUi.bootInternal(RmlUi.java:442)
+    at bf.ui.rml.RmlUi.boot(RmlUi.java:334)
+    at bf.ui.Ui.boot(Ui.java:124)
+    at bf.Main.main(Main.java:1768)%n[threads]%n  main RUNNABLE%n  strata-perflog TIMED_WAITING%n  strata-watchdog RUNNABLE
+[hb] no frames yet (menu/loading)
+[HITCH] 171 ms in phase=simTick (phase for 167 ms, frame gap 171 ms) stack top:
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeNode.findTreeNode(ConcurrentHashMap.java:2743)
+    at java.base/java.util.concurrent.ConcurrentHashMap$TreeBin.find(ConcurrentHashMap.java:2903)
+    at java.base/java.util.concurrent.ConcurrentHashMap.get(ConcurrentHashMap.java:944)
+    at bf.world.World.chunk(World.java:204)
+    at bf.world.World.chunkAt(World.java:217)
+    at bf.world.World.getBlock(World.java:227)
+    at bf.world.ElectricalSystem.isGridCell(ElectricalSystem.java:595)
+    at bf.world.ElectricalSystem.revalidateNetworkAt(ElectricalSystem.java:570)
+    at bf.world.ElectricalSystem.tick(ElectricalSystem.java:452)
+    at bf.Main.main(Main.java:2057)
+[HITCH] 176 ms in phase=renderSubmit (phase for 91 ms, frame gap 176 ms) stack top:
+    at jdk.proxy1/jdk.proxy1.$Proxy12.<init>(Unknown Source)
+    at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62)
+    at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502)
+    at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:486)
+    at java.base/java.lang.reflect.Proxy.newProxyInstance(Proxy.java:1050)
+    at java.base/java.lang.reflect.Proxy.newProxyInstance(Proxy.java:1036)
+    at jdk.jfr/jdk.jfr.internal.AnnotationConstruct.getAnnotation(AnnotationConstruct.java:94)
+    at jdk.jfr/jdk.jfr.internal.Type.getAnnotation(Type.java:264)
+    at jdk.jfr/jdk.jfr.internal.EventControl.defineEnabled(EventControl.java:209)
+    at jdk.jfr/jdk.jfr.internal.EventControl.<init>(EventControl.java:89)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.initializeJVMEventTypes(MetadataRepository.java:89)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.<init>(MetadataRepository.java:68)
+    at jdk.jfr/jdk.jfr.internal.MetadataRepository.<clinit>(MetadataRepository.java:56)
+    at jdk.jfr/jdk.jfr.FlightRecorder.register(FlightRecorder.java:128)
+    at bf.perf.PerfEvents$GiUploadEvent.<clinit>(PerfEvents.java)
+[HITCH] 276 ms in phase=glfwSwapBuffers (phase for 1 ms, frame gap 277 ms) stack top:
+    at org.lwjgl.system.JNI.invokePV(Native Method)
+    at org.lwjgl.glfw.GLFW.glfwSwapBuffers(GLFW.java:5267)
+    at bf.Main.main(Main.java:2911)
+[HITCH] 186 ms in phase=simTick (phase for 185 ms, frame gap 186 ms) stack top:
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.processRelights(World.java:818)
+    at bf.Main.main(Main.java:2067)
+[HITCH] 156 ms in phase=renderSubmit (phase for 58 ms, frame gap 156 ms) stack top:
+    at bf.game.BlockRegistry.def(BlockRegistry.java:158)
+    at bf.game.Blocks.opaque(Blocks.java:527)
+    at bf.gfx.Renderer.copyAndUploadSubregion(Renderer.java:1856)
+    at bf.gfx.Renderer.updateChunkRegion(Renderer.java:1822)
+    at bf.gfx.Renderer.updateRegion(Renderer.java:1764)
+    at bf.gfx.Renderer.render(Renderer.java:2894)
+    at bf.Main.main(Main.java:2483)
+[hb] fps=24 avgMs=40.9 p95=275.9 max=461.0 | poll=0.2 tick=21.2 gen=0.0 light=0.0 meshUp=0.0 upload=0.3 save=0.0 render=18.0 swap=1.2 | gpu: sky=3 terr=1 water=1 post=1 total=0 | heap=1057/2048MB gc=0/0ms | q: mesher=0 upload=0 dirty=72 loaded=73 | cpu=29% hitches=6
+[HITCH] 157 ms in phase=simTick (phase for 157 ms, frame gap 158 ms) stack top:
+    at bf.world.World.processRelights(World.java:796)
+    at bf.Main.main(Main.java:2067)
+[HITCH] 409 ms in phase=meshSnapshot (phase for 0 ms, frame gap 409 ms) stack top:
+    at java.base/java.lang.System.arraycopy(Native Method)
+    at bf.world.MeshSnapshot.s_copyShort(MeshSnapshot.java:82)
+    at bf.world.MeshSnapshot.copy(MeshSnapshot.java:55)
+    at bf.world.MeshSnapshot.of(MeshSnapshot.java:30)
+    at bf.world.ChunkManager.leaseSnapshot(ChunkManager.java:297)
+    at bf.world.ChunkManager.submitMesh(ChunkManager.java:322)
+    at bf.world.ChunkManager.update(ChunkManager.java:676)
+    at bf.Main.main(Main.java:2402)
+[HITCH] 159 ms in phase=simTick (phase for 158 ms, frame gap 159 ms) stack top:
+    at bf.world.World.processRelights(World.java:796)
+    at bf.Main.main(Main.java:2067)
+[HITCH] 209 ms in phase=renderSubmit (phase for 4 ms, frame gap 210 ms) stack top:
+    at bf.gfx.DesignBridge.boneTransformPoint(DesignBridge.java:2385)
+    at bf.gfx.DesignBridge.boneTransform(DesignBridge.java:2366)
+    at bf.gfx.DesignBridge.appendFace(DesignBridge.java:2309)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2126)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2092)
+    at bf.gfx.Renderer.renderBoxmodelEntity(Renderer.java:5960)
+    at bf.gfx.MobRenderer.buildEntityMeshes(MobRenderer.java:146)
+    at bf.gfx.Renderer.render(Renderer.java:2941)
+    at bf.Main.main(Main.java:2483)
+[hb] fps=30 avgMs=33.7 p95=150.1 max=427.3 | poll=0.2 tick=21.5 gen=0.0 light=0.0 meshUp=0.3 upload=1.3 save=0.0 render=6.5 swap=3.9 | gpu: sky=8 terr=4 water=2 post=1 total=0 | heap=1262/2048MB gc=0/0ms | q: mesher=3 upload=3 dirty=91 loaded=105 | cpu=22% hitches=10
+[HITCH] 158 ms in phase=glfwSwapBuffers (phase for 103 ms, frame gap 158 ms) stack top:
+    at java.base/java.util.zip.Deflater.deflateBytesBytes(Native Method)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:584)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:464)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.deflate(PNGImageWriter.java:247)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.write(PNGImageWriter.java:241)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.encodePass(PNGImageWriter.java:1013)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write_IDAT(PNGImageWriter.java:1050)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write(PNGImageWriter.java:1286)
+    at java.desktop/javax.imageio.ImageWriter.write(ImageWriter.java:613)
+    at java.desktop/javax.imageio.ImageIO.doWrite(ImageIO.java:1623)
+    at java.desktop/javax.imageio.ImageIO.write(ImageIO.java:1553)
+    at bf.debug.R36Gate.shot(R36Gate.java:229)
+    at bf.debug.R36Gate.onFrame(R36Gate.java:113)
+    at bf.Main.main(Main.java:2854)
+[HITCH] 186 ms in phase=vboUpload (phase for 1 ms, frame gap 187 ms) stack top:
+    at bf.gfx.DesignBridge.faceCulled(DesignBridge.java:2211)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2125)
+    at bf.gfx.DesignBridge.appendModel(DesignBridge.java:2092)
+    at bf.gfx.Renderer.bakeKitMesh(Renderer.java:1249)
+    at bf.gfx.Renderer.uploadBuffers(Renderer.java:1480)
+    at bf.world.ChunkManager.drainFinished(ChunkManager.java:378)
+    at bf.world.ChunkManager.update(ChunkManager.java:565)
+    at bf.Main.main(Main.java:2402)
+[hb] fps=23 avgMs=42.6 p95=175.0 max=220.7 | poll=0.2 tick=22.3 gen=0.0 light=0.0 meshUp=0.5 upload=2.2 save=0.0 render=10.6 swap=6.8 | gpu: sky=6 terr=2 water=1 post=1 total=0 | heap=1292/2048MB gc=0/0ms | q: mesher=6 upload=6 dirty=127 loaded=165 | cpu=12% hitches=12
+[HITCH] 188 ms in phase=renderSubmit (phase for 148 ms, frame gap 188 ms) stack top:
+    at bf.ui.rml.RmlUi.nUpdate(Native Method)
+    at bf.ui.rml.RmlUi.update(RmlUi.java:959)
+    at bf.ui.Ui.update(Ui.java:311)
+    at bf.Main.main(Main.java:2605)
+[HITCH] 173 ms in phase=glfwSwapBuffers (phase for 90 ms, frame gap 173 ms) stack top:
+    at java.base/java.util.zip.Deflater.deflateBytesBytes(Native Method)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:584)
+    at java.base/java.util.zip.Deflater.deflate(Deflater.java:464)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.deflate(PNGImageWriter.java:247)
+    at java.desktop/com.sun.imageio.plugins.png.IDATOutputStream.write(PNGImageWriter.java:241)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.encodePass(PNGImageWriter.java:1013)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write_IDAT(PNGImageWriter.java:1050)
+    at java.desktop/com.sun.imageio.plugins.png.PNGImageWriter.write(PNGImageWriter.java:1286)
+    at java.desktop/javax.imageio.ImageWriter.write(ImageWriter.java:613)
+    at java.desktop/javax.imageio.ImageIO.doWrite(ImageIO.java:1623)
+    at java.desktop/javax.imageio.ImageIO.write(ImageIO.java:1553)
+    at bf.debug.R36Gate.shot(R36Gate.java:229)
+    at bf.debug.R36Gate.onFrame(R36Gate.java:132)
+    at bf.Main.main(Main.java:2854)
+[hb] fps=22 avgMs=45.6 p95=199.0 max=251.8 | poll=0.2 tick=24.0 gen=0.0 light=0.0 meshUp=0.5 upload=2.0 save=0.0 render=12.4 swap=6.4 | gpu: sky=7 terr=4 water=2 post=1 total=0 | heap=1210/2048MB gc=0/0ms | q: mesher=2 upload=0 dirty=140 loaded=212 | cpu=19% hitches=14
+[HITCH] 154 ms in phase=simTick (phase for 154 ms, frame gap 154 ms) stack top:
+    at bf.world.World.processRelights(World.java:796)
+    at bf.Main.main(Main.java:2067)
+[FREEZE] 0.5 s - main thread unresponsive (phase=simTick, phase age 0.5 s, frame gap 0.5 s)
+[heap] used=1473MB max=2048MB [gc] collections=34 time=235ms [q] mesher=2 upload=0 dirty=152%n[thread] thread=main state=RUNNABLE
+    at bf.util.LongOpenHashSet.find(LongOpenHashSet.java:35)
+    at bf.util.LongOpenHashSet.add(LongOpenHashSet.java:78)
+    at bf.world.World.processRelights(World.java:818)
+    at bf.Main.main(Main.java:2067)%n[threads]%n  main RUNNABLE%n  strata-perflog RUNNABLE%n  strata-watchdog RUNNABLE%n  strata-gen-1 RUNNABLE%n  strata-gen-2 BLOCKED%n  strata-gen-3 BLOCKED%n  strata-gen-4 BLOCKED%n  strata-mesher-1 WAITING%n  strata-mesher-2 WAITING%n  strata-mesher-3 WAITING%n  strata-mesher-4 WAITING
+[hb] fps=44 avgMs=22.5 p95=91.9 max=155.1 | poll=0.2 tick=11.1 gen=0.0 light=0.0 meshUp=0.3 upload=0.6 save=0.0 render=6.8 swap=3.5 | gpu: sky=4 terr=2 water=1 post=1 total=0 | heap=1447/2048MB gc=0/0ms | q: mesher=2 upload=0 dirty=147 loaded=242 | cpu=27% hitches=15
+[HITCH] 196 ms in phase=simTick (phase for 195 ms, frame gap 196 ms) stack top:
+    at bf.world.World.enqueueRelightBatch(World.java:557)
+    at bf.world.FluidSystem.tick(FluidSystem.java:123)
+    at bf.world.World.tickFluid(World.java:992)
+    at bf.Main.main(Main.java:2054)
+=== final summary Sun Dec 27 19:32:02 WIB 2026 ===
+[sum] uptime=13.7s frames=310 avgFps=22.3 hitches=16 freezes=3
+[sum] phase totals: glfwPollEvents=60ms simTick=6194ms meshSnapshot=109ms vboUpload=411ms autosave=0ms renderSubmit=3293ms glfwSwapBuffers=1381ms 
+[tail] last 60 frames:
+  f=  727.23 gpu=  0.0 heap=1486/2048MB gc=0/0ms q=8/2 hitch=true
+  f=  267.13 gpu=  0.0 heap=1516/2048MB gc=0/0ms q=10/8 hitch=false
+  f=   25.53 gpu=  0.0 heap=1529/2048MB gc=0/0ms q=9/7 hitch=false
+  f=   21.49 gpu=  0.0 heap=1538/2048MB gc=0/0ms q=8/6 hitch=false
+  f=   16.24 gpu=  0.0 heap=1547/2048MB gc=0/0ms q=7/5 hitch=false
+  f=   16.66 gpu=  0.0 heap=1560/2048MB gc=0/0ms q=5/3 hitch=false
+  f=   15.40 gpu=  0.0 heap=1570/2048MB gc=0/0ms q=4/2 hitch=false
+  f=   18.57 gpu=  0.0 heap=1579/2048MB gc=0/0ms q=3/1 hitch=false
+  f=   13.56 gpu=  0.0 heap=1068/2048MB gc=1/6ms q=2/0 hitch=false
+  f=   15.90 gpu=  0.0 heap=1077/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.94 gpu=  0.0 heap=1086/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   18.75 gpu=  0.0 heap=1095/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   19.93 gpu=  0.0 heap=1105/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.74 gpu=  0.0 heap=1113/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   18.94 gpu=  0.0 heap=1121/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   15.68 gpu=  0.0 heap=1130/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   16.01 gpu=  0.0 heap=1137/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   15.39 gpu=  0.0 heap=1145/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.97 gpu=  0.0 heap=1155/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   13.31 gpu=  0.0 heap=1163/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.06 gpu=  0.0 heap=1170/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   15.93 gpu=  0.0 heap=1181/2048MB gc=0/0ms q=3/1 hitch=false
+  f=   14.99 gpu=  0.0 heap=1191/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   15.84 gpu=  0.0 heap=1199/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.98 gpu=  0.0 heap=1210/2048MB gc=0/0ms q=4/2 hitch=false
+  f=   11.75 gpu=  0.0 heap=1218/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.95 gpu=  0.0 heap=1225/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.59 gpu=  0.0 heap=1232/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   15.37 gpu=  0.0 heap=1241/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    7.70 gpu=  0.0 heap=1248/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.16 gpu=  0.0 heap=1255/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.29 gpu=  0.0 heap=1262/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   10.69 gpu=  0.0 heap=1271/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.11 gpu=  0.0 heap=1278/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.13 gpu=  0.0 heap=1285/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    7.95 gpu=  0.0 heap=1292/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.90 gpu=  0.0 heap=1299/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   14.21 gpu=  0.0 heap=1308/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.99 gpu=  0.0 heap=1316/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.23 gpu=  0.0 heap=1323/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.52 gpu=  0.0 heap=1331/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   13.07 gpu=  0.0 heap=1340/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.50 gpu=  0.0 heap=1347/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.34 gpu=  0.0 heap=1355/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    7.68 gpu=  0.0 heap=1362/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.60 gpu=  0.0 heap=1369/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   19.09 gpu=  0.0 heap=1379/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.13 gpu=  0.0 heap=1386/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.90 gpu=  0.0 heap=1395/2048MB gc=0/0ms q=5/3 hitch=false
+  f=   10.25 gpu=  0.0 heap=1402/2048MB gc=0/0ms q=3/1 hitch=false
+  f=   22.98 gpu=  0.0 heap=1415/2048MB gc=0/0ms q=4/2 hitch=false
+  f=    9.44 gpu=  0.0 heap=1427/2048MB gc=0/0ms q=3/1 hitch=false
+  f=   10.66 gpu=  0.0 heap=1435/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   13.10 gpu=  0.0 heap=1445/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   10.16 gpu=  0.0 heap=1453/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    8.94 gpu=  0.0 heap=1460/2048MB gc=0/0ms q=2/0 hitch=false
+  f=    9.50 gpu=  0.0 heap=1467/2048MB gc=0/0ms q=2/0 hitch=false
+  f=   17.48 gpu=  0.0 heap=1481/2048MB gc=0/0ms q=6/4 hitch=false
+  f=   10.31 gpu=  0.0 heap=1489/2048MB gc=0/0ms q=4/2 hitch=false
+  f=    8.57 gpu=  0.0 heap=1497/2048MB gc=0/0ms q=2/0 hitch=false
+=== end of log ===

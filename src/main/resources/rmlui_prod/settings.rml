@@ -21,11 +21,11 @@
              number+unit), so the clamp is plain 100% and the .st-shell class adds
              overflow clipping. Footer/rows wrap via the st-setrow/st-setfoot laws
              in strata.rcss. No handler, id, or data-* attribute changed. -->
-        <div class="st-shell" style="display: flex; flex-direction: column; width: 960dp; max-width: 100%; height: 640dp; max-height: 100%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+        <div id="set-shell" class="st-shell" style="display: flex; flex-direction: column; width: 960dp; max-width: 100%; height: 640dp; max-height: 100%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
             <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
                  ribbon + right contextual telemetry. Tabs route the REAL
                  nav.* actions (Screens.java already maps all six). -->
-            <div class="v6-header" style="padding: 10dp 20dp 8dp 20dp;">
+            <div id="set-header" class="v6-header" style="padding: 8dp 20dp 6dp 20dp; flex-shrink: 0;">
                 <div class="v6-header-nav">
                     <span class="v6-keycap">[Q]</span>
                     <button class="v6-tab" data-action="nav.inventory">FIELD PACK</button>
@@ -39,13 +39,19 @@
                 <span class="v6-header-tel">SYSTEM SETTINGS</span>
             </div>
             <!-- header -->
-            <div class="st-topbar">
+            <!-- R39 FIX (settings overflow at 2 resolutions): the topbar row
+                 never wrapped - the 260dp search input + title + dirty pill
+                 ran past the clamped shell at the small-window density floor.
+                 The row now wraps (same law as the st-setrow/st-setfoot rows)
+                 and the search field caps itself against the shell width.
+                 No id / data-action / handler changed. -->
+            <div id="set-topbar" class="st-topbar" style="height: auto; min-height: 48dp; padding: 8dp 20dp; flex-wrap: wrap; row-gap: 6dp; flex-shrink: 0;">
                 <div class="st-topbar-kicker">FIELD SURVEY</div>
                 <div class="st-topbar-title">SETTINGS</div>
                 <div class="st-band" style="width: 80dp; height: 6dp;"/>
                 <div style="flex-grow: 1;"/>
                 <span class="microlabel" style="margin-right: 6dp;">SEARCH</span>
-                <input type="text" id="search-set" data-action="ui_search" style="width: 260dp;"/>
+                <input type="text" id="search-set" data-action="ui_search" style="width: 260dp; max-width: 45%;"/>
                 <div class="st-pill st-pill--warn" data-if="set_dirty != 'IN SYNC WITH SAVED SETTINGS'">
                     <span class="led led--warn"/>
                     <span>{{set_dirty}}</span>
@@ -70,7 +76,7 @@
                     <div class="microlabel" style="padding: 8dp 16dp;">SCHEMA</div>
                 </div>
                 <!-- content: one scroll area; tab panels swap by visibility -->
-                <div class="st-scroll u-col" style="flex-grow: 1; min-width: 0dp; padding: 18dp 20dp; gap: 8dp; overflow-y: auto; overflow-x: hidden;">
+                <div id="set-scroll" class="st-scroll u-col" style="flex-grow: 1; min-width: 0dp; min-height: 0dp; padding: 14dp 20dp; gap: 8dp; overflow-y: auto; overflow-x: hidden;">
                     <!-- graphics -->
                     <div data-if="settings_tab == 'graphics'" class="u-col" style="gap: 8dp;">
                         <div class="u-row" style="gap: 12dp; margin-bottom: 8dp;">
@@ -248,7 +254,7 @@
                 </div>
             </div>
             <!-- pinned footer: the staged-edit transaction -->
-            <div class="st-footer st-setfoot">
+            <div id="set-footer" class="st-footer st-setfoot" style="flex-shrink: 0; flex-wrap: wrap; row-gap: 4dp;">
                 <span class="micro">{{set_dirty}}</span>
                 <div style="flex-grow: 1;"/>
                 <button class="st-btn st-btn--primary" data-action="set_apply" id="btn-apply">APPLY</button>

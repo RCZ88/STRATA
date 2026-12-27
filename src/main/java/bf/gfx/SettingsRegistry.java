@@ -683,6 +683,7 @@ public final class SettingsRegistry {
         Settings s = Settings.get();
         Renderer renderer = currentRenderer;
 
+        int appliedRows = 0;
         for (Setting st : BY_ID.values()) {
             if (isDisplayModeFamily(st.id)) {
                 continue; // the confirm flow owns these (B1)
@@ -693,6 +694,7 @@ public final class SettingsRegistry {
                     applyOne(st, s, renderer);
                     st.applied = st.pending;
                     persist(st, s);
+                    appliedRows++;
                 } catch (Throwable t) {
                     // roll back: the subsystem keeps its previous working state
                     st.pending = prev;
@@ -701,6 +703,10 @@ public final class SettingsRegistry {
                 }
             }
         }
+        // R40: one loud line per apply so a silent row-apply failure or a
+        // "pressed APPLY but nothing persisted" report is diagnosable.
+        System.out.println("[settings] applied " + appliedRows + " row(s)"
+            + (failures.isEmpty() ? "" : " failures=" + failures));
         pushAudioToBus();
         // R18 W4: every successful apply re-syncs the live feel knobs
         FeelSettings.syncFromSettings();

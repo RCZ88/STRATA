@@ -1,0 +1,50 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "kiln_ronin",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#181C22",
+      "texture": "kr_obsidian",
+      "textureAsset": "kr_obsidian",
+      "target": "block"
+    },
+    {
+      "color": "#343A45",
+      "texture": "kr_obsidian",
+      "textureAsset": "kr_obsidian",
+      "target": "block"
+    },
+    {
+      "color": "#3B281E",
+      "texture": "kr_leather",
+      "textureAsset": "kr_leather",
+      "target": "block"
+    },
+    {
+      "color": "#4F7A6A",
+      "texture": "kr_ceramic",
+      "textureAsset": "kr_ceramic",
+      "target": "block"
+    },
+    {
+      "color": "#5A4232",
+      "texture": "kr_leather",
+      "textureAsset": "kr_leather",
+      "target": "block"
+    },
+    {
+      "color": "#6C757D",
+      "texture": "armor_s4_steel_gimbal",
+      "textureAsset": "armor_s4_steel_gimbal",
+      "target": "block"
+    },
+    {
+      "color": "#D4A33B",
+      "texture": "armor_s4_gold_gimbal",
+      "textureAsset": "armor_s4_gold_gimbal",
+      "target": "block"
+    }
+  ]
+}

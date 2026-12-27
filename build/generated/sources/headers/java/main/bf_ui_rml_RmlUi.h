@@ -297,6 +297,14 @@ JNIEXPORT jboolean JNICALL Java_bf_ui_rml_RmlUi_nIsPointOverUi
 JNIEXPORT void JNICALL Java_bf_ui_rml_RmlUi_nShutdown
   (JNIEnv *, jclass);
 
+/*
+ * Class:     bf_ui_rml_RmlUi
+ * Method:    nExitNow
+ * Signature: (I)V
+ */
+JNIEXPORT void JNICALL Java_bf_ui_rml_RmlUi_nExitNow
+  (JNIEnv *, jclass, jint);
+
 #ifdef __cplusplus
 }
 #endif

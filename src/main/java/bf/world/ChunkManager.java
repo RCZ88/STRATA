@@ -18,7 +18,7 @@ public final class ChunkManager {
    private final Renderer renderer;
    private final SaveManager save;
    private int radius;
-   private final ConcurrentLinkedQueue<ChunkManager.MeshResult> finished = new ConcurrentLinkedQueue<>();
+   private final ConcurrentLinkedQueue<MeshResult> finished = new ConcurrentLinkedQueue<>();
    private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
    private ExecutorService mesherPool;
    private final AtomicInteger poolThreadNo = new AtomicInteger();
@@ -183,8 +183,20 @@ public final class ChunkManager {
                         this.world.wakeGeneratedWater(var4x, true);
                      }
 
-                     synchronized (this.world.lightLock) {
+                     // R38: initLightLock (NOT lightLock) - the lock split
+                     // keeps the relight queue uncontended while preserving
+                     // the initLight <-> relightCell exclusion.
+                     synchronized (this.world.initLightLock) {
                         this.world.initLight(var4x);
+                     }
+                     // R38 (holes, stage #4): a chunk that reaches LIT after a
+                     // region anchor move was NEVER GI-uploaded - its
+                     // vox/lit/col texels stayed at the previous anchor's
+                     // stale bytes (chunk-aligned gray/black patches on lit
+                     // terrain). Every LIT transition now marks regionDirty so
+                     // the bounded slab path ships it.
+                     if (this.renderer != null) {
+                        this.renderer.markRegionDirty(var2);
                      }
 
                      this.diagGenDecorated++;
@@ -214,8 +226,15 @@ public final class ChunkManager {
                try {
                   Chunk var4 = this.world.map.get(var2);
                   if (var4 != null && var4.stage == Chunk.Stage.DECORATED) {
-                     synchronized (this.world.lightLock) {
+                     // R38: initLightLock (NOT lightLock) - see the split note
+                     // in submitDecorateTask.
+                     synchronized (this.world.initLightLock) {
                         this.world.initLight(var4);
+                     }
+                     // R38 (holes, stage #4): every LIT transition enters the
+                     // GI slab queue (late-loaded chunks were never shipped).
+                     if (this.renderer != null) {
+                        this.renderer.markRegionDirty(var2);
                      }
 
                      this.diagGenDecorated++;
@@ -320,7 +339,7 @@ public final class ChunkManager {
             this.mesherPool.submit(() -> {
                try {
                   Mesher.Buf[] var6x = Mesher.buildBlock(var4, var5);
-                  this.finished.add(new ChunkManager.MeshResult(var2, var1, var6x));
+                  this.finished.add(new MeshResult(var2, var1, var6x));
                } catch (Throwable var10) {
                   System.err.println("[mesher] job failed for chunk " + var1.cx + "," + var1.cz + ": " + var10);
                   this.inFlight.remove(var2);
@@ -348,7 +367,7 @@ public final class ChunkManager {
          int uploadsThisFrame = 0;
          PerfTrace.enter(6);
 
-         ChunkManager.MeshResult var3;
+         MeshResult var3;
          while ((var3 = this.finished.poll()) != null && uploadsThisFrame < 3) {
             this.inFlight.remove(var3.key);
             this.diagUploaded++;
@@ -474,6 +493,13 @@ public final class ChunkManager {
 
             if (var3.stage != Chunk.Stage.LIT && var3.stage.ordinal() < 3) {
                this.world.initLight(var3);
+               // R39 (void-patch F3): this LIT path never marked the GI slot
+               // dirty (unlike the three other LIT sites) - a chunk that lit
+               // through ensureSpawn after its slot was swept-done kept the
+               // sweep's stale bytes until the next region anchor move.
+               if (this.renderer != null) {
+                  this.renderer.markRegionDirty(Chunk.key(var3.cx, var3.cz));
+               }
             }
          }
       }
@@ -497,6 +523,10 @@ public final class ChunkManager {
 
             if (var7.stage != Chunk.Stage.LIT && var7.stage.ordinal() < 3) {
                this.world.initLight(var7);
+               // R39 (void-patch F3): same markRegionDirty law as ensureSpawn.
+               if (this.renderer != null) {
+                  this.renderer.markRegionDirty(Chunk.key(var7.cx, var7.cz));
+               }
             }
          }
       }
@@ -570,10 +600,28 @@ public final class ChunkManager {
          this.spiralRadius = this.radius;
          var18 = new ArrayList<>();
 
-         for (int var20 = -this.radius; var20 <= this.radius; var20++) {
-            for (int var25 = -this.radius; var25 <= this.radius; var25++) {
-               if (var20 * var20 + var25 * var25 <= this.radius * this.radius + this.radius) {
-                  var18.add(new int[]{var5 + var20, var6 + var25, var20 * var20 + var25 * var25, var20, var25});
+         // R38 RIM LAW (holes, stage #1 "no chunk mesh was generated"): the
+         // spiral used to stop at `radius`, so a rim chunk's out-of-spiral
+         // neighbor was only ever TERRAIN - neighborsLit (which requires
+         // all 8 >= LIT) failed FOREVER for the outermost ring and that ring
+         // never meshed: a permanent circular see-through band at the load
+         // boundary (~192 m under only ~62% fog). Generating/decorating/
+         // lighting ONE extra ring (radius+1) meshes the whole old radius and
+         // pushes the unmeshable boundary to the r+1 ring (~208 m, ~80%
+         // fog); eviction stays at Chebyshev radius+2 so the extended spiral
+         // still fits inside the eviction margin.
+         int r38r = this.radius + 1;
+         // R39 (void-patch F4): the spiral was a EUCLIDEAN disk while
+         // meshing requires all 8 CHEBYSHEV neighbors LIT - chunk (6,6) was
+         // inside the disk but its diagonal neighbor (7,7) was not, so the
+         // diagonal chunks NEVER meshed: permanently unmeshed notches at
+         // ~118-136 m, well inside the fog band. The full Chebyshev square at
+         // radius+1 guarantees every chunk within radius r can satisfy
+         // neighborsLit; eviction stays at Chebyshev radius+2 so it still fits.
+         for (int var20 = -r38r; var20 <= r38r; var20++) {
+            for (int var25 = -r38r; var25 <= r38r; var25++) {
+               if (Math.abs(var20) <= r38r && Math.abs(var25) <= r38r) {
+                  var18.add(new int[]{var5 + var20, var6 + var25, Math.max(Math.abs(var20), Math.abs(var25)) * Math.max(Math.abs(var20), Math.abs(var25)), var20, var25});
                }
             }
          }
@@ -666,6 +714,11 @@ public final class ChunkManager {
                   PerfTrace.enter(4);
                   this.world.initLight(var17);
                   PerfTrace.exit(4);
+                  // R38: the sync path lights chunks too - same LIT -> GI
+                  // slab law as the async workers.
+                  if (this.renderer != null) {
+                     this.renderer.markRegionDirty(Chunk.key(var37, var16));
+                  }
                   var31++;
                }
 

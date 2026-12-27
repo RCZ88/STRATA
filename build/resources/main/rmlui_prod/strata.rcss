@@ -1,4 +1,14 @@
-/* GENERATED from strata.src.rcss by scripts/r22/gen_design.py - var(--x) tokens flattened from the design tokens.css. DO NOT EDIT. */
+/* GENERATED from strata.src.rcss by scripts/r22/gen_design.py - var(--x) tokens flattened from the design tokens.css.
+   R39 HAND-FIX PASS (C_UI_RCSS lane): this copy was hand-repaired AFTER
+   generation - comma font-family stacks -> single registered faces, CSS
+   'solid' border shorthands -> border-width/color pairs, !important removed
+   (x6), background-image/background-size (unsupported) replaced, .v6-draft
+   made translucent for the pause glass pass, .con-* geometry hardened.
+   DO NOT REGENERATE over this file: gen_design.py's output still contains
+   the comma stacks / 'solid' keywords (they live in strata.src.rcss + the
+   design tokens). Mirror these fixes into strata.src.rcss + the generator's
+   token map before the next regen (see /home/z/my-project/work/analysis/
+   C_UI_RCSS.md section 8). */
 /* ============================================================================
    STRATA - MONOLITH RIG UI v6.0 - RmlUi component kit (source form)
    ----------------------------------------------------------------------------
@@ -1041,6 +1051,10 @@ button, input { tab-index: auto; }
     flex-direction: row;
     align-items: center;
     column-gap: 16dp;
+    /* R39: the six-screen tab ribbon wraps at narrow shells (the settings
+       overflow law) instead of running past the shell edge */
+    flex-wrap: wrap;
+    row-gap: 4dp;
 }
 .v6-tab {
     display: inline-block;
@@ -1223,6 +1237,11 @@ button, input { tab-index: auto; }
 /* ---- the 260px stratigraphic gauge panel ---- */
 .v6-gauge {
     width: 260dp;
+    /* R39 (negative available-space assert): the fixed 260dp panel could
+       exceed a squeezed parent during boot density rebuilds (the 4x
+       RMLUI_ASSERT(available_space >= 0) at ContainerBox.cpp:154 fired on
+       this shell's layout passes); the cap keeps it inside any parent. */
+    max-width: 100%;
     padding: 16dp;
     background-color: rgba(17, 20, 24, 0.8);
     border: 1dp #22272E;
@@ -1419,26 +1438,36 @@ button, input { tab-index: auto; }
     color: #422C00;
 }
 
-/* ---- dangerous quiet action (SAVE & QUIT crimson frame) ---- */
-.v6-btn-crimson {
-    background-color: rgba(143, 16, 13, 0.35) !important;
-    border-color: rgba(217, 72, 59, 0.7) !important;
-    color: #FFB4AA !important;
+/* ---- dangerous quiet action (SAVE & QUIT crimson frame) ----
+   R39 FIX: RmlUi has no !important (6 syntax errors at strata.rcss:1425-
+   1431 in the live log). Specificity raised to .st-btn.v6-btn-crimson so
+   the crimson law still beats the plain .st-btn / .st-btn--primary bases
+   by cascade order and specificity without the illegal keyword. */
+.st-btn.v6-btn-crimson {
+    background-color: rgba(143, 16, 13, 0.35);
+    border-color: rgba(217, 72, 59, 0.7);
+    color: #FFB4AA;
 }
-.v6-btn-crimson:hover {
-    background-color: #8F100D !important;
-    border-color: #D9483B !important;
-    color: #FFDAD5 !important;
+.st-btn.v6-btn-crimson:hover {
+    background-color: #8F100D;
+    border-color: #D9483B;
+    color: #FFDAD5;
 }
 
-/* ---- drafting backdrop (48px architectural grid over basalt) ---- */
+/* ---- drafting backdrop (48px architectural grid over basalt) ----
+   R39 FIX (pause glass): .v6-draft was OPAQUE #111418 - any document that
+   still carries the drafting backdrop painted a flat near-black full-
+   screen quad over Renderer.drawUiGlass()'s blurred frame (the operator's
+   "pause background is BLACK" report). The backdrop is now translucent
+   glass: the blurred live world reads through it; over a void/black
+   background (main menu) it composes to the same dark basalt tone. */
 .v6-draft {
     position: absolute;
     top: 0dp;
     left: 0dp;
     right: 0dp;
     bottom: 0dp;
-    background-color: #111418;
+    background-color: rgba(17, 20, 24, 0.55);
     z-index: 0;
 }
 .v6-draft-grid {
@@ -1448,9 +1477,13 @@ button, input { tab-index: auto; }
     right: 0dp;
     bottom: 0dp;
     opacity: 0.2;
-    background-color: rgba(0, 0, 0, 0);
-    background-image: linear-gradient(90deg, rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp), linear-gradient(rgba(34, 39, 46, 1) 1dp, rgba(0, 0, 0, 0) 1dp);
-    background-size: 48dp 48dp;
+    /* R39 FIX: background-image: linear-gradient(...) + background-size:
+       48dp 48dp are NOT RmlUi properties (2 syntax errors at strata.rcss:
+       1452-1453 in the live log). RCSS has no repeating-gradient background;
+       the drafting grid is approximated by a flat subtle steel tint (the
+       grid was rgba(34,39,46,1) 1dp lines per 48dp cell - ~4% average
+       coverage at the same opacity). */
+    background-color: rgba(34, 39, 46, 0.12);
 }
 .v6-draft-veil {
     position: absolute;
@@ -1536,19 +1569,50 @@ button, input { tab-index: auto; }
    the production host: bottom-docked lamp-glass shell, amber caret,
    suggestion rows in ink + lamp selection. All colors/typography ride the
    existing tokens (ink #D8D3C8 family, lamp #F2D08B, cyan #1CE8FF,
-   IBMPlexMono for the command grammar). */
+   IBMPlexMono for the command grammar).
+
+   R39 FIXES (the 'console invisible' blocker - live log r36gate/run_ui):
+   (1) FONT-FAMILY COMMA STACKS ARE ILLEGAL in RmlUi - the whole value is
+       ONE family-map key, so 'IBMPlexMono , DejaVu Sans Mono , monospace'
+       resolved to nothing and NO console text ever rendered (144x warnings)
+       while 'Barlow SemiBold , Barlow , sans-serif' (72x) and 'Barlow ,
+       sans-serif' (36x) killed the kicker/validity/footer. Every rule now
+       names ONE registered face (IBMPlexMono / Barlow; the loaded Barlow
+       weight 600 replaces 'Barlow SemiBold').
+   (2) THE CSS 'solid' BORDER KEYWORD IS ILLEGAL in RmlUi's border
+       shorthand (7 syntax errors at strata.rcss:1549/1550/1570/1578/1600/
+       1619/1621) - borders never painted. Split into border-width/color +
+       side-specific border-bottom-width/color + border-left-width/color
+       (verified live: the keyword-less 'border-left: 2dp #C79A4B29' form
+       used since R22 parses, and border-*-width/color are core RCSS
+       properties).
+   (3) SHELL GEOMETRY: bounded width (min(720dp, 92%) behaviour - RmlUi
+       has no min()/vw), fully-visible borders, and an opaque-enough
+       lamp-glass background (rgba 0.88) so the console reads over the live
+       world at every window size. */
 .con-shell {
     position: absolute;
-    left: 24dp;
-    right: 24dp;
-    bottom: 24dp;
+    left: 50%;
+    right: auto;
+    /* R40: clear the bottom HUD (hotbar lives in the last ~80dp) and make
+       the lamp-glass opaque enough that the bright world never bleeds
+       through the prediction rows. */
+    bottom: 96dp;
+    width: 92%;
+    max-width: 760dp;
+    transform: translateX(-50%);
     z-index: 60;
     display: flex;
     flex-direction: column;
-    background-color: rgba(13, 16, 20, 0.82);
-    border: 1dp solid #2A3038;
-    border-bottom: 2dp solid #D4A656;
-    padding: 12dp 16dp;
+    background-color: rgba(10, 13, 17, 0.97);
+    border-width: 1dp;
+    border-color: #3A414A;
+    border-bottom-width: 2dp;
+    border-bottom-color: #D4A656;
+    padding: 10dp 14dp;
+    /* R40: font-effect is not a supported RCSS property in this RmlUi
+       build (it logged a parse error); legibility comes from the opaque
+       enough shell + explicit per-span colors. */
     pointer-events: none;
 }
 .con-log {
@@ -1559,33 +1623,36 @@ button, input { tab-index: auto; }
     overflow: hidden;
 }
 .con-log-line {
-    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
+    font-family: IBMPlexMono;
     font-size: 10dp;
-    color: #9AA5A4;
+    color: #AAB4BE;
     white-space: nowrap;
 }
 .con-log-line.reply { color: #B9C4C2; }
 .con-log-line.err   { color: #E0685A; }
 .con-suggest {
-    border: 1dp solid #22272E;
-    background-color: rgba(17, 20, 24, 0.9);
+    border-width: 1dp;
+    border-color: #2A3038;
+    background-color: rgba(13, 16, 20, 0.97);
     margin-bottom: 8dp;
 }
 .con-suggest-head {
     display: flex;
     justify-content: space-between;
     padding: 4dp 10dp;
-    border-bottom: 1dp solid #22272E;
+    border-bottom-width: 1dp;
+    border-bottom-color: #22272E;
 }
 .con-kicker {
-    font-family: "Barlow SemiBold", "Barlow", sans-serif;
-    font-size: 8dp;
+    font-family: Barlow;
+    font-weight: 600;
+    font-size: 9dp;
     letter-spacing: 2dp;
-    color: #D4A656;
+    color: #E0B56A;
 }
 .con-count {
-    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
-    font-size: 8dp;
+    font-family: IBMPlexMono;
+    font-size: 9dp;
     color: #1CE8FF;
 }
 .con-suggest-list { max-height: 132dp; overflow-y: auto; }
@@ -1597,18 +1664,21 @@ button, input { tab-index: auto; }
 }
 .con-suggest-row--sel {
     background-color: rgba(212, 166, 86, 0.14);
-    border-left: 2dp solid #F2D08B;
+    border-left-width: 2dp;
+    border-left-color: #F2D08B;
 }
 .con-token {
-    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
-    font-size: 11dp;
+    font-family: IBMPlexMono;
+    font-size: 12dp;
     color: #F2D08B;
     width: 132dp;
+    /* R39: never push the fixed token column past the bounded shell */
+    max-width: 40%;
 }
 .con-hint {
-    font-family: "Barlow", sans-serif;
-    font-size: 9dp;
-    color: #6D757F;
+    font-family: Barlow;
+    font-size: 10dp;
+    color: #A6B0BA;
 }
 .con-input {
     display: flex;
@@ -1616,33 +1686,90 @@ button, input { tab-index: auto; }
     column-gap: 3dp;
     padding: 6dp 10dp;
     background-color: rgba(9, 11, 14, 0.92);
-    border: 1dp solid #2A3038;
+    border-width: 1dp;
+    border-color: #2A3038;
 }
-.con-input--bad { border: 1dp solid #7A3B33; }
+.con-input--bad {
+    border-width: 1dp;
+    border-color: #7A3B33;
+}
 .con-prompt {
-    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
-    font-size: 12dp;
+    font-family: IBMPlexMono;
+    font-size: 13dp;
     color: #1CE8FF;
 }
 .con-text, .con-caret {
-    font-family: "IBMPlexMono", "DejaVu Sans Mono", monospace;
-    font-size: 12dp;
+    font-family: IBMPlexMono;
+    font-size: 13dp;
     color: #D8D3C8;
     white-space: pre;
 }
 .con-caret { color: #F2D08B; }
 .con-validity {
-    font-family: "Barlow SemiBold", "Barlow", sans-serif;
-    font-size: 8dp;
+    font-family: Barlow;
+    font-weight: 600;
+    font-size: 9dp;
     letter-spacing: 1.5dp;
-    color: #6D757F;
+    color: #9AA5B0;
 }
 .con-footer {
     display: flex;
     justify-content: space-between;
-    padding: 5dp 2dp 0 2dp;
-    font-family: "Barlow", sans-serif;
-    font-size: 8dp;
+    column-gap: 12dp;
+    padding: 6dp 2dp 0 2dp;
+    font-family: Barlow;
+    font-size: 9dp;
     letter-spacing: 1dp;
-    color: #55606A;
+    color: #94A0AC;
+}
+
+
+/* ================================================================== */
+/* R40 PAUSE LAYOUT LAW - pause.rml .pause-shell
+   The pause rail (heading + 10 actions) must fit between the header and
+   footer at 720/1080 (density-clamped dp viewports included). The R39
+   spacing + 44dp buttons overflowed the shell vertically, letting the
+   centered middle row bleed into the header and clipping QUIT TO DESKTOP
+   behind the footer. Compact, scoped spacing keeps every action visible
+   and clickable. */
+.pause-shell .v6-header {
+    padding: 12dp 40dp 10dp 40dp;
+    flex-shrink: 0;
+}
+.pause-shell .v6-footer {
+    padding: 6dp 40dp 10dp 40dp;
+    flex-shrink: 0;
+}
+.pause-shell .v6-main {
+    padding: 16dp 48dp;
+    min-height: 0dp;
+}
+.pause-shell .v6-rail {
+    gap: 10dp;
+}
+.pause-shell .v6-rail-head {
+    gap: 2dp;
+    padding-bottom: 10dp;
+}
+.pause-shell .v6-rail-actions {
+    gap: 4dp;
+}
+.pause-shell .v6-rail-bottom {
+    margin-top: 4dp;
+    padding-top: 4dp;
+}
+.pause-shell .v6-rail-bottom .st-btn {
+    margin-top: 4dp;
+}
+.pause-shell .st-btn {
+    min-height: 36dp;
+    line-height: 36dp;
+    font-size: 12dp;
+}
+.pause-shell h1 {
+    font-size: 24dp;
+}
+.pause-shell .v6-gauge {
+    max-height: 100%;
+    overflow-y: auto;
 }

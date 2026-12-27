@@ -193,11 +193,20 @@ public final class Console {
    }
 
    private void applySuggestion(String var1) {
+      // R39 (predict-next-word FIX): the old first-token branch dropped the
+      // leading '/' on completion (input.setLength(0) when no space existed
+      // yet), which killed the suggestion panel the moment TAB/ENTER applied
+      // the first prediction ("no next-word prediction" - the user's exact
+      // report); it also never synced the KitText editor, so the completion
+      // visibly reverted on the next keystroke, and TAB cycling appended a
+      // second token instead of replacing the one under the caret.
       String var2 = this.input.toString();
       int var3 = var2.lastIndexOf(32);
-      String var4 = var3 >= 0 ? var2.substring(var3 + 1) : var2.substring(var2.startsWith("/") ? 1 : 0);
-      if (!var4.isEmpty() && var1.toLowerCase().startsWith(var4.toLowerCase()) && !var4.startsWith("/")) {
-         this.input.setLength(var3 + 1);
+      boolean var4slash = var2.startsWith("/");
+      int var4keep = var3 >= 0 ? var3 + 1 : (var4slash ? 1 : 0);
+      String var5 = var2.substring(var4keep);
+      if (var5.isEmpty() || var1.toLowerCase().startsWith(var5.toLowerCase())) {
+         this.input.setLength(var4keep); // replace the token under the caret, keep '/'
          this.input.append(var1);
       } else if (!var2.endsWith(" ") && !var2.equals("/")) {
          this.input.append(' ').append(var1);
@@ -205,6 +214,7 @@ public final class Console {
          this.input.append(var1);
       }
 
+      this.edit.setText(this.input.toString()); // R39: keep the KitText mirror in sync
       this.refreshSuggestions();
       if (this.suggestionSel < 0 || this.suggestionSel >= this.suggestions.size()) {
          this.suggestionSel = -1;
@@ -248,18 +258,24 @@ public final class Console {
       this.viewOffset = 0;
    }
 
-   public void submit() {
+   /** R39: returns true when this call COMPLETED a highlighted prediction
+    * (the caller keeps the console open so the next-argument suggestions are
+    * visible - "predict next word"); false when the line was dispatched or
+    * empty (the caller closes). */
+   public boolean submit() {
       if (this.suggestionSel >= 0 && !this.suggestions.isEmpty()) {
          int var1 = Math.min(this.suggestionSel, this.suggestions.size() - 1);
          String var2 = this.suggestions.get(var1);
          String var3 = this.input.toString();
          if (!var3.toLowerCase().endsWith(var2.toLowerCase())) {
             this.applySuggestion(var2);
+            return true; // completed, not dispatched - keep the console open
          }
       }
 
       String var4 = this.input.toString();
       this.input.setLength(0);
+      this.edit.setText(""); // R39: clear the editor too (the stale-resurrect bug)
       this.suggestions = new ArrayList<>();
       this.suggestionSel = -1;
       this.viewOffset = 0;
@@ -275,6 +291,8 @@ public final class Console {
             this.exec.accept(var4);
          }
       }
+
+      return false;
    }
 
    public void say(String var1) {

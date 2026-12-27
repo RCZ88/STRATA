@@ -16,7 +16,7 @@
              All actions are the REAL pause.* / nav.* family; every status
              value binds the authoritative pause.* model paths.           -->
         <!-- ================================================================ -->
-        <div class="v6-shell">
+        <div class="v6-shell pause-shell">
             <!-- R36 GLASS LAW: the OPAQUE drafting backdrop (.v6-draft
                  #111418 + 0.96 radial veil) is REMOVED - it fully covered
                  the live world and was the direct cause of the reported
@@ -28,7 +28,7 @@
             <div class="v6-header">
                 <div class="u-row" style="gap: 16dp;">
                     <span style="width: 10dp; height: 10dp; background-color: #D4A656;"/>
-                    <span class="v6-well-label" style="color: #F2D08B; font-size: var(--fs-mono);">EXPEDITION SUSPENDED // 17:40</span>
+                    <span class="v6-well-label" style="color: #F2D08B; font-size: 13dp;">EXPEDITION SUSPENDED // 17:40</span>
                 </div>
                 <div class="u-row" style="gap: 16dp;">
                     <span class="v6-well-label">STRATUM I - OVERGROWN SHELF</span>
@@ -37,57 +37,57 @@
                 </div>
             </div>
             <!-- MAIN: command rail + telemetry -->
-            <div class="u-row" style="flex-grow: 1; align-items: center; justify-content: space-between; padding: 48dp 64dp; column-gap: 32dp; z-index: 10;">
+            <div class="u-row v6-main" style="flex-grow: 1; align-items: center; justify-content: space-between; padding: 16dp 48dp; column-gap: 32dp; z-index: 10;">
                 <!-- LEFT: command rail -->
-                <div class="u-col" style="width: 420dp; gap: 20dp; flex-shrink: 0;">
-                    <div class="u-col" style="gap: 4dp; border-bottom: 1dp #22272E; padding-bottom: 16dp;">
+                <div class="u-col v6-rail" style="width: 420dp; gap: 10dp; flex-shrink: 0;">
+                    <div class="u-col v6-rail-head" style="gap: 2dp; border-bottom: 1dp #22272E; padding-bottom: 10dp;">
                         <span class="v6-kicker">AURELIA-IX // RECLAMATION RIG</span>
                         <h1>FIELD PAUSE</h1>
                     </div>
-                    <div class="u-col" style="gap: 8dp;">
+                    <div class="u-col v6-rail-actions" style="gap: 4dp;">
                         <button class="st-btn st-btn--primary v6-btn-primary" data-action="nav.continue" id="btn-continue" style="display: flex; justify-content: space-between; align-items: center; text-align: left; width: 100%;">
                             <span>RESUME EXPEDITION</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro);">[ESC]</span>
+                            <span class="v6-num" style="font-size: 11dp;">[ESC]</span>
                         </button>
                         <button class="st-btn st-btn--block" data-action="pause_new" id="btn-new" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>NEW WORLD</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">RECLAMATION</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">RECLAMATION</span>
                         </button>
                         <button class="st-btn st-btn--block" data-action="nav.graphics" id="btn-settings" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>SYSTEM SETTINGS</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">[O]</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">[O]</span>
                         </button>
                         <!-- R35: the operative-rig screen (the delivered
                              native-bundle main characters + the authored
                              rigs; the debug C-key writes the same row). -->
                         <button class="st-btn st-btn--block" data-action="nav.characterSelect" id="btn-charsel" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>OPERATIVE RIG</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">{{char_activeName}}</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">{{char_activeName}}</span>
                         </button>
                         <button class="st-btn st-btn--block" data-action="nav.controls" id="btn-controls" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>CONTROLS</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">KEYBINDS</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">KEYBINDS</span>
                         </button>
                         <button class="st-btn st-btn--block" data-action="nav.codex" id="btn-codex" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>FIELD CODEX</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">[J]</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">[J]</span>
                         </button>
                         <button class="st-btn st-btn--block" data-action="pause_diagnostics" id="btn-diag" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                             <span>DIAGNOSTICS</span>
-                            <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">SURVEY</span>
+                            <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">SURVEY</span>
                         </button>
-                        <div style="border-top: 1dp #22272E; margin-top: 8dp; padding-top: 8dp;" class="u-col">
+                        <div style="border-top: 1dp #22272E; margin-top: 4dp; padding-top: 4dp;" class="u-col v6-rail-bottom">
                             <button class="st-btn st-btn--block" data-action="pause_save" id="btn-save" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
                                 <span style="color: #F2D08B;">MANUAL SAVE</span>
-                                <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
+                                <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">{{pause_saveStatus == '' ? 'IN SYNC' : pause_saveStatus}}</span>
                             </button>
-                            <button class="st-btn st-btn--block" data-action="nav.mainMenu" id="btn-mainmenu" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 8dp;">
+                            <button class="st-btn st-btn--block" data-action="nav.mainMenu" id="btn-mainmenu" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 4dp;">
                                 <span>SAVE &amp; QUIT TO MENU</span>
-                                <span class="v6-num" style="font-size: var(--fs-mono-micro); color: var(--ink-dim);">CONFIRMED</span>
+                                <span class="v6-num" style="font-size: 11dp; color: #9AA1A8;">CONFIRMED</span>
                             </button>
-                            <button class="st-btn st-btn--block v6-btn-crimson" data-action="pause_quit" id="btn-quit" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 8dp;">
+                            <button class="st-btn st-btn--block v6-btn-crimson" data-action="pause_quit" id="btn-quit" style="display: flex; justify-content: space-between; align-items: center; text-align: left; margin-top: 4dp;">
                                 <span>QUIT TO DESKTOP</span>
-                                <span class="v6-num" style="font-size: var(--fs-mono-micro);">[Q]</span>
+                                <span class="v6-num" style="font-size: 11dp;">[Q]</span>
                             </button>
                         </div>
                     </div>
@@ -97,7 +97,7 @@
                     <span class="v6-brk" style="top: 0dp; left: 0dp;"/>
                     <span class="v6-brk" style="bottom: 0dp; right: 0dp;"/>
                     <div class="u-row" style="justify-content: space-between; border-bottom: 1dp #22272E; padding-bottom: 8dp;">
-                        <span class="v6-well-label" style="color: var(--ink);">SESSION TELEMETRY</span>
+                        <span class="v6-well-label" style="color: #EAE6DF;">SESSION TELEMETRY</span>
                         <span class="v6-well-label" style="color: #F2D08B;">MODE {{pause_mode}}</span>
                     </div>
                     <div class="u-row" style="gap: 8dp; margin-top: 16dp;">
@@ -116,7 +116,7 @@
                     </div>
                     <div class="v6-well" style="margin-top: 8dp;">
                         <span class="v6-well-label" style="color: #D4A656;">WORLD STATE</span>
-                        <span class="v6-well-value" style="font-family: var(--font-body); font-size: var(--fs-micro); line-height: 1.5;">SIMULATION HELD AT 20 TPS - AUTOSAVE ACTIVE. TELEMETRY READS LIVE THROUGH THE SUSPENDED FRAME.</span>
+                        <span class="v6-well-value" style="font-family: SpaceGrotesk; font-size: 11dp; line-height: 1.5;">SIMULATION HELD AT 20 TPS - AUTOSAVE ACTIVE. TELEMETRY READS LIVE THROUGH THE SUSPENDED FRAME.</span>
                     </div>
                     <div class="u-row" style="justify-content: space-between; border-top: 1dp #22272E; margin-top: 16dp; padding-top: 8dp;">
                         <span class="v6-well-label">WORLD PAUSED</span>

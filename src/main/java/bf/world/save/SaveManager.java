@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -46,6 +47,7 @@ public final class SaveManager {
    private ExecutorService writer;
    private Connection writerDb;
    private final AtomicBoolean writerBusy = new AtomicBoolean(false);
+   private final AtomicInteger pendingRows = new AtomicInteger();
    public static final int SNAPSHOT_CHUNKS_PER_SAVE = 16;
 
    public static SaveManager open() {
@@ -75,7 +77,12 @@ public final class SaveManager {
          var1.migrateToV5();
          var1.migrateToV6();
          var1.migrateToV7();
-         System.out.println("[save] database ready: " + var1.dbPath.toAbsolutePath());
+         String journal = "?";
+         try (Statement js = var1.db.createStatement(); ResultSet jr = js.executeQuery("PRAGMA journal_mode")) {
+            if (jr.next()) journal = jr.getString(1);
+         } catch (Exception ignoreJournal) {
+         }
+         System.out.println("[save] database ready: " + var1.dbPath.toAbsolutePath() + " journal=" + journal);
       } catch (Exception var8) {
          var1.disabled = true;
          var1.lastError = var8.getMessage();
@@ -252,14 +259,21 @@ public final class SaveManager {
    }
 
    public void close() {
+      long totalStored = -1L;
       try {
          if (this.db != null) {
+            try (Statement cs = this.db.createStatement(); ResultSet cr = cs.executeQuery("SELECT COUNT(*) FROM chunks")) {
+               if (cr.next()) totalStored = cr.getLong(1);
+            } catch (Exception ignoreCount) {
+            }
             this.db.close();
          }
       } catch (Exception var2) {
       }
 
       this.db = null;
+      System.out.println("[save] closed (db=" + (this.dbPath == null ? "<none>" : this.dbPath.toAbsolutePath())
+         + ", total stored=" + (totalStored < 0 ? "?" : totalStored) + ")");
    }
 
    public boolean hasSave() {
@@ -957,12 +971,15 @@ public final class SaveManager {
          Map var13 = var5 != null ? var5.snapshotCopy() : null;
          List var9 = var1.electrical != null ? var1.electrical.machineRows() : null;
          long var10 = var1.seed;
+         int queuedRows = var6.size();
+         this.pendingRows.addAndGet(queuedRows);
          this.writer.submit(() -> {
             try {
                this.writeBatch(this.writerDb, var10, var6, var12, var9, var13, var5);
             } catch (Throwable var12x) {
                System.err.println("[save] async batch failed: " + var12x);
             } finally {
+               this.pendingRows.addAndGet(-queuedRows);
                this.writerBusy.set(false);
             }
          });
@@ -980,6 +997,7 @@ public final class SaveManager {
       WorldStateLedger var8
    ) throws Exception {
       var1.setAutoCommit(false);
+      long batchT0 = System.currentTimeMillis();
 
       try {
          for (SaveManager.ChunkImage var10 : var4) {
@@ -1009,6 +1027,8 @@ public final class SaveManager {
                var17.live.modified = false;
             }
          }
+         System.out.println("[save] write chunks=" + var4.size() + " ms=" + (System.currentTimeMillis() - batchT0)
+            + " db=" + (this.dbPath == null ? "<none>" : this.dbPath.toAbsolutePath()));
       } finally {
          var1.setAutoCommit(true);
       }
@@ -1120,6 +1140,8 @@ public final class SaveManager {
 
    private void enqueueImages(SaveManager.ChunkImage[] var1) {
       if (this.writer != null && var1 != null && var1.length > 0) {
+         int queuedRows = var1.length;
+         this.pendingRows.addAndGet(queuedRows);
          this.writer.submit(() -> {
             try {
                if (this.writerDb == null || this.writerDb.isClosed()) {
@@ -1134,6 +1156,8 @@ public final class SaveManager {
                // this catch is the last-resort fence so one bad image never kills the writer thread.
                String var4 = var3 == null ? "null" : var3 + "";
                System.err.println("[save] async unload write failed: " + var4 + " (chunk saves continue; the next autosave re-captures)");
+            } finally {
+               this.pendingRows.addAndGet(-queuedRows);
             }
          });
       }
@@ -1142,6 +1166,7 @@ public final class SaveManager {
    public void awaitWriter(long var1) {
       if (this.writer != null) {
          long var3 = System.currentTimeMillis();
+         boolean warned = false;
 
          while (this.writerBusy.get() && System.currentTimeMillis() - var3 < var1) {
             try {
@@ -1150,10 +1175,18 @@ public final class SaveManager {
                break;
             }
          }
+         if (this.writerBusy.get()) {
+            System.err.println("[save] WARNING writer await timed out after " + var1 + "ms (pending="
+               + this.pendingRows.get() + " rows) - proceeding");
+            warned = true;
+         }
 
          try {
             this.writer.shutdown();
-            this.writer.awaitTermination(var1, TimeUnit.MILLISECONDS);
+            if (!this.writer.awaitTermination(Math.max(1L, var1), TimeUnit.MILLISECONDS) && !warned) {
+               System.err.println("[save] WARNING writer await timed out after " + var1 + "ms (pending="
+                  + this.pendingRows.get() + " rows) - proceeding");
+            }
          } catch (Exception var7) {
          }
 

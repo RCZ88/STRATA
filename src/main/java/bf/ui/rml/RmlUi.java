@@ -38,6 +38,9 @@ import bf.ui.kit.KitDocument;
  */
 public final class RmlUi implements Ui.Host {
     public static final String NAME = "rmlui";
+    private static volatile boolean bridgeLoaded;
+    public static boolean bridgeWasLoaded() { return bridgeLoaded; }
+    public static void hardExit(int code) { try { nExitNow(code); } catch (Throwable t) { Runtime.getRuntime().halt(code); } }
 
     /** Documents this host loads at boot (settings tabs share one document). */
     public static final String[] DOCS = {
@@ -237,6 +240,64 @@ public final class RmlUi implements Ui.Host {
         if (!booted || consoleShown) return;
         nShow("console", 0b00);
         consoleShown = true;
+        // R39 (first-frame visibility): the production loader (unlike the
+        // R13 prototype's Show();Hide() pre-layout trick) never laid this
+        // document out - run ONE context update now so the same frame's
+        // nRender paints a laid-out document even if the R38 idle gate
+        // would skip this frame's update, and so the truth log below can
+        // read real element boxes.
+        nUpdate(0.0f);
+        if (!consoleTruthLogged) {
+            consoleTruthLogged = true;
+            logConsoleTruth();
+        }
+    }
+
+    private boolean consoleTruthLogged;
+
+    /** R39 (protocol evidence): the one-time console truth line - host mode,
+     * staged resource dir + document hashes (staging-staleness proof),
+     * document visibility, .con-shell box, load order, suggestion count and
+     * command text. Fires once per session on the first console open. */
+    private void logConsoleTruth() {
+        try {
+            String hostMode = Ui.rml() ? "rmlui-prod" : (Ui.booted() ? "kit-fallback" : "legacy");
+            String dir = stageDir == null ? "<none>" : stageDir.toString();
+            String hRml = sha256File(java.nio.file.Path.of(dir, "rmlui_prod", "console.rml"));
+            String hRcss = sha256File(java.nio.file.Path.of(dir, "rmlui_prod", "strata.rcss"));
+            float[] box = elementBox("console", "con-shell");
+            int docIndex = java.util.Arrays.asList(DOCS).indexOf("console");
+            System.out.println("[r39-console-truth] host=" + hostMode
+                + " stageDir=" + dir
+                + " console.rml.sha256=" + hRml
+                + " strata.rcss.sha256=" + hRcss
+                + " docShown=" + consoleShown
+                + " docLoadIndex=" + docIndex + "/" + DOCS.length
+                + " con-shell.box=" + (box == null ? "null(no layout)" : box[0] + "," + box[1] + " " + box[2] + "x" + box[3])
+                + " suggestions=" + bf.ui.prod.Screens.consoleSuggestionCount()
+                + " command=\"" + bf.ui.prod.Screens.consoleCommandText() + "\""
+                + " legacyFallback=" + !Ui.rml()
+                + " (verify both sha256 against sha256sum of src/main/resources/rmlui_prod/*)");
+        } catch (Throwable t) {
+            System.out.println("[r39-console-truth] FAILED: " + t);
+        }
+    }
+
+    private static String sha256File(java.nio.file.Path p) {
+        try {
+            if (p == null || !java.nio.file.Files.exists(p)) return "<missing>";
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
+                byte[] buf = new byte[8192];
+                int r;
+                while ((r = in.read(buf)) > 0) md.update(buf, 0, r);
+            }
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest()) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "<" + t.getClass().getSimpleName() + ">";
+        }
     }
 
     public void hideConsole() {
@@ -338,6 +399,7 @@ public final class RmlUi implements Ui.Host {
                 System.load(tmp.toAbsolutePath().toString());
             }
 
+            bridgeLoaded = true;
             stageDir = Files.createTempDirectory("strata_rml_prod");
             stageTree("rmlui_prod");
             stageTree("fonts");
@@ -397,7 +459,7 @@ public final class RmlUi implements Ui.Host {
             rebuildDensity();
 
             booted = true;
-            System.out.println(String.format(java.util.Locale.ROOT,
+            System.out.println(String.format(Locale.ROOT,
                 "[r22] RmlUi production host booted (init=%.1fms docs=%d icons=%d)",
                 initNanos / 1e6, DOCS.length, iconPathByItemId.size()));
         } catch (Throwable t) {
@@ -886,7 +948,34 @@ public final class RmlUi implements Ui.Host {
         pollMachineScreen();
         pushModel();
         updateHeldGhost();
-        nUpdate(dt);
+        // R38 (Issue 8 step 7 - bound native RmlUi updates): nUpdate ran EVERY
+        // frame of pure gameplay with nothing RmlUi-owned on screen and
+        // measured 150-190 ms native stalls under streaming load (the R38
+        // perf log's renderSubmit hitches at RmlUi.nUpdate). The gate mirrors
+        // the render() gate exactly (stack empty + console closed = nothing
+        // RmlUi-visible paints) plus a one-frame grace so a close tween that
+        // started on the last visible frame can finish. The boot doc and
+        // every screen/console/toast/ghost overlay state all set stack/
+        // consoleShown (toasts/ghost only ever appear behind an open screen,
+        // per the R37 render-gate law).
+        if (!stack.isEmpty() || consoleShown) {
+            uiIdleFrames = 0;
+            nUpdate(dt);
+        } else if (uiIdleFrames < 1) {
+            uiIdleFrames++;
+            nUpdate(dt);
+        } else {
+            nUpdateSkips++;
+        }
+    }
+
+    private int uiIdleFrames;
+    private long nUpdateSkips;
+
+    /** R38 evidence: native RmlUi updates skipped while nothing RmlUi-owned
+     * is visible (the gameplay-frame stall budget this round recovered). */
+    public long nUpdateSkipCount() {
+        return nUpdateSkips;
     }
 
     /**
@@ -1492,7 +1581,7 @@ public final class RmlUi implements Ui.Host {
         boolean rm = bf.gfx.Settings.get().bool("reducedMotion", false);
         if (rm != lastReducedMotion) {
             lastReducedMotion = rm;
-            bf.ui.kit.KitDocument.MODEL.set("ui.reducedMotion", rm ? 1 : 0);
+            KitDocument.MODEL.set("ui.reducedMotion", rm ? 1 : 0);
         }
         if (!held) {
             if (ghostShown) {
@@ -1782,4 +1871,5 @@ public final class RmlUi implements Ui.Host {
     private static native boolean nIsPointOverUi(int x, int y);
 
     private static native void nShutdown();
+    private static native void nExitNow(int code);
 }

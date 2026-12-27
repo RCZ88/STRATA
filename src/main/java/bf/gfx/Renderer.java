@@ -60,6 +60,22 @@ public final class Renderer {
    private double camPrevTime = -1.0;
    private double camPrevVx;
    private double camPrevVz;
+   /** R39-F: previous-frame INTERPOLATED eye anchor - the render velocity is
+    * derived from this per frame instead of the 20 TPS sim velocity (the FOV
+    * accel channel and the TP look-ahead used to step at tick rate: an
+    * 8-12 m/s^2 spike on exactly one frame per tick, 0 on the rest - a 20 Hz
+    * FOV/anchor sawtooth that read as "the world shakes while moving"). */
+   private double camEyePrevX;
+   private double camEyePrevZ;
+   private boolean camEyePrevValid;
+   /** R39-F: TAA history must reset on ANY camera cut, not just >4 m
+    * teleports - rotation snaps, the TP<->FP toggle (boom <= 5 m can stay
+    * under 4), FOV and renderScale changes all left a stale prevJitteredVP
+    * -> one frame of wrong reprojection + ghost edges. */
+   private float lastTaaYaw;
+   private float lastTaaPitch;
+   private float lastTaaFov = -1.0F;
+   private boolean lastTaaThird;
    /** R2/T1: the camera flash channel (post pass consumes as uCamFlash). */
    private float camFlash;
    /** R18 W4: the smoothed TP boom distance (eases at 12/s toward the
@@ -102,14 +118,14 @@ public final class Renderer {
    public String gpuName = "";
    public String glVendor = "";
    public String glVersion = "";
-   private final List<Renderer.Mesh> visibleList = new ArrayList<>(256);
+   private final List<Mesh> visibleList = new ArrayList<>(256);
    private boolean anyVisibleGlass;
    private boolean anyVisibleLiquid;
-   private static final Comparator<Renderer.Mesh> FAR_FIRST = Comparator.<Renderer.Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
+   private static final Comparator<Mesh> FAR_FIRST = Comparator.<Mesh>comparingDouble(var0 -> var0.sortDist).reversed();
    /** R14 E3: opaque passes draw NEAR chunks first so hardware early-Z
     *  rejects occluded fragments (the water pass re-sorts far-first for
     *  correct blending - that path is unchanged). */
-   private static final Comparator<Renderer.Mesh> NEAR_FIRST = Comparator.comparingDouble(var0 -> var0.sortDist);
+   private static final Comparator<Mesh> NEAR_FIRST = Comparator.comparingDouble(var0 -> var0.sortDist);
    public int toneMode = 0;
    public final DesignBridge designBridge = new DesignBridge();
    public List<int[]> machines;
@@ -144,12 +160,12 @@ public final class Renderer {
    private float windPhase;
    private String windDriverName = "strata_wind:s1";
    private final Map<Long, List<int[]>> kitByChunk = new HashMap<>();
-   private final Map<Long, Renderer.MachineAnim> machineAnims = new HashMap<>();
+   private final Map<Long, MachineAnim> machineAnims = new HashMap<>();
    private FloatBuffer machineMeshBuf;
    private FloatBuffer entityMeshBuf;
    public List<int[]> ghostList = List.of();
    public List<FallingBlockEntity> fallingBlocks = List.of();
-   public final Renderer.Rtx rtx = new Renderer.Rtx();
+   public final Rtx rtx = new Rtx();
    private Shader chunkShader;
    private Shader waterShader;
    private Shader skyShader;
@@ -179,7 +195,7 @@ public final class Renderer {
    private Shader taaProg;
    private Shader histProg;
    private Shader adaptProg;
-   private final Map<Long, Renderer.Mesh> meshes = new HashMap<>();
+   private final Map<Long, Mesh> meshes = new HashMap<>();
    private int fsVao;
    private int sceneFbo;
    private int sceneColor;
@@ -258,6 +274,12 @@ public final class Renderer {
    private int histSSBO;
    private int expoSSBO;
    private int exposureTex;
+   /** R38: the PERSISTENT COHERENT read map of expoSSBO's 4-byte telemetry
+    * mirror (glBufferStorage + GL_MAP_PERSISTENT|COHERENT). Replaces the
+    * per-frame glGetBufferSubData - a full synchronous GPU->CPU pipeline
+    * sync that measured 150-480 ms/frame under streaming load on the
+    * operator's Intel Arc (the R38 perf log's runEyeAdaptation hitches). */
+   private ByteBuffer expoMap;
    public float eyeExposure = 1.0F;
    private int machineVao;
    private int machineVbo;
@@ -317,9 +339,77 @@ public final class Renderer {
    private final IntBuffer gpuQReady = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
    private final IntBuffer gpuQValue = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
    private final Map<Integer, Integer> vboByVao = new HashMap<>();
-   private final Set<Long> regionDirty = new HashSet<>();
-   private final Set<Long> regionAll = new HashSet<>();
+   // R39 CME FIX: regionDirty is added-to from the ASYNC gen/light workers
+   // (ChunkManager.submitDecorateTask / submitLightTask mark every LIT
+   // transition on strata-gen-*) while the render thread iterates + removes
+   // in updateRegion. A plain HashSet under concurrent add throws
+   // ConcurrentModificationException at HashMap$HashIterator.remove - the
+   // crash.log "[frame-crash]" storm, each one aborting Ui.update/render +
+   // glfwSwapBuffers (the console never paints, gates never capture, the
+   // world freezes for a frame). Same primitive World's GI dirty set already
+   // uses (World.voxelDirty): lock-free add from workers, weakly-consistent
+   // iteration + Iterator.remove on the main thread. No other Renderer field
+   // is touched cross-thread (audited R39-B).
+   private final Set<Long> regionDirty = java.util.concurrent.ConcurrentHashMap.newKeySet();
    private final ArrayDeque<Long> rebuildBacklog = new ArrayDeque<>();
+   // R38 GI REGION UPLOAD BUDGET (the R38 log's large synchronous
+   // glTexSubImage3D stalls): the region-move rebuild used to re-ship the
+   // FULL 128x256x128 volume (~28 MB across vox/lit/col/wet) EVERY frame the
+   // backlog drained 16 chunks - 4+ consecutive 28 MB synchronous uploads
+   // per border crossing. The rebuild now sweeps the 8x8 region slots once
+   // each through the SAME bounded 16x256x16 slab path the dirty marks use,
+   // sharing the GiUploadPlanner per-frame grant: a loaded+LIT chunk ships
+   // its slab fresh from the chunk, an absent chunk ships a ZERO slab (never
+   // the previous anchor's 16-block-shifted bytes), and a chunk that lights
+   // later enters through markRegionDirty (ChunkManager marks every LIT
+   // transition since R38). The sweep cursor survives across frames; a new
+   // region anchor resets the done-set and restarts the sweep.
+   private final bf.util.LongOpenHashSet regionSlotsDone = new bf.util.LongOpenHashSet();
+   private int regionSweepCursor;
+   /** R39 (void-patch F2): frames remaining in the post-anchor-move sweep
+    * burst (player-adjacent slots re-ship at up to 16 slabs/frame for the
+    * first ~5 frames after a region border crossing). */
+   private int regionSweepBurstFrames;
+   /** R39 (void-patch F2): the 64 GI region slots in CENTER-OUT spiral order
+    * (slot 0 = the player's own chunk (4,4), then ring 1, ring 2, ...). Built
+    * once at class init; indexed by regionSweepCursor. */
+   private static final int[] REGION_SWEEP_ORDER = buildRegionSweepOrder();
+
+   private static int[] buildRegionSweepOrder() {
+      int[] order = new int[64];
+      int w = 0;
+      for (int ring = 0; ring <= 4; ring++) {
+         for (int dz = -ring; dz <= ring; dz++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+               if (Math.max(Math.abs(dx), Math.abs(dz)) == ring) {
+                  int sx = 4 + dx;
+                  int sz = 4 + dz;
+                  if (sx >= 0 && sx < 8 && sz >= 0 && sz < 8) {
+                     order[w++] = sz * 8 + sx;
+                  }
+               }
+            }
+         }
+      }
+
+      // fill any tail defensively (must total 64 unique slots)
+      boolean[] seen = new boolean[64];
+      for (int i = 0; i < w; i++) {
+         seen[order[i]] = true;
+      }
+
+      for (int slot = 0; slot < 64 && w < 64; slot++) {
+         if (!seen[slot]) {
+            order[w++] = slot;
+         }
+      }
+
+      return order;
+   }
+   /** R38: slabs shipped by the region sweep + slots zeroed (evidence
+    * counters for the perf report / R33BChecks). */
+   private long giSweepSlabs;
+   private long giSweepZeroSlabs;
 
    // =====================================================================
    // R33B Ticket 5: dirty-subregion GI uploads (GiUploadPlanner). One
@@ -493,8 +583,8 @@ public final class Renderer {
    private static final float[] RT_DENOISE_SIGMA = new float[]{0.006F, 0.012F, 0.02F};
    private static final String[] U_LIGHT_VP = new String[]{"uLightVP[0]", "uLightVP[1]", "uLightVP[2]"};
    private static final String[] CHARGE_BAR_KEYS = new String[]{"charge_bar_1", "charge_bar_2", "charge_bar_3", "charge_bar_4"};
-   private final java.util.HashMap<String, Float> machineExtraScratch = new java.util.HashMap<>();
-   private static final java.util.Map<String, float[]> THIRD_PERSON_POSE = new java.util.HashMap<>();
+   private final HashMap<String, Float> machineExtraScratch = new HashMap<>();
+   private static final Map<String, float[]> THIRD_PERSON_POSE = new HashMap<>();
    private final float[] gloomLightScratch = new float[3];
    private final double[] socketScratchA = new double[3];
    private final double[] socketScratchB = new double[3];
@@ -823,9 +913,25 @@ public final class Renderer {
       this.expoSSBO = GL45C.glGenBuffers();
       this.vboCountLive++;
       GL45C.glBindBuffer(37074, this.expoSSBO);
-      GL45C.glBufferData(37074, 4L, 35050);
+      // R38: immutable storage + PERSISTENT COHERENT read map. glBufferStorage
+      // flags: 0x0100 DYNAMIC_STORAGE (allows the SubData zero-fill) | 0x0001
+      // MAP_READ | 0x0040 MAP_PERSISTENT | 0x0080 MAP_COHERENT. The buffer
+      // keeps its SSBO binding-1 semantics for eye_adapt.comp's expoOut
+      // write; the CPU reads the telemetry mirror as plain memory after the
+      // dispatch tail's GL_CLIENT_MAPPED_BARRIER_BIT. Replaces glBufferData+
+      // a per-frame glGetBufferSubData - that readback was a full synchronous
+      // GPU->CPU pipeline sync measuring 150-480 ms under streaming load
+      // (the R38 perf log's runEyeAdaptation hitches).
+      GL45C.glBufferStorage(37074, 4L, 0x0100 | 0x0001 | 0x0040 | 0x0080);
       ByteBuffer var1 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
       GL45C.glBufferSubData(37074, 0L, var1);
+      this.expoMap = GL45C.glMapBufferRange(37074, 0L, 4L, 0x0001 | 0x0040 | 0x0080);
+      if (this.expoMap == null) {
+         // NO fallback to a synchronous readback: the mirror is telemetry
+         // only (the post pass reads the exposure from exposureTex
+         // GPU-side), so a refused map just holds the last known value.
+         System.err.println("[r38] expoSSBO persistent map refused - eye telemetry disabled (rendering unaffected)");
+      }
       GL45C.glBindBuffer(37074, 0);
       this.histSSBO = GL45C.glGenBuffers();
       this.vboCountLive++;
@@ -1017,7 +1123,7 @@ public final class Renderer {
          }
 
          if ((var2 == 118 || var2 == 119)
-            && var1.electrical.knownCells.containsKey(bf.world.ElectricalSystem.key(var4x, var5y, var6z))) {
+            && var1.electrical.knownCells.containsKey(ElectricalSystem.key(var4x, var5y, var6z))) {
             return true;
          }
       }
@@ -1030,7 +1136,7 @@ public final class Renderer {
    * the opaque mesher never saw. Flora meshes declare h in px (16 px = 1 m);
    * boxmodels report their tallest cuboid top (rotated bounds included).
    * Over-extension is safe (only culling generosity), under is not. */
-   private final java.util.HashMap<String, Float> kitYExtentCache = new java.util.HashMap<>();
+   private final HashMap<String, Float> kitYExtentCache = new HashMap<>();
 
    private float kitModelYExtent(String var1) {
       Float var2 = this.kitYExtentCache.get(var1);
@@ -1038,7 +1144,7 @@ public final class Renderer {
          return var2;
       } else {
          float var3 = 1.0F;
-         bf.gfx.FloraMesh var4 = this.designBridge.floraMesh(var1);
+         FloraMesh var4 = this.designBridge.floraMesh(var1);
          if (var4 != null) {
             var3 = Math.max(1.0F, (float)Math.ceil((double)((float)var4.h / 16.0F)));
          } else {
@@ -1046,7 +1152,7 @@ public final class Renderer {
             float var6 = 0.0F;
             if (var5 != null) {
                for (DesignBridge.Cuboid var8 : var5.cuboids) {
-                  bf.gfx.DesignBridge.ensureBoundsPublic(var8);
+                  DesignBridge.ensureBoundsPublic(var8);
                   var6 = (float)Math.max((double)var6, Math.max(var8.to[1], var8.rTo != null ? var8.rTo[1] : var8.to[1]));
                }
             }
@@ -1068,8 +1174,8 @@ public final class Renderer {
     * lane wrote for the same cells - the only change is WHERE it lives. */
    private void bakeKitMesh(World var1, Chunk var2) {
       long var3 = Chunk.key(var2.cx, var2.cz);
-      Renderer.Mesh var5 = this.meshes.get(var3);
-      java.util.List<int[]> var6 = this.kitByChunk.get(var3);
+      Mesh var5 = this.meshes.get(var3);
+      List<int[]> var6 = this.kitByChunk.get(var3);
       if (var5 == null) {
          return;
       }
@@ -1111,7 +1217,7 @@ public final class Renderer {
 
             // appendKit's resolution, verbatim
             String var20 = kitModelKey(var18, var19);
-            if (var18 == bf.game.Blocks.ORBITAL_LOOT_POD) {
+            if (var18 == Blocks.ORBITAL_LOOT_POD) {
                int var21p = var19 >= 1 && var19 <= 10 ? var19 : bf.world.DropPodBlockEntity.podIdFor(var1 != null ? var1.seed : 1337L, var15, var16, var17);
                var20 = bf.world.DropPodBlockEntity.modelFor(var21p);
             }
@@ -1209,7 +1315,7 @@ public final class Renderer {
     * Trunks never reach this path at all (renderType 0 -> chunk mesher),
     * so "canopy bends; trunks stay rigid" holds by construction. */
    private boolean kitCellSways(World var1, int var2, int var3, String var4key, int var5x, int var6y, int var7z) {
-      if (var2 == bf.game.Blocks.FLORA_PROP) {
+      if (var2 == Blocks.FLORA_PROP) {
          return true;
       }
 
@@ -1217,7 +1323,7 @@ public final class Renderer {
          return true;
       }
 
-      if (var2 == bf.game.Blocks.MAG_RAIL_PLATE) {
+      if (var2 == Blocks.MAG_RAIL_PLATE) {
          return false;
       }
 
@@ -1240,7 +1346,7 @@ public final class Renderer {
 
    /** ENG-T1: free a mesh's kit VAO/VBO (rebuild-replace and deleteChunk
     * both land here; GL-object bookkeeping mirrors deleteMeshParts). */
-   private void freeKitMeshParts(Renderer.Mesh var1) {
+   private void freeKitMeshParts(Mesh var1) {
       if (var1.kitVao != 0) {
          GL45C.glDeleteVertexArrays(var1.kitVao);
          this.vaoCountLive--;
@@ -1270,7 +1376,7 @@ public final class Renderer {
       // the chunk with deleted VAOs and zero counts = permanently invisible chunk
       // after a block break (reported on real hardware). Now a failure keeps the
       // previous mesh on screen and the chunk stays queued for retry.
-      Renderer.Mesh var5 = this.meshes.computeIfAbsent(var1, var0 -> new Renderer.Mesh());
+      Mesh var5 = this.meshes.computeIfAbsent(var1, var0 -> new Mesh());
       int nVaoO = 0;
       int nIboO = 0;
       int nVaoC = 0;
@@ -1374,7 +1480,7 @@ public final class Renderer {
       this.bakeKitMesh(world, var3);
    }
 
-   private int makeVao(Mesher.Buf var1, int var2, Renderer.Mesh var3, int var4) {
+   private int makeVao(Mesher.Buf var1, int var2, Mesh var3, int var4) {
       if (var1.in == 0) {
          return 0;
       } else {
@@ -1433,7 +1539,7 @@ public final class Renderer {
       }
    }
 
-   private void deleteMeshParts(Renderer.Mesh var1) {
+   private void deleteMeshParts(Mesh var1) {
       // ENG-T1: the chunk's static kit VBO is a mesh part too - unload and
       // rebuild both land here, same GL-object bookkeeping.
       this.freeKitMeshParts(var1);
@@ -1475,7 +1581,7 @@ public final class Renderer {
    }
 
    public void deleteChunk(Chunk var1) {
-      Renderer.Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
+      Mesh var2 = this.meshes.remove(Chunk.key(var1.cx, var1.cz));
       if (var2 != null) {
          this.deleteMeshParts(var2);
       }
@@ -1489,7 +1595,7 @@ public final class Renderer {
       if (!this.machineAnims.isEmpty()) {
          int var3 = var1.cx * 16 & 4194303;
          int var4 = var1.cz * 16 & 4194303;
-         Iterator<Map.Entry<Long, Renderer.MachineAnim>> var5 = this.machineAnims.entrySet().iterator();
+         Iterator<Map.Entry<Long, MachineAnim>> var5 = this.machineAnims.entrySet().iterator();
 
          while (var5.hasNext()) {
             long var6 = var5.next().getKey();
@@ -1513,41 +1619,108 @@ public final class Renderer {
          this.regionTouched = true;
          this.regionMinX = var3 * 16 - 64;
          this.regionMinZ = var4 * 16 - 64;
-         this.regionAll.clear();
-
-         for (Long var8 : var1.map.keySet()) {
-            this.regionAll.add(var8);
-         }
-
+         // R38: the dead regionAll bookkeeping (written, never read - and its
+         // keySet copy boxed every chunk key on every border crossing) is
+         // gone; regionSlotsDone is the authoritative "what shipped" record.
+         this.regionSlotsDone.clear();
+         this.regionSweepCursor = 0;
+         // R39 (void-patch F2): every 16-block crossing invalidates ALL 64
+         // slots; a corner-first <=4-slab/frame sweep left ~16 frames of
+         // 16-block-shifted GI (phantom occluders = the gray/black squares)
+         // after EVERY crossing. The burst widens the first frames' budget so
+         // the player-adjacent slots (visited first now, center-out) re-ship
+         // within 1-2 frames of the crossing instead of 9-16.
+         this.regionSweepBurstFrames = 5;
          this.rebuildRegion(var1);
       }
 
-      int var13 = 16;
-      boolean var14 = false;
-
-      while (var13-- > 0 && !this.rebuildBacklog.isEmpty()) {
-         Long var9 = this.rebuildBacklog.poll();
-         Chunk var10 = var1.map.get(var9);
-         if (var10 != null) {
-            this.copyChunkInto(var10);
-            this.regionAll.add(var9);
-            var14 = true;
-         }
-      }
-
-      // R33B Ticket 5 (GiUploadPlanner): the region-move backlog keeps the
-      // legacy FULL-volume upload - the region ORIGIN moved, so content and
-      // origin must ship in phase every frame of the rebuild. Every dirty
-      // path below spends from the same per-frame subregion grant (4 chunks
-      // ~ 1.8 MB); unspent dirty marks STAY QUEUED, never dropped.
+      // R38 SLOT SWEEP (default path): bounded 16x256x16 slabs replace the
+      // per-frame FULL-volume uploadVox() during the region rebuild. The
+      // sweep draws from the same per-frame GiUploadPlanner grant as the
+      // voxelDirty/regionDirty loops below, so the worst-case GI transfer
+      // stays <= MAX_CHUNKS_PER_FRAME slabs (~1.8 MB) per frame, region move
+      // or not; a loaded+LIT chunk ships its slab fresh from the chunk, an
+      // absent chunk ships a ZERO slab (never the previous anchor's
+      // 16-block-shifted bytes), and a chunk that lights later enters through
+      // markRegionDirty (ChunkManager marks every LIT transition since R38).
+      // FULL_UPLOAD_FORCED keeps the legacy 16-chunks/frame + full-volume
+      // behavior for A/B comparison.
       int giGrant = GiUploadPlanner.FULL_UPLOAD_FORCED
           ? Integer.MAX_VALUE : GiUploadPlanner.MAX_CHUNKS_PER_FRAME;
       boolean giSubTouched = false;
+      boolean var14 = false;
+
+      if (GiUploadPlanner.FULL_UPLOAD_FORCED) {
+         int var13 = 16;
+
+         while (var13-- > 0 && !this.rebuildBacklog.isEmpty()) {
+            Long var9 = this.rebuildBacklog.poll();
+            Chunk var10 = var1.map.get(var9);
+            if (var10 != null) {
+               this.copyChunkInto(var10);
+               var14 = true;
+            }
+         }
+
+         if (var14) {
+            this.uploadVox();
+            this.regionTouched = true;
+         }
+      } else {
+         int var13s = 0;
+         // R39 (void-patch F2): CENTER-OUT slot order. The player's chunk sits
+         // at slot (4,4); the old raster order refreshed the NW corner first
+         // and the player's own slot on frame ~9-16 - the worst possible order
+         // for the stale-shift window the user sees as square voids. The
+         // precomputed spiral starts at (4,4) and walks outward.
+         int r39SweepBudget = this.regionSweepBurstFrames > 0 ? 16 : GiUploadPlanner.MAX_CHUNKS_PER_FRAME;
+         int r39SlotVisits = this.regionSweepBurstFrames > 0 ? 16 : 8;
+
+         while (r39SweepBudget > 0 && this.regionSweepCursor < 64) {
+            int varSlot = REGION_SWEEP_ORDER[this.regionSweepCursor++];
+            int varSx = varSlot & 7;
+            int varSz = varSlot >> 3;
+            int varCx = Math.floorDiv(this.regionMinX, 16) + varSx;
+            int varCz = Math.floorDiv(this.regionMinZ, 16) + varSz;
+            long varCk = Chunk.key(varCx, varCz);
+            if (this.regionSlotsDone.contains(varCk)) {
+               continue;
+            }
+
+            Chunk var10 = var1.chunk(varCx, varCz);
+            if (var10 != null && var10.stage.ordinal() >= Chunk.Stage.LIT.ordinal()) {
+               // fresh slab straight from the chunk's final light data
+               this.copyAndUploadSubregion(var10);
+               this.regionSlotsDone.add(varCk);
+               this.giSweepSlabs++;
+               r39SweepBudget--;
+               giSubTouched = true;
+            } else if (var10 != null) {
+               // loaded but not LIT yet: done for the sweep; the LIT
+               // transition's markRegionDirty ships it later
+               this.regionSlotsDone.add(varCk);
+            } else {
+               this.uploadZeroRegionSlot(varCx, varCz);
+               this.regionSlotsDone.add(varCk);
+               this.giSweepZeroSlabs++;
+               r39SweepBudget--;
+               giSubTouched = true;
+            }
+
+            if (++var13s >= r39SlotVisits) {
+               break; // spread slot visits across frames (zero-cost slots too)
+            }
+         }
+
+         if (this.regionSweepBurstFrames > 0) {
+            this.regionSweepBurstFrames--;
+         }
+      }
 
       if (!var1.voxelDirty.isEmpty()) {
          Iterator var15 = var1.voxelDirty.iterator();
 
-         while (var13-- > 0 && var15.hasNext()) {
+         while (var15.hasNext()) {
             Long var17 = (Long)var15.next();
             // budget BEFORE remove: an unprocessed dirty chunk stays queued
             if (giGrant <= 0) {
@@ -1570,10 +1743,6 @@ public final class Renderer {
          }
       }
 
-      if (var14) {
-         this.uploadVox();
-         this.regionTouched = true;
-      }
       if (giSubTouched) {
          this.regionTouched = true;
       }
@@ -1603,7 +1772,6 @@ public final class Renderer {
 
          if (processed) {
             var18.remove();
-            this.regionAll.add(var19);
             var16++;
          } else {
             break; // grant spent: the mark stays for the next frame
@@ -1735,6 +1903,49 @@ public final class Renderer {
       this.giSubBytesTotal += var2.bytes();
       this.giSubChunksTotal++;
       bf.perf.PerfEvents.giUpload(1, var2.bytes(), 0);
+   }
+
+   /** R38: ship ONE zeroed 16x256x16 slab for a region slot whose chunk is
+    * not loaded. The old full-volume rebuild shipped the PREVIOUS anchor's
+    * bytes for every absent chunk (16-block-shifted voxels the GI ray
+    * marcher read as phantom geometry - the chunk-aligned gray/black patch
+    * class on otherwise-lit terrain). The zero slab is deterministic: air,
+    * zero light, transparent color - exactly what an absent chunk means to
+    * the GI. Zeroes the slot's wetness columns too. */
+   private void uploadZeroRegionSlot(int var1, int var2) {
+      GiUploadPlanner.Rect var3 = GiUploadPlanner.rectFor(var1, var2, this.regionMinX, this.regionMinZ);
+      if (var3.empty()) {
+         return;
+      }
+
+      int var4 = var3.w * 256 * var3.d;
+      this.subVox.clear();
+      this.subLit.clear();
+      this.subCol.clear();
+      for (int var5 = 0; var5 < var4; var5++) {
+         this.subVox.put((byte)0);
+         this.subLit.put((byte)0).put((byte)0);
+         this.subCol.put((byte)0).put((byte)0).put((byte)0).put((byte)0);
+      }
+
+      GL45C.glBindTexture(32879, this.voxTex);
+      GL45C.glTexSubImage3D(32879, 0, var3.xOff, 0, var3.zOff, var3.w, 256, var3.d, 36244, 5121, this.subVox);
+      GL45C.glBindTexture(32879, this.litTex);
+      GL45C.glTexSubImage3D(32879, 0, var3.xOff, 0, var3.zOff, var3.w, 256, var3.d, 33319, 5121, this.subLit);
+      GL45C.glBindTexture(32879, this.colTex);
+      GL45C.glTexSubImage3D(32879, 0, var3.xOff, 0, var3.zOff, var3.w, 256, var3.d, 6408, 5121, this.subCol);
+      GL45C.glBindTexture(32879, 0);
+      this.subWet.clear();
+      for (int var6 = 0; var6 < var3.w * var3.d; var6++) {
+         this.subWet.put((byte)0).put((byte)0);
+      }
+
+      GL45C.glBindTexture(3553, this.wetTex);
+      GL45C.glTexSubImage2D(3553, 0, var3.xOff, var3.zOff, var3.w, var3.d, 33319, 5121, this.subWet);
+      GL45C.glBindTexture(3553, 0);
+      this.giSubBytesTotal += var3.bytes();
+      this.giSubChunksTotal++;
+      bf.perf.PerfEvents.giUpload(1, var3.bytes(), 0);
    }
 
    private void copyChunkInto(Chunk var1) {
@@ -1928,7 +2139,7 @@ public final class Renderer {
          //     record must be resolved from all() - the same records
          //     ringIndex/ringRecord pair shape() with.
          double blend = Math.max(1.0, lay.ringBlend());
-         java.util.List<bf.world.gen.StrataLayout.Stratum> rings = lay.all();
+         List<bf.world.gen.StrataLayout.Stratum> rings = lay.all();
          int curIdx = -1;
          bf.world.gen.StrataLayout.Stratum cur = null;
 
@@ -2177,7 +2388,7 @@ public final class Renderer {
       }
    }
 
-   private boolean chunkVisible(Renderer.Mesh var1) {
+   private boolean chunkVisible(Mesh var1) {
       for (int var2 = 0; var2 < 6; var2++) {
          float[] var3 = this.frustum[var2];
          float var4 = var3[0] > 0.0F ? var1.maxX : var1.minX;
@@ -2340,7 +2551,7 @@ public final class Renderer {
       // 20 Hz view-bob sample is retired - the camera owns the bob now
       // (bobPhase advances on render dt at real m/s speed, so the walk
       // cycle is smooth at 30/60/144 fps by construction).
-      bf.gfx.CameraFeedback cam = var14 != null ? var14.camera() : null;
+      CameraFeedback cam = var14 != null ? var14.camera() : null;
       float[] cf = this.camOut;
       double camSpeedMs = 0.0;
       double camVelX = 0.0;
@@ -2349,22 +2560,40 @@ public final class Renderer {
          // R2-a: FeelSettings exposes the six accessibility clamps + the
          // master intensity; copied into the camera instance per frame
          // (seven field stores, zero allocation).
-         cam.masterIntensity = bf.gfx.FeelSettings.masterIntensity;
-         cam.shakeIntensity = bf.gfx.FeelSettings.shakeScale;
-         cam.rollIntensity = bf.gfx.FeelSettings.rollScale;
-         cam.fovKickIntensity = bf.gfx.FeelSettings.fovKickScale;
-         cam.bobIntensity = bf.gfx.FeelSettings.bobScale;
-         cam.hitStopScale = bf.gfx.FeelSettings.hitstopScale;
-         cam.photosensitivityClamp = bf.gfx.FeelSettings.flashClamp;
+         cam.masterIntensity = FeelSettings.masterIntensity;
+         cam.shakeIntensity = FeelSettings.shakeScale;
+         cam.rollIntensity = FeelSettings.rollScale;
+         cam.fovKickIntensity = FeelSettings.fovKickScale;
+         cam.bobIntensity = FeelSettings.bobScale;
+         cam.hitStopScale = FeelSettings.hitstopScale;
+         cam.photosensitivityClamp = FeelSettings.flashClamp;
          double camNow = org.lwjgl.glfw.GLFW.glfwGetTime();
          float camDt = this.camPrevTime < 0.0
             ? 0.0166667F
             : (float)Math.min(0.1D, Math.max(0.0D, camNow - this.camPrevTime));
          this.camPrevTime = camNow;
-         // real horizontal velocity in m/s (blocks/tick x 20) + the signed
-         // forward-axis acceleration that drives the early dash read
-         camVelX = var2.vx * 20.0D;
-         camVelZ = var2.vz * 20.0D;
+         // R39-F SHAKE FIX: per-frame RENDER velocity from the INTERPOLATED
+         // eye anchor. The old var2.vx*20 read the 20 TPS sim velocity, so the
+         // FOV accel channel (-> CameraFeedback 105-106) and the TP look-ahead
+         // (2578-2579) stepped at tick rate: an 8-12 m/s^2 spike on ONE frame
+         // per tick, 0 on the rest -> a 20 Hz FOV/anchor sawtooth that read
+         // as world shake while moving. One channel, four consumers (FOV,
+         // look-ahead, boom velocity-lag, bob speed), zero allocation.
+         if (camDt > 1.0E-4D && this.camEyePrevValid) {
+            camVelX = (var19 - this.camEyePrevX) / (double)camDt;
+            camVelZ = (var23 - this.camEyePrevZ) / (double)camDt;
+            // a respawn/teleport must not spike the derivative
+            if (Math.abs(var19 - this.camEyePrevX) > 4.0D || Math.abs(var23 - this.camEyePrevZ) > 4.0D) {
+               camVelX = var2.vx * 20.0D;
+               camVelZ = var2.vz * 20.0D;
+            }
+         } else {
+            camVelX = var2.vx * 20.0D;
+            camVelZ = var2.vz * 20.0D;
+         }
+         this.camEyePrevX = var19;
+         this.camEyePrevZ = var23;
+         this.camEyePrevValid = true;
          camSpeedMs = Math.sqrt(camVelX * camVelX + camVelZ * camVelZ);
          double accelX = camDt > 1.0E-4D ? (camVelX - this.camPrevVx) / (double)camDt : 0.0D;
          double accelZ = camDt > 1.0E-4D ? (camVelZ - this.camPrevVz) / (double)camDt : 0.0D;
@@ -2377,7 +2606,7 @@ public final class Renderer {
          cam.integrate(camDt, (float)camSpeedMs, accelFwd, strafeIn, var2.onGround, !this.thirdPerson, cf);
          // B3: the camera hit-stop is PRESENTATION-ONLY - the scale rides
          // the presentation clock; the 20 TPS sim never sees it.
-         bf.gfx.PresentClock.publishScale(cam.inHitStop() ? cf[CameraFeedback.O_TIME_SCALE] : 0.0F);
+         PresentClock.publishScale(cam.inHitStop() ? cf[CameraFeedback.O_TIME_SCALE] : 0.0F);
          this.camFlash = cf[CameraFeedback.O_FLASH];
       } else {
          this.camFlash = 0.0F;
@@ -2388,9 +2617,9 @@ public final class Renderer {
       // law every other camera channel already follows (a camera hit-stop
       // window never freezes the orbit re-center).
       if (!this.tpOrbitHeld) {
-         float r27OrbitDt = bf.gfx.PresentClock.frameDt();
-         this.tpOrbitYaw = bf.gfx.ThirdPersonFeel.orbitRecenter(this.tpOrbitYaw, r27OrbitDt);
-         this.tpOrbitPitch = bf.gfx.ThirdPersonFeel.orbitRecenter(this.tpOrbitPitch, r27OrbitDt);
+         float r27OrbitDt = PresentClock.frameDt();
+         this.tpOrbitYaw = ThirdPersonFeel.orbitRecenter(this.tpOrbitYaw, r27OrbitDt);
+         this.tpOrbitPitch = ThirdPersonFeel.orbitRecenter(this.tpOrbitPitch, r27OrbitDt);
       }
       float var34 = var2.yaw + var30 + this.tpOrbitYaw;
       float var35 = (float)Math.clamp(
@@ -2424,12 +2653,12 @@ public final class Renderer {
       // (f) collides as a 0.28 m SPHERE (Raycast.sphereSweep) so corners and
       // partial slabs can no longer clip the near plane.
       if (this.thirdPerson) {
-         double varDistTarget = (double)bf.gfx.FeelSettings.tpDistance + (double)this.tpZoomDeltaM;
+         double varDistTarget = (double) FeelSettings.tpDistance + (double)this.tpZoomDeltaM;
          // R27 BRIEF E: the wheel zoom law (defense in depth - the input side
          // already clamps; the camera clamps again before anything reads it).
-         varDistTarget = (double)bf.gfx.ThirdPersonFeel.zoomClampMeters((float)varDistTarget);
-         if (bf.gfx.FeelSettings.tpCombatZoom && var2.actions != null && var2.actions.inOwnedAttackState()) {
-            varDistTarget *= (double)bf.gfx.ThirdPersonFeel.COMBAT_ZOOM_MULT;
+         varDistTarget = (double) ThirdPersonFeel.zoomClampMeters((float)varDistTarget);
+         if (FeelSettings.tpCombatZoom && var2.actions != null && var2.actions.inOwnedAttackState()) {
+            varDistTarget *= (double) ThirdPersonFeel.COMBAT_ZOOM_MULT;
          }
          // velocity-lag: the boom target eases back up to +30% with speed
          varDistTarget *= 1.0D + Math.min(0.30D, camSpeedMs * 0.012D);
@@ -2438,13 +2667,13 @@ public final class Renderer {
          // the near plane), extend SLOW (the ease-out read stays). The alpha
          // timebase is the legacy one (kept - the battery pins the rates).
          double r27BoomRate = varDistTarget < this.tpBoomDist
-            ? (double)bf.gfx.ThirdPersonFeel.BOOM_RETRACT_RATE
-            : (double)bf.gfx.ThirdPersonFeel.BOOM_EXTEND_RATE;
+            ? (double) ThirdPersonFeel.BOOM_RETRACT_RATE
+            : (double) ThirdPersonFeel.BOOM_EXTEND_RATE;
          // R28 W5: the easing timebase is REAL frame dt now - the legacy
          // tick-partial made the alpha saturate (min(1, .016*12+partial*12))
          // at every frame rate <= ~240 fps, so every zoom/combat/speed-lag
          // transition was a 1-frame snap despite the authored rates.
-         double r27FrameDt = (double)bf.gfx.PresentClock.frameDt();
+         double r27FrameDt = (double) PresentClock.frameDt();
          this.tpBoomDist += (varDistTarget - this.tpBoomDist) * Math.min(1.0D, r27FrameDt * r27BoomRate);
          double varDist = this.tpBoomDist;
          // look-ahead: the anchor leads real velocity (cap 1.2 m per axis)
@@ -2459,32 +2688,32 @@ public final class Renderer {
          // arm takes the SHORTEST safe distance, so the 0.28 m camera sphere
          // can no longer clip a wall it slides past SIDEWAYS. Caller-owned
          // scratch, zero alloc (the one boomSweep array serves all three).
-         bf.gfx.ThirdPersonFeel.cameraRightXZ(var34, this.tpWhiskerRight);
+         ThirdPersonFeel.cameraRightXZ(var34, this.tpWhiskerRight);
          double varSafeDist = varDist;
          for (int r27w = 0; r27w < 3; r27w++) {
             float r27Off = r27w == 0 ? 0.0F
-               : (r27w == 1 ? bf.gfx.ThirdPersonFeel.WHISKER_LATERAL_M : -bf.gfx.ThirdPersonFeel.WHISKER_LATERAL_M);
+               : (r27w == 1 ? ThirdPersonFeel.WHISKER_LATERAL_M : -ThirdPersonFeel.WHISKER_LATERAL_M);
             Raycast.sphereSweep(var1,
                var19 + (double)(this.tpWhiskerRight[0] * r27Off), var21,
                var23 + (double)(this.tpWhiskerRight[1] * r27Off),
                -var39, -var41, -var43, varSafeDist, 0.28D, this.boomSweep);
             if (this.boomSweep[Raycast.SWEEP_BLOCKED] > 0.5F) {
                varSafeDist = Math.min(varSafeDist,
-                  Math.max((double)bf.gfx.ThirdPersonFeel.ARM_MIN_M, (double)this.boomSweep[Raycast.SWEEP_DIST]));
+                  Math.max((double) ThirdPersonFeel.ARM_MIN_M, (double)this.boomSweep[Raycast.SWEEP_DIST]));
             }
          }
          // R28 W5: the collision pull-in is SPRUNG now (retract fast so a
          // wall can never clip the near plane, extend slow so the release
          // reads as an ease) instead of the one-frame teleport.
          double r28ArmRate = varSafeDist < this.tpArmDist
-            ? (double)bf.gfx.ThirdPersonFeel.BOOM_RETRACT_RATE
-            : (double)bf.gfx.ThirdPersonFeel.BOOM_EXTEND_RATE;
+            ? (double) ThirdPersonFeel.BOOM_RETRACT_RATE
+            : (double) ThirdPersonFeel.BOOM_EXTEND_RATE;
          this.tpArmDist += (varSafeDist - this.tpArmDist) * Math.min(1.0D, r27FrameDt * r28ArmRate);
          varDist = this.tpArmDist;
 
          // right-shoulder offset: slide the eye along the camera's local
          // right axis, then re-sweep so the offset itself can not clip walls
-         double varSh = (double)bf.gfx.FeelSettings.tpShoulder;
+         double varSh = (double) FeelSettings.tpShoulder;
          if (varSh > 0.001D) {
             double varRightX = Math.cos((double)var34);
             double varRightZ = Math.sin((double)var34);
@@ -2509,9 +2738,9 @@ public final class Renderer {
       // side world sample; the 20 TPS sim and Player.air stay authoritative).
       if (var1 != null) {
          int r28CamBlk = var1.getBlock((int)Math.floor(var19), (int)Math.floor(var21), (int)Math.floor(var23));
-         if (r28CamBlk == bf.game.Blocks.WATER && var18 == 0) {
+         if (r28CamBlk == Blocks.WATER && var18 == 0) {
             var18 = 1;
-         } else if (r28CamBlk == bf.game.Blocks.LAVA && var18 == 0) {
+         } else if (r28CamBlk == Blocks.LAVA && var18 == 0) {
             var18 = 2;
          }
       }
@@ -2583,9 +2812,25 @@ public final class Renderer {
       // v5.9.1: cull with the UNJITTERED frustum - the sub-pixel TAA jitter must
       // never decide visibility or chunks pop at the screen edges.
       this.updateFrustum(this.curUnjitteredVP);
-      if (Math.abs(var19 - this.lastTaaX) + Math.abs(var21 - this.lastTaaY) + Math.abs(var23 - this.lastTaaZ) > 4.0) {
+      // R39-F: reset TAA history on ANY camera cut, not just >4 m teleports:
+      // rotation snaps (V-key / scripted turns), the TP<->FP toggle (the boom
+      // distance stays under the old 4 m threshold), FOV changes from a
+      // settings APPLY and renderScale changes all left one frame of stale
+      // prevJitteredVP -> wrong reprojection + ghost edges. The halton jitter
+      // walk itself NEVER resets on velocity (it must stay continuous; the
+      // history clamp owns motion) - only CUTS invalidate history.
+      boolean r39Cut = Math.abs(var19 - this.lastTaaX) + Math.abs(var21 - this.lastTaaY) + Math.abs(var23 - this.lastTaaZ) > 4.0
+         || Math.abs(var34 - this.lastTaaYaw) > 0.35F
+         || Math.abs(var35 - this.lastTaaPitch) > 0.25F
+         || (this.lastTaaFov > 0.0F && Math.abs(var36 - this.lastTaaFov) > 0.5F)
+         || this.lastTaaThird != this.thirdPerson;
+      if (r39Cut) {
          this.taaHistoryValid = false;
       }
+      this.lastTaaYaw = var34;
+      this.lastTaaPitch = var35;
+      this.lastTaaFov = var36;
+      this.lastTaaThird = this.thirdPerson;
 
       this.lastTaaX = var19;
       this.lastTaaY = var21;
@@ -2726,7 +2971,7 @@ public final class Renderer {
       this.ubo.update();
       this.ubo.updateLights(this.dynamicLights);
       this.probe("D-ubo-done");
-      List<Renderer.Mesh> var88 = this.visibleList;
+      List<Mesh> var88 = this.visibleList;
       var88.clear();
       this.anyVisibleGlass = false;
       this.anyVisibleLiquid = false;
@@ -2745,7 +2990,7 @@ public final class Renderer {
       // STRATA 1.0 perf: the visible pass walks the mesh map through the
       // cached chunk backref - the old meshes.get(Chunk.key(..)) boxed a Long
       // per meshed chunk PER FRAME (~1k boxes/frame).
-      for (Renderer.Mesh var111 : this.meshes.values()) {
+      for (Mesh var111 : this.meshes.values()) {
          Chunk var103c = var111.chunk;
          if (var103c != null
             && var103c.stage.ordinal() >= Chunk.Stage.MESHED.ordinal()
@@ -2779,7 +3024,7 @@ public final class Renderer {
       // unordered baseline; the win is hardware early-Z - llvmpipe shows the
       // sort itself is free at 30..300 visible chunks)
       if (!var88.isEmpty()) {
-         for (Renderer.Mesh vm : var88) {
+         for (Mesh vm : var88) {
             vm.sortDist = this.dist2(vm, this.lastCamX, this.lastCamZ);
          }
          var88.sort(NEAR_FIRST);
@@ -2815,7 +3060,7 @@ public final class Renderer {
             this.probe("csm-c" + var96 + "-uniform");
             int var104 = 0;
 
-            for (Renderer.Mesh var116 : var88) {
+            for (Mesh var116 : var88) {
                if (var116.countO != 0) {
                   GL45C.glBindVertexArray(var116.vaoO);
                   GL45C.glBindBuffer(34963, var116.iboO);
@@ -2854,7 +3099,7 @@ public final class Renderer {
             this.probe("csm-c" + var96 + "-mobs");
             this.shadowProg.set("uAlphaTest", 1);
 
-            for (Renderer.Mesh var117 : var88) {
+            for (Mesh var117 : var88) {
                if (var117.countC != 0) {
                   GL45C.glBindVertexArray(var117.vaoC);
                   GL45C.glBindBuffer(34963, var117.iboC);
@@ -2903,7 +3148,7 @@ public final class Renderer {
       this.prepassShader.set("uWindDir", this.windDirX, this.windDirZ);
       this.prepassShader.set("uWindPhase", this.windPhase);
 
-      for (Renderer.Mesh var105 : var88) {
+      for (Mesh var105 : var88) {
          if (var105.countO != 0) {
             GL45C.glBindVertexArray(var105.vaoO);
             GL45C.glBindBuffer(34963, var105.iboO);
@@ -2914,7 +3159,7 @@ public final class Renderer {
 
       GL45C.glDisable(2884);
 
-      for (Renderer.Mesh var106 : var88) {
+      for (Mesh var106 : var88) {
          if (var106.countC != 0) {
             GL45C.glBindVertexArray(var106.vaoC);
             GL45C.glBindBuffer(34963, var106.iboC);
@@ -2954,7 +3199,7 @@ public final class Renderer {
       // canopy cell as absent, so their shading detached from the scene
       // (dark seams that flickered against the swaying crown).
       GL45C.glDisable(2884);
-      for (Renderer.Mesh var105k : var88) {
+      for (Mesh var105k : var88) {
          if (var105k.kitVerts > 0) {
             GL45C.glBindVertexArray(var105k.kitVao);
             GL45C.glDrawArrays(4, 0, var105k.kitVerts);
@@ -3180,7 +3425,7 @@ public final class Renderer {
       this.chunkShader.set("uWetTex", 8);
       this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
       this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
-          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+          && Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
       this.chunkShader.set("uRain", this.weatherRain);
       this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
       this.chunkShader.set("uVP", this.vp);
@@ -3202,7 +3447,7 @@ public final class Renderer {
       // (.w) into the biome air-fog composite - never through UBO 0/1.
       this.pushGlassChamfer(this.chunkShader, 0.0F);
 
-      for (Renderer.Mesh var127 : var88) {
+      for (Mesh var127 : var88) {
          if (var127.countO != 0) {
             GL45C.glBindVertexArray(var127.vaoO);
             GL45C.glBindBuffer(34963, var127.iboO);
@@ -3213,7 +3458,7 @@ public final class Renderer {
 
       GL45C.glDisable(2884);
 
-      for (Renderer.Mesh var128 : var88) {
+      for (Mesh var128 : var88) {
          if (var128.countC != 0) {
             GL45C.glBindVertexArray(var128.vaoC);
             GL45C.glBindBuffer(34963, var128.iboC);
@@ -3250,7 +3495,7 @@ public final class Renderer {
       this.chunkShader.set("uGlass", 1.0F);
       this.pushGlassChamfer(this.chunkShader, 1.0F);
 
-      for (Renderer.Mesh var129 : var88) {
+      for (Mesh var129 : var88) {
          if (var129.countT != 0) {
             GL45C.glBindVertexArray(var129.vaoT);
             GL45C.glBindBuffer(34963, var129.iboT);
@@ -3443,9 +3688,9 @@ public final class Renderer {
          // scrolled basis the wave noise uses, and the Fresnel + Beer-Lambert
          // composites below it are untouched. uWaterTex = 0 degrades to the
          // pure procedural look when a layer is missing.
-         int wSurfaceL = bf.gfx.Atlas.materialLayer("spillway_water_surface");
-         int wSheetL = bf.gfx.Atlas.materialLayer("spillway_water_horizontal");
-         int wFallL = bf.gfx.Atlas.materialLayer("spillway_water_vertical");
+         int wSurfaceL = Atlas.materialLayer("spillway_water_surface");
+         int wSheetL = Atlas.materialLayer("spillway_water_horizontal");
+         int wFallL = Atlas.materialLayer("spillway_water_vertical");
          boolean waterTexLive = wSurfaceL >= 0 && wSheetL >= 0 && wFallL >= 0
             // W2 probe kill-switch: the A3 gate requires a measured before/after
             // pixel diff of the SAME build; BF_WATER_TEX_OFF=1 forces the
@@ -3507,14 +3752,14 @@ public final class Renderer {
          double var131 = var19;
          double var137 = var23;
 
-         for (Renderer.Mesh var84 : var88) {
+         for (Mesh var84 : var88) {
             var84.sortDist = (double)this.dist2(var84, var131, var137);
          }
 
          var88.sort(FAR_FIRST);
          GL45C.glDepthMask(true);
 
-         for (Renderer.Mesh var143 : var88) {
+         for (Mesh var143 : var88) {
             if (var143.countL != 0) {
                GL45C.glBindVertexArray(var143.vaoL);
                GL45C.glBindBuffer(34963, var143.iboL);
@@ -3658,7 +3903,7 @@ public final class Renderer {
          GL45C.glActiveTexture(33984);
          GL45C.glBindTexture(3553, var140);
          this.rcasShader.set("uTex", 0);
-         this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.20F) * Math.max(0.0F, this.rtx.sharpenStrength));
+         this.rcasShader.set("uSharpness", (var136 ? 0.3F : 0.12F) * Math.max(0.0F, this.rtx.sharpenStrength));
          GL45C.glBindVertexArray(this.fsVao);
          GL45C.glDrawArrays(4, 0, 3);
          bf.debug.Observe.countDraw();
@@ -3773,7 +4018,7 @@ public final class Renderer {
       return this.blackTex;
    }
 
-   private float dist2(Renderer.Mesh var1, double var2, double var4) {
+   private float dist2(Mesh var1, double var2, double var4) {
       float var6 = (float)((double)(var1.minX + 8.0F) - var2);
       float var7 = (float)((double)(var1.minZ + 8.0F) - var4);
       return var6 * var6 + var7 * var7;
@@ -3815,7 +4060,7 @@ public final class Renderer {
       this.chunkShader.set("uWetTex", 8);
       this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
       this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
-          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+          && Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
       this.chunkShader.set("uRain", this.weatherRain);
       this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
       this.chunkShader.set("uVP", this.handVpActive ? this.handVp : this.vp);
@@ -3940,7 +4185,7 @@ public final class Renderer {
          int[] var9 = var5.get(var8i);
          if (var9.length >= 4) {
             int var10 = var9[3];
-            if (var10 > 0 && var10 < bf.game.Blocks.COUNT) {
+            if (var10 > 0 && var10 < Blocks.COUNT) {
                int[] var11 = Blocks.tiles(var10);
                float var12 = (float)var9[0];
                float var13 = (float)var9[1];
@@ -4019,7 +4264,7 @@ public final class Renderer {
                   this.machineAnims.clear();
                }
 
-               Renderer.MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new Renderer.MachineAnim());
+               MachineAnim var20 = this.machineAnims.computeIfAbsent(animKey(var10, var11, var12), var0 -> new MachineAnim());
                var20.pose.clear();
                switch (var13) {
                   case 118:
@@ -4330,7 +4575,7 @@ public final class Renderer {
                // HeadlessTest:605 pins and kitModelKey contract hold); this
                // LATCH-3 WARN makes the fallback never silent again - the same
                // loud-once discipline as MOB_MODEL_WARNED/StructureLoader:343.
-               if (var7[3] == bf.game.Blocks.FLORA_PROP && "flora_prop".equals(var8) && KIT_FLORA_FALLBACK_WARNED < 3) {
+               if (var7[3] == Blocks.FLORA_PROP && "flora_prop".equals(var8) && KIT_FLORA_FALLBACK_WARNED < 3) {
                   KIT_FLORA_FALLBACK_WARNED++;
                   System.err.println("[kit] WARN (" + KIT_FLORA_FALLBACK_WARNED + "/3) flora_prop carrier at ("
                      + var7[0] + "," + var7[1] + "," + var7[2] + ") has variant " + (var7.length > 4 ? var7[4] : 0)
@@ -4356,7 +4601,7 @@ public final class Renderer {
                int var10 = var7[1];
                int var11 = var7[2];
                int var12 = var7[3];
-               if (var12 == bf.game.Blocks.ORBITAL_LOOT_POD) {
+               if (var12 == Blocks.ORBITAL_LOOT_POD) {
                   // STRATA 1.0 PHASE 4: stamped pod variant wins, else the
                   // deterministic position-derived pod id selects the hull.
                   int var14p = var7.length > 4 ? var7[4] : 0;
@@ -4409,19 +4654,19 @@ public final class Renderer {
     * 44..63 -> strata.flora.v1 assets). STRATA 1.0 PHASE 4: the orbital loot
     * pod (229) resolves its hull through the deterministic pod id. */
    private static String kitModelKey(int var0, int var1) {
-      if (var0 == bf.game.Blocks.ORBITAL_LOOT_POD) {
+      if (var0 == Blocks.ORBITAL_LOOT_POD) {
          int varpod = var1 >= 1 && var1 <= 10 ? var1 : 0;
          return bf.world.DropPodBlockEntity.modelFor(varpod == 0 ? 1 : varpod);
-      } else if (var0 == bf.game.Blocks.FLORA_PROP) {
+      } else if (var0 == Blocks.FLORA_PROP) {
          // ROUND 11: the mesh band first (44+ is outside the boxmodel table
          // by construction, so boxmodel resolution below is unchanged).
-         String var3m = bf.gfx.DesignBridge.floraMeshKeyForVariant(var1);
+         String var3m = DesignBridge.floraMeshKeyForVariant(var1);
          if (var3m != null) {
             return var3m;
          }
 
-         String var2x = var1 >= 0 && var1 < bf.gfx.DesignBridge.FLORA_PROP_MODELS.length
-            ? bf.gfx.DesignBridge.FLORA_PROP_MODELS[var1]
+         String var2x = var1 >= 0 && var1 < DesignBridge.FLORA_PROP_MODELS.length
+            ? DesignBridge.FLORA_PROP_MODELS[var1]
             : null;
          if (var2x != null) {
             return var2x;
@@ -4528,11 +4773,41 @@ public final class Renderer {
             int var10 = var9[0];
             int var11 = var9[1];
             int var12 = var9[2];
-            int var13 = var1.getBlock(var10, var11, var12);
+            // R39 PERF: the 160 m machine list fed a per-machine getBlock +
+            // powerAt EVERY frame (each does a chunkAt -> ThreadLocal lookup;
+            // the 150 ms renderSubmit hitch in latest_perf.log). (a) skip
+            // machines beyond every machine light radius (26 m floodlight max
+            // + margin -> 48 m) - lights beyond that are invisible to the
+            // shader's attenuation window anyway; (b) cache block id + power
+            // on the per-machine MachineAnim with a 10-frame refresh.
+            double r39Dx = (double)var10 - (double)var3;
+            double r39Dz = (double)var12 - (double)var5;
+            if (r39Dx * r39Dx + r39Dz * r39Dz > 2304.0D) {
+               continue;
+            }
+
+            MachineAnim var15 = this.machineAnims.get(animKey(var10, var11, var12));
+            boolean r39HadAnim = var15 != null;
+            if (var15 == null) {
+               var15 = new MachineAnim();
+               this.machineAnims.put(animKey(var10, var11, var12), var15);
+            }
+
+            int var13;
+            float var14;
+            if (var15.blockId < 0 || this.frame - var15.cacheFrame >= 10L) {
+               var13 = var1.getBlock(var10, var11, var12);
+               var14 = var1.powerAt(var10, var11, var12);
+               var15.blockId = var13;
+               var15.power = var14;
+               var15.cacheFrame = this.frame;
+            } else {
+               var13 = var15.blockId;
+               var14 = var15.power;
+            }
+
             if (var13 > 0) {
-               float var14 = var1.powerAt(var10, var11, var12);
-               Renderer.MachineAnim var15 = this.machineAnims.get(animKey(var10, var11, var12));
-               Map var16 = var15 != null ? var15.pose : null;
+               Map var16 = r39HadAnim ? var15.pose : null;
                switch (var13) {
                   case 118:
                   case 137:
@@ -4891,14 +5166,14 @@ public final class Renderer {
     * first (see the ROUND 10 report limitations). */
    private String tpActiveClip = "";
    private float tpClipTime;
-   private final java.util.Map<String, float[]> tpClipLive = new java.util.HashMap<>();
-   private final java.util.Map<String, float[]> tpPoseScratch = new java.util.HashMap<>();
+   private final Map<String, float[]> tpClipLive = new HashMap<>();
+   private final Map<String, float[]> tpPoseScratch = new HashMap<>();
    /** R27 BRIEF F: the procedural alive-layer state - pooled offset/sum
     * arrays + the feel clocks/springs (all presentation-only, Law 7:
     * zero steady-state alloc - computeIfAbsent pools each bone's arrays
     * on first sight only). */
-   private final java.util.Map<String, float[]> tpProcOffsets = new java.util.HashMap<>();
-   private final java.util.Map<String, float[]> tpSumPose = new java.util.HashMap<>();
+   private final Map<String, float[]> tpProcOffsets = new HashMap<>();
+   private final Map<String, float[]> tpSumPose = new HashMap<>();
    private final float[] tpProcZero = new float[6];
    private float tpFeelTime;
    private float tpPrevCamYaw;
@@ -4916,7 +5191,7 @@ public final class Renderer {
     * (not a silent default) translates the legacy action names onto it.
     * Exact clip name always wins; a state with neither exact clip nor
     * alias degrades to no-pose with a one-time loud warn (Rule 19). */
-   private static final java.util.Map<String, String> TP_CLIP_ALIASES = java.util.Map.of(
+   private static final Map<String, String> TP_CLIP_ALIASES = Map.of(
       "attack", "attack_cutter_light",
       "attack_2", "attack_cutter_heavy",
       "roll", "dodge",
@@ -4927,7 +5202,7 @@ public final class Renderer {
       // authored airborne pose (legs drawn up, arms in)
       "jump", "dodge"
    );
-   private static final java.util.Set<String> tpWarnedClips = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+   private static final Set<String> tpWarnedClips = java.util.Collections.synchronizedSet(new HashSet<>());
 
    /** the ACTIVE third-person body rig: the R35 CharacterRigs selection
     * (vanguard / vein_walker / runeblade / lineman - the character-select
@@ -4937,7 +5212,7 @@ public final class Renderer {
     * Cached per frame from the design bridge. */
    private String tpRigKey() {
       if (this.designBridge != null) {
-         return bf.gfx.CharacterRigs.selectedKey(this.designBridge);
+         return CharacterRigs.selectedKey(this.designBridge);
       }
       if (tpWarnedClips.add("#tp-rig-fallback")) {
          System.err.println("[tp-rig] no design bridge - the third-person "
@@ -4968,15 +5243,47 @@ public final class Renderer {
    }
 
    /** W1: the active TP body rig model (vanguard_base_rig preferred,
-    * char_lineman fallback), cached for the frame after the resolve warn. */
+    * char_lineman fallback). R38 FIX (Issue 1): the cache was initialized
+    * ONCE and never invalidated, so after a rig switch the body rendered the
+    * NEW model while the pose map, clip resolution, the AnimRuntime clip
+    * feed (Main.playerClipFor) and the grip sockets kept being driven by the
+    * OLD rig's bone/clip document for the rest of the session. The cache is
+    * now KEYED BY the resolved rig key - every drift (character-select card,
+    * C-key cycle, settings load) refreshes it atomically together with the
+    * cross-rig pose state (active clip, clip time, per-bone smoothing
+    * buffers keyed by the previous rig's bone names). */
    private DesignBridge.Model tpRigModelCache;
+   private String tpRigModelKey;
 
    private DesignBridge.Model tpRigModel() {
-      if (this.tpRigModelCache == null) {
+      String var1 = this.tpRigKey();
+      if (this.tpRigModelCache == null || this.tpRigModelKey == null
+         || !this.tpRigModelKey.equals(var1)) {
+         this.tpRigModelKey = var1;
          this.tpRigModelCache = this.designBridge != null
-            ? this.designBridge.modelAny(this.tpRigKey()) : null;
+            ? this.designBridge.modelAny(var1) : null;
+         this.onTpRigChanged(var1);
       }
       return this.tpRigModelCache;
+   }
+
+   /** R38: the atomic rig switch - NO state keyed by the previous rig's
+    * document may survive a key change (bone-name-keyed smoothing buffers
+    * would otherwise smear the new rig's pose with old-rig channels). The
+    * one-line switch trace is the live evidence the R38 handoff demands
+    * (requested key -> resolved model -> clip/bone counts -> scale/socket). */
+   private void onTpRigChanged(String var1) {
+      this.tpActiveClip = "";
+      this.tpClipTime = 0.0F;
+      this.tpClipLive.clear();
+      if (tpWarnedClips.add("#r38-rig-switch:" + var1)) {
+         System.out.println("[r38] TP rig switched -> key=" + var1
+            + " model=" + (this.tpRigModelCache != null ? this.tpRigModelCache.key : "null")
+            + " clips=" + (this.tpRigModelCache != null ? this.tpRigModelCache.clips.size() : 0)
+            + " bones=" + (this.tpRigModelCache != null ? this.tpRigModelCache.boneOrder.size() : 0)
+            + " scale=" + CharacterRigs.scaleFor(var1)
+            + " gripSocket=" + CharacterRigs.gripSocketFor(var1));
+      }
    }
 
    /** the authoritative clip for the player's live action state */
@@ -5038,7 +5345,7 @@ public final class Renderer {
    /** R18 W4: evaluate the animated TP body pose (mirrors the verified
     * BoxmodelMob clip pipeline: evalClip + exp(-dt*12) per-bone smoothing).
     * Looping locomotion clips wrap; one-shot combat clips clamp. */
-   private java.util.Map<String, float[]> thirdPersonPose(Player var0) {
+   private Map<String, float[]> thirdPersonPose(Player var0) {
       String var1 = this.tpForcedClipProbe != null
          ? this.tpResolveClip(this.tpForcedClipProbe, this.tpRigModel())
          : this.tpResolveClip(this.tpClipFor(var0), this.tpRigModel());
@@ -5099,39 +5406,39 @@ public final class Renderer {
       if (var2 != null) {
          this.tpFeelTime += var4;
          float r27CamYaw = var0.yaw + this.tpOrbitYaw;
-         float r27YawErr = bf.gfx.ThirdPersonFeel.wrapPi(r27CamYaw - this.tpBodyYaw);
+         float r27YawErr = ThirdPersonFeel.wrapPi(r27CamYaw - this.tpBodyYaw);
          float r27Strafe = (var0.right ? 1.0F : 0.0F) - (var0.left ? 1.0F : 0.0F);
          // the view angular velocity feeding the weapon-sway spring
          float r27YawVel = var4 > 1.0E-4F
-            ? bf.gfx.ThirdPersonFeel.wrapPi(r27CamYaw - this.tpPrevCamYaw) / var4 : 0.0F;
+            ? ThirdPersonFeel.wrapPi(r27CamYaw - this.tpPrevCamYaw) / var4 : 0.0F;
          float r27PitVel = var4 > 1.0E-4F ? (var0.pitch - this.tpPrevCamPitch) / var4 : 0.0F;
          this.tpPrevCamYaw = r27CamYaw;
          this.tpPrevCamPitch = var0.pitch;
-         bf.gfx.PlayerFeel.swayStep(r27YawVel, r27PitVel, var4,
+         PlayerFeel.swayStep(r27YawVel, r27PitVel, var4,
             this.tpSwayState, this.tpSwayOut);
 
          // fresh per-frame offsets (overwritten, never accumulated)
          float[] r27Chest = this.tpProcOffsets.computeIfAbsent("chest", var0x -> new float[6]);
-         java.util.Arrays.fill(r27Chest, 0.0F);
+         Arrays.fill(r27Chest, 0.0F);
          float[] r27Head = this.tpProcOffsets.computeIfAbsent("head", var0x -> new float[6]);
-         java.util.Arrays.fill(r27Head, 0.0F);
+         Arrays.fill(r27Head, 0.0F);
          float[] r27Body = this.tpProcOffsets.computeIfAbsent("body", var0x -> new float[6]);
-         java.util.Arrays.fill(r27Body, 0.0F);
+         Arrays.fill(r27Body, 0.0F);
          float[] r27FArm = this.tpProcOffsets.computeIfAbsent("forearm_r", var0x -> new float[6]);
-         java.util.Arrays.fill(r27FArm, 0.0F);
+         Arrays.fill(r27FArm, 0.0F);
          float[] r27Hand = this.tpProcOffsets.computeIfAbsent("hand_r", var0x -> new float[6]);
-         java.util.Arrays.fill(r27Hand, 0.0F);
+         Arrays.fill(r27Hand, 0.0F);
 
          // 1. the breath (chest pitch [0] + counter-roll [2])
-         r27Chest[0] += bf.gfx.PlayerFeel.breathPitchDeg(this.tpFeelTime);
-         r27Chest[2] += bf.gfx.PlayerFeel.breathRollDeg(this.tpFeelTime);
+         r27Chest[0] += PlayerFeel.breathPitchDeg(this.tpFeelTime);
+         r27Chest[2] += PlayerFeel.breathRollDeg(this.tpFeelTime);
          // 2. head look-at toward the camera aim ([0] pitch, [1] yaw - the
          //    BoxmodelMob.applyLookAt channel/sign law)
-         bf.gfx.PlayerFeel.headLookDeg(r27YawErr, var0.pitch, this.tpHeadOut);
+         PlayerFeel.headLookDeg(r27YawErr, var0.pitch, this.tpHeadOut);
          r27Head[0] += this.tpHeadOut[0];
          r27Head[1] += this.tpHeadOut[1];
          // 3. the weight shift (chest [2] + body [2] at half - the hips carry)
-         float r27Lean = bf.gfx.PlayerFeel.weightLeanDeg(r27YawErr, r27Strafe);
+         float r27Lean = PlayerFeel.weightLeanDeg(r27YawErr, r27Strafe);
          r27Chest[2] += r27Lean;
          r27Body[2] += r27Lean * 0.5F;
          // 4. the weapon sway (hand chain lags the view; the hand adds half)
@@ -5188,18 +5495,18 @@ public final class Renderer {
          this.tpBodyYaw = var2.yaw;
          this.tpBodyYawInit = true;
       }
-      this.tpBodyYaw = bf.gfx.ThirdPersonFeel.bodyYawStep(this.tpBodyYaw,
+      this.tpBodyYaw = ThirdPersonFeel.bodyYawStep(this.tpBodyYaw,
          var2.actions != null && var2.actions.inOwnedAttackState(),
          var2.blocking,
          var2.vx, var2.vz,
          var2.yaw,
-         bf.gfx.PresentClock.poseDt());
+         PresentClock.poseDt());
       float var10 = (float)Math.toDegrees(-(double)this.tpBodyYaw);
       // R18 W4: the TP body is ANIMATED now (it rendered with an EMPTY pose
       // map before this round — a frozen mannequin). The clip comes from
       // the authoritative PlayerActions state; the pose evaluates on the
       // presentation clock (hit-stop-safe by PresentClock law).
-      java.util.Map<String, float[]> var11 = this.thirdPersonPose(var2);
+      Map<String, float[]> var11 = this.thirdPersonPose(var2);
       // D0.5 OBSERVE: the authoritative TP player clip + cursor (String ref +
       // primitive; proves the W2 lane from any capture).
       bf.debug.Observe.notePlayerClip(this.tpActiveClip, this.tpClipTime * 1000.0F);
@@ -5210,7 +5517,7 @@ public final class Renderer {
       // authored frame AND the armor overlays (authored in the
       // char_lineman 28-vox frame, scale 1.0) stay aligned with the body.
       String rRigKey = this.tpRigKey();
-      float rBodyScale = bf.gfx.CharacterRigs.scaleFor(rRigKey);
+      float rBodyScale = CharacterRigs.scaleFor(rRigKey);
       this.renderBoxmodelEntity(var1, rRigKey, var4, var6, var8, var10, var11, 1.0F, rBodyScale);
 
       // W1 FIX (D0.1 Fork A): the held item binds to the LIVE hand socket of
@@ -5232,7 +5539,7 @@ public final class Renderer {
       // the imports author grip_r; the lineman fallback keeps its dedicated
       // weapon_hand_r anchor bone, which the production resolver treats as
       // a socket natively).
-      String rSocketName = bf.gfx.CharacterRigs.gripSocketFor(rRigKey);
+      String rSocketName = CharacterRigs.gripSocketFor(rRigKey);
       double[] rGrip = null;
       float[] rMat = null;
       if (rHeld > 0) {
@@ -5267,9 +5574,16 @@ public final class Renderer {
                rWpnKey = bf.item.WeaponLoadout.familyWeaponModel(
                   bf.game.ItemRegistry.get().key(rHeld), 1);
             }
+            // R39-D: the STRATA catalog's item->model bindings (the icon
+            // lane's WEAPON_MODEL_PREFIX - wpn_rim_caster etc.) were never
+            // consulted by either hand lane, so every catalog weapon fell to
+            // the icon cube. Consult it after the canon head/family lookups.
+            if (rWpnKey == null) {
+               rWpnKey = bf.gfx.ItemIcons.weaponModelFor(bf.game.ItemRegistry.get().key(rHeld));
+            }
             if (rWpnKey != null && this.designBridge.modelAny(rWpnKey) != null) {
                if (rMat != null) {
-                  this.renderBoxmodelEntityMatrix(var1, rWpnKey, rMat);
+                  this.renderHeldWeaponMatrix(var1, rWpnKey, rMat);
                } else {
                   this.renderBoxmodelEntity(var1, rWpnKey, rGrip[0], rGrip[1], rGrip[2], var10, null, 1.0F, 1.0F);
                }
@@ -5339,7 +5653,7 @@ public final class Renderer {
       // anchor bones (head/chest/pelvis/foot_l) - the two native imports
       // (vein_walker, runeblade) skip the overlays rather than float them
       // (their frames differ; armor is authored for the vanguard silhouette).
-      if (bf.gfx.CharacterRigs.armorAnchorsOn(rRigKey)) {
+      if (CharacterRigs.armorAnchorsOn(rRigKey)) {
          for (PaperDollRenderer.Attach var13 : PaperDollRenderer.attachmentsFor(var2.equipment).values()) {
             this.renderBoxmodelEntity(var1, var13.modelKey, var4, var6, var8, var10, var11, 1.0F, 1.0F);
          }
@@ -5413,14 +5727,14 @@ public final class Renderer {
     * (top/bottom/side) read straight off BlockRegistry.Def - zero allocation
     * (Blocks.tiles allocates a fresh int[3] per call; hot path must not). */
    private boolean appendHeldBlockCube(World var1, int var2, double var3, double var5, double var7, float var9) {
-      bf.game.BlockRegistry.Def var10def = bf.game.BlockRegistry.get().def(var2);
+      BlockRegistry.Def var10def = BlockRegistry.get().def(var2);
       if (var10def == null) {
          return false;
       } else {
          int var11top = var10def.layerTop >= 0 ? var10def.layerTop : var10def.layerSide;
          int var12bot = var10def.layerBottom >= 0 ? var10def.layerBottom : var11top;
          int var13side = var10def.layerSide >= 0 ? var10def.layerSide : var10def.layerTop;
-         float var14em = bf.game.Blocks.emissive(var2) ? 0.85F : 0.0F;
+         float var14em = Blocks.emissive(var2) ? 0.85F : 0.0F;
          return this.appendHeldCube(var1, var3, var5, var7, 0.15F, var9, var11top, var12bot, var13side, var14em);
       }
    }
@@ -5451,14 +5765,14 @@ public final class Renderer {
    // changes (rotY+translate -> full matrix). No Blocks.tiles in any of them.
 
    private boolean appendHeldBlockCube(World var1, int var2, float[] m16) {
-      bf.game.BlockRegistry.Def var10def = bf.game.BlockRegistry.get().def(var2);
+      BlockRegistry.Def var10def = BlockRegistry.get().def(var2);
       if (var10def == null) {
          return false;
       } else {
          int var11top = var10def.layerTop >= 0 ? var10def.layerTop : var10def.layerSide;
          int var12bot = var10def.layerBottom >= 0 ? var10def.layerBottom : var11top;
          int var13side = var10def.layerSide >= 0 ? var10def.layerSide : var10def.layerTop;
-         float var14em = bf.game.Blocks.emissive(var2) ? 0.85F : 0.0F;
+         float var14em = Blocks.emissive(var2) ? 0.85F : 0.0F;
          return this.appendHeldCubeMatrix(var1, 0.15F, var11top, var12bot, var13side, var14em, m16);
       }
    }
@@ -5660,13 +5974,47 @@ public final class Renderer {
       return this.entityVerts;
    }
 
+   /** R39-D: a held weapon draws through the GENERIC registry (modelForRender:
+    * exact + MODEL_ALIASES + the one-shot unresolved warn) - never the MOB
+    * fallback chain, never the warning rig. The old TP held-weapon lane gated
+    * on modelAny (generic - passed) but drew through renderBoxmodelEntityMatrix
+    * -> mobModel (MOB-ONLY) -> null for every wpn_* key -> the magenta warning
+    * rig ("the held weapon looks like a cube"). Mob/armor lanes keep
+    * mobModel - their fallback chain is correct for mobs. */
+   private void renderHeldWeaponMatrix(World var1, String var2, float[] m16) {
+      DesignBridge.Model var13 = this.designBridge.modelForRender(var2);
+      String var14key;
+      if (var13 != null) {
+         var14key = var13.key;
+      } else {
+         // a weapon model that still fails to resolve falls to the warning rig
+         // (visible, loud, honest) - but this should no longer happen for any
+         // wpn_* key loaded from boxmodels/.
+         var13 = this.designBridge.warningRig();
+         var14key = var13 != null ? var13.key : null;
+      }
+
+      if (var13 != null && var14key != null) {
+         this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
+         FloatBuffer var14 = this.entityMeshBuf;
+         int var15cx = (int)Math.floor((double)m16[12]);
+         int var16cy = (int)Math.floor((double)m16[13] + 1.5);
+         int var17cz = (int)Math.floor((double)m16[14]);
+         float var18 = Math.min(1.0F, (float)var1.getSky(var15cx, var16cy, var17cz) / 15.0F + 0.34F);
+         float var19 = Math.max(0.18F, Math.min(1.0F, (float)var1.getBlk(var15cx, var16cy, var17cz) / 15.0F));
+         this.designBridge.appendModelMatrix(var14, var14key, 0.0F, var18, var19, m16, null);
+      }
+   }
+
    /** W2 (A2 dispatch): the held-weapon variant of renderBoxmodelEntity -
     * identical mobModel resolution (fallback chain + warning rig, NEVER an
     * invisible entity), identical ensureBuffer/light sampling contract, but
     * the model appends through appendModelMatrix with the boneMatrixInto
     * local->world matrix instead of yaw+translate. Used ONLY by the TP held
     * item pass (renderThirdPersonEntityBody); the yaw-only path above stays
-    * for mobs, armor attachments and the fallback. */
+    * for mobs, armor attachments and the fallback. R39-D: the HELD-WEAPON
+    * call site moved to renderHeldWeaponMatrix (generic registry); this
+    * stays for every other matrix-mode entity. */
    private void renderBoxmodelEntityMatrix(World var1, String var2, float[] m16) {
       DesignBridge.Model var13 = this.designBridge.mobModel(var2);
       String var14key;
@@ -5676,7 +6024,6 @@ public final class Renderer {
          var13 = this.designBridge.warningRig();
          var14key = var13 != null ? var13.key : null;
       }
-
       if (var13 != null && var14key != null) {
          this.entityMeshBuf = this.ensureBuffer(this.entityMeshBuf, this.entityMeshBuf.position() + var13.cuboids.size() * 36 * 13);
          FloatBuffer var14 = this.entityMeshBuf;
@@ -5729,9 +6076,9 @@ public final class Renderer {
     * sheetLayer, fallLayer, enabled} - enabled = uWaterTex==1 this frame.
     * Allocation is fine here (probe-only, once per report). */
    public int[] waterTexLayersProbe() {
-      int s = bf.gfx.Atlas.materialLayer("spillway_water_surface");
-      int h = bf.gfx.Atlas.materialLayer("spillway_water_horizontal");
-      int v = bf.gfx.Atlas.materialLayer("spillway_water_vertical");
+      int s = Atlas.materialLayer("spillway_water_surface");
+      int h = Atlas.materialLayer("spillway_water_horizontal");
+      int v = Atlas.materialLayer("spillway_water_vertical");
       boolean live = s >= 0 && h >= 0 && v >= 0 && !"1".equals(System.getenv("BF_WATER_TEX_OFF"));
       return new int[]{s, h, v, live ? 1 : 0};
    }
@@ -5752,7 +6099,7 @@ public final class Renderer {
       }
       float scale = 1.0F;
       if (world != null && world.electrical != null) {
-         int blockId = bf.game.BlockRegistry.get().id(modelKey);
+         int blockId = BlockRegistry.get().id(modelKey);
          ElectricalSystem.MachineDef def = blockId > 0 ? world.electrical.machineDef(blockId) : null;
          if (def != null) {
             scale = def.visualScale;
@@ -5832,7 +6179,7 @@ public final class Renderer {
       this.chunkShader.set("uWetTex", 8);
       this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
       this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
-          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+          && Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
       this.chunkShader.set("uRain", this.weatherRain);
          this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
          this.chunkShader.set("uVP", this.vp);
@@ -5868,10 +6215,10 @@ public final class Renderer {
     * every visible chunk's baked kit VBO. Frustum + distance priority are
     * inherited from the visibleList walk (chunkVisible + NEAR_FIRST sort).
     * Counts into the observe kitStaticsDrawn field every frame. */
-   private void drawStaticKitPass(List<Renderer.Mesh> var1) {
+   private void drawStaticKitPass(List<Mesh> var1) {
       int var2 = 0;
 
-      for (Renderer.Mesh var4 : var1) {
+      for (Mesh var4 : var1) {
          if (var4.kitVerts > 0) {
             var2++;
          }
@@ -5896,7 +6243,7 @@ public final class Renderer {
       this.chunkShader.set("uWetTex", 8);
       this.chunkShader.set("uWetRegion", (float) this.regionMinX, (float) this.regionMinZ);
       this.chunkShader.set("uWetOn", !bf.world.WetnessSystem.DISABLED
-          && bf.gfx.Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
+          && Settings.get().bool("rainWetness", true) ? 1.0F : 0.0F);
       this.chunkShader.set("uRain", this.weatherRain);
          this.chunkShader.set("uSceneRes", (float)Math.max(this.sceneW, 1), (float)Math.max(this.sceneH, 1));
          this.chunkShader.set("uVP", this.vp);
@@ -5921,7 +6268,7 @@ public final class Renderer {
          this.bindChunkPhase7Textures(this.chunkShader, 4, 5);
          GL45C.glDisable(2884);
 
-         for (Renderer.Mesh var5 : var1) {
+         for (Mesh var5 : var1) {
             if (var5.kitVerts > 0) {
                GL45C.glBindVertexArray(var5.kitVao);
                GL45C.glDrawArrays(4, 0, var5.kitVerts);
@@ -5948,8 +6295,8 @@ public final class Renderer {
    /** ENG-T1: the static kit VBOs inside the cascade shadow pass - one bind
     * of shadowProg is already active at the call site; each visible chunk's
     * baked kit geometry draws as arrays in the same 13-float layout. */
-   private void drawStaticKitShadow(List<Renderer.Mesh> var1) {
-      for (Renderer.Mesh var3 : var1) {
+   private void drawStaticKitShadow(List<Mesh> var1) {
+      for (Mesh var3 : var1) {
          if (var3.kitVerts > 0) {
             GL45C.glBindVertexArray(var3.kitVao);
             GL45C.glDrawArrays(4, 0, var3.kitVerts);
@@ -5985,7 +6332,10 @@ public final class Renderer {
          int var2 = this.fboW;
          int var3 = this.fboH;
          GL45C.glDispatchCompute((var2 / 2 + 15) / 16, (var3 / 2 + 15) / 16, 1);
-         GL45C.glMemoryBarrier(8192);
+         // R38: 8192 = GL_CLIENT_MAPPED_BARRIER_BIT (kept) | 2048 =
+         // GL_SHADER_STORAGE_BARRIER_BIT (added: strict inter-dispatch
+         // visibility of the histogram SSBO for the adapt pass).
+         GL45C.glMemoryBarrier(8192 | 2048);
          if (!Boolean.getBoolean("strata.noadapt2")) {
             this.adaptProg.bind();
             GL45C.glBindBufferBase(37074, 1, this.expoSSBO);
@@ -5995,17 +6345,24 @@ public final class Renderer {
             this.adaptProg.set("uMaxExposure", this.todSample.maxExposure);
             this.adaptProg.set("uKeyValue", 0.26F);
             GL45C.glDispatchCompute(1, 1, 1);
+            // 8232 includes GL_CLIENT_MAPPED_BARRIER_BIT (0x2000) - the bit
+            // that licenses the persistent-map telemetry read below.
             GL45C.glMemoryBarrier(8232);
-            ByteBuffer var4 = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
-            GL45C.glBindBuffer(37074, this.expoSSBO);
-            GL45C.glGetBufferSubData(37074, 0L, var4);
-            GL45C.glBindBuffer(37074, 0);
-            this.eyeExposure = var4.getFloat(0);
+            // R38: NO glGetBufferSubData. The old 4-byte readback was a full
+            // synchronous GPU->CPU pipeline sync (150-480 ms under streaming
+            // load on the operator's Intel Arc - the R38 perf log). The
+            // telemetry mirror is read from the persistent coherent map as
+            // plain memory; the exposure the post pass APPLIES comes from
+            // exposureTex GPU-side, so even a refused map cannot affect the
+            // rendered image.
+            if (this.expoMap != null) {
+               this.eyeExposure = this.expoMap.getFloat(0);
+            }
          }
       }
    }
 
-   private final java.util.HashSet<Long> tpHeldWarned = new java.util.HashSet<>();
+   private final HashSet<Long> tpHeldWarned = new HashSet<>();
 
    /** R36: one-time-per-(rig,held) warn when the TP grip socket fails to
     *  resolve - the previously-SILENT no-draw path the operator reported. */
@@ -6042,7 +6399,7 @@ public final class Renderer {
    /** Called by Main when a production UI screen is active (before the veil). */
    public void drawUiGlass() {
       if (glassFailed) return;
-      if (!bf.gfx.Settings.get().bool("uiGlassBlur", true)) return;
+      if (!Settings.get().bool("uiGlassBlur", true)) return;
       try {
          int w = this.fboW, h = this.fboH;
          if (w < 8 || h < 8) return;
@@ -6054,7 +6411,7 @@ public final class Renderer {
             GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MAG_FILTER, GL45C.GL_LINEAR);
             GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_S, GL45C.GL_CLAMP_TO_EDGE);
             GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_T, GL45C.GL_CLAMP_TO_EDGE);
-            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (ByteBuffer)null);
             this.glassFboA = GL45C.glGenFramebuffers();
             this.glassTexA = GL45C.glGenTextures();
             this.glassFboB = GL45C.glGenFramebuffers();
@@ -6065,14 +6422,14 @@ public final class Renderer {
                GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_MAG_FILTER, GL45C.GL_LINEAR);
                GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_S, GL45C.GL_CLAMP_TO_EDGE);
                GL45C.glTexParameteri(GL45C.GL_TEXTURE_2D, GL45C.GL_TEXTURE_WRAP_T, GL45C.GL_CLAMP_TO_EDGE);
-               GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, qw, qh, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+               GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, qw, qh, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (ByteBuffer)null);
                GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, pair[1]);
                GL45C.glFramebufferTexture2D(GL45C.GL_FRAMEBUFFER, GL45C.GL_COLOR_ATTACHMENT0, GL45C.GL_TEXTURE_2D, pair[0], 0);
             }
             GL45C.glBindFramebuffer(GL45C.GL_FRAMEBUFFER, 0);
          } else if (w != this.glassW || h != this.glassH) {
             GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, this.glassSrcTex);
-            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer)null);
+            GL45C.glTexImage2D(GL45C.GL_TEXTURE_2D, 0, GL45C.GL_RGBA8, w, h, 0, GL45C.GL_RGBA, GL45C.GL_UNSIGNED_BYTE, (ByteBuffer)null);
          }
          this.glassW = w;
          this.glassH = h;
@@ -6125,7 +6482,7 @@ public final class Renderer {
 
    /** the R36 glass state for probes/captures (the evidence lane). */
    public boolean glassActive() {
-      return !glassFailed && bf.gfx.Settings.get().bool("uiGlassBlur", true);
+      return !glassFailed && Settings.get().bool("uiGlassBlur", true);
    }
 
    private void doBloom(int var1) {
@@ -6446,9 +6803,9 @@ public final class Renderer {
 
    private void drawNatureShowcaseLines(Matrix4f var1) {
       int r20mode = bf.debug.NatureShowcase.mode();
-      java.util.List<float[]> shapes = r20mode == 2
+      List<float[]> shapes = r20mode == 2
          ? bf.debug.NatureShowcase.colliderBoxes()
-         : (r20mode == 3 ? bf.debug.NatureShowcase.cullRings() : java.util.List.of());
+         : (r20mode == 3 ? bf.debug.NatureShowcase.cullRings() : List.of());
       if (shapes.isEmpty()) {
          return;
       }
@@ -6669,12 +7026,38 @@ public final class Renderer {
       return this.selVbo;
    }
 
+   // R39 RESIZE COALESCE: a window drag fires framebuffer-size events
+   // faster than the frame loop; the old path rebuilt all 20 render targets
+   // once per drag frame (mutable glTexImage2D realloc; measured 421 ms in
+   // renderSubmit, latest_perf.log). A new size must survive TWO consecutive
+   // frames before the rebuild runs - except the forced path (fboW == 0 from
+   // boot or requestResize()) which stays immediate.
+   private int resizePendingW = -1;
+   private int resizePendingH = -1;
+   private int resizePendingSeen = 0;
+
    private void resize(int var1, int var2) {
       trace("R0-enter");
       if (var1 != this.fboW || var2 != this.fboH) {
+         if (this.fboW != 0) {
+            // a live-size change: only rebuild once the size settled
+            if (var1 != this.resizePendingW || var2 != this.resizePendingH) {
+               this.resizePendingW = var1;
+               this.resizePendingH = var2;
+               this.resizePendingSeen = 1;
+               return; // first sighting - wait for the drag to settle one frame
+            }
+
+            if (++this.resizePendingSeen < 2) {
+               return; // still settling
+            }
+         }
+
+         this.resizePendingSeen = 0;
          this.fboW = var1;
          this.fboH = var2;
          this.taaHistoryValid = false;
+         this.lastRtFrame = -100; // R39: never early-out onto the cleared RT history after a rebuild
          int var3 = this.effectiveScale();
          this.sceneW = Math.max(1, Math.round((float)(var1 * var3) / 100.0F));
          this.sceneH = Math.max(1, Math.round((float)(var2 * var3) / 100.0F));
@@ -6821,7 +7204,13 @@ public final class Renderer {
       int var7 = GL45C.glGenTextures();
       this.texCountLive++;
       GL45C.glBindTexture(3553, var7);
-      GL45C.glTexImage2D(3553, 0, var3, var1, var2, 0, var4, var5, (ByteBuffer)null);
+      // R39 PERF: immutable storage allocation (GL4.5 core; the shadow array
+      // already uses this). Skips the driver's mutable-format renegotiation
+      // that made glTexImage2D(null) the 421 ms resize stall on Mesa/Arc.
+      // var3 is already the internal format (34842/34843/33321); var4/var5
+      // (format/type) are unused by the storage path and kept for signature
+      // compatibility.
+      GL45C.glTexStorage2D(3553, 1, var3, var1, var2);
       GL45C.glTexParameteri(3553, 10241, var6);
       GL45C.glTexParameteri(3553, 10240, var6);
       GL45C.glTexParameteri(3553, 10242, 33071);
@@ -6833,7 +7222,8 @@ public final class Renderer {
       int var3 = GL45C.glGenTextures();
       this.texCountLive++;
       GL45C.glBindTexture(3553, var3);
-      GL45C.glTexImage2D(3553, 0, 33190, var1, var2, 0, 6402, 5126, (ByteBuffer)null);
+      // R39 PERF: immutable storage for the depth targets too (same stall).
+      GL45C.glTexStorage2D(3553, 1, 33190, var1, var2);
       GL45C.glTexParameteri(3553, 10241, 9728);
       GL45C.glTexParameteri(3553, 10240, 9728);
       GL45C.glTexParameteri(3553, 10242, 33071);
@@ -6891,12 +7281,75 @@ public final class Renderer {
    }
 
    public void shutdown() {
-      for (Renderer.Mesh var2 : this.meshes.values()) {
+      for (Mesh var2 : this.meshes.values()) {
          this.deleteMeshParts(var2);
       }
 
       this.meshes.clear();
       this.ubo.shutdown();
+      // R39 TEARDOWN: the remaining GL objects (GI volumes, post targets, FBOs,
+      // shadow array, SSBOs, queries) freed WHILE THE CONTEXT IS CURRENT so
+      // nothing is left for exit-time driver teardown to walk while
+      // libstrata_rml.so is still live (the exit SIGSEGV family in the R39
+      // evidence). Also unmaps the persistent expoMap buffer.
+      try {
+         if (this.expoMap != null) {
+            GL45C.glBindBuffer(37074, this.expoSSBO);
+            GL45C.glUnmapBuffer(37074);
+            this.expoMap = null;
+         }
+
+         int[] r39Tex = {
+            this.voxTex, this.litTex, this.colTex, this.wetTex,
+            this.sceneColor, this.sceneDepth, this.sceneNormal, this.prevDepthTex,
+            this.copyColor, this.copyDepth, this.rtTexA, this.rtTexB,
+            this.denoiseTexA, this.denoiseTexB, this.bloomTexA, this.bloomTexB,
+            this.upColor, this.sharpColor, this.taaColor[0], this.taaColor[1],
+            this.taaDepthTex, this.aoRawTex, this.aoTempTex, this.aoBlurTex,
+            this.shadowTexArray, this.blackTex, this.whiteTex, this.exposureTex
+         };
+
+         for (int r39T : r39Tex) {
+            if (r39T != 0) {
+               GL45C.glDeleteTextures(r39T);
+               this.texCountLive--;
+            }
+         }
+
+         int[] r39Fbo = {
+            this.sceneFbo, this.gbufferFbo, this.prevDepthFbo, this.rtFboA, this.rtFboB,
+            this.bloomFboA, this.bloomFboB, this.copyFbo, this.upFbo, this.sharpFbo,
+            this.taaFbo[0], this.taaFbo[1], this.taaDepthFbo, this.shadowFbo
+         };
+
+         for (int r39F : r39Fbo) {
+            if (r39F != 0) {
+               GL45C.glDeleteFramebuffers(r39F);
+            }
+         }
+
+         if (this.expoSSBO != 0) {
+            GL45C.glDeleteBuffers(this.expoSSBO);
+            this.expoSSBO = 0;
+         }
+
+         if (this.histSSBO != 0) {
+            GL45C.glDeleteBuffers(this.histSSBO);
+            this.histSSBO = 0;
+         }
+
+         if (this.gpuQueries != null) {
+            for (int r39Q : this.gpuQueries) {
+               if (r39Q != 0) {
+                  GL45C.glDeleteQueries(r39Q);
+               }
+            }
+
+            this.gpuQueries = null;
+         }
+      } catch (Throwable r39Teardown) {
+         System.err.println("[renderer] shutdown GL free failed: " + r39Teardown);
+      }
    }
 
    private static final class MachineAnim {
@@ -6905,6 +7358,13 @@ public final class Renderer {
       /** STRATA 1.0 perf: cached rotor/axle wheel pose - re-put into the pose
        * map each frame after pose.clear() instead of allocating float[6]s. */
       final float[] wheelPose = new float[6];
+      /** R39 PERF: cached block id + delivered power - collectDynamicLights was
+       * a per-machine getBlock+powerAt every frame (two chunkAt ThreadLocal
+       * lookups each; the 150 ms renderSubmit hitch in latest_perf.log).
+       * blockId < 0 = never cached. */
+      int blockId = -1;
+      float power = -1.0F;
+      long cacheFrame = Long.MIN_VALUE;
    }
 
    private static final class Mesh {

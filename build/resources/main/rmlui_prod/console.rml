@@ -23,7 +23,7 @@
              - the whole document is pointer-events: none - keyboard-first
                by design (InputController owns typing, TAB, arrows, Enter).
              ================================================================ -->
-        <div class="con-shell">
+        <div class="con-shell" id="con-shell">
             <!-- log tail: the last console.say() lines above the input -->
             <div class="con-log" data-for="l : con_log">
                 <span class="con-log-line {{l.s1}}">{{l.s0}}</span>

@@ -1,0 +1,44 @@
+{
+  "format": "strata.materials.v1",
+  "asset": "vein_walker",
+  "note": "Bind by vertex colour: every face of this colour uses that texture. One tile per block (16 voxels on a model, one cell on a structure).",
+  "tileVoxels": 16,
+  "slots": [
+    {
+      "color": "#00E5FF",
+      "texture": "armor_s3_cyan_core",
+      "textureAsset": "armor_s3_cyan_core",
+      "target": "block"
+    },
+    {
+      "color": "#232832",
+      "texture": "vw_slag",
+      "textureAsset": "vw_slag",
+      "target": "block"
+    },
+    {
+      "color": "#5C4033",
+      "texture": "vw_canvas",
+      "textureAsset": "vw_canvas",
+      "target": "block"
+    },
+    {
+      "color": "#9E5B28",
+      "texture": "vw_bronze",
+      "textureAsset": "vw_bronze",
+      "target": "block"
+    },
+    {
+      "color": "#C68E33",
+      "texture": "brushed_brass",
+      "textureAsset": "brushed_brass",
+      "target": "block"
+    },
+    {
+      "color": "#FF8C00",
+      "texture": "armor_s2_thermal_ember",
+      "textureAsset": "armor_s2_thermal_ember",
+      "target": "block"
+    }
+  ]
+}
