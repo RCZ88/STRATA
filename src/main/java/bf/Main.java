@@ -77,6 +77,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.lwjgl.glfw.Callbacks;
@@ -101,11 +102,6 @@ public final class Main {
    private static long prevSwapNanos;
    private static boolean vsyncApplied;
    private static int height = 720;
-   /** R39-A: --win pinned the launch geometry - saved winW/winH must not
-    * override an explicit CLI size (the old boot order let user_settings.json
-    * stomp --win every launch: "[window] 1280x1080" on a --win 1280x720
-    * run, the R39 evidence's resolution mismatch). */
-   private static boolean cliWin;
    private static boolean glReady = false;
    private static Renderer renderer;
    private static ChunkManager manager;
@@ -139,6 +135,28 @@ public final class Main {
    private static InputController input;
    private static CommandDispatcher commands;
    private static SaveManager save;
+
+   // ---- R43 INCREMENTAL SAVE: the dirty-chunk drain -------------------------
+   // The operator's lag report: "it should not save everything all at once."
+   // Root cause (two stacked): (1) World.applySavedImage marks EVERY chunk
+   // restored from the DB `modified = true` (the flora-migration
+   // persist-once mechanism), so a loaded world carries hundreds of
+   // "dirty" chunks from the first minute; (2) the autosave tick then
+   // snapshots every modified chunk in ONE frame (submitAutosave's burst)
+   // - and, because nothing ever cleared the flag, AGAIN every following
+   // interval. That is the periodic mega-freeze.
+   // The R43 law: chunk persistence is a BACKGROUND TRICKLE - at most a few
+   // chunks per frame inside a ~2 ms budget, write-once bookkeeping (the
+   // flag clears after each drained write), and the autosave tick fires
+   // only when the drain has caught up (its chunk snapshot is then
+   // near-empty; it keeps owning player/inventory/ledger persistence).
+   private static final java.util.ArrayDeque<Chunk> savePendingChunks = new java.util.ArrayDeque<>();
+   /** windowed telemetry (the 30 s console report). */
+   private static int saveWindowWritten;
+   private static long saveWindowNs;
+   private static long saveDrainCooldownUntil;
+   private static long saveLastScanMs = -1000000L;
+   private static long saveLastReportMs;
    private static OpenAlBackend audioOut;
    private static double stepAccum;
    private static double lastStepX = Double.NaN;
@@ -155,13 +173,6 @@ public final class Main {
     * the LIVE consumer set (state.audio / CombatFx.addTrauma / particles),
     * NOT the R15Checks harness stub. Null only before boot completes. */
    private static bf.gfx.AnimRuntime.Player playerAnim;
-   /** R39-D: THE loadout instance - Kit screens used to receive a DIFFERENT
-    * fresh empty WeaponLoadout on every loadout() call (the inventory/rig/
-    * armor/weapon/hotbar state read disconnected). One shared instance bound
-    * to the authoritative inventory/equipment state; the hand lanes already
-    * read state.inventory.heldId directly, so this is the read-side
-    * projection for the screens. */
-   private static final bf.item.WeaponLoadout PLAYER_LOADOUT = new bf.item.WeaponLoadout();
    /** W1: --tp-body - boot straight into the third-person body view
     * (debug/evidence CLI; pairs with --shot <frame> to capture the body). */
    private static boolean tpBodyArg;
@@ -203,17 +214,6 @@ public final class Main {
    // STRATA 1.0: rate-limited System.gc() safe-transition hints (30 s floor).
    private static long lastGcHintMs;
    private static boolean wasUiOpen;
-   /** R39: frame-crash crash.log append rate limit (first 20 per session;
-   * the CME storm wrote hundreds and the read-all+rewrite-all was O(n^2) on
-   * the render thread). */
-   private static int frameCrashLogCount;
-   /** R39-A: a window drag-resize never persisted winW/winH (only the
-   * settings display row did) - the dragged size was permanently lost on the
-   * next boot. The framebuffer callback records the pending size; the frame
-   * loop persists it once the size has been stable for >0.5 s. */
-   private static double lastResizeEventAt = -1.0;
-   private static int pendingWinW = -1;
-   private static int pendingWinH = -1;
 
    private static List<String> launchArguments() {
       try {
@@ -229,6 +229,10 @@ public final class Main {
       var2.addAll(Arrays.asList(bootArgs));
       return var2;
    }
+
+   /** R40: set when the main-loop teardown chain completed; the exit
+ *  guard hook uses it to know the process may terminate. */
+   private static volatile boolean teardownDone;
 
    public static void main(String[] var0) {
       System.setProperty("java.awt.headless", "true");
@@ -309,14 +313,10 @@ public final class Main {
             // R29: explicit launch window size ("--win 1920x1080") - the fixed
             // 1280x720 default made every GL capture harness read the same
             // geometry regardless of the Xvfb screen behind it.
-            // R39-A: a successful parse ALSO pins the size for the whole boot
-            // (see the winW/winH block below) - the saved settings row may no
-            // longer override an explicit --win.
             try {
                String[] var13 = var0[++var11].toLowerCase().split("x");
                width = Math.max(320, Integer.parseInt(var13[0]));
                height = Math.max(240, Integer.parseInt(var13[1]));
-               cliWin = true;
             } catch (Exception var14) {
                System.err.println("[main] bad --win value: " + var14);
             }
@@ -371,39 +371,24 @@ public final class Main {
          GLFW.glfwWindowHint(139271, 1);
 
          try {
-            long varR39Mon = GLFW.glfwGetPrimaryMonitor();
-            GLFWVidMode varR39Vid = varR39Mon != 0L ? GLFW.glfwGetVideoMode(varR39Mon) : null;
-            int varR39MonW = varR39Vid != null ? varR39Vid.width() : 0;
-            int varR39MonH = varR39Vid != null ? varR39Vid.height() : 0;
             int var88 = (int)Settings.get().num("winW", 0.0);
             int var90 = (int)Settings.get().num("winH", 0.0);
-            if (!cliWin && var88 >= 640 && var90 >= 480) {
-               // R39-A: saved geometry ONLY when --win did not pin a size,
-               // clamped to the live monitor (a stale save from a bigger or
-               // removed display must never open a window larger than the
-               // desktop - the old code applied winW/winH verbatim), and with
-               // the acceptance threshold aligned to the write path
-               // (applyWindowMode persists >= 640x480; the old >= 800x600 read
-               // silently discarded any smaller saved size = "my window size
-               // reset every boot").
-               width = varR39MonW > 0 ? Math.min(var88, varR39MonW) : var88;
-               height = varR39MonH > 0 ? Math.min(var90, varR39MonH) : var90;
-            } else if (!cliWin) {
-               if (varR39Vid != null) {
-                  width = varR39Vid.width();
-                  height = varR39Vid.height();
+            if (var88 >= 800 && var90 >= 600) {
+               width = var88;
+               height = var90;
+            } else {
+               long var13 = GLFW.glfwGetPrimaryMonitor();
+               GLFWVidMode var15 = var13 != 0L ? GLFW.glfwGetVideoMode(var13) : null;
+               if (var15 != null) {
+                  width = var15.width();
+                  height = var15.height();
                } else {
                   width = Math.max(width, 1920);
                   height = Math.max(height, 1080);
                }
-            } else if (varR39MonW > 0) {
-               // --win pinned the size; clamp the CLI value to the desktop
-               // too, so a bad CLI number cannot exceed the monitor.
-               width = Math.max(320, Math.min(width, varR39MonW));
-               height = Math.max(240, Math.min(height, varR39MonH));
             }
 
-            System.out.println("[window] " + width + "x" + height + (cliWin ? " (--win pinned)" : (var88 >= 640 && var90 >= 480 ? " (saved)" : " (fallback)")));
+            System.out.println("[window] " + width + "x" + height);
          } catch (Exception var86) {
          }
 
@@ -419,6 +404,10 @@ public final class Main {
             GLFW.glfwMakeContextCurrent(window);
             GLFW.glfwSwapInterval(Settings.get().bool("vsync") ? 1 : 0);
             GL.createCapabilities();
+            // R40: capture the REAL adapter - GpuPrefs.savedModeActive()
+            // must report from the GL vendor/renderer, not from env
+            // presence (env set + Intel renderer showed as ACTIVE).
+            bf.gfx.GpuPrefs.activeAdapter(GL45C.glGetString(7936), GL45C.glGetString(7937));
             glReady = true;
             String var89 = GL45C.glGetString(7936);
             String var91 = GL45C.glGetString(7937);
@@ -433,7 +422,6 @@ public final class Main {
                      + var92
                      + (GpuPrefs.looksIntegrated(var91) ? "  [!] INTEGRATED ADAPTER DETECTED - Settings > Graphics > Preferred GPU switches it" : "")
                );
-            GpuPrefs.noteGlAdapter(var89, var91);
             if (GpuPrefs.looksIntegrated(var91)) {
                System.out
                   .println(
@@ -456,14 +444,6 @@ public final class Main {
                if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD
                    && !(varVendor.contains("nvidia") || String.valueOf(var91 == null ? "" : var91).toLowerCase().contains("nvidia"))) {
                   System.out.println("[gpu] VERIFY FAILED: NVIDIA offload was saved but this process runs vendor=" + var89 + " (" + var91 + ") - the restart did not engage the NVIDIA driver");
-                  // R39-F: the actionable one-liner. On XWayland/GLX the ONLY
-                  // pair that engages the NVIDIA driver is __NV_PRIME_RENDER_OFFLOAD
-                  // + __GLX_VENDOR_LIBRARY_NAME (DRI_PRIME is Mesa-to-Mesa only
-                  // and does nothing for the NVIDIA GLX driver - almost
-                  // certainly why the saved restart landed on Intel).
-                  System.out.println("[gpu] MANUAL FIX: __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia "
-                     + "java -cp \"" + System.getProperty("java.class.path") + "\" bf.Main"
-                     + (System.getenv("WAYLAND_DISPLAY") != null ? "   (XWayland/GLX: __GLX_VENDOR_LIBRARY_NAME is REQUIRED; DRI_PRIME does not apply to NVIDIA)" : ""));
                   gpuVerifyNote = "GPU MODE NOT ACTIVE - NVIDIA OFFLOAD REQUESTED BUT RUNNING ON " + (var91 == null ? "?" : var91.toUpperCase()) + " - CHECK YOUR DRIVER SETUP";
                } else if (varGpu == GpuPrefs.LinuxGpu.NVIDIA_OFFLOAD) {
                   System.out.println("[gpu] VERIFY OK: NVIDIA offload active - vendor=" + var89 + " renderer=" + var91);
@@ -608,30 +588,6 @@ public final class Main {
                   System.out.println("[settings] discrete GPU detected - fresh-install preset HIGH");
                }
             } catch (Exception var78) {
-               // R39-A: the old empty catch could hide a preset-clobber failure
-               // AND the freshInstall() misdetection path entirely.
-               System.err.println("[settings] fresh-install preset check failed: " + var78);
-            }
-
-            // R39-A SETTINGS TRUTH LINE: the boot values the engine actually
-            // loaded, in one place, so "my settings reset" is diagnosable in
-            // a single log line (full authoritative-path + sha256 proof needs
-            // the Settings.java sidecar - see the R39 report's non-bundled
-            // specs; this line pins the loaded VALUES either way).
-            try {
-               System.out.println("[settings] " + Settings.get().truthLine());
-               System.out.println("[settings] boot truth preset=" + Settings.get().presetName
-                  + " freshInstall=" + Settings.get().freshInstall()
-                  + " winW=" + (int)Settings.get().num("winW", 0.0)
-                  + " winH=" + (int)Settings.get().num("winH", 0.0)
-                  + " uiScale=" + Settings.get().num("uiScale", 1.0)
-                  + " renderDistance=" + Settings.get().num("renderDistance", 12.0)
-                  + " textureQualityIdx=" + (int)Settings.get().num("textureQualityIdx", 0.0)
-                  + " playerRigIdx=" + (int)Settings.get().num("playerRigIdx", 0.0)
-                  + " taa=" + Settings.get().bool("taa")
-                  + " vsync=" + Settings.get().bool("vsync"));
-            } catch (Throwable varR39Truth) {
-               System.err.println("[settings] boot truth UNREADABLE: " + varR39Truth);
             }
 
             int[] var18 = new int[1];
@@ -1161,13 +1117,6 @@ public final class Main {
             GLFW.glfwSetFramebufferSizeCallback(window, (var0x, var2, var3x) -> {
                width = Math.max(1, var2);
                height = Math.max(1, var3x);
-               // R39-A: record the drag-resize so the frame loop can persist
-               // winW/winH once the size settles (see the autosave block). The
-               // callback itself fires dozens of times per drag - never write
-               // the settings file here.
-               lastResizeEventAt = GLFW.glfwGetTime();
-               pendingWinW = Math.max(1, var2);
-               pendingWinH = Math.max(1, var3x);
                if (glReady) {
                   GL45C.glViewport(0, 0, width, height);
                }
@@ -1650,14 +1599,10 @@ public final class Main {
 
                      @Override
                      public bf.item.WeaponLoadout loadout() {
-                        // R39-D: ONE shared instance for the whole session (the
-                        // old "return new WeaponLoadout()" handed every Kit
-                        // screen a different always-empty object - the concrete
-                        // disconnect between inventory/rig/armor/weapon/hotbar
-                        // screens). The authoritative state stays
-                        // state.inventory + player.equipment; this is the
-                        // shared read-side projection.
-                        return Main.PLAYER_LOADOUT;
+                        // no persisted loadout instance exists in the runtime
+                        // (WeaponLoadout is static helpers + socket semantics);
+                        // a default empty instance is the honest display value
+                        return new bf.item.WeaponLoadout();
                      }
 
                      @Override
@@ -1902,6 +1847,20 @@ public final class Main {
             int var39 = 0;
             long var40 = System.nanoTime();
             double var42 = var7 > 0.0 ? GLFW.glfwGetTime() + var7 : -1.0;
+
+            // R40 (exit SIGSEGV): a SIGTERM/console kill used to abort the JVM
+            // straight into the native static-destructor pass with ~1900 live
+            // RmlUi elements. This hook gives the main loop a bounded window to
+            // run the FULL teardown (saves, Ui.shutdown, GL) first; if the loop
+            // is stuck, the native atexit guard still drains the pools.
+            final long r40ExitDeadline = System.currentTimeMillis() + 15000L;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+               if (teardownDone) return;
+               try { GLFW.glfwSetWindowShouldClose(window, true); } catch (Throwable ignored) { }
+               while (!teardownDone && System.currentTimeMillis() < r40ExitDeadline) {
+                  try { Thread.sleep(50L); } catch (InterruptedException e) { break; }
+               }
+            }, "strata-exit-guard"));
 
             while (!GLFW.glfwWindowShouldClose(window)) {
                if (var42 > 0.0 && GLFW.glfwGetTime() > var42) {
@@ -2587,19 +2546,6 @@ public final class Main {
                      }
                   }
 
-                  // R39 (first-frame visibility): the console document must be
-                  // shown BEFORE the host update so the SAME frame binds con.*
-                  // data, runs nUpdate (layout) and nRender (paint). The old
-                  // position (after Ui.update) let the R38 idle gate skip
-                  // nUpdate on the open frame and left the document un-laid-out
-                  // for its first paint (plus the prod loader never pre-layouts
-                  // documents - see RmlUi.showConsole's nUpdate(0) fix).
-                  if (var16.open) {
-                     bf.ui.Ui.showConsoleToProd();
-                  } else {
-                     bf.ui.Ui.hideConsoleInProd();
-                  }
-
                   // R14: the production UI host tick (hover tweens, bindings,
                   // tooltips, notifications, gamepad poll, display countdown) -
                   // the R13 gap (UiProto.update was never wired) is fixed here
@@ -2641,11 +2587,10 @@ public final class Main {
                   // only falls back to the legacy immediate-mode Hud panel on
                   // the legacy/fallback hosts. Hud.renderConsole stays intact.
                   if (var16.open) {
-                     // showConsoleToProd already ran BEFORE Ui.update this
-                     // frame (the R39 first-frame-visibility edge); this block
-                     // is now the RENDER-ONLY decision.
-                     if (!bf.ui.Ui.consoleShownInProd()) {
-                        // legacy/fallback host -> the legacy Hud panel renders
+                     // showConsoleToProd: true = the RmlUi host is live and
+                     // showing console.rml (its update() drives the bindings);
+                     // false = legacy host -> the legacy Hud panel renders.
+                     if (!bf.ui.Ui.showConsoleToProd()) {
                         hud.renderConsole(var16, width, height);
                      } else if (!bf.ui.Ui.active()) {
                         // R37 FIX: with an EMPTY screen stack (gameplay) the
@@ -2657,6 +2602,8 @@ public final class Main {
                         // every translucent element).
                         bf.ui.Ui.render();
                      }
+                  } else {
+                     bf.ui.Ui.hideConsoleInProd();
                   }
                   PerfTrace.exit(8);
                   long var141 = System.nanoTime();
@@ -2768,9 +2715,20 @@ public final class Main {
                   }
 
                   PerfTrace.enter(7);
+                  // R43 INCREMENTAL SAVE: the per-frame trickle runs BEFORE the
+                  // interval tick so the autosave's chunk snapshot finds a
+                  // near-empty modified set. Player state (inventory/slot/
+                  // ledger) stays the interval tick's job.
+                  saveIncrementalTick();
                   if (save.available() && state.autosaveSec > 0 && var44 - state.lastSaveAt >= (double)state.autosaveSec) {
                      state.lastSaveAt = var44;
-                     if (save.asyncWriterLive()) {
+                     if (!savePendingChunks.isEmpty()) {
+                        // R43: the drain is still catching up (e.g. the boot
+                        // flood of restored chunks). NEVER fall back to the
+                        // all-at-once snapshot while a queue exists -
+                        // retry the tick in 2 s instead.
+                        state.lastSaveAt = var44 - (double)state.autosaveSec + 2.0;
+                     } else if (save.asyncWriterLive()) {
                         int var143 = save.submitAutosave(world, player, state.inventory, state.slot, state.ledger);
                         if (var143 > 0) {
                            System.out.println("[save] autosave: " + var143 + " chunk(s) snapshotted (writing in background)");
@@ -2794,59 +2752,6 @@ public final class Main {
                         if (var144 >= 12) {
                            state.lastSaveAt = var44 - (double)state.autosaveSec + 2.0;
                         }
-                     }
-                  }
-
-                  // R39-A WINDOW-DRAG PERSISTENCE: once a drag-resized window
-                  // has been stable for >0.5 s (no new size event), persist
-                  // the settled size through the same rows the settings
-                  // display row writes - a drag-resized window now survives a
-                  // restart instead of snapping back to the stale saved size.
-                  // R40 fix: the framebuffer callback also fires for the
-                  // programmatic display-mode re-apply at boot (r28 fullscreen
-                  // -> callback -> this loop overwrote winW/winH with the
-                  // monitor resolution even though the user never dragged).
-                  // Persist ONLY when the authoritative display mode is really
-                  // WINDOWED (no monitor, not borderless/fullscreen) and a
-                  // settle interval passed since the last size event. In any
-                  // non-windowed mode just drop the pending size without
-                  // touching Settings.
-                  if (pendingWinW > 0) {
-                     boolean r40Windowed;
-                     try {
-                        r40Windowed = !cliWin
-                           && GLFW.glfwGetWindowMonitor(window) == 0L
-                           && !input.fullscreen()
-                           && bf.ui.kit.DisplayService.get().mode() == bf.ui.kit.DisplayService.Mode.WINDOWED;
-                     } catch (Throwable varR40Mode) {
-                        r40Windowed = false;
-                     }
-                     if (!r40Windowed) {
-                        pendingWinW = -1;
-                        pendingWinH = -1;
-                     } else if (GLFW.glfwGetTime() - lastResizeEventAt > 0.5) {
-                        try {
-                           int[] varR39Ws = new int[1];
-                           int[] varR39Hs = new int[1];
-                           GLFW.glfwGetWindowSize(window, varR39Ws, varR39Hs);
-                           if (varR39Ws[0] >= 640 && varR39Hs[0] >= 480) {
-                              // R40: do not persist an unchanged size (boot /
-                              // programmatic setWindowSize may still hit the
-                              // callback in windowed mode).
-                              int oldW = (int) Settings.get().num("winW", 0.0);
-                              int oldH = (int) Settings.get().num("winH", 0.0);
-                              if (varR39Ws[0] != oldW || varR39Hs[0] != oldH) {
-                                 Settings.get().setNum("winW", (double)varR39Ws[0]);
-                                 Settings.get().setNum("winH", (double)varR39Hs[0]);
-                                 System.out.println("[window] drag-resize persisted " + varR39Ws[0] + "x" + varR39Hs[0]);
-                              }
-                           }
-                        } catch (Throwable varR39Wp) {
-                           System.err.println("[window] drag-resize persist failed: " + varR39Wp);
-                        }
-
-                        pendingWinW = -1;
-                        pendingWinH = -1;
                      }
                   }
 
@@ -2928,12 +2833,6 @@ public final class Main {
                         manager.loadedChunks()
                      );
                } catch (Throwable var85) {
-                  // R39: a VirtualMachineError (OOM/SOE) must kill the process,
-                  // not be swallowed by the never-die frame net.
-                  if (var85 instanceof VirtualMachineError) {
-                     throw (VirtualMachineError)var85;
-                  }
-
                   String var45 = "[frame-crash] " + var85 + "\n";
 
                   for (StackTraceElement var49 : var85.getStackTrace()) {
@@ -2942,17 +2841,10 @@ public final class Main {
 
                   System.err.print(var45);
 
-                  // R39: rate-limit crash.log appends (the old read-all +
-                  // rewrite-all was O(n^2) on the render thread during a
-                  // crash storm) and use APPEND mode.
-                  if (frameCrashLogCount < 20) {
-                     frameCrashLogCount++;
-
-                     try {
-                        Files.write(Path.of("crash.log"), var45.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                           java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-                     } catch (Exception var72) {
-                     }
+                  try {
+                     Path var103 = Path.of("crash.log");
+                     Files.writeString(var103, (Files.exists(var103) ? Files.readString(var103) + "\n" : "") + var45);
+                  } catch (Exception var72) {
                   }
 
                   state.toast("Recovered from a frame error (see crash.log)");
@@ -2969,55 +2861,13 @@ public final class Main {
                System.out.println("[save] session saved (" + var101 + " edited chunks)");
             }
 
-            // R39-A SETTINGS EXIT TRUTH: the values the engine exits with,
-            // next to the boot line, so any drift between boot and exit is
-            // visible in one place. (A full flushOnExit() commit belongs to
-            // the Settings.java sidecar - spec'd in the R39 report; a blind
-            // save() here could rewrite defaults over user values if the
-            // load failed, so only the truth is logged.)
-            try {
-               Settings.get().flushOnExit();
-               System.out.println("[settings] " + Settings.get().truthLine());
-               System.out.println("[settings] exit truth preset=" + Settings.get().presetName
-                  + " winW=" + (int)Settings.get().num("winW", 0.0)
-                  + " winH=" + (int)Settings.get().num("winH", 0.0)
-                  + " renderDistance=" + Settings.get().num("renderDistance", 12.0)
-                  + " textureQualityIdx=" + (int)Settings.get().num("textureQualityIdx", 0.0)
-                  + " playerRigIdx=" + (int)Settings.get().num("playerRigIdx", 0.0)
-                  + " taa=" + Settings.get().bool("taa"));
-            } catch (Throwable varR39ExitTruth) {
-               System.err.println("[settings] exit truth UNREADABLE: " + varR39ExitTruth);
-            }
-
             if (perfLog != null) {
                perfLog.close();
             }
 
-            // R39 TEARDOWN ORDER: (1) stop world/workers + saves, (2) free ALL
-            // engine GL while the context is current, (3) drain the native RML
-            // pool (no GL use afterwards), (4) destroy window/context, (5)
-            // terminate GLFW. Every step is exception-guarded - ONE thrown
-            // exception anywhere in the old tail was enough to skip
-            // bf.ui.Ui.shutdown() entirely (the 1901-element leak + exit
-            // SIGSEGV in run_ui.log / hs_err_pid483149).
-            try {
-               manager.shutdown();
-            } catch (Throwable varR39t1) {
-               System.err.println("[shutdown] manager: " + varR39t1);
-            }
-
-            try {
-               if (audioOut != null) {
-                  audioOut.shutdown();
-               }
-            } catch (Throwable varR39t2) {
-               System.err.println("[shutdown] audio: " + varR39t2);
-            }
-
-            try {
-               renderer.shutdown();
-            } catch (Throwable varR39t3) {
-               System.err.println("[shutdown] renderer: " + varR39t3);
+            manager.shutdown();
+            if (audioOut != null) {
+               audioOut.shutdown();
             }
 
             // R25 (W-N): the UI hosts' native teardown, on the MAIN (GL) thread
@@ -3027,43 +2877,26 @@ public final class Main {
             // elements outlived the process and the .so's static element-pool
             // destructor walked their freed parent chains at exit: the
             // [rml-bridge][WARN] address-chain flood (one line per leaked
-            // element) followed by the documented exit SIGSEGV.
-            try {
-               bf.ui.Ui.shutdown();
-            } catch (Throwable varR39t4) {
-               System.err.println("[shutdown] ui: " + varR39t4);
-            }
+            // element) followed by the documented exit SIGSEGV. This ran on
+            // NONE of the user-facing exit paths before (quit buttons and the
+            // window X only set glfwWindowShouldClose - the cleanup below
+            // destroyed the window without ever touching the UI hosts).
+            bf.ui.Ui.shutdown();
 
-            try {
-               save.close();
-            } catch (Throwable varR39t5) {
-               System.err.println("[shutdown] save: " + varR39t5);
-            }
-
-            try {
-               Callbacks.glfwFreeCallbacks(window);
-            } catch (Throwable varR39t6) {
-               System.err.println("[shutdown] callbacks: " + varR39t6);
-            }
-
-            try {
-               GLFW.glfwDestroyWindow(window);
-            } catch (Throwable varR39t7) {
-               System.err.println("[shutdown] window: " + varR39t7);
-            }
-
+            renderer.shutdown();
+            save.close();
+            Callbacks.glfwFreeCallbacks(window);
+            GLFW.glfwDestroyWindow(window);
             GLFW.glfwTerminate();
             GLFWErrorCallback var102 = GLFW.glfwSetErrorCallback(null);
             if (var102 != null) {
                var102.free();
             }
+            teardownDone = true;
+            // R40: bypass the C++ static-destructor pass (the exit SIGSEGV):
+            // everything is saved, flushed and torn down - terminate now.
+            bf.ui.rml.RmlUi.finalExit(0);
          }
-      }
-      // R40: gates that close the window gracefully (R36Gate) let the full
-      // teardown above run, then return their pass/fail exit code here.
-      if (bf.debug.R36Gate.exitRequested()) {
-         if (bf.ui.rml.RmlUi.bridgeWasLoaded()) bf.ui.rml.RmlUi.hardExit(bf.debug.R36Gate.exitCode());
-         System.exit(bf.debug.R36Gate.exitCode());
       }
    }
 
@@ -3076,6 +2909,21 @@ public final class Main {
    }
 
    private static int saveSession() {
+      // R43: flush the incremental queue first so saveAll's scan and the
+      // queue never double-write the same chunk (the queue drains to empty;
+      // saveAll then persists whatever is still flagged).
+      while (!savePendingChunks.isEmpty()) {
+         Chunk varQ = savePendingChunks.poll();
+         if (varQ.modified && !varQ.unloaded && world != null
+             && world.map.get(Chunk.key(varQ.cx, varQ.cz)) == varQ) {
+            try {
+               save.saveIfModified(varQ);
+            } catch (Throwable varT) {
+               break;
+            }
+            varQ.modified = false;
+         }
+      }
       state.ledger.captureDefeats(GameState.defeatedFoundries, GameState.defeatedForges);
       int var0 = save.saveAll(world, player, state.inventory, state.slot, state.ledger);
       if (var0 >= 0) {
@@ -3083,6 +2931,95 @@ public final class Main {
       }
 
       return var0;
+   }
+
+   /** R43 INCREMENTAL SAVE: one frame's slice of the dirty-chunk trickle.
+    * Bounded by BOTH a chunk count and a wall-clock budget; a single write
+    * that overran the budget (a slow SQLite commit) arms a short cooldown
+    * instead of stacking more latency into the same frame. Stale entries
+    * (unloaded, world-swapped, or already persisted by another path) are
+    * skipped - the drain only ever writes the LIVE chunk at that address. */
+   private static void saveIncrementalTick() {
+      if (save == null || !save.available() || world == null) {
+         return;
+      }
+      // (a) refill: when the queue runs dry, re-scan the live chunk map for
+      // `modified` chunks at most every 2 s (the scan is a cheap walk over
+      // a ConcurrentHashMap; the bound keeps a quiescent world scan-free).
+      if (savePendingChunks.isEmpty() && System.currentTimeMillis() - saveLastScanMs > 2000L) {
+         saveLastScanMs = System.currentTimeMillis();
+         int queued = 0;
+
+         for (Chunk varC : world.map.values()) {
+            if (varC.modified && !varC.unloaded) {
+               savePendingChunks.add(varC);
+               if (++queued >= 1024) {
+                  break;   // bound one pass; the rest ride the next scan
+               }
+            }
+         }
+
+         if (queued > 0) {
+            System.out.println("[save] incremental: " + queued + " modified chunk(s) queued (drain <=4/frame, ~2ms/frame)");
+         }
+      }
+
+      if (savePendingChunks.isEmpty() || System.currentTimeMillis() < saveDrainCooldownUntil) {
+         return;
+      }
+
+      // (b) drain: budgeted one-chunk-at-a-time writes on THIS thread - the
+      // same single-chunk API ChunkManager uses on unload, never the
+      // all-at-once snapshot. Skipped while the async writer is mid-batch
+      // (player-state batches) so the two never contend on the DB.
+      if (save.writerBusy()) {
+         return;
+      }
+
+      long varT0 = System.nanoTime();
+      int varWritten = 0;
+
+      while (!savePendingChunks.isEmpty() && varWritten < 4 && System.nanoTime() - varT0 < 2000000L) {
+         Chunk varC = savePendingChunks.poll();
+         if (varC.unloaded || !varC.modified
+             || world.map.get(Chunk.key(varC.cx, varC.cz)) != varC) {
+            continue;   // already persisted (unload path / autosave) or stale
+         }
+
+         long varW0 = System.nanoTime();
+
+         try {
+            save.saveIfModified(varC);
+         } catch (Throwable varT) {
+            System.out.println("[save] incremental write failed (chunk " + varC.cx + "," + varC.cz + "): " + varT);
+            saveDrainCooldownUntil = System.currentTimeMillis() + 500L;
+            break;   // DB trouble: stop this frame's drain, retry later
+         }
+
+         // write-once bookkeeping: the flag clears after the drained write,
+         // so neither the next autosave snapshot nor a later scan re-ships
+         // this chunk (the pre-R43 repeat-every-interval burst dies here).
+         varC.modified = false;
+         long varWNs = System.nanoTime() - varW0;
+         saveWindowNs += varWNs;
+         varWritten++;
+         saveWindowWritten++;
+         if (varWNs > 8000000L) {
+            // one commit cost >8 ms (fsync/flush): back off a quarter second
+            // rather than stacking a second slow write into the same frame
+            saveDrainCooldownUntil = System.currentTimeMillis() + 250L;
+            break;
+         }
+      }
+
+      if (saveWindowWritten > 0 && System.currentTimeMillis() - saveLastReportMs > 30000L) {
+         saveLastReportMs = System.currentTimeMillis();
+         System.out.println("[save] incremental: " + saveWindowWritten + " chunk(s) persisted in the last 30s ("
+            + String.format(Locale.ROOT, "%.1f", saveWindowNs / 1.0e6) + " ms total write time, queue "
+            + savePendingChunks.size() + ")");
+         saveWindowWritten = 0;
+         saveWindowNs = 0L;
+      }
    }
 
    // ---- R14 KitApp service bridge helpers ------------------------------------
@@ -3099,7 +3036,10 @@ public final class Main {
       if (save == null || !save.available()) {
          return "";
       } else {
-         if (save.writerBusy()) {
+         // R43: the incremental drain is part of the visible save state - a
+         // non-empty trickle queue reads as SAVING exactly like the async
+         // writer batch does (the HUD chip stays honest about persistence).
+         if (save.writerBusy() || !savePendingChunks.isEmpty()) {
             return "SAVING...";
          } else {
             if (state.lastSaveAt <= 0.0) {

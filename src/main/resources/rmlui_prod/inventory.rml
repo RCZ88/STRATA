@@ -16,7 +16,7 @@
              when the model reports the action unavailable, with the engine's
              reason always spelled in inv.actionNote.                                -->
         <!-- ================================================================ -->
-        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; height: 100%; display: flex; flex-direction: column;">
+        <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 960dp; max-width: 100%; height: 100%; display: flex; flex-direction: column;">
             <!-- v6 app-shell header (R34 MONOLITH RIG): the six-screen tab
                  ribbon + right contextual telemetry. Tabs route the REAL
                  nav.* actions (Screens.java already maps all six). -->
@@ -45,7 +45,7 @@
             </div>
 
             <!-- topbar: kicker, title, search, live match count -->
-            <div class="st-topbar" style="flex-shrink: 0;">
+            <div class="st-topbar">
                 <span class="st-topbar-kicker">FIELD SURVEY</span>
                 <span class="st-topbar-title">CARGO MANIFEST</span>
                 <div class="st-band" style="width: 60dp; height: 6dp;"/>
@@ -80,7 +80,7 @@
                  960dp), with a real vertical scroll range for the rest. -->
             <div class="u-col" data-if="inv_creative == 1" style="flex-shrink: 0; column-gap: 12dp; padding: 8dp 20dp; background-color: rgba(17, 20, 24, 0.85); border-bottom: 1dp #d4a65638;">
                 <span class="microlabel" style="flex-shrink: 0; margin-bottom: 6dp;">CREATIVE CATALOG — CLICK FOR A FULL STACK</span>
-                <div class="st-scroll" style="width: 100%; min-width: 0dp; height: 128dp; display: flex; flex-wrap: wrap; column-gap: 8dp; row-gap: 8dp; overflow-x: hidden; overflow-y: auto;">
+                <div class="st-scroll" style="flex-shrink: 0; width: 100%; min-width: 0dp; height: 128dp; display: flex; flex-wrap: wrap; column-gap: 8dp; row-gap: 8dp; overflow-x: hidden; overflow-y: auto;">
                     <div data-for="r : inv_catalog" style="flex-shrink: 0;">
                         <div class="st-slot" data-action="inv_slotCatalog" data-attr-data-index="it_index" data-class-sel="r.i1 == 1" data-class-st-slot--sel="r.i1 == 1" data-event-mouseover="ui_tipTitle=r.s0; ui_tipBody=r.s2; ui_tipTier=r.s4; ui_tipSpec=r.s5; ui_tipX=ev.mouse_x; ui_tipY=ev.mouse_y; ui_tipVisible=(r.s0 != '')" data-event-mouseout="ui_tipVisible=0">
                             <img class="slot-icon" data-attr-src="r.s3" data-if="r.s3 != ''"/>
@@ -90,14 +90,14 @@
                 </div>
             </div>
             <!-- content: left slots column + right analysis panel -->
-            <div style="flex-grow: 1; min-height: 0dp; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
+            <div style="flex-grow: 1; min-height: 0; display: flex; justify-content: center; column-gap: 16dp; padding: 14dp 0; overflow: hidden;">
                 <!-- left: hotbar + 6x6 pack grid. R29 FIX (bounded viewport):
                      in creative mode the catalog strip ate ~72px and the last
                      pack row clipped ~20px under the row's overflow:hidden.
                      The column itself is now the bounded scroll viewport, so
                      long content scrolls inside the panel and the footer
                      stays reachable at every tested size. -->
-                <div class="u-col st-scroll" style="width: 568dp; overflow-y: auto;">
+                <div class="u-col st-scroll" style="width: 568dp; min-height: 0; overflow-y: auto;">
                     <span class="microlabel" style="margin-bottom: 8dp;">HOTBAR // QUICK ACCESS</span>
                     <!-- R29 FIX (RmlUi data-for law): DataViewFor clones the
                          data-for element ITSELF as siblings, so the flex
@@ -131,10 +131,10 @@
                     </div>
                 </div>
                 <!-- right: ITEM ANALYSIS -->
-                <div class="st-panel st-panel--glass u-col" style="width: 336dp; padding: 16dp;">
+                <div class="st-panel st-panel--glass u-col" style="width: 336dp; min-height: 0; overflow-y: auto; padding: 16dp;">
                     <span class="microlabel" style="margin-bottom: 10dp;">ANALYSIS</span>
                     <div class="st-metric">
-                        <span class="st-metric-value">{{inv_selName == '' ? '—' : inv_selName}}</span>
+                        <span class="st-metric-value" style="word-break: break-word;">{{inv_selName == '' ? '—' : inv_selName}}</span>
                         <span class="micro micro--amber">{{inv_selTierType}}</span>
                     </div>
                     <div style="flex-grow: 1; margin-top: 10dp; font-size: 13dp; color: #9aa1a8; line-height: 1.55; white-space: pre-line;">{{inv_selFacts}}</div>
@@ -148,7 +148,7 @@
                 </div>
             </div>
             <!-- footer: real input cheatsheet + R31 SORT PACK + close -->
-            <div class="st-footer" style="flex-shrink: 0;">
+            <div class="st-footer">
                 <span class="micro">LMB MOVE · RMB SPLIT / PLACE ONE · SHIFT-CLICK QUICK-MOVE · Q DROP · 1-9 PLACE ON BAR</span>
                 <div style="flex-grow: 1;"/>
                 <!-- R31 (R31_DESIGN_INVENTORY_UI.md section 5): consolidate

@@ -441,7 +441,12 @@ public final class HandRenderer {
 
    /** v5.9.1 PHASE 2: the held weapon's OWN head rig - the canon 1.0 heads
     * (Cutter/Pike/Maul) load their family's mk1-mk3 boxmodels from disk; any
-    * other weapon keeps the modular cleaver fallback. */
+    * other weapon keeps the modular cleaver fallback.
+    * R43: a weapon OUTSIDE the canon head table now falls back to the arsenal
+    * naming law (ItemIcons.weaponModelFor: model key = "wpn_" + the
+    * weapons.json item key) BEFORE the cleaver - the full studio arsenal
+    * renders its authored boxmodel in first person, never the generic
+    * cleaver placeholder. */
    private DesignBridge.Model headRigFor(int var1) {
       if (var1 == this.headModelFor && this.heldMk == this.headModelMk) {
          return this.headModel;
@@ -451,12 +456,11 @@ public final class HandRenderer {
          this.headModel = null;
          if (var1 > 0) {
             String var2 = bf.item.WeaponLoadout.headModelFor(var1, this.heldMk);
-            // R39-D (L4 FIX): the STRATA catalog's item->model bindings (the
-            // icon lane's WEAPON_MODEL_PREFIX) were never consulted by the
-            // hand lanes - catalog weapons fell to the generic cleaver or the
-            // procedural fallback cubes. Consult after the canon head lookup.
             if (var2 == null) {
-               var2 = bf.gfx.ItemIcons.weaponModelFor(bf.game.ItemRegistry.get().key(var1));
+               // R43 arsenal fallback: the canon head table knows only
+               // Cutter/Pike/Maul; every catalog weapon carries its own
+               // wpn_*.json and binds by item key.
+               var2 = ItemIcons.weaponModelFor(bf.game.ItemRegistry.get().key(var1));
             }
             if (var2 != null) {
                DesignBridge var3 = this.renderer != null ? this.renderer.designBridge : this.testBridge;

@@ -43,16 +43,12 @@ public final class ItemIcons {
       "fold_axis_singularity",
       "wpn_fold_frame"
    );
-   /** R39-D: the STRATA catalog weapon item-key -> boxmodel-key binding (the
-    * icon lane's WEAPON_MODEL_PREFIX, now the hand lanes' too - FP
-    * HandRenderer.headRigFor and the TP held-weapon pass both fall back to
-    * this table after the canon head/family lookups). */
-   public static String weaponModelFor(String itemKey) {
-      return itemKey == null ? null : WEAPON_MODEL_PREFIX.get(itemKey);
-   }
-
    private static final Map<Integer, ItemIcons.IconSpec> SPECS = new HashMap<>();
    private static final Map<String, List<ItemIcons.Cube>> MODELS = new HashMap<>();
+   /** R43: negative cache for loadModel probes - a missing boxmodel is probed
+    * exactly once per key instead of re-hitting the filesystem every frame
+    * (the TP hand lane asks per frame). */
+   private static final java.util.Set<String> MODEL_MISS = java.util.concurrent.ConcurrentHashMap.newKeySet();
    private static final Map<String, List<ItemIcons.IconQuad>> GEOMETRY = new HashMap<>();
 
    /** v5.9.1 PHASE 2: MK-II / MK-III head icons - the canon heads (Cutter/
@@ -233,6 +229,19 @@ public final class ItemIcons {
                      }
                   }
                }
+
+               // R43 ARSENAL LAW: every catalog weapon registered from the
+               // studio exports binds its boxmodel BY NAME - model key =
+               // "wpn_" + the weapons.json item key (and the _copy twin for
+               // the copy-suffixed exports). No per-weapon map entry can
+               // ever go stale: registering a weapon in weapons.json +
+               // dropping its wpn_*.json into boxmodels/ is the whole
+               // contract. Tried only when the legacy prefix table misses.
+               for (String var7r43 : new String[]{"wpn_" + var5.key, "wpn_" + var5.key + "_copy"}) {
+                  if (loadModel(var7r43) != null) {
+                     return new ItemIcons.IconSpec(var0, ItemIcons.Kind.MODEL, var7r43, null);
+                  }
+               }
             }
 
             // UI INTEGRATION HANDOFF section 4: ONE baker, one source of
@@ -263,6 +272,34 @@ public final class ItemIcons {
          }
 
          return new ItemIcons.IconSpec(var0, ItemIcons.Kind.CUBE, null, null);
+      }
+   }
+
+   /** R39-D: the STRATA catalog weapon item-key -> boxmodel-key binding (the
+    * icon lane's WEAPON_MODEL_PREFIX, now the hand lanes' too).
+    * R43: extended with the arsenal naming law - a weapon key without a
+    * prefix-table entry binds "wpn_" + key (then the _copy twin). Cached
+    * misses keep the per-frame hand-lane ask at one map probe per key. */
+   public static String weaponModelFor(String itemKey) {
+      if (itemKey == null) {
+         return null;
+      } else {
+         String var1 = WEAPON_MODEL_PREFIX.get(itemKey);
+         if (var1 != null) {
+            for (String var2 : new String[]{var1 + "_mk1", var1 + "_mk1_copy"}) {
+               if (loadModel(var2) != null) {
+                  return var2;
+               }
+            }
+         }
+
+         for (String var3 : new String[]{"wpn_" + itemKey, "wpn_" + itemKey + "_copy"}) {
+            if (loadModel(var3) != null) {
+               return var3;
+            }
+         }
+
+         return null;
       }
    }
 
@@ -310,6 +347,8 @@ public final class ItemIcons {
       List var1 = MODELS.get(var0);
       if (var1 != null) {
          return var1;
+      } else if (MODEL_MISS.contains(var0)) {
+         return null;
       } else {
          String var2 = null;
 
@@ -328,6 +367,7 @@ public final class ItemIcons {
          }
 
          if (var2 == null) {
+            MODEL_MISS.add(var0);
             return null;
          } else {
             ArrayList var20 = new ArrayList();

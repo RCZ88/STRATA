@@ -1789,7 +1789,14 @@ public final class Atlas {
             }
             break;
          case 2: // ULTRA ANISO: trilinear + maximum anisotropy
-            GL45C.glTexParameteri(35866, 10240, 9729);   // MAG linear
+            // R43 BLUR FIX: MAG stays NEAREST on EVERY tier - the operator's
+            // RTX fix made boot detect the discrete card, apply the "high"
+            // preset, and land on this tier with LINEAR magnification: 16-px
+            // pixel art smeared on every close surface (the "texture is
+            // blurry again" report). The voxel law (R28 W1): tiers differ in
+            // MIN filter + anisotropy ONLY; magnification is NEAREST
+            // everywhere. Far-field keeps trilinear mips + max aniso.
+            GL45C.glTexParameteri(35866, 10240, 9728);   // MAG nearest (R43)
             GL45C.glTexParameteri(35866, 10241, 9987);   // MIN linear_mipmap_linear
             try {
                if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
@@ -1836,7 +1843,7 @@ public final class Atlas {
       try {
          int mag = GL45C.glGetTextureParameteri(tex, 10240);
          int min = GL45C.glGetTextureParameteri(tex, 10241);
-         int wantMag = qualityTier == 0 ? 9728 : 9729;
+         int wantMag = qualityTier == 1 ? 9729 : 9728;   // R43: NEAREST mag on every tier but TRILINEAR (see applyTextureQuality)
          int wantMin = qualityTier == 0 ? 9986 : 9987;
          String tierName = qualityTier == 0 ? "CRISP" : (qualityTier == 2 ? "ULTRA_ANISO" : "TRILINEAR");
          // R38 (Issue 5): the aniso state ships in the proof line too - the
