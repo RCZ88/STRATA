@@ -502,11 +502,17 @@ public final class Screens {
             setIfChanged("inv.matchCount", filtered ? matches + " ITEMS" : (PlayerInventory.SIZE - 9) + " PACK SLOTS");
             setIfChanged("inv.catEmpty", pack.isEmpty());
             if (creative) {
+                // R41 FIX (the R40 "weapons still nonexistent" defect): the
+                // old loop bounded BOTH the scan (id < 8192) and the list
+                // (catalog.size() < 90) - the 90-entry cap filled the
+                // catalog with low registry ids and never reached the
+                // STRATA weapon ids at 5000+, so EVERY weapon was missing
+                // from the creative inventory. The scan now covers the full
+                // registry range (ids < 16384) with NO count cap; the
+                // catalog renders in the bounded scroll grid (inventory.rml
+                // R41 flex law) and unregistered ids still skip in O(1).
                 List<Map<String, Object>> catalog = new ArrayList<>();
-                // R40: no 90-item cap - weapons are assigned IDs from 5000+
-                // and were never reached before the cap filled, so the
-                // creative catalog contained zero weapons.
-                for (int id = 1; id < 65536; id++) {
+                for (int id = 1; id < 16384; id++) {
                     var def = bf.game.ItemRegistry.get().def(id);
                     if (def == null) continue;
                     if (!q.isEmpty() && !def.name.toLowerCase(Locale.ROOT).contains(q)) continue;

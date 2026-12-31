@@ -18,3 +18,12 @@
     at bf.gfx.Renderer.updateRegion(Renderer.java:1689)
     at bf.gfx.Renderer.render(Renderer.java:2775)
     at bf.Main.main(Main.java:2398)
+
+[crash] thread=main java.lang.RuntimeException: registry
+    at bf.Main.main(Main.java:268)
+
+[crash] thread=main java.lang.RuntimeException: registry
+    at bf.Main.main(Main.java:268)
+
+[crash] thread=main java.lang.RuntimeException: registry
+    at bf.Main.main(Main.java:268)
